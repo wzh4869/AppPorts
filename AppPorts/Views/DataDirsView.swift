@@ -2726,7 +2726,7 @@ struct DataDirsView: View {
 
     private func suggestedDestinationPath(for item: DataDirItem, under externalRoot: URL) -> URL {
         guard item.type != .dotFolder else {
-            return externalRoot.appendingPathComponent(ExternalDirectoryNaming.directoryName(for: item.type, externalRoot: externalRoot)).appendingPathComponent(item.path.lastPathComponent)
+            return externalRoot.appendingPathComponent(ExternalDirectoryNaming.targetDirectoryName(for: item.type)).appendingPathComponent(item.path.lastPathComponent)
         }
 
         let standardizedPath = item.path.standardizedFileURL.path
@@ -2737,7 +2737,7 @@ struct DataDirsView: View {
             return externalRoot.appendingPathComponent(relativePath)
         }
 
-        return externalRoot.appendingPathComponent(ExternalDirectoryNaming.directoryName(for: item.type, externalRoot: externalRoot)).appendingPathComponent(item.path.lastPathComponent)
+        return externalRoot.appendingPathComponent(ExternalDirectoryNaming.targetDirectoryName(for: item.type)).appendingPathComponent(item.path.lastPathComponent)
     }
 
     private func normalizedManagementDestination(for item: DataDirItem, currentTarget: URL) -> URL {

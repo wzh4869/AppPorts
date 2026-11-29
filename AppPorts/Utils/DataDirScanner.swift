@@ -773,10 +773,13 @@ actor DataDirScanner {
             }
 
             if let externalRootURL {
-                let externalPath = suggestedDestinationPath(for: item, under: externalRootURL)
-                if existingDirectory(at: externalPath) {
+                if let externalPath = ExternalDirectoryNaming.findExistingItemPath(
+                    itemName: item.path.lastPathComponent,
+                    for: .tools,
+                    externalRoot: externalRootURL
+                ) {
                     item.status = "待接回"
-                    item.linkedDestination = externalPath.standardizedFileURL
+                    item.linkedDestination = externalPath
                     results.append(item)
                 }
             }
@@ -2118,7 +2121,16 @@ actor DataDirScanner {
     }
 
     private func needsNormalization(for item: DataDirItem, currentTarget: URL, externalRootURL: URL?) -> Bool {
-        normalizedManagementDestination(for: item, currentTarget: currentTarget, externalRootURL: externalRootURL).standardizedFileURL.path
+        if let externalRootURL,
+           let slot = ExternalDirectorySlot.slot(for: item.type) {
+            return !ExternalDirectoryNaming.matchesAnyCandidateDestination(
+                currentTarget,
+                itemName: item.path.lastPathComponent,
+                for: slot,
+                externalRoot: externalRootURL
+            )
+        }
+        return normalizedManagementDestination(for: item, currentTarget: currentTarget, externalRootURL: externalRootURL).standardizedFileURL.path
             != currentTarget.standardizedFileURL.path
     }
 
@@ -2145,7 +2157,7 @@ actor DataDirScanner {
 
     private func suggestedDestinationPath(for item: DataDirItem, under externalRoot: URL) -> URL {
         guard item.type != .dotFolder else {
-            return externalRoot.appendingPathComponent(ExternalDirectoryNaming.directoryName(for: item.type, externalRoot: externalRoot)).appendingPathComponent(item.path.lastPathComponent)
+            return externalRoot.appendingPathComponent(ExternalDirectoryNaming.targetDirectoryName(for: item.type)).appendingPathComponent(item.path.lastPathComponent)
         }
 
         let standardizedPath = item.path.standardizedFileURL.path
@@ -2156,7 +2168,7 @@ actor DataDirScanner {
             return externalRoot.appendingPathComponent(relativePath)
         }
 
-        return externalRoot.appendingPathComponent(ExternalDirectoryNaming.directoryName(for: item.type, externalRoot: externalRoot)).appendingPathComponent(item.path.lastPathComponent)
+        return externalRoot.appendingPathComponent(ExternalDirectoryNaming.targetDirectoryName(for: item.type)).appendingPathComponent(item.path.lastPathComponent)
     }
 
     private func buildMatchProfile(bundleID: String?, appName: String) -> AppMatchProfile {

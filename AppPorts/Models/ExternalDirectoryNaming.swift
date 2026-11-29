@@ -3,271 +3,591 @@
 //  AppPorts
 //
 
+import Darwin
 import Foundation
 
-/// 外置存储上「按类型分类」的目录名，可由用户自定义。
+/// 外置存储上支持统一规范与自定义的 AppPorts 专属目录槽位。
 ///
-/// ## 为什么需要它
+/// 其余 `~/Library` 对应目录（`Application Support`、`Caches` 等）保持 macOS 原生英文路径，
+/// `AppPorts.noindex` 保持隐藏聚焦搜索的固定名称。
+enum ExternalDirectorySlot: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case tools
+    case shortcuts
+    case custom
+
+    var id: String { rawValue }
+
+    /// 持久化在 `UserDefaults` 中的稳定键名。
+    ///
+    /// `.tools` / `.custom` 继续沿用 `DataDirType.rawValue`，避免历史记录与配置错位；
+    /// `.shortcuts` 使用历史目录名 `"应用数据目录"` 作为稳定键名。
+    var storageKey: String {
+        switch self {
+        case .tools: return DataDirType.dotFolder.rawValue
+        case .shortcuts: return "应用数据目录"
+        case .custom: return DataDirType.custom.rawValue
+        }
+    }
+
+    /// 新版本默认使用的规范目录名。
+    var defaultName: String {
+        switch self {
+        case .tools: return "AppPorts_Tools"
+        case .shortcuts: return "AppPorts_Shortcuts"
+        case .custom: return "AppPorts_Custom"
+        }
+    }
+
+    /// 旧版本写死的中文目录名，用于兼容识别既有的外置数据。
+    var legacyDefaultName: String {
+        switch self {
+        case .tools: return "工具目录"
+        case .shortcuts: return "应用数据目录"
+        case .custom: return "自定义"
+        }
+    }
+
+    var readmeKind: ExternalDirectoryReadmeService.DirectoryKind {
+        switch self {
+        case .tools: return .tools
+        case .shortcuts: return .shortcuts
+        case .custom: return .custom
+        }
+    }
+
+    var localizedTitle: String {
+        switch self {
+        case .tools: return "工具目录".localized
+        case .shortcuts: return "应用数据快捷方式".localized
+        case .custom: return "其他应用数据".localized
+        }
+    }
+
+    var localizedDescription: String {
+        switch self {
+        case .tools:
+            return "用于存放 ~/.npm、~/.gradle 等点开头的命令行工具目录。".localized
+        case .shortcuts:
+            return "用于存放微信、QQ 等容器数据卷的 Finder 替身快捷方式。".localized
+        case .custom:
+            return "用于存放 Conda 等不在 ~/Library 下的特殊应用数据，不影响侧边栏「目录迁移」。".localized
+        }
+    }
+
+    static func slot(for type: DataDirType) -> ExternalDirectorySlot? {
+        switch type {
+        case .dotFolder: return .tools
+        case .custom: return .custom
+        default: return nil
+        }
+    }
+
+    static func slot(forStorageKey key: String) -> ExternalDirectorySlot? {
+        allCases.first { $0.storageKey == key }
+    }
+}
+
+/// 外置存储专属目录的命名配置、读写分离解析与历史兼容层。
 ///
-/// `DataDirType.rawValue` 历史上被直接当作外置分类目录名使用，其中
-/// `dotFolder`（`工具目录`）与 `custom`（`自定义`）是中文，于是外置路径出现
-/// `.../工具目录/bun` 这种中文目录；界面切成英文也改不了，因为路径走的是
-/// `rawValue` 而不是本地化后的显示名。
+/// ## 核心原则：写入目标与旧数据识别分离
 ///
-/// 与其把名字硬编码成另一种语言，不如交给用户配置：已经有中文目录的用户可以
-/// 保持默认，新用户可以直接用 ASCII 名字。
-///
-/// ## 关键约束：不影响现存的迁移关系
-///
-/// 1. **不改 `rawValue`**。`rawValue` 是记录里的持久化标识
-///    （`container-mounts.plist`、`migration-task-history.json`、
-///    `ManagedDataLinkRecord.dataDirType`），改它会让旧记录解不出来。
-/// 2. **只影响「新建」路径**。已有迁移的绝对路径存在各自记录里
-///    （`destinationPath` / `mountPointPath`），本设置的解析结果不会被回写。
-/// 3. **存在性回退**。改了名字以后，如果新名字的目录还不存在、而旧名字的目录
-///    已经在用，解析结果会**回退到旧名字**。这样扫描器仍然能找到既有目录，
-///    既有的「待接回 / 已链接」状态不会因为一次改名而误判成丢失。
-///
-/// TODO: 后续可以增加一个「批量把现存外置目录改名到新自定义名」的异步迁移任务。
-/// 那需要逐条读回迁移记录、校验卷与软链、在同一个异步任务里改名并回写记录，
-/// 失败可回滚；在当前实现里，改名只对新迁移生效，旧目录仍按旧名使用。
+/// 1. **写入目标（`targetDirectoryName`）**：始终返回当前配置名（未自定义时返回 `AppPorts_xxx`），
+///    **绝不回退到旧目录**，保证用户改名后下一次新迁移或整理操作立刻落入新目录。
+/// 2. **旧数据识别（`candidateDirectoryNames` / `matchesAnyCandidateDestination` / `findExistingItemPath`）**：
+///    按 `当前配置名 → 历史名（新→旧）→ 旧版中文默认名 → 新版默认名` 组成候选链，
+///    且候选目录解析软链后必须仍位于 `externalRoot` 之内，使老版本数据原地保持「已链接」，
+///    本地软链缺失时也能从旧目录找回为「待接回」。
 enum ExternalDirectoryNaming {
 
-    /// 只保存与默认值不同的项：`[DataDirType.rawValue: 用户指定的目录名]`。
     private static let overridesKey = "externalDirectoryNameOverrides"
-
-    /// 每个类型历史上用过的目录名（新的在前），用于改名后仍能找到既有目录：
-    /// `[DataDirType.rawValue: [目录名]]`。
-    ///
-    /// 只靠「配置名 → 默认名」两级回退是不够的：用户把 `工具目录` 设成 `tools`、
-    /// 迁移完成后再改成 `tools222`，此时配置名和默认名在盘上都不存在，回退失败，
-    /// 既有软链就会被判成「待规范」。把用过的名字记下来，解析时按新→旧依次探测，
-    /// 才能真正做到“改名不影响已有迁移”。
     private static let historyKey = "externalDirectoryNameHistory"
 
-    /// 历史最多保留条数，避免无限增长。
     static let maximumHistoryCount = 8
-
-    /// 目录名长度上限，避免拼出过长路径。
     static let maximumNameLength = 40
+
+    private static let reservedLowercasedNames: Set<String> = {
+        var names: Set<String> = [
+            "appports.noindex",
+            "applications",
+            "library",
+        ]
+        for type in DataDirType.allCases where ExternalDirectorySlot.slot(for: type) == nil {
+            names.insert(type.rawValue.lowercased())
+        }
+        return names
+    }()
 
     // MARK: - 读取
 
-    /// 所有用户自定义项（键为 `DataDirType.rawValue`）。
-    static func overrides() -> [String: String] {
-        (UserDefaults.standard.dictionary(forKey: overridesKey) as? [String: String]) ?? [:]
+    static func overrides(defaults: UserDefaults = .standard) -> [String: String] {
+        (defaults.dictionary(forKey: overridesKey) as? [String: String]) ?? [:]
     }
 
-    /// 所有历史名（键为 `DataDirType.rawValue`，值为新的在前的名字数组）。
-    static func histories() -> [String: [String]] {
-        (UserDefaults.standard.dictionary(forKey: historyKey) as? [String: [String]]) ?? [:]
+    static func histories(defaults: UserDefaults = .standard) -> [String: [String]] {
+        (defaults.dictionary(forKey: historyKey) as? [String: [String]]) ?? [:]
     }
 
-    /// 某类型历史上用过的名字，新的在前。
-    static func history(for type: DataDirType) -> [String] {
-        histories()[type.rawValue] ?? []
+    static func history(for slot: ExternalDirectorySlot, defaults: UserDefaults = .standard) -> [String] {
+        histories(defaults: defaults)[slot.storageKey] ?? []
     }
 
-    /// 用户为某类型显式设置的名字；没有设置或设置非法时返回 `nil`。
-    static func configuredName(for type: DataDirType) -> String? {
-        guard let value = overrides()[type.rawValue] else { return nil }
-        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        return isValidName(trimmed) ? trimmed : nil
-    }
-
-    /// 解析某类型该用的外置目录名。
-    ///
-    /// 传入 `externalRoot` 时按「配置名 → 历史名（新→旧）→ 默认名」顺序探测磁盘上
-    /// 已存在的目录，返回第一个命中的名字；一个都不存在时返回配置名（用于新建）。
-    /// 这样无论用户改过几次名字，只要旧目录还在，既有迁移关系就不会被打断。
-    ///
-    /// 候选目录必须**解析软链后仍位于 `externalRoot` 之内**：分类目录若被换成指向
-    /// 内置盘或另一卷的软链，跟随它会让新迁移写到用户所选存储之外。
-    ///
-    /// 传 `nil` 时只返回配置值（用于设置界面展示，不做磁盘探测）。
-    static func directoryName(for type: DataDirType, externalRoot: URL? = nil) -> String {
-        let configured = configuredName(for: type) ?? type.defaultExternalDirectoryName
-        guard let externalRoot else { return configured }
-
-        let fileManager = FileManager.default
-        let resolvedRoot = externalRoot.resolvingSymlinksInPath()
-        for candidate in candidateNames(for: type, configured: configured)
-        where directoryExists(
-            at: externalRoot.appendingPathComponent(candidate),
-            within: resolvedRoot,
-            fileManager: fileManager
-        ) {
-            return candidate
+    static func history(for type: DataDirType, defaults: UserDefaults = .standard) -> [String] {
+        guard let slot = ExternalDirectorySlot.slot(for: type) else {
+            return histories(defaults: defaults)[type.rawValue] ?? []
         }
-        return configured
+        return history(for: slot, defaults: defaults)
     }
 
-    /// 解析候选链：配置名 → 历史名（新→旧，去重）→ 默认名。
-    private static func candidateNames(for type: DataDirType, configured: String) -> [String] {
-        var result: [String] = [configured]
-        for name in history(for: type) where !result.contains(name) {
+    static func configuredName(for slot: ExternalDirectorySlot, defaults: UserDefaults = .standard) -> String? {
+        guard let value = overrides(defaults: defaults)[slot.storageKey] else { return nil }
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard isValidName(trimmed), !isReservedName(trimmed) else { return nil }
+        return trimmed
+    }
+
+    static func configuredName(for type: DataDirType, defaults: UserDefaults = .standard) -> String? {
+        guard let slot = ExternalDirectorySlot.slot(for: type) else { return nil }
+        return configuredName(for: slot, defaults: defaults)
+    }
+
+    /// 展示用与写入用的目标目录名（绝不回退旧目录）。
+    static func targetDirectoryName(for slot: ExternalDirectorySlot, defaults: UserDefaults = .standard) -> String {
+        configuredName(for: slot, defaults: defaults) ?? slot.defaultName
+    }
+
+    static func targetDirectoryName(for type: DataDirType, defaults: UserDefaults = .standard) -> String {
+        guard let slot = ExternalDirectorySlot.slot(for: type) else {
+            return type.defaultExternalDirectoryName
+        }
+        return targetDirectoryName(for: slot, defaults: defaults)
+    }
+
+    static func displayName(for slot: ExternalDirectorySlot, defaults: UserDefaults = .standard) -> String {
+        targetDirectoryName(for: slot, defaults: defaults)
+    }
+
+    static func displayName(for type: DataDirType, defaults: UserDefaults = .standard) -> String {
+        targetDirectoryName(for: type, defaults: defaults)
+    }
+
+    static func isCustomized(_ slot: ExternalDirectorySlot, defaults: UserDefaults = .standard) -> Bool {
+        configuredName(for: slot, defaults: defaults) != nil
+    }
+
+    static func isCustomized(_ type: DataDirType, defaults: UserDefaults = .standard) -> Bool {
+        configuredName(for: type, defaults: defaults) != nil
+    }
+
+    // MARK: - 候选解析与防逃逸校验
+
+    /// 返回用于识别既有目录的候选目录名列表（有序去重）：
+    /// `当前目标名 → 历史名（新→旧）→ 旧中文默认名 → 新默认名`。
+    static func candidateDirectoryNames(
+        for slot: ExternalDirectorySlot,
+        defaults: UserDefaults = .standard
+    ) -> [String] {
+        var result: [String] = [targetDirectoryName(for: slot, defaults: defaults)]
+        for name in history(for: slot, defaults: defaults) where !result.contains(name) {
             result.append(name)
         }
-        let fallback = type.defaultExternalDirectoryName
-        if !result.contains(fallback) {
+        for fallback in [slot.legacyDefaultName, slot.defaultName] where !result.contains(fallback) {
             result.append(fallback)
         }
         return result
     }
 
-    /// 展示用：该类型当前生效的名字（不回退，仅反映配置）。
-    static func displayName(for type: DataDirType) -> String {
-        configuredName(for: type) ?? type.defaultExternalDirectoryName
+    private struct DirectoryIdentity: Hashable {
+        let device: dev_t
+        let inode: ino_t
+
+        static func capture(at url: URL) -> DirectoryIdentity? {
+            var info = stat()
+            guard stat(url.standardizedFileURL.path, &info) == 0,
+                  (info.st_mode & S_IFMT) == S_IFDIR else {
+                return nil
+            }
+            return DirectoryIdentity(device: info.st_dev, inode: info.st_ino)
+        }
     }
 
-    static func isCustomized(_ type: DataDirType) -> Bool {
-        configuredName(for: type) != nil
+    /// 判断两个路径是否指向磁盘上同一个物理目录（用于兼容不区分大小写卷下的大小写别名）。
+    static func isSamePhysicalDirectory(_ lhs: URL, _ rhs: URL) -> Bool {
+        if lhs.standardizedFileURL.path == rhs.standardizedFileURL.path {
+            return true
+        }
+        guard let left = DirectoryIdentity.capture(at: lhs),
+              let right = DirectoryIdentity.capture(at: rhs) else {
+            return false
+        }
+        return left == right
+    }
+
+    /// 返回当前外置根目录下真实存在且未通过软链逃逸出根目录的候选分类目录 URL（按物理目录身份去重）。
+    static func existingCandidateDirectories(
+        for slot: ExternalDirectorySlot,
+        externalRoot: URL,
+        defaults: UserDefaults = .standard,
+        fileManager: FileManager = .default
+    ) -> [URL] {
+        let standardizedRoot = externalRoot.standardizedFileURL
+        let resolvedRoot = standardizedRoot.resolvingSymlinksInPath()
+        var seenIdentities: Set<DirectoryIdentity> = []
+        var seenPaths: Set<String> = []
+        var results: [URL] = []
+
+        for name in candidateDirectoryNames(for: slot, defaults: defaults) {
+            let dir = standardizedRoot.appendingPathComponent(name)
+            guard directoryExists(at: dir, within: resolvedRoot, fileManager: fileManager) else {
+                continue
+            }
+            if let identity = DirectoryIdentity.capture(at: dir) {
+                guard seenIdentities.insert(identity).inserted else { continue }
+            } else {
+                guard seenPaths.insert(dir.standardizedFileURL.path).inserted else { continue }
+            }
+            results.append(dir)
+        }
+        return results
+    }
+
+    /// 返回当前外置根目录下真正属于“非当前目标名”的旧候选目录（剔除与当前目标目录同物理身份的大小写别名）。
+    static func legacyExistingDirectories(
+        for slot: ExternalDirectorySlot,
+        externalRoot: URL,
+        defaults: UserDefaults = .standard,
+        fileManager: FileManager = .default
+    ) -> [URL] {
+        let standardizedRoot = externalRoot.standardizedFileURL
+        let targetName = targetDirectoryName(for: slot, defaults: defaults)
+        let targetDir = standardizedRoot.appendingPathComponent(targetName)
+
+        return existingCandidateDirectories(
+            for: slot,
+            externalRoot: standardizedRoot,
+            defaults: defaults,
+            fileManager: fileManager
+        ).filter { dir in
+            dir.lastPathComponent != targetName && !isSamePhysicalDirectory(dir, targetDir)
+        }
+    }
+
+    /// 判断当前软链目标是否落在任一合法候选分类目录下（用于避免改名或升级后误判「待规范」）。
+    static func matchesAnyCandidateDestination(
+        _ destination: URL,
+        itemName: String,
+        for slot: ExternalDirectorySlot,
+        externalRoot: URL,
+        defaults: UserDefaults = .standard,
+        fileManager: FileManager = .default
+    ) -> Bool {
+        let standardizedRoot = externalRoot.standardizedFileURL
+        let resolvedRoot = standardizedRoot.resolvingSymlinksInPath()
+        let standardizedDestinationPath = destination.standardizedFileURL.path
+
+        for name in candidateDirectoryNames(for: slot, defaults: defaults) {
+            let categoryDir = standardizedRoot.appendingPathComponent(name)
+            guard directoryExists(at: categoryDir, within: resolvedRoot, fileManager: fileManager) else {
+                continue
+            }
+            let expectedPath = categoryDir.appendingPathComponent(itemName).standardizedFileURL.path
+            if standardizedDestinationPath == expectedPath
+                || DataPathTopology.relationship(standardizedDestinationPath, expectedPath) == .same {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// 按候选链顺序探测外置盘上具体存在的子目录（`<externalRoot>/<候选名>/<itemName>`），
+    /// 用于在本地软链缺失时仍能发现旧目录下的「待接回」副本。
+    static func findExistingItemPath(
+        itemName: String,
+        for slot: ExternalDirectorySlot,
+        externalRoot: URL,
+        defaults: UserDefaults = .standard,
+        fileManager: FileManager = .default
+    ) -> URL? {
+        let standardizedRoot = externalRoot.standardizedFileURL
+        let resolvedRoot = standardizedRoot.resolvingSymlinksInPath()
+
+        for name in candidateDirectoryNames(for: slot, defaults: defaults) {
+            let categoryDir = standardizedRoot.appendingPathComponent(name)
+            guard directoryExists(at: categoryDir, within: resolvedRoot, fileManager: fileManager) else {
+                continue
+            }
+            let itemURL = categoryDir.appendingPathComponent(itemName).standardizedFileURL
+            if realDirectoryExists(at: itemURL, fileManager: fileManager) {
+                return itemURL
+            }
+        }
+        return nil
     }
 
     // MARK: - 写入
 
-    /// 设置某类型的目录名。
-    ///
-    /// 约定：
-    /// - `nil`、空串、全空白 → **清除**自定义，回到默认名（返回 `true`）；
-    /// - 与默认名相同 → 清除；
-    /// - 其余必须通过 `isValidName`，**不做静默 trim**：首尾带空白的输入直接拒绝，
-    ///   否则设置界面提示的“首尾不能有空白”会和实际行为不一致。
-    ///
-    /// 每次真正改名时，会把**改之前那个名字**记进历史，供解析时回退探测。
-    /// 这是“改名不影响已有迁移”的关键：旧目录还在原名字下时，解析会继续用它。
     @discardableResult
-    static func setDirectoryName(_ name: String?, for type: DataDirType) -> Bool {
+    static func setDirectoryName(
+        _ name: String?,
+        for slot: ExternalDirectorySlot,
+        defaults: UserDefaults = .standard
+    ) -> Bool {
         let candidate = name ?? ""
-        var values = overrides()
-        let previousName = configuredName(for: type) ?? type.defaultExternalDirectoryName
+        var values = overrides(defaults: defaults)
+        let previousName = targetDirectoryName(for: slot, defaults: defaults)
 
         let isBlank = candidate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        let removing = isBlank || candidate == type.defaultExternalDirectoryName
-        if !removing, !isValidName(candidate) {
-            return false
+        let removing = isBlank || candidate == slot.defaultName
+        let nextName = removing ? slot.defaultName : candidate
+
+        if !removing {
+            guard isValidName(candidate), !isReservedName(candidate) else {
+                return false
+            }
+        }
+
+        // 防止不同槽位指向同一目录，造成数据或替身混杂。
+        for other in ExternalDirectorySlot.allCases where other != slot {
+            if targetDirectoryName(for: other, defaults: defaults).caseInsensitiveCompare(nextName) == .orderedSame {
+                return false
+            }
         }
 
         if removing {
-            values.removeValue(forKey: type.rawValue)
+            values.removeValue(forKey: slot.storageKey)
         } else {
-            values[type.rawValue] = candidate
+            values[slot.storageKey] = candidate
         }
 
         if values.isEmpty {
-            UserDefaults.standard.removeObject(forKey: overridesKey)
+            defaults.removeObject(forKey: overridesKey)
         } else {
-            UserDefaults.standard.set(values, forKey: overridesKey)
+            defaults.set(values, forKey: overridesKey)
         }
 
-        // 旧名字与最终生效的名字不同，说明发生过改名：留下历史备查。
-        let nextName = removing ? type.defaultExternalDirectoryName : candidate
         if previousName != nextName, isValidName(previousName) {
-            rememberName(previousName, for: type)
+            rememberName(previousName, for: slot, defaults: defaults)
         }
         return true
     }
 
-    /// 把某个名字追加进历史（新的在前，去重，限长）。
-    static func rememberName(_ name: String, for type: DataDirType) {
-        guard isValidName(name) else { return }
-        var all = histories()
-        var names = all[type.rawValue] ?? []
+    /// 批量更新多个槽位的目录名，支持跨槽位同时调整或互换名称。
+    @discardableResult
+    static func setDirectoryNames(
+        _ updates: [ExternalDirectorySlot: String?],
+        defaults: UserDefaults = .standard
+    ) -> Bool {
+        var resolved: [ExternalDirectorySlot: (next: String, removing: Bool)] = [:]
+        var effectiveNames: [ExternalDirectorySlot: String] = [:]
+
+        for slot in ExternalDirectorySlot.allCases {
+            if let raw = updates[slot] {
+                let candidate = raw ?? ""
+                let isBlank = candidate.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                let removing = isBlank || candidate == slot.defaultName
+                let nextName = removing ? slot.defaultName : candidate
+                if !removing {
+                    guard isValidName(candidate), !isReservedName(candidate) else {
+                        return false
+                    }
+                }
+                resolved[slot] = (nextName, removing)
+                effectiveNames[slot] = nextName
+            } else {
+                effectiveNames[slot] = targetDirectoryName(for: slot, defaults: defaults)
+            }
+        }
+
+        let lowercased = effectiveNames.values.map { $0.lowercased() }
+        guard Set(lowercased).count == effectiveNames.count else {
+            return false
+        }
+
+        var values = overrides(defaults: defaults)
+        for (slot, entry) in resolved {
+            let previousName = targetDirectoryName(for: slot, defaults: defaults)
+            if entry.removing {
+                values.removeValue(forKey: slot.storageKey)
+            } else {
+                values[slot.storageKey] = entry.next
+            }
+            if previousName != entry.next, isValidName(previousName) {
+                rememberName(previousName, for: slot, defaults: defaults)
+            }
+        }
+
+        if values.isEmpty {
+            defaults.removeObject(forKey: overridesKey)
+        } else {
+            defaults.set(values, forKey: overridesKey)
+        }
+        return true
+    }
+
+    @discardableResult
+    static func setDirectoryName(
+        _ name: String?,
+        for type: DataDirType,
+        defaults: UserDefaults = .standard
+    ) -> Bool {
+        guard let slot = ExternalDirectorySlot.slot(for: type) else {
+            return false
+        }
+        return setDirectoryName(name, for: slot, defaults: defaults)
+    }
+
+    static func rememberName(
+        _ name: String,
+        for slot: ExternalDirectorySlot,
+        defaults: UserDefaults = .standard
+    ) {
+        guard isValidName(name), !isReservedName(name) else { return }
+        var all = histories(defaults: defaults)
+        var names = all[slot.storageKey] ?? []
         names.removeAll { $0 == name }
         names.insert(name, at: 0)
         if names.count > maximumHistoryCount {
             names = Array(names.prefix(maximumHistoryCount))
         }
-        all[type.rawValue] = names
-        UserDefaults.standard.set(all, forKey: historyKey)
+        all[slot.storageKey] = names
+        defaults.set(all, forKey: historyKey)
     }
 
-    /// 从一条真实的迁移目标里学习该类型实际使用的目录名。
-    ///
-    /// 迁移目标形如 `<externalRoot>/<分类目录>/<数据目录>`，第一段就是分类目录名。
-    /// 学到以后，即使配置被清空/改名、或用户从旧版本升级上来（历史为空），
-    /// 解析也能回退到这个真实在用的名字，不会把既有迁移判成「待规范」。
-    ///
-    /// - Returns: 学到（或已在历史中）的目录名；目标不在 `externalRoot` 之下时返回 `nil`。
+    static func rememberName(
+        _ name: String,
+        for type: DataDirType,
+        defaults: UserDefaults = .standard
+    ) {
+        guard let slot = ExternalDirectorySlot.slot(for: type) else { return }
+        rememberName(name, for: slot, defaults: defaults)
+    }
+
+    /// 从真实软链目标学习实际在用的目录名（补全历史以防升级或手动重置后失联）。
     @discardableResult
-    static func learnDirectoryName(from destination: URL, externalRoot: URL, for type: DataDirType) -> String? {
+    static func learnDirectoryName(
+        from destination: URL,
+        externalRoot: URL,
+        for slot: ExternalDirectorySlot,
+        defaults: UserDefaults = .standard
+    ) -> String? {
         let rootPath = externalRoot.standardizedFileURL.path
         let targetPath = destination.standardizedFileURL.path
         guard targetPath.hasPrefix(rootPath + "/") else { return nil }
 
         let relative = String(targetPath.dropFirst(rootPath.count + 1))
         guard let name = relative.split(separator: "/").first.map(String.init),
-              isValidName(name) else { return nil }
+              isValidName(name),
+              !isReservedName(name) else {
+            return nil
+        }
 
-        // 已经在候选链里就不必重复写盘。
-        if !history(for: type).contains(name) {
-            rememberName(name, for: type)
+        if !history(for: slot, defaults: defaults).contains(name) {
+            rememberName(name, for: slot, defaults: defaults)
         }
         return name
     }
 
-    /// 恢复某类型的默认目录名。
-    static func reset(_ type: DataDirType) {
-        setDirectoryName(nil, for: type)
+    @discardableResult
+    static func learnDirectoryName(
+        from destination: URL,
+        externalRoot: URL,
+        for type: DataDirType,
+        defaults: UserDefaults = .standard
+    ) -> String? {
+        guard let slot = ExternalDirectorySlot.slot(for: type) else { return nil }
+        return learnDirectoryName(from: destination, externalRoot: externalRoot, for: slot, defaults: defaults)
     }
 
-    /// 恢复全部类型的默认目录名。
-    ///
-    /// 与 `reset(_:)` 一致：清空自定义之前先把当前生效的名字记进历史。
-    /// 否则已按旧名字迁移、但本地软链暂时缺失的目录会失去回退候选，
-    /// 下次扫描不再探测 `externalRoot/<旧名>`，该副本就再也不会被识别为「待接回」。
-    static func resetAll() {
-        for (rawValue, name) in overrides() {
-            guard let type = DataDirType(rawValue: rawValue) else { continue }
+    static func reset(_ slot: ExternalDirectorySlot, defaults: UserDefaults = .standard) {
+        setDirectoryName(nil, for: slot, defaults: defaults)
+    }
+
+    static func reset(_ type: DataDirType, defaults: UserDefaults = .standard) {
+        guard let slot = ExternalDirectorySlot.slot(for: type) else { return }
+        reset(slot, defaults: defaults)
+    }
+
+    static func resetAll(defaults: UserDefaults = .standard) {
+        for (rawKey, name) in overrides(defaults: defaults) {
+            guard let slot = ExternalDirectorySlot.slot(forStorageKey: rawKey) else { continue }
             let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-            if trimmed != type.defaultExternalDirectoryName, isValidName(trimmed) {
-                rememberName(trimmed, for: type)
+            if trimmed != slot.defaultName, isValidName(trimmed), !isReservedName(trimmed) {
+                rememberName(trimmed, for: slot, defaults: defaults)
             }
         }
-        UserDefaults.standard.removeObject(forKey: overridesKey)
+        defaults.removeObject(forKey: overridesKey)
     }
 
-    /// 清空历史（测试与“彻底重置”用）。
-    static func resetHistory() {
-        UserDefaults.standard.removeObject(forKey: historyKey)
+    static func resetHistory(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: historyKey)
     }
 
     // MARK: - 校验
 
-    /// 目录名是否可以安全地当作单个路径分量。
-    ///
-    /// 拒绝：空、含 `/` 或 `:`（路径分隔与 APFS 保留）、首尾空白、`.`/`..`、
-    /// 以 `.` 开头（会被当作隐藏目录，且与 `~/.xxx` 混淆）、超长。
     static func isValidName(_ name: String) -> Bool {
         guard !name.isEmpty, name.count <= maximumNameLength else { return false }
         guard name != ".", name != "..", !name.hasPrefix(".") else { return false }
         guard !name.contains("/"), !name.contains(":") else { return false }
         guard name == name.trimmingCharacters(in: .whitespacesAndNewlines) else { return false }
-        // 控制字符与换行会破坏 shell、日志与文件系统表示。
         guard !name.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else {
             return false
         }
         return true
     }
 
-    /// 校验失败原因，供设置界面提示。
-    ///
-    /// 只用一条通用文案：具体规则（不能含 `/`、`:`，不能以点开头等）在设置界面
-    /// 作为固定说明展示，避免把多种错误分别做成多条待翻译字符串。
-    static func validationMessage(for name: String) -> String? {
+    static func isReservedName(_ name: String) -> Bool {
+        reservedLowercasedNames.contains(name.lowercased())
+    }
+
+    static func validationMessage(
+        for name: String,
+        slot: ExternalDirectorySlot? = nil,
+        plannedNames: [ExternalDirectorySlot: String]? = nil,
+        defaults: UserDefaults = .standard
+    ) -> String? {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        // 空值表示“清除自定义、回到默认”，是合法输入，不报错。
-        if trimmed.isEmpty { return nil }
-        return isValidName(name) ? nil : "名称不合法".localized
+        let effectiveName: String
+        if trimmed.isEmpty {
+            guard let slot else { return nil }
+            effectiveName = slot.defaultName
+        } else {
+            guard isValidName(name) else {
+                return "名称不合法".localized
+            }
+            if isReservedName(name) {
+                return "不能使用系统或 AppPorts 保留目录名。".localized
+            }
+            effectiveName = name
+        }
+
+        if let slot {
+            for other in ExternalDirectorySlot.allCases where other != slot {
+                let otherDraft = plannedNames?[other]
+                let otherEffective: String
+                if let otherDraft {
+                    otherEffective = otherDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? other.defaultName
+                        : otherDraft
+                } else {
+                    otherEffective = targetDirectoryName(for: other, defaults: defaults)
+                }
+                if effectiveName.caseInsensitiveCompare(otherEffective) == .orderedSame {
+                    return "不能与其他外置目录使用相同的名称。".localized
+                }
+            }
+        }
+        return nil
+    }
+
+    // MARK: - 兼容性支持范围
+
+    static let customizableTypes: [DataDirType] = [.dotFolder, .custom]
+
+    static func supportsCustomName(_ type: DataDirType) -> Bool {
+        ExternalDirectorySlot.slot(for: type) != nil
     }
 
     // MARK: - 私有
 
-    /// 候选目录是否存在，且解析软链后仍位于 `root` 之内。
-    ///
-    /// `fileExists` 会跟随软链。若分类目录被换成指向内置盘或另一卷的软链，
-    /// 仅凭存在性判断就会选中它，后续新迁移会被写到用户所选存储之外。
-    /// 因此这里对候选路径做一次软链解析，并与已解析的根目录比较。
     private static func directoryExists(
         at url: URL,
         within root: URL,
@@ -275,7 +595,6 @@ enum ExternalDirectoryNaming {
     ) -> Bool {
         var isDirectory: ObjCBool = false
         let exists = fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory)
-        // 外置目录可能是挂载点或软链，`fileExists` 在少数情况下会落空，再看一次软链。
         let isCandidate = exists
             ? isDirectory.boolValue
             : (try? fileManager.destinationOfSymbolicLink(atPath: url.path)) != nil
@@ -286,15 +605,12 @@ enum ExternalDirectoryNaming {
         return resolvedPath == rootPath || resolvedPath.hasPrefix(rootPath + "/")
     }
 
-    /// 真正支持自定义目录名的类型。
-    ///
-    /// 只有 `dotFolder` 与 `custom` 的外置路径由本层决定：它们的分类目录就是
-    /// `<externalRoot>/<目录名>/…`。其余类型的路径在 `~/Library` 之下，迁移后按
-    /// `Library` 相对结构平铺到 `<externalRoot>/<相对路径>`，分类目录名由该结构
-    /// 本身决定，自定义名字不会生效也不应生效——改了会让既有迁移整体错位。
-    static let customizableTypes: [DataDirType] = [.dotFolder, .custom]
-
-    static func supportsCustomName(_ type: DataDirType) -> Bool {
-        customizableTypes.contains(type)
+    private static func realDirectoryExists(at url: URL, fileManager: FileManager) -> Bool {
+        var isDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory),
+              isDirectory.boolValue else {
+            return false
+        }
+        return (try? fileManager.destinationOfSymbolicLink(atPath: url.path)) == nil
     }
 }

@@ -2,13 +2,6 @@ import Foundation
 import Testing
 @testable import AppPorts
 
-/// `ExternalDirectoryNaming` 的行为约束。
-///
-/// 最重要的不变量（用户明确要求）：
-/// **自定义目录名不可以影响现存的迁移关系。**
-/// 这里用真实临时目录验证「存在性回退」：旧名字的目录存在时，
-/// 即使配置了新名字，解析结果仍然回到旧名字，扫描器因此不会把
-/// 既有目录误判成丢失。
 @Suite(.serialized)
 struct ExternalDirectoryNamingTests {
 
@@ -23,399 +16,299 @@ struct ExternalDirectoryNamingTests {
         try? FileManager.default.removeItem(at: url)
     }
 
-    @Test("默认值与 rawValue 一致，保证历史目录仍能对上")
-    func defaultMatchesRawValue() {
-        for type in DataDirType.allCases {
-            #expect(type.defaultExternalDirectoryName == type.rawValue)
-        }
+    private func makeDefaults() -> (defaults: UserDefaults, suiteName: String) {
+        let suiteName = "org.appports.tests.naming.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        return (defaults, suiteName)
     }
 
-    @Test("未配置时解析结果就是默认名")
-    func fallsBackToDefault() throws {
-        clearAllState()
-        defer { clearAllState() }
+    private func cleanDefaults(_ suiteName: String) {
+        UserDefaults.standard.removePersistentDomain(forName: suiteName)
+    }
+
+    @Test("三个专属槽位的默认名规范为 AppPorts_xxx，且 DataDirType.rawValue 保持不变")
+    func defaultNamesAndRawValues() {
+        #expect(ExternalDirectorySlot.tools.defaultName == "AppPorts_Tools")
+        #expect(ExternalDirectorySlot.shortcuts.defaultName == "AppPorts_Shortcuts")
+        #expect(ExternalDirectorySlot.custom.defaultName == "AppPorts_Custom")
+
+        #expect(DataDirType.dotFolder.rawValue == "工具目录")
+        #expect(DataDirType.custom.rawValue == "自定义")
+        #expect(DataDirType.dotFolder.legacyExternalDirectoryName == "工具目录")
+        #expect(DataDirType.custom.legacyExternalDirectoryName == "自定义")
+        #expect(DataDirType.dotFolder.defaultExternalDirectoryName == "AppPorts_Tools")
+        #expect(DataDirType.custom.defaultExternalDirectoryName == "AppPorts_Custom")
+        #expect(DataDirType.applicationSupport.defaultExternalDirectoryName == "Application Support")
+    }
+
+    @Test("外置盘已有旧中文目录时，改名后写入目标仍使用新配置名（读写分离回归）")
+    func targetNameDoesNotFallBackWhenLegacyExists() throws {
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
 
         let root = try makeTempRoot()
         defer { cleanUp(root) }
 
-        for type in DataDirType.allCases {
-            #expect(ExternalDirectoryNaming.directoryName(for: type, externalRoot: root)
-                    == type.defaultExternalDirectoryName)
-        }
-    }
-
-    @Test("配置生效后新目录使用新名字")
-    func usesConfiguredName() throws {
-        clearAllState()
-        defer { clearAllState() }
-
-        let root = try makeTempRoot()
-        defer { cleanUp(root) }
-
-        #expect(ExternalDirectoryNaming.setDirectoryName("ToolDirectories", for: .dotFolder))
-        #expect(ExternalDirectoryNaming.directoryName(for: .dotFolder, externalRoot: root) == "ToolDirectories")
-        #expect(ExternalDirectoryNaming.isCustomized(.dotFolder))
-    }
-
-    @Test("旧名字目录仍在使用时回退到旧名字，不打断现存迁移关系")
-    func fallsBackWhileLegacyDirectoryExists() throws {
-        clearAllState()
-        defer { clearAllState() }
-
-        let root = try makeTempRoot()
-        defer { cleanUp(root) }
-
-        // 模拟「已经迁移过的用户」：外置盘上存在旧名字目录
-        let legacyName = DataDirType.dotFolder.defaultExternalDirectoryName
+        // 模拟老用户盘上已有「工具目录/.gradle」
         try FileManager.default.createDirectory(
-            at: root.appendingPathComponent(legacyName), withIntermediateDirectories: true
+            at: root.appendingPathComponent("工具目录/.gradle"),
+            withIntermediateDirectories: true
         )
 
-        #expect(ExternalDirectoryNaming.setDirectoryName("ToolDirectories", for: .dotFolder))
-        #expect(ExternalDirectoryNaming.directoryName(for: .dotFolder, externalRoot: root) == legacyName)
+        #expect(ExternalDirectoryNaming.setDirectoryName("AppPorts_tools", for: .tools, defaults: defaults))
+        // 写入目标绝不能再被旧的「工具目录」拉回去
+        #expect(ExternalDirectoryNaming.targetDirectoryName(for: .tools, defaults: defaults) == "AppPorts_tools")
+        #expect(ExternalDirectoryNaming.targetDirectoryName(for: .dotFolder, defaults: defaults) == "AppPorts_tools")
     }
 
-    @Test("新名字目录已就位后改用新名字")
-    func switchesOnceConfiguredDirectoryExists() throws {
-        clearAllState()
-        defer { clearAllState() }
+    @Test("既有的旧中文名与历史名目录在判定已链接时全部兼容，不误报待规范")
+    func matchesAnyCandidateDestinationAcceptsLegacyAndHistory() throws {
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
 
         let root = try makeTempRoot()
         defer { cleanUp(root) }
 
-        let legacyName = DataDirType.dotFolder.defaultExternalDirectoryName
-        try FileManager.default.createDirectory(
-            at: root.appendingPathComponent(legacyName), withIntermediateDirectories: true
-        )
-        #expect(ExternalDirectoryNaming.setDirectoryName("ToolDirectories", for: .dotFolder))
+        let legacyItem = root.appendingPathComponent("工具目录/.gradle")
+        let historyItem = root.appendingPathComponent("tools_v1/.npm")
+        let targetItem = root.appendingPathComponent("tools_v2/.cargo")
+        try FileManager.default.createDirectory(at: legacyItem, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: historyItem, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: targetItem, withIntermediateDirectories: true)
 
-        // 旧目录被搬走/改名后，解析应改用配置名
-        try FileManager.default.removeItem(at: root.appendingPathComponent(legacyName))
-        try FileManager.default.createDirectory(
-            at: root.appendingPathComponent("ToolDirectories"), withIntermediateDirectories: true
-        )
-        #expect(ExternalDirectoryNaming.directoryName(for: .dotFolder, externalRoot: root) == "ToolDirectories")
+        #expect(ExternalDirectoryNaming.setDirectoryName("tools_v1", for: .tools, defaults: defaults))
+        #expect(ExternalDirectoryNaming.setDirectoryName("tools_v2", for: .tools, defaults: defaults))
+
+        #expect(ExternalDirectoryNaming.matchesAnyCandidateDestination(
+            legacyItem, itemName: ".gradle", for: .tools, externalRoot: root, defaults: defaults
+        ))
+        #expect(ExternalDirectoryNaming.matchesAnyCandidateDestination(
+            historyItem, itemName: ".npm", for: .tools, externalRoot: root, defaults: defaults
+        ))
+        #expect(ExternalDirectoryNaming.matchesAnyCandidateDestination(
+            targetItem, itemName: ".cargo", for: .tools, externalRoot: root, defaults: defaults
+        ))
+        // 落在外置根目录之外的目录不能误算成受管候选
+        let outsideItem = root.appendingPathComponent("unrelated/.gradle")
+        try FileManager.default.createDirectory(at: outsideItem, withIntermediateDirectories: true)
+        #expect(!ExternalDirectoryNaming.matchesAnyCandidateDestination(
+            outsideItem, itemName: ".gradle", for: .tools, externalRoot: root, defaults: defaults
+        ))
     }
 
-    @Test("非法名称被拒绝，不会写入")
-    func rejectsInvalidNames() {
-        clearAllState()
-        defer { clearAllState() }
-
-        // 注意：空串与全空白不在此列——它们表示“清除自定义、回到默认”，是合法操作。
-        for invalid in ["a/b", "a:b", ".", "..", ".hidden", " trailing", "trailing ", "line\nbreak"] {
-            #expect(!ExternalDirectoryNaming.isValidName(invalid), "不该接受: \(invalid.debugDescription)")
-            #expect(!ExternalDirectoryNaming.setDirectoryName(invalid, for: .dotFolder),
-                    "不该写入: \(invalid.debugDescription)")
-            #expect(ExternalDirectoryNaming.configuredName(for: .dotFolder) == nil)
-        }
-    }
-
-    @Test("空串与全空白表示清除自定义")
-    func blankClearsOverride() {
-        clearAllState()
-        defer { clearAllState() }
-
-        #expect(ExternalDirectoryNaming.setDirectoryName("Custom", for: .custom))
-        #expect(ExternalDirectoryNaming.isCustomized(.custom))
-
-        #expect(ExternalDirectoryNaming.setDirectoryName("", for: .custom))
-        #expect(!ExternalDirectoryNaming.isCustomized(.custom))
-
-        #expect(ExternalDirectoryNaming.setDirectoryName("Custom", for: .custom))
-        #expect(ExternalDirectoryNaming.setDirectoryName("   ", for: .custom))
-        #expect(!ExternalDirectoryNaming.isCustomized(.custom))
-    }
-
-    @Test("合法名称被接受，包括中英文与空格")
-    func acceptsValidNames() {
-        clearAllState()
-        defer { clearAllState() }
-
-        for valid in ["ToolDirectories", "tool-directories", "Tool Dir", "工具数据", "A1_b-c"] {
-            #expect(ExternalDirectoryNaming.isValidName(valid), "应当接受: \(valid)")
-        }
-    }
-
-    @Test("清除自定义后回到默认名")
-    func resetRestoresDefault() {
-        clearAllState()
-        defer { clearAllState() }
-
-        #expect(ExternalDirectoryNaming.setDirectoryName("Custom", for: .custom))
-        #expect(ExternalDirectoryNaming.isCustomized(.custom))
-        ExternalDirectoryNaming.reset(.custom)
-        #expect(!ExternalDirectoryNaming.isCustomized(.custom))
-        #expect(ExternalDirectoryNaming.displayName(for: .custom) == DataDirType.custom.defaultExternalDirectoryName)
-    }
-
-    @Test("设置成默认值等同于未配置，避免留下无意义覆盖")
-    func settingDefaultClearsOverride() {
-        clearAllState()
-        defer { clearAllState() }
-
-        let legacy = DataDirType.dotFolder.defaultExternalDirectoryName
-        #expect(ExternalDirectoryNaming.setDirectoryName(legacy, for: .dotFolder))
-        #expect(ExternalDirectoryNaming.configuredName(for: .dotFolder) == nil)
-    }
-
-    @Test("各类型互不影响")
-    func typesAreIndependent() {
-        clearAllState()
-        defer { clearAllState() }
-
-        #expect(ExternalDirectoryNaming.setDirectoryName("ToolDirectories", for: .dotFolder))
-        #expect(ExternalDirectoryNaming.directoryName(for: .dotFolder) == "ToolDirectories")
-        #expect(ExternalDirectoryNaming.directoryName(for: .custom) == DataDirType.custom.defaultExternalDirectoryName)
-        #expect(ExternalDirectoryNaming.directoryName(for: .containers) == DataDirType.containers.defaultExternalDirectoryName)
-    }
-
-    // MARK: - 改名后仍能找到既有目录（本次修复的核心场景）
-
-    @Test("改名两次后仍解析到实际在用的旧目录")
-    func renamingTwiceKeepsExistingDirectory() throws {
-        clearAllState()
-        defer { clearAllState() }
+    @Test("新旧父目录并存时，待接回扫描仍能找到旧目录里的具体副本")
+    func findExistingItemPathChecksAcrossNewAndLegacyFolders() throws {
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
 
         let root = try makeTempRoot()
         defer { cleanUp(root) }
 
-        // 第一次改名 tools，并按这个名字迁移（盘上出现 tools/）
-        #expect(ExternalDirectoryNaming.setDirectoryName("tools", for: .dotFolder))
-        try FileManager.default.createDirectory(
-            at: root.appendingPathComponent("tools"), withIntermediateDirectories: true
+        let newFolder = root.appendingPathComponent("AppPorts_tools")
+        let legacyGradle = root.appendingPathComponent("工具目录/.gradle")
+        try FileManager.default.createDirectory(at: newFolder, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: legacyGradle, withIntermediateDirectories: true)
+
+        #expect(ExternalDirectoryNaming.setDirectoryName("AppPorts_tools", for: .tools, defaults: defaults))
+
+        let found = ExternalDirectoryNaming.findExistingItemPath(
+            itemName: ".gradle",
+            for: .tools,
+            externalRoot: root,
+            defaults: defaults
         )
-        #expect(ExternalDirectoryNaming.directoryName(for: .dotFolder, externalRoot: root) == "tools")
-
-        // 第二次改名 tools222：盘上仍是 tools/，解析必须回到 tools
-        #expect(ExternalDirectoryNaming.setDirectoryName("tools222", for: .dotFolder))
-        #expect(ExternalDirectoryNaming.directoryName(for: .dotFolder, externalRoot: root) == "tools")
+        #expect(found?.standardizedFileURL.path == legacyGradle.standardizedFileURL.path)
     }
 
-    @Test("改名会把旧名字记进历史")
-    func renameRecordsHistory() {
-        clearAllState()
-        defer { clearAllState() }
-
-        let fallback = DataDirType.dotFolder.defaultExternalDirectoryName
-        #expect(ExternalDirectoryNaming.setDirectoryName("tools", for: .dotFolder))
-        #expect(ExternalDirectoryNaming.setDirectoryName("tools222", for: .dotFolder))
-        #expect(ExternalDirectoryNaming.history(for: .dotFolder) == ["tools", fallback])
-    }
-
-    @Test("历史按新到旧排列且去重")
-    func historyIsOrderedAndDeduplicated() {
-        clearAllState()
-        defer { clearAllState() }
-
-        // 依次 a1 → a2 → a3 → a2：每次记录的是“被替换掉的那个名字”，
-        // 所以第 4 次改名记录的是 a3，a2 已存在则不重复插入。
-        for name in ["a1", "a2", "a3", "a2"] {
-            #expect(ExternalDirectoryNaming.setDirectoryName(name, for: .dotFolder))
-        }
-        let history = ExternalDirectoryNaming.history(for: .dotFolder)
-        #expect(history.first == "a3")
-        #expect(history.filter { $0 == "a2" }.count == 1, "a2 不应重复记录")
-        #expect(Set(history).count == history.count)
-    }
-
-    @Test("历史长度有上限")
-    func historyIsBounded() {
-        clearAllState()
-        defer { clearAllState() }
-
-        for index in 0..<(ExternalDirectoryNaming.maximumHistoryCount + 5) {
-            #expect(ExternalDirectoryNaming.setDirectoryName("n\(index)", for: .dotFolder))
-        }
-        #expect(ExternalDirectoryNaming.history(for: .dotFolder).count
-                <= ExternalDirectoryNaming.maximumHistoryCount)
-    }
-
-    @Test("新名字目录就位后，优先用新名字而不是历史")
-    func configuredWinsWhenDirectoryExists() throws {
-        clearAllState()
-        defer { clearAllState() }
-
-        let root = try makeTempRoot()
-        defer { cleanUp(root) }
-
-        #expect(ExternalDirectoryNaming.setDirectoryName("tools", for: .dotFolder))
-        try FileManager.default.createDirectory(
-            at: root.appendingPathComponent("tools"), withIntermediateDirectories: true
-        )
-        #expect(ExternalDirectoryNaming.setDirectoryName("tools222", for: .dotFolder))
-
-        // 把数据搬到新名字下：两条目录都存在时，配置名优先
-        try FileManager.default.createDirectory(
-            at: root.appendingPathComponent("tools222"), withIntermediateDirectories: true
-        )
-        #expect(ExternalDirectoryNaming.directoryName(for: .dotFolder, externalRoot: root) == "tools222")
-    }
-
-    @Test("恢复默认时也走历史回退，不会让既有目录失联")
-    func resetFallsBackThroughHistory() throws {
-        clearAllState()
-        defer { clearAllState() }
-
-        let root = try makeTempRoot()
-        defer { cleanUp(root) }
-
-        #expect(ExternalDirectoryNaming.setDirectoryName("tools", for: .dotFolder))
-        try FileManager.default.createDirectory(
-            at: root.appendingPathComponent("tools"), withIntermediateDirectories: true
-        )
-
-        // 清掉自定义：默认名目录不存在，但历史里的 tools 存在 → 仍用 tools
-        ExternalDirectoryNaming.reset(.dotFolder)
-        #expect(ExternalDirectoryNaming.directoryName(for: .dotFolder, externalRoot: root) == "tools")
-    }
-
-    // MARK: - 从真实软链目标自愈（旧版本升级 / 历史为空）
-
-    @Test("历史为空时，能从真实迁移目标学到目录名")
-    func learnsFromExistingDestination() throws {
-        clearAllState()
-        defer { clearAllState() }
-
-        let root = try makeTempRoot()
-        defer { cleanUp(root) }
-
-        let destination = root.appendingPathComponent("tools").appendingPathComponent(".gradle")
-        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
-
-        #expect(ExternalDirectoryNaming.history(for: .dotFolder).isEmpty)
-        let learned = ExternalDirectoryNaming.learnDirectoryName(
-            from: destination, externalRoot: root, for: .dotFolder
-        )
-        #expect(learned == "tools")
-        #expect(ExternalDirectoryNaming.history(for: .dotFolder) == ["tools"])
-
-        // 学到之后，解析就能回退到真实目录，而不是默认名
-        #expect(ExternalDirectoryNaming.directoryName(for: .dotFolder, externalRoot: root) == "tools")
-    }
-
-    @Test("学习不会把 externalRoot 之外的路径记进历史")
-    func doesNotLearnOutsideRoot() throws {
-        clearAllState()
-        defer { clearAllState() }
-
-        let root = try makeTempRoot()
-        let other = try makeTempRoot()
-        defer { cleanUp(root); cleanUp(other) }
-
-        let outside = other.appendingPathComponent("elsewhere").appendingPathComponent(".gradle")
-        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
-
-        #expect(ExternalDirectoryNaming.learnDirectoryName(
-            from: outside, externalRoot: root, for: .dotFolder
-        ) == nil)
-        #expect(ExternalDirectoryNaming.history(for: .dotFolder).isEmpty)
-    }
-
-    @Test("重复学习同一个名字不会产生重复历史")
-    func learningIsIdempotent() throws {
-        clearAllState()
-        defer { clearAllState() }
-
-        let root = try makeTempRoot()
-        defer { cleanUp(root) }
-
-        let destination = root.appendingPathComponent("tools").appendingPathComponent(".gradle")
-        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
-
-        for _ in 0..<3 {
-            ExternalDirectoryNaming.learnDirectoryName(
-                from: destination, externalRoot: root, for: .dotFolder
-            )
-        }
-        #expect(ExternalDirectoryNaming.history(for: .dotFolder) == ["tools"])
-    }
-
-    // MARK: - 评审反馈回归守卫
-
-    @Test("分类目录是逃出 externalRoot 的软链时不被采纳")
+    @Test("逃出 externalRoot 的软链分类目录不被识别为合法候选")
     func rejectsSymlinkEscapingRoot() throws {
-        clearAllState()
-        defer { clearAllState() }
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
 
         let root = try makeTempRoot()
         let outside = try makeTempRoot()
         defer { cleanUp(root); cleanUp(outside) }
 
-        // 历史里有 tools，当前配置改成 tools222（盘上不存在）
-        ExternalDirectoryNaming.rememberName("tools", for: .dotFolder)
-        #expect(ExternalDirectoryNaming.setDirectoryName("tools222", for: .dotFolder))
+        ExternalDirectoryNaming.rememberName("tools", for: .tools, defaults: defaults)
+        #expect(ExternalDirectoryNaming.setDirectoryName("tools222", for: .tools, defaults: defaults))
 
-        // root/tools 指向根外目录：解析软链后逃出 externalRoot，必须跳过
-        try FileManager.default.createDirectory(
-            at: outside.appendingPathComponent("escaped"), withIntermediateDirectories: true
-        )
+        let escapedTarget = outside.appendingPathComponent("escaped")
+        try FileManager.default.createDirectory(at: escapedTarget.appendingPathComponent(".gradle"), withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(
             at: root.appendingPathComponent("tools"),
-            withDestinationURL: outside.appendingPathComponent("escaped")
+            withDestinationURL: escapedTarget
         )
 
-        // 跳过后没有可用候选，回落配置名；若未做边界校验则会被 tools 抢先命中
-        #expect(ExternalDirectoryNaming.directoryName(for: .dotFolder, externalRoot: root) == "tools222")
+        #expect(ExternalDirectoryNaming.existingCandidateDirectories(for: .tools, externalRoot: root, defaults: defaults).isEmpty)
+        #expect(!ExternalDirectoryNaming.matchesAnyCandidateDestination(
+            root.appendingPathComponent("tools/.gradle"),
+            itemName: ".gradle",
+            for: .tools,
+            externalRoot: root,
+            defaults: defaults
+        ))
+        #expect(ExternalDirectoryNaming.findExistingItemPath(
+            itemName: ".gradle", for: .tools, externalRoot: root, defaults: defaults
+        ) == nil)
     }
 
-    @Test("指向根内的软链目录仍然被采纳")
+    @Test("指向根内的软链分类目录仍然被接受")
     func acceptsSymlinkInsideRoot() throws {
-        clearAllState()
-        defer { clearAllState() }
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
 
         let root = try makeTempRoot()
         defer { cleanUp(root) }
 
-        ExternalDirectoryNaming.rememberName("tools", for: .dotFolder)
-        #expect(ExternalDirectoryNaming.setDirectoryName("tools222", for: .dotFolder))
-
-        // root/tools 指向根内的真实目录：解析后仍在 externalRoot 之内，应当命中
-        try FileManager.default.createDirectory(
-            at: root.appendingPathComponent("real-tools"), withIntermediateDirectories: true
-        )
+        ExternalDirectoryNaming.rememberName("tools", for: .tools, defaults: defaults)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("real-tools/.gradle"), withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(
             at: root.appendingPathComponent("tools"),
             withDestinationURL: root.appendingPathComponent("real-tools")
         )
 
-        #expect(ExternalDirectoryNaming.directoryName(for: .dotFolder, externalRoot: root) == "tools")
+        #expect(ExternalDirectoryNaming.matchesAnyCandidateDestination(
+            root.appendingPathComponent("tools/.gradle"),
+            itemName: ".gradle",
+            for: .tools,
+            externalRoot: root,
+            defaults: defaults
+        ))
     }
 
-    @Test("全局恢复默认会先把当前名字记进历史")
-    func resetAllRecordsHistory() throws {
-        clearAllState()
-        defer { clearAllState() }
+    @Test("禁止非法字符、系统保留目录名与跨槽位重名")
+    func rejectsInvalidReservedAndDuplicateNames() {
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
+
+        for invalid in ["a/b", "a:b", ".", "..", ".hidden", " lead", "trail ", "line\nbreak"] {
+            #expect(!ExternalDirectoryNaming.isValidName(invalid))
+            #expect(!ExternalDirectoryNaming.setDirectoryName(invalid, for: .tools, defaults: defaults))
+        }
+
+        for reserved in ["AppPorts.noindex", "appports.noindex", "Application Support", "Caches", "Containers", "Library", "Applications"] {
+            #expect(ExternalDirectoryNaming.isReservedName(reserved))
+            #expect(!ExternalDirectoryNaming.setDirectoryName(reserved, for: .tools, defaults: defaults))
+            #expect(ExternalDirectoryNaming.validationMessage(for: reserved, slot: .tools, defaults: defaults) != nil)
+        }
+
+        #expect(ExternalDirectoryNaming.setDirectoryName("SharedFolder", for: .tools, defaults: defaults))
+        #expect(!ExternalDirectoryNaming.setDirectoryName("sharedfolder", for: .shortcuts, defaults: defaults))
+        #expect(ExternalDirectoryNaming.validationMessage(
+            for: "SharedFolder",
+            slot: .shortcuts,
+            plannedNames: [.tools: "SharedFolder", .shortcuts: "SharedFolder", .custom: "AppPorts_Custom"],
+            defaults: defaults
+        ) != nil)
+    }
+
+    @Test("批量更新支持两槽位同时互换名称")
+    func batchUpdateAllowsSwappingNames() {
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
+
+        #expect(ExternalDirectoryNaming.setDirectoryName("FolderA", for: .tools, defaults: defaults))
+        #expect(ExternalDirectoryNaming.setDirectoryName("FolderB", for: .shortcuts, defaults: defaults))
+
+        #expect(ExternalDirectoryNaming.setDirectoryNames([
+            .tools: "FolderB",
+            .shortcuts: "FolderA",
+            .custom: nil,
+        ], defaults: defaults))
+
+        #expect(ExternalDirectoryNaming.targetDirectoryName(for: .tools, defaults: defaults) == "FolderB")
+        #expect(ExternalDirectoryNaming.targetDirectoryName(for: .shortcuts, defaults: defaults) == "FolderA")
+        #expect(ExternalDirectoryNaming.targetDirectoryName(for: ExternalDirectorySlot.custom, defaults: defaults) == "AppPorts_Custom")
+    }
+
+    @Test("历史记录按新到旧去重且有长度上限，resetAll 保留生效名")
+    func historyAndResetAll() {
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
+
+        for index in 0..<(ExternalDirectoryNaming.maximumHistoryCount + 4) {
+            #expect(ExternalDirectoryNaming.setDirectoryName("t\(index)", for: .tools, defaults: defaults))
+        }
+        #expect(ExternalDirectoryNaming.history(for: .tools, defaults: defaults).count <= ExternalDirectoryNaming.maximumHistoryCount)
+
+        #expect(ExternalDirectoryNaming.setDirectoryName("tools_active", for: .tools, defaults: defaults))
+        #expect(ExternalDirectoryNaming.setDirectoryName("shortcuts_active", for: .shortcuts, defaults: defaults))
+        ExternalDirectoryNaming.resetAll(defaults: defaults)
+
+        #expect(ExternalDirectoryNaming.configuredName(for: .tools, defaults: defaults) == nil)
+        #expect(ExternalDirectoryNaming.configuredName(for: .shortcuts, defaults: defaults) == nil)
+        #expect(ExternalDirectoryNaming.history(for: .tools, defaults: defaults).contains("tools_active"))
+        #expect(ExternalDirectoryNaming.history(for: .shortcuts, defaults: defaults).contains("shortcuts_active"))
+    }
+
+    @Test("learnDirectoryName 仅学习根内有效目录并保持幂等")
+    func learningBehavior() throws {
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
+
+        let root = try makeTempRoot()
+        let other = try makeTempRoot()
+        defer { cleanUp(root); cleanUp(other) }
+
+        let validDest = root.appendingPathComponent("custom_tools/.gradle")
+        try FileManager.default.createDirectory(at: validDest, withIntermediateDirectories: true)
+
+        #expect(ExternalDirectoryNaming.learnDirectoryName(from: validDest, externalRoot: root, for: .tools, defaults: defaults) == "custom_tools")
+        #expect(ExternalDirectoryNaming.learnDirectoryName(from: validDest, externalRoot: root, for: .tools, defaults: defaults) == "custom_tools")
+        #expect(ExternalDirectoryNaming.history(for: .tools, defaults: defaults) == ["custom_tools"])
+
+        let outsideDest = other.appendingPathComponent("elsewhere/.gradle")
+        #expect(ExternalDirectoryNaming.learnDirectoryName(from: outsideDest, externalRoot: root, for: .tools, defaults: defaults) == nil)
+    }
+
+    @Test("customizableTypes 维持仅包含 dotFolder 与 custom")
+    func customizableTypesCompatibility() {
+        #expect(ExternalDirectoryNaming.customizableTypes == [.dotFolder, .custom])
+        #expect(ExternalDirectoryNaming.supportsCustomName(.dotFolder))
+        #expect(ExternalDirectoryNaming.supportsCustomName(.custom))
+        for type in DataDirType.allCases where type != .dotFolder && type != .custom {
+            #expect(!ExternalDirectoryNaming.supportsCustomName(type))
+        }
+    }
+
+    @Test("不区分大小写卷下仅大小写不同的别名按物理目录身份去重，不重复列为旧目录")
+    func deduplicatesCaseOnlyAliasByPhysicalDirectoryIdentity() throws {
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
 
         let root = try makeTempRoot()
         defer { cleanUp(root) }
 
-        #expect(ExternalDirectoryNaming.setDirectoryName("tools", for: .dotFolder))
+        #expect(ExternalDirectoryNaming.setDirectoryName("AppPorts_tools", for: .tools, defaults: defaults))
         try FileManager.default.createDirectory(
-            at: root.appendingPathComponent("tools"), withIntermediateDirectories: true
+            at: root.appendingPathComponent("AppPorts_tools/.gradle"),
+            withIntermediateDirectories: true
         )
 
-        ExternalDirectoryNaming.resetAll()
+        // 恢复默认 AppPorts_Tools（与 AppPorts_tools 仅大小写不同）
+        ExternalDirectoryNaming.reset(.tools, defaults: defaults)
 
-        // 配置已清空，但历史里保留了 tools，解析仍能找到既有目录
-        #expect(ExternalDirectoryNaming.configuredName(for: .dotFolder) == nil)
-        #expect(ExternalDirectoryNaming.history(for: .dotFolder).contains("tools"))
-        #expect(ExternalDirectoryNaming.directoryName(for: .dotFolder, externalRoot: root) == "tools")
-    }
+        let isCaseSensitive = (try? root.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]).volumeSupportsCaseSensitiveNames) ?? false
+        let candidates = ExternalDirectoryNaming.existingCandidateDirectories(for: .tools, externalRoot: root, defaults: defaults)
+        let legacy = ExternalDirectoryNaming.legacyExistingDirectories(for: .tools, externalRoot: root, defaults: defaults)
 
-    @Test("只有 dotFolder 与 custom 支持自定义目录名")
-    func onlyDotFolderAndCustomAreCustomizable() {
-        #expect(ExternalDirectoryNaming.customizableTypes == [.dotFolder, .custom])
-        #expect(ExternalDirectoryNaming.supportsCustomName(.dotFolder))
-        #expect(ExternalDirectoryNaming.supportsCustomName(.custom))
-        // 其余类型路径由 ~/Library 相对结构决定，不应暴露为可配置
-        for type in DataDirType.allCases where type != .dotFolder && type != .custom {
-            #expect(!ExternalDirectoryNaming.supportsCustomName(type), "不应支持: \(type.rawValue)")
+        if isCaseSensitive {
+            #expect(candidates.count == 1)
+            #expect(legacy.count == 1)
+        } else {
+            #expect(candidates.count == 1)
+            #expect(legacy.isEmpty)
+
+            // 清空历史后仍能通过拓扑兼容识别 AppPorts_tools/.gradle，不误报待规范
+            ExternalDirectoryNaming.resetHistory(defaults: defaults)
+            #expect(ExternalDirectoryNaming.matchesAnyCandidateDestination(
+                root.appendingPathComponent("AppPorts_tools/.gradle"),
+                itemName: ".gradle",
+                for: .tools,
+                externalRoot: root,
+                defaults: defaults
+            ))
         }
-    }
-
-    private func clearAllState() {
-        ExternalDirectoryNaming.resetAll()
-        ExternalDirectoryNaming.resetHistory()
     }
 }

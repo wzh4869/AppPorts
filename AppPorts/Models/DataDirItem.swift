@@ -36,15 +36,20 @@ enum DataDirType: String, CaseIterable, Sendable {
     /// 用户手动添加的目录
     case custom = "自定义"
 
-    /// 历史沿用的默认外置目录名（等于 `rawValue`）。
+    /// 历史上直接沿用 `rawValue` 拼出的旧版外置目录名。
     ///
-    /// `dotFolder` / `custom` 的 `rawValue` 是中文，历史上被直接当作外置分类目录名，
-    /// 落到盘上就成了中文路径。保留 `rawValue` 作为默认值有两个用处：
-    /// ① “恢复默认”有明确目标；
-    /// ② 已经迁移过的用户仍能按旧名字找到既有目录，不会因为改名而失联。
+    /// `dotFolder` / `custom` 的 `rawValue` 是中文，是持久化记录（`container-mounts.plist`、
+    /// `migration-task-history.json`、`ManagedDataLinkRecord.dataDirType`）的稳定标识，
+    /// 必须保持不变，同时作为兼容旧版外置目录的兜底候选名。
+    var legacyExternalDirectoryName: String { rawValue }
+
+    /// 当前版本默认使用的外置目录名。
     ///
-    /// 用户可自定义的目录名见 `ExternalDirectoryNaming`。
-    var defaultExternalDirectoryName: String { rawValue }
+    /// 由 `ExternalDirectoryNaming` 接管的专属目录默认规范化为 `AppPorts_xxx`，
+    /// 其余 `~/Library` 类型继续使用其原生英文目录名（等于 `rawValue`）。
+    var defaultExternalDirectoryName: String {
+        ExternalDirectorySlot.slot(for: self)?.defaultName ?? rawValue
+    }
 
     /// 显示用图标
     var icon: String {

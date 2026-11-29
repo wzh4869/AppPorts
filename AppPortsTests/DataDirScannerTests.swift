@@ -2257,4 +2257,72 @@ final class DataDirScannerTests: XCTestCase {
         XCTAssertTrue(legacyRow.matchesVisibility(showZeroByteDirectories: false, showNonMigratableDirectories: false))
     }
 
+    func testDotFolderRemainsLinkedAcrossLegacyAndCustomFolderRenamesAndFindsPendingRelinks() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let previousOverrides = UserDefaults.standard.object(forKey: "externalDirectoryNameOverrides")
+        let previousHistory = UserDefaults.standard.object(forKey: "externalDirectoryNameHistory")
+        defer {
+            if let previousOverrides {
+                UserDefaults.standard.set(previousOverrides, forKey: "externalDirectoryNameOverrides")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "externalDirectoryNameOverrides")
+            }
+            if let previousHistory {
+                UserDefaults.standard.set(previousHistory, forKey: "externalDirectoryNameHistory")
+            } else {
+                UserDefaults.standard.removeObject(forKey: "externalDirectoryNameHistory")
+            }
+        }
+
+        ExternalDirectoryNaming.resetAll()
+        ExternalDirectoryNaming.resetHistory()
+
+        let mountStore = ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("scanner-records.plist"))
+        let mover = DataDirMover(homeDir: workspace.homeURL, store: mountStore)
+
+        // 1. 先按旧的「工具目录」真实迁移 .gradle，再改名为 AppPorts_tools_custom：仍应显示「已链接」
+        let localGradle = workspace.homeURL.appendingPathComponent(".gradle")
+        try createDirectoryWithPayload(at: localGradle)
+        let legacyToolsRoot = workspace.externalRootURL.appendingPathComponent("工具目录")
+        try fileManager.createDirectory(at: legacyToolsRoot, withIntermediateDirectories: true)
+        let gradleSeed = DataDirItem(
+            name: "Gradle",
+            path: localGradle,
+            type: .dotFolder,
+            priority: .recommended,
+            description: "Gradle"
+        )
+        _ = try await mover.migrateAndComplete(item: gradleSeed, to: legacyToolsRoot, progressHandler: nil)
+        let legacyGradleExternal = legacyToolsRoot.appendingPathComponent(".gradle")
+
+        XCTAssertTrue(ExternalDirectoryNaming.setDirectoryName("AppPorts_tools_custom", for: .tools))
+
+        // 2. 新建目录与旧目录并存时，两边缺少本地软链的目录都要被扫成「待接回」
+        let newNpmExternal = workspace.externalRootURL.appendingPathComponent("AppPorts_tools_custom/.npm")
+        let legacyAndroidExternal = workspace.externalRootURL.appendingPathComponent("工具目录/.android")
+        try createDirectoryWithPayload(at: newNpmExternal)
+        try createDirectoryWithPayload(at: legacyAndroidExternal)
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: mountStore
+        )
+        let items = await scanner.scanKnownDotFolders(externalRootURL: workspace.externalRootURL)
+        let byFolderName = Dictionary(uniqueKeysWithValues: items.map { ($0.path.lastPathComponent, $0) })
+
+        let gradleItem = try XCTUnwrap(byFolderName[".gradle"])
+        XCTAssertEqual(gradleItem.status, DataDirStatus.linked)
+        XCTAssertEqual(gradleItem.linkedDestination?.standardizedFileURL, legacyGradleExternal.standardizedFileURL)
+
+        let npmItem = try XCTUnwrap(byFolderName[".npm"])
+        XCTAssertEqual(npmItem.status, "待接回")
+        XCTAssertEqual(npmItem.linkedDestination?.standardizedFileURL, newNpmExternal.standardizedFileURL)
+
+        let androidItem = try XCTUnwrap(byFolderName[".android"])
+        XCTAssertEqual(androidItem.status, "待接回")
+        XCTAssertEqual(androidItem.linkedDestination?.standardizedFileURL, legacyAndroidExternal.standardizedFileURL)
+    }
+
 }
