@@ -36,6 +36,16 @@ enum DataDirType: String, CaseIterable, Sendable {
     /// 用户手动添加的目录
     case custom = "自定义"
 
+    /// 历史沿用的默认外置目录名（等于 `rawValue`）。
+    ///
+    /// `dotFolder` / `custom` 的 `rawValue` 是中文，历史上被直接当作外置分类目录名，
+    /// 落到盘上就成了中文路径。保留 `rawValue` 作为默认值有两个用处：
+    /// ① “恢复默认”有明确目标；
+    /// ② 已经迁移过的用户仍能按旧名字找到既有目录，不会因为改名而失联。
+    ///
+    /// 用户可自定义的目录名见 `ExternalDirectoryNaming`。
+    var defaultExternalDirectoryName: String { rawValue }
+
     /// 显示用图标
     var icon: String {
         switch self {

@@ -119,6 +119,7 @@ struct AppStoreSettingsView: View {
                 VStack(spacing: AppSettingsStyle.gap) {
                     applicationReadinessSection
                     classicModeSection
+                    externalDirectoryNamingSection
                     taskCenterSection
                     searchExclusionSection
                 }
@@ -130,11 +131,16 @@ struct AppStoreSettingsView: View {
                 backgroundAgentsSection
                 migrationSection
                 classicModeSection
+                externalDirectoryNamingSection
                 logsSection
                 taskCenterSection
                 searchExclusionSection
             }
         }
+    }
+
+    private var externalDirectoryNamingSection: some View {
+        ExternalDirectoryNamingSettingsView()
     }
 
     private var taskCenterSection: some View {
