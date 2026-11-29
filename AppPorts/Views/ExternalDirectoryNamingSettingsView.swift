@@ -5,56 +5,76 @@
 
 import SwiftUI
 
-/// 设置页里的「外置目录名」区域：允许自定义各类型数据在外置盘上的分类目录名。
-///
-/// 设计要点：
-/// - 编辑走草稿（`drafts`），点“保存”才落库，避免边输入边改变路径解析结果；
-/// - 只影响之后的新迁移，已有迁移记录里的绝对路径不会被回写或重算；
-/// - 如果新名字的目录还不存在、旧名字的目录已在用，解析会自动回退到旧名字，
-///   所以改名不会让现存的「已链接 / 待接回」误判成丢失。
+/// 设置页里的「外置存储目录」区域：
+/// - 支持自定义 3 类专属外置目录名（工具目录、应用数据快捷方式、其他应用数据）；
+/// - 保存改名立即对后续新迁移生效并按需生成双语 `README.md`；
+/// - 若外置盘上已有旧目录数据，支持先预检再通过任务中心逐项安全归并。
+@MainActor
 struct ExternalDirectoryNamingSettingsView: View {
-    @State private var drafts: [DataDirType: String] = [:]
-    @State private var savedNotice: String?
+    let externalDrivePath: String
 
-    private var invalidTypes: [DataDirType] {
-        ExternalDirectoryNaming.customizableTypes.filter { type in
-            guard let draft = drafts[type] else { return false }
-            return ExternalDirectoryNaming.validationMessage(for: draft) != nil
+    @ObservedObject private var operationState = AppOperationState.shared
+    @State private var drafts: [ExternalDirectorySlot: String] = [:]
+    @State private var savedNotice: String?
+    @State private var consolidationPlan: ExternalDirectoryConsolidationService.ConsolidationPlan?
+    @State private var isInspectingConsolidation = false
+    @State private var isConsolidating = false
+    @State private var showConsolidationConfirm = false
+    @State private var consolidationNotice: String?
+
+    private var plannedNames: [ExternalDirectorySlot: String] {
+        var result: [ExternalDirectorySlot: String] = [:]
+        for slot in ExternalDirectorySlot.allCases {
+            result[slot] = drafts[slot] ?? ExternalDirectoryNaming.displayName(for: slot)
+        }
+        return result
+    }
+
+    private var invalidSlots: [ExternalDirectorySlot] {
+        let names = plannedNames
+        return ExternalDirectorySlot.allCases.filter { slot in
+            guard let draft = drafts[slot] else { return false }
+            return ExternalDirectoryNaming.validationMessage(
+                for: draft,
+                slot: slot,
+                plannedNames: names
+            ) != nil
         }
     }
 
     private var hasChanges: Bool {
-        ExternalDirectoryNaming.customizableTypes.contains { type in
-            let draft = drafts[type] ?? ""
-            return draft != ExternalDirectoryNaming.displayName(for: type)
+        ExternalDirectorySlot.allCases.contains { slot in
+            let draft = drafts[slot] ?? ""
+            return draft != ExternalDirectoryNaming.displayName(for: slot)
         }
     }
 
+    private var hasAnyCustomized: Bool {
+        ExternalDirectorySlot.allCases.contains { ExternalDirectoryNaming.isCustomized($0) }
+    }
+
     var body: some View {
-        AppSettingsSection(title: "外置目录名".localized) {
+        AppSettingsSection(title: "外置存储目录".localized) {
             VStack(alignment: .leading, spacing: AppSettingsStyle.sectionGap) {
-                Text("只影响之后的新迁移，已有的迁移关系不会被改动。".localized)
+                Text("新迁移立即使用以下名称并生成双语 README.md，已有数据原地兼容不受影响。".localized)
                     .font(AppSettingsStyle.secondaryFont)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                ForEach(ExternalDirectoryNaming.customizableTypes, id: \.self) { type in
-                    row(for: type)
+                ForEach(ExternalDirectorySlot.allCases) { slot in
+                    row(for: slot)
                 }
 
-                // 其余类型迁移后按 ~/Library 相对结构平铺到外置盘，分类目录名由
-                // 该结构本身决定，自定义不会生效；改了会让既有迁移整体错位，
-                // 因此这里只列出目录名真正由本设置决定的类型。
-                Text("其余类型按 ~/Library 的相对结构存放，目录名由该结构决定，不支持自定义。".localized)
+                Text("AppPorts.noindex 与 ~/Library 下的原生英文目录保持原名，不影响「目录迁移」页。".localized)
                     .font(AppSettingsStyle.secondaryFont)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
                 HStack(spacing: AppSettingsStyle.rowGap) {
                     Button("保存".localized) { save() }
-                        .disabled(!hasChanges || !invalidTypes.isEmpty)
-                    Button("恢复默认".localized) { resetAll() }
-                        .disabled(!ExternalDirectoryNaming.customizableTypes.contains { ExternalDirectoryNaming.isCustomized($0) })
+                        .disabled(!hasChanges || !invalidSlots.isEmpty)
+                    Button("全部恢复默认".localized) { resetAll() }
+                        .disabled(!hasAnyCustomized)
                     Spacer()
                     if let savedNotice {
                         Text(savedNotice)
@@ -63,40 +83,142 @@ struct ExternalDirectoryNamingSettingsView: View {
                     }
                 }
 
-                // TODO: 目前改名只对新迁移生效。后续可增加「批量把现存外置目录改名到
-                // 新名称」的异步迁移任务：逐条读回迁移记录、校验卷与软链，在同一任务
-                // 内改名并回写记录，失败可回滚。
-                Text("后续将支持把已有目录批量改名。".localized)
+                if shouldShowConsolidationBlock {
+                    Divider()
+                    consolidationSection
+                }
+            }
+        }
+        .onAppear {
+            loadDrafts()
+            refreshConsolidationPlan()
+        }
+        .onChange(of: externalDrivePath) { _ in
+            consolidationNotice = nil
+            refreshConsolidationPlan()
+        }
+        .alert("确认整理旧外置目录".localized, isPresented: $showConsolidationConfirm) {
+            Button("取消".localized, role: .cancel) {}
+            Button("开始整理".localized) {
+                startConsolidation()
+            }
+        } message: {
+            Text(consolidationConfirmationMessage)
+        }
+    }
+
+    private var shouldShowConsolidationBlock: Bool {
+        (consolidationPlan?.hasWork == true) || isInspectingConsolidation || consolidationNotice != nil
+    }
+
+    @ViewBuilder
+    private var consolidationSection: some View {
+        VStack(alignment: .leading, spacing: AppSettingsStyle.relatedGap) {
+            HStack(alignment: .center, spacing: AppSettingsStyle.rowGap) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(consolidationStatusSummary)
+                        .font(AppSettingsStyle.secondaryFont)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if hasChanges {
+                        Text("请先保存目录名称更改，再整理旧目录。".localized)
+                            .font(AppSettingsStyle.secondaryFont)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Button("整理旧目录到新名称…".localized) {
+                    showConsolidationConfirm = true
+                }
+                .fixedSize()
+                .disabled(
+                    operationState.isBusy
+                        || isConsolidating
+                        || isInspectingConsolidation
+                        || hasChanges
+                        || consolidationPlan?.hasWork != true
+                )
+            }
+
+            if let consolidationNotice {
+                Text(consolidationNotice)
                     .font(AppSettingsStyle.secondaryFont)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .onAppear(perform: loadDrafts)
+    }
+
+    private var consolidationStatusSummary: String {
+        guard let plan = consolidationPlan else {
+            return "正在检查外置盘上的旧目录…".localized
+        }
+        guard plan.hasWork else {
+            return "外置盘上的专属目录已与当前配置一致。".localized
+        }
+        let linkCount = plan.allLinks.count
+        let shortcutCount = plan.shortcutItemCount
+        if linkCount > 0 || shortcutCount > 0 {
+            return String(
+                format: "检测到旧目录下有 %lld 个数据目录和 %lld 个快捷方式可整理到新名称。".localized,
+                Int64(linkCount),
+                Int64(shortcutCount)
+            )
+        }
+        return "检测到 %lld 个可清理的空旧目录。".localizedFormat(Int64(plan.emptyLegacyDirectories.count))
+    }
+
+    private var consolidationConfirmationMessage: String {
+        guard let plan = consolidationPlan else {
+            return ""
+        }
+        var lines: [String] = []
+        if !plan.readyLinks.isEmpty {
+            lines.append("将安全迁移 %lld 个已链接目录并更新本地软链接。".localizedFormat(Int64(plan.readyLinks.count)))
+        }
+        if plan.shortcutItemCount > 0 {
+            lines.append("将迁移 %lld 个应用数据快捷方式（无需关闭对应应用）。".localizedFormat(Int64(plan.shortcutItemCount)))
+        }
+        if !plan.runningLinks.isEmpty {
+            let names = plan.runningLinks.map { $0.runningAppName ?? $0.displayName }.joined(separator: "、")
+            lines.append(String(format: "以下关联应用正在运行，本次将自动跳过：%@".localized, names))
+        }
+        if !plan.emptyLegacyDirectories.isEmpty {
+            lines.append("将清理 %lld 个已搬空的旧目录。".localizedFormat(Int64(plan.emptyLegacyDirectories.count)))
+        }
+        if plan.allLinks.contains(where: { $0.slot == .tools }) {
+            lines.append("命令行工具目录归并前，请先停止相关构建或终端任务。".localized)
+        }
+        return lines.joined(separator: "\n")
     }
 
     @ViewBuilder
-    private func row(for type: DataDirType) -> some View {
-        let draft = drafts[type] ?? ""
-        let message = ExternalDirectoryNaming.validationMessage(for: draft)
+    private func row(for slot: ExternalDirectorySlot) -> some View {
+        let draft = drafts[slot] ?? ""
+        let message = ExternalDirectoryNaming.validationMessage(
+            for: draft,
+            slot: slot,
+            plannedNames: plannedNames
+        )
 
         VStack(alignment: .leading, spacing: AppSettingsStyle.relatedGap) {
             HStack(alignment: .firstTextBaseline, spacing: AppSettingsStyle.rowGap) {
-                Text(type.localizedTitle)
+                Text(slot.localizedTitle)
                     .font(AppSettingsStyle.secondaryFont)
                     .frame(width: 130, alignment: .leading)
 
-                // 占位符展示该类型的默认目录名，方便看出“现在用的是什么”。
-                TextField(type.defaultExternalDirectoryName, text: binding(for: type))
+                TextField(slot.defaultName, text: binding(for: slot))
                     .textFieldStyle(.roundedBorder)
                     .frame(maxWidth: 260)
-                    .help("不能包含斜杠或冒号，不能以点开头，首尾不能有空白。".localized)
+                    .help("不能包含斜杠或冒号，不能以点开头，首尾不能有空白，且不能与保留目录重名。".localized)
 
-                if ExternalDirectoryNaming.isCustomized(type) {
+                if ExternalDirectoryNaming.isCustomized(slot) {
                     Button("恢复默认".localized) {
-                        ExternalDirectoryNaming.reset(type)
+                        ExternalDirectoryNaming.reset(slot)
                         loadDrafts()
                         savedNotice = "已保存".localized
+                        refreshConsolidationPlan()
                     }
                     .buttonStyle(.link)
                     .fixedSize()
@@ -104,6 +226,12 @@ struct ExternalDirectoryNamingSettingsView: View {
 
                 Spacer()
             }
+
+            Text(slot.localizedDescription)
+                .font(AppSettingsStyle.secondaryFont)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.leading, 130 + AppSettingsStyle.rowGap)
 
             if let message {
                 Text(message)
@@ -115,34 +243,94 @@ struct ExternalDirectoryNamingSettingsView: View {
         }
     }
 
-    private func binding(for type: DataDirType) -> Binding<String> {
+    private func binding(for slot: ExternalDirectorySlot) -> Binding<String> {
         Binding(
-            get: { drafts[type] ?? ExternalDirectoryNaming.displayName(for: type) },
-            set: { drafts[type] = $0 }
+            get: { drafts[slot] ?? ExternalDirectoryNaming.displayName(for: slot) },
+            set: { drafts[slot] = $0 }
         )
     }
 
     private func loadDrafts() {
-        var values: [DataDirType: String] = [:]
-        for type in ExternalDirectoryNaming.customizableTypes {
-            values[type] = ExternalDirectoryNaming.displayName(for: type)
+        var values: [ExternalDirectorySlot: String] = [:]
+        for slot in ExternalDirectorySlot.allCases {
+            values[slot] = ExternalDirectoryNaming.displayName(for: slot)
         }
         drafts = values
         savedNotice = nil
     }
 
     private func save() {
-        for type in ExternalDirectoryNaming.customizableTypes {
-            guard let draft = drafts[type] else { continue }
-            ExternalDirectoryNaming.setDirectoryName(draft, for: type)
+        var updates: [ExternalDirectorySlot: String?] = [:]
+        for slot in ExternalDirectorySlot.allCases {
+            updates[slot] = drafts[slot]
+        }
+        guard ExternalDirectoryNaming.setDirectoryNames(updates) else {
+            return
         }
         loadDrafts()
         savedNotice = "已保存".localized
+        refreshConsolidationPlan()
     }
 
     private func resetAll() {
         ExternalDirectoryNaming.resetAll()
         loadDrafts()
         savedNotice = "已保存".localized
+        refreshConsolidationPlan()
+    }
+
+    private func refreshConsolidationPlan() {
+        let trimmedPath = externalDrivePath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedPath.isEmpty else {
+            consolidationPlan = nil
+            isInspectingConsolidation = false
+            return
+        }
+
+        let rootURL = URL(fileURLWithPath: trimmedPath)
+        isInspectingConsolidation = true
+        Task {
+            let plan = await ExternalDirectoryConsolidationService().inspect(externalRoot: rootURL)
+            await MainActor.run {
+                guard self.externalDrivePath.trimmingCharacters(in: .whitespacesAndNewlines) == trimmedPath else {
+                    return
+                }
+                self.consolidationPlan = plan
+                self.isInspectingConsolidation = false
+            }
+        }
+    }
+
+    private func startConsolidation() {
+        guard let plan = consolidationPlan, plan.hasWork else { return }
+        let urls = plan.readyLinks.flatMap { [$0.localPath, $0.currentExternalPath, $0.targetExternalPath] }
+            + plan.legacyDirectories
+            + plan.emptyLegacyDirectories
+        let resources = MigrationResources(paths: urls, keys: ["all-file-operations"])
+        isConsolidating = true
+        consolidationNotice = nil
+
+        MigrationTaskCenter.shared.submit(
+            title: "整理外置目录".localized,
+            category: .appData,
+            resources: resources,
+            operation: { progress in
+                let report = await ExternalDirectoryConsolidationService().consolidate(
+                    plan: plan,
+                    progressHandler: { progress.update($0) }
+                )
+                await MainActor.run {
+                    consolidationNotice = report.summaryMessage
+                }
+                if report.failedItems.isEmpty && report.skippedRunning.isEmpty {
+                    return nil
+                }
+                return report.summaryMessage
+            },
+            completion: {
+                isConsolidating = false
+                refreshConsolidationPlan()
+            }
+        )
     }
 }

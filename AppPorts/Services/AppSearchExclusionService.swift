@@ -154,6 +154,11 @@ enum AppSearchExclusionService {
             == (try parent.resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier as? NSObject) else {
             throw failure("应用存储路径存在冲突或已改变，未执行操作。".localized)
         }
+        ExternalDirectoryReadmeService.ensureReadmeIfNeeded(
+            in: directory,
+            kind: .searchExcludedApps,
+            fileManager: fm
+        )
     }
 
     static func failure(_ message: String) -> NSError {

@@ -1,0 +1,348 @@
+import CryptoKit
+import Foundation
+import Testing
+@testable import AppPorts
+
+@Suite(.serialized)
+struct ExternalDirectoryConsolidationTests {
+
+    private func makeWorkspace() throws -> (root: URL, home: URL, external: URL, store: ContainerMountStore) {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPortsConsolidationTests-\(UUID().uuidString)", isDirectory: true)
+        let home = root.appendingPathComponent("home", isDirectory: true)
+        let external = root.appendingPathComponent("external", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: external, withIntermediateDirectories: true)
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("container-mounts.plist"))
+        return (root, home, external, store)
+    }
+
+    private func cleanUp(_ url: URL) {
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    private func makeDefaults() -> (defaults: UserDefaults, suiteName: String) {
+        let suiteName = "org.appports.tests.consolidation.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defaults.removePersistentDomain(forName: suiteName)
+        return (defaults, suiteName)
+    }
+
+    private func cleanDefaults(_ suiteName: String) {
+        UserDefaults.standard.removePersistentDomain(forName: suiteName)
+    }
+
+    @Test("双语 README 按需生成，绝不覆盖用户修改，且仅受管辅助文件时可安全删除旧目录")
+    func readmeGenerationAndSafeRemoval() throws {
+        let ws = try makeWorkspace()
+        defer { cleanUp(ws.root) }
+        let fm = FileManager.default
+
+        let toolsDir = ws.external.appendingPathComponent("AppPorts_Tools", isDirectory: true)
+        try fm.createDirectory(at: toolsDir, withIntermediateDirectories: true)
+
+        ExternalDirectoryReadmeService.ensureReadmeIfNeeded(in: toolsDir, kind: .tools, fileManager: fm)
+        let readmeURL = toolsDir.appendingPathComponent(ExternalDirectoryReadmeService.fileName)
+        let content = try String(contentsOf: readmeURL, encoding: .utf8)
+        #expect(content.contains("AppPorts"))
+        #expect(content.contains("This folder is created and managed by"))
+        #expect(ExternalDirectoryReadmeService.isManagedReadme(at: readmeURL, fileManager: fm))
+
+        // 仅含受管 README 时可安全删除空旧目录
+        #expect(ExternalDirectoryReadmeService.removeDirectoryIfOnlyManagedAuxiliaryFiles(toolsDir, fileManager: fm))
+        #expect(!fm.fileExists(atPath: toolsDir.path))
+
+        // 用户改写 README 后，既不覆盖也不自动删除
+        try fm.createDirectory(at: toolsDir, withIntermediateDirectories: true)
+        try "My own notes".write(to: readmeURL, atomically: true, encoding: .utf8)
+        ExternalDirectoryReadmeService.ensureReadmeIfNeeded(in: toolsDir, kind: .tools, fileManager: fm)
+        #expect(try String(contentsOf: readmeURL, encoding: .utf8) == "My own notes")
+        #expect(!ExternalDirectoryReadmeService.isManagedReadme(at: readmeURL, fileManager: fm))
+        #expect(!ExternalDirectoryReadmeService.removeDirectoryIfOnlyManagedAuxiliaryFiles(toolsDir, fileManager: fm))
+        #expect(fm.fileExists(atPath: toolsDir.path))
+    }
+
+    @Test("AppPorts.noindex 准备时会按需写入双语说明，不破坏搜索排除逻辑")
+    func noindexLibraryGetsReadme() throws {
+        let ws = try makeWorkspace()
+        defer { cleanUp(ws.root) }
+
+        let library = AppSearchExclusionService.library(in: ws.external)
+        try AppSearchExclusionService.prepareLibrary(library)
+
+        let readmeURL = library.appendingPathComponent(ExternalDirectoryReadmeService.fileName)
+        #expect(ExternalDirectoryReadmeService.isManagedReadme(at: readmeURL))
+        let items = AppSearchExclusionService.applicationItems(in: ws.external)
+        #expect(!items.contains(where: { $0.lastPathComponent == "README.md" }))
+    }
+
+    @Test("全第一级外置目录（含已存在 Library 一级目录与旧版 README 升级）均包含隐藏项提示且不写进子目录")
+    func readmesCoverAllFirstLevelDirectoriesUpgradeV1AndSkipMissingOnes() throws {
+        let ws = try makeWorkspace()
+        defer { cleanUp(ws.root) }
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
+        let fm = FileManager.default
+
+        // 1. 全部 5 类模板均包含中英文与 Command + Shift + . 提示
+        for kind in ExternalDirectoryReadmeService.DirectoryKind.allStandardKinds {
+            let text = ExternalDirectoryReadmeService.content(for: kind)
+            #expect(text.contains("Command + Shift + ."))
+            #expect(text.contains("AppPorts"))
+        }
+
+        // 2. firstLevelTarget 对深层 Containers 子路径只定位到第一级 Containers 目录
+        let localNested = ws.home.appendingPathComponent("Library/Containers/com.example.app/Data/Library/Foxmail")
+        let destNested = ws.external.appendingPathComponent("Containers/com.example.app/Data/Library/Foxmail")
+        let target = ExternalDirectoryReadmeService.firstLevelTarget(
+            for: .containers,
+            destination: destNested,
+            localPath: localNested
+        )
+        #expect(target?.directory.standardizedFileURL.path == ws.external.appendingPathComponent("Containers").standardizedFileURL.path)
+        #expect(target?.kind == .libraryData(.containers))
+
+        // 3. 准备部分已存在的第一级目录（包括一份旧版 v1 README 和一份用户自改 README）
+        let toolsDir = ws.external.appendingPathComponent("AppPorts_Tools", isDirectory: true)
+        let noindexDir = ws.external.appendingPathComponent("AppPorts.noindex", isDirectory: true)
+        let appSupportDir = ws.external.appendingPathComponent("Application Support", isDirectory: true)
+        let containerSubDir = ws.external.appendingPathComponent("Containers/com.example.app", isDirectory: true)
+        try fm.createDirectory(at: toolsDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: noindexDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: appSupportDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: containerSubDir, withIntermediateDirectories: true)
+
+        let legacyV1Tools = """
+        # AppPorts 工具目录 / AppPorts Tool Directories
+
+        这个目录由 **AppPorts** 自动创建和管理，用于存放从本机主目录迁移到外置存储的命令行与开发工具目录（例如 `.npm`、`~/.gradle`、`.cargo` 等）。
+
+        - 请勿直接在 Finder 中手动删除、重命名或移动本目录中的子文件夹，否则本机主目录中的软链接会失效。
+        - 如需将目录迁回本地，或修改此外置目录的名称，请在 **AppPorts** 应用内操作。
+
+        ---
+
+        This folder is created and managed by **AppPorts** to store developer and CLI tool directories (such as `.npm`, `.gradle`, `.cargo`) migrated from your local home folder to external storage.
+
+        - Do not manually delete, rename, or move subfolders here in Finder, or the symbolic links in your home directory will break.
+        - To restore directories back to local storage or change this folder name, please use **AppPorts**.
+        """
+        try legacyV1Tools.write(to: toolsDir.appendingPathComponent("README.md"), atomically: true, encoding: .utf8)
+        try "Custom user note".write(to: appSupportDir.appendingPathComponent("README.md"), atomically: true, encoding: .utf8)
+
+        ExternalDirectoryReadmeService.ensureReadmesForExistingDirectories(in: ws.external, defaults: defaults, fileManager: fm)
+
+        // 旧版受管 README 已升级包含隐藏项提示
+        let upgradedTools = try String(contentsOf: toolsDir.appendingPathComponent("README.md"), encoding: .utf8)
+        #expect(upgradedTools.contains("Command + Shift + ."))
+        // 用户改写的 README 保持原样
+        #expect(try String(contentsOf: appSupportDir.appendingPathComponent("README.md"), encoding: .utf8) == "Custom user note")
+        // AppPorts.noindex 与 Containers 一级目录均补齐，且不会写进二级子目录，也不会新建不存在的 Caches
+        #expect(ExternalDirectoryReadmeService.isManagedReadme(at: noindexDir.appendingPathComponent("README.md"), fileManager: fm))
+        #expect(ExternalDirectoryReadmeService.isManagedReadme(at: ws.external.appendingPathComponent("Containers/README.md"), fileManager: fm))
+        #expect(!fm.fileExists(atPath: containerSubDir.appendingPathComponent("README.md").path))
+        #expect(!fm.fileExists(atPath: ws.external.appendingPathComponent("Caches").path))
+    }
+
+    @Test("快捷方式归并迁移受管替身，保留用户自建文件并清理空旧目录")
+    func relocateShortcutsMovesManagedEntriesAndPreservesUserFiles() throws {
+        let ws = try makeWorkspace()
+        defer { cleanUp(ws.root) }
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
+
+        let fm = FileManager.default
+        let legacyRoot = ws.external.appendingPathComponent("应用数据目录", isDirectory: true)
+        let wechatAppDir = legacyRoot.appendingPathComponent("WeChat", isDirectory: true)
+        let userAppDir = legacyRoot.appendingPathComponent("UserNotes", isDirectory: true)
+        try fm.createDirectory(at: wechatAppDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: userAppDir, withIntermediateDirectories: true)
+        ExternalDirectoryReadmeService.ensureReadmeIfNeeded(in: legacyRoot, kind: .shortcuts, fileManager: fm)
+
+        let aliasFile = wechatAppDir.appendingPathComponent("msg（wxid_1）")
+        let aliasData = Data("alias-payload".utf8)
+        try aliasData.write(to: aliasFile)
+        let digest = Data(SHA256.hash(data: aliasData))
+        let ownerPlist = wechatAppDir.appendingPathComponent(".appports-alias-VOL1.plist")
+        let ownerDict: [String: Any] = ["fileName": aliasFile.lastPathComponent, "digest": digest]
+        let plistData = try PropertyListSerialization.data(fromPropertyList: ownerDict, format: .xml, options: 0)
+        try plistData.write(to: ownerPlist)
+
+        let userFile = userAppDir.appendingPathComponent("keep.txt")
+        try "keep".write(to: userFile, atomically: true, encoding: .utf8)
+
+        #expect(ExternalDirectoryNaming.setDirectoryName("AppPorts_MyShortcuts", for: .shortcuts, defaults: defaults))
+
+        let inspection = AppDataShortcutService.inspectLegacyShortcuts(in: ws.external, defaults: defaults, fileManager: fm)
+        #expect(inspection.itemCount == 1)
+
+        let report = AppDataShortcutService.relocateShortcuts(in: ws.external, defaults: defaults, fileManager: fm)
+        #expect(report.movedCount == 1)
+        #expect(report.failedItems.isEmpty)
+
+        let targetRoot = ws.external.appendingPathComponent("AppPorts_MyShortcuts", isDirectory: true)
+        #expect(fm.fileExists(atPath: targetRoot.appendingPathComponent("WeChat/msg（wxid_1）").path))
+        #expect(fm.fileExists(atPath: targetRoot.appendingPathComponent("WeChat/.appports-alias-VOL1.plist").path))
+        #expect(ExternalDirectoryReadmeService.isManagedReadme(at: targetRoot.appendingPathComponent("README.md"), fileManager: fm))
+        // 用户自建文件仍在旧目录中保留
+        #expect(fm.fileExists(atPath: userFile.path))
+        #expect(!fm.fileExists(atPath: wechatAppDir.path))
+
+        // 仅剩用户文件时不再反复提示「可清理的空旧目录」
+        let reInspection = AppDataShortcutService.inspectLegacyShortcuts(in: ws.external, defaults: defaults, fileManager: fm)
+        #expect(reInspection.itemCount == 0)
+        #expect(reInspection.emptyLegacyDirectories.isEmpty)
+    }
+
+    @Test("旧快捷方式目录仅剩空壳应用子文件夹与 .DS_Store 时，单次整理即可彻底清理")
+    func consolidateCleansEmptyLegacyAppSubfolder() async throws {
+        let ws = try makeWorkspace()
+        defer { cleanUp(ws.root) }
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
+
+        let fm = FileManager.default
+        let legacyRoot = ws.external.appendingPathComponent("应用数据目录", isDirectory: true)
+        let emptyAppDir = legacyRoot.appendingPathComponent("BaiduNetdisk", isDirectory: true)
+        try fm.createDirectory(at: emptyAppDir, withIntermediateDirectories: true)
+        try Data("ds".utf8).write(to: legacyRoot.appendingPathComponent(".DS_Store"))
+
+        let service = ExternalDirectoryConsolidationService(
+            homeDir: ws.home,
+            mountStore: ws.store,
+            runningApplicationsProvider: { [] }
+        )
+
+        let plan = await service.inspect(externalRoot: ws.external, defaults: defaults, fileManager: fm)
+        #expect(plan.hasWork)
+        #expect(plan.emptyLegacyDirectories.contains { $0.standardizedFileURL.path == legacyRoot.standardizedFileURL.path })
+
+        let report = await service.consolidate(plan: plan, defaults: defaults, fileManager: fm)
+        #expect(report.failedItems.isEmpty)
+        #expect(!fm.fileExists(atPath: emptyAppDir.path))
+        #expect(!fm.fileExists(atPath: legacyRoot.path))
+
+        let afterPlan = await service.inspect(externalRoot: ws.external, defaults: defaults, fileManager: fm)
+        #expect(!afterPlan.hasWork)
+    }
+
+    @Test("一键整理端到端：将旧中文目录数据安全迁移到新自定义目录，并跳过正在运行的应用")
+    func consolidateEndToEndAndSkipsRunningApps() async throws {
+        let ws = try makeWorkspace()
+        defer { cleanUp(ws.root) }
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
+
+        let fm = FileManager.default
+        let mover = DataDirMover(homeDir: ws.home, store: ws.store)
+
+        // 先用旧名字「工具目录」迁移 .gradle（非运行）和 .npm（模拟关联应用正在运行）
+        let gradleLocal = ws.home.appendingPathComponent(".gradle")
+        let npmLocal = ws.home.appendingPathComponent(".npm")
+        try fm.createDirectory(at: gradleLocal, withIntermediateDirectories: true)
+        try fm.createDirectory(at: npmLocal, withIntermediateDirectories: true)
+        try Data("gradle".utf8).write(to: gradleLocal.appendingPathComponent("init.gradle"))
+        try Data("npm".utf8).write(to: npmLocal.appendingPathComponent("cache.dat"))
+
+        let legacyToolsBase = ws.external.appendingPathComponent("工具目录", isDirectory: true)
+        try fm.createDirectory(at: legacyToolsBase, withIntermediateDirectories: true)
+
+        let gradleItem = DataDirItem(
+            name: "Gradle", path: gradleLocal, type: .dotFolder,
+            priority: .recommended, description: "Gradle"
+        )
+        _ = try await mover.migrateAndComplete(item: gradleItem, to: legacyToolsBase, progressHandler: nil)
+
+        // 给 .npm 写入带 bundleIdentifier 的受管记录，模拟对应 GUI 应用正在运行
+        let npmExternal = legacyToolsBase.appendingPathComponent(".npm")
+        try fm.moveItem(at: npmLocal, to: npmExternal)
+        try fm.createSymbolicLink(at: npmLocal, withDestinationURL: npmExternal)
+        let npmRecord = ManagedDataLinkRecord(
+            operationID: UUID(),
+            originalPath: npmLocal.path,
+            destinationPath: npmExternal.path,
+            destinationIdentity: try DataPathIdentity.capture(npmExternal),
+            appName: "MockToolApp",
+            bundleIdentifier: "com.example.mocktool",
+            dataDirType: DataDirType.dotFolder.rawValue
+        )
+        try ws.store.upsertManagedLink(npmRecord)
+
+        // 用户改名为 AppPorts_MyTools
+        #expect(ExternalDirectoryNaming.setDirectoryName("AppPorts_MyTools", for: .tools, defaults: defaults))
+
+        let service = ExternalDirectoryConsolidationService(
+            homeDir: ws.home,
+            mountStore: ws.store,
+            mover: mover,
+            runningApplicationsProvider: {
+                [AppRunningState.RunningApplication(bundleURL: nil, bundleIdentifier: "com.example.mocktool")]
+            }
+        )
+
+        let plan = await service.inspect(externalRoot: ws.external, defaults: defaults, fileManager: fm)
+        #expect(plan.readyLinks.count == 1)
+        #expect(plan.readyLinks.first?.localPath.lastPathComponent == ".gradle")
+        #expect(plan.runningLinks.count == 1)
+        #expect(plan.runningLinks.first?.localPath.lastPathComponent == ".npm")
+
+        let report = await service.consolidate(plan: plan, defaults: defaults, fileManager: fm)
+        #expect(report.movedLinksCount == 1)
+        #expect(report.skippedRunning.count == 1)
+        #expect(report.failedItems.isEmpty)
+
+        // .gradle 已切到 AppPorts_MyTools/.gradle 并生成 README.md
+        let newGradleExternal = ws.external.appendingPathComponent("AppPorts_MyTools/.gradle")
+        #expect(fm.fileExists(atPath: newGradleExternal.appendingPathComponent("init.gradle").path))
+        #expect(try fm.destinationOfSymbolicLink(atPath: gradleLocal.path) == newGradleExternal.path)
+        #expect(ExternalDirectoryReadmeService.isManagedReadme(
+            at: ws.external.appendingPathComponent("AppPorts_MyTools/README.md"),
+            fileManager: fm
+        ))
+
+        // 运行中的 .npm 原封不动留在旧目录，旧目录也未被误删
+        #expect(try fm.destinationOfSymbolicLink(atPath: npmLocal.path) == npmExternal.path)
+        #expect(fm.fileExists(atPath: npmExternal.appendingPathComponent("cache.dat").path))
+        #expect(report.retainedOldDirectories.contains(where: { $0.standardizedFileURL.path == legacyToolsBase.standardizedFileURL.path }))
+    }
+
+    @Test("不区分大小写卷上仅大小写不同（如 AppPorts_tools 与默认 AppPorts_Tools）不再死循环提示待整理")
+    func inspectIgnoresCaseAliasOfTargetDirectoryOnCaseInsensitiveVolume() async throws {
+        let ws = try makeWorkspace()
+        defer { cleanUp(ws.root) }
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
+
+        let fm = FileManager.default
+        let isCaseSensitive = (try? ws.external.resourceValues(forKeys: [.volumeSupportsCaseSensitiveNamesKey]).volumeSupportsCaseSensitiveNames) ?? false
+        guard !isCaseSensitive else { return }
+
+        let mover = DataDirMover(homeDir: ws.home, store: ws.store)
+        let gradleLocal = ws.home.appendingPathComponent(".gradle")
+        try fm.createDirectory(at: gradleLocal, withIntermediateDirectories: true)
+        try Data("gradle".utf8).write(to: gradleLocal.appendingPathComponent("init.gradle"))
+
+        let lowercaseToolsBase = ws.external.appendingPathComponent("AppPorts_tools", isDirectory: true)
+        try fm.createDirectory(at: lowercaseToolsBase, withIntermediateDirectories: true)
+        let gradleItem = DataDirItem(
+            name: "Gradle", path: gradleLocal, type: .dotFolder,
+            priority: .recommended, description: "Gradle"
+        )
+        _ = try await mover.migrateAndComplete(item: gradleItem, to: lowercaseToolsBase, progressHandler: nil)
+
+        // 先设成 AppPorts_tools，再恢复默认 AppPorts_Tools
+        #expect(ExternalDirectoryNaming.setDirectoryName("AppPorts_tools", for: .tools, defaults: defaults))
+        ExternalDirectoryNaming.resetAll(defaults: defaults)
+
+        let service = ExternalDirectoryConsolidationService(
+            homeDir: ws.home,
+            mountStore: ws.store,
+            mover: mover,
+            runningApplicationsProvider: { [] }
+        )
+        let plan = await service.inspect(externalRoot: ws.external, defaults: defaults, fileManager: fm)
+        #expect(!plan.hasWork)
+        #expect(plan.readyLinks.isEmpty)
+        #expect(plan.emptyLegacyDirectories.isEmpty)
+    }
+}

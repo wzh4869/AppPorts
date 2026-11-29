@@ -199,6 +199,17 @@ actor DataDirMover {
             transfer.activePath = destination.path
             try syncDirectory(at: source.deletingLastPathComponent())
             try store.commitMigration(record: nil, transfer: transfer)
+            if let readmeTarget = ExternalDirectoryReadmeService.firstLevelTarget(
+                for: item.type,
+                destination: destination,
+                localPath: source
+            ) {
+                ExternalDirectoryReadmeService.ensureReadmeIfNeeded(
+                    in: readmeTarget.directory,
+                    kind: readmeTarget.kind,
+                    fileManager: fileManager
+                )
+            }
             invalidateSizeCache(for: source)
             invalidateSizeCache(for: destination)
             return id
@@ -552,6 +563,17 @@ actor DataDirMover {
             try requireIdentity(destination, transfer.destinationIdentity!)
             try syncDirectory(at: local.deletingLastPathComponent())
             try store.commitMigration(record: nil, transfer: transfer)
+            if let readmeTarget = ExternalDirectoryReadmeService.firstLevelTarget(
+                for: type,
+                destination: destination,
+                localPath: local
+            ) {
+                ExternalDirectoryReadmeService.ensureReadmeIfNeeded(
+                    in: readmeTarget.directory,
+                    kind: readmeTarget.kind,
+                    fileManager: fileManager
+                )
+            }
             invalidateSizeCache(for: source)
             invalidateSizeCache(for: destination)
             return id

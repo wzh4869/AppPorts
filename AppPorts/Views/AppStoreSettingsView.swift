@@ -140,7 +140,7 @@ struct AppStoreSettingsView: View {
     }
 
     private var externalDirectoryNamingSection: some View {
-        ExternalDirectoryNamingSettingsView()
+        ExternalDirectoryNamingSettingsView(externalDrivePath: externalDrivePath)
     }
 
     private var taskCenterSection: some View {
