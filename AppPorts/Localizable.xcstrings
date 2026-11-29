@@ -1,6 +1,142 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
+    "其余类型按 ~/Library 的相对结构存放，目录名由该结构决定，不支持自定义。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُخزَّن الأنواع الأخرى وفق بنيتها النسبية إلى ‎~/Library، لذا تُحدَّد أسماء مجلداتها بهذه البنية ولا يمكن تخصيصها."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠕⠞⠓⠑⠗ ⠠⠞⠽⠏⠑⠎ ⠠⠉⠁⠝⠝⠕⠞ ⠠⠃⠑ ⠠⠉⠥⠎⠞⠕⠍⠊⠵⠑⠙."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Typen werden gemäß ihrer relativen Struktur zu ~/Library abgelegt; ihre Ordnernamen ergeben sich aus dieser Struktur und sind nicht anpassbar."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other types are stored following their ~/Library relative structure, so their folder names are determined by that structure and cannot be customized."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aliaj tipoj estas konservataj laŭ sia strukturo relative al ~/Library, do iliaj dosierujnomoj estas difinitaj de tiu strukturo kaj ne adapteblas."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los demás tipos se guardan según su estructura relativa a ~/Library, por lo que sus nombres de carpeta los determina esa estructura y no se pueden personalizar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les autres types sont stockés selon leur structure relative à ~/Library : leurs noms de dossier dépendent de cette structure et ne sont pas personnalisables."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अन्य प्रकार अपनी ~/Library सापेक्ष संरचना के अनुसार संग्रहीत होते हैं, इसलिए उनके फ़ोल्डर नाम उसी संरचना से तय होते हैं और अनुकूलित नहीं किए जा सकते।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jenis lain disimpan mengikuti struktur relatif terhadap ~/Library, sehingga nama foldernya ditentukan oleh struktur tersebut dan tidak dapat disesuaikan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gli altri tipi vengono archiviati secondo la struttura relativa a ~/Library, quindi i nomi delle cartelle sono determinati da quella struttura e non sono personalizzabili."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他の種類は ~/Library からの相対構造で保存されるため、フォルダ名はその構造で決まり、カスタマイズできません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그 밖의 유형은 ~/Library 기준 상대 구조로 저장되므로 폴더 이름이 해당 구조로 정해지며 사용자 지정할 수 없습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overige typen worden opgeslagen volgens hun structuur ten opzichte van ~/Library; hun mapnamen worden door die structuur bepaald en zijn niet aanpasbaar."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozostałe typy są przechowywane zgodnie ze swoją strukturą względem ~/Library, więc nazwy ich folderów wynikają z tej struktury i nie można ich dostosować."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os demais tipos são armazenados conforme a estrutura relativa a ~/Library, então seus nomes de pasta são definidos por essa estrutura e não podem ser personalizados."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Остальные типы хранятся по своей структуре относительно ~/Library, поэтому имена их папок определяются этой структурой и не настраиваются."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ประเภทอื่นจัดเก็บตามโครงสร้างสัมพัทธ์กับ ~/Library ชื่อโฟลเดอร์จึงถูกกำหนดโดยโครงสร้างนั้นและปรับแต่งไม่ได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diğer türler ~/Library göreli yapısına göre saklanır; klasör adları bu yapı tarafından belirlenir ve özelleştirilemez."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các loại khác được lưu theo cấu trúc tương đối so với ~/Library, nên tên thư mục do cấu trúc đó quyết định và không thể tùy chỉnh."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其余类型按 ~/Library 的相对结构存放，目录名由该结构决定，不支持自定义。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其餘類型按 ~/Library 的相對結構存放，目錄名稱由該結構決定，不支援自訂。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其餘類型按 ~/Library 的相對結構存放，目錄名稱由該結構決定，不支援自訂。"
+          }
+        }
+      }
+    },
     "外置目录名" : {
       "localizations" : {
         "ar" : {

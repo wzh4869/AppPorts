@@ -81,14 +81,22 @@ enum ExternalDirectoryNaming {
     /// 已存在的目录，返回第一个命中的名字；一个都不存在时返回配置名（用于新建）。
     /// 这样无论用户改过几次名字，只要旧目录还在，既有迁移关系就不会被打断。
     ///
+    /// 候选目录必须**解析软链后仍位于 `externalRoot` 之内**：分类目录若被换成指向
+    /// 内置盘或另一卷的软链，跟随它会让新迁移写到用户所选存储之外。
+    ///
     /// 传 `nil` 时只返回配置值（用于设置界面展示，不做磁盘探测）。
     static func directoryName(for type: DataDirType, externalRoot: URL? = nil) -> String {
         let configured = configuredName(for: type) ?? type.defaultExternalDirectoryName
         guard let externalRoot else { return configured }
 
         let fileManager = FileManager.default
+        let resolvedRoot = externalRoot.resolvingSymlinksInPath()
         for candidate in candidateNames(for: type, configured: configured)
-        where directoryExists(at: externalRoot.appendingPathComponent(candidate), fileManager: fileManager) {
+        where directoryExists(
+            at: externalRoot.appendingPathComponent(candidate),
+            within: resolvedRoot,
+            fileManager: fileManager
+        ) {
             return candidate
         }
         return configured
@@ -203,7 +211,19 @@ enum ExternalDirectoryNaming {
         setDirectoryName(nil, for: type)
     }
 
+    /// 恢复全部类型的默认目录名。
+    ///
+    /// 与 `reset(_:)` 一致：清空自定义之前先把当前生效的名字记进历史。
+    /// 否则已按旧名字迁移、但本地软链暂时缺失的目录会失去回退候选，
+    /// 下次扫描不再探测 `externalRoot/<旧名>`，该副本就再也不会被识别为「待接回」。
     static func resetAll() {
+        for (rawValue, name) in overrides() {
+            guard let type = DataDirType(rawValue: rawValue) else { continue }
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed != type.defaultExternalDirectoryName, isValidName(trimmed) {
+                rememberName(trimmed, for: type)
+            }
+        }
         UserDefaults.standard.removeObject(forKey: overridesKey)
     }
 
@@ -243,11 +263,38 @@ enum ExternalDirectoryNaming {
 
     // MARK: - 私有
 
-    private static func directoryExists(at url: URL, fileManager: FileManager) -> Bool {
+    /// 候选目录是否存在，且解析软链后仍位于 `root` 之内。
+    ///
+    /// `fileExists` 会跟随软链。若分类目录被换成指向内置盘或另一卷的软链，
+    /// 仅凭存在性判断就会选中它，后续新迁移会被写到用户所选存储之外。
+    /// 因此这里对候选路径做一次软链解析，并与已解析的根目录比较。
+    private static func directoryExists(
+        at url: URL,
+        within root: URL,
+        fileManager: FileManager
+    ) -> Bool {
         var isDirectory: ObjCBool = false
         let exists = fileManager.fileExists(atPath: url.path, isDirectory: &isDirectory)
-        if exists { return isDirectory.boolValue }
         // 外置目录可能是挂载点或软链，`fileExists` 在少数情况下会落空，再看一次软链。
-        return (try? fileManager.destinationOfSymbolicLink(atPath: url.path)) != nil
+        let isCandidate = exists
+            ? isDirectory.boolValue
+            : (try? fileManager.destinationOfSymbolicLink(atPath: url.path)) != nil
+        guard isCandidate else { return false }
+
+        let resolvedPath = url.resolvingSymlinksInPath().path
+        let rootPath = root.path.hasSuffix("/") ? String(root.path.dropLast()) : root.path
+        return resolvedPath == rootPath || resolvedPath.hasPrefix(rootPath + "/")
+    }
+
+    /// 真正支持自定义目录名的类型。
+    ///
+    /// 只有 `dotFolder` 与 `custom` 的外置路径由本层决定：它们的分类目录就是
+    /// `<externalRoot>/<目录名>/…`。其余类型的路径在 `~/Library` 之下，迁移后按
+    /// `Library` 相对结构平铺到 `<externalRoot>/<相对路径>`，分类目录名由该结构
+    /// 本身决定，自定义名字不会生效也不应生效——改了会让既有迁移整体错位。
+    static let customizableTypes: [DataDirType] = [.dotFolder, .custom]
+
+    static func supportsCustomName(_ type: DataDirType) -> Bool {
+        customizableTypes.contains(type)
     }
 }

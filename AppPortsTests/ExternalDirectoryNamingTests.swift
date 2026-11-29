@@ -331,6 +331,89 @@ struct ExternalDirectoryNamingTests {
         #expect(ExternalDirectoryNaming.history(for: .dotFolder) == ["tools"])
     }
 
+    // MARK: - 评审反馈回归守卫
+
+    @Test("分类目录是逃出 externalRoot 的软链时不被采纳")
+    func rejectsSymlinkEscapingRoot() throws {
+        clearAllState()
+        defer { clearAllState() }
+
+        let root = try makeTempRoot()
+        let outside = try makeTempRoot()
+        defer { cleanUp(root); cleanUp(outside) }
+
+        // 历史里有 tools，当前配置改成 tools222（盘上不存在）
+        ExternalDirectoryNaming.rememberName("tools", for: .dotFolder)
+        #expect(ExternalDirectoryNaming.setDirectoryName("tools222", for: .dotFolder))
+
+        // root/tools 指向根外目录：解析软链后逃出 externalRoot，必须跳过
+        try FileManager.default.createDirectory(
+            at: outside.appendingPathComponent("escaped"), withIntermediateDirectories: true
+        )
+        try FileManager.default.createSymbolicLink(
+            at: root.appendingPathComponent("tools"),
+            withDestinationURL: outside.appendingPathComponent("escaped")
+        )
+
+        // 跳过后没有可用候选，回落配置名；若未做边界校验则会被 tools 抢先命中
+        #expect(ExternalDirectoryNaming.directoryName(for: .dotFolder, externalRoot: root) == "tools222")
+    }
+
+    @Test("指向根内的软链目录仍然被采纳")
+    func acceptsSymlinkInsideRoot() throws {
+        clearAllState()
+        defer { clearAllState() }
+
+        let root = try makeTempRoot()
+        defer { cleanUp(root) }
+
+        ExternalDirectoryNaming.rememberName("tools", for: .dotFolder)
+        #expect(ExternalDirectoryNaming.setDirectoryName("tools222", for: .dotFolder))
+
+        // root/tools 指向根内的真实目录：解析后仍在 externalRoot 之内，应当命中
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("real-tools"), withIntermediateDirectories: true
+        )
+        try FileManager.default.createSymbolicLink(
+            at: root.appendingPathComponent("tools"),
+            withDestinationURL: root.appendingPathComponent("real-tools")
+        )
+
+        #expect(ExternalDirectoryNaming.directoryName(for: .dotFolder, externalRoot: root) == "tools")
+    }
+
+    @Test("全局恢复默认会先把当前名字记进历史")
+    func resetAllRecordsHistory() throws {
+        clearAllState()
+        defer { clearAllState() }
+
+        let root = try makeTempRoot()
+        defer { cleanUp(root) }
+
+        #expect(ExternalDirectoryNaming.setDirectoryName("tools", for: .dotFolder))
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("tools"), withIntermediateDirectories: true
+        )
+
+        ExternalDirectoryNaming.resetAll()
+
+        // 配置已清空，但历史里保留了 tools，解析仍能找到既有目录
+        #expect(ExternalDirectoryNaming.configuredName(for: .dotFolder) == nil)
+        #expect(ExternalDirectoryNaming.history(for: .dotFolder).contains("tools"))
+        #expect(ExternalDirectoryNaming.directoryName(for: .dotFolder, externalRoot: root) == "tools")
+    }
+
+    @Test("只有 dotFolder 与 custom 支持自定义目录名")
+    func onlyDotFolderAndCustomAreCustomizable() {
+        #expect(ExternalDirectoryNaming.customizableTypes == [.dotFolder, .custom])
+        #expect(ExternalDirectoryNaming.supportsCustomName(.dotFolder))
+        #expect(ExternalDirectoryNaming.supportsCustomName(.custom))
+        // 其余类型路径由 ~/Library 相对结构决定，不应暴露为可配置
+        for type in DataDirType.allCases where type != .dotFolder && type != .custom {
+            #expect(!ExternalDirectoryNaming.supportsCustomName(type), "不应支持: \(type.rawValue)")
+        }
+    }
+
     private func clearAllState() {
         ExternalDirectoryNaming.resetAll()
         ExternalDirectoryNaming.resetHistory()

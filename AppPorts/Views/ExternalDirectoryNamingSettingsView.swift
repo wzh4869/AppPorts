@@ -17,14 +17,14 @@ struct ExternalDirectoryNamingSettingsView: View {
     @State private var savedNotice: String?
 
     private var invalidTypes: [DataDirType] {
-        DataDirType.allCases.filter { type in
+        ExternalDirectoryNaming.customizableTypes.filter { type in
             guard let draft = drafts[type] else { return false }
             return ExternalDirectoryNaming.validationMessage(for: draft) != nil
         }
     }
 
     private var hasChanges: Bool {
-        DataDirType.allCases.contains { type in
+        ExternalDirectoryNaming.customizableTypes.contains { type in
             let draft = drafts[type] ?? ""
             return draft != ExternalDirectoryNaming.displayName(for: type)
         }
@@ -38,15 +38,23 @@ struct ExternalDirectoryNamingSettingsView: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
-                ForEach(DataDirType.allCases, id: \.self) { type in
+                ForEach(ExternalDirectoryNaming.customizableTypes, id: \.self) { type in
                     row(for: type)
                 }
+
+                // 其余类型迁移后按 ~/Library 相对结构平铺到外置盘，分类目录名由
+                // 该结构本身决定，自定义不会生效；改了会让既有迁移整体错位，
+                // 因此这里只列出目录名真正由本设置决定的类型。
+                Text("其余类型按 ~/Library 的相对结构存放，目录名由该结构决定，不支持自定义。".localized)
+                    .font(AppSettingsStyle.secondaryFont)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 HStack(spacing: AppSettingsStyle.rowGap) {
                     Button("保存".localized) { save() }
                         .disabled(!hasChanges || !invalidTypes.isEmpty)
                     Button("恢复默认".localized) { resetAll() }
-                        .disabled(!DataDirType.allCases.contains { ExternalDirectoryNaming.isCustomized($0) })
+                        .disabled(!ExternalDirectoryNaming.customizableTypes.contains { ExternalDirectoryNaming.isCustomized($0) })
                     Spacer()
                     if let savedNotice {
                         Text(savedNotice)
@@ -116,7 +124,7 @@ struct ExternalDirectoryNamingSettingsView: View {
 
     private func loadDrafts() {
         var values: [DataDirType: String] = [:]
-        for type in DataDirType.allCases {
+        for type in ExternalDirectoryNaming.customizableTypes {
             values[type] = ExternalDirectoryNaming.displayName(for: type)
         }
         drafts = values
@@ -124,7 +132,7 @@ struct ExternalDirectoryNamingSettingsView: View {
     }
 
     private func save() {
-        for type in DataDirType.allCases {
+        for type in ExternalDirectoryNaming.customizableTypes {
             guard let draft = drafts[type] else { continue }
             ExternalDirectoryNaming.setDirectoryName(draft, for: type)
         }
