@@ -62,11 +62,9 @@ final class DockIconVisibilityService {
     /// 应用启动时调用：按开关准备菜单栏入口。
     ///
     /// 窗口绑定不在这里做，见类型注释说明的时序问题。
+    /// 进程启动时激活策略本来就是 `.regular`，无需在这里纠正历史状态。
     func start() {
-        guard Self.isEnabled else {
-            setDockIconHidden(false)
-            return
-        }
+        guard Self.isEnabled else { return }
         installStatusItem()
     }
 
@@ -143,7 +141,6 @@ final class DockIconVisibilityService {
     /// 这里不区分具体是关闭还是最小化——两者对用户都是「窗口不见了」。
     private func handleWindowEvent(name: Notification.Name, window: NSWindow) {
         guard Self.isEnabled else { return }
-        AppLogger.shared.log("收放事件: \(name.rawValue)")
 
         switch name {
         case NSWindow.willCloseNotification:
@@ -228,7 +225,8 @@ final class DockIconVisibilityService {
             icon.size = NSSize(width: statusIconLength, height: statusIconLength)
             return icon
         }
-        return NSImage(named: "AppIcon")
+        // 兜底用资源里的真实名字（Info.plist 的 CFBundleIconName 也是 `icon`）。
+        return NSImage(named: "icon")
     }
 
     private func removeStatusItem() {

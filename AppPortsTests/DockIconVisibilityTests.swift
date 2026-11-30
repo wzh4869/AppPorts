@@ -87,11 +87,7 @@ struct DockIconVisibilityTests {
     func statusItemFollowsPreference() {
         let service = DockIconVisibilityService.shared
         let key = DockIconVisibilityService.hideWhenMinimizedKey
-        defer {
-            defaults.set(false, forKey: key)
-            service.applyPreference()
-            service.setDockIconHidden(false)
-        }
+        defer { reset(service, key: key) }
 
         // 开启：菜单栏必须出现入口，否则最小化后用户没有任何办法叫回窗口
         defaults.set(true, forKey: key)
@@ -109,11 +105,7 @@ struct DockIconVisibilityTests {
     func noStatusItemWhenDisabled() {
         let service = DockIconVisibilityService.shared
         let key = DockIconVisibilityService.hideWhenMinimizedKey
-        defer {
-            defaults.set(false, forKey: key)
-            service.applyPreference()
-            service.setDockIconHidden(false)
-        }
+        defer { reset(service, key: key) }
 
         defaults.set(false, forKey: key)
         service.applyPreference()
@@ -125,11 +117,7 @@ struct DockIconVisibilityTests {
     func startRespectsPreference() {
         let service = DockIconVisibilityService.shared
         let key = DockIconVisibilityService.hideWhenMinimizedKey
-        defer {
-            defaults.set(false, forKey: key)
-            service.applyPreference()
-            service.setDockIconHidden(false)
-        }
+        defer { reset(service, key: key) }
 
         defaults.set(true, forKey: key)
         service.start()
@@ -141,11 +129,7 @@ struct DockIconVisibilityTests {
     func attachedWindowMiniaturizeHidesDockIcon() async throws {
         let service = DockIconVisibilityService.shared
         let key = DockIconVisibilityService.hideWhenMinimizedKey
-        defer {
-            defaults.set(false, forKey: key)
-            service.applyPreference()
-            service.setDockIconHidden(false)
-        }
+        defer { reset(service, key: key) }
 
         defaults.set(true, forKey: key)
         let window = makeTestWindow()
@@ -169,11 +153,7 @@ struct DockIconVisibilityTests {
     func unrelatedWindowIsIgnored() async throws {
         let service = DockIconVisibilityService.shared
         let key = DockIconVisibilityService.hideWhenMinimizedKey
-        defer {
-            defaults.set(false, forKey: key)
-            service.applyPreference()
-            service.setDockIconHidden(false)
-        }
+        defer { reset(service, key: key) }
 
         defaults.set(true, forKey: key)
         let attached = makeTestWindow()
@@ -190,11 +170,7 @@ struct DockIconVisibilityTests {
     func closingWindowHidesDockIcon() async throws {
         let service = DockIconVisibilityService.shared
         let key = DockIconVisibilityService.hideWhenMinimizedKey
-        defer {
-            defaults.set(false, forKey: key)
-            service.applyPreference()
-            service.setDockIconHidden(false)
-        }
+        defer { reset(service, key: key) }
 
         defaults.set(true, forKey: key)
         let window = makeTestWindow()
@@ -217,11 +193,7 @@ struct DockIconVisibilityTests {
     func windowOnScreenRestoresDockIcon() async throws {
         let service = DockIconVisibilityService.shared
         let key = DockIconVisibilityService.hideWhenMinimizedKey
-        defer {
-            defaults.set(false, forKey: key)
-            service.applyPreference()
-            service.setDockIconHidden(false)
-        }
+        defer { reset(service, key: key) }
 
         defaults.set(true, forKey: key)
         let window = makeTestWindow()
@@ -242,6 +214,14 @@ struct DockIconVisibilityTests {
         try await Task.sleep(nanoseconds: 120_000_000)
         #expect(!service.isDockIconHidden)
         #expect(NSApp.activationPolicy() == .regular)
+    }
+
+    /// 统一收尾：关掉偏好、移除菜单栏项、把测试进程恢复成常规应用。
+    @MainActor
+    private func reset(_ service: DockIconVisibilityService, key: String) {
+        defaults.set(false, forKey: key)
+        service.applyPreference()
+        service.setDockIconHidden(false)
     }
 
     private func makeTestWindow() -> NSWindow {
