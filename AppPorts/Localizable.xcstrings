@@ -1,6 +1,686 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
+    "关闭或最小化窗口后隐藏 Dock 图标" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إخفاء أيقونة Dock عند إغلاق النافذة أو تصغيرها"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠓⠊⠙⠑ ⠠⠙⠕⠉⠅ ⠠⠊⠉⠕⠝ ⠠⠺⠓⠑⠝ ⠠⠞⠓⠑ ⠠⠺⠊⠝⠙⠕⠺ ⠠⠊⠎ ⠠⠉⠇⠕⠎⠑⠙ ⠠⠕⠗ ⠠⠍⠊⠝⠊⠍⠊⠵⠑⠙"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock-Symbol beim Schließen oder Minimieren des Fensters ausblenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hide Dock icon when the window is closed or minimized"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaŝi Dock-piktogramon ĉe fermo aŭ minimumigo de la fenestro"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar el icono del Dock al cerrar o minimizar la ventana"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masquer l’icône du Dock à la fermeture ou à la réduction de la fenêtre"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "विंडो बंद या छोटा करने पर Dock आइकन छिपाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sembunyikan ikon Dock saat jendela ditutup atau diminimalkan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nascondi l’icona nel Dock alla chiusura o riduzione della finestra"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウインドウを閉じる／最小化したときに Dock アイコンを隠す"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "창을 닫거나 최소화할 때 Dock 아이콘 숨기기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock-pictogram verbergen bij sluiten of minimaliseren van het venster"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukryj ikonę w Docku przy zamykaniu lub minimalizowaniu okna"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar o ícone do Dock ao fechar ou minimizar a janela"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Скрывать значок в Dock при закрытии или сворачивании окна"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ซ่อนไอคอน Dock เมื่อปิดหรือย่อหน้าต่าง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pencere kapatılınca veya küçültülünce Dock simgesini gizle"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ẩn biểu tượng Dock khi đóng hoặc thu nhỏ cửa sổ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭或最小化窗口后隐藏 Dock 图标"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉或最小化視窗後隱藏 Dock 圖示"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "關閉或最小化視窗後隱藏 Dock 圖示"
+          }
+        }
+      }
+    },
+    "开启后，关闭或最小化主窗口时不再在 Dock 显示 AppPorts 图标，只在菜单栏保留入口；点击菜单栏图标可重新打开主窗口。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عند التفعيل، لن تظهر أيقونة AppPorts في Dock عند إغلاق النافذة الرئيسية أو تصغيرها. يبقى عنصر في شريط القوائم فقط؛ انقر عليه لإعادة فتح النافذة الرئيسية."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠺⠓⠑⠝ ⠠⠑⠝⠁⠃⠇⠑⠙, ⠠⠉⠇⠕⠎⠊⠝⠛ ⠠⠕⠗ ⠠⠍⠊⠝⠊⠍⠊⠵⠊⠝⠛ ⠠⠓⠊⠙⠑⠎ ⠠⠞⠓⠑ ⠠⠙⠕⠉⠅ ⠠⠊⠉⠕⠝."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn aktiviert, erscheint beim Schließen oder Minimieren des Hauptfensters kein AppPorts-Symbol mehr im Dock. Es bleibt nur ein Eintrag in der Menüleiste; ein Klick darauf öffnet das Hauptfenster erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When enabled, closing or minimizing the main window no longer shows the AppPorts icon in the Dock. Only a menu bar entry remains; click it to reopen the main window."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ŝaltita, fermo aŭ minimumigo de la ĉefenestro ne plu montras la AppPorts-piktogramon en Dock. Restas nur ero en la menuobreto; alklaku ĝin por remalfermi la ĉefenestron."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al activarlo, cerrar o minimizar la ventana principal ya no muestra el icono de AppPorts en el Dock. Solo queda una entrada en la barra de menús; haga clic en ella para volver a abrir la ventana principal."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois activé, fermer ou réduire la fenêtre principale n’affiche plus l’icône AppPorts dans le Dock. Seule une entrée dans la barre des menus subsiste ; cliquez dessus pour rouvrir la fenêtre principale."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सक्षम होने पर मुख्य विंडो बंद या छोटा करने पर Dock में AppPorts आइकन नहीं दिखेगा। केवल मेन्यू बार में प्रवेश शेष रहेगा; मुख्य विंडो फिर खोलने के लिए उस पर क्लिक करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jika diaktifkan, menutup atau meminimalkan jendela utama tidak lagi menampilkan ikon AppPorts di Dock. Hanya entri di bilah menu yang tersisa; klik untuk membuka kembali jendela utama."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se attivo, chiudendo o riducendo la finestra principale l’icona di AppPorts non compare più nel Dock. Resta solo una voce nella barra dei menu; fai clic per riaprire la finestra principale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有効にすると、メインウインドウを閉じたり最小化しても Dock に AppPorts のアイコンが表示されなくなります。メニューバーにのみ入口が残り、クリックするとメインウインドウが再び開きます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "활성화하면 메인 윈도우를 닫거나 최소화해도 Dock에 AppPorts 아이콘이 표시되지 않습니다. 메뉴 막대에만 항목이 남으며, 클릭하면 메인 윈도우가 다시 열립니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Indien ingeschakeld, toont het sluiten of minimaliseren van het hoofdvenster het AppPorts-pictogram niet meer in de Dock. Alleen een item in de menubalk blijft over; klik daarop om het hoofdvenster opnieuw te openen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po włączeniu zamykanie lub minimalizowanie okna głównego nie pokazuje już ikony AppPorts w Docku. Pozostaje tylko pozycja na pasku menu; kliknij ją, aby ponownie otworzyć okno główne."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando ativado, fechar ou minimizar a janela principal deixa de mostrar o ícone do AppPorts no Dock. Permanece apenas uma entrada na barra de menus; clique nela para reabrir a janela principal."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Если включено, при закрытии или сворачивании главного окна значок AppPorts больше не отображается в Dock. Остаётся только пункт в строке меню — нажмите на него, чтобы снова открыть главное окно."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เมื่อเปิดใช้ การปิดหรือย่อหน้าต่างหลักจะไม่แสดงไอคอน AppPorts บน Dock อีกต่อไป จะเหลือเพียงรายการบนแถบเมนู คลิกเพื่อเปิดหน้าต่างหลักอีกครั้ง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etkinleştirildiğinde ana pencereyi kapatmak veya küçültmek AppPorts simgesini artık Dock’ta göstermez. Yalnızca menü çubuğunda bir giriş kalır; ana pencereyi yeniden açmak için tıklayın."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khi bật, đóng hoặc thu nhỏ cửa sổ chính sẽ không còn hiển thị biểu tượng AppPorts trên Dock. Chỉ còn một mục trên thanh menu; nhấp vào đó để mở lại cửa sổ chính."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启后，关闭或最小化主窗口时不再在 Dock 显示 AppPorts 图标，只在菜单栏保留入口；点击菜单栏图标可重新打开主窗口。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，關閉或最小化主視窗時不再在 Dock 顯示 AppPorts 圖示，只在選單列保留入口；點選選單列圖示可重新開啟主視窗。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，關閉或最小化主視窗時不再在 Dock 顯示 AppPorts 圖示，只在選單列保留入口；點選選單列圖示可重新開啟主視窗。"
+          }
+        }
+      }
+    },
+    "Dock 图标" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أيقونة Dock"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠙⠕⠉⠅ ⠠⠊⠉⠕⠝"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock-Symbol"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock icon"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock-piktogramo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icono del Dock"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icône du Dock"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock आइकन"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikon Dock"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Icona nel Dock"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock アイコン"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock 아이콘"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock-pictogram"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikona w Docku"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ícone do Dock"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Значок в Dock"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไอคอน Dock"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock simgesi"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biểu tượng Dock"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock 图标"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock 圖示"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dock 圖示"
+          }
+        }
+      }
+    },
+    "显示 AppPorts 主窗口" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار النافذة الرئيسية لـ AppPorts"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠎⠓⠕⠺ ⠠⠞⠓⠑ ⠠⠁⠏⠏⠏⠕⠗⠞⠎ ⠠⠍⠁⠊⠝ ⠠⠺⠊⠝⠙⠕⠺"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts-Hauptfenster anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the AppPorts main window"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montri la ĉefenestron de AppPorts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar la ventana principal de AppPorts"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher la fenêtre principale d’AppPorts"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts की मुख्य विंडो दिखाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan jendela utama AppPorts"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra la finestra principale di AppPorts"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts のメインウインドウを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts 메인 윈도우 표시"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het hoofdvenster van AppPorts tonen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokaż okno główne AppPorts"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar a janela principal do AppPorts"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать главное окно AppPorts"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แสดงหน้าต่างหลักของ AppPorts"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts ana penceresini göster"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiện cửa sổ chính của AppPorts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示 AppPorts 主窗口"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示 AppPorts 主視窗"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示 AppPorts 主視窗"
+          }
+        }
+      }
+    },
+    "显示主窗口" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار النافذة الرئيسية"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠎⠓⠕⠺ ⠠⠍⠁⠊⠝ ⠠⠺⠊⠝⠙⠕⠺"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hauptfenster anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show Main Window"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montri ĉefenestron"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar ventana principal"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher la fenêtre principale"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मुख्य विंडो दिखाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan Jendela Utama"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra la finestra principale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メインウインドウを表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "메인 윈도우 표시"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hoofdvenster tonen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokaż okno główne"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar janela principal"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показать главное окно"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แสดงหน้าต่างหลัก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ana Pencereyi Göster"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiện cửa sổ chính"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "显示主窗口"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示主視窗"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "顯示主視窗"
+          }
+        }
+      }
+    },
     "保存" : {
       "localizations" : {
         "ar" : {

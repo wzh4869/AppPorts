@@ -28,10 +28,14 @@ import Combine
 @MainActor
 class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var aboutWindowController = AboutWindowController.shared
-    fileprivate static weak var mainWindow: NSWindow?
+    /// 主窗口引用。`DockIconVisibilityService` 需要它来做菜单栏恢复，
+    /// 因此从 fileprivate 放开到模块内可见。
+    static weak var mainWindow: NSWindow?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         MainWindowAppearance.applyStoredAppearanceIfNeeded()
+        // 最小化后隐藏 Dock 图标的偏好需要在窗口出现前恢复，避免启动时闪一下 Dock 图标。
+        DockIconVisibilityService.shared.start()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
@@ -39,6 +43,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        // 第二条恢复路径：Dock 图标被隐藏（辅助应用）时，用户仍可从访达重新打开。
+        // 先切回常规应用，否则窗口拿不到焦点且 Dock 里依旧没有图标。
+        DockIconVisibilityService.shared.setDockIconHidden(false)
         guard let window = Self.mainWindow else { return true }
         window.makeKeyAndOrderFront(nil)
         return false
@@ -404,6 +411,8 @@ struct MainWindowAppearance: NSViewRepresentable {
             window.isMovableByWindowBackground = false
             let isInitialWindow = AppDelegate.mainWindow !== window
             AppDelegate.mainWindow = window
+            // 主窗口在此刻才真正存在，Dock 图标服务在这里绑定最小化通知。
+            DockIconVisibilityService.shared.attach(to: window)
             if isInitialWindow, !window.styleMask.contains(.fullScreen) {
                 window.setContentSize(MainWindowAppearance.initialContentSize(on: window.screen ?? NSScreen.main))
             }

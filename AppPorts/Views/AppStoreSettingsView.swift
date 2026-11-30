@@ -29,6 +29,7 @@ struct AppStoreSettingsView: View {
     @AppStorage(BackgroundAgentPreferences.diskMaintenanceKey) private var diskMaintenanceEnabled = true
     @AppStorage(BackgroundAgentPreferences.updateGuardianKey) private var updateGuardianEnabled = true
     @AppStorage(LaunchReadinessChecker.externalDrivePathKey) private var externalDrivePath = ""
+    @AppStorage(DockIconVisibilityService.hideWhenMinimizedKey) private var hideDockIconWhenMinimized = false
     @State private var selectedTab: SettingsTab
     @State private var hasOpenedMigration: Bool
     @State private var hasOpenedLogsAndAbout: Bool
@@ -81,6 +82,7 @@ struct AppStoreSettingsView: View {
                 tabScrollPage {
                     readinessSection
                     backgroundAgentsSection
+                    dockVisibilitySection
                     taskCenterSection
                     searchExclusionSection
                 }
@@ -133,6 +135,7 @@ struct AppStoreSettingsView: View {
         .onChange(of: externalDrivePath) { _ in refreshAppStoreInstall() }
         .onChange(of: diskMaintenanceEnabled) { _ in agentSync.selectionDidChange() }
         .onChange(of: updateGuardianEnabled) { _ in agentSync.selectionDidChange() }
+        .onChange(of: hideDockIconWhenMinimized) { _ in DockIconVisibilityService.shared.applyPreference() }
         .onDisappear {
             logSizeRefreshTask?.cancel()
             logSizeRefreshTask = nil
@@ -223,6 +226,18 @@ struct AppStoreSettingsView: View {
                 title: "退出后清理已完成的任务列表".localized,
                 detail: "",
                 isOn: $clearCompletedTasksOnExit
+            )
+        }
+    }
+
+    /// 关闭或最小化后隐藏 Dock 图标。开启后窗口收进菜单栏，Dock 不再保留本应用图标；
+    /// 菜单栏项由 `DockIconVisibilityService` 创建，点击可恢复窗口。
+    private var dockVisibilitySection: some View {
+        AppSettingsGroup(title: "Dock 图标".localized) {
+            AppSettingsToggle(
+                title: "关闭或最小化窗口后隐藏 Dock 图标".localized,
+                detail: "开启后，关闭或最小化主窗口时不再在 Dock 显示 AppPorts 图标，只在菜单栏保留入口；点击菜单栏图标可重新打开主窗口。".localized,
+                isOn: $hideDockIconWhenMinimized
             )
         }
     }
