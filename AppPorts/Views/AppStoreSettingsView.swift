@@ -3,6 +3,22 @@ import SwiftUI
 /// Preferences share the main window's content area and persistent app state.
 @MainActor
 struct AppStoreSettingsView: View {
+    enum SettingsTab: String, CaseIterable, Identifiable {
+        case general
+        case migration
+        case logsAndAbout
+
+        var id: String { rawValue }
+
+        var localizedTitle: String {
+            switch self {
+            case .general: return "常规与准备".localized
+            case .migration: return "迁移与存储".localized
+            case .logsAndAbout: return "日志与关于".localized
+            }
+        }
+    }
+
     @AppStorage(MigrationTaskHistoryStore.clearCompletedOnExitKey) private var clearCompletedTasksOnExit = true
     @AppStorage("allowAppStoreMigration") private var allowAppStoreMigration = false
     @AppStorage("allowIOSAppMigration") private var allowIOSAppMigration = false
@@ -13,6 +29,10 @@ struct AppStoreSettingsView: View {
     @AppStorage(BackgroundAgentPreferences.diskMaintenanceKey) private var diskMaintenanceEnabled = true
     @AppStorage(BackgroundAgentPreferences.updateGuardianKey) private var updateGuardianEnabled = true
     @AppStorage(LaunchReadinessChecker.externalDrivePathKey) private var externalDrivePath = ""
+    @State private var selectedTab: SettingsTab
+    @State private var hasOpenedMigration: Bool
+    @State private var hasOpenedLogsAndAbout: Bool
+    @State private var hoveredTab: SettingsTab?
     @State private var isRetryingAutoResignCleanup = false
     @State private var showClassicModeAcknowledgement = false
     @State private var classicModeAcknowledged = false
@@ -33,27 +53,57 @@ struct AppStoreSettingsView: View {
         readiness: ReadinessCheckModel? = nil,
         appStoreInstall: AppStoreExternalInstallSettings? = nil,
         canOpenSearchExclusion: Bool = false,
-        onOpenSearchExclusion: (() -> Void)? = nil
+        onOpenSearchExclusion: (() -> Void)? = nil,
+        initialTab: SettingsTab = .general
     ) {
         self.agentSync = agentSync ?? .shared
         self.appStoreInstall = appStoreInstall ?? .shared
         self.canOpenSearchExclusion = canOpenSearchExclusion
         self.onOpenSearchExclusion = onOpenSearchExclusion
+        _selectedTab = State(initialValue: initialTab)
+        _hasOpenedMigration = State(initialValue: initialTab == .migration)
+        _hasOpenedLogsAndAbout = State(initialValue: initialTab == .logsAndAbout)
         _readiness = StateObject(wrappedValue: readiness ?? ReadinessCheckModel())
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            ScrollView {
-                settingsContent(width: geometry.size.width - 2 * AppSettingsStyle.contentInset)
-                    .padding(AppSettingsStyle.contentInset)
-                Text("更改设置后，请刷新应用列表以查看效果".localized)
-                    .font(AppSettingsStyle.secondaryFont)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, AppSettingsStyle.contentInset)
-                    .padding(.bottom, AppSettingsStyle.contentInset)
+        VStack(spacing: 0) {
+            tabBar
+                .padding(.horizontal, AppSettingsStyle.contentInset)
+                .padding(.top, 16)
+                .padding(.bottom, 10)
+                .frame(maxWidth: .infinity)
+                .overlay(alignment: .bottom) {
+                    Divider().opacity(0.45)
+                }
+
+            ZStack(alignment: .topLeading) {
+                tabScrollPage {
+                    readinessSection
+                    backgroundAgentsSection
+                    taskCenterSection
+                    searchExclusionSection
+                }
+                .modifier(AppPageVisibility(isActive: selectedTab == .general))
+
+                if selectedTab == .migration || hasOpenedMigration {
+                    tabScrollPage {
+                        migrationSection
+                        externalDirectoryNamingSection
+                        classicModeSection
+                    }
+                    .modifier(AppPageVisibility(isActive: selectedTab == .migration))
+                }
+
+                if selectedTab == .logsAndAbout || hasOpenedLogsAndAbout {
+                    tabScrollPage {
+                        UpdateSettingsSection(isEmbedded: true)
+                        logsSection
+                    }
+                    .modifier(AppPageVisibility(isActive: selectedTab == .logsAndAbout))
+                }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .font(AppSettingsStyle.bodyFont)
         .controlSize(AppSettingsStyle.controlSize)
@@ -65,12 +115,20 @@ struct AppStoreSettingsView: View {
             showClassicModeAcknowledgement = false
         })
         .onAppear {
+            if AppMigrationService.isMASExternalInstallSupported {
+                allowAppStoreMigration = true
+                allowIOSAppMigration = true
+            }
             refreshAppStoreInstall()
             refreshLogSettingsState()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshAppStoreInstall()
             refreshLogSettingsState()
+        }
+        .onChange(of: selectedTab) { tab in
+            if tab == .migration { hasOpenedMigration = true }
+            if tab == .logsAndAbout { hasOpenedLogsAndAbout = true }
         }
         .onChange(of: externalDrivePath) { _ in refreshAppStoreInstall() }
         .onChange(of: diskMaintenanceEnabled) { _ in agentSync.selectionDidChange() }
@@ -81,61 +139,77 @@ struct AppStoreSettingsView: View {
         }
     }
 
-    @ViewBuilder
-    private func settingsContent(width: CGFloat) -> some View {
-        settingsColumns(width: width)
-    }
-
-    private var applicationReadinessSection: some View {
-        VStack(alignment: .leading, spacing: AppSettingsStyle.sectionGap) {
-            UpdateSettingsSection(isEmbedded: true)
-            Divider()
-            HStack(alignment: .firstTextBaseline, spacing: AppSettingsStyle.rowGap) {
-                Text("准备情况".localized)
-                    .font(AppSettingsStyle.sectionFont)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                PermissionCheckButton(level: permissionReadiness.level, attentionText: permissionReadiness.attentionText) {
-                    readiness.refresh()
-                    refreshAppStoreInstall()
+    private var tabBar: some View {
+        HStack(spacing: 4) {
+            ForEach(SettingsTab.allCases) { tab in
+                let isSelected = selectedTab == tab
+                let isHovered = hoveredTab == tab
+                Button {
+                    selectedTab = tab
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(tab.localizedTitle)
+                        if tab == .general && !isSelected {
+                            PermissionAttentionDot(level: permissionReadiness.level)
+                        }
+                    }
+                    .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? Color.primary : (isHovered ? Color.primary.opacity(0.8) : Color.secondary))
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(
+                                isSelected
+                                    ? Color.primary.opacity(0.09)
+                                    : (isHovered ? Color.primary.opacity(0.045) : Color.clear)
+                            )
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
-                .disabled(readiness.isChecking)
+                .buttonStyle(.plain)
+                .onHover { hovering in
+                    hoveredTab = hovering ? tab : (hoveredTab == tab ? nil : hoveredTab)
+                }
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
             }
-            ReadinessCheckView(refreshPlacement: .hidden, isEmbedded: true, model: readiness)
+            Spacer(minLength: 0)
         }
-        .modifier(AppSettingsPanelStyle())
+        .frame(maxWidth: AppSettingsStyle.maxContentWidth, alignment: .leading)
     }
 
-    @ViewBuilder
-    private func settingsColumns(width: CGFloat) -> some View {
-        if width >= 2 * AppSettingsStyle.minimumColumnWidth + AppSettingsStyle.gap {
-            let columnWidth = (width - AppSettingsStyle.gap) / 2
-            HStack(alignment: .top, spacing: AppSettingsStyle.gap) {
-                VStack(spacing: AppSettingsStyle.gap) {
-                    backgroundAgentsSection
-                    migrationSection
-                    logsSection
-                }
-                .frame(width: columnWidth)
-                VStack(spacing: AppSettingsStyle.gap) {
-                    applicationReadinessSection
-                    classicModeSection
-                    externalDirectoryNamingSection
-                    taskCenterSection
-                    searchExclusionSection
-                }
-                .frame(width: columnWidth)
+    private func tabScrollPage<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: AppSettingsStyle.groupSpacing) {
+                content()
+                footerNote
             }
-        } else {
-            VStack(spacing: AppSettingsStyle.gap) {
-                applicationReadinessSection
-                backgroundAgentsSection
-                migrationSection
-                classicModeSection
-                externalDirectoryNamingSection
-                logsSection
-                taskCenterSection
-                searchExclusionSection
+            .frame(maxWidth: AppSettingsStyle.maxContentWidth, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .center)
+            .padding(.horizontal, AppSettingsStyle.contentInset)
+            .padding(.top, 16)
+            .padding(.bottom, AppSettingsStyle.contentInset)
+        }
+    }
+
+    private var footerNote: some View {
+        Text("更改设置后，请刷新应用列表以查看效果".localized)
+            .font(AppSettingsStyle.secondaryFont)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+            .padding(.top, 2)
+    }
+
+    private var readinessSection: some View {
+        AppSettingsGroup(title: "准备情况".localized, headerAccessory: {
+            PermissionCheckButton(level: permissionReadiness.level, attentionText: permissionReadiness.attentionText) {
+                readiness.refresh()
+                refreshAppStoreInstall()
             }
+            .disabled(readiness.isChecking)
+        }) {
+            ReadinessCheckView(refreshPlacement: .hidden, isEmbedded: true, model: readiness)
         }
     }
 
@@ -144,7 +218,7 @@ struct AppStoreSettingsView: View {
     }
 
     private var taskCenterSection: some View {
-        AppSettingsSection(title: "任务中心".localized) {
+        AppSettingsGroup(title: "任务中心".localized) {
             AppSettingsToggle(
                 title: "退出后清理已完成的任务列表".localized,
                 detail: "",
@@ -154,34 +228,28 @@ struct AppStoreSettingsView: View {
     }
 
     private var searchExclusionSection: some View {
-        AppSettingsSection(title: "排除外盘应用索引".localized) {
-            HStack(alignment: .center, spacing: AppSettingsStyle.sectionGap) {
-                VStack(alignment: .leading, spacing: AppSettingsStyle.relatedGap) {
-                    Text("避免 Spotlight 同时索引本地入口和外盘应用，导致搜索结果重复。".localized)
-                        .font(AppSettingsStyle.secondaryFont)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if !canOpenSearchExclusion {
-                        Text("请先选择外部存储路径".localized)
-                            .font(AppSettingsStyle.secondaryFont)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+        AppSettingsGroup(title: "排除外盘应用索引".localized) {
+            AppSettingsRow(
+                title: "排除外盘应用索引".localized,
+                detail: canOpenSearchExclusion
+                    ? "避免 Spotlight 同时索引本地入口和外盘应用，导致搜索结果重复。".localized
+                    : "避免 Spotlight 同时索引本地入口和外盘应用，导致搜索结果重复。".localized + "\n" + "请先选择外部存储路径".localized
+            ) {
                 Button("检查".localized) {
                     onOpenSearchExclusion?()
                 }
-                .fixedSize()
                 .disabled(operationState.isBusy || !canOpenSearchExclusion || onOpenSearchExclusion == nil)
             }
         }
     }
 
     private var backgroundAgentsSection: some View {
-        AppSettingsSection(title: "Background agents".localized) {
-            AppSettingsToggle(title: "Disk maintenance agent".localized,
+        AppSettingsGroup(title: "Background agents".localized) {
+            AppSettingsToggle(
+                title: "Disk maintenance agent".localized,
                 detail: "At login or when an external drive reconnects, restore migrated data volumes and the app library, and keep AppPorts-managed APFS data volumes hidden.".localized,
-                isOn: $diskMaintenanceEnabled)
+                isOn: $diskMaintenanceEnabled
+            )
             Divider()
             AppSettingsToggle(
                 title: "Application update guardian".localized,
@@ -190,24 +258,34 @@ struct AppStoreSettingsView: View {
                 isOn: $updateGuardianEnabled
             )
             if agentSync.isSynchronizing {
+                Divider()
                 HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
                     Text("Applying background settings…".localized).foregroundStyle(.secondary)
                 }
                 .font(AppSettingsStyle.secondaryFont)
+                .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                .padding(.vertical, 10)
             }
             if agentSync.errorMessage != nil || agentSync.guardianRetrying {
-                VStack(alignment: .leading, spacing: AppSettingsStyle.rowGap) {
-                    if let error = agentSync.errorMessage {
-                        Text("Background agent settings could not be applied.".localized).foregroundStyle(.red)
-                        Text(verbatim: error).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                    } else {
-                        Text("更新守护尚未就绪，正在重试…".localized).foregroundStyle(.secondary)
+                Divider()
+                HStack(alignment: .center, spacing: AppSettingsStyle.gap) {
+                    VStack(alignment: .leading, spacing: AppSettingsStyle.relatedGap) {
+                        if let error = agentSync.errorMessage {
+                            Text("Background agent settings could not be applied.".localized).foregroundStyle(.red)
+                            Text(verbatim: error).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        } else {
+                            Text("更新守护尚未就绪，正在重试…".localized).foregroundStyle(.secondary)
+                        }
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     Button("重试".localized) { agentSync.selectionDidChange() }
                         .font(AppSettingsStyle.bodyFont)
+                        .fixedSize()
                 }
                 .font(AppSettingsStyle.secondaryFont)
+                .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                .padding(.vertical, 10)
             }
         }
         .disabled(operationState.blocksInteraction || agentSync.isSynchronizing)
@@ -217,18 +295,30 @@ struct AppStoreSettingsView: View {
     private var migrationSection: some View {
         if AppMigrationService.isMASExternalInstallSupported {
             AppStoreExternalInstallSection(settings: appStoreInstall)
-                .onAppear { allowAppStoreMigration = true; allowIOSAppMigration = true }
         } else {
-            AppSettingsSection(title: "Migration behavior".localized) {
-                AppSettingsToggle(title: "允许迁移 Mac App Store 应用".localized,
-                    detail: "启用后可以迁移来自 Mac App Store 的原生 Mac 应用".localized, isOn: $allowAppStoreMigration)
+            AppSettingsGroup(title: "Migration behavior".localized) {
+                AppSettingsToggle(
+                    title: "允许迁移 Mac App Store 应用".localized,
+                    detail: "启用后可以迁移来自 Mac App Store 的原生 Mac 应用".localized,
+                    isOn: $allowAppStoreMigration
+                )
                 if allowAppStoreMigration {
-                    WarningBanner(icon: "exclamationmark.triangle.fill", color: .orange,
-                        text: "迁移后的 App Store 应用将无法自动更新，需要手动还原后才能更新".localized)
+                    Divider()
+                    WarningBanner(
+                        icon: "exclamationmark.triangle.fill",
+                        color: .orange,
+                        text: "迁移后的 App Store 应用将无法自动更新，需要手动还原后才能更新".localized
+                    )
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                    .padding(.vertical, 10)
                 }
                 Divider()
-                AppSettingsToggle(title: "允许迁移非原生应用".localized,
-                    detail: "启用后可以迁移来自 iPhone/iPad 的非原生 Mac 应用".localized, isOn: $allowIOSAppMigration)
+                AppSettingsToggle(
+                    title: "允许迁移非原生应用".localized,
+                    detail: "启用后可以迁移来自 iPhone/iPad 的非原生 Mac 应用".localized,
+                    isOn: $allowIOSAppMigration
+                )
             }
         }
     }
@@ -238,28 +328,55 @@ struct AppStoreSettingsView: View {
     }
 
     private var classicModeSection: some View {
-        AppSettingsSection(title: "经典数据迁移模式（不推荐）".localized) {
-            AppSettingsToggle(title: "开启经典模式".localized,
-                detail: (!MigrationPreferences.isMacOS27OrLater
-                    ? "容器数据改回符号链接迁移，并允许对沙盒应用重签名。只适合暂不升级 macOS 27 且外置盘不是 APFS 的用户。"
-                    : "在 macOS 27 上，被重签名的沙盒应用可能无法打开。仍可开启，但推荐挂载迁移。").localized,
-                isOn: Binding(get: { classicDataMigrationEnabled && MigrationPreferences.isClassicModeSupported }, set: { enabled in
-                    if enabled { classicModeAcknowledged = false; showClassicModeAcknowledgement = true }
-                    else { classicDataMigrationEnabled = false; AppLogger.shared.log("经典数据迁移模式已关闭") }
-                }))
+        AppSettingsGroup(title: "经典数据迁移模式（不推荐）".localized) {
+            HStack(alignment: .center, spacing: AppSettingsStyle.gap) {
+                VStack(alignment: .leading, spacing: AppSettingsStyle.relatedGap) {
+                    Text("开启经典模式".localized)
+                        .font(AppSettingsStyle.rowFont)
+                    Text((!MigrationPreferences.isMacOS27OrLater
+                        ? "容器数据改回符号链接迁移，并允许对沙盒应用重签名。只适合暂不升级 macOS 27 且外置盘不是 APFS 的用户。"
+                        : "在 macOS 27 上，被重签名的沙盒应用可能无法打开。仍可开启，但推荐挂载迁移。").localized)
+                        .font(AppSettingsStyle.secondaryFont)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Link("查看完整说明".localized,
+                         destination: DocumentationLink.url(page: "settings", anchor: "classic-data-migration-mode"))
+                        .font(AppSettingsStyle.secondaryFont)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                Toggle("开启经典模式".localized, isOn: Binding(
+                    get: { classicDataMigrationEnabled && MigrationPreferences.isClassicModeSupported },
+                    set: { enabled in
+                        if enabled { classicModeAcknowledged = false; showClassicModeAcknowledgement = true }
+                        else { classicDataMigrationEnabled = false; AppLogger.shared.log("经典数据迁移模式已关闭") }
+                    }
+                ))
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .fixedSize()
                 .disabled(!MigrationPreferences.isClassicModeSupported)
-            Link("查看完整说明".localized,
-                 destination: DocumentationLink.url(page: "settings", anchor: "classic-data-migration-mode"))
-                .font(AppSettingsStyle.secondaryFont)
+            }
+            .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+            .padding(.vertical, AppSettingsStyle.rowVerticalPadding)
+            .frame(minHeight: AppSettingsStyle.minimumRowHeight)
+
             if classicDataMigrationEnabled && MigrationPreferences.isClassicModeSupported {
-                WarningBanner(icon: "exclamationmark.triangle.fill", color: .red,
-                    text: "经典模式下迁移过容器数据并重签名的应用，升级 macOS 27 前应先还原容器数据，再恢复原始签名或重装。请先处理应用列表中带「签名已替换」标记的应用。".localized)
+                Divider()
+                WarningBanner(
+                    icon: "exclamationmark.triangle.fill",
+                    color: .red,
+                    text: "经典模式下迁移过容器数据并重签名的应用，升级 macOS 27 前应先还原容器数据，再恢复原始签名或重装。请先处理应用列表中带「签名已替换」标记的应用。".localized
+                )
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                .padding(.vertical, 10)
             }
         }
     }
 
     private var logsSection: some View {
-        AppSettingsSection(title: "日志设置".localized) {
+        AppSettingsGroup(title: "日志设置".localized) {
             AppSettingsToggle(
                 title: "启用日志记录".localized,
                 detail: "管理应用运行日志和诊断信息".localized,
@@ -273,15 +390,10 @@ struct AppStoreSettingsView: View {
             )
             if isLoggingEnabled {
                 Divider()
-                HStack(alignment: .center, spacing: AppSettingsStyle.sectionGap) {
-                    VStack(alignment: .leading, spacing: AppSettingsStyle.relatedGap) {
-                        Text("最大日志大小".localized)
-                            .font(AppSettingsStyle.rowFont)
-                        Text(String(format: "当前大小: %@".localized, logSizeText))
-                            .font(AppSettingsStyle.secondaryFont)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                AppSettingsRow(
+                    title: "最大日志大小".localized,
+                    detail: String(format: "当前大小: %@".localized, logSizeText)
+                ) {
                     Picker("最大日志大小".localized, selection: Binding(
                         get: { maxLogSize },
                         set: { AppLogger.shared.maxLogSize = Int64($0) }
@@ -292,43 +404,45 @@ struct AppStoreSettingsView: View {
                         Divider()
                         Text("不限".localized).tag(Int(AppLogger.unlimitedMaxLogSizeBytes))
                     }
-                    .labelsHidden().pickerStyle(.menu).fixedSize()
+                    .labelsHidden()
+                    .pickerStyle(.menu)
                 }
                 Divider()
-                HStack(alignment: .center, spacing: AppSettingsStyle.sectionGap) {
-                    VStack(alignment: .leading, spacing: AppSettingsStyle.relatedGap) {
-                        Text("日志位置".localized)
-                            .font(AppSettingsStyle.rowFont)
-                        Text(verbatim: abbreviatedLogDirectoryPath)
-                            .font(AppSettingsStyle.secondaryFont)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                            .help(logDirectoryPath)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                AppSettingsRow(
+                    title: "日志位置".localized,
+                    detail: abbreviatedLogDirectoryPath
+                ) {
                     HStack(spacing: 6) {
                         if isUsingCustomLogPath {
                             Button("恢复默认".localized) {
                                 AppLogger.shared.resetLogPathToDefault()
                                 refreshLogSettingsState()
                             }
-                            .fixedSize()
                         }
                         Button("更换位置".localized, action: chooseLogLocation)
-                            .fixedSize()
                     }
                 }
+                .help(logDirectoryPath)
                 Divider()
                 logActionButtons
-                    .padding(.top, 2)
+                    .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                    .padding(.vertical, 10)
             }
             if !autoResignPolicyError.isEmpty {
                 Divider()
-                Text("旧的登录重签任务尚未完全关闭，请重试。".localized).foregroundStyle(.orange)
-                Text(verbatim: autoResignPolicyError).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Button("重试".localized, action: retryAutoResignCleanup)
-                    .disabled(operationState.isBusy || isRetryingAutoResignCleanup)
+                HStack(alignment: .center, spacing: AppSettingsStyle.gap) {
+                    VStack(alignment: .leading, spacing: AppSettingsStyle.relatedGap) {
+                        Text("旧的登录重签任务尚未完全关闭，请重试。".localized).foregroundStyle(.orange)
+                        Text(verbatim: autoResignPolicyError).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Button("重试".localized, action: retryAutoResignCleanup)
+                        .disabled(operationState.isBusy || isRetryingAutoResignCleanup)
+                        .fixedSize()
+                }
+                .font(AppSettingsStyle.secondaryFont)
+                .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                .padding(.vertical, 10)
             }
         }
     }

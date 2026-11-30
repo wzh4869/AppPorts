@@ -6,7 +6,7 @@ struct AppStoreExternalInstallSection: View {
     @ObservedObject var settings: AppStoreExternalInstallSettings
 
     var body: some View {
-        AppSettingsSection(title: "App Store 应用外部安装".localized, headerAccessory: {
+        AppSettingsGroup(title: "App Store 应用外部安装".localized, headerAccessory: {
             if settings.state == .ready {
                 Label {
                     Text("Configured".localized)
@@ -17,22 +17,36 @@ struct AppStoreExternalInstallSection: View {
                 .fixedSize()
             }
         }) {
-            Text(detail)
-                .font(AppSettingsStyle.secondaryFont)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .center, spacing: AppSettingsStyle.gap) {
+                Text(detail)
+                    .font(AppSettingsStyle.secondaryFont)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if settings.state != .ready {
+                    Button("打开 App Store 设置".localized, action: Self.openAppStoreSettings)
+                        .fixedSize()
+                }
+            }
+            .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+            .padding(.vertical, AppSettingsStyle.rowVerticalPadding)
+            .frame(minHeight: AppSettingsStyle.minimumRowHeight)
+
             if let destination = settings.destinationURL {
+                Divider()
                 VStack(alignment: .leading, spacing: AppSettingsStyle.relatedGap) {
                     Text("AppPorts can migrate App Store apps of any size, including apps under 1 GB, to:".localized)
+                        .font(AppSettingsStyle.rowFont)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(verbatim: destination.path)
+                        .font(AppSettingsStyle.secondaryFont)
+                        .foregroundStyle(.secondary)
                         .textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .font(AppSettingsStyle.secondaryFont)
-            }
-            if settings.state != .ready {
-                Button("打开 App Store 设置".localized, action: Self.openAppStoreSettings)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                .padding(.vertical, AppSettingsStyle.rowVerticalPadding)
             }
         }
     }

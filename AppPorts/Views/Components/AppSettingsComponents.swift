@@ -14,6 +14,11 @@ enum AppSettingsStyle {
     static let rowGap: CGFloat = 8
     static let relatedGap: CGFloat = 4
     static let minimumColumnWidth: CGFloat = 350
+    static let maxContentWidth: CGFloat = 760
+    static let groupSpacing: CGFloat = 18
+    static let rowHorizontalPadding: CGFloat = 16
+    static let rowVerticalPadding: CGFloat = 11
+    static let minimumRowHeight: CGFloat = 48
     static let applicationIconSize: CGFloat = 48
     static let bodyFont = Font.system(size: 13)
     static let controlSize = ControlSize.regular
@@ -39,53 +44,95 @@ struct AppSettingsPanelStyle: ViewModifier {
     }
 }
 
-struct AppSettingsSection<Content: View, HeaderAccessory: View>: View {
-    let title: String
+struct AppSettingsCard<Content: View>: View {
     let content: Content
-    let headerAccessory: HeaderAccessory
 
-    init(title: String, @ViewBuilder headerAccessory: () -> HeaderAccessory,
-         @ViewBuilder content: () -> Content) {
-        self.title = title
+    init(@ViewBuilder content: () -> Content) {
         self.content = content()
-        self.headerAccessory = headerAccessory()
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: AppSettingsStyle.sectionGap) {
-            HStack(alignment: .firstTextBaseline, spacing: AppSettingsStyle.rowGap) {
-                Text(title)
-                    .font(AppSettingsStyle.sectionFont)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                headerAccessory
-            }
-            VStack(alignment: .leading, spacing: AppSettingsStyle.rowGap) {
-                content
-            }
+        VStack(alignment: .leading, spacing: 0) {
+            content
         }
-        .modifier(AppSettingsPanelStyle())
+        .font(AppSettingsStyle.bodyFont)
+        .controlSize(AppSettingsStyle.controlSize)
+        .buttonStyle(.bordered)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(AppSettingsStyle.background)
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+        )
     }
 }
 
-extension AppSettingsSection where HeaderAccessory == EmptyView {
+struct AppSettingsGroup<HeaderAccessory: View, Content: View>: View {
+    let title: String
+    let headerAccessory: HeaderAccessory
+    let content: Content
+
+    init(
+        title: String,
+        @ViewBuilder headerAccessory: () -> HeaderAccessory,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.title = title
+        self.headerAccessory = headerAccessory()
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: AppSettingsStyle.rowGap) {
+                Text(title)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                headerAccessory
+            }
+            .padding(.horizontal, 4)
+
+            AppSettingsCard {
+                content
+            }
+        }
+        .font(AppSettingsStyle.bodyFont)
+        .controlSize(AppSettingsStyle.controlSize)
+        .buttonStyle(.bordered)
+    }
+}
+
+extension AppSettingsGroup where HeaderAccessory == EmptyView {
     init(title: String, @ViewBuilder content: () -> Content) {
         self.init(title: title, headerAccessory: { EmptyView() }, content: content)
     }
 }
 
-struct AppSettingsToggle: View {
+struct AppSettingsRow<Control: View>: View {
     let title: String
     var badge: String? = nil
     let detail: String
-    @Binding var isOn: Bool
+    var alignment: VerticalAlignment = .center
+    let control: Control
 
-    private var accessibilityTitle: String {
-        guard let badge, !badge.isEmpty else { return title }
-        return "\(title) (\(badge))"
+    init(
+        title: String,
+        badge: String? = nil,
+        detail: String = "",
+        alignment: VerticalAlignment = .center,
+        @ViewBuilder control: () -> Control
+    ) {
+        self.title = title
+        self.badge = badge
+        self.detail = detail
+        self.alignment = alignment
+        self.control = control()
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: AppSettingsStyle.sectionGap) {
+        HStack(alignment: alignment, spacing: AppSettingsStyle.gap) {
             VStack(alignment: .leading, spacing: AppSettingsStyle.relatedGap) {
                 HStack(alignment: .center, spacing: 6) {
                     Text(title).font(AppSettingsStyle.rowFont)
@@ -112,10 +159,32 @@ struct AppSettingsToggle: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+
+            control
+                .fixedSize()
+        }
+        .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+        .padding(.vertical, AppSettingsStyle.rowVerticalPadding)
+        .frame(minHeight: AppSettingsStyle.minimumRowHeight)
+    }
+}
+
+struct AppSettingsToggle: View {
+    let title: String
+    var badge: String? = nil
+    let detail: String
+    @Binding var isOn: Bool
+
+    private var accessibilityTitle: String {
+        guard let badge, !badge.isEmpty else { return title }
+        return "\(title) (\(badge))"
+    }
+
+    var body: some View {
+        AppSettingsRow(title: title, badge: badge, detail: detail) {
             Toggle(accessibilityTitle, isOn: $isOn)
                 .toggleStyle(.switch)
                 .labelsHidden()
-                .fixedSize()
                 .accessibilityHint(detail)
         }
     }

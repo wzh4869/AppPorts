@@ -360,11 +360,14 @@ final class AppSettingsRenderTests: XCTestCase {
                         let appStore = AppStoreExternalInstallSettings(defaults: defaults, probe: .init(
                             preference: { needsAttention ? .disabled : .enabled(volumeUUID: volume, name: "Validation") },
                             volumeUUID: { _ in volume }), isSupported: true)
-                        try await render(AppStoreSettingsView(agentSync: sync, readiness: readiness, appStoreInstall: appStore)
-                            .defaultAppStorage(defaults)
-                            .environment(\.locale, Locale(identifier: code)).environment(\.colorScheme, scheme),
-                            size: NSSize(width: width, height: 720),
-                            destination: output.appendingPathComponent("settings-\(code)-\(scheme == .light ? "light" : "dark")-\(Int(width))\(needsAttention ? "-attention" : "").png"))
+                        for tab in AppStoreSettingsView.SettingsTab.allCases {
+                            let tabSuffix = tab == .general ? "" : "-\(tab.rawValue)"
+                            try await render(AppStoreSettingsView(agentSync: sync, readiness: readiness, appStoreInstall: appStore, initialTab: tab)
+                                .defaultAppStorage(defaults)
+                                .environment(\.locale, Locale(identifier: code)).environment(\.colorScheme, scheme),
+                                size: NSSize(width: width, height: 720),
+                                destination: output.appendingPathComponent("settings-\(code)-\(scheme == .light ? "light" : "dark")-\(Int(width))\(needsAttention ? "-attention" : "")\(tabSuffix).png"))
+                        }
                     }
                 }
             }

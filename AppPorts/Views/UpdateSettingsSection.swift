@@ -20,8 +20,13 @@ struct UpdateSettingsSection: View {
 
     var body: some View {
         Group {
-            if isEmbedded { content }
-            else { content.modifier(AppSettingsPanelStyle()) }
+            if isEmbedded {
+                AppSettingsCard {
+                    content
+                }
+            } else {
+                content.modifier(AppSettingsPanelStyle())
+            }
         }
         .task(id: isChecking) {
             guard isChecking else { return }
@@ -42,61 +47,61 @@ struct UpdateSettingsSection: View {
     }
 
     private var content: some View {
-        VStack(alignment: .leading, spacing: AppSettingsStyle.sectionGap) {
-            HStack(spacing: AppSettingsStyle.sectionGap) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 14) {
                 Image(nsImage: NSApplication.shared.applicationIconImage)
                     .resizable()
                     .scaledToFit()
                     .frame(width: AppSettingsStyle.applicationIconSize, height: AppSettingsStyle.applicationIconSize)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: AppSettingsStyle.relatedGap) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: "AppPorts").font(AppSettingsStyle.sectionFont)
                     Text(version).font(AppSettingsStyle.secondaryFont).foregroundStyle(.secondary)
+                    Text(verbatim: Bundle.main.bundleURL.path)
+                        .font(AppSettingsStyle.secondaryFont)
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .help("当前运行的 AppPorts".localized)
                 }
                 Spacer(minLength: 0)
                 if !hasPendingDownload {
                     Button("检查更新".localized) { isChecking = true }
                         .disabled(isChecking)
                         .fixedSize()
-                }
-            }
-            .font(AppSettingsStyle.bodyFont)
-            .controlSize(AppSettingsStyle.controlSize)
-            .buttonStyle(.bordered)
-
-            Text(verbatim: Bundle.main.bundleURL.path)
-                .font(AppSettingsStyle.secondaryFont)
-                .foregroundStyle(.secondary)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .help("当前运行的 AppPorts".localized)
-
-            settingsLinksRow
-                .buttonStyle(.bordered)
-                .font(AppSettingsStyle.bodyFont)
-                .controlSize(AppSettingsStyle.controlSize)
-
-            if hasPendingDownload {
-                HStack {
-                    Spacer(minLength: 0)
+                } else {
                     GitHubUpdateControls(showsStatus: false)
                 }
-                .buttonStyle(.bordered)
             }
+            .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+            .padding(.vertical, 12)
 
-            if isChecking {
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text("正在检查更新…".localized).foregroundStyle(.secondary)
+            if isChecking || hasPendingDownload || updater.errorMessage != nil || result != nil {
+                Divider()
+                Group {
+                    if isChecking {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text("正在检查更新…".localized).foregroundStyle(.secondary)
+                        }
+                    } else if hasPendingDownload || updater.errorMessage != nil {
+                        GitHubUpdateStatus()
+                    } else if let result {
+                        Text(statusText(for: result))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-            } else if hasPendingDownload || updater.errorMessage != nil {
-                GitHubUpdateStatus()
-            } else if let result {
-                Text(statusText(for: result))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                .font(AppSettingsStyle.secondaryFont)
+                .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                .padding(.vertical, 10)
             }
 
+            Divider()
+
+            settingsLinksRow
+                .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                .padding(.vertical, 10)
         }
     }
 

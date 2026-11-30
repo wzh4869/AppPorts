@@ -56,39 +56,51 @@ struct ExternalDirectoryNamingSettingsView: View {
     }
 
     var body: some View {
-        AppSettingsSection(title: "外置存储目录".localized) {
-            VStack(alignment: .leading, spacing: AppSettingsStyle.sectionGap) {
-                Text("新迁移立即使用以下名称并生成双语 README.md，已有数据原地兼容不受影响。".localized)
-                    .font(AppSettingsStyle.secondaryFont)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                ForEach(ExternalDirectorySlot.allCases) { slot in
-                    row(for: slot)
+        AppSettingsGroup(title: "外置存储目录".localized) {
+            ForEach(ExternalDirectorySlot.allCases) { slot in
+                row(for: slot)
+                if slot != ExternalDirectorySlot.allCases.last {
+                    Divider()
                 }
+            }
 
-                Text("AppPorts.noindex 与 ~/Library 下的原生英文目录保持原名，不影响「目录迁移」页。".localized)
-                    .font(AppSettingsStyle.secondaryFont)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+            Divider()
+
+            HStack(alignment: .center, spacing: AppSettingsStyle.gap) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("新迁移立即使用以下名称并生成双语 README.md，已有数据原地兼容不受影响。".localized)
+                        .font(AppSettingsStyle.secondaryFont)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text("AppPorts.noindex 与 ~/Library 下的原生英文目录保持原名，不影响「目录迁移」页。".localized)
+                        .font(AppSettingsStyle.secondaryFont)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
 
                 HStack(spacing: AppSettingsStyle.rowGap) {
-                    Button("保存".localized) { save() }
-                        .disabled(!hasChanges || !invalidSlots.isEmpty)
-                    Button("全部恢复默认".localized) { resetAll() }
-                        .disabled(!hasAnyCustomized)
-                    Spacer()
                     if let savedNotice {
                         Text(savedNotice)
                             .font(AppSettingsStyle.secondaryFont)
                             .foregroundStyle(.secondary)
                     }
+                    Button("保存".localized) { save() }
+                        .disabled(!hasChanges || !invalidSlots.isEmpty)
+                        .fixedSize()
+                    Button("全部恢复默认".localized) { resetAll() }
+                        .disabled(!hasAnyCustomized)
+                        .fixedSize()
                 }
+            }
+            .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+            .padding(.vertical, AppSettingsStyle.rowVerticalPadding)
 
-                if shouldShowConsolidationBlock {
-                    Divider()
-                    consolidationSection
-                }
+            if shouldShowConsolidationBlock {
+                Divider()
+                consolidationSection
+                    .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                    .padding(.vertical, AppSettingsStyle.rowVerticalPadding)
             }
         }
         .onAppear {
@@ -208,17 +220,26 @@ struct ExternalDirectoryNamingSettingsView: View {
             plannedNames: plannedNames
         )
 
-        VStack(alignment: .leading, spacing: AppSettingsStyle.relatedGap) {
-            HStack(alignment: .firstTextBaseline, spacing: AppSettingsStyle.rowGap) {
+        HStack(alignment: .center, spacing: AppSettingsStyle.gap) {
+            VStack(alignment: .leading, spacing: AppSettingsStyle.relatedGap) {
                 Text(slot.localizedTitle)
+                    .font(AppSettingsStyle.rowFont)
+
+                Text(slot.localizedDescription)
                     .font(AppSettingsStyle.secondaryFont)
-                    .frame(width: 130, alignment: .leading)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
 
-                TextField(slot.defaultName, text: binding(for: slot))
-                    .textFieldStyle(.roundedBorder)
-                    .frame(maxWidth: 260)
-                    .help("不能包含斜杠或冒号，不能以点开头，首尾不能有空白，且不能与保留目录重名。".localized)
+                if let message {
+                    Text(message)
+                        .font(AppSettingsStyle.secondaryFont)
+                        .foregroundStyle(AppSettingsStyle.error)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
+            HStack(spacing: AppSettingsStyle.rowGap) {
                 if ExternalDirectoryNaming.isCustomized(slot) {
                     Button("恢复默认".localized) {
                         ExternalDirectoryNaming.reset(slot)
@@ -230,23 +251,16 @@ struct ExternalDirectoryNamingSettingsView: View {
                     .fixedSize()
                 }
 
-                Spacer()
+                TextField(slot.defaultName, text: binding(for: slot))
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 220)
+                    .help("不能包含斜杠或冒号，不能以点开头，首尾不能有空白，且不能与保留目录重名。".localized)
             }
-
-            Text(slot.localizedDescription)
-                .font(AppSettingsStyle.secondaryFont)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.leading, 130 + AppSettingsStyle.rowGap)
-
-            if let message {
-                Text(message)
-                    .font(AppSettingsStyle.secondaryFont)
-                    .foregroundStyle(AppSettingsStyle.error)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.leading, 130 + AppSettingsStyle.rowGap)
-            }
+            .fixedSize()
         }
+        .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+        .padding(.vertical, AppSettingsStyle.rowVerticalPadding)
+        .frame(minHeight: AppSettingsStyle.minimumRowHeight)
     }
 
     private func binding(for slot: ExternalDirectorySlot) -> Binding<String> {

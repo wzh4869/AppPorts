@@ -61,7 +61,7 @@ struct ReadinessCheckView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: isEmbedded ? AppSettingsStyle.rowGap : 12) {
+        VStack(alignment: .leading, spacing: isEmbedded ? 0 : 12) {
             if refreshPlacement == .top {
                 refreshRow
             }
@@ -134,8 +134,14 @@ struct ReadinessCheckView: View {
 
     @ViewBuilder
     private var loadingCard: some View {
-        if isEmbedded { loadingContent }
-        else { loadingContent.settingsCardBackground() }
+        if isEmbedded {
+            loadingContent
+                .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                .padding(.vertical, AppSettingsStyle.rowVerticalPadding)
+                .frame(maxWidth: .infinity, minHeight: AppSettingsStyle.minimumRowHeight, alignment: .leading)
+        } else {
+            loadingContent.settingsCardBackground()
+        }
     }
 
     private var loadingContent: some View {
@@ -150,8 +156,13 @@ struct ReadinessCheckView: View {
 
     @ViewBuilder
     private var legacyResetCard: some View {
-        if isEmbedded { legacyResetContent }
-        else { legacyResetContent.settingsCardBackground() }
+        if isEmbedded {
+            legacyResetContent
+                .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                .padding(.vertical, AppSettingsStyle.rowVerticalPadding)
+        } else {
+            legacyResetContent.settingsCardBackground()
+        }
     }
 
     private var legacyResetContent: some View {
@@ -315,7 +326,7 @@ struct ReadinessCard: View {
     @ViewBuilder
     var body: some View {
         if isEmbedded {
-            HStack(alignment: .top, spacing: AppSettingsStyle.sectionGap) {
+            HStack(alignment: item.level == .ok ? .center : .top, spacing: AppSettingsStyle.gap) {
                 VStack(alignment: .leading, spacing: AppSettingsStyle.relatedGap) {
                     Text(item.title).font(AppSettingsStyle.rowFont)
                     if item.level != .ok {
@@ -328,6 +339,9 @@ struct ReadinessCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 accessory
             }
+            .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+            .padding(.vertical, AppSettingsStyle.rowVerticalPadding)
+            .frame(minHeight: AppSettingsStyle.minimumRowHeight)
             .help(item.detail)
         } else {
             SettingsStyleCard(icon: symbolName, iconColor: statusColor,
