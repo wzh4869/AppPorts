@@ -78,18 +78,19 @@ actor DataDirMover {
     /// Complete the ordinary user flow while keeping cleanup failures separate
     /// from a successful data switch. The caller holds the shared operation lock.
     func migrateAndComplete(item: DataDirItem, to externalBaseURL: URL,
+                            expectedRoot: URL? = nil,
                             progressHandler: FileCopier.ProgressHandler?) async throws -> CompletionResult {
         let identifier = try launchIdentifier(for: item)
         if !ApplicationLaunchProtection.contains(identifier, directory: launchProtectionDirectory) {
             return try await ApplicationLaunchProtection.run(identifier: identifier, directory: launchProtectionDirectory) {
-                try await self.migrateAndComplete(item: item, to: externalBaseURL, progressHandler: progressHandler)
+                try await self.migrateAndComplete(item: item, to: externalBaseURL, expectedRoot: expectedRoot, progressHandler: progressHandler)
             }
         }
         let path = item.path.standardizedFileURL.path
         guard completingPaths.insert(path).inserted else { throw DataOperationSafety.Failure.occupied(path) }
         defer { completingPaths.remove(path) }
         try await completePreviousRestoreIfNeeded(item: item, externalBaseURL: externalBaseURL, progressHandler: progressHandler)
-        let operationID = try await migrateRetainingOriginal(item: item, to: externalBaseURL, progressHandler: progressHandler)
+        let operationID = try await migrateRetainingOriginal(item: item, to: externalBaseURL, expectedRoot: expectedRoot, progressHandler: progressHandler)
         return await completeSuccessfulTransfer(operationID: operationID, direction: .migrate, progressHandler: progressHandler)
     }
 
@@ -111,17 +112,18 @@ actor DataDirMover {
     }
 
     /// Low-level recovery callers may deliberately retain the verified original.
-    func migrate(item: DataDirItem, to externalBaseURL: URL, progressHandler: FileCopier.ProgressHandler?) async throws {
+    func migrate(item: DataDirItem, to externalBaseURL: URL, expectedRoot: URL? = nil, progressHandler: FileCopier.ProgressHandler?) async throws {
         let identifier = try launchIdentifier(for: item)
         if !ApplicationLaunchProtection.contains(identifier, directory: launchProtectionDirectory) {
             return try await ApplicationLaunchProtection.run(identifier: identifier, directory: launchProtectionDirectory) {
-                try await self.migrate(item: item, to: externalBaseURL, progressHandler: progressHandler)
+                try await self.migrate(item: item, to: externalBaseURL, expectedRoot: expectedRoot, progressHandler: progressHandler)
             }
         }
-        _ = try await migrateRetainingOriginal(item: item, to: externalBaseURL, progressHandler: progressHandler)
+        _ = try await migrateRetainingOriginal(item: item, to: externalBaseURL, expectedRoot: expectedRoot, progressHandler: progressHandler)
     }
 
     private func migrateRetainingOriginal(item: DataDirItem, to externalBaseURL: URL,
+                                          expectedRoot: URL? = nil,
                                           progressHandler: FileCopier.ProgressHandler?, reusingOperationID: UUID? = nil) async throws -> UUID {
         let identifier = try launchIdentifier(for: item)
         DataTransferSession.progress?.setDirectory(item.path)
@@ -139,6 +141,7 @@ actor DataDirMover {
             bundleIdentifier: identifier, ownedTransferIDs: Set(restored.map(\.operationID)))
         // Reject known permission failures before reserving a recovery record.
         // Directory creation still happens only after the durable intent below.
+        try requireCategoryWithinRoot(externalBaseURL, expectedRoot: expectedRoot)
         let destinationVolumeUUID = try preflightWritePermission(at: externalBaseURL)
         let id = reusingOperationID ?? UUID()
         let candidate = externalBaseURL.appendingPathComponent(".appports-copy-\(id.uuidString)").standardizedFileURL
@@ -154,6 +157,7 @@ actor DataDirMover {
         runningMigrations.insert(id)
         defer { runningMigrations.remove(id) }
         do {
+            try requireCategoryWithinRoot(externalBaseURL, expectedRoot: expectedRoot)
             try checkWritePermission(at: externalBaseURL)
             if let destinationVolumeUUID {
                 try requireDestinationVolume(at: externalBaseURL, expected: destinationVolumeUUID)
@@ -199,6 +203,20 @@ actor DataDirMover {
             transfer.activePath = destination.path
             try syncDirectory(at: source.deletingLastPathComponent())
             try store.commitMigration(record: nil, transfer: transfer)
+            let managesSlotReadme = item.managesExternalSlotDirectory
+                && !CustomDirConfig.matchesSavedConfig(localPath: source, destinationPath: destination)
+            if let readmeTarget = ExternalDirectoryReadmeService.firstLevelTarget(
+                for: item.type,
+                destination: destination,
+                localPath: source,
+                managesSlotDirectory: managesSlotReadme
+            ) {
+                ExternalDirectoryReadmeService.ensureReadmeIfNeeded(
+                    in: readmeTarget.directory,
+                    kind: readmeTarget.kind,
+                    fileManager: fileManager
+                )
+            }
             invalidateSizeCache(for: source)
             invalidateSizeCache(for: destination)
             return id
@@ -463,22 +481,26 @@ actor DataDirMover {
     }
 
     func normalizeManagedLinkAndComplete(localPath: URL, currentExternalPath: URL, normalizedExternalPath: URL,
+                                         expectedRoot: URL? = nil,
                                          progressHandler: FileCopier.ProgressHandler? = nil) async throws -> CompletionResult {
         let path = localPath.standardizedFileURL.path
         guard completingPaths.insert(path).inserted else { throw DataOperationSafety.Failure.occupied(path) }
         defer { completingPaths.remove(path) }
         guard let operationID = try await normalizeRetainingOriginal(localPath: localPath,
             currentExternalPath: currentExternalPath, normalizedExternalPath: normalizedExternalPath,
+            expectedRoot: expectedRoot,
             progressHandler: progressHandler) else { return CompletionResult(cleanupWarning: nil) }
         return await completeSuccessfulTransfer(operationID: operationID, direction: .migrate, progressHandler: progressHandler)
     }
 
-    func normalizeManagedLink(localPath: URL, currentExternalPath: URL, normalizedExternalPath: URL) async throws {
+    func normalizeManagedLink(localPath: URL, currentExternalPath: URL, normalizedExternalPath: URL, expectedRoot: URL? = nil) async throws {
         _ = try await normalizeRetainingOriginal(localPath: localPath, currentExternalPath: currentExternalPath,
-                                                 normalizedExternalPath: normalizedExternalPath, progressHandler: nil)
+                                                 normalizedExternalPath: normalizedExternalPath,
+                                                 expectedRoot: expectedRoot, progressHandler: nil)
     }
 
     private func normalizeRetainingOriginal(localPath: URL, currentExternalPath: URL, normalizedExternalPath: URL,
+                                            expectedRoot: URL? = nil,
                                             progressHandler: FileCopier.ProgressHandler?, reusingOperationID: UUID? = nil) async throws -> UUID? {
         let local = localPath.standardizedFileURL
         let source = currentExternalPath.standardizedFileURL
@@ -518,11 +540,13 @@ actor DataDirMover {
             priorOperationID: old?.operationID)
         transfer.preparationPath = candidate.path
         transfer.stagingParentIdentity = try DataPathIdentity.capture(staging.deletingLastPathComponent())
+        try requireCategoryWithinRoot(destination.deletingLastPathComponent(), expectedRoot: expectedRoot)
         transfer.destinationVolumeUUID = try preflightWritePermission(at: destination.deletingLastPathComponent())
         try store.beginTransfer(transfer)
         runningMigrations.insert(id)
         defer { runningMigrations.remove(id) }
         do {
+            try requireCategoryWithinRoot(destination.deletingLastPathComponent(), expectedRoot: expectedRoot)
             try checkWritePermission(at: destination.deletingLastPathComponent())
             try fileManager.createDirectory(at: staging, withIntermediateDirectories: false)
             try syncDirectory(at: staging.deletingLastPathComponent())
@@ -552,6 +576,19 @@ actor DataDirMover {
             try requireIdentity(destination, transfer.destinationIdentity!)
             try syncDirectory(at: local.deletingLastPathComponent())
             try store.commitMigration(record: nil, transfer: transfer)
+            let managesSlotReadme = !CustomDirConfig.matchesSavedConfig(localPath: local, destinationPath: destination)
+            if let readmeTarget = ExternalDirectoryReadmeService.firstLevelTarget(
+                for: type,
+                destination: destination,
+                localPath: local,
+                managesSlotDirectory: managesSlotReadme
+            ) {
+                ExternalDirectoryReadmeService.ensureReadmeIfNeeded(
+                    in: readmeTarget.directory,
+                    kind: readmeTarget.kind,
+                    fileManager: fileManager
+                )
+            }
             invalidateSizeCache(for: source)
             invalidateSizeCache(for: destination)
             return id
@@ -606,9 +643,13 @@ actor DataDirMover {
         defer { completingPaths.remove(expected.originalPath) }
         try await cancelPreparation(expected, preserveUnclaimedMaterials: false)
         let local = URL(fileURLWithPath: expected.originalPath)
-        let item = DataDirItem(name: local.lastPathComponent, path: local,
+        var item = DataDirItem(name: local.lastPathComponent, path: local,
             type: DataDirType(rawValue: expected.dataDirType) ?? .custom, priority: .recommended,
             description: "", associatedAppName: expected.appName, associatedBundleIdentifier: expected.bundleIdentifier)
+        item.managesExternalSlotDirectory = !CustomDirConfig.matchesSavedConfig(
+            localPath: local,
+            destinationPath: URL(fileURLWithPath: expected.destinationPath)
+        )
         let id: UUID
         if expected.direction == .restore {
             id = try await restoreRetainingOriginal(item: item, progressHandler: progressHandler, reusingOperationID: expected.operationID)
@@ -1824,6 +1865,13 @@ actor DataDirMover {
         try safety.requireLocalRestoreParent(at: local)
     }
 
+    private func requireCategoryWithinRoot(_ categoryDirectory: URL, expectedRoot: URL?) throws {
+        guard let expectedRoot else { return }
+        guard ExternalDirectoryNaming.isValidCategoryDestination(categoryDirectory, under: expectedRoot, fileManager: fileManager) else {
+            throw DataDirError.destinationEscapesRoot(categoryDirectory)
+        }
+    }
+
     private func checkWritePermission(at url: URL) throws {
         if !fileManager.fileExists(atPath: url.path) { try fileManager.createDirectory(at: url, withIntermediateDirectories: true) }
         guard fileManager.isWritableFile(atPath: url.path) else { throw DataDirError.permissionDenied(url) }
@@ -1998,6 +2046,7 @@ enum DataDirError: LocalizedError {
     case notASymlink(URL)
     case invalidSymlink(URL)
     case externalNotFound(URL)
+    case destinationEscapesRoot(URL)
     case sandboxSystemLink(URL)
     case protectedPath(URL, DataPathPolicy.Reason? = nil)
 
@@ -2021,6 +2070,8 @@ enum DataDirError: LocalizedError {
             return String(format: "无法读取符号链接目标：%@".localized, url.lastPathComponent)
         case .externalNotFound(let url):
             return String(format: "外部存储目录不存在：%@".localized, url.path)
+        case .destinationEscapesRoot(let url):
+            return String(format: "外置目标目录「%@」指向了所选外置存储之外或不可用，已阻止操作。".localized, url.lastPathComponent)
         case .sandboxSystemLink(let url):
             return String(
                 format: "该符号链接是 macOS 沙盒系统目录入口，不是应用迁移数据，不能还原或解绑：%@".localized,

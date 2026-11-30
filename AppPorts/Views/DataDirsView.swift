@@ -1958,6 +1958,7 @@ struct DataDirsView: View {
         }
 
         let destPath = suggestedDestinationPath(for: item, under: dest)
+        guard validateDestinationParent(destPath, under: dest) else { return }
 
         presentMigrationConfirmation(for: item, destinationPath: destPath,
                                      associatedApp: selectedTab == .appDirs ? selectedApp : nil)
@@ -2068,6 +2069,9 @@ struct DataDirsView: View {
         }
 
         let normalizedTarget = normalizedManagementDestination(for: item, currentTarget: linkedDest)
+        if let externalDriveURL, !validateDestinationParent(normalizedTarget, under: externalDriveURL) {
+            return
+        }
 
         confirmRequest = makeConfirmRequest(
             title: "整理已链接目录".localized,
@@ -2080,6 +2084,9 @@ struct DataDirsView: View {
 
     private func queueManagedLinkNormalization(_ item: DataDirItem, currentTarget: URL) {
         let normalizedTarget = normalizedManagementDestination(for: item, currentTarget: currentTarget)
+        if let externalDriveURL, !validateDestinationParent(normalizedTarget, under: externalDriveURL) {
+            return
+        }
         let currentPath = currentTarget.path
         let normalizedPath = normalizedTarget.path
         let note = currentPath == normalizedPath
@@ -2253,11 +2260,17 @@ struct DataDirsView: View {
     private func performMigrate(_ item: DataDirItem, to dest: URL, associatedApp: AppItem? = nil) {
         let app = associatedApp ?? (selectedTab == .appDirs ? selectedApp : nil)
         if app != nil, !AppInstallationLocation.confirmIfNeeded() { return }
+        let expectedRoot = externalDriveURL
+        if let expectedRoot,
+           !validateDestinationParent(dest.appendingPathComponent(item.path.lastPathComponent), under: expectedRoot) {
+            return
+        }
         let preparation = appDataPreparation(for: app, destination: dest)
         submitDataTask(item, title: "迁移「%@」".localizedFormat(item.name),
                        destinations: [dest.appendingPathComponent(item.path.lastPathComponent)], associatedApp: associatedApp) { progress in
             let fresh = try await preparation?.refresh(item, progress: progress) ?? item
             let result = try await DataDirMover().migrateAndComplete(item: fresh, to: dest,
+                expectedRoot: expectedRoot,
                 progressHandler: { progress.update($0) })
             return result.cleanupWarning
         }
@@ -2334,10 +2347,15 @@ struct DataDirsView: View {
 
     private func performManageExistingLink(_ item: DataDirItem, target: URL) {
         let normalizedTarget = normalizedManagementDestination(for: item, currentTarget: target)
+        let expectedRoot = externalDriveURL
+        if let expectedRoot, !validateDestinationParent(normalizedTarget, under: expectedRoot) {
+            return
+        }
         submitDataTask(item, title: "整理已链接目录".localized,
                        destinations: [target, normalizedTarget]) { progress in
             let result = try await DataDirMover().normalizeManagedLinkAndComplete(
                 localPath: item.path, currentExternalPath: target, normalizedExternalPath: normalizedTarget,
+                expectedRoot: expectedRoot,
                 progressHandler: { progress.update($0) })
             return result.cleanupWarning
         }
@@ -2726,7 +2744,7 @@ struct DataDirsView: View {
 
     private func suggestedDestinationPath(for item: DataDirItem, under externalRoot: URL) -> URL {
         guard item.type != .dotFolder else {
-            return externalRoot.appendingPathComponent(item.type.rawValue).appendingPathComponent(item.path.lastPathComponent)
+            return externalRoot.appendingPathComponent(ExternalDirectoryNaming.targetDirectoryName(for: item.type)).appendingPathComponent(item.path.lastPathComponent)
         }
 
         let standardizedPath = item.path.standardizedFileURL.path
@@ -2737,7 +2755,22 @@ struct DataDirsView: View {
             return externalRoot.appendingPathComponent(relativePath)
         }
 
-        return externalRoot.appendingPathComponent(item.type.rawValue).appendingPathComponent(item.path.lastPathComponent)
+        return externalRoot.appendingPathComponent(ExternalDirectoryNaming.targetDirectoryName(for: item.type)).appendingPathComponent(item.path.lastPathComponent)
+    }
+
+    private func validateDestinationParent(_ destinationPath: URL, under externalRoot: URL) -> Bool {
+        let parent = destinationPath.deletingLastPathComponent()
+        guard ExternalDirectoryNaming.isValidCategoryDestination(parent, under: externalRoot) else {
+            AppLogger.shared.logError(
+                "请求迁移或整理被拒绝：目标分类目录指向所选外置存储之外或不可用",
+                context: [("destination", destinationPath.path), ("external_root", externalRoot.path)],
+                relatedURLs: [("parent", parent), ("external_root", externalRoot)]
+            )
+            errorMessage = DataDirError.destinationEscapesRoot(parent).localizedDescription
+            showError = true
+            return false
+        }
+        return true
     }
 
     private func normalizedManagementDestination(for item: DataDirItem, currentTarget: URL) -> URL {

@@ -773,10 +773,13 @@ actor DataDirScanner {
             }
 
             if let externalRootURL {
-                let externalPath = suggestedDestinationPath(for: item, under: externalRootURL)
-                if existingDirectory(at: externalPath) {
+                if let externalPath = ExternalDirectoryNaming.findExistingItemPath(
+                    itemName: item.path.lastPathComponent,
+                    for: .tools,
+                    externalRoot: externalRootURL
+                ) {
                     item.status = "待接回"
-                    item.linkedDestination = externalPath.standardizedFileURL
+                    item.linkedDestination = externalPath
                     results.append(item)
                 }
             }
@@ -2097,8 +2100,20 @@ actor DataDirScanner {
         item.linkedDestination = inspection.linkedDestination
 
         guard inspection.status == "已链接",
-              let linkedDestination = inspection.linkedDestination,
-              needsNormalization(for: item, currentTarget: linkedDestination, externalRootURL: externalRootURL) else {
+              let linkedDestination = inspection.linkedDestination else {
+            return
+        }
+
+        // 先从真实软链目标学习实际在用的目录名，再做规范化判定。
+        // 这样旧的「已链接」项不会被新的目录名解析误判成「待规范」：
+        // 学习会补上历史，解析随即能回退到磁盘上真实存在的那个目录。
+        if let externalRootURL {
+            ExternalDirectoryNaming.learnDirectoryName(
+                from: linkedDestination, externalRoot: externalRootURL, for: item.type
+            )
+        }
+
+        guard needsNormalization(for: item, currentTarget: linkedDestination, externalRootURL: externalRootURL) else {
             return
         }
 
@@ -2106,7 +2121,16 @@ actor DataDirScanner {
     }
 
     private func needsNormalization(for item: DataDirItem, currentTarget: URL, externalRootURL: URL?) -> Bool {
-        normalizedManagementDestination(for: item, currentTarget: currentTarget, externalRootURL: externalRootURL).standardizedFileURL.path
+        if let externalRootURL,
+           let slot = ExternalDirectorySlot.slot(for: item.type) {
+            return !ExternalDirectoryNaming.matchesAnyCandidateDestination(
+                currentTarget,
+                itemName: item.path.lastPathComponent,
+                for: slot,
+                externalRoot: externalRootURL
+            )
+        }
+        return normalizedManagementDestination(for: item, currentTarget: currentTarget, externalRootURL: externalRootURL).standardizedFileURL.path
             != currentTarget.standardizedFileURL.path
     }
 
@@ -2133,7 +2157,7 @@ actor DataDirScanner {
 
     private func suggestedDestinationPath(for item: DataDirItem, under externalRoot: URL) -> URL {
         guard item.type != .dotFolder else {
-            return externalRoot.appendingPathComponent(item.type.rawValue).appendingPathComponent(item.path.lastPathComponent)
+            return externalRoot.appendingPathComponent(ExternalDirectoryNaming.targetDirectoryName(for: item.type)).appendingPathComponent(item.path.lastPathComponent)
         }
 
         let standardizedPath = item.path.standardizedFileURL.path
@@ -2144,7 +2168,7 @@ actor DataDirScanner {
             return externalRoot.appendingPathComponent(relativePath)
         }
 
-        return externalRoot.appendingPathComponent(item.type.rawValue).appendingPathComponent(item.path.lastPathComponent)
+        return externalRoot.appendingPathComponent(ExternalDirectoryNaming.targetDirectoryName(for: item.type)).appendingPathComponent(item.path.lastPathComponent)
     }
 
     private func buildMatchProfile(bundleID: String?, appName: String) -> AppMatchProfile {

@@ -36,6 +36,21 @@ enum DataDirType: String, CaseIterable, Sendable {
     /// 用户手动添加的目录
     case custom = "自定义"
 
+    /// 历史上直接沿用 `rawValue` 拼出的旧版外置目录名。
+    ///
+    /// `dotFolder` / `custom` 的 `rawValue` 是中文，是持久化记录（`container-mounts.plist`、
+    /// `migration-task-history.json`、`ManagedDataLinkRecord.dataDirType`）的稳定标识，
+    /// 必须保持不变，同时作为兼容旧版外置目录的兜底候选名。
+    var legacyExternalDirectoryName: String { rawValue }
+
+    /// 当前版本默认使用的外置目录名。
+    ///
+    /// 由 `ExternalDirectoryNaming` 接管的专属目录默认规范化为 `AppPorts_xxx`，
+    /// 其余 `~/Library` 类型继续使用其原生英文目录名（等于 `rawValue`）。
+    var defaultExternalDirectoryName: String {
+        ExternalDirectorySlot.slot(for: self)?.defaultName ?? rawValue
+    }
+
     /// 显示用图标
     var icon: String {
         switch self {
@@ -451,6 +466,10 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     /// 子目录项（用于 UI 递归渲染）
     var children: [DataDirItem] = []
 
+    /// 是否由 AppPorts 专属外置槽位（如 `AppPorts_Tools` / `AppPorts_Custom`）管理目录级 `README.md`。
+    /// 侧边栏「目录迁移」页由用户自选任意外置基目录的通用自定义迁移设为 `false`。
+    var managesExternalSlotDirectory: Bool = true
+
     /// 是否为叶子节点（无子目录）
     var isLeaf: Bool { children.isEmpty }
 
@@ -473,6 +492,7 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
         lhs.weChatSplitMembers == rhs.weChatSplitMembers &&
         lhs.weChatExpectedMemberCount == rhs.weChatExpectedMemberCount &&
         lhs.children == rhs.children &&
+        lhs.managesExternalSlotDirectory == rhs.managesExternalSlotDirectory &&
         lhs.migrationWarning == rhs.migrationWarning &&
         lhs.requiresMountMigration == rhs.requiresMountMigration
     }

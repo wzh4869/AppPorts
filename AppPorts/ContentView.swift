@@ -238,6 +238,9 @@ struct ContentView: View {
                         details: [("path", savedPath), ("is_directory", isDir.boolValue ? "true" : "false")]
                     )
                     AppLogger.shared.logExternalDriveInfo(at: url)
+                    Task.detached(priority: .utility) {
+                        ExternalDirectoryReadmeService.ensureReadmesForExistingDirectories(in: url)
+                    }
                 } else {
                     AppLogger.shared.logContext(
                         "已保存的外部路径无效，忽略",
@@ -2101,6 +2104,9 @@ struct ContentView: View {
             AppLogger.shared.logContext("用户选择外部路径", details: [("path", url.path)])
             // 记录外接硬盘信息
             AppLogger.shared.logExternalDriveInfo(at: url)
+            Task.detached(priority: .utility) {
+                ExternalDirectoryReadmeService.ensureReadmesForExistingDirectories(in: url)
+            }
             return url
         } else {
             AppLogger.shared.log("用户取消选择外部路径", level: "TRACE")

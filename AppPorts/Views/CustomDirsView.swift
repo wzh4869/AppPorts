@@ -629,7 +629,7 @@ private final class CustomDirLocalOpenPanelDelegate: NSObject, NSOpenSavePanelDe
 @MainActor
 final class CustomDirConfigStore: ObservableObject {
     static let shared = CustomDirConfigStore()
-    private static let key = "customDirConfigs"
+    private static let key = CustomDirConfig.userDefaultsKey
     private let defaults: UserDefaults
     @Published private(set) var configs: [CustomDirConfig]
 
@@ -639,9 +639,7 @@ final class CustomDirConfigStore: ObservableObject {
     }
 
     private static func load(_ defaults: UserDefaults) -> [CustomDirConfig] {
-        guard let data = defaults.data(forKey: key),
-              let configs = try? JSONDecoder().decode([CustomDirConfig].self, from: data) else { return [] }
-        return configs
+        CustomDirConfig.loadSavedConfigs(defaults: defaults)
     }
 
     func insert(_ config: CustomDirConfig, homeURL: URL = FileManager.default.homeDirectoryForCurrentUser) throws {
