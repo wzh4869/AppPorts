@@ -78,7 +78,7 @@
 
 ## 怎样反馈问题 {#feedback}
 
-在 [GitHub Issues](https://github.com/wzh4869/AppPorts/issues) 描述 AppPorts 与 macOS 版本、外置盘格式、发生的操作、完整错误提示，以及问题是否可重复。通过设置页“日志设置 → 导出诊断包”或菜单栏“日志 → 导出诊断包”获取记录（导出窗口默认预填桌面保存路径，打包脱敏后的 `AppPorts_Log.share-safe.txt`、`AppPorts_Trace.share-safe.txt` 与近期操作摘要），提交前检查是否含私人路径或内容。诊断包不会自动上传；不要公开聊天记录、账户资料或无关文件。
+在 [GitHub Issues](https://github.com/wzh4869/AppPorts/issues) 描述 AppPorts 与 macOS 版本、外置盘格式、发生的操作、完整错误提示，以及问题是否可重复。通过“设置 → 日志与关于 → 日志设置 → 导出诊断包”或菜单栏“日志 → 导出诊断包”获取记录（导出窗口默认预填桌面保存路径，打包脱敏后的 `AppPorts_Log.share-safe.txt`、`AppPorts_Trace.share-safe.txt` 与近期操作摘要），提交前检查是否含私人路径或内容。诊断包不会自动上传；不要公开聊天记录、账户资料或无关文件。
 
 ## 弹出或卸载后不再自动挂载 {#eject}
 

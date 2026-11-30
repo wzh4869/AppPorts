@@ -10,7 +10,7 @@ Connect external storage, select an external application library under Destinati
 
 ## Move to an external drive {#move}
 
-1. Select Apps in the sidebar, then select the app under Local Apps. Hold Command to select several apps.
+1. Select **App Migration** in the sidebar, then select the app under Local Apps. Hold Command to select several apps.
 2. Choose Move to External and check the destination. If the app includes a self-updater that requires confirmation, choose Unlocked Migration or Locked Migration.
 3. If a same-named destination or version choice appears, compare both sides. Do not delete an uncertain copy as though it were junk.
 4. Wait for copying, verification and creation of the local entry. Download quarantine markers on macOS 27 do not abort migration; whether an app may open for the first time is still governed by macOS security checks.
@@ -38,7 +38,7 @@ The update badge shows how you can update the app after moving it. When you need
 
 | Situation | Suggested action |
 | --- | --- |
-| In-app update fails under Unlocked Migration | Keep Application update guardian enabled under Settings → Background agents: when an eligible ShipIt update fails, the guardian verifies the cached new build and attempts installation, reporting results in Task Center. Failed tasks offer Roll Back Update to restore a verified previous build, or you can move the app back locally to update. |
+| In-app update fails under Unlocked Migration | Keep Application update guardian enabled under Settings → General & Readiness → Background agents: when an eligible ShipIt update fails, the guardian verifies the cached new build and attempts installation, reporting results in Task Center. Failed tasks offer Roll Back Update to restore a verified previous build, or you can move the app back locally to update. |
 | Locked Migration prevents an in-app update | Quit the app, move it back locally through AppPorts to update, then move it out again. Switching to Unlocked Migration or moving back locally also clears protection locks from the app's associated updater caches. |
 | The updater installs the new version locally | Refresh the list. When Pending Move Out appears, verify the version and move out the new local app. |
 | App Store manages the external installation (macOS 15.1+) | Use App Store external-install settings where supported; AppPorts can migrate App Store apps of any size, including apps under 1 GB. |
@@ -70,4 +70,4 @@ The All / Linked / Unlinked filter at the top of Apps filters the list without r
 
 The size beside the **External Drive** heading is the combined size of the app bundles in the current search and filter results. For example, switching from **All** to **Linked** limits the total to the linked apps shown. The total updates as measurements finish. It uses logical file sizes within the app bundles. For actual free space, see the storage target in the sidebar.
 
-If Spotlight shows both a local launcher and the external app, open the external-app indexing exclusion panel, inspect its report, then process unfinished items. Eligible standalone apps move into the external `AppPorts.noindex` app library while local entries remain usable. This changes the real app's location rather than merely hiding a search result. Suite folders, App Store apps and iOS apps are not handled automatically; conflicts and failures are listed separately. The entire disk is not excluded, and external documents and photos remain searchable. System indexing updates may take time.
+If Spotlight shows both a local launcher and the external app, open **Exclude External Apps from Search** under **Settings → General & Readiness**, inspect its report, then process unfinished items. Eligible standalone apps move into the external `AppPorts.noindex` app library while local entries remain usable. This changes the real app's location rather than merely hiding a search result. Suite folders, App Store apps and iOS apps are not handled automatically; conflicts and failures are listed separately. The entire disk is not excluded, and external documents and photos remain searchable. System indexing updates may take time.

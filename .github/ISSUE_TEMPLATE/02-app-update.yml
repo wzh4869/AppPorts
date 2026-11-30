@@ -48,8 +48,8 @@ body:
     attributes:
       label: "更新状态与守护设置 / Update badge & guardian"
       description: |
-        对照 AppPorts 列表胶囊徽章与“设置 → 后台代理 → 应用更新守护”状态选择。<br>
-        Match the badge in AppPorts and the App Update Guardian toggle in Settings.
+        对照 AppPorts 列表胶囊徽章与“设置 → 常规与准备 → 后台代理 → 应用更新守护”状态选择。<br>
+        Match the badge in AppPorts and the Application update guardian toggle under Settings → General & Readiness → Background agents.
       options:
         - "显示「更新：可用」，且已开启“应用更新守护” / Available, Guardian enabled"
         - "显示「更新：可用」，未开启“应用更新守护” / Available, Guardian disabled"
@@ -85,6 +85,7 @@ body:
         在“关于 AppPorts”查看，其他版本可在下方补充。<br>
         Check About AppPorts; add unlisted versions below.
       options:
+        - "2.5.0"
         - "2.4.1"
         - "2.4.0"
         - "2.3.0"
@@ -161,7 +162,7 @@ body:
       label: "诊断日志包（强烈推荐） / Diagnostic logs (strongly recommended)"
       description: |
         **强烈推荐提交诊断日志包**，有助于排查更新机制、更新守护与签名校验：<br>
-        点击 AppPorts 窗口左下角设置图标（⚙️）→「日志设置」→「导出诊断包」，将 `.zip` 拖入下方；若不方便公开上传，可发送至 **a@shimoko.com** 并注明 Issue 链接、应用名与发生时间。<br>
-        **Strongly recommended** — click the Settings icon (⚙️) in the bottom-left → Log Settings → Export Diagnostics Package, and drop the `.zip` below (or email **a@shimoko.com** with Issue link, app name, and time).
+        点击 AppPorts 窗口左下角设置图标（⚙️）→「日志与关于」→「日志设置」→「导出诊断包」，将 `.zip` 拖入下方；若不方便公开上传，可发送至 **a@shimoko.com** 并注明 Issue 链接、应用名与发生时间。<br>
+        **Strongly recommended** — click the Settings icon (⚙️) in the bottom-left → Logs & About → Log Settings → Export Diagnostic Package, and drop the `.zip` below (or email **a@shimoko.com** with Issue link, app name, and time).
     validations:
       required: false

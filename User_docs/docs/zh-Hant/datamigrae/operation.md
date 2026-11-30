@@ -10,6 +10,8 @@
 | 套件管理器快取、模型等工具資料 | 左側邊欄「工具目錄」，檢視已識別項目。 |
 | 自己的專案、素材或其他資料夾 | 左側邊欄「目錄遷移」，點選本地資料夾區域的「+」，選擇來源資料夾和外部目標。 |
 
+主介面各頁面頂部均提供搜尋框（按 `⌘F` 聚焦、按 `Esc` 清空）。AppPorts 在外接磁碟建立的專屬根目錄預設命名為 `AppPorts_Tools`、`AppPorts_Shortcuts` 和 `AppPorts_Custom`（附中英雙語 `README.md` 說明），可在[設定 → 遷移與儲存 → 外置儲存目錄](/docs/settings#external-folders)自訂或安全整理舊目錄。
+
 [![點選 Caches 左側的箭頭，選取 com.microsoft.VSCode，在清單底部查看完整路徑。再點一次箭頭即可收合。](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-browse-data-folders-zh-hant-e3d27e3cb05d476d.gif?sign=2ZbdxylOEGMfpQU5PeTUVxTFkjI9fQlD6g3pLRzAw1U%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-browse-data-folders-zh-hant-e3d27e3cb05d476d.gif?sign=2ZbdxylOEGMfpQU5PeTUVxTFkjI9fQlD6g3pLRzAw1U%3D%3A0)
 
 *點選 Caches 左側的箭頭，選取 com.microsoft.VSCode，在清單底部查看完整路徑。再點一次箭頭即可收合。*

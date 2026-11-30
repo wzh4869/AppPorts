@@ -1,10 +1,10 @@
 # Settings and permissions
 
-Open Settings in the main window using the gear at the bottom of the sidebar (or press `Command + ,`). When permissions are not ready, a red (denied) or orange (unable to confirm) dot appears on both the settings gear and the Check button under Readiness. Check Readiness and follow the permission and storage prompts before migrating; available items can differ between macOS versions.
+Open Settings in the main window using the gear at the bottom of the sidebar (or press `Command + ,`). Settings is organized into three top tabs — **General & Readiness** (Readiness, Background agents, Task Center, Exclude External Apps from Search), **Migration & Storage** (App Store external install, External Storage Folders, Classic data migration mode), and **Logs & About** (app info & updates, Log Settings) — preserving scroll position and unsaved drafts across tab switches. When permissions are not ready, a red (denied) or orange (unable to confirm) dot appears on the settings gear, the **General & Readiness** tab, and the Check button under Readiness. Check Readiness and follow the permission and storage prompts before migrating; available items can differ between macOS versions.
 
 ## Application info and in-app updates {#updates}
 
-The top-right card in Settings displays the running AppPorts version, its actual bundle path (selectable for copying), Check for Updates, Boundaries, Website, Docs and About; click **Boundaries** anytime to reopen the read-only **Boundaries & Shared Understanding of AppPorts** sheet.
+The application info card at the top of **Logs & About** displays the running AppPorts version, its actual bundle path (selectable for copying), Check for Updates, Boundaries, Website, Docs and About; click **Boundaries** anytime to reopen the read-only **Boundaries & Shared Understanding of AppPorts** sheet.
 
 When Check for Updates finds a new release, you can choose:
 
@@ -17,7 +17,7 @@ After manually replacing AppPorts from a DMG or ZIP, open the new version once s
 
 ## Readiness and system permissions {#permissions}
 
-Readiness is embedded directly in the top-right card. Click Check beside its heading to refresh permissions, external storage and App Store external-installation status. Ready items appear as compact status rows (hover for details) without redundant buttons; items needing attention keep their explanation and Open System Settings button.
+Readiness sits at the top of the **General & Readiness** tab. Click Check beside its heading to refresh permissions, external storage and App Store external-installation status. Ready items appear as compact status rows (hover for details) without redundant buttons; items needing attention keep their explanation and Open System Settings button.
 
 | Item | Purpose | What to do |
 | --- | --- | --- |
@@ -45,6 +45,18 @@ On macOS 15.1 and later, Settings displays App Store App External Installation a
 - If external installation is not yet configured when you select or restore external storage, the main window displays a prompt. Choosing Don’t remind me again (or pressing Esc) remembers your choice permanently while keeping the configuration entry available here in Settings. I've Set It Up re-reads the real system preference rather than creating an empty folder to fake completion.
 
 Earlier systems show Allow Migration of Mac App Store Apps and Allow Migration of Non-Native Apps. Read the prompts before enabling them: system support, updates and device requirements still apply. See [application migration](/docs/core#updates).
+
+## External Storage Folders {#external-folders}
+
+Under **Migration & Storage → External Storage Folders**, you can customize the three AppPorts-managed folder names created at the root of an external drive:
+
+- **Tool Directories**: defaults to `AppPorts_Tools` (compatible with legacy `工具目录`), holding dot-prefixed CLI tool folders such as `~/.npm` and `~/.gradle`.
+- **App Data Shortcuts**: defaults to `AppPorts_Shortcuts` (compatible with legacy `应用数据目录`), holding Finder alias shortcuts to mounted container volumes such as WeChat and QQ.
+- **Other App Data**: defaults to `AppPorts_Custom` (compatible with legacy `自定义`), holding special app data outside `~/Library` such as Conda.
+
+Once a new name is saved, subsequent migrations and consolidations write to the new folder immediately, while existing data under legacy Chinese folders or previously used names remains recognized in place (including **Awaiting Relink** after reconnecting a drive). Whenever AppPorts creates or uses a top-level folder on external storage (including these three folders, `AppPorts.noindex`, and existing `~/Library` counterpart folders), it writes or upgrades a concise bilingual Chinese/English `README.md` explaining the folder's purpose and how to reveal dot-prefixed folders with `Command + Shift + .`.
+
+If legacy folders with managed items remain on your external drive, Settings shows how many data directories and shortcuts can be consolidated; click **Consolidate Legacy Folders…** to review the preflight summary and hand the plan to **Task Center** to move items safely and update local symlinks (skipping any item whose app or CLI tool is currently running) before cleaning up empty legacy folders. `AppPorts.noindex`, native English `~/Library` folders, and user-chosen folders under **Directory Migration** remain untouched.
 
 ## Classic data migration mode {#classic-data-migration-mode}
 

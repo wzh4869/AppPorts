@@ -78,7 +78,7 @@ Migration runs locally. Logs and diagnostic packages are also stored locally fir
 
 ## Report a problem {#feedback}
 
-In [GitHub Issues](https://github.com/wzh4869/AppPorts/issues), describe AppPorts and macOS versions, drive format, the operation, the complete error message and reproducibility. Use Export Diagnostic Package under Log Settings or Logs → Export Diagnostic Package in the menu bar to obtain records (the dialog pre-fills a Desktop save path and bundles redacted `AppPorts_Log.share-safe.txt`, `AppPorts_Trace.share-safe.txt`, and recent operation summaries). Check for private paths or content before sharing. Packages are not uploaded automatically; do not publish messages, account details or unrelated files.
+In [GitHub Issues](https://github.com/wzh4869/AppPorts/issues), describe AppPorts and macOS versions, drive format, the operation, the complete error message and reproducibility. Use **Export Diagnostic Package** under **Settings → Logs & About → Log Settings** or **Logs → Export Diagnostic Package** in the menu bar to obtain records (the dialog pre-fills a Desktop save path and bundles redacted `AppPorts_Log.share-safe.txt`, `AppPorts_Trace.share-safe.txt`, and recent operation summaries). Check for private paths or content before sharing. Packages are not uploaded automatically; do not publish messages, account details or unrelated files.
 
 ## Automatic mounting stops after ejection or unmounting {#eject}
 

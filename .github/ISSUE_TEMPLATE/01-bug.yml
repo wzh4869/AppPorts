@@ -68,6 +68,7 @@ body:
         在“关于 AppPorts”查看，其他版本可在下方补充。<br>
         Check About AppPorts; add unlisted versions below.
       options:
+        - "2.5.0"
         - "2.4.1"
         - "2.4.0"
         - "2.3.0"
@@ -206,7 +207,7 @@ body:
       label: "诊断日志包（强烈推荐） / Diagnostic logs (strongly recommended)"
       description: |
         **强烈推荐提交诊断日志包**，能大幅加快问题定位：<br>
-        点击 AppPorts 窗口左下角设置图标（⚙️）→「日志设置」→「导出诊断包」，将 `.zip` 拖入下方；若不方便公开上传，可发送至 **a@shimoko.com** 并注明 Issue 链接或编号。<br>
-        **Strongly recommended** — click the Settings icon (⚙️) in the bottom-left → Log Settings → Export Diagnostics Package, and drop the `.zip` below (or email **a@shimoko.com** with the Issue link/number).
+        点击 AppPorts 窗口左下角设置图标（⚙️）→「日志与关于」→「日志设置」→「导出诊断包」，将 `.zip` 拖入下方；若不方便公开上传，可发送至 **a@shimoko.com** 并注明 Issue 链接或编号。<br>
+        **Strongly recommended** — click the Settings icon (⚙️) in the bottom-left → Logs & About → Log Settings → Export Diagnostic Package, and drop the `.zip` below (or email **a@shimoko.com** with the Issue link/number).
     validations:
       required: false

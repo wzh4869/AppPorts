@@ -40,6 +40,6 @@ AppPorts 是一款免费、开源的 macOS 应用与数据迁移工具。它帮�
 
 [![侧栏按内容分为「应用」「工具目录」「应用数据」和「目录迁移」。图中选中了「目录迁移」，右侧可添加本地文件夹。](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-navigation-e9d2f12c105517f2.png?sign=YXYXzqUxWXjfroVApwggGfQ0rJu9H2ScYHnjNVr6iMc%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-navigation-e9d2f12c105517f2.png?sign=YXYXzqUxWXjfroVApwggGfQ0rJu9H2ScYHnjNVr6iMc%3D%3A0)
 
-*侧栏按内容分为「应用」「工具目录」「应用数据」和「目录迁移」。图中选中了「目录迁移」，右侧可添加本地文件夹。*
+*旧版侧栏截图（当前版本侧栏已调整为「应用迁移」「应用数据」「工具目录」和「目录迁移」）。图中选中了「目录迁移」，右侧可添加本地文件夹。*
 
 继续阅读：[边界与共识](/docs/consensus) · [快速开始](/docs/faststart) · [外置盘与日常使用](/docs/storage-guide) · [隐私政策](/docs/privacy) · [开源许可](/docs/licenses)

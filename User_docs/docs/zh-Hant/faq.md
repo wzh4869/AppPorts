@@ -78,7 +78,7 @@
 
 ## 怎樣反饋問題 {#feedback}
 
-在 [GitHub Issues](https://github.com/wzh4869/AppPorts/issues) 描述 AppPorts 與 macOS 版本、外接磁碟格式、發生的操作、完整錯誤提示，以及問題是否可重複。透過設定頁「日誌設定 → 匯出診斷包」或選單欄「日誌 → 匯出診斷包」獲取記錄（匯出視窗預設預填桌面儲存路徑，打包脫敏後的 `AppPorts_Log.share-safe.txt`、`AppPorts_Trace.share-safe.txt` 與近期操作摘要），提交前檢查是否含私人路徑或內容。診斷包不會自動上傳；不要公開聊天記錄、帳戶資料或無關檔案。
+在 [GitHub Issues](https://github.com/wzh4869/AppPorts/issues) 描述 AppPorts 與 macOS 版本、外接磁碟格式、發生的操作、完整錯誤提示，以及問題是否可重複。透過「設定 → 日誌與關於 → 日誌設定 → 匯出診斷包」或選單欄「日誌 → 匯出診斷包」獲取記錄（匯出視窗預設預填桌面儲存路徑，打包脫敏後的 `AppPorts_Log.share-safe.txt`、`AppPorts_Trace.share-safe.txt` 與近期操作摘要），提交前檢查是否含私人路徑或內容。診斷包不會自動上傳；不要公開聊天記錄、帳戶資料或無關檔案。
 
 ## 退出或卸載後不再自動掛載 {#eject}
 

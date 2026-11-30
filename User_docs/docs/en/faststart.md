@@ -12,7 +12,7 @@ brew install --cask wzh4869/tap/appports
 
 For Homebrew upgrade and uninstall commands, see the [AppPorts tap](https://github.com/wzh4869/homebrew-tap#readme).
 
-2. Open AppPorts from Applications and follow the onboarding guide: first-time users step through core capabilities overview → **Boundaries** → **Readiness**, while users upgrading from an earlier version confirm the single-screen **Boundaries & Shared Understanding of AppPorts** notice once without resetting existing permissions, moved apps, or records (reviewable anytime from **Boundaries** at the top of Settings). AppPorts verifies that it is running from Applications before starting new migrations, operating on disk images or opening permission guides; do not keep running it from the installer image or a temporary folder.
+2. Open AppPorts from Applications and follow the onboarding guide: first-time users step through core capabilities overview → **Boundaries** → **Readiness**, while users upgrading from an earlier version confirm the single-screen **Boundaries & Shared Understanding of AppPorts** notice once without resetting existing permissions, moved apps, or records (reviewable anytime from **Boundaries** under **Settings → Logs & About**). AppPorts verifies that it is running from Applications before starting new migrations, operating on disk images or opening permission guides; do not keep running it from the installer image or a temporary folder.
 
 [![Open the DMG, drag AppPorts from the left onto the Applications folder on the right, and release it.](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-install-drag-5d967c0d07f9edcb.gif?sign=2fap3x95UNN19dzzLIznjNIjszdqpbwLfVZIy8H99A8%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-install-drag-5d967c0d07f9edcb.gif?sign=2fap3x95UNN19dzzLIznjNIjszdqpbwLfVZIy8H99A8%3D%3A0)
 
@@ -33,7 +33,7 @@ For Homebrew upgrade and uninstall commands, see the [AppPorts tap](https://gith
 ## Complete your first move {#first-move}
 
 1. Choose an app you know, save your work and quit it completely.
-2. Open Apps in the sidebar, select the app under Local Apps and choose Move to External.
+2. Open **App Migration** in the sidebar, select the app under Local Apps and choose Move to External.
 3. Read the destination, update-protection or conflict messages, then confirm the content you intend to move.
 4. Wait for copying, verification and cleanup to finish. Keep the drive connected and do not reopen the app during the operation.
 5. Open the moved app from Finder or the Dock and check its main features.

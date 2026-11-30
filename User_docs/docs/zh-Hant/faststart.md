@@ -12,7 +12,7 @@ brew install --cask wzh4869/tap/appports
 
 透過 Homebrew 升級或解除安裝的指令見 [AppPorts 的 Homebrew 安裝說明](https://github.com/wzh4869/homebrew-tap#readme)。
 
-2. 從「應用程式」開啟 AppPorts，按引導完成上手：全新使用者會依序看到「核心能力概覽 → 邊界與共識 → 準備狀況」3 步引導；從舊版本升級的原有使用者會看到一次單頁的「關於 AppPorts 的邊界與共識」確認，不會重設既有權限、已遷移應用和記錄，之後也可隨時在設定頂部點選「邊界與共識」重看。發起新遷移、操作磁碟映像和開啟權限引導前，AppPorts 會檢查自身是否位於「應用程式」資料夾；不要從安裝映像或暫存目錄長期執行。
+2. 從「應用程式」開啟 AppPorts，按引導完成上手：全新使用者會依序看到「核心能力概覽 → 邊界與共識 → 準備狀況」3 步引導；從舊版本升級的原有使用者會看到一次單頁的「關於 AppPorts 的邊界與共識」確認，不會重設既有權限、已遷移應用和記錄，之後也可隨時在「設定 → 日誌與關於」的應用資訊卡片點選「邊界與共識」重看。發起新遷移、操作磁碟映像和開啟權限引導前，AppPorts 會檢查自身是否位於「應用程式」資料夾；不要從安裝映像或暫存目錄長期執行。
 
 [![開啟 DMG，將左側的 AppPorts 圖示拖到右側的 Applications 資料夾上，再放開。](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-install-drag-5d967c0d07f9edcb.gif?sign=2fap3x95UNN19dzzLIznjNIjszdqpbwLfVZIy8H99A8%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-install-drag-5d967c0d07f9edcb.gif?sign=2fap3x95UNN19dzzLIznjNIjszdqpbwLfVZIy8H99A8%3D%3A0)
 
@@ -33,7 +33,7 @@ brew install --cask wzh4869/tap/appports
 ## 完成第一次遷移 {#first-move}
 
 1. 選擇一個你熟悉的應用，儲存工作並完全結束它。
-2. 在側欄開啟「應用程式」，在「Mac 本地應用程式」清單中選取應用，點選「遷移到外部」。
+2. 在側欄開啟「應用遷移」，在「Mac 本地應用程式」清單中選取應用，點選「遷移到外部」。
 3. 閱讀目標位置、更新方式或衝突提示，確認是你要移動的內容後繼續。
 4. 等待複製、檢查和收尾全部完成。過程中保持外接磁碟連線，不要重新開啟該應用。
 5. 從 Finder 或 Dock 開啟遷移後的應用，檢查主要功能是否正常。

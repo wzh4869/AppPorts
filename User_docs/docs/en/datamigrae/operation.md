@@ -10,6 +10,8 @@ Data migration moves application data, tool directories or your own folders. It 
 | Package-manager caches, models and tool data | Tool Directories in the sidebar; inspect detected items. |
 | Your projects, media or other folders | Directory Migration in the sidebar; use + in the local folder area and choose the source and external destination. |
 
+Every main page includes a top search field (`⌘F` to focus, `Esc` to clear). Dedicated external root folders created by AppPorts default to `AppPorts_Tools`, `AppPorts_Shortcuts`, and `AppPorts_Custom` (with bilingual `README.md` guides), and can be customized or safely consolidated under [Settings → Migration & Storage → External Storage Folders](/docs/settings#external-folders).
+
 [![Click the arrow beside Caches, then select com.microsoft.VSCode to see its full path below the list. Click the arrow again to collapse the group.](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-browse-data-folders-en-114dc0bc5c1b704d.gif?sign=hUfZf2BuweFtgbe5dq3_fhHMsmoSfTxQViJycBWBGZ0%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-browse-data-folders-en-114dc0bc5c1b704d.gif?sign=hUfZf2BuweFtgbe5dq3_fhHMsmoSfTxQViJycBWBGZ0%3D%3A0)
 
 *Click the arrow beside Caches, then select com.microsoft.VSCode to see its full path below the list. Click the arrow again to collapse the group.*
