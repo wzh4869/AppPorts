@@ -46,17 +46,39 @@ final class DockIconVisibilityService {
     private var observers: [NSObjectProtocol] = []
     private weak var observedWindow: NSWindow?
 
-    private init() {}
-
     /// 菜单栏入口是否已安装。
     ///
     /// 非 private：测试需要断言 `NSStatusBar` 里确实创建了项目，
     /// 否则「最小化后无处可点」这类退化无法被自动化捕获。
     var hasStatusItem: Bool { statusItem != nil }
 
-    /// 用户是否开启该开关。
+    /// 偏好读写用的 defaults。
+    ///
+    /// 允许注入：`AppPortsTests` 由 AppPorts.app 托管，`.standard` 会落到用户真实的
+    /// 偏好域，测试就会读改、甚至清掉开发者自己的开关值。测试注入独立 suite，
+    /// 生产走 `.standard`。
+    private let defaults: UserDefaults
+
+    /// 非 private：测试需要注入独立偏好域，避免触碰真实用户偏好。
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    /// 用户是否开启该开关（读真实偏好域）。
     nonisolated static var isEnabled: Bool {
-        UserDefaults.standard.bool(forKey: hideWhenMinimizedKey)
+        isEnabled(in: .standard)
+    }
+
+    /// 指定偏好域下开关是否开启。
+    ///
+    /// 非隔离：测试注入独立 suite 后需要在不进入 MainActor 的前提下做断言。
+    nonisolated static func isEnabled(in defaults: UserDefaults) -> Bool {
+        defaults.bool(forKey: hideWhenMinimizedKey)
+    }
+
+    /// 按本实例的 defaults 判断开关。
+    var isEnabled: Bool {
+        defaults.bool(forKey: Self.hideWhenMinimizedKey)
     }
 
     /// 应用启动时调用：按开关准备菜单栏入口。
@@ -64,7 +86,7 @@ final class DockIconVisibilityService {
     /// 窗口绑定不在这里做，见类型注释说明的时序问题。
     /// 进程启动时激活策略本来就是 `.regular`，无需在这里纠正历史状态。
     func start() {
-        guard Self.isEnabled else { return }
+        guard isEnabled else { return }
         installStatusItem()
     }
 
@@ -73,7 +95,7 @@ final class DockIconVisibilityService {
     /// 由 `AppDelegate` 在 `viewDidMoveToWindow` 里驱动，因此重复调用是常态，
     /// 内部按 `observedWindow` 做幂等判断。
     func attach(to window: NSWindow) {
-        guard Self.isEnabled else {
+        guard isEnabled else {
             // 开关关闭时也要保证 Dock 图标可见，避免上次退出留下隐藏态。
             setDockIconHidden(false)
             return
@@ -87,7 +109,7 @@ final class DockIconVisibilityService {
 
     /// 开关变化时调用。
     func applyPreference() {
-        if Self.isEnabled {
+        if isEnabled {
             installStatusItem()
             if let window = mainWindow {
                 bindObserversIfNeeded(for: window)
@@ -140,7 +162,7 @@ final class DockIconVisibilityService {
     /// 恢复入口交给菜单栏项与 `applicationShouldHandleReopen`。
     /// 这里不区分具体是关闭还是最小化——两者对用户都是「窗口不见了」。
     private func handleWindowEvent(name: Notification.Name, window: NSWindow) {
-        guard Self.isEnabled else { return }
+        guard isEnabled else { return }
 
         switch name {
         case NSWindow.willCloseNotification:
@@ -249,6 +271,9 @@ final class DockIconVisibilityService {
                 AppLogger.shared.log("菜单栏唤出失败：没有可用的主窗口引用", level: "WARN")
                 return
             }
+            // 最小化状态只 orderFront 是不够的：窗口仍在 Dock 里缩着，
+            // 表现成「点了菜单栏但主界面没出来」，必须先取消最小化。
+            if window.isMiniaturized { window.deminiaturize(nil) }
             window.makeKeyAndOrderFront(nil)
             // 窗口可能被 `orderOut` 隐藏过，`orderFrontRegardless` 能把它强制带回来。
             window.orderFrontRegardless()

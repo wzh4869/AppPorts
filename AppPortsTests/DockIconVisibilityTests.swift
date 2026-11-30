@@ -17,17 +17,23 @@ import Testing
 @Suite(.serialized)
 struct DockIconVisibilityTests {
 
-    private var defaults: UserDefaults { .standard }
+    /// 独立偏好域。
+    ///
+    /// `AppPortsTests` 由 AppPorts.app 托管，直接用 `.standard` 会落到用户真实的
+    /// 偏好域：测试里的清理动作会把开发者自己开着的开关值删掉。这里统一用临时
+    /// suite，测完整体移除。
+    private static let suiteName = "org.appports.tests.dock-icon-visibility"
+    private var defaults: UserDefaults { UserDefaults(suiteName: Self.suiteName)! }
 
     private func clearState() {
-        defaults.removeObject(forKey: DockIconVisibilityService.hideWhenMinimizedKey)
+        defaults.removePersistentDomain(forName: Self.suiteName)
     }
 
     @Test("默认关闭，不改变老用户行为")
     func defaultsToDisabled() {
         clearState()
         defer { clearState() }
-        #expect(!DockIconVisibilityService.isEnabled)
+        #expect(!DockIconVisibilityService.isEnabled(in: defaults))
     }
 
     @Test("开关写入后即可读回")
@@ -36,10 +42,10 @@ struct DockIconVisibilityTests {
         defer { clearState() }
 
         defaults.set(true, forKey: DockIconVisibilityService.hideWhenMinimizedKey)
-        #expect(DockIconVisibilityService.isEnabled)
+        #expect(DockIconVisibilityService.isEnabled(in: defaults))
 
         defaults.set(false, forKey: DockIconVisibilityService.hideWhenMinimizedKey)
-        #expect(!DockIconVisibilityService.isEnabled)
+        #expect(!DockIconVisibilityService.isEnabled(in: defaults))
     }
 
     @Test("键名稳定，避免升级后偏好丢失")
@@ -50,7 +56,7 @@ struct DockIconVisibilityTests {
     @Test("开启后切成辅助应用，Dock 图标消失")
     @MainActor
     func hidesDockIconBySwitchingToAccessory() {
-        let service = DockIconVisibilityService.shared
+        let service = makeService()
         service.setDockIconHidden(true)
         defer { service.setDockIconHidden(false) }
 
@@ -61,7 +67,7 @@ struct DockIconVisibilityTests {
     @Test("恢复后回到常规应用，Dock 图标重新出现")
     @MainActor
     func restoresDockIconBySwitchingToRegular() {
-        let service = DockIconVisibilityService.shared
+        let service = makeService()
         service.setDockIconHidden(true)
         service.setDockIconHidden(false)
         defer { service.setDockIconHidden(false) }
@@ -73,7 +79,7 @@ struct DockIconVisibilityTests {
     @Test("重复设置同一状态不会重复切换")
     @MainActor
     func repeatedSameStateIsNoOp() {
-        let service = DockIconVisibilityService.shared
+        let service = makeService()
         service.setDockIconHidden(false)
         defer { service.setDockIconHidden(false) }
 
@@ -85,7 +91,7 @@ struct DockIconVisibilityTests {
     @Test("开启开关会创建菜单栏入口，关闭后移除")
     @MainActor
     func statusItemFollowsPreference() {
-        let service = DockIconVisibilityService.shared
+        let service = makeService()
         let key = DockIconVisibilityService.hideWhenMinimizedKey
         defer { reset(service, key: key) }
 
@@ -103,7 +109,7 @@ struct DockIconVisibilityTests {
     @Test("未开启开关时不应创建菜单栏入口")
     @MainActor
     func noStatusItemWhenDisabled() {
-        let service = DockIconVisibilityService.shared
+        let service = makeService()
         let key = DockIconVisibilityService.hideWhenMinimizedKey
         defer { reset(service, key: key) }
 
@@ -115,7 +121,7 @@ struct DockIconVisibilityTests {
     @Test("开始监听时按当前开关决定是否安装菜单栏入口")
     @MainActor
     func startRespectsPreference() {
-        let service = DockIconVisibilityService.shared
+        let service = makeService()
         let key = DockIconVisibilityService.hideWhenMinimizedKey
         defer { reset(service, key: key) }
 
@@ -127,7 +133,7 @@ struct DockIconVisibilityTests {
     @Test("绑定的主窗口收到最小化通知后隐藏 Dock 图标")
     @MainActor
     func attachedWindowMiniaturizeHidesDockIcon() async throws {
-        let service = DockIconVisibilityService.shared
+        let service = makeService()
         let key = DockIconVisibilityService.hideWhenMinimizedKey
         defer { reset(service, key: key) }
 
@@ -151,7 +157,7 @@ struct DockIconVisibilityTests {
     @Test("绑定之外的窗口不会触发 Dock 图标切换")
     @MainActor
     func unrelatedWindowIsIgnored() async throws {
-        let service = DockIconVisibilityService.shared
+        let service = makeService()
         let key = DockIconVisibilityService.hideWhenMinimizedKey
         defer { reset(service, key: key) }
 
@@ -168,7 +174,7 @@ struct DockIconVisibilityTests {
     @Test("关闭窗口（⌘W 路径）同样收进菜单栏并隐藏 Dock 图标")
     @MainActor
     func closingWindowHidesDockIcon() async throws {
-        let service = DockIconVisibilityService.shared
+        let service = makeService()
         let key = DockIconVisibilityService.hideWhenMinimizedKey
         defer { reset(service, key: key) }
 
@@ -191,7 +197,7 @@ struct DockIconVisibilityTests {
     @Test("窗口重新上屏后 Dock 图标恢复")
     @MainActor
     func windowOnScreenRestoresDockIcon() async throws {
-        let service = DockIconVisibilityService.shared
+        let service = makeService()
         let key = DockIconVisibilityService.hideWhenMinimizedKey
         defer { reset(service, key: key) }
 
@@ -224,6 +230,16 @@ struct DockIconVisibilityTests {
         service.setDockIconHidden(false)
     }
 
+    /// 行为类测试用测试专用偏好域构造实例。
+    ///
+    /// `shared` 读真实偏好域，与测试写入的 suite 不一致；同时它还会把用户
+    /// 开着的开关值带进断言。激活策略本身仍是进程级的，靠 `@Suite(.serialized)`
+    /// 串行与收尾恢复来保证不串味。
+    @MainActor
+    private func makeService() -> DockIconVisibilityService {
+        DockIconVisibilityService(defaults: defaults)
+    }
+
     private func makeTestWindow() -> NSWindow {
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 400, height: 300),
@@ -240,4 +256,5 @@ struct DockIconVisibilityTests {
     func sharedInstanceIsStable() {
         #expect(DockIconVisibilityService.shared === DockIconVisibilityService.shared)
     }
+
 }

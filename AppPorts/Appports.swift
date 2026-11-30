@@ -411,7 +411,11 @@ struct MainWindowAppearance: NSViewRepresentable {
             window.isMovableByWindowBackground = false
             let isInitialWindow = AppDelegate.mainWindow !== window
             AppDelegate.mainWindow = window
-            // 主窗口在此刻才真正存在，Dock 图标服务在这里绑定最小化通知。
+            // 标准 ⌘W 走的是 close()，不是自定义关闭按钮的 orderOut()。
+            // 关掉「关闭即释放」，窗口对象才会在关闭后继续存活，
+            // 菜单栏入口才能把它重新 orderFront 回来（本仓库其它窗口同此做法）。
+            window.isReleasedWhenClosed = false
+            // 主窗口在此刻才真正存在，Dock 图标服务在这里绑定收放通知。
             DockIconVisibilityService.shared.attach(to: window)
             if isInitialWindow, !window.styleMask.contains(.fullScreen) {
                 window.setContentSize(MainWindowAppearance.initialContentSize(on: window.screen ?? NSScreen.main))
