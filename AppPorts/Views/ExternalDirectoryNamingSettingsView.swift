@@ -21,6 +21,8 @@ struct ExternalDirectoryNamingSettingsView: View {
     @State private var isConsolidating = false
     @State private var showConsolidationConfirm = false
     @State private var consolidationNotice: String?
+    @State private var consolidationInspectionTask: Task<Void, Never>?
+    @State private var consolidationInspectionGeneration = 0
 
     private var plannedNames: [ExternalDirectorySlot: String] {
         var result: [ExternalDirectorySlot: String] = [:]
@@ -96,6 +98,10 @@ struct ExternalDirectoryNamingSettingsView: View {
         .onChange(of: externalDrivePath) { _ in
             consolidationNotice = nil
             refreshConsolidationPlan()
+        }
+        .onDisappear {
+            consolidationInspectionTask?.cancel()
+            consolidationInspectionTask = nil
         }
         .alert("确认整理旧外置目录".localized, isPresented: $showConsolidationConfirm) {
             Button("取消".localized, role: .cancel) {}
@@ -280,6 +286,11 @@ struct ExternalDirectoryNamingSettingsView: View {
     }
 
     private func refreshConsolidationPlan() {
+        consolidationInspectionTask?.cancel()
+        consolidationInspectionTask = nil
+        consolidationInspectionGeneration += 1
+        let generation = consolidationInspectionGeneration
+
         let trimmedPath = externalDrivePath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedPath.isEmpty else {
             consolidationPlan = nil
@@ -288,21 +299,31 @@ struct ExternalDirectoryNamingSettingsView: View {
         }
 
         let rootURL = URL(fileURLWithPath: trimmedPath)
+        let token = ExternalDirectoryConsolidationService.InspectionToken.capture(
+            generation: generation,
+            externalRootPath: trimmedPath
+        )
+        consolidationPlan = nil
         isInspectingConsolidation = true
-        Task {
+        consolidationInspectionTask = Task {
             let plan = await ExternalDirectoryConsolidationService().inspect(externalRoot: rootURL)
             await MainActor.run {
-                guard self.externalDrivePath.trimmingCharacters(in: .whitespacesAndNewlines) == trimmedPath else {
+                guard !Task.isCancelled,
+                      token.isCurrent(
+                          generation: self.consolidationInspectionGeneration,
+                          externalRootPath: self.externalDrivePath.trimmingCharacters(in: .whitespacesAndNewlines)
+                      ) else {
                     return
                 }
                 self.consolidationPlan = plan
                 self.isInspectingConsolidation = false
+                self.consolidationInspectionTask = nil
             }
         }
     }
 
     private func startConsolidation() {
-        guard let plan = consolidationPlan, plan.hasWork else { return }
+        guard !isInspectingConsolidation, let plan = consolidationPlan, plan.hasWork else { return }
         let urls = plan.readyLinks.flatMap { [$0.localPath, $0.currentExternalPath, $0.targetExternalPath] }
             + plan.legacyDirectories
             + plan.emptyLegacyDirectories

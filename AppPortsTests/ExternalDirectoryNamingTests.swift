@@ -203,23 +203,42 @@ struct ExternalDirectoryNamingTests {
         ) != nil)
     }
 
-    @Test("批量更新支持两槽位同时互换名称")
-    func batchUpdateAllowsSwappingNames() {
+    @Test("批量更新支持互不相交改名，并禁止跨槽位占用默认名、历史名或直接互换")
+    func batchUpdateAllowsDisjointRenamesAndRejectsCrossSlotOverlap() {
         let (defaults, suite) = makeDefaults()
         defer { cleanDefaults(suite) }
 
-        #expect(ExternalDirectoryNaming.setDirectoryName("FolderA", for: .tools, defaults: defaults))
-        #expect(ExternalDirectoryNaming.setDirectoryName("FolderB", for: .shortcuts, defaults: defaults))
-
         #expect(ExternalDirectoryNaming.setDirectoryNames([
-            .tools: "FolderB",
-            .shortcuts: "FolderA",
-            .custom: nil,
+            .tools: "FolderA",
+            .shortcuts: "FolderB",
+            .custom: "FolderC",
         ], defaults: defaults))
 
-        #expect(ExternalDirectoryNaming.targetDirectoryName(for: .tools, defaults: defaults) == "FolderB")
-        #expect(ExternalDirectoryNaming.targetDirectoryName(for: .shortcuts, defaults: defaults) == "FolderA")
-        #expect(ExternalDirectoryNaming.targetDirectoryName(for: ExternalDirectorySlot.custom, defaults: defaults) == "AppPorts_Custom")
+        #expect(ExternalDirectoryNaming.targetDirectoryName(for: .tools, defaults: defaults) == "FolderA")
+        #expect(ExternalDirectoryNaming.targetDirectoryName(for: .shortcuts, defaults: defaults) == "FolderB")
+        #expect(ExternalDirectoryNaming.targetDirectoryName(for: ExternalDirectorySlot.custom, defaults: defaults) == "FolderC")
+
+        // 把 shortcuts 改离 AppPorts_Shortcuts 后，tools 不得再占用 AppPorts_Shortcuts 或「应用数据目录」
+        #expect(!ExternalDirectoryNaming.setDirectoryName("AppPorts_Shortcuts", for: .tools, defaults: defaults))
+        #expect(!ExternalDirectoryNaming.setDirectoryName("appports_shortcuts", for: .tools, defaults: defaults))
+        #expect(!ExternalDirectoryNaming.setDirectoryName("应用数据目录", for: .tools, defaults: defaults))
+        #expect(ExternalDirectoryNaming.validationMessage(for: "AppPorts_Shortcuts", slot: .tools, defaults: defaults) != nil)
+        #expect(ExternalDirectoryNaming.validationMessage(for: "应用数据目录", slot: .tools, defaults: defaults) != nil)
+
+        // tools 曾用过的历史名/当前名不能分配给 shortcuts（包括批量直接互换）
+        #expect(!ExternalDirectoryNaming.setDirectoryName("FolderA", for: .shortcuts, defaults: defaults))
+        #expect(!ExternalDirectoryNaming.setDirectoryNames([
+            .tools: "FolderB",
+            .shortcuts: "FolderA",
+        ], defaults: defaults))
+        #expect(ExternalDirectoryNaming.setDirectoryName("FolderA_Next", for: .tools, defaults: defaults))
+        #expect(!ExternalDirectoryNaming.setDirectoryName("FolderA", for: .shortcuts, defaults: defaults))
+        #expect(ExternalDirectoryNaming.validationMessage(for: "FolderA", slot: .shortcuts, defaults: defaults) != nil)
+
+        // 同一槽位切回自己的默认名或自己的历史名仍然允许
+        #expect(ExternalDirectoryNaming.setDirectoryName("FolderA", for: .tools, defaults: defaults))
+        #expect(ExternalDirectoryNaming.setDirectoryName(nil, for: .tools, defaults: defaults))
+        #expect(ExternalDirectoryNaming.targetDirectoryName(for: .tools, defaults: defaults) == "AppPorts_Tools")
     }
 
     @Test("历史记录按新到旧去重且有长度上限，resetAll 保留生效名")
@@ -310,5 +329,52 @@ struct ExternalDirectoryNamingTests {
                 defaults: defaults
             ))
         }
+    }
+
+    @Test("写入目标根目录防逃逸校验：允许新建、真实目录和根内软链，拒绝根外软链/悬空软链/指向根自身/普通文件")
+    func validatesCategoryDestinationWithinSelectedRoot() throws {
+        let root = try makeTempRoot()
+        let outside = try makeTempRoot()
+        defer { cleanUp(root); cleanUp(outside) }
+        let fm = FileManager.default
+
+        // 不存在的目录（首次迁移待创建）允许
+        #expect(ExternalDirectoryNaming.isValidCategoryDestination(
+            root.appendingPathComponent("AppPorts_Tools", isDirectory: true),
+            under: root,
+            fileManager: fm
+        ))
+
+        // 真实目录与根内多层目录允许
+        let realTools = root.appendingPathComponent("real-tools", isDirectory: true)
+        try fm.createDirectory(at: realTools, withIntermediateDirectories: true)
+        #expect(ExternalDirectoryNaming.isValidCategoryDestination(realTools, under: root, fileManager: fm))
+
+        // 指向根内的软链允许
+        let insideSymlink = root.appendingPathComponent("inside-link", isDirectory: true)
+        try fm.createSymbolicLink(at: insideSymlink, withDestinationURL: realTools)
+        #expect(ExternalDirectoryNaming.isValidCategoryDestination(insideSymlink, under: root, fileManager: fm))
+
+        // 逃出根目录的软链拒绝
+        let outsideDir = outside.appendingPathComponent("internal-target", isDirectory: true)
+        try fm.createDirectory(at: outsideDir, withIntermediateDirectories: true)
+        let escapingSymlink = root.appendingPathComponent("AppPorts_Tools", isDirectory: true)
+        try fm.createSymbolicLink(at: escapingSymlink, withDestinationURL: outsideDir)
+        #expect(!ExternalDirectoryNaming.isValidCategoryDestination(escapingSymlink, under: root, fileManager: fm))
+
+        // 指向根目录本身的软链拒绝
+        let selfSymlink = root.appendingPathComponent("self-link", isDirectory: true)
+        try fm.createSymbolicLink(at: selfSymlink, withDestinationURL: root)
+        #expect(!ExternalDirectoryNaming.isValidCategoryDestination(selfSymlink, under: root, fileManager: fm))
+
+        // 悬空软链拒绝
+        let danglingSymlink = root.appendingPathComponent("dangling-link", isDirectory: true)
+        try fm.createSymbolicLink(at: danglingSymlink, withDestinationURL: outside.appendingPathComponent("missing"))
+        #expect(!ExternalDirectoryNaming.isValidCategoryDestination(danglingSymlink, under: root, fileManager: fm))
+
+        // 同名普通文件拒绝
+        let fileEntry = root.appendingPathComponent("not-a-dir")
+        try Data("x".utf8).write(to: fileEntry)
+        #expect(!ExternalDirectoryNaming.isValidCategoryDestination(fileEntry, under: root, fileManager: fm))
     }
 }

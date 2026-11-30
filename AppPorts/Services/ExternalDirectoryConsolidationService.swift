@@ -9,6 +9,44 @@ import Foundation
 /// 预检并逐项安全归并外置存储上的旧专属目录（工具目录、快捷方式目录、其他应用数据目录）
 /// 到当前在设置中配置的目标目录名称。
 struct ExternalDirectoryConsolidationService: Sendable {
+    struct InspectionToken: Equatable, Sendable {
+        let generation: Int
+        let externalRootPath: String
+        let targetNames: [ExternalDirectorySlot: String]
+
+        static func capture(
+            generation: Int,
+            externalRootPath: String,
+            defaults: UserDefaults = .standard
+        ) -> InspectionToken {
+            var targets: [ExternalDirectorySlot: String] = [:]
+            for slot in ExternalDirectorySlot.allCases {
+                targets[slot] = ExternalDirectoryNaming.targetDirectoryName(for: slot, defaults: defaults)
+            }
+            return InspectionToken(
+                generation: generation,
+                externalRootPath: externalRootPath,
+                targetNames: targets
+            )
+        }
+
+        func isCurrent(
+            generation: Int,
+            externalRootPath: String,
+            defaults: UserDefaults = .standard
+        ) -> Bool {
+            guard self.generation == generation,
+                  self.externalRootPath == externalRootPath else {
+                return false
+            }
+            return self == InspectionToken.capture(
+                generation: generation,
+                externalRootPath: externalRootPath,
+                defaults: defaults
+            )
+        }
+    }
+
     struct LinkCandidate: Identifiable, Equatable, Sendable {
         let id: String
         let displayName: String
@@ -308,6 +346,7 @@ struct ExternalDirectoryConsolidationService: Sendable {
                     localPath: candidate.localPath,
                     currentExternalPath: candidate.currentExternalPath,
                     normalizedExternalPath: candidate.targetExternalPath,
+                    expectedRoot: plan.externalRoot,
                     progressHandler: progressHandler
                 )
                 movedLinksCount += 1

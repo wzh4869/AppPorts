@@ -191813,6 +191813,278 @@
           }
         }
       }
+    },
+    "不能与其他外置目录的默认或历史名称重复。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن تكرار الاسم الافتراضي أو السابق لمجلد خارجي آخر."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠁⠝⠝⠕⠞ ⠙⠥⠏⠇⠊⠉⠁⠞⠑ ⠁⠝⠕⠞⠓⠑⠗ ⠋⠕⠇⠙⠑⠗⠄⠎ ⠙⠑⠋⠁⠥⠇⠞ ⠕⠗ ⠏⠁⠎⠞ ⠝⠁⠍⠑."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darf keinen Standard- oder früheren Namen eines anderen externen Ordners verwenden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cannot duplicate another external folder's default or historical name."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne eblas duobligi la definitivan aŭ antaŭan nomon de alia ekstera dosierujo."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No puede coincidir con el nombre predeterminado o anterior de otra carpeta externa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne peut pas réutiliser le nom par défaut ou précédent d'un autre dossier externe."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "किसी अन्य बाहरी फ़ोल्डर के डिफ़ॉल्ट या पिछले नाम की नकल नहीं की जा सकती।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak boleh sama dengan nama default atau riwayat folder eksternal lain."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non può coincidere con il nome predefinito o precedente di un'altra cartella esterna."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかの外部フォルダの既定名または履歴名と同じ名前は使用できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 외부 폴더의 기본 이름이나 이전 이름과 중복될 수 없습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mag niet overeenkomen met de standaardnaam of eerdere naam van een andere externe map."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie może powielać domyślnej ani wcześniejszej nazwy innego folderu zewnętrznego."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não pode coincidir com o nome padrão ou anterior de outra pasta externa."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нельзя использовать имя по умолчанию или прежнее имя другого внешнего каталога."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่สามารถใช้ชื่อซ้ำกับชื่อเริ่มต้นหรือชื่อเดิมของโฟลเดอร์ภายนอกอื่นได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Başka bir harici klasörün varsayılan veya geçmiş adıyla aynı olamaz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không được trùng với tên mặc định hoặc tên cũ của thư mục ngoài khác."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不能与其他外置目录的默认或历史名称重复。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不能與其他外置目錄的預設或歷史名稱重複。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不能與其他外置目錄的預設或歷史名稱重複。"
+          }
+        }
+      }
+    },
+    "外置目标目录「%@」指向了所选外置存储之外或不可用，已阻止操作。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يشير المجلد الخارجي الهدف «%@» إلى خارج وحدة التخزين الخارجية المحددة أو أنه غير متاح، لذلك تم حظر العملية."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠁⠗⠛⠑⠞ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠋⠕⠇⠙⠑⠗ \"%@\" ⠏⠕⠊⠝⠞⠎ ⠕⠥⠞⠎⠊⠙⠑ ⠞⠓⠑ ⠎⠑⠇⠑⠉⠞⠑⠙ ⠎⠞⠕⠗⠁⠛⠑ ⠕⠗ ⠊⠎ ⠥⠝⠁⠧⠁⠊⠇⠁⠃⠇⠑; ⠕⠏⠑⠗⠁⠞⠊⠕⠝ ⠃⠇⠕⠉⠅⠑⠙."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der externe Zielordner „%@“ verweist außerhalb des ausgewählten externen Speichers oder ist nicht verfügbar. Der Vorgang wurde blockiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Target external folder \"%@\" points outside the selected external storage or is unavailable; the operation was blocked."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela ekstera dosierujo \"%@\" montras ekster la elektita ekstera konservejo aŭ ne disponeblas; la operacio estis blokita."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta externa de destino \"%@\" apunta fuera del almacenamiento externo seleccionado o no está disponible; la operación se bloqueó."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier externe cible « %@ » pointe en dehors du stockage externe sélectionné ou est indisponible ; l'opération a été bloquée."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लक्ष्य बाहरी फ़ोल्डर \"%@\" चयनित बाहरी संग्रहण के बाहर इंगित करता है या अनुपलब्ध है; कार्रवाई रोक दी गई।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder tujuan eksternal \"%@\" mengarah ke luar penyimpanan eksternal yang dipilih atau tidak tersedia; operasi diblokir."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella esterna di destinazione \"%@\" punta al di fuori dell'archivio esterno selezionato o non è disponibile; operazione bloccata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部保存先フォルダ「%@」が選択した外部ストレージの外を指しているか利用できないため、操作を中止しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "대상 외부 폴더 '%@'이(가) 선택한 외부 저장소 바깥을 가리키거나 사용할 수 없어 작업이 차단되었습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De externe doelmap '%@' verwijst buiten de geselecteerde externe opslag of is niet beschikbaar; de bewerking is geblokkeerd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docelowy folder zewnętrzny „%@” wskazuje poza wybraną pamięć zewnętrzną lub jest niedostępny; operacja została zablokowana."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta externa de destino \"%@\" aponta para fora do armazenamento externo selecionado ou está indisponível; a operação foi bloqueada."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Целевой внешний каталог «%@» указывает за пределы выбранного внешнего накопителя или недоступен; операция заблокирована."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "โฟลเดอร์ภายนอกปลายทาง \"%@\" ชี้ออกนอกอุปกรณ์จัดเก็บข้อมูลภายนอกที่เลือกหรือไม่พร้อมใช้งาน ระบบจึงบล็อกการทำงานนี้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hedef harici klasör \"%@\" seçilen harici depolama alanının dışını gösteriyor veya kullanılamıyor; işlem engellendi."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư mục ngoài đích \"%@\" trỏ ra ngoài bộ nhớ ngoài đã chọn hoặc không khả dụng; thao tác đã bị chặn."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外置目标目录「%@」指向了所选外置存储之外或不可用，已阻止操作。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外置目標目錄「%@」指向了所選外置儲存之外或無法使用，已阻止操作。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外置目標目錄「%@」指向了所選外置儲存之外或無法使用，已阻止操作。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

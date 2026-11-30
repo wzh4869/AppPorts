@@ -182,13 +182,23 @@ enum ExternalDirectoryNaming {
 
     /// 返回用于识别既有目录的候选目录名列表（有序去重）：
     /// `当前目标名 → 历史名（新→旧）→ 旧中文默认名 → 新默认名`。
+    /// 过滤掉与其它槽位当前目标名、默认名或旧中文默认名冲突的异常历史项。
     static func candidateDirectoryNames(
         for slot: ExternalDirectorySlot,
         defaults: UserDefaults = .standard
     ) -> [String] {
+        var blockedOtherSlotNames: Set<String> = []
+        for other in ExternalDirectorySlot.allCases where other != slot {
+            blockedOtherSlotNames.insert(targetDirectoryName(for: other, defaults: defaults).lowercased())
+            blockedOtherSlotNames.insert(other.defaultName.lowercased())
+            blockedOtherSlotNames.insert(other.legacyDefaultName.lowercased())
+        }
+
         var result: [String] = [targetDirectoryName(for: slot, defaults: defaults)]
         for name in history(for: slot, defaults: defaults) where !result.contains(name) {
-            result.append(name)
+            if !blockedOtherSlotNames.contains(name.lowercased()) {
+                result.append(name)
+            }
         }
         for fallback in [slot.legacyDefaultName, slot.defaultName] where !result.contains(fallback) {
             result.append(fallback)
@@ -345,9 +355,16 @@ enum ExternalDirectoryNaming {
             }
         }
 
-        // 防止不同槽位指向同一目录，造成数据或替身混杂。
-        for other in ExternalDirectorySlot.allCases where other != slot {
-            if targetDirectoryName(for: other, defaults: defaults).caseInsensitiveCompare(nextName) == .orderedSame {
+        // 防止不同槽位指向同一目录，并保持各槽位的候选兜底链严格互不相交。
+        if removing {
+            for other in ExternalDirectorySlot.allCases where other != slot {
+                if targetDirectoryName(for: other, defaults: defaults).caseInsensitiveCompare(nextName) == .orderedSame {
+                    return false
+                }
+            }
+        } else {
+            let blocked = otherSlotClaimedNames(excluding: slot, plannedNames: nil, defaults: defaults)
+            if blocked.contains(nextName.lowercased()) {
                 return false
             }
         }
@@ -370,7 +387,7 @@ enum ExternalDirectoryNaming {
         return true
     }
 
-    /// 批量更新多个槽位的目录名，支持跨槽位同时调整或互换名称。
+    /// 批量更新多个槽位的目录名，保证目标名与各槽位候选兜底链严格互不相交。
     @discardableResult
     static func setDirectoryNames(
         _ updates: [ExternalDirectorySlot: String?],
@@ -400,6 +417,14 @@ enum ExternalDirectoryNaming {
         let lowercased = effectiveNames.values.map { $0.lowercased() }
         guard Set(lowercased).count == effectiveNames.count else {
             return false
+        }
+
+        for slot in ExternalDirectorySlot.allCases {
+            guard let nextName = effectiveNames[slot] else { return false }
+            let blocked = otherSlotClaimedNames(excluding: slot, plannedNames: effectiveNames, defaults: defaults)
+            if blocked.contains(nextName.lowercased()) {
+                return false
+            }
         }
 
         var values = overrides(defaults: defaults)
@@ -441,6 +466,8 @@ enum ExternalDirectoryNaming {
         defaults: UserDefaults = .standard
     ) {
         guard isValidName(name), !isReservedName(name) else { return }
+        let blocked = otherSlotClaimedNames(excluding: slot, plannedNames: nil, defaults: defaults)
+        guard !blocked.contains(name.lowercased()) else { return }
         var all = histories(defaults: defaults)
         var names = all[slot.storageKey] ?? []
         names.removeAll { $0 == name }
@@ -476,7 +503,8 @@ enum ExternalDirectoryNaming {
         let relative = String(targetPath.dropFirst(rootPath.count + 1))
         guard let name = relative.split(separator: "/").first.map(String.init),
               isValidName(name),
-              !isReservedName(name) else {
+              !isReservedName(name),
+              !otherSlotClaimedNames(excluding: slot, plannedNames: nil, defaults: defaults).contains(name.lowercased()) else {
             return nil
         }
 
@@ -574,8 +602,94 @@ enum ExternalDirectoryNaming {
                     return "不能与其他外置目录使用相同的名称。".localized
                 }
             }
+            if otherSlotClaimedNames(excluding: slot, plannedNames: nil, defaults: defaults).contains(effectiveName.lowercased()) {
+                return "不能与其他外置目录的默认或历史名称重复。".localized
+            }
         }
         return nil
+    }
+
+    // MARK: - 写入目标根目录防逃逸校验
+
+    /// 验证外置分类目录（或其待创建的路径前缀）解析软链后是否严格留在 `externalRoot` 之内，
+    /// 拒绝已存在的根外软链、指向根目录自身的软链、悬空软链与同名普通文件。
+    static func isValidCategoryDestination(
+        _ categoryDirectory: URL,
+        under externalRoot: URL,
+        fileManager: FileManager = .default
+    ) -> Bool {
+        let standardizedRoot = externalRoot.standardizedFileURL
+        let standardizedCategory = categoryDirectory.standardizedFileURL
+        let standardizedRootPrefix = standardizedRoot.path == "/" ? "/" : standardizedRoot.path + "/"
+        guard standardizedCategory.path.hasPrefix(standardizedRootPrefix) else {
+            return false
+        }
+
+        let resolvedRoot = standardizedRoot.resolvingSymlinksInPath().standardizedFileURL
+        let rootPath = resolvedRoot.path.count > 1 && resolvedRoot.path.hasSuffix("/")
+            ? String(resolvedRoot.path.dropLast())
+            : resolvedRoot.path
+        let rootPrefix = rootPath == "/" ? "/" : rootPath + "/"
+
+        let relativePath = String(standardizedCategory.path.dropFirst(standardizedRootPrefix.count))
+        let components = relativePath.split(separator: "/").map(String.init)
+        guard !components.isEmpty else { return false }
+
+        var cursor = standardizedRoot
+        for component in components {
+            cursor.appendPathComponent(component, isDirectory: true)
+            var linkInfo = stat()
+            if lstat(cursor.path, &linkInfo) != 0 {
+                return errno == ENOENT
+            }
+
+            let entryType = linkInfo.st_mode & S_IFMT
+            if entryType == S_IFDIR {
+                let resolvedPath = cursor.resolvingSymlinksInPath().standardizedFileURL.path
+                guard resolvedPath.hasPrefix(rootPrefix) else {
+                    return false
+                }
+            } else if entryType == S_IFLNK {
+                var targetInfo = stat()
+                guard stat(cursor.path, &targetInfo) == 0,
+                      (targetInfo.st_mode & S_IFMT) == S_IFDIR else {
+                    return false
+                }
+                let resolvedPath = cursor.resolvingSymlinksInPath().standardizedFileURL.path
+                guard resolvedPath.hasPrefix(rootPrefix) else {
+                    return false
+                }
+            } else {
+                return false
+            }
+        }
+        return true
+    }
+
+    static func validatedTargetDirectory(
+        for slot: ExternalDirectorySlot,
+        under externalRoot: URL,
+        defaults: UserDefaults = .standard,
+        fileManager: FileManager = .default
+    ) -> URL? {
+        let dir = externalRoot.standardizedFileURL.appendingPathComponent(
+            targetDirectoryName(for: slot, defaults: defaults),
+            isDirectory: true
+        )
+        return isValidCategoryDestination(dir, under: externalRoot, fileManager: fileManager) ? dir : nil
+    }
+
+    static func validatedTargetDirectory(
+        for type: DataDirType,
+        under externalRoot: URL,
+        defaults: UserDefaults = .standard,
+        fileManager: FileManager = .default
+    ) -> URL? {
+        let dir = externalRoot.standardizedFileURL.appendingPathComponent(
+            targetDirectoryName(for: type, defaults: defaults),
+            isDirectory: true
+        )
+        return isValidCategoryDestination(dir, under: externalRoot, fileManager: fileManager) ? dir : nil
     }
 
     // MARK: - 兼容性支持范围
@@ -587,6 +701,36 @@ enum ExternalDirectoryNaming {
     }
 
     // MARK: - 私有
+
+    private static func otherSlotHistoryOrDefaultNames(
+        excluding slot: ExternalDirectorySlot,
+        defaults: UserDefaults
+    ) -> Set<String> {
+        var names: Set<String> = []
+        for other in ExternalDirectorySlot.allCases where other != slot {
+            names.insert(other.defaultName.lowercased())
+            names.insert(other.legacyDefaultName.lowercased())
+            for item in history(for: other, defaults: defaults) {
+                names.insert(item.lowercased())
+            }
+        }
+        return names
+    }
+
+    private static func otherSlotClaimedNames(
+        excluding slot: ExternalDirectorySlot,
+        plannedNames: [ExternalDirectorySlot: String]?,
+        defaults: UserDefaults
+    ) -> Set<String> {
+        var names = otherSlotHistoryOrDefaultNames(excluding: slot, defaults: defaults)
+        for other in ExternalDirectorySlot.allCases where other != slot {
+            names.insert(targetDirectoryName(for: other, defaults: defaults).lowercased())
+            if let planned = plannedNames?[other] {
+                names.insert(planned.lowercased())
+            }
+        }
+        return names
+    }
 
     private static func directoryExists(
         at url: URL,

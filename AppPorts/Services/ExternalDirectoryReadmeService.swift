@@ -34,68 +34,76 @@ enum ExternalDirectoryReadmeService {
     private static let finderHiddenTipEN =
         "Tip: Folders or AppPorts metadata files starting with a dot (`.`) are hidden by default in Finder. Press `Command + Shift + .` to show hidden items."
 
-    /// 上一版（不含访达隐藏项提示）的受管模板，保留用于无损识别并平滑升级到最新版模板。
-    private static let legacyV1Contents: [String] = [
-        """
-        # AppPorts 工具目录 / AppPorts Tool Directories
+    /// 上一版（不含访达隐藏项提示）的受管模板，按目录类型隔离以防跨类型互相覆盖升级。
+    private static let legacyV1ContentsByKind: [DirectoryKind: [String]] = [
+        .tools: [
+            """
+            # AppPorts 工具目录 / AppPorts Tool Directories
 
-        这个目录由 **AppPorts** 自动创建和管理，用于存放从本机主目录迁移到外置存储的命令行与开发工具目录（例如 `.npm`、`~/.gradle`、`.cargo` 等）。
+            这个目录由 **AppPorts** 自动创建和管理，用于存放从本机主目录迁移到外置存储的命令行与开发工具目录（例如 `.npm`、`~/.gradle`、`.cargo` 等）。
 
-        - 请勿直接在 Finder 中手动删除、重命名或移动本目录中的子文件夹，否则本机主目录中的软链接会失效。
-        - 如需将目录迁回本地，或修改此外置目录的名称，请在 **AppPorts** 应用内操作。
+            - 请勿直接在 Finder 中手动删除、重命名或移动本目录中的子文件夹，否则本机主目录中的软链接会失效。
+            - 如需将目录迁回本地，或修改此外置目录的名称，请在 **AppPorts** 应用内操作。
 
-        ---
+            ---
 
-        This folder is created and managed by **AppPorts** to store developer and CLI tool directories (such as `.npm`, `.gradle`, `.cargo`) migrated from your local home folder to external storage.
+            This folder is created and managed by **AppPorts** to store developer and CLI tool directories (such as `.npm`, `.gradle`, `.cargo`) migrated from your local home folder to external storage.
 
-        - Do not manually delete, rename, or move subfolders here in Finder, or the symbolic links in your home directory will break.
-        - To restore directories back to local storage or change this folder name, please use **AppPorts**.
-        """,
-        """
-        # AppPorts 应用数据快捷方式 / AppPorts App Data Shortcuts
+            - Do not manually delete, rename, or move subfolders here in Finder, or the symbolic links in your home directory will break.
+            - To restore directories back to local storage or change this folder name, please use **AppPorts**.
+            """,
+        ],
+        .shortcuts: [
+            """
+            # AppPorts 应用数据快捷方式 / AppPorts App Data Shortcuts
 
-        这个目录由 **AppPorts** 自动创建和管理，用于存放沙盒应用（如微信、QQ 等）外置 APFS 数据卷的 Finder 替身快捷方式。
+            这个目录由 **AppPorts** 自动创建和管理，用于存放沙盒应用（如微信、QQ 等）外置 APFS 数据卷的 Finder 替身快捷方式。
 
-        - 真实应用数据存储在独立的外置 APFS 卷中，这里仅保存便于在 Finder 中直达对应数据位置的替身入口。
-        - 请勿手动删除、重命名或覆盖其中的替身与内部元数据文件；如需还原或修改目录名称，请在 **AppPorts** 应用内操作。
+            - 真实应用数据存储在独立的外置 APFS 卷中，这里仅保存便于在 Finder 中直达对应数据位置的替身入口。
+            - 请勿手动删除、重命名或覆盖其中的替身与内部元数据文件；如需还原或修改目录名称，请在 **AppPorts** 应用内操作。
 
-        ---
+            ---
 
-        This folder is created and managed by **AppPorts** to hold Finder alias shortcuts pointing to external APFS data volumes for sandboxed apps (such as WeChat and QQ).
+            This folder is created and managed by **AppPorts** to hold Finder alias shortcuts pointing to external APFS data volumes for sandboxed apps (such as WeChat and QQ).
 
-        - Your actual app data lives inside dedicated external APFS volumes; this folder only provides convenient Finder entry points.
-        - Do not manually delete, rename, or overwrite aliases or hidden metadata files here. Use **AppPorts** to restore data or change this folder name.
-        """,
-        """
-        # AppPorts 其他应用数据 / AppPorts Other App Data
+            - Your actual app data lives inside dedicated external APFS volumes; this folder only provides convenient Finder entry points.
+            - Do not manually delete, rename, or overwrite aliases or hidden metadata files here. Use **AppPorts** to restore data or change this folder name.
+            """,
+        ],
+        .custom: [
+            """
+            # AppPorts 其他应用数据 / AppPorts Other App Data
 
-        这个目录由 **AppPorts** 自动创建和管理，用于存放不位于 `~/Library` 标准路径下的特殊应用数据（例如部分 Conda 发行版根目录）。
+            这个目录由 **AppPorts** 自动创建和管理，用于存放不位于 `~/Library` 标准路径下的特殊应用数据（例如部分 Conda 发行版根目录）。
 
-        - 请勿直接在 Finder 中手动删除、重命名或移动本目录中的子文件夹，以免本机软链接失效。
-        - 如需将目录迁回本地，或修改此外置目录的名称，请在 **AppPorts** 应用内操作。
+            - 请勿直接在 Finder 中手动删除、重命名或移动本目录中的子文件夹，以免本机软链接失效。
+            - 如需将目录迁回本地，或修改此外置目录的名称，请在 **AppPorts** 应用内操作。
 
-        ---
+            ---
 
-        This folder is created and managed by **AppPorts** to store application data directories that live outside `~/Library` (such as certain Conda installation roots).
+            This folder is created and managed by **AppPorts** to store application data directories that live outside `~/Library` (such as certain Conda installation roots).
 
-        - Do not manually delete, rename, or move subfolders here in Finder, or the local symbolic links will break.
-        - To restore directories back to local storage or change this folder name, please use **AppPorts**.
-        """,
-        """
-        # AppPorts 应用库（已排除聚焦索引） / AppPorts App Library (Spotlight Excluded)
+            - Do not manually delete, rename, or move subfolders here in Finder, or the local symbolic links will break.
+            - To restore directories back to local storage or change this folder name, please use **AppPorts**.
+            """,
+        ],
+        .searchExcludedApps: [
+            """
+            # AppPorts 应用库（已排除聚焦索引） / AppPorts App Library (Spotlight Excluded)
 
-        这个目录由 **AppPorts** 自动创建和管理，用于存放已迁移到外置存储的 `.app` 应用程序本体。
+            这个目录由 **AppPorts** 自动创建和管理，用于存放已迁移到外置存储的 `.app` 应用程序本体。
 
-        - 目录名中的 `.noindex` 后缀用于阻止 macOS 聚焦搜索（Spotlight）重复索引外置应用副本。
-        - 请勿手动重命名本目录，也不要直接删除或移动其中的应用包；如需恢复或卸载应用，请在 **AppPorts** 内操作。
+            - 目录名中的 `.noindex` 后缀用于阻止 macOS 聚焦搜索（Spotlight）重复索引外置应用副本。
+            - 请勿手动重命名本目录，也不要直接删除或移动其中的应用包；如需恢复或卸载应用，请在 **AppPorts** 内操作。
 
-        ---
+            ---
 
-        This folder is created and managed by **AppPorts** to store migrated `.app` application bundles on external storage.
+            This folder is created and managed by **AppPorts** to store migrated `.app` application bundles on external storage.
 
-        - The `.noindex` suffix prevents macOS Spotlight from indexing duplicate external application copies.
-        - Do not manually rename this folder or delete/move `.app` bundles inside it. Use **AppPorts** to restore or manage migrated apps.
-        """,
+            - The `.noindex` suffix prevents macOS Spotlight from indexing duplicate external application copies.
+            - Do not manually rename this folder or delete/move `.app` bundles inside it. Use **AppPorts** to restore or manage migrated apps.
+            """,
+        ],
     ]
 
     private static let managedContentDigests: Set<Data> = {
@@ -104,11 +112,18 @@ enum ExternalDirectoryReadmeService {
                 Data(SHA256.hash(data: Data(content(for: kind).utf8)))
             }
         )
-        for legacy in legacyV1Contents {
-            digests.insert(Data(SHA256.hash(data: Data(legacy.utf8))))
+        for templates in legacyV1ContentsByKind.values {
+            for legacy in templates {
+                digests.insert(Data(SHA256.hash(data: Data(legacy.utf8))))
+            }
         }
         return digests
     }()
+
+    private static func upgradeableDigests(for kind: DirectoryKind) -> Set<Data> {
+        let legacyTemplates = legacyV1ContentsByKind[kind] ?? []
+        return Set(legacyTemplates.map { Data(SHA256.hash(data: Data($0.utf8))) })
+    }
 
     /// 供文档生成与测试使用的受管双语模板内容。
     static func content(for kind: DirectoryKind) -> String {
@@ -236,7 +251,7 @@ enum ExternalDirectoryReadmeService {
             let existingDigest = Data(SHA256.hash(data: existingData))
             let targetDigest = Data(SHA256.hash(data: targetData))
             guard existingDigest != targetDigest,
-                  managedContentDigests.contains(existingDigest) else {
+                  upgradeableDigests(for: kind).contains(existingDigest) else {
                 return
             }
             do {
@@ -327,7 +342,17 @@ enum ExternalDirectoryReadmeService {
             ensureReadmeIfNeeded(in: libraryDir, kind: .searchExcludedApps, fileManager: fileManager)
         }
 
-        // 2. 三个专属外置目录槽位（包含当前目标目录与仍在盘上的历史候选目录）
+        // 2. 三个专属外置目录槽位：先处理当前目标目录并记录认领关系，再处理不冲突的旧候选目录
+        var activeTargetDirs: [(slot: ExternalDirectorySlot, url: URL)] = []
+        for slot in ExternalDirectorySlot.allCases {
+            let targetDir = root.appendingPathComponent(
+                ExternalDirectoryNaming.targetDirectoryName(for: slot, defaults: defaults),
+                isDirectory: true
+            )
+            ensureReadmeIfNeeded(in: targetDir, kind: slot.readmeKind, fileManager: fileManager)
+            activeTargetDirs.append((slot, targetDir))
+        }
+
         for slot in ExternalDirectorySlot.allCases {
             for candidateDir in ExternalDirectoryNaming.existingCandidateDirectories(
                 for: slot,
@@ -335,6 +360,10 @@ enum ExternalDirectoryReadmeService {
                 defaults: defaults,
                 fileManager: fileManager
             ) {
+                let claimedByOtherActiveTarget = activeTargetDirs.contains { active in
+                    active.slot != slot && ExternalDirectoryNaming.isSamePhysicalDirectory(active.url, candidateDir)
+                }
+                guard !claimedByOtherActiveTarget else { continue }
                 ensureReadmeIfNeeded(in: candidateDir, kind: slot.readmeKind, fileManager: fileManager)
             }
         }

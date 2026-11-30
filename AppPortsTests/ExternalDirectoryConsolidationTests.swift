@@ -345,4 +345,115 @@ struct ExternalDirectoryConsolidationTests {
         #expect(plan.readyLinks.isEmpty)
         #expect(plan.emptyLegacyDirectories.isEmpty)
     }
+
+    @Test("目标分类目录是指向根外的软链时，迁移与归并全部拒绝且不写任何根外文件")
+    func blocksMigrationAndConsolidationWhenCategorySymlinkEscapesRoot() async throws {
+        let ws = try makeWorkspace()
+        let outside = ws.root.appendingPathComponent("outside-internal", isDirectory: true)
+        defer { cleanUp(ws.root) }
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
+
+        let fm = FileManager.default
+        try fm.createDirectory(at: outside, withIntermediateDirectories: true)
+
+        // 1. 新迁移目标 AppPorts_Tools 为逃出外置根目录的软链
+        let escapingToolsDir = ws.external.appendingPathComponent("AppPorts_Tools", isDirectory: true)
+        try fm.createSymbolicLink(at: escapingToolsDir, withDestinationURL: outside)
+
+        let gradleLocal = ws.home.appendingPathComponent(".gradle")
+        try fm.createDirectory(at: gradleLocal, withIntermediateDirectories: true)
+        try Data("gradle".utf8).write(to: gradleLocal.appendingPathComponent("init.gradle"))
+        let gradleItem = DataDirItem(
+            name: "Gradle", path: gradleLocal, type: .dotFolder,
+            priority: .recommended, description: "Gradle"
+        )
+
+        let mover = DataDirMover(homeDir: ws.home, store: ws.store)
+        var blockedMigrateError: Error?
+        do {
+            _ = try await mover.migrateAndComplete(
+                item: gradleItem,
+                to: escapingToolsDir,
+                expectedRoot: ws.external,
+                progressHandler: nil
+            )
+        } catch {
+            blockedMigrateError = error
+        }
+        #expect(blockedMigrateError != nil)
+        #expect(!fm.fileExists(atPath: outside.appendingPathComponent(".gradle").path))
+        #expect(fm.fileExists(atPath: gradleLocal.appendingPathComponent("init.gradle").path))
+
+        // 2. 旧目录「工具目录」已有合法迁移的 .npm，归并目标 AppPorts_Tools 同样指向根外，归并必须报错保留原状
+        let npmLocal = ws.home.appendingPathComponent(".npm")
+        try fm.createDirectory(at: npmLocal, withIntermediateDirectories: true)
+        try Data("npm".utf8).write(to: npmLocal.appendingPathComponent("cache.dat"))
+        let legacyToolsBase = ws.external.appendingPathComponent("工具目录", isDirectory: true)
+        try fm.createDirectory(at: legacyToolsBase, withIntermediateDirectories: true)
+        let npmItem = DataDirItem(
+            name: "npm", path: npmLocal, type: .dotFolder,
+            priority: .recommended, description: "npm"
+        )
+        _ = try await mover.migrateAndComplete(
+            item: npmItem,
+            to: legacyToolsBase,
+            expectedRoot: ws.external,
+            progressHandler: nil
+        )
+
+        let service = ExternalDirectoryConsolidationService(
+            homeDir: ws.home,
+            mountStore: ws.store,
+            mover: mover,
+            runningApplicationsProvider: { [] }
+        )
+        let plan = await service.inspect(externalRoot: ws.external, defaults: defaults, fileManager: fm)
+        #expect(plan.readyLinks.count == 1)
+
+        let report = await service.consolidate(plan: plan, defaults: defaults, fileManager: fm)
+        #expect(report.movedLinksCount == 0)
+        #expect(!report.failedItems.isEmpty)
+        #expect(!fm.fileExists(atPath: outside.appendingPathComponent(".npm").path))
+        #expect(fm.fileExists(atPath: legacyToolsBase.appendingPathComponent(".npm/cache.dat").path))
+    }
+
+    @Test("README 升级严格按目录类型隔离，不用 shortcuts 模板覆盖 tools README")
+    func readmeUpgradeIsScopedByDirectoryKind() throws {
+        let ws = try makeWorkspace()
+        defer { cleanUp(ws.root) }
+        let fm = FileManager.default
+
+        let toolsDir = ws.external.appendingPathComponent("AppPorts_Tools", isDirectory: true)
+        try fm.createDirectory(at: toolsDir, withIntermediateDirectories: true)
+        ExternalDirectoryReadmeService.ensureReadmeIfNeeded(in: toolsDir, kind: .tools, fileManager: fm)
+
+        let readmeURL = toolsDir.appendingPathComponent(ExternalDirectoryReadmeService.fileName)
+        let before = try String(contentsOf: readmeURL, encoding: .utf8)
+
+        // 使用 .shortcuts 尝试写入或升级 .tools 目录中的 README，不应跨类型覆盖
+        ExternalDirectoryReadmeService.ensureReadmeIfNeeded(in: toolsDir, kind: .shortcuts, fileManager: fm)
+        let after = try String(contentsOf: readmeURL, encoding: .utf8)
+        #expect(after == before)
+        #expect(after.contains("Tool Directories"))
+        #expect(!after.contains("App Data Shortcuts"))
+    }
+
+    @Test("InspectionToken 在代际变更、路径变更或槽位目标变更后失效")
+    func inspectionTokenRejectsStaleGenerationsAndSettings() {
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
+
+        let token = ExternalDirectoryConsolidationService.InspectionToken.capture(
+            generation: 1,
+            externalRootPath: "/Volumes/DiskA",
+            defaults: defaults
+        )
+        #expect(token.isCurrent(generation: 1, externalRootPath: "/Volumes/DiskA", defaults: defaults))
+        #expect(!token.isCurrent(generation: 2, externalRootPath: "/Volumes/DiskA", defaults: defaults))
+        #expect(!token.isCurrent(generation: 1, externalRootPath: "/Volumes/DiskB", defaults: defaults))
+
+        #expect(ExternalDirectoryNaming.setDirectoryName("Tools_Renamed", for: .tools, defaults: defaults))
+        #expect(!token.isCurrent(generation: 1, externalRootPath: "/Volumes/DiskA", defaults: defaults))
+    }
 }
