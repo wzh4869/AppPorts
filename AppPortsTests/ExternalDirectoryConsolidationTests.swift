@@ -456,4 +456,80 @@ struct ExternalDirectoryConsolidationTests {
         #expect(ExternalDirectoryNaming.setDirectoryName("Tools_Renamed", for: .tools, defaults: defaults))
         #expect(!token.isCurrent(generation: 1, externalRootPath: "/Volumes/DiskA", defaults: defaults))
     }
+
+    @Test("「目录迁移」页自定义记录不写入槽位 README，且从槽位归并中排除以避免目标冲突")
+    func excludesUserCustomDirsFromSlotConsolidationAndReadme() async throws {
+        let ws = try makeWorkspace()
+        defer { cleanUp(ws.root) }
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
+
+        let fm = FileManager.default
+        let mover = DataDirMover(homeDir: ws.home, store: ws.store)
+
+        // 1. 「目录迁移」页迁到普通自选外部基目录，不得生成 Conda/AppPorts_Custom README
+        let userBase = ws.external.appendingPathComponent("UserBackups", isDirectory: true)
+        let photosLocal = ws.home.appendingPathComponent("PhotosBackup", isDirectory: true)
+        try fm.createDirectory(at: userBase, withIntermediateDirectories: true)
+        try fm.createDirectory(at: photosLocal, withIntermediateDirectories: true)
+        try Data("photo".utf8).write(to: photosLocal.appendingPathComponent("img.dat"))
+
+        let photosConfig = CustomDirConfig(localPath: photosLocal.path, externalBasePath: userBase.path)
+        let photosItem = CustomDirPair.pendingMigration(for: photosConfig).local.dataDirItem
+        #expect(!photosItem.managesExternalSlotDirectory)
+        #expect(ExternalDirectoryReadmeService.firstLevelTarget(
+            for: .custom,
+            destination: photosConfig.externalDestinationURL,
+            localPath: photosLocal,
+            managesSlotDirectory: photosItem.managesExternalSlotDirectory
+        ) == nil)
+        _ = try await mover.migrateAndComplete(item: photosItem, to: userBase, progressHandler: nil)
+        #expect(!fm.fileExists(atPath: userBase.appendingPathComponent("README.md").path))
+
+        // 2. 「目录迁移」页若恰好迁到 `<externalRoot>/自定义` 下，槽位归并必须跳过且不破坏 CustomDirScanner 判定
+        let legacyCustomRoot = ws.external.appendingPathComponent("自定义", isDirectory: true)
+        let projectLocal = ws.home.appendingPathComponent("MyProject", isDirectory: true)
+        try fm.createDirectory(at: legacyCustomRoot, withIntermediateDirectories: true)
+        try fm.createDirectory(at: projectLocal, withIntermediateDirectories: true)
+        try Data("proj".utf8).write(to: projectLocal.appendingPathComponent("main.swift"))
+
+        let projectConfig = CustomDirConfig(localPath: projectLocal.path, externalBasePath: legacyCustomRoot.path)
+        let encodedConfigs = try JSONEncoder().encode([photosConfig, projectConfig])
+        defaults.set(encodedConfigs, forKey: CustomDirConfig.userDefaultsKey)
+
+        let projectItem = CustomDirPair.pendingMigration(for: projectConfig).local.dataDirItem
+        _ = try await mover.migrateAndComplete(item: projectItem, to: legacyCustomRoot, progressHandler: nil)
+        #expect(!fm.fileExists(atPath: legacyCustomRoot.appendingPathComponent("README.md").path))
+
+        // 同时在 `<externalRoot>/自定义` 下放一个真正的「应用数据」.custom 槽位目录（模拟 Conda）
+        let condaLocal = ws.home.appendingPathComponent("anaconda3", isDirectory: true)
+        try fm.createDirectory(at: condaLocal, withIntermediateDirectories: true)
+        try Data("conda".utf8).write(to: condaLocal.appendingPathComponent("conda-meta.txt"))
+        let condaItem = DataDirItem(
+            name: "Conda", path: condaLocal, type: .custom,
+            priority: .critical, description: "Conda"
+        )
+        #expect(condaItem.managesExternalSlotDirectory)
+        _ = try await mover.migrateAndComplete(item: condaItem, to: legacyCustomRoot, progressHandler: nil)
+
+        let service = ExternalDirectoryConsolidationService(
+            homeDir: ws.home,
+            mountStore: ws.store,
+            mover: mover,
+            runningApplicationsProvider: { [] }
+        )
+        let plan = await service.inspect(externalRoot: ws.external, defaults: defaults, fileManager: fm)
+        #expect(plan.readyLinks.count == 1)
+        #expect(plan.readyLinks.first?.localPath.lastPathComponent == "anaconda3")
+
+        let report = await service.consolidate(plan: plan, defaults: defaults, fileManager: fm)
+        #expect(report.movedLinksCount == 1)
+        #expect(report.failedItems.isEmpty)
+
+        // Conda 已整理进 AppPorts_Custom，而用户「目录迁移」条目原封不动且 CustomDirScanner 仍判「已链接」
+        #expect(fm.fileExists(atPath: ws.external.appendingPathComponent("AppPorts_Custom/anaconda3/conda-meta.txt").path))
+        #expect(fm.fileExists(atPath: legacyCustomRoot.appendingPathComponent("MyProject/main.swift").path))
+        let scannedPairs = await CustomDirScanner(fileManager: fm).scan(configs: [projectConfig])
+        #expect(scannedPairs.first?.local.status == CustomDirStatus.linked)
+    }
 }

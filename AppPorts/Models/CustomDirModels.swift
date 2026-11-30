@@ -80,6 +80,37 @@ struct CustomDirConfig: Identifiable, Codable, Equatable, Sendable {
     nonisolated var displayName: String {
         localURL.lastPathComponent
     }
+
+    nonisolated static let userDefaultsKey = "customDirConfigs"
+
+    nonisolated static func loadSavedConfigs(defaults: UserDefaults = .standard) -> [CustomDirConfig] {
+        guard let data = defaults.data(forKey: userDefaultsKey),
+              let configs = try? JSONDecoder().decode([CustomDirConfig].self, from: data) else {
+            return []
+        }
+        return configs
+    }
+
+    nonisolated static func matchesSavedConfig(
+        localPath: URL,
+        destinationPath: URL? = nil,
+        configs: [CustomDirConfig]? = nil,
+        defaults: UserDefaults = .standard
+    ) -> Bool {
+        let entries = configs ?? loadSavedConfigs(defaults: defaults)
+        let standardizedLocal = localPath.standardizedFileURL.path
+        let standardizedDest = destinationPath?.standardizedFileURL.path
+        return entries.contains { config in
+            if DataPathTopology.relationship(config.localURL.path, standardizedLocal) == .same {
+                return true
+            }
+            if let standardizedDest,
+               DataPathTopology.relationship(config.externalDestinationURL.path, standardizedDest) == .same {
+                return true
+            }
+            return false
+        }
+    }
 }
 
 enum CustomDirValidationError: LocalizedError, Equatable {
@@ -372,7 +403,7 @@ struct CustomDirEntry: Identifiable, Equatable, Sendable {
     }
 
     nonisolated var dataDirItem: DataDirItem {
-        DataDirItem(
+        var item = DataDirItem(
             name: name,
             path: url,
             type: .custom,
@@ -384,6 +415,9 @@ struct CustomDirEntry: Identifiable, Equatable, Sendable {
             isMigratable: status == CustomDirStatus.local,
             linkedDestination: linkedDestination
         )
+        // 「目录迁移」允许用户自选任意外部文件夹，不属于 AppPorts_Custom 专属槽位。
+        item.managesExternalSlotDirectory = false
+        return item
     }
 }
 

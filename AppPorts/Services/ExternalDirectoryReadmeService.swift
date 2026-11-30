@@ -281,14 +281,19 @@ enum ExternalDirectoryReadmeService {
     }
 
     /// 解析某个迁移目标所属的「外置存储第一级目录」及其 `DirectoryKind`（绝不落在子目录内）。
+    ///
+    /// 当 `managesSlotDirectory == false`（如侧边栏「目录迁移」页用户自选任意外部基目录）时，
+    /// 不把目标父目录识别为 AppPorts 专属槽位（避免误生成 Conda 等专属说明文档）。
     static func firstLevelTarget(
         for type: DataDirType,
         destination: URL,
-        localPath: URL? = nil
+        localPath: URL? = nil,
+        managesSlotDirectory: Bool = true
     ) -> (directory: URL, kind: DirectoryKind)? {
         let standardizedDest = destination.standardizedFileURL
 
         if let slot = ExternalDirectorySlot.slot(for: type) {
+            guard managesSlotDirectory else { return nil }
             return (standardizedDest.deletingLastPathComponent(), slot.readmeKind)
         }
 

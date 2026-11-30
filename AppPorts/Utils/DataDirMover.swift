@@ -203,10 +203,13 @@ actor DataDirMover {
             transfer.activePath = destination.path
             try syncDirectory(at: source.deletingLastPathComponent())
             try store.commitMigration(record: nil, transfer: transfer)
+            let managesSlotReadme = item.managesExternalSlotDirectory
+                && !CustomDirConfig.matchesSavedConfig(localPath: source, destinationPath: destination)
             if let readmeTarget = ExternalDirectoryReadmeService.firstLevelTarget(
                 for: item.type,
                 destination: destination,
-                localPath: source
+                localPath: source,
+                managesSlotDirectory: managesSlotReadme
             ) {
                 ExternalDirectoryReadmeService.ensureReadmeIfNeeded(
                     in: readmeTarget.directory,
@@ -573,10 +576,12 @@ actor DataDirMover {
             try requireIdentity(destination, transfer.destinationIdentity!)
             try syncDirectory(at: local.deletingLastPathComponent())
             try store.commitMigration(record: nil, transfer: transfer)
+            let managesSlotReadme = !CustomDirConfig.matchesSavedConfig(localPath: local, destinationPath: destination)
             if let readmeTarget = ExternalDirectoryReadmeService.firstLevelTarget(
                 for: type,
                 destination: destination,
-                localPath: local
+                localPath: local,
+                managesSlotDirectory: managesSlotReadme
             ) {
                 ExternalDirectoryReadmeService.ensureReadmeIfNeeded(
                     in: readmeTarget.directory,
@@ -638,9 +643,13 @@ actor DataDirMover {
         defer { completingPaths.remove(expected.originalPath) }
         try await cancelPreparation(expected, preserveUnclaimedMaterials: false)
         let local = URL(fileURLWithPath: expected.originalPath)
-        let item = DataDirItem(name: local.lastPathComponent, path: local,
+        var item = DataDirItem(name: local.lastPathComponent, path: local,
             type: DataDirType(rawValue: expected.dataDirType) ?? .custom, priority: .recommended,
             description: "", associatedAppName: expected.appName, associatedBundleIdentifier: expected.bundleIdentifier)
+        item.managesExternalSlotDirectory = !CustomDirConfig.matchesSavedConfig(
+            localPath: local,
+            destinationPath: URL(fileURLWithPath: expected.destinationPath)
+        )
         let id: UUID
         if expected.direction == .restore {
             id = try await restoreRetainingOriginal(item: item, progressHandler: progressHandler, reusingOperationID: expected.operationID)

@@ -466,6 +466,10 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     /// 子目录项（用于 UI 递归渲染）
     var children: [DataDirItem] = []
 
+    /// 是否由 AppPorts 专属外置槽位（如 `AppPorts_Tools` / `AppPorts_Custom`）管理目录级 `README.md`。
+    /// 侧边栏「目录迁移」页由用户自选任意外置基目录的通用自定义迁移设为 `false`。
+    var managesExternalSlotDirectory: Bool = true
+
     /// 是否为叶子节点（无子目录）
     var isLeaf: Bool { children.isEmpty }
 
@@ -488,6 +492,7 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
         lhs.weChatSplitMembers == rhs.weChatSplitMembers &&
         lhs.weChatExpectedMemberCount == rhs.weChatExpectedMemberCount &&
         lhs.children == rhs.children &&
+        lhs.managesExternalSlotDirectory == rhs.managesExternalSlotDirectory &&
         lhs.migrationWarning == rhs.migrationWarning &&
         lhs.requiresMountMigration == rhs.requiresMountMigration
     }

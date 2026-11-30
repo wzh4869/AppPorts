@@ -114,12 +114,14 @@ struct ExternalDirectoryConsolidationService: Sendable {
     let mountStore: ContainerMountStore
     let mover: DataDirMover
     let runningApplicationsProvider: @Sendable () -> [AppRunningState.RunningApplication]
+    let customDirConfigsProvider: (@Sendable () -> [CustomDirConfig])?
 
     init(
         homeDir: URL = URL(fileURLWithPath: NSHomeDirectory()),
         mountStore: ContainerMountStore = .shared,
         mover: DataDirMover? = nil,
-        runningApplicationsProvider: (@Sendable () -> [AppRunningState.RunningApplication])? = nil
+        runningApplicationsProvider: (@Sendable () -> [AppRunningState.RunningApplication])? = nil,
+        customDirConfigsProvider: (@Sendable () -> [CustomDirConfig])? = nil
     ) {
         self.homeDir = homeDir.standardizedFileURL
         self.mountStore = mountStore
@@ -129,6 +131,7 @@ struct ExternalDirectoryConsolidationService: Sendable {
                 AppRunningState.RunningApplication(bundleURL: $0.bundleURL, bundleIdentifier: $0.bundleIdentifier)
             }
         }
+        self.customDirConfigsProvider = customDirConfigsProvider
     }
 
     /// 扫描指定外置根目录下需要归并的旧目录与具体受管条目（只读，不改写任何文件）。
@@ -151,6 +154,7 @@ struct ExternalDirectoryConsolidationService: Sendable {
         }
 
         let runningSnapshot = AppRunningState.Snapshot(applications: runningApplicationsProvider())
+        let customConfigs = customDirConfigsProvider?() ?? CustomDirConfig.loadSavedConfigs(defaults: defaults)
         let shortcutInspection = AppDataShortcutService.inspectLegacyShortcuts(
             in: root,
             defaults: defaults,
@@ -170,8 +174,24 @@ struct ExternalDirectoryConsolidationService: Sendable {
             }
             let localURL = URL(fileURLWithPath: record.originalPath).standardizedFileURL
             let targetDirName = ExternalDirectoryNaming.targetDirectoryName(for: slot, defaults: defaults)
-            guard let resolvedCurrent = resolveLocalSymlinkTarget(at: localURL, fileManager: fileManager),
-                  isInsideLegacySlotDirectory(
+            guard let resolvedCurrent = resolveLocalSymlinkTarget(at: localURL, fileManager: fileManager) else {
+                continue
+            }
+            // 侧边栏「目录迁移」页记录借用了 .custom 类型，但其外部基目录由 CustomDirConfig 单独维护；
+            // 不得将其作为 AppPorts_Custom 槽位旧目录搬走，否则会使 CustomDirScanner 报目标冲突。
+            if slot == .custom,
+               CustomDirConfig.matchesSavedConfig(
+                   localPath: localURL,
+                   destinationPath: resolvedCurrent,
+                   configs: customConfigs
+               ) || CustomDirConfig.matchesSavedConfig(
+                   localPath: localURL,
+                   destinationPath: URL(fileURLWithPath: record.destinationPath),
+                   configs: customConfigs
+               ) {
+                continue
+            }
+            guard isInsideLegacySlotDirectory(
                       destination: resolvedCurrent,
                       slot: slot,
                       targetName: targetDirName,
@@ -260,6 +280,11 @@ struct ExternalDirectoryConsolidationService: Sendable {
 
             for legacyDir in legacyCandidates {
                 let standardized = legacyDir.standardizedFileURL
+                let referencedByCustomDirConfig = slot == .custom && customConfigs.contains { config in
+                    config.externalBaseURL.path == standardized.path
+                        || ExternalDirectoryNaming.isSamePhysicalDirectory(config.externalBaseURL, standardized)
+                }
+                guard !referencedByCustomDirConfig else { continue }
                 if !legacyDirsSet.contains(standardized),
                    isOnlyAuxiliaryFilesOrEmpty(standardized, fileManager: fileManager) {
                     emptyLegacyDirsSet.insert(standardized)
