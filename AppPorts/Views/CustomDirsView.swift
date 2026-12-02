@@ -580,9 +580,10 @@ struct CustomDirsView: View {
             // 复用容器数据的同一套建卷/挂载/切换流程：不设容量上限，挂载点即原路径。
             // 目标盘优先用配置里记录的那块（添加时选的），它掉线时才回退到当前目标存储。
             let recorded = pair.config.externalBaseURL.standardizedFileURL.path
-            let target = ExternalVolumeCatalog.available().first {
-                $0.url.standardizedFileURL.path == recorded
-            }?.url ?? UserDefaults.standard.string(forKey: LaunchReadinessChecker.externalDrivePathKey)
+            let catalog = await ExternalVolumeCatalog.available()
+            let matched = catalog.first { $0.url.standardizedFileURL.path == recorded }
+            let target = matched?.url
+                ?? UserDefaults.standard.string(forKey: LaunchReadinessChecker.externalDrivePathKey)
                 .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) } ?? pair.config.externalBaseURL
             let result = try await ContainerVolumeMigrator().migrateAndComplete(
                 item: item,
@@ -787,7 +788,7 @@ private struct AddCustomDirSheet: View {
     /// 默认跟随「目标存储」，多块盘时可以在本页直接换一块，不必先回侧栏切换。
     private var volumeTarget: ExternalVolumeCatalog.Candidate? {
         if let selectedVolumeUUID,
-           let picked = volumeCandidates.first(where: { $0.uuid == selectedVolumeUUID }) {
+           let picked = volumeCandidates.first(where: { $0.deviceIdentifier == selectedVolumeUUID }) {
             return picked
         }
         guard let path = UserDefaults.standard.string(forKey: LaunchReadinessChecker.externalDrivePathKey),
@@ -800,6 +801,23 @@ private struct AddCustomDirSheet: View {
     }
 
     private var volumeTargetPath: String? { volumeTarget?.url.path }
+
+    private var volumeSelection: Binding<String> {
+        Binding(
+            get: { volumeTarget?.deviceIdentifier ?? volumeCandidates.first?.deviceIdentifier ?? "" },
+            set: { selectedVolumeUUID = $0 }
+        )
+    }
+
+    /// 主行：磁盘型号 + 物理容量。
+    private static func label(for candidate: ExternalVolumeCatalog.Candidate) -> String {
+        candidate.name + "  " + capacityText(candidate.totalBytes)
+    }
+
+    /// 次行：容器里还能用的空间，也就是新建卷的上限。
+    private static func detail(for candidate: ExternalVolumeCatalog.Candidate) -> String {
+        String(format: "新建卷可用 %@".localized, capacityText(candidate.availableBytes))
+    }
 
     private static func capacityText(_ bytes: Int64) -> String {
         let formatter = ByteCountFormatter()
@@ -819,11 +837,15 @@ private struct AddCustomDirSheet: View {
 
     var body: some View {
         content
-            .onAppear { volumeCandidates = ExternalVolumeCatalog.available() }
+            .task { await reloadVolumeCandidates() }
             .onChange(of: carrier) { newValue in
                 guard newValue == .volume else { return }
-                volumeCandidates = ExternalVolumeCatalog.available()
+                Task { await reloadVolumeCandidates() }
             }
+    }
+
+    private func reloadVolumeCandidates() async {
+        volumeCandidates = await ExternalVolumeCatalog.available()
     }
 
     private var content: some View {
@@ -890,24 +912,25 @@ private struct AddCustomDirSheet: View {
                         .foregroundColor(.secondary)
                     if volumeCandidates.count > 1 {
                         // 多块盘时才给选择器：一块盘没有可选项，直接显示是哪个。
-                        Picker("", selection: Binding(
-                            get: { volumeTarget?.uuid ?? volumeCandidates[0].uuid },
-                            set: { selectedVolumeUUID = $0 }
-                        )) {
+                        Picker("", selection: volumeSelection) {
                             ForEach(volumeCandidates) { candidate in
-                                Text(verbatim: "\(candidate.name)  \(Self.capacityText(candidate.availableBytes))")
-                                    .tag(candidate.uuid)
+                                Text(verbatim: Self.label(for: candidate)).tag(candidate.deviceIdentifier)
                             }
                         }
                         .labelsHidden()
                         .pickerStyle(.menu)
                         .font(.system(size: 12))
-                    } else if let path = volumeTargetPath {
-                        Text(verbatim: path)
+                        if let candidate = volumeTarget {
+                            Text(verbatim: Self.detail(for: candidate))
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+                    } else if let candidate = volumeTarget {
+                        Text(verbatim: Self.label(for: candidate))
                             .font(.system(size: 12))
-                            .lineLimit(2)
-                            .truncationMode(.middle)
-                            .help(path)
+                        Text(verbatim: Self.detail(for: candidate))
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
                     }
                     if volumeTarget == nil {
                         Text("尚未选择目标存储，请先在侧栏的目标存储里选一块外置盘。".localized)
