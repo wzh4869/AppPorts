@@ -33,6 +33,10 @@ struct DataDirRowView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        content.zIndex(showsMountMenu ? 1 : 0)
+    }
+
+    private var content: some View {
         HStack(spacing: 12) {
             // 树形缩进指示
             if level > 0 {
@@ -155,6 +159,7 @@ struct DataDirRowView: View {
             onUnmount: onUnmount,
             onMountRestore: onMountRestore,
             classicModeActive: classicModeActive,
+            showsMountMenu: $showsMountMenu,
             onViewTask: onViewTask
         )
     }
@@ -183,8 +188,8 @@ struct DataDirOperationButtons: View {
     var onMountRestore: ((DataDirItem) -> Void)? = nil
     /// 经典模式：容器目录同时提供符号链接「迁移」
     var classicModeActive: Bool = false
-    /// 「挂载迁移」下拉的展开状态，每个按钮实例自己持有。
-    @State private var showsMountMenu = false
+    /// 下拉状态由行持有：展开时整行需要提升 zIndex，否则卡片会被下一行盖住。
+    @Binding var showsMountMenu: Bool
     /// 行内保留全部直接操作，次要操作使用图标以节省名称空间。
     var inline = false
     var onViewTask: (() -> Void)? = nil
@@ -391,30 +396,38 @@ struct DataDirOperationButtons: View {
                 .fill(Color.white.opacity(0.4))
                 .frame(width: 1, height: inline ? 17 : 14)
 
-            Button(action: { showsMountMenu = true }) {
+            Button(action: { withAnimation(.easeOut(duration: 0.12)) { showsMountMenu.toggle() } }) {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundColor(.white)
                     .frame(width: inline ? 26 : 22, height: inline ? 28 : 24)
                     .contentShape(Rectangle())
+                    .rotationEffect(.degrees(showsMountMenu ? 180 : 0))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("迁移方式".localized)
             .help("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
-            // arrowEdge: nil 去掉系统尖角——那个灰色半透明三角和蓝色胶囊风格不搭。
-            .popover(isPresented: $showsMountMenu, arrowEdge: nil) { mountMenuContent }
         }
         .fixedSize()
         .background(Capsule().fill(Color.accentColor))
+        // 自绘浮层：系统 popover 会自动翻到上方、带尖角、有固定间距，这三点都改不了。
+        .overlay(alignment: .topTrailing) {
+            if showsMountMenu, onMountMigrate != nil {
+                mountMenuContent
+                    .offset(y: (inline ? 32 : 28) + 6)
+                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .topTrailing)))
+            }
+        }
     }
 
     /// 下拉内容自己排版：系统 Menu 只有单行标题，塞不下「这种方式做什么」。
-    @ViewBuilder
+    /// 下拉卡片。系统 Menu 只能放单行标题，塞不下「这种方式做什么」，
+    /// 所以自己排版成图标 + 标题 + 说明，行内留足点击区域。
     private var mountMenuContent: some View {
-        if let onMountMigrate {
+        VStack(alignment: .leading, spacing: 0) {
             Button {
-                showsMountMenu = false
-                onMountMigrate(item)
+                withAnimation(.easeOut(duration: 0.12)) { showsMountMenu = false }
+                onMountMigrate?(item)
             } label: {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "externaldrive.fill.badge.plus")
@@ -438,13 +451,17 @@ struct DataDirOperationButtons: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            // 系统 popover 首个控件会拿到键盘焦点，画出蓝色聚焦环，和卡片风格冲突。
-            .focusable(false)
-            .frame(width: 300)
-            .padding(6)
-            // popover 自带毛玻璃，内容铺一层不透明底才能盖住下面的列表。
-            .background(Color(nsColor: .windowBackgroundColor))
         }
+        .frame(width: 300, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(Color(nsColor: .controlBackgroundColor))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Color.primary.opacity(0.12), lineWidth: 1)
+        )
+        .shadow(color: .black.opacity(0.28), radius: 12, y: 6)
     }
 
     private func restoreButton(compact: Bool = false) -> some View {

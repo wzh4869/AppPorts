@@ -28,6 +28,8 @@ struct DataDirsView: View {
     @ObservedObject private var operationState = AppOperationState.shared
     @ObservedObject private var migrationTasks = MigrationTaskCenter.shared
     @ObservedObject private var diskEjection = DiskEjectionController.shared
+    /// 详情区「挂载迁移」下拉的展开状态。
+    @State private var detailShowsMountMenu = false
 
     // MARK: - 外部依赖
     var isActive: Bool = true
@@ -1234,6 +1236,7 @@ struct DataDirsView: View {
             onUnmount: performUnmount,
             onMountRestore: askMountRestore,
             classicModeActive: classicModeActive,
+            showsMountMenu: $detailShowsMountMenu,
             inline: true,
             onViewTask: activeJob(for: item).map { job in { migrationTasks.openJobDetail(job) } }
         )
