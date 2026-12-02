@@ -39,6 +39,8 @@ final class PopupMenuPanel {
         panel.level = .popUpMenu
         panel.isMovable = false
         panel.hidesOnDeactivate = false
+        // 非激活面板默认不跟踪鼠标移动，SwiftUI 的 onHover 就不会触发。
+        panel.acceptsMouseMovedEvents = true
         panel.contentView = hosting
 
         let anchorInWindow = anchor.convert(anchor.bounds, to: nil)
