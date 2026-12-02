@@ -28,12 +28,13 @@ struct DataDirRowView: View {
     var onViewTask: (() -> Void)? = nil
 
     @State private var isHovered = false
-    /// 「挂载迁移」下拉的展开状态，每个行自己持有。
-    @State private var showsMountMenu = false
+    /// 下拉状态由列表持有：zIndex 必须落在 LazyVStack 的直接子视图上，
+    /// 加在行内部只能调整行内层级，压不住相邻行，点击也会落到下一行。
+    @Binding var showsMountMenu: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        content.zIndex(showsMountMenu ? 1 : 0)
+        content
     }
 
     private var content: some View {
@@ -190,6 +191,7 @@ struct DataDirOperationButtons: View {
     var classicModeActive: Bool = false
     /// 下拉状态由行持有：展开时整行需要提升 zIndex，否则卡片会被下一行盖住。
     @Binding var showsMountMenu: Bool
+    @State private var isMenuItemHovered = false
     /// 行内保留全部直接操作，次要操作使用图标以节省名称空间。
     var inline = false
     var onViewTask: (() -> Void)? = nil
@@ -369,11 +371,8 @@ struct DataDirOperationButtons: View {
 
     /// 「迁移」与「挂载迁移」合成一个按钮：点主体走迁移，点右侧箭头展开另一种方式。
     ///
-    /// 不用 `Menu` 的 `primaryAction`：它的下拉是系统灰色浮层，和蓝色胶囊风格割裂，
-    /// 而且 macOS 12 上没有能自定义它的 API。这里用 `popover` 自己排版下拉内容。
-    ///
-    /// 分隔线必须给固定高度、箭头块必须给固定尺寸——`Rectangle` 在 HStack 里
-    /// 高度不受限，之前没约束时就把整个胶囊撑成了几百像素的竖长条。
+    /// 两段热区用一条 1pt 分隔线隔开，让人看得出是两种动作。系统控件做不到
+    /// 这个形态（popover 会翻到上方、带尖角、有固定间距），所以下拉是自绘的。
     private func splitMigrationButton(compact: Bool = false) -> some View {
         HStack(spacing: 0) {
             Button(action: { onMigrate(item) }) {
@@ -383,8 +382,8 @@ struct DataDirOperationButtons: View {
                 }
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(.white)
-                .padding(.leading, inline ? 8 : 10)
-                .padding(.trailing, inline ? 7 : 9)
+                .padding(.leading, inline ? 9 : 11)
+                .padding(.trailing, inline ? 5 : 6)
                 .padding(.vertical, inline ? 7 : 5)
                 .contentShape(Rectangle())
             }
@@ -392,15 +391,17 @@ struct DataDirOperationButtons: View {
             .accessibilityLabel("迁移".localized)
             .help("将数据目录迁移到外部存储".localized)
 
+            // 分隔线保留：两段热区在视觉上要能看出是两种动作。
             Rectangle()
                 .fill(Color.white.opacity(0.4))
-                .frame(width: 1, height: inline ? 17 : 14)
+                .frame(width: 1, height: inline ? 16 : 14)
 
             Button(action: { withAnimation(.easeOut(duration: 0.12)) { showsMountMenu.toggle() } }) {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9, weight: .semibold))
-                    .foregroundColor(.white)
-                    .frame(width: inline ? 26 : 22, height: inline ? 28 : 24)
+                    .foregroundColor(.white.opacity(0.9))
+                    .frame(width: inline ? 24 : 20)
+                    .frame(maxHeight: .infinity)
                     .contentShape(Rectangle())
                     .rotationEffect(.degrees(showsMountMenu ? 180 : 0))
             }
@@ -409,20 +410,18 @@ struct DataDirOperationButtons: View {
             .help("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
         }
         .fixedSize()
-        .background(Capsule().fill(Color.accentColor))
-        // 自绘浮层：系统 popover 会自动翻到上方、带尖角、有固定间距，这三点都改不了。
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.accentColor))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(alignment: .topTrailing) {
             if showsMountMenu, onMountMigrate != nil {
                 mountMenuContent
-                    .offset(y: (inline ? 32 : 28) + 6)
-                    .transition(.opacity.combined(with: .scale(scale: 0.97, anchor: .topTrailing)))
+                    .offset(y: (inline ? 30 : 26) + 4)
+                    .transition(.opacity)
             }
         }
     }
 
-    /// 下拉内容自己排版：系统 Menu 只有单行标题，塞不下「这种方式做什么」。
-    /// 下拉卡片。系统 Menu 只能放单行标题，塞不下「这种方式做什么」，
-    /// 所以自己排版成图标 + 标题 + 说明，行内留足点击区域。
+    /// 下拉卡片：参照分组菜单的常见形态——深色实心、圆角、蓝色细边、紧贴按钮。
     private var mountMenuContent: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
@@ -433,10 +432,10 @@ struct DataDirOperationButtons: View {
                     Image(systemName: "externaldrive.fill.badge.plus")
                         .font(.system(size: 13))
                         .foregroundColor(.accentColor)
-                        .frame(width: 18, height: 18)
+                        .frame(width: 20, height: 20)
                     VStack(alignment: .leading, spacing: 3) {
                         Text("挂载迁移".localized)
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.system(size: 13))
                             .foregroundColor(.primary)
                         Text("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
                             .font(.system(size: 11))
@@ -446,22 +445,30 @@ struct DataDirOperationButtons: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 11)
-                .contentShape(Rectangle())
+                .padding(.horizontal, 10)
+                .padding(.vertical, 9)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(isMenuItemHovered ? Color.white.opacity(0.08) : Color.clear)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
             .buttonStyle(.plain)
+            .onHover { isMenuItemHovered = $0 }
         }
-        .frame(width: 300, alignment: .leading)
+        .padding(4)
+        .frame(width: 296, alignment: .leading)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color(nsColor: .controlBackgroundColor))
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color(nsColor: .windowBackgroundColor))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.primary.opacity(0.12), lineWidth: 1)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(Color.accentColor.opacity(0.5), lineWidth: 1)
         )
-        .shadow(color: .black.opacity(0.28), radius: 12, y: 6)
+        .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private func restoreButton(compact: Bool = false) -> some View {

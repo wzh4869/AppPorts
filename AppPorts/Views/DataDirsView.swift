@@ -30,6 +30,9 @@ struct DataDirsView: View {
     @ObservedObject private var diskEjection = DiskEjectionController.shared
     /// 详情区「挂载迁移」下拉的展开状态。
     @State private var detailShowsMountMenu = false
+    /// 列表里哪一行展开了下拉。行内加 zIndex 压不住相邻行，
+    /// 层级必须由 LazyVStack 的直接子视图承担，所以状态放在这里。
+    @State private var mountMenuItemID: DataDirItem.ID?
 
     // MARK: - 外部依赖
     var isActive: Bool = true
@@ -528,8 +531,13 @@ struct DataDirsView: View {
                                     onUnmount: { performUnmount($0) },
                                     onMountRestore: { askMountRestore($0) },
                                     activeStatus: activeJob?.badgeStatus,
-                                    onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
+                                    onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } },
+                                    showsMountMenu: Binding(
+                                        get: { mountMenuItemID == item.id },
+                                        set: { mountMenuItemID = $0 ? item.id : nil }
+                                    )
                                 )
+                                .zIndex(mountMenuItemID == item.id ? 1 : 0)
                                 .onTapGesture { selectedItemID = item.id }
                                 .padding(.horizontal, 12)
                             }
