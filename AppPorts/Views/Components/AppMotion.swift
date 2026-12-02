@@ -17,12 +17,23 @@ extension EnvironmentValues {
 }
 
 struct AppPageVisibility: ViewModifier {
+    static let hiddenTooltipIsolationOffset: CGFloat = 100_000
+
     let isActive: Bool
     func body(content: Content) -> some View {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .transaction { $0.animation = nil }
             .opacity(isActive ? 1 : 0)
+            // Keep hidden pages mounted to preserve scroll position and state,
+            // while shifting their AppKit platform views (such as List cells'
+            // DynamicTooltipManager tracking areas) outside the window bounds so
+            // .help(...) tooltips cannot bleed through onto the active page.
+            .offset(
+                x: isActive ? 0 : Self.hiddenTooltipIsolationOffset,
+                y: isActive ? 0 : Self.hiddenTooltipIsolationOffset
+            )
+            .clipped()
             .zIndex(isActive ? 1 : -1)
             .allowsHitTesting(isActive)
             .accessibilityHidden(!isActive)
