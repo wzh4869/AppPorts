@@ -28,13 +28,10 @@ struct DataDirRowView: View {
     var onViewTask: (() -> Void)? = nil
 
     @State private var isHovered = false
-    /// 下拉状态由列表持有：zIndex 必须落在 LazyVStack 的直接子视图上，
-    /// 加在行内部只能调整行内层级，压不住相邻行，点击也会落到下一行。
-    @Binding var showsMountMenu: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        content
+        content.onDisappear { PopupMenuPanel.shared.dismiss() }
     }
 
     private var content: some View {
@@ -160,7 +157,6 @@ struct DataDirRowView: View {
             onUnmount: onUnmount,
             onMountRestore: onMountRestore,
             classicModeActive: classicModeActive,
-            showsMountMenu: $showsMountMenu,
             onViewTask: onViewTask
         )
     }
@@ -189,9 +185,10 @@ struct DataDirOperationButtons: View {
     var onMountRestore: ((DataDirItem) -> Void)? = nil
     /// 经典模式：容器目录同时提供符号链接「迁移」
     var classicModeActive: Bool = false
-    /// 下拉状态由行持有：展开时整行需要提升 zIndex，否则卡片会被下一行盖住。
-    @Binding var showsMountMenu: Bool
     @State private var isMenuItemHovered = false
+    /// 箭头按钮的真实 NSView，把浮层定位到它下方。下拉用独立面板绘制：
+    /// SwiftUI 的 overlay 溢出区域无法命中点击，popover 的尖角与间距又改不了。
+    @State private var anchorView: NSView?
     /// 行内保留全部直接操作，次要操作使用图标以节省名称空间。
     var inline = false
     var onViewTask: (() -> Void)? = nil
@@ -371,8 +368,9 @@ struct DataDirOperationButtons: View {
 
     /// 「迁移」与「挂载迁移」合成一个按钮：点主体走迁移，点右侧箭头展开另一种方式。
     ///
-    /// 两段热区用一条 1pt 分隔线隔开，让人看得出是两种动作。系统控件做不到
-    /// 这个形态（popover 会翻到上方、带尖角、有固定间距），所以下拉是自绘的。
+    /// 两段热区用一条 1pt 分隔线隔开。下拉用独立面板绘制——SwiftUI 的 overlay
+    /// 溢出父视图 bounds 的部分能画、能 hover，但不参与点击命中，点下去会穿透到
+    /// 背后的行；popover 能点，但尖角、间距、空间不足时自动翻到上方都改不了。
     private func splitMigrationButton(compact: Bool = false) -> some View {
         HStack(spacing: 0) {
             Button(action: { onMigrate(item) }) {
@@ -391,74 +389,73 @@ struct DataDirOperationButtons: View {
             .accessibilityLabel("迁移".localized)
             .help("将数据目录迁移到外部存储".localized)
 
-            // 分隔线保留：两段热区在视觉上要能看出是两种动作。
             Rectangle()
                 .fill(Color.white.opacity(0.4))
                 .frame(width: 1, height: inline ? 16 : 14)
 
-            Button(action: { withAnimation(.easeOut(duration: 0.12)) { showsMountMenu.toggle() } }) {
+            Button(action: presentMountMenu) {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundColor(.white.opacity(0.9))
                     .frame(width: inline ? 24 : 20)
                     .frame(maxHeight: .infinity)
                     .contentShape(Rectangle())
-                    .rotationEffect(.degrees(showsMountMenu ? 180 : 0))
             }
             .buttonStyle(.plain)
             .accessibilityLabel("迁移方式".localized)
             .help("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
+            .background(PopupMenuAnchor { anchorView = $0 })
         }
         .fixedSize()
         .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.accentColor))
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(alignment: .topTrailing) {
-            if showsMountMenu, onMountMigrate != nil {
-                mountMenuContent
-                    .offset(y: (inline ? 30 : 26) + 4)
-                    .transition(.opacity)
-            }
-        }
     }
 
-    /// 下拉卡片：参照分组菜单的常见形态——深色实心、圆角、蓝色细边、紧贴按钮。
-    private var mountMenuContent: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withAnimation(.easeOut(duration: 0.12)) { showsMountMenu = false }
-                onMountMigrate?(item)
-            } label: {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "externaldrive.fill.badge.plus")
-                        .font(.system(size: 13))
-                        .foregroundColor(.accentColor)
-                        .frame(width: 20, height: 20)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("挂载迁移".localized)
-                            .font(.system(size: 13))
-                            .foregroundColor(.primary)
-                        Text("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .multilineTextAlignment(.leading)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 9)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(isMenuItemHovered ? Color.white.opacity(0.08) : Color.clear)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-            }
-            .buttonStyle(.plain)
-            .onHover { isMenuItemHovered = $0 }
+    private func presentMountMenu() {
+        if PopupMenuPanel.shared.isPresenting {
+            PopupMenuPanel.shared.dismiss()
+            return
         }
+        guard onMountMigrate != nil, let anchorView else { return }
+        PopupMenuPanel.shared.present(mountMenuContent, below: anchorView)
+    }
+
+    /// 下拉卡片：深色实心、圆角、蓝色细边，紧贴按钮下方。
+    /// 系统 Menu 只能放单行标题，塞不下「这种方式做什么」，所以自己排版。
+    private var mountMenuContent: some View {
+        Button {
+            PopupMenuPanel.shared.dismiss()
+            onMountMigrate?(item)
+        } label: {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "externaldrive.fill.badge.plus")
+                    .font(.system(size: 13))
+                    .foregroundColor(.accentColor)
+                    .frame(width: 20, height: 20)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("挂载迁移".localized)
+                        .font(.system(size: 13))
+                        .foregroundColor(.primary)
+                    Text("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .frame(width: 296, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(isMenuItemHovered ? Color.white.opacity(0.08) : Color.clear)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { isMenuItemHovered = $0 }
         .padding(4)
-        .frame(width: 296, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(Color(nsColor: .windowBackgroundColor))
@@ -467,8 +464,6 @@ struct DataDirOperationButtons: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .stroke(Color.accentColor.opacity(0.5), lineWidth: 1)
         )
-        .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
-        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
     private func restoreButton(compact: Bool = false) -> some View {

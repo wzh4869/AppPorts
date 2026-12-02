@@ -594,8 +594,7 @@ final class MigrationSafetyRenderTests: XCTestCase {
         DataDirOperationButtons(item: item, onMigrate: { _ in }, onRestore: { _ in },
                                 onManageExistingLink: { _ in }, onNormalizeManagedLink: { _ in },
                                 onRelinkExternalData: { _ in }, onMountMigrate: { _ in },
-                                onMount: { _ in }, onUnmount: { _ in }, onMountRestore: { _ in },
-                                showsMountMenu: .constant(false), inline: true)
+                                onMount: { _ in }, onUnmount: { _ in }, onMountRestore: { _ in }, inline: true)
     }
 
     @MainActor
