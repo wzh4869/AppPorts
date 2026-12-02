@@ -28,6 +28,8 @@ struct DataDirRowView: View {
     var onViewTask: (() -> Void)? = nil
 
     @State private var isHovered = false
+    /// 「挂载迁移」下拉的展开状态，每个行自己持有。
+    @State private var showsMountMenu = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -181,6 +183,8 @@ struct DataDirOperationButtons: View {
     var onMountRestore: ((DataDirItem) -> Void)? = nil
     /// 经典模式：容器目录同时提供符号链接「迁移」
     var classicModeActive: Bool = false
+    /// 「挂载迁移」下拉的展开状态，每个按钮实例自己持有。
+    @State private var showsMountMenu = false
     /// 行内保留全部直接操作，次要操作使用图标以节省名称空间。
     var inline = false
     var onViewTask: (() -> Void)? = nil
@@ -358,37 +362,84 @@ struct DataDirOperationButtons: View {
         .help(title)
     }
 
-    /// 「迁移」与「挂载迁移」合成一个按钮。
+    /// 「迁移」与「挂载迁移」合成一个按钮：点主体走迁移，点右侧箭头展开另一种方式。
     ///
-    /// 用 `Menu` 的 `primaryAction`（对应 AppKit 的 split button）而不是手拼：
-    /// 点主体执行迁移，点箭头展开另一种方式，点击区域由系统保证。
-    /// 胶囊背景必须放在 Menu **外层**——borderlessButton 样式会吃掉 label 里的
-    /// background，之前把背景画在 label 内时整个胶囊是透明的。
+    /// 不用 `Menu` 的 `primaryAction`：它的下拉是系统灰色浮层，和蓝色胶囊风格割裂，
+    /// 而且 macOS 12 上没有能自定义它的 API。这里用 `popover` 自己排版下拉内容。
+    ///
+    /// 分隔线必须给固定高度、箭头块必须给固定尺寸——`Rectangle` 在 HStack 里
+    /// 高度不受限，之前没约束时就把整个胶囊撑成了几百像素的竖长条。
     private func splitMigrationButton(compact: Bool = false) -> some View {
-        Menu {
-            if let onMountMigrate {
-                Button { onMountMigrate(item) } label: {
-                    Label("挂载迁移".localized, systemImage: "externaldrive.fill.badge.plus")
+        HStack(spacing: 0) {
+            Button(action: { onMigrate(item) }) {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.right.circle.fill")
+                    if !compact { Text("迁移".localized).lineLimit(1) }
                 }
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(.white)
+                .padding(.leading, inline ? 8 : 10)
+                .padding(.trailing, inline ? 7 : 9)
+                .padding(.vertical, inline ? 7 : 5)
+                .contentShape(Rectangle())
             }
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "arrow.right.circle.fill")
-                if !compact { Text("迁移".localized).lineLimit(1) }
+            .buttonStyle(.plain)
+            .accessibilityLabel("迁移".localized)
+            .help("将数据目录迁移到外部存储".localized)
+
+            Rectangle()
+                .fill(Color.white.opacity(0.4))
+                .frame(width: 1, height: inline ? 17 : 14)
+
+            Button(action: { showsMountMenu = true }) {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundColor(.white)
+                    .frame(width: inline ? 26 : 22, height: inline ? 28 : 24)
+                    .contentShape(Rectangle())
             }
-            .font(.system(size: 12, weight: .medium))
-        } primaryAction: {
-            onMigrate(item)
+            .buttonStyle(.plain)
+            .accessibilityLabel("迁移方式".localized)
+            .help("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
+            .popover(isPresented: $showsMountMenu, arrowEdge: .bottom) { mountMenuContent }
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.visible)
         .fixedSize()
-        .foregroundColor(.white)
-        .padding(.horizontal, inline ? 8 : 10)
-        .padding(.vertical, inline ? 7 : 5)
         .background(Capsule().fill(Color.accentColor))
-        .accessibilityLabel("迁移方式".localized)
-        .help("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
+    }
+
+    /// 下拉内容自己排版：系统 Menu 只有单行标题，塞不下「这种方式做什么」。
+    @ViewBuilder
+    private var mountMenuContent: some View {
+        if let onMountMigrate {
+            Button {
+                showsMountMenu = false
+                onMountMigrate(item)
+            } label: {
+                HStack(alignment: .top, spacing: 9) {
+                    Image(systemName: "externaldrive.fill.badge.plus")
+                        .font(.system(size: 12))
+                        .foregroundColor(.accentColor)
+                        .frame(width: 16, height: 16)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("挂载迁移".localized)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(.primary)
+                        Text("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 7)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .frame(width: 240)
+            .padding(4)
+        }
     }
 
     private func restoreButton(compact: Bool = false) -> some View {
