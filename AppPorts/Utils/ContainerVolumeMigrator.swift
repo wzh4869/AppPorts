@@ -2603,7 +2603,29 @@ actor ContainerVolumeMigrator {
     /// 实测：先把卷挂到 `/Volumes` 再对它执行 `mount -mountPoint <别处>`，退出码 0 而卷仍在 `/Volumes`。
     ///
     /// 校验不过就重新查一次卷挂在哪、把它从别的挂载点卸下来再挂一遍，最多 `maximumMountAttempts` 轮。
+    /// 挂载卷，成功后在卷根补写防索引标记。
+    ///
+    /// 索引排除与承载方式无关：容器数据、工具目录、目录迁移的卷都走这一处，
+    /// 迁移、手动挂载、登录自动挂载都收敛到这里，避免某条路径漏写后
+    /// Spotlight 持续索引外盘、让搜索结果出现重复。
     func mountVolume(
+        _ volumeUUID: String,
+        at mountPoint: URL,
+        operationID: String,
+        knownMountPoint: KnownMountPoint = .unknown,
+        allowRelocation: Bool = true,
+        requireOwnership: Bool = false,
+        validateBeforeMutation: (() throws -> Void)? = nil
+    ) async throws {
+        try await mountVolumeCore(volumeUUID, at: mountPoint, operationID: operationID,
+                                  knownMountPoint: knownMountPoint, allowRelocation: allowRelocation,
+                                  requireOwnership: requireOwnership,
+                                  validateBeforeMutation: validateBeforeMutation)
+        // 幂等：标记已存在时只做一次存在性检查，不碰卷上任何内容。
+        writeNeverIndexMarkerIfNeeded(at: mountPoint, operationID: operationID)
+    }
+
+    private func mountVolumeCore(
         _ volumeUUID: String,
         at mountPoint: URL,
         operationID: String,
@@ -2617,7 +2639,7 @@ actor ContainerVolumeMigrator {
         }
         if !DataTransferSession.isMeasuring(.switching) {
             return try await DataTransferSession.measure(.switching) {
-                try await self.mountVolume(volumeUUID, at: mountPoint, operationID: operationID, knownMountPoint: knownMountPoint,
+                try await self.mountVolumeCore(volumeUUID, at: mountPoint, operationID: operationID, knownMountPoint: knownMountPoint,
                     allowRelocation: allowRelocation, requireOwnership: requireOwnership, validateBeforeMutation: validateBeforeMutation)
             }
         }
