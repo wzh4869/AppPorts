@@ -329,15 +329,12 @@ struct DataDirOperationButtons: View {
                     .foregroundColor(.secondary.opacity(0.5))
                     .help(item.nonMigratableReason ?? "此目录不支持迁移".localized)
             } else {
-                // 本地：显示「迁移」按钮；挂载迁移入口同样适用于工具目录等非容器目录
-                HStack(spacing: 6) {
+                // 本地：默认动作是迁移，另一种方式收在右侧箭头里
+                if onMountMigrate != nil {
+                    splitMigrationButton()
+                } else {
                     migrationButton(title: "迁移".localized, icon: "arrow.right.circle.fill") { onMigrate(item) }
                         .help("将数据目录迁移到外部存储".localized)
-                    if let onMountMigrate {
-                        migrationButton(title: "挂载迁移".localized,
-                                        icon: "externaldrive.fill.badge.plus") { onMountMigrate(item) }
-                            .help("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
-                    }
                 }
             }
         }
@@ -359,6 +356,56 @@ struct DataDirOperationButtons: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .help(title)
+    }
+
+    /// 「迁移」与「挂载迁移」合成一个按钮：点主体走迁移，只有想换另一种方式才点箭头。
+    /// 两件事并列放会把目录名挤出可见区域，这里把第二种方式收进下拉。
+    private func splitMigrationButton(compact: Bool = false) -> some View {
+        HStack(spacing: 0) {
+            Button(action: { onMigrate(item) }) {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.right.circle.fill")
+                    if !compact { Text("迁移".localized).lineLimit(1) }
+                }
+                .fixedSize(horizontal: true, vertical: true)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(.white)
+                .padding(.leading, inline ? 8 : 10)
+                .padding(.trailing, inline ? 7 : 9)
+                .padding(.vertical, inline ? 7 : 5)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("迁移".localized)
+            .help("将数据目录迁移到外部存储".localized)
+
+            Rectangle()
+                .fill(Color.white.opacity(0.35))
+                .frame(width: 1)
+                .padding(.vertical, 5)
+
+            Menu {
+                if let onMountMigrate {
+                    Button { onMountMigrate(item) } label: {
+                        Label("挂载迁移".localized, systemImage: "externaldrive.fill.badge.plus")
+                    }
+                }
+            } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundColor(.white)
+                    .padding(.horizontal, inline ? 7 : 9)
+                    .padding(.vertical, inline ? 7 : 5)
+                    .contentShape(Rectangle())
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .accessibilityLabel("迁移方式".localized)
+            .help("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
+        }
+        .background(Capsule().fill(Color.accentColor))
+        .clipShape(Capsule())
     }
 
     private func restoreButton(compact: Bool = false) -> some View {
