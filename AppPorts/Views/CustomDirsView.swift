@@ -46,6 +46,8 @@ struct CustomDirsView: View {
     @ObservedObject private var configStore = CustomDirConfigStore.shared
     @ObservedObject private var diskEjection = DiskEjectionController.shared
     private var configs: [CustomDirConfig] { configStore.configs }
+    /// 迁移前发现目录仍被进程占用时，等用户在弹窗里结束它们。
+    @State private var writerIntervention: WriterIntervention?
     @State private var pairs: [CustomDirPair] = []
     @State private var selectedLocalIDs: Set<String> = []
     @State private var selectedExternalIDs: Set<String> = []
@@ -210,6 +212,23 @@ struct CustomDirsView: View {
             }
         }
 
+        .sheet(item: $writerIntervention) { intervention in
+            WriterResolutionSheet(
+                targetPath: intervention.path.path,
+                processes: intervention.processes,
+                onRetry: { _ in
+                    // 杀完必须重新探测：进程可能只是延迟退出，也可能有别的接手。
+                    let safety = DataOperationSafety()
+                    let still = (try? await safety.detectWriterProcesses(at: intervention.path)) ?? []
+                    if still.isEmpty {
+                        writerIntervention = nil
+                        intervention.proceed()
+                    }
+                    return still
+                },
+                onCancel: { writerIntervention = nil }
+            )
+        }
         .alert("操作失败".localized, isPresented: $showError) {
             Button("好的".localized, role: .cancel) {}
         } message: {
@@ -560,6 +579,31 @@ struct CustomDirsView: View {
     }
 
     private func startMigration(of selectedPairs: [CustomDirPair], carrier: DirectoryCarrier) {
+        // 迁移要求目录在复制期间不被写入，否则搬过去的内容可能不完整。
+        let sources = selectedPairs.map { $0.local.url }
+        Task { @MainActor in
+            let safety = DataOperationSafety()
+            var busy: [(URL, [WriterProcess])] = []
+            for source in sources {
+                let writers = (try? await safety.detectWriterProcesses(at: source)) ?? []
+                if !writers.isEmpty { busy.append((source, writers)) }
+            }
+            guard let first = busy.first else {
+                startMigrationNow(of: selectedPairs, carrier: carrier)
+                return
+            }
+            AppLogger.shared.logContext("迁移前发现目录仍被占用", details: [
+                ("path", first.0.path),
+                ("directories", String(busy.count)),
+                ("count", String(first.1.count))
+            ], level: "WARN")
+            writerIntervention = WriterIntervention(path: first.0, processes: first.1) {
+                startMigrationNow(of: selectedPairs, carrier: carrier)
+            }
+        }
+    }
+
+    private func startMigrationNow(of selectedPairs: [CustomDirPair], carrier: DirectoryCarrier) {
         submitDirectoryTasks(title: "迁移目录".localized, pairs: selectedPairs) { pair, handler in
             try await Self.migratePair(pair, carrier: carrier, progressHandler: handler)
         }

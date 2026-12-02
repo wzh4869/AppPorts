@@ -28,6 +28,8 @@ struct DataDirsView: View {
     @ObservedObject private var operationState = AppOperationState.shared
     @ObservedObject private var migrationTasks = MigrationTaskCenter.shared
     @ObservedObject private var diskEjection = DiskEjectionController.shared
+    /// 迁移前发现目录仍被进程占用时，等用户在弹窗里结束它们。
+    @State private var writerIntervention: WriterIntervention?
 
     // MARK: - 外部依赖
     var isActive: Bool = true
@@ -461,6 +463,23 @@ struct DataDirsView: View {
                 }, onChanged: { refreshOperationRecords() }, onPermissions: {
                     DispatchQueue.main.async { showReadinessCheck = true }
                 })
+        }
+        .sheet(item: $writerIntervention) { intervention in
+            WriterResolutionSheet(
+                targetPath: intervention.path.path,
+                processes: intervention.processes,
+                onRetry: { killed in
+                    // 杀完必须重新探测：进程可能只是延迟退出，也可能有别的接手。
+                    let safety = DataOperationSafety()
+                    let still = (try? await safety.detectWriterProcesses(at: intervention.path)) ?? []
+                    if still.isEmpty {
+                        writerIntervention = nil
+                        intervention.proceed()
+                    }
+                    return still
+                },
+                onCancel: { writerIntervention = nil }
+            )
         }
         // 错误弹窗
         .alert("操作失败".localized, isPresented: $showError) {
@@ -2274,6 +2293,14 @@ struct DataDirsView: View {
     }
 
     private func performMigrate(_ item: DataDirItem, to dest: URL, associatedApp: AppItem? = nil) {
+        // 迁移要求目录在复制期间不被写入，否则搬过去的内容可能不完整。
+        // 先探测，再有占用时交给用户结束进程；结束后重新探测确认。
+        guardNoWriters(at: item.path) {
+            performMigrateNow(item, to: dest, associatedApp: associatedApp)
+        }
+    }
+
+    private func performMigrateNow(_ item: DataDirItem, to dest: URL, associatedApp: AppItem? = nil) {
         let app = associatedApp ?? (selectedTab == .appDirs ? selectedApp : nil)
         if app != nil, !AppInstallationLocation.confirmIfNeeded() { return }
         let expectedRoot = externalDriveURL
@@ -2289,6 +2316,21 @@ struct DataDirsView: View {
                 expectedRoot: expectedRoot,
                 progressHandler: { progress.update($0) })
             return result.cleanupWarning
+        }
+    }
+
+    /// 目录里还有进程在写就先拦下，让用户结束它们；没有则直接继续。
+    private func guardNoWriters(at url: URL, proceed: @escaping () -> Void) {
+        Task { @MainActor in
+            let safety = DataOperationSafety()
+            let writers = (try? await safety.detectWriterProcesses(at: url)) ?? []
+            guard !writers.isEmpty else { proceed(); return }
+            AppLogger.shared.logContext("迁移前发现目录仍被占用", details: [
+                ("path", url.path),
+                ("count", String(writers.count)),
+                ("pids", writers.map { String($0.pid) }.joined(separator: ","))
+            ], level: "WARN")
+            writerIntervention = WriterIntervention(path: url, processes: writers, proceed: proceed)
         }
     }
 
@@ -2474,6 +2516,19 @@ struct DataDirsView: View {
 
     private func performMountMigrate(_ item: DataDirItem, encryption: APFSVolumeEncryption.Credentials? = nil,
                                      retrying: MigrationJob.RetryToken? = nil) {
+        // 与符号链接迁移同样要求目录安静：卷挂载同样要把内容整体搬走。
+        // 重试路径跳过，避免用户重试时被再次拦住。
+        if retrying == nil {
+            guardNoWriters(at: item.path) {
+                performMountMigrateNow(item, encryption: encryption, retrying: nil)
+            }
+            return
+        }
+        performMountMigrateNow(item, encryption: encryption, retrying: retrying)
+    }
+
+    private func performMountMigrateNow(_ item: DataDirItem, encryption: APFSVolumeEncryption.Credentials? = nil,
+                                        retrying: MigrationJob.RetryToken? = nil) {
         if let retrying, !MigrationTaskCenter.shared.canRetry(retrying) { return }
         if retrying == nil, !AppInstallationLocation.confirmIfNeeded() { return }
         if retrying == nil, weChatMigrationMode.isSplit, selectedWeChatPolicy.isAccount(item.path) {

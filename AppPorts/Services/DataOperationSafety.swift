@@ -4,12 +4,23 @@ import Foundation
 
 /// Execution guards are independent from scanner/UI eligibility. All persistent
 /// reads throw: a corrupt document can never authorize a destructive operation.
+/// 占用目标目录的进程。UI 需要 pid 才能提供「结束进程」。
+struct WriterProcess: Identifiable, Sendable, Equatable {
+    let pid: Int32
+    let name: String
+    /// 该进程在目标目录下打开的文件，最多保留几条用于展示。
+    let paths: [String]
+
+    var id: Int32 { pid }
+    var displayName: String { name.isEmpty ? "PID \(pid)" : "\(name) (\(pid))" }
+}
+
 struct DataOperationSafety: Sendable {
     enum Failure: LocalizedError {
         case protectedPath(String, DataPathPolicy.Reason? = nil)
         case conflict(String), occupied(String), inspection(String)
         case inspectionTimedOut(String)
-        case writers(String, [String])
+        case writers(String, [WriterProcess])
         case accessDenied(String)
         var errorDescription: String? {
             switch self {
@@ -31,7 +42,7 @@ struct DataOperationSafety: Sendable {
                 return String(format: "数据安全检查超时，已停止操作并保留数据：%@".localized, path)
             case .writers(let path, let processes):
                 return String(format: "以下进程正在写入数据，请退出后继续：%@\n%@".localized,
-                    processes.localizedListJoined, path)
+                    processes.map(\.displayName).localizedListJoined, path)
             case .accessDenied(let path):
                 return "AppPorts 暂时无法访问这个位置，请在系统设置中检查访问权限，然后继续：".localized + path
             }
@@ -141,6 +152,63 @@ struct DataOperationSafety: Sendable {
         }
     }
 
+    /// 探测占用目标目录的进程，不抛错，供「结束进程」界面使用。
+    ///
+    /// 与 `requireNoKnownWriters` 的区别：这里带 `n` 字段取回打开的文件路径，
+    /// 而且只做观察——杀掉进程后必须重新探测，不能假设目录已经空闲。
+    func detectWriterProcesses(at url: URL, preferWholeVolumeInspection: Bool = false,
+                               excludingRootEntries: Set<String> = []) async throws -> [WriterProcess] {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else {
+            if errno == ENOENT { return [] }
+            if errno == EACCES || errno == EPERM { throw Failure.accessDenied(url.path) }
+            throw Failure.inspection(url.path)
+        }
+        let directory = info.st_mode & S_IFMT == S_IFDIR
+        let selection: [String]
+        let timeout: TimeInterval
+        if preferWholeVolumeInspection, directory,
+           let mountPoint = DiskUtility.mountedVolumePath(containing: url),
+           DiskUtility.pathsMatch(mountPoint, url.path) {
+            selection = ["+f", "--", mountPoint]
+            timeout = 30
+        } else {
+            selection = directory ? ["+D", url.path] : ["--", url.path]
+            timeout = directory ? 1800 : 30
+        }
+        let result = try await runner.run(executable: "/usr/sbin/lsof",
+            arguments: ["-nP", "-F", "pcfan"] + selection, timeout: timeout)
+        guard !result.timedOut else { throw Failure.inspectionTimedOut(url.path) }
+        guard [0, 1].contains(result.status) else { throw Failure.inspection(url.path) }
+        return Self.writerProcesses(in: result.stdoutText,
+                                    ownPID: ProcessInfo.processInfo.processIdentifier,
+                                    under: url.path)
+    }
+
+    /// 结束进程：先 SIGTERM 给它自己收尾的机会，仍在就 SIGKILL。
+    /// 只有把进程真的杀掉了才返回 true，调用方据此决定是否重试。
+    static func terminate(processes: [WriterProcess], graceMilliseconds: UInt32 = 1200) async -> [Int32] {
+        var survivors: [Int32] = []
+        for process in processes {
+            if kill(process.pid, SIGTERM) != 0, errno != ESRCH {
+                AppLogger.shared.logContext("结束进程失败", details: [
+                    ("pid", String(process.pid)), ("errno", String(errno))
+                ], level: "WARN")
+                survivors.append(process.pid)
+            }
+        }
+        try? await Task.sleep(nanoseconds: UInt64(graceMilliseconds) * 1_000_000)
+        for process in processes where survivors.contains(process.pid) == false {
+            if kill(process.pid, 0) == 0 {
+                if kill(process.pid, SIGKILL) != 0, errno != ESRCH {
+                    survivors.append(process.pid)
+                }
+            }
+        }
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        return processes.map(\.pid).filter { kill($0, 0) == 0 }
+    }
+
     /// Read-only observation, not a lock against future writers. Checks run again
     /// before switching/cleanup; verified originals remain retained afterwards.
     func requireNoKnownWriters(at url: URL, bundleIdentifier: String? = nil,
@@ -212,7 +280,7 @@ struct DataOperationSafety: Sendable {
             ], level: "WARN")
             throw Failure.inspection(url.path)
         }
-        let writers = Self.writingProcesses(in: result.stdoutText, ownPID: ProcessInfo.processInfo.processIdentifier)
+        let writers = Self.writerProcesses(in: result.stdoutText, ownPID: ProcessInfo.processInfo.processIdentifier)
         guard writers.isEmpty else { throw Failure.writers(url.path, writers) }
     }
 
@@ -316,24 +384,52 @@ struct DataOperationSafety: Sendable {
     /// Unknown file access remains conservative; executable/cwd handles and
     /// explicit read-only descriptors do not imply that data is being written.
     static func writingProcesses(in output: String, ownPID: Int32) -> [String] {
-        var pid: Int32?, name: String?, descriptor: String?, access: String?
+        writerProcesses(in: output, ownPID: ownPID).map(\.displayName)
+    }
+
+    /// 与 `writingProcesses` 同一套判定，但保留 pid 和打开的文件，
+    /// 供「结束进程」界面展示。`-F` 里带 `n` 时才会填充 `paths`。
+    ///
+    /// `under` 不为空时按路径过滤：`lsof +f` 列的是整个文件系统上的打开文件，
+    /// 不过滤会把同一卷里其它目录的进程也报成占用者。过滤必须在截断之前做，
+    /// 否则目标路径的条目可能落在 `pathLimit` 之外被丢掉。
+    static func writerProcesses(in output: String, ownPID: Int32,
+                                under rootPath: String? = nil,
+                                pathLimit: Int = 3) -> [WriterProcess] {
+        let root = rootPath.map { URL(fileURLWithPath: $0).standardizedFileURL.path }
+        var pid: Int32?, name: String?
+        var descriptor: String?, access: String?
+        var descriptorPaths: [String] = []
         var sawDescriptor = false, writes = false
-        var result: [String] = []
+        var paths: [String] = []
+        var result: [WriterProcess] = []
+
+        func pathMatches(_ value: String) -> Bool {
+            guard let root else { return true }
+            return value == root || value.hasPrefix(root + "/")
+        }
         func finishDescriptor() {
+            defer { descriptorPaths = [] }
             guard let descriptor else { return }
-            if access == "r" { return }
+            // 只读句柄不算侵占；cwd/rtd/txt 是进程自身的引用，不代表写入。
+            let writable = !(access == "r")
+            guard writable else { return }
+            let relevant = root == nil || descriptorPaths.contains(where: pathMatches)
+            guard relevant else { return }
             if access == "w" || access == "u" { writes = true; return }
             if !["cwd", "rtd", "txt"].contains(descriptor) { writes = true }
         }
         func finishProcess() {
             finishDescriptor()
             if let pid, pid != ownPID, writes || !sawDescriptor {
-                result.append(name.map { "\($0) (\(pid))" } ?? String(pid))
+                result.append(WriterProcess(pid: pid, name: name ?? "", paths: paths))
             }
+            paths = []
         }
         for line in output.split(separator: "\n") {
+            guard let marker = line.first else { continue }
             let value = String(line.dropFirst())
-            switch line.first {
+            switch marker {
             case "p":
                 finishProcess()
                 pid = Int32(value); name = nil; descriptor = nil; access = nil
@@ -343,6 +439,9 @@ struct DataOperationSafety: Sendable {
                 finishDescriptor()
                 descriptor = value; access = nil; sawDescriptor = true
             case "a": access = value
+            case "n":
+                descriptorPaths.append(value)
+                if paths.count < pathLimit, pathMatches(value) { paths.append(value) }
             default: break
             }
         }

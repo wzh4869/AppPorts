@@ -57,7 +57,7 @@ struct DataOperationSafetyTests {
             case .writers(let path, let processes):
                 #expect(scenario == "writer")
                 #expect(path == source.path)
-                #expect(processes == ["Writer (987)"])
+                #expect(processes.map(\.displayName) == ["Writer (987)"])
             default: Issue.record("Unexpected inspection failure: \(failure)")
             }
         }
@@ -185,6 +185,79 @@ struct DataOperationSafetyTests {
     func descriptorAccess(value: (String, Bool)) {
         #expect(!DataOperationSafety.writingProcesses(in: value.0, ownPID: 123).isEmpty == value.1)
         #expect(DataOperationSafety.writingProcesses(in: value.0, ownPID: 987).isEmpty)
+    }
+
+    private struct WriterProbeRunner: ShellCommandRunning {
+        let expectedPath: String
+        let output: String
+        func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+            #expect(executable == "/usr/sbin/lsof")
+            // 探测必须带 n 字段，否则拿不到路径，也就没法按目标目录过滤。
+            #expect(arguments == ["-nP", "-F", "pcfan", "+D", expectedPath])
+            return ShellCommandResult(status: 0,
+                                      standardOutput: Data(output.utf8),
+                                      standardError: Data(),
+                                      timedOut: false)
+        }
+    }
+
+    @Test("探测接口带 n 字段，并且只报告目标目录下的写入者")
+    func detectWriterProcessesIntegration() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("WriterProbe-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let output = """
+        p4242
+        cEditor
+        f7
+        aw
+        n\(root.path)/cache.db
+        p5151
+        cUnrelated
+        f7
+        aw
+        n/tmp/elsewhere.bin
+        """
+        let safety = DataOperationSafety(
+            runner: WriterProbeRunner(expectedPath: root.path, output: output))
+        let writers = try await safety.detectWriterProcesses(at: root)
+        #expect(writers.map(\.pid) == [4242])
+        #expect(writers.first?.name == "Editor")
+    }
+
+    @Test("结束自己启动的进程，并且不会报告存活")
+    func terminateStopsProcess() async throws {
+        let target = Process()
+        target.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        target.arguments = ["30"]
+        try target.run()
+        let pid = target.processIdentifier
+        let survivors = await DataOperationSafety.terminate(processes: [
+            WriterProcess(pid: pid, name: "sleep", paths: [])
+        ])
+        #expect(survivors.isEmpty)
+        #expect(kill(pid, 0) != 0)
+    }
+
+    @Test("结构化解析保留 pid，并按目标路径过滤掉同一卷里的其它目录")
+    func writerProcessesStructure() {
+        // 目标目录下的写入者：保留
+        let inside = "p4242\ncEditor\nf7\naw\nn/Users/me/.tool/cache.db\n"
+        let kept = DataOperationSafety.writerProcesses(in: inside, ownPID: 1, under: "/Users/me/.tool")
+        #expect(kept.map(\.pid) == [4242])
+        #expect(kept.first?.paths == ["/Users/me/.tool/cache.db"])
+
+        // 同一卷、不同目录的写入者：+f 模式下会出现在输出里，必须过滤掉
+        let outside = "p5151\ncOther\nf7\naw\nn/Users/me/other/file.bin\n"
+        #expect(DataOperationSafety.writerProcesses(in: outside, ownPID: 1, under: "/Users/me/.tool").isEmpty)
+
+        // 只读句柄不构成占用
+        let readOnly = "p6262\ncReader\nf7\nar\nn/Users/me/.tool/data.bin\n"
+        #expect(DataOperationSafety.writerProcesses(in: readOnly, ownPID: 1, under: "/Users/me/.tool").isEmpty)
+
+        // 不过滤时保留全部，且路径最多三条
+        let many = "p7373\ncBulk\nf1\naw\nn/a\nf2\naw\nn/b\nf3\naw\nn/c\nf4\naw\nn/d\n"
+        #expect(DataOperationSafety.writerProcesses(in: many, ownPID: 1, pathLimit: 3).first?.paths.count == 3)
     }
 
     private static let locked = ["", "Data", "Data/Documents", "Data/Library", "Data/Library/Application Scripts",
