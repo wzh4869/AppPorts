@@ -778,6 +778,8 @@ private struct AddCustomDirSheet: View {
     @State private var volumeCandidates: [ExternalVolumeCatalog.Candidate] = []
     /// 选中的外置盘 UUID；为空时跟随「目标存储」。
     @State private var selectedVolumeUUID: String?
+    /// 鼠标悬停的磁盘，只影响外观，不影响选择。
+    @State private var hoveredDeviceID: String?
 
     private var finalDestinationURL: URL? {
         guard let localURL, let externalBaseURL else { return nil }
@@ -815,21 +817,22 @@ private struct AddCustomDirSheet: View {
     private func volumeCandidateRow(_ candidate: ExternalVolumeCatalog.Candidate) -> some View {
         let selected = volumeTarget?.deviceIdentifier == candidate.deviceIdentifier
         let selectable = volumeCandidates.count > 1
-        Button {
+        let hovered = selectable && hoveredDeviceID == candidate.deviceIdentifier
+        return Button {
             guard selectable else { return }
             selectedVolumeUUID = candidate.deviceIdentifier
         } label: {
             HStack(alignment: .center, spacing: 9) {
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 14))
-                    .foregroundColor(selected ? .accentColor : .secondary.opacity(0.45))
+                    .foregroundColor(selected ? .white : .secondary.opacity(0.45))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: Self.label(for: candidate))
                         .font(.system(size: 12, weight: selected ? .semibold : .regular))
-                        .foregroundColor(selected ? .accentColor : .primary)
+                        .foregroundColor(selected ? .white : .primary)
                     Text(verbatim: Self.detail(for: candidate))
                         .font(.system(size: 11))
-                        .foregroundColor(selected ? .accentColor.opacity(0.85) : .secondary)
+                        .foregroundColor(selected ? .white.opacity(0.85) : .secondary)
                 }
                 Spacer(minLength: 4)
             }
@@ -838,17 +841,25 @@ private struct AddCustomDirSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(selected ? Color.accentColor.opacity(0.28) : Color.primary.opacity(0.04))
+                    // 选中用实心强调色：半透明叠在深色底上会发灰，暗色和亮色下
+                    // 都容易被读成「禁用」或「没选」。
+                    .fill(selected ? Color.accentColor
+                          : (hovered ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.04)))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(selected ? Color.accentColor : Color.primary.opacity(0.12),
+                    .stroke(selected ? Color.accentColor
+                            : (hovered ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.12)),
                             lineWidth: selected ? 2 : 1)
             )
-            .contentShape(Rectangle())
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
         .disabled(!selectable)
+        .onHover { inside in
+            guard selectable else { return }
+            hoveredDeviceID = inside ? candidate.deviceIdentifier : nil
+        }
         .help(selectable ? "点击切换到这块磁盘".localized : Self.detail(for: candidate))
     }
 
