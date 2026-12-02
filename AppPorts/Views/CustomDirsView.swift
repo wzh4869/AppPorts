@@ -802,11 +802,54 @@ private struct AddCustomDirSheet: View {
 
     private var volumeTargetPath: String? { volumeTarget?.url.path }
 
-    private var volumeSelection: Binding<String> {
-        Binding(
-            get: { volumeTarget?.deviceIdentifier ?? volumeCandidates.first?.deviceIdentifier ?? "" },
-            set: { selectedVolumeUUID = $0 }
-        )
+    /// 两种承载方式需要的输入不同：符号链接要目标文件夹，卷挂载只要一块盘。
+    private var canSubmit: Bool {
+        switch carrier {
+        case .link: return externalBaseURL != nil
+        case .volume: return volumeTarget != nil
+        }
+    }
+
+    /// 一块盘一行：选中态用强调色边框加勾选图标表示，点整行即可切换。
+    @ViewBuilder
+    private func volumeCandidateRow(_ candidate: ExternalVolumeCatalog.Candidate) -> some View {
+        let selected = volumeTarget?.deviceIdentifier == candidate.deviceIdentifier
+        let selectable = volumeCandidates.count > 1
+        Button {
+            guard selectable else { return }
+            selectedVolumeUUID = candidate.deviceIdentifier
+        } label: {
+            HStack(alignment: .center, spacing: 9) {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 14))
+                    .foregroundColor(selected ? .accentColor : .secondary.opacity(0.45))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: Self.label(for: candidate))
+                        .font(.system(size: 12, weight: selected ? .semibold : .regular))
+                        .foregroundColor(.primary)
+                    Text(verbatim: Self.detail(for: candidate))
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary)
+                }
+                Spacer(minLength: 4)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(selected ? Color.accentColor.opacity(0.12) : Color.clear)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .stroke(selected ? Color.accentColor.opacity(0.7) : Color.primary.opacity(0.12),
+                            lineWidth: selected ? 1.5 : 1)
+            )
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!selectable)
+        .help(selectable ? "点击切换到这块磁盘".localized : Self.detail(for: candidate))
     }
 
     /// 主行：磁盘型号 + 物理容量。
@@ -906,36 +949,21 @@ private struct AddCustomDirSheet: View {
                 }
             } else {
                 // 与工具目录的「挂载迁移」一致：卷建在外置盘容器里，只需要那块盘。
+                // 用带勾选的卡片而不是 Picker：菜单式选择在表单里看不出「当前选的是哪块」。
                 VStack(alignment: .leading, spacing: 6) {
                     Text("外置磁盘".localized)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundColor(.secondary)
-                    if volumeCandidates.count > 1 {
-                        // 多块盘时才给选择器：一块盘没有可选项，直接显示是哪个。
-                        Picker("", selection: volumeSelection) {
-                            ForEach(volumeCandidates) { candidate in
-                                Text(verbatim: Self.label(for: candidate)).tag(candidate.deviceIdentifier)
-                            }
-                        }
-                        .labelsHidden()
-                        .pickerStyle(.menu)
-                        .font(.system(size: 12))
-                        if let candidate = volumeTarget {
-                            Text(verbatim: Self.detail(for: candidate))
-                                .font(.system(size: 11))
-                                .foregroundColor(.secondary)
-                        }
-                    } else if let candidate = volumeTarget {
-                        Text(verbatim: Self.label(for: candidate))
-                            .font(.system(size: 12))
-                        Text(verbatim: Self.detail(for: candidate))
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary)
-                    }
-                    if volumeTarget == nil {
+                    if volumeCandidates.isEmpty {
                         Text("尚未选择目标存储，请先在侧栏的目标存储里选一块外置盘。".localized)
                             .font(.system(size: 12))
                             .foregroundColor(.orange)
+                    } else {
+                        VStack(spacing: 6) {
+                            ForEach(volumeCandidates) { candidate in
+                                volumeCandidateRow(candidate)
+                            }
+                        }
                     }
                 }
                 .padding(10)
@@ -982,7 +1010,8 @@ private struct AddCustomDirSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.blue)
-                .disabled(operationState.blocksInteraction || localURL == nil || externalBaseURL == nil)
+                // 卷挂载不需要外部文件夹，用 externalBaseURL 判断会把它永久禁用。
+                .disabled(operationState.blocksInteraction || localURL == nil || !canSubmit)
             }
         }
         .padding(24)
@@ -1125,7 +1154,11 @@ private struct AddCustomDirSheet: View {
     }
 
     private func add() {
-        guard !operationState.blocksInteraction else { return }
+        // 忙碌时不能静默返回：按钮看起来能点却没反应，用户只会以为功能坏了。
+        guard !operationState.blocksInteraction else {
+            errorMessage = "其他操作正在进行，请稍后重试。".localized
+            return
+        }
         guard let localURL else {
             errorMessage = "请选择本地目录".localized
             return
