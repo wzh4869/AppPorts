@@ -9,7 +9,7 @@ import Foundation
 
 /// 目录迁移的承载方式：符号链接，或在外置盘上建卷并挂载到原路径。
 /// 一目录一卷：卷挂载保证同一份数据只有一条合法路径。
-enum DirectoryCarrier: String, Sendable {
+enum DirectoryCarrier: String, Codable, Sendable {
     case link
     case volume
 }
@@ -72,18 +72,26 @@ struct CustomDirConfig: Identifiable, Codable, Equatable, Sendable {
     var localPath: String
     var externalBasePath: String
     var createdAt: Date
+    /// 承载方式。旧配置没有这个字段，解码为 nil，按符号链接处理。
+    var carrier: DirectoryCarrier?
 
     init(
         id: UUID = UUID(),
         localPath: String,
         externalBasePath: String,
-        createdAt: Date = Date()
+        createdAt: Date = Date(),
+        carrier: DirectoryCarrier? = nil
     ) {
         self.id = id
         self.localPath = localPath
         self.externalBasePath = externalBasePath
         self.createdAt = createdAt
+        self.carrier = carrier
     }
+
+    /// 卷挂载没有外部文件夹：卷建在外置盘的 APFS 容器里，挂载点就是原路径。
+    /// `externalBasePath` 此时只记录「数据在哪块盘上」，不参与配对。
+    nonisolated var isVolumeCarrier: Bool { carrier == .volume }
 
     nonisolated var localURL: URL {
         URL(fileURLWithPath: localPath).standardizedFileURL

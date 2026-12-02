@@ -96,7 +96,9 @@ struct CustomDirsView: View {
     }
 
     private var externalEntries: [CustomDirEntry] {
-        filteredPairs.map { pair in
+        // 卷挂载没有外部文件夹：卷建在外置盘容器里，挂载点就是原路径，
+        // 硬凑一条「/Volumes/盘/目录名」只会永远显示「未找到」。
+        filteredPairs.filter { !$0.config.isVolumeCarrier }.map { pair in
             var entry = pair.external
             if pair.local.status == CustomDirStatus.local,
                CustomDirRecoveryEligibility.isRetainedExternalCopy(config: pair.config, groups: transferGroups) {
@@ -507,6 +509,11 @@ struct CustomDirsView: View {
         pendingCarrierPairs = []
         showsCarrierChoice = false
         guard !selectedPairs.isEmpty else { return }
+        for pair in selectedPairs {
+            do { try configStore.updateCarrier(carrier, for: pair.config.id) }
+            catch { AppLogger.shared.logError("记录承载方式失败", error: error,
+                                              context: [("local_path", pair.config.localPath)]) }
+        }
         if presentOwnershipAdvisoryIfNeeded(for: selectedPairs, carrier: carrier) { return }
         startMigration(of: selectedPairs, carrier: carrier)
     }
@@ -517,7 +524,14 @@ struct CustomDirsView: View {
                                                   carrier: DirectoryCarrier) -> Bool {
         let advisory = OwnershipStorageAdvisory()
         let drives = Set(selectedPairs.compactMap { pair -> String? in
-            let destination = pair.config.externalDestinationURL
+            // 卷挂载检查目标盘本身：配置里的「盘/目录名」对卷挂载并不存在。
+            let destination: URL
+            if carrier == .volume {
+                destination = UserDefaults.standard.string(forKey: LaunchReadinessChecker.externalDrivePathKey)
+                    .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) } ?? pair.config.externalBaseURL
+            } else {
+                destination = pair.config.externalDestinationURL
+            }
             guard let limitation = advisory.limitation(for: destination) else { return nil }
             let driveName = MountMigrationGuidance.driveName(for: destination.path)
             AppLogger.shared.logContext(
@@ -565,9 +579,12 @@ struct CustomDirsView: View {
             return result.cleanupWarning
         case .volume:
             // 复用容器数据的同一套建卷/挂载/切换流程：不设容量上限，挂载点即原路径。
+            // 目标盘取「当前目标存储」而不是配置里的快照，换盘后无需重加配置。
+            let target = UserDefaults.standard.string(forKey: LaunchReadinessChecker.externalDrivePathKey)
+                .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) } ?? pair.config.externalBaseURL
             let result = try await ContainerVolumeMigrator().migrateAndComplete(
                 item: item,
-                externalRootURL: pair.config.externalBaseURL,
+                externalRootURL: target,
                 appName: item.name,
                 bundleIdentifier: nil,
                 progressHandler: progressHandler
@@ -727,6 +744,16 @@ final class CustomDirConfigStore: ObservableObject {
         try save(Self.load(defaults).filter { $0.id != id })
     }
 
+    /// 从列表发起迁移时记录用户选的承载方式：卷挂载的条目没有外部文件夹，
+    /// 不写回就会在外部栏一直挂一条永远「未找到」的路径。
+    func updateCarrier(_ carrier: DirectoryCarrier, for id: UUID) throws {
+        var current = Self.load(defaults)
+        guard let index = current.firstIndex(where: { $0.id == id }) else { return }
+        guard current[index].carrier != carrier else { return }
+        current[index].carrier = carrier
+        try save(current)
+    }
+
     private func save(_ current: [CustomDirConfig]) throws {
         defaults.set(try JSONEncoder().encode(current), forKey: Self.key)
         configs = current
@@ -751,6 +778,14 @@ private struct AddCustomDirSheet: View {
         return externalBaseURL.appendingPathComponent(localURL.lastPathComponent).standardizedFileURL
     }
 
+    /// 卷挂载不需要外部文件夹：卷建在当前目标存储的 APFS 容器里。
+    /// 与工具目录的「挂载迁移」读同一个键，避免出现第二套「目标存储」概念。
+    private var volumeTargetPath: String? {
+        guard let path = UserDefaults.standard.string(forKey: LaunchReadinessChecker.externalDrivePathKey),
+              !path.isEmpty else { return nil }
+        return path
+    }
+
     /// 目标盘存不住文件所有者时直接写在本页：这里点「迁移」就开始，弹窗会和
     /// 本页的关闭动画抢显示，反而容易漏看。
     private var ownershipNotice: String? {
@@ -765,39 +800,7 @@ private struct AddCustomDirSheet: View {
             Text("添加目录迁移".localized)
                 .font(.title3.weight(.semibold))
 
-            directoryPickerRow(
-                title: "本地目录 - 只支持迁移用户目录下的文件夹".localized,
-                value: localURL?.path ?? "未选择".localized,
-                buttonTitle: "选择本地目录".localized,
-                buttonIcon: "folder.badge.plus",
-                action: chooseLocalDirectory
-            )
-
-            directoryPickerRow(
-                title: "外部目标文件夹".localized,
-                value: externalBaseURL?.path ?? "未选择".localized,
-                buttonTitle: "选择外部目标文件夹".localized,
-                buttonIcon: "externaldrive.badge.plus",
-                action: chooseExternalBaseDirectory
-            )
-
-            if let finalDestinationURL {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("最终位置".localized)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(.secondary)
-                    Text(finalDestinationURL.path)
-                        .font(.system(size: 12))
-                        .lineLimit(2)
-                        .truncationMode(.middle)
-                        .help(finalDestinationURL.path)
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.primary.opacity(0.05))
-                .cornerRadius(8)
-            }
-
+            // 先定承载方式：卷挂载不需要选外部文件夹，只挑外置盘。
             VStack(alignment: .leading, spacing: 6) {
                 Text("承载方式".localized)
                     .font(.system(size: 12, weight: .medium))
@@ -813,6 +816,63 @@ private struct AddCustomDirSheet: View {
                      : "在原路径留下符号链接，轻量但同一份数据会有两个路径。".localized)
                     .font(.system(size: 11))
                     .foregroundColor(.secondary)
+            }
+
+            directoryPickerRow(
+                title: "本地目录 - 只支持迁移用户目录下的文件夹".localized,
+                value: localURL?.path ?? "未选择".localized,
+                buttonTitle: "选择本地目录".localized,
+                buttonIcon: "folder.badge.plus",
+                action: chooseLocalDirectory
+            )
+
+            if carrier == .link {
+                directoryPickerRow(
+                    title: "外部目标文件夹".localized,
+                    value: externalBaseURL?.path ?? "未选择".localized,
+                    buttonTitle: "选择外部目标文件夹".localized,
+                    buttonIcon: "externaldrive.badge.plus",
+                    action: chooseExternalBaseDirectory
+                )
+
+                if let finalDestinationURL {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("最终位置".localized)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(.secondary)
+                        Text(finalDestinationURL.path)
+                            .font(.system(size: 12))
+                            .lineLimit(2)
+                            .truncationMode(.middle)
+                            .help(finalDestinationURL.path)
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.primary.opacity(0.05))
+                    .cornerRadius(8)
+                }
+            } else {
+                // 与工具目录的「挂载迁移」一致：卷建在外置盘容器里，只需要那块盘。
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("外置磁盘".localized)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(.secondary)
+                    if let volumeTargetPath {
+                        Text(volumeTargetPath)
+                            .font(.system(size: 12))
+                            .lineLimit(2)
+                            .truncationMode(.middle)
+                            .help(volumeTargetPath)
+                    } else {
+                        Text("尚未选择目标存储，请先在侧栏的目标存储里选一块外置盘。".localized)
+                            .font(.system(size: 12))
+                            .foregroundColor(.orange)
+                    }
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.primary.opacity(0.05))
+                .cornerRadius(8)
             }
 
             if let errorMessage {
@@ -997,18 +1057,35 @@ private struct AddCustomDirSheet: View {
 
     private func add() {
         guard !operationState.blocksInteraction else { return }
-        guard let localURL, let externalBaseURL else {
-            errorMessage = "请选择本地目录和外部目标文件夹".localized
+        guard let localURL else {
+            errorMessage = "请选择本地目录".localized
             return
+        }
+
+        // 卷挂载只需要一块外置盘；符号链接才需要外部目标文件夹。
+        let baseURL: URL
+        switch carrier {
+        case .volume:
+            guard let volumeTargetPath else {
+                errorMessage = "尚未选择目标存储，请先在侧栏的目标存储里选一块外置盘。".localized
+                return
+            }
+            baseURL = URL(fileURLWithPath: volumeTargetPath).standardizedFileURL
+        case .link:
+            guard let externalBaseURL else {
+                errorMessage = "请选择本地目录和外部目标文件夹".localized
+                return
+            }
+            baseURL = externalBaseURL
         }
 
         do {
             try CustomDirValidator.validate(
                 localURL: localURL,
-                externalBaseURL: externalBaseURL,
+                externalBaseURL: baseURL,
                 existingConfigs: existingConfigs
             )
-            let config = CustomDirConfig(localPath: localURL.path, externalBasePath: externalBaseURL.path)
+            let config = CustomDirConfig(localPath: localURL.path, externalBasePath: baseURL.path, carrier: carrier)
             if let callbackError = onMigrate(config, carrier) {
                 errorMessage = callbackError
                 return
