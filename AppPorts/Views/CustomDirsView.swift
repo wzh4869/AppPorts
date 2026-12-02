@@ -524,11 +524,10 @@ struct CustomDirsView: View {
                                                   carrier: DirectoryCarrier) -> Bool {
         let advisory = OwnershipStorageAdvisory()
         let drives = Set(selectedPairs.compactMap { pair -> String? in
-            // 卷挂载检查目标盘本身：配置里的「盘/目录名」对卷挂载并不存在。
             let destination: URL
             if carrier == .volume {
-                destination = UserDefaults.standard.string(forKey: LaunchReadinessChecker.externalDrivePathKey)
-                    .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) } ?? pair.config.externalBaseURL
+                // 卷挂载检查目标盘本身：配置里的「盘/目录名」对卷挂载并不存在。
+                destination = pair.config.externalBaseURL
             } else {
                 destination = pair.config.externalDestinationURL
             }
@@ -579,8 +578,11 @@ struct CustomDirsView: View {
             return result.cleanupWarning
         case .volume:
             // 复用容器数据的同一套建卷/挂载/切换流程：不设容量上限，挂载点即原路径。
-            // 目标盘取「当前目标存储」而不是配置里的快照，换盘后无需重加配置。
-            let target = UserDefaults.standard.string(forKey: LaunchReadinessChecker.externalDrivePathKey)
+            // 目标盘优先用配置里记录的那块（添加时选的），它掉线时才回退到当前目标存储。
+            let recorded = pair.config.externalBaseURL.standardizedFileURL.path
+            let target = ExternalVolumeCatalog.available().first {
+                $0.url.standardizedFileURL.path == recorded
+            }?.url ?? UserDefaults.standard.string(forKey: LaunchReadinessChecker.externalDrivePathKey)
                 .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) } ?? pair.config.externalBaseURL
             let result = try await ContainerVolumeMigrator().migrateAndComplete(
                 item: item,
@@ -772,18 +774,38 @@ private struct AddCustomDirSheet: View {
     @State private var errorMessage: String?
     /// 添加时就确定承载方式，避免先按符号链接建好再回列表里改。
     @State private var carrier: DirectoryCarrier = .link
+    @State private var volumeCandidates: [ExternalVolumeCatalog.Candidate] = []
+    /// 选中的外置盘 UUID；为空时跟随「目标存储」。
+    @State private var selectedVolumeUUID: String?
 
     private var finalDestinationURL: URL? {
         guard let localURL, let externalBaseURL else { return nil }
         return externalBaseURL.appendingPathComponent(localURL.lastPathComponent).standardizedFileURL
     }
 
-    /// 卷挂载不需要外部文件夹：卷建在当前目标存储的 APFS 容器里。
-    /// 与工具目录的「挂载迁移」读同一个键，避免出现第二套「目标存储」概念。
-    private var volumeTargetPath: String? {
+    /// 卷挂载不需要外部文件夹：卷建在外置盘的 APFS 容器里。
+    /// 默认跟随「目标存储」，多块盘时可以在本页直接换一块，不必先回侧栏切换。
+    private var volumeTarget: ExternalVolumeCatalog.Candidate? {
+        if let selectedVolumeUUID,
+           let picked = volumeCandidates.first(where: { $0.uuid == selectedVolumeUUID }) {
+            return picked
+        }
         guard let path = UserDefaults.standard.string(forKey: LaunchReadinessChecker.externalDrivePathKey),
-              !path.isEmpty else { return nil }
-        return path
+              !path.isEmpty else { return volumeCandidates.first }
+        let standardized = URL(fileURLWithPath: path).standardizedFileURL.path
+        return volumeCandidates.first {
+            $0.url.standardizedFileURL.path == standardized
+                || standardized.hasPrefix($0.url.standardizedFileURL.path + "/")
+        } ?? volumeCandidates.first
+    }
+
+    private var volumeTargetPath: String? { volumeTarget?.url.path }
+
+    private static func capacityText(_ bytes: Int64) -> String {
+        let formatter = ByteCountFormatter()
+        formatter.allowedUnits = [.useGB, .useTB]
+        formatter.countStyle = .file
+        return formatter.string(fromByteCount: bytes)
     }
 
     /// 目标盘存不住文件所有者时直接写在本页：这里点「迁移」就开始，弹窗会和
@@ -796,6 +818,15 @@ private struct AddCustomDirSheet: View {
     }
 
     var body: some View {
+        content
+            .onAppear { volumeCandidates = ExternalVolumeCatalog.available() }
+            .onChange(of: carrier) { newValue in
+                guard newValue == .volume else { return }
+                volumeCandidates = ExternalVolumeCatalog.available()
+            }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: 20) {
             Text("添加目录迁移".localized)
                 .font(.title3.weight(.semibold))
@@ -853,17 +884,32 @@ private struct AddCustomDirSheet: View {
                 }
             } else {
                 // 与工具目录的「挂载迁移」一致：卷建在外置盘容器里，只需要那块盘。
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text("外置磁盘".localized)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundColor(.secondary)
-                    if let volumeTargetPath {
-                        Text(volumeTargetPath)
+                    if volumeCandidates.count > 1 {
+                        // 多块盘时才给选择器：一块盘没有可选项，直接显示是哪个。
+                        Picker("", selection: Binding(
+                            get: { volumeTarget?.uuid ?? volumeCandidates[0].uuid },
+                            set: { selectedVolumeUUID = $0 }
+                        )) {
+                            ForEach(volumeCandidates) { candidate in
+                                Text(verbatim: "\(candidate.name)  \(Self.capacityText(candidate.availableBytes))")
+                                    .tag(candidate.uuid)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .font(.system(size: 12))
+                    } else if let path = volumeTargetPath {
+                        Text(verbatim: path)
                             .font(.system(size: 12))
                             .lineLimit(2)
                             .truncationMode(.middle)
-                            .help(volumeTargetPath)
-                    } else {
+                            .help(path)
+                    }
+                    if volumeTarget == nil {
                         Text("尚未选择目标存储，请先在侧栏的目标存储里选一块外置盘。".localized)
                             .font(.system(size: 12))
                             .foregroundColor(.orange)
@@ -1066,11 +1112,11 @@ private struct AddCustomDirSheet: View {
         let baseURL: URL
         switch carrier {
         case .volume:
-            guard let volumeTargetPath else {
+            guard let target = volumeTarget else {
                 errorMessage = "尚未选择目标存储，请先在侧栏的目标存储里选一块外置盘。".localized
                 return
             }
-            baseURL = URL(fileURLWithPath: volumeTargetPath).standardizedFileURL
+            baseURL = target.url.standardizedFileURL
         case .link:
             guard let externalBaseURL else {
                 errorMessage = "请选择本地目录和外部目标文件夹".localized
