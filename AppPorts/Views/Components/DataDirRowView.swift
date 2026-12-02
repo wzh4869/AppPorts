@@ -401,7 +401,8 @@ struct DataDirOperationButtons: View {
             .buttonStyle(.plain)
             .accessibilityLabel("迁移方式".localized)
             .help("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
-            .popover(isPresented: $showsMountMenu, arrowEdge: .bottom) { mountMenuContent }
+            // arrowEdge: nil 去掉系统尖角——那个灰色半透明三角和蓝色胶囊风格不搭。
+            .popover(isPresented: $showsMountMenu, arrowEdge: nil) { mountMenuContent }
         }
         .fixedSize()
         .background(Capsule().fill(Color.accentColor))
@@ -415,14 +416,14 @@ struct DataDirOperationButtons: View {
                 showsMountMenu = false
                 onMountMigrate(item)
             } label: {
-                HStack(alignment: .top, spacing: 9) {
+                HStack(alignment: .top, spacing: 10) {
                     Image(systemName: "externaldrive.fill.badge.plus")
-                        .font(.system(size: 12))
+                        .font(.system(size: 13))
                         .foregroundColor(.accentColor)
-                        .frame(width: 16, height: 16)
-                    VStack(alignment: .leading, spacing: 2) {
+                        .frame(width: 18, height: 18)
+                    VStack(alignment: .leading, spacing: 3) {
                         Text("挂载迁移".localized)
-                            .font(.system(size: 12, weight: .medium))
+                            .font(.system(size: 13, weight: .medium))
                             .foregroundColor(.primary)
                         Text("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
                             .font(.system(size: 11))
@@ -432,13 +433,17 @@ struct DataDirOperationButtons: View {
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, 9)
-                .padding(.vertical, 7)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 11)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .frame(width: 240)
-            .padding(4)
+            // 系统 popover 首个控件会拿到键盘焦点，画出蓝色聚焦环，和卡片风格冲突。
+            .focusable(false)
+            .frame(width: 300)
+            .padding(6)
+            // popover 自带毛玻璃，内容铺一层不透明底才能盖住下面的列表。
+            .background(Color(nsColor: .windowBackgroundColor))
         }
     }
 
