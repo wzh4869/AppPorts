@@ -1,47 +1,80 @@
 {
-  "fill" : {
-    "automatic-gradient" : "extended-srgb:0.00000,0.53333,1.00000,1.00000"
+  "fill": {
+    "linear-gradient": [
+      "display-p3:0.45300,0.64500,0.98400,1.00000",
+      "display-p3:0.30800,0.49900,1.00000,1.00000"
+    ]
   },
-  "groups" : [
+  "groups": [
     {
-      "layers" : [
+      "blend-mode": "plus-lighter",
+      "layers": [
         {
-          "blend-mode" : "normal",
-          "glass-specializations" : [
-            {
-              "value" : true
-            },
-            {
-              "appearance" : "light",
-              "value" : true
-            }
-          ],
-          "hidden" : false,
-          "image-name" : "icon_512x512@2x.png",
-          "name" : "icon_512x512@2x",
-          "position" : {
-            "scale" : 1,
-            "translation-in-points" : [
-              0,
-              0
+          "fill": {
+            "solid": "srgb:1.00000,1.00000,1.00000,0.33000"
+          },
+          "glass": true,
+          "hidden": false,
+          "image-name": "layer_front_glass.svg",
+          "name": "Front Liquid Glass",
+          "position": {
+            "scale": 1.06,
+            "translation-in-points": [
+              78,
+              -78
             ]
           }
         }
       ],
-      "shadow" : {
-        "kind" : "neutral",
-        "opacity" : 0.5
+      "lighting": "individual",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.5
       },
-      "translucency" : {
-        "enabled" : true,
-        "value" : 0.5
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.6
+      }
+    },
+    {
+      "layers": [
+        {
+          "fill": {
+            "linear-gradient": [
+              "display-p3:0.15400,0.20200,0.63100,1.00000",
+              "srgb:0.00000,0.04900,0.40800,1.00000"
+            ]
+          },
+          "glass": false,
+          "hidden": false,
+          "image-name": "layer_back_indigo.svg",
+          "name": "Back Indigo",
+          "position": {
+            "scale": 1.06,
+            "translation-in-points": [
+              -42,
+              42
+            ]
+          }
+        }
+      ],
+      "lighting": "individual",
+      "shadow": {
+        "kind": "neutral",
+        "opacity": 0.6
+      },
+      "specular": true,
+      "translucency": {
+        "enabled": true,
+        "value": 0.3
       }
     }
   ],
-  "supported-platforms" : {
-    "circles" : [
+  "supported-platforms": {
+    "circles": [
       "watchOS"
     ],
-    "squares" : "shared"
+    "squares": "shared"
   }
 }

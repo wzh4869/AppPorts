@@ -93,9 +93,7 @@ struct WelcomeView: View {
             ScrollView(.vertical, showsIndicators: true) {
                 VStack(alignment: .leading, spacing: 18) {
                     HStack(alignment: .center, spacing: 12) {
-                        Image(nsImage: NSApplication.shared.applicationIconImage)
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
+                        AppPortsBrandIconView()
                             .frame(width: 40, height: 40)
                             .shadow(color: .black.opacity(0.12), radius: 6, x: 0, y: 3)
                             .accessibilityHidden(true)
@@ -165,9 +163,7 @@ struct WelcomeView: View {
             .animation(reduceMotion ? nil : .easeOut(duration: 0.5).delay(0.12), value: contentIn)
         } else {
             HStack(alignment: .center, spacing: 12) {
-                Image(nsImage: NSApplication.shared.applicationIconImage)
-                    .resizable()
-                    .aspectRatio(contentMode: .fit)
+                AppPortsBrandIconView()
                     .frame(width: 52, height: 52)
                     .shadow(color: .black.opacity(0.12), radius: 8, x: 0, y: 4)
                     .accessibilityHidden(true)
@@ -465,9 +461,7 @@ private struct HeroIcon: View {
     }
 
     private var iconImage: some View {
-        Image(nsImage: NSApplication.shared.applicationIconImage)
-            .resizable()
-            .aspectRatio(contentMode: .fit)
+        AppPortsBrandIconView()
             .frame(width: size, height: size)
     }
 

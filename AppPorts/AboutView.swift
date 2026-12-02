@@ -420,9 +420,7 @@ struct AboutView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 HStack(spacing: 20) {
-                    Image(nsImage: NSApplication.shared.applicationIconImage)
-                        .resizable()
-                        .scaledToFit()
+                    AppPortsBrandIconView()
                         .frame(width: 80, height: 80)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 6) {

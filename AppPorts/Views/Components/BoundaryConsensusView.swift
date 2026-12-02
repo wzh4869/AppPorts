@@ -321,9 +321,7 @@ struct BoundaryConsensusSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
-                Image(nsImage: NSApplication.shared.applicationIconImage)
-                    .resizable()
-                    .scaledToFit()
+                AppPortsBrandIconView()
                     .frame(width: 36, height: 36)
                     .accessibilityHidden(true)
 

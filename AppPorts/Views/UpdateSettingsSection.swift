@@ -49,9 +49,7 @@ struct UpdateSettingsSection: View {
     private var content: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 14) {
-                Image(nsImage: NSApplication.shared.applicationIconImage)
-                    .resizable()
-                    .scaledToFit()
+                AppPortsBrandIconView()
                     .frame(width: AppSettingsStyle.applicationIconSize, height: AppSettingsStyle.applicationIconSize)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {

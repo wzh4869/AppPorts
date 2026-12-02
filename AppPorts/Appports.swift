@@ -32,6 +32,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         MainWindowAppearance.applyStoredAppearanceIfNeeded()
+        AppIconManager.shared.applyStoredIconIfNeeded()
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {

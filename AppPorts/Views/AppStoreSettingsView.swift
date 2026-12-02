@@ -80,6 +80,7 @@ struct AppStoreSettingsView: View {
             ZStack(alignment: .topLeading) {
                 tabScrollPage {
                     readinessSection
+                    appIconSection
                     backgroundAgentsSection
                     taskCenterSection
                     searchExclusionSection
@@ -211,6 +212,10 @@ struct AppStoreSettingsView: View {
         }) {
             ReadinessCheckView(refreshPlacement: .hidden, isEmbedded: true, model: readiness)
         }
+    }
+
+    private var appIconSection: some View {
+        AppIconSettingsSection()
     }
 
     private var externalDirectoryNamingSection: some View {
