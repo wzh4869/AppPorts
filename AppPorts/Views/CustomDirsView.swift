@@ -826,10 +826,10 @@ private struct AddCustomDirSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(verbatim: Self.label(for: candidate))
                         .font(.system(size: 12, weight: selected ? .semibold : .regular))
-                        .foregroundColor(.primary)
+                        .foregroundColor(selected ? .accentColor : .primary)
                     Text(verbatim: Self.detail(for: candidate))
                         .font(.system(size: 11))
-                        .foregroundColor(.secondary)
+                        .foregroundColor(selected ? .accentColor.opacity(0.85) : .secondary)
                 }
                 Spacer(minLength: 4)
             }
@@ -838,12 +838,12 @@ private struct AddCustomDirSheet: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(selected ? Color.accentColor.opacity(0.12) : Color.clear)
+                    .fill(selected ? Color.accentColor.opacity(0.28) : Color.primary.opacity(0.04))
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(selected ? Color.accentColor.opacity(0.7) : Color.primary.opacity(0.12),
-                            lineWidth: selected ? 1.5 : 1)
+                    .stroke(selected ? Color.accentColor : Color.primary.opacity(0.12),
+                            lineWidth: selected ? 2 : 1)
             )
             .contentShape(Rectangle())
         }
