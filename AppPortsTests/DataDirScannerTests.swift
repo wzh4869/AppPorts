@@ -868,6 +868,72 @@ final class DataDirScannerTests: XCTestCase {
         XCTAssertEqual(fastDirectorySize(at: directoryURL), 0)
     }
 
+    // MARK: - 工具目录的卷挂载
+
+    /// 工具目录扫描传 bundleID = nil，挂载账本必须照样生效；
+    /// 早期实现用容器目录过滤记录，导致 `.codebuddy` 已挂载却一直显示「本地」。
+    func testKnownToolDirectoryWithMountRecordIsReportedAsMounted() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let localURL = workspace.homeURL.appendingPathComponent(".gradle").standardizedFileURL
+        try createDirectoryWithPayload(at: localURL)
+
+        let storeURL = workspace.rootURL.appendingPathComponent("scanner-records.plist")
+        let store = ContainerMountStore(fileURL: storeURL)
+        try store.upsert(ContainerMountRecord(
+            appName: "Gradle 缓存",
+            bundleIdentifier: nil,
+            dataDirType: DataDirType.dotFolder.rawValue,
+            mountPointPath: localURL.path,
+            volumeUUID: "11111111-2222-3333-4444-555555555555",
+            volumeName: "AppPorts-Gradle-test",
+            externalRootPath: workspace.externalRootURL.path
+        ))
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: store,
+            isMountPoint: { $0.standardizedFileURL.path == localURL.path },
+            isVolumeOnline: { _ in true }
+        )
+        let items = await scanner.scanKnownDotFolders()
+        let item = try XCTUnwrap(items.first { $0.path.standardizedFileURL.path == localURL.path })
+
+        XCTAssertEqual(item.status, DataDirStatus.mounted)
+        XCTAssertNil(item.linkedDestination)
+    }
+
+    func testKnownToolDirectoryWithOfflineVolumeIsReportedAsVolumeMissing() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let localURL = workspace.homeURL.appendingPathComponent(".gradle").standardizedFileURL
+        try createDirectoryWithPayload(at: localURL)
+
+        let store = ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("scanner-records.plist"))
+        try store.upsert(ContainerMountRecord(
+            appName: "Gradle 缓存",
+            bundleIdentifier: nil,
+            dataDirType: DataDirType.dotFolder.rawValue,
+            mountPointPath: localURL.path,
+            volumeUUID: "11111111-2222-3333-4444-555555555555",
+            volumeName: "AppPorts-Gradle-test",
+            externalRootPath: workspace.externalRootURL.path
+        ))
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: store,
+            isMountPoint: { _ in false },
+            isVolumeOnline: { _ in false }
+        )
+        let items = await scanner.scanKnownDotFolders()
+        let item = try XCTUnwrap(items.first { $0.path.standardizedFileURL.path == localURL.path })
+
+        XCTAssertEqual(item.status, DataDirStatus.volumeMissing)
+    }
+
     private func makeWorkspace() throws -> (rootURL: URL, homeURL: URL, appsURL: URL, externalRootURL: URL) {
         let rootURL = fileManager.temporaryDirectory.appendingPathComponent("DataDirScannerTests-\(UUID().uuidString)")
         let homeURL = rootURL.appendingPathComponent("Home")

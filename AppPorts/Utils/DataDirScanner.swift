@@ -1779,7 +1779,6 @@ actor DataDirScanner {
         mountRecordsByPath = [:]
         pausedMountDirectories = []
         recoveryInspection = nil
-        guard let bundleID else { return }
         let records: [ContainerMountRecord]
         do {
             let inspection = try mountStore.recordsForInspection()
@@ -1795,6 +1794,16 @@ actor DataDirScanner {
         }
         for record in records {
             let url = record.mountPointURL.standardizedFileURL
+            let path = url.resolvingSymlinksInPath().path
+
+            // 挂载账本按路径生效，与目录类型、位置无关。
+            // 工具目录扫描传 nil：这一类目录本来就不在容器里，若沿用容器过滤则永远认不出挂载态。
+            guard let bundleID else {
+                mountRecordsByPath[url.path] = record
+                mountRecordsByPath[path] = record
+                continue
+            }
+
             let containerBases = ["Library/Containers", "Library/Group Containers"].map {
                 homeDir.appendingPathComponent($0).standardizedFileURL
             }
@@ -1805,7 +1814,6 @@ actor DataDirScanner {
             }) else { continue }
             let root = homeDir.appendingPathComponent("Library/Containers/" + bundleID).standardizedFileURL.path
             let canonicalRoot = URL(fileURLWithPath: root).resolvingSymlinksInPath().path
-            let path = url.resolvingSymlinksInPath().path
             let legacyIdentityMatches = record.bundleIdentifier == nil
                 && (url.path == root || url.path.hasPrefix(root + "/")
                     || path == canonicalRoot || path.hasPrefix(canonicalRoot + "/"))
