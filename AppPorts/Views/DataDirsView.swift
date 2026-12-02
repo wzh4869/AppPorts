@@ -521,6 +521,10 @@ struct DataDirsView: View {
                                     onManageExistingLink: { askManageExistingLink($0) },
                                     onNormalizeManagedLink: { askNormalizeManagedLink($0) },
                                     onRelinkExternalData: { askRelinkExternalData($0) },
+                                    onMountMigrate: { askMountMigrate($0) },
+                                    onMount: { performMount($0) },
+                                    onUnmount: { performUnmount($0) },
+                                    onMountRestore: { askMountRestore($0) },
                                     activeStatus: activeJob?.badgeStatus,
                                     onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
                                 )

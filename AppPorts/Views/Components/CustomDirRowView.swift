@@ -13,6 +13,9 @@ struct CustomDirRowView: View {
     let isSelected: Bool
     let onDeleteLink: (CustomDirEntry) -> Void
     let onRemove: (CustomDirConfig) -> Void
+    /// 卷挂载：本地项本身就是外置卷的挂载点，由挂载账本管理。
+    var onMount: ((CustomDirEntry) -> Void)? = nil
+    var onUnmount: ((CustomDirEntry) -> Void)? = nil
     var activeStatus: String? = nil
     var onViewTask: (() -> Void)? = nil
 
@@ -99,6 +102,15 @@ struct CustomDirRowView: View {
             Divider()
             Button("查看进度".localized, action: onViewTask)
         } else {
+            if entry.kind == .local, entry.status == CustomDirStatus.mounted, let onUnmount {
+                Divider()
+                Button("卸载卷".localized) { onUnmount(entry) }
+            } else if entry.kind == .local,
+                      [CustomDirStatus.pendingMount, CustomDirStatus.volumeMissing].contains(entry.status),
+                      let onMount {
+                Divider()
+                Button("挂载卷".localized) { onMount(entry) }
+            }
             if showsDeleteLinkButton {
                 Divider()
                 Button("断开链接".localized) { onDeleteLink(entry) }
@@ -121,6 +133,12 @@ private struct CustomDirStatusBadge: View {
         case CustomDirStatus.pendingRelink, "已暂停":
             return .orange
         case CustomDirStatus.orphanedLink, CustomDirStatus.destinationConflict:
+            return .red
+        case CustomDirStatus.mounted:
+            return .green
+        case CustomDirStatus.pendingMount:
+            return .orange
+        case CustomDirStatus.volumeMissing:
             return .red
         default:
             return .secondary

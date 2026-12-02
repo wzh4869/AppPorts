@@ -264,6 +264,116 @@ final class CustomDirScannerTests: XCTestCase {
         )
     }
 
+    // MARK: - 卷挂载
+
+    func testScannerReportsMountedVolumeForLocalEntry() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let localURL = workspace.homeURL.appendingPathComponent("develop").standardizedFileURL
+        try createDirectoryWithPayload(at: localURL)
+        let store = try makeMountStore(in: workspace.rootURL)
+        try upsertMount(store, mountPoint: localURL, externalRoot: workspace.externalBaseURL)
+
+        let config = CustomDirConfig(localPath: localURL.path, externalBasePath: workspace.externalBaseURL.path)
+        let scanner = CustomDirScanner(
+            fileManager: fileManager,
+            mountStore: store,
+            isMountPoint: { $0.standardizedFileURL.path == localURL.path },
+            volumeState: { _ in .init(isOnline: true, isLocked: false) }
+        )
+        let result = await scanner.scan(configs: [config])
+
+        let pair = try XCTUnwrap(result.first)
+        XCTAssertEqual(pair.local.status, CustomDirStatus.mounted)
+        XCTAssertTrue(CustomDirStatus.mountStatuses.contains(pair.local.status))
+        XCTAssertFalse(pair.local.dataDirItem.isMigratable)
+        XCTAssertEqual(pair.local.linkedDestination, nil)
+    }
+
+    func testScannerReportsPendingMountWhenVolumeOnlineButNotMounted() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let localURL = workspace.homeURL.appendingPathComponent("develop").standardizedFileURL
+        try createDirectoryWithPayload(at: localURL)
+        let store = try makeMountStore(in: workspace.rootURL)
+        try upsertMount(store, mountPoint: localURL, externalRoot: workspace.externalBaseURL)
+
+        let config = CustomDirConfig(localPath: localURL.path, externalBasePath: workspace.externalBaseURL.path)
+        let scanner = CustomDirScanner(
+            fileManager: fileManager,
+            mountStore: store,
+            isMountPoint: { _ in false },
+            volumeState: { _ in .init(isOnline: true, isLocked: false) }
+        )
+        let result = await scanner.scan(configs: [config])
+
+        let pair = try XCTUnwrap(result.first)
+        XCTAssertEqual(pair.local.status, CustomDirStatus.pendingMount)
+    }
+
+    func testScannerReportsVolumeMissingWhenVolumeOffline() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let localURL = workspace.homeURL.appendingPathComponent("develop").standardizedFileURL
+        try createDirectoryWithPayload(at: localURL)
+        let store = try makeMountStore(in: workspace.rootURL)
+        try upsertMount(store, mountPoint: localURL, externalRoot: workspace.externalBaseURL)
+
+        let config = CustomDirConfig(localPath: localURL.path, externalBasePath: workspace.externalBaseURL.path)
+        let scanner = CustomDirScanner(
+            fileManager: fileManager,
+            mountStore: store,
+            isMountPoint: { _ in false },
+            volumeState: { _ in .init(isOnline: false, isLocked: false) }
+        )
+        let result = await scanner.scan(configs: [config])
+
+        let pair = try XCTUnwrap(result.first)
+        XCTAssertEqual(pair.local.status, CustomDirStatus.volumeMissing)
+    }
+
+    func testScannerKeepsPlainLocalStatusWithoutMountRecord() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let localURL = workspace.homeURL.appendingPathComponent("develop").standardizedFileURL
+        try createDirectoryWithPayload(at: localURL)
+
+        let config = CustomDirConfig(localPath: localURL.path, externalBasePath: workspace.externalBaseURL.path)
+        let scanner = CustomDirScanner(
+            fileManager: fileManager,
+            mountStore: try makeMountStore(in: workspace.rootURL),
+            isMountPoint: { _ in true },
+            volumeState: { _ in .init(isOnline: true, isLocked: false) }
+        )
+        let result = await scanner.scan(configs: [config])
+
+        let pair = try XCTUnwrap(result.first)
+        XCTAssertEqual(pair.local.status, CustomDirStatus.local)
+        XCTAssertTrue(pair.local.dataDirItem.isMigratable)
+    }
+
+    private func makeMountStore(in rootURL: URL) throws -> ContainerMountStore {
+        let url = rootURL.appendingPathComponent("mounts.plist")
+        try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)
+        return ContainerMountStore(fileURL: url)
+    }
+
+    private func upsertMount(_ store: ContainerMountStore, mountPoint: URL, externalRoot: URL) throws {
+        try store.upsert(ContainerMountRecord(
+            appName: "develop",
+            bundleIdentifier: nil,
+            dataDirType: DataDirType.custom.rawValue,
+            mountPointPath: mountPoint.path,
+            volumeUUID: "11111111-2222-3333-4444-555555555555",
+            volumeName: "AppPorts-develop-test",
+            externalRootPath: externalRoot.path
+        ))
+    }
+
     private func makeWorkspace() throws -> (rootURL: URL, homeURL: URL, externalBaseURL: URL) {
         let rootURL = fileManager.temporaryDirectory.appendingPathComponent("CustomDirScannerTests-\(UUID().uuidString)")
         let homeURL = rootURL.appendingPathComponent("Home")

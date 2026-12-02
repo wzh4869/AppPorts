@@ -59,6 +59,9 @@ struct CustomDirsView: View {
     @State private var errorMessage = ""
     @State private var retainedTransfers: [DataTransferRecord] = []
     @State private var managedLinks: [ManagedDataLinkRecord] = []
+    /// 迁移前先让用户选承载方式，再走对应的执行路径。
+    @State private var showsCarrierChoice = false
+    @State private var pendingCarrierPairs: [CustomDirPair] = []
     private var transferGroups: [DataTransferGroup] { DataTransferGroup.groups(from: retainedTransfers) }
 
     init(
@@ -200,8 +203,8 @@ struct CustomDirsView: View {
             onScanningChanged?(false)
         }
         .sheet(isPresented: $showAddSheet) {
-            AddCustomDirSheet(existingConfigs: configs) { config in
-                addAndMigrateConfig(config)
+            AddCustomDirSheet(existingConfigs: configs) { config, carrier in
+                addAndMigrateConfig(config, carrier: carrier)
             }
         }
 
@@ -209,6 +212,16 @@ struct CustomDirsView: View {
             Button("好的".localized, role: .cancel) {}
         } message: {
             Text(errorMessage)
+        }
+        .confirmationDialog("选择迁移方式".localized, isPresented: $showsCarrierChoice,
+                            titleVisibility: .visible) {
+            Button("符号链接".localized) { beginMigration(with: .link) }
+            Button("卷挂载".localized) { beginMigration(with: .volume) }
+            Button("取消".localized, role: .cancel) {
+                pendingCarrierPairs = []
+            }
+        } message: {
+            Text("符号链接轻量但同一份数据会有两个路径；卷挂载在外置盘上创建不限容量的 APFS 卷，路径保持唯一。".localized)
         }
         .warningSheet($ownershipAdvisoryRequest)
     }
@@ -243,6 +256,8 @@ struct CustomDirsView: View {
                             isSelected: selectedLocalIDs.contains(entry.id),
                             onDeleteLink: deleteLocalLink,
                             onRemove: removeConfig,
+                            onMount: mountEntry,
+                            onUnmount: unmountEntry,
                             activeStatus: activeJob?.badgeStatus,
                             onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
                         )
@@ -301,6 +316,8 @@ struct CustomDirsView: View {
                             isSelected: selectedExternalIDs.contains(entry.id),
                             onDeleteLink: deleteLocalLink,
                             onRemove: removeConfig,
+                            onMount: mountEntry,
+                            onUnmount: unmountEntry,
                             activeStatus: activeJob?.badgeStatus,
                             onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
                         )
@@ -386,11 +403,11 @@ struct CustomDirsView: View {
         catch { return error.localizedDescription }
     }
 
-    private func addAndMigrateConfig(_ config: CustomDirConfig) -> String? {
+    private func addAndMigrateConfig(_ config: CustomDirConfig, carrier: DirectoryCarrier) -> String? {
         if let errorMessage = addConfig(config) { return errorMessage }
         submitDirectoryTasks(title: "迁移目录".localized,
                              pairs: [CustomDirPair.pendingMigration(for: config)]) { pair, handler in
-            try await Self.migratePair(pair, progressHandler: handler)
+            try await Self.migratePair(pair, carrier: carrier, progressHandler: handler)
         }
         return nil
     }
@@ -481,13 +498,23 @@ struct CustomDirsView: View {
     private func migrateSelected() {
         let selectedPairs = migratablePairs
         guard !selectedPairs.isEmpty else { return }
-        if presentOwnershipAdvisoryIfNeeded(for: selectedPairs) { return }
-        startMigration(of: selectedPairs)
+        pendingCarrierPairs = selectedPairs
+        showsCarrierChoice = true
+    }
+
+    private func beginMigration(with carrier: DirectoryCarrier) {
+        let selectedPairs = pendingCarrierPairs
+        pendingCarrierPairs = []
+        showsCarrierChoice = false
+        guard !selectedPairs.isEmpty else { return }
+        if presentOwnershipAdvisoryIfNeeded(for: selectedPairs, carrier: carrier) { return }
+        startMigration(of: selectedPairs, carrier: carrier)
     }
 
     /// 目标盘存不住文件所有者时先说明一次；用户确认后照常迁移，不改变能否迁移的判定。
     /// - Returns: 是否已改为展示提示（此时不开始迁移）。
-    private func presentOwnershipAdvisoryIfNeeded(for selectedPairs: [CustomDirPair]) -> Bool {
+    private func presentOwnershipAdvisoryIfNeeded(for selectedPairs: [CustomDirPair],
+                                                  carrier: DirectoryCarrier) -> Bool {
         let advisory = OwnershipStorageAdvisory()
         let drives = Set(selectedPairs.compactMap { pair -> String? in
             let destination = pair.config.externalDestinationURL
@@ -498,6 +525,7 @@ struct CustomDirsView: View {
                 details: [
                     ("destination", destination.path),
                     ("drive_name", driveName),
+                    ("carrier", carrier.rawValue),
                     ("limitation", String(describing: limitation))
                 ],
                 level: "WARN"
@@ -510,26 +538,42 @@ struct CustomDirsView: View {
             tint: .orange,
             intro: drives.sorted().joined(separator: "\n\n"),
             actions: [
-                WarningAction("继续迁移".localized, style: .preferred) { startMigration(of: selectedPairs) }
+                WarningAction("继续迁移".localized, style: .preferred) {
+                    startMigration(of: selectedPairs, carrier: carrier)
+                }
             ]
         )
         return true
     }
 
-    private func startMigration(of selectedPairs: [CustomDirPair]) {
+    private func startMigration(of selectedPairs: [CustomDirPair], carrier: DirectoryCarrier) {
         submitDirectoryTasks(title: "迁移目录".localized, pairs: selectedPairs) { pair, handler in
-            try await Self.migratePair(pair, progressHandler: handler)
+            try await Self.migratePair(pair, carrier: carrier, progressHandler: handler)
         }
     }
 
-    nonisolated private static func migratePair(_ pair: CustomDirPair, progressHandler: FileCopier.ProgressHandler?) async throws -> String? {
+    nonisolated private static func migratePair(_ pair: CustomDirPair, carrier: DirectoryCarrier,
+                                                progressHandler: FileCopier.ProgressHandler?) async throws -> String? {
         let item = pair.local.dataDirItem
-        let result = try await DataDirMover().migrateAndComplete(
-            item: item,
-            to: pair.config.externalBaseURL,
-            progressHandler: progressHandler
-        )
-        return result.cleanupWarning
+        switch carrier {
+        case .link:
+            let result = try await DataDirMover().migrateAndComplete(
+                item: item,
+                to: pair.config.externalBaseURL,
+                progressHandler: progressHandler
+            )
+            return result.cleanupWarning
+        case .volume:
+            // 复用容器数据的同一套建卷/挂载/切换流程：不设容量上限，挂载点即原路径。
+            let result = try await ContainerVolumeMigrator().migrateAndComplete(
+                item: item,
+                externalRootURL: pair.config.externalBaseURL,
+                appName: item.name,
+                bundleIdentifier: nil,
+                progressHandler: progressHandler
+            )
+            return result.cleanupWarning?.message
+        }
     }
 
     private func relinkSelected() {
@@ -582,6 +626,35 @@ struct CustomDirsView: View {
                     refresh()
                 }
             }
+        }
+    }
+
+    /// 卷挂载的本地项：挂载/卸载直接走容器迁移的同一份账本与挂载校验。
+    private func mountEntry(_ entry: CustomDirEntry) {
+        guard entry.kind == .local else { return }
+        guard let record = ContainerMountStore.shared.record(forMountPoint: entry.url) else {
+            errorMessage = "找不到该目录的挂载记录".localized
+            showError = true
+            return
+        }
+        guard let pair = pairs.first(where: { $0.config.id == entry.config.id }) else { return }
+        submitDirectoryTasks(title: "挂载卷".localized, pairs: [pair]) { _, _ in
+            try await ContainerVolumeMigrator().mount(record: record, resumingManualPause: true)
+            return nil
+        }
+    }
+
+    private func unmountEntry(_ entry: CustomDirEntry) {
+        guard entry.kind == .local else { return }
+        guard let record = ContainerMountStore.shared.record(forMountPoint: entry.url) else {
+            errorMessage = "找不到该目录的挂载记录".localized
+            showError = true
+            return
+        }
+        guard let pair = pairs.first(where: { $0.config.id == entry.config.id }) else { return }
+        submitDirectoryTasks(title: "卸载卷".localized, pairs: [pair]) { _, _ in
+            try await ContainerVolumeMigrator().unmount(record: record)
+            return nil
         }
     }
 
@@ -663,13 +736,15 @@ final class CustomDirConfigStore: ObservableObject {
 @MainActor
 private struct AddCustomDirSheet: View {
     let existingConfigs: [CustomDirConfig]
-    let onMigrate: (CustomDirConfig) -> String?
+    let onMigrate: (CustomDirConfig, DirectoryCarrier) -> String?
 
     @ObservedObject private var operationState = AppOperationState.shared
     @Environment(\.dismiss) private var dismiss
     @State private var localURL: URL?
     @State private var externalBaseURL: URL?
     @State private var errorMessage: String?
+    /// 添加时就确定承载方式，避免先按符号链接建好再回列表里改。
+    @State private var carrier: DirectoryCarrier = .link
 
     private var finalDestinationURL: URL? {
         guard let localURL, let externalBaseURL else { return nil }
@@ -721,6 +796,23 @@ private struct AddCustomDirSheet: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Color.primary.opacity(0.05))
                 .cornerRadius(8)
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("承载方式".localized)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(.secondary)
+                Picker("", selection: $carrier) {
+                    Text("符号链接".localized).tag(DirectoryCarrier.link)
+                    Text("卷挂载".localized).tag(DirectoryCarrier.volume)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                Text(carrier == .volume
+                     ? "在外置盘上创建不限容量的 APFS 卷并挂载到此目录，路径保持唯一。".localized
+                     : "在原路径留下符号链接，轻量但同一份数据会有两个路径。".localized)
+                    .font(.system(size: 11))
+                    .foregroundColor(.secondary)
             }
 
             if let errorMessage {
@@ -917,7 +1009,7 @@ private struct AddCustomDirSheet: View {
                 existingConfigs: existingConfigs
             )
             let config = CustomDirConfig(localPath: localURL.path, externalBasePath: externalBaseURL.path)
-            if let callbackError = onMigrate(config) {
+            if let callbackError = onMigrate(config, carrier) {
                 errorMessage = callbackError
                 return
             }

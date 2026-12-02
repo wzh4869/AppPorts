@@ -7,6 +7,13 @@
 
 import Foundation
 
+/// 目录迁移的承载方式：符号链接，或在外置盘上建卷并挂载到原路径。
+/// 一目录一卷：卷挂载保证同一份数据只有一条合法路径。
+enum DirectoryCarrier: String, Sendable {
+    case link
+    case volume
+}
+
 enum CustomDirStatus {
     static let local = "本地"
     static let linked = "已链接"
@@ -16,6 +23,13 @@ enum CustomDirStatus {
     static let external = "外部"
     static let destinationConflict = "目标冲突"
     static let retainedCopy = "保留副本"
+    /// 卷挂载：目录本身就是外置卷的挂载点，与容器数据共用同一份挂载账本。
+    static let mounted = DataDirStatus.mounted
+    static let pendingMount = DataDirStatus.pendingMount
+    static let volumeMissing = DataDirStatus.volumeMissing
+
+    /// 由挂载账本管理的状态：本地项显示挂载/卸载，不再提供符号链接迁移。
+    static let mountStatuses: Set<String> = [mounted, pendingMount, volumeMissing]
 
     static func localized(_ status: String) -> String {
         switch status {
@@ -35,6 +49,12 @@ enum CustomDirStatus {
             return "目标冲突".localized
         case retainedCopy:
             return "保留副本".localized
+        case mounted:
+            return "已挂载".localized
+        case pendingMount:
+            return "待挂载".localized
+        case volumeMissing:
+            return DataDirStatus.localized(volumeMissing)
         case "处理中":
             return "处理中".localized
         case "等待中":

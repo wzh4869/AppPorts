@@ -322,10 +322,23 @@ struct DataDirOperationButtons: View {
                     .font(.system(size: 13))
                     .foregroundColor(.secondary.opacity(0.5))
                     .help("沙盒应用的容器数据不支持符号链接迁移".localized)
+            } else if !item.isMigratable {
+                // 结构性不可迁移：显示原因，不提供会立刻失败的按钮
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 13))
+                    .foregroundColor(.secondary.opacity(0.5))
+                    .help(item.nonMigratableReason ?? "此目录不支持迁移".localized)
             } else {
-                // 本地：显示「迁移」按钮
-                migrationButton(title: "迁移".localized, icon: "arrow.right.circle.fill") { onMigrate(item) }
-                .help("将数据目录迁移到外部存储".localized)
+                // 本地：显示「迁移」按钮；挂载迁移入口同样适用于工具目录等非容器目录
+                HStack(spacing: 6) {
+                    migrationButton(title: "迁移".localized, icon: "arrow.right.circle.fill") { onMigrate(item) }
+                        .help("将数据目录迁移到外部存储".localized)
+                    if let onMountMigrate {
+                        migrationButton(title: "挂载迁移".localized,
+                                        icon: "externaldrive.fill.badge.plus") { onMountMigrate(item) }
+                            .help("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
+                    }
+                }
             }
         }
     }

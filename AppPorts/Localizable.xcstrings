@@ -1,6 +1,1376 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
+    "承载方式" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "طريقة التحمل"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠁⠗⠗⠊⠑⠗"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Träger"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carrier"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subteno"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo de soporte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mode de support"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "वाहक"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Penopang"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modalità"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "方式"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "방식"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drager"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nośnik"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modo de suporte"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Способ"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รูปแบบ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taşıyıcı"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cách thức"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "承载方式"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "承載方式"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "承载方式"
+          }
+        }
+      }
+    },
+    "在外置盘上创建不限容量的 APFS 卷并挂载到此目录，路径保持唯一。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ينشئ وحدة تخزين APFS بسعة غير محدودة على القرص الخارجي ويحمّلها هنا، مع الحفاظ على مسار واحد."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠗⠑⠁⠞⠑⠎ ⠁⠝ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠦⠕⠇⠥⠍⠑ ⠕⠋ ⠥⠝⠇⠊⠍⠊⠞⠑⠙ ⠉⠁⠏⠁⠉⠊⠞⠽ ⠕⠝ ⠞⠓⠑ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠊⠎⠅ ⠁⠝⠙ ⠍⠕⠥⠝⠞⠎ ⠊⠞ ⠓⠑⠗⠑⠂ ⠅⠑⠑⠏⠊⠝⠛ ⠁ ⠎⠊⠝⠛⠇⠑ ⠏⠁⠞⠓⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellt ein APFS-Volume ohne Kapazitätsbegrenzung auf dem externen Laufwerk und bindet es hier ein – der Pfad bleibt eindeutig."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creates an APFS volume of unlimited capacity on the external disk and mounts it here, keeping a single path."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreas APFS-volumon sen kapacita limo sur la ekstera disko kaj muntas ĝin ĉi tie, konservante unikan vojon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea un volumen APFS de capacidad ilimitada en el disco externo y lo monta aquí, manteniendo una ruta única."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crée un volume APFS sans limite de capacité sur le disque externe et le monte ici, en conservant un chemin unique."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बाहरी डिस्क पर असीमित क्षमता का APFS वॉल्यूम बनाकर इसे यहाँ माउंट करता है, पथ एक ही रहता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membuat volume APFS tanpa batas kapasitas di disk eksternal dan memasangnya di sini, dengan satu jalur tetap unik."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea un volume APFS senza limiti di capacità sul disco esterno e lo monta qui, mantenendo un percorso unico."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外付けディスクに容量制限のない APFS ボリュームを作成し、ここにマウントします（パスは一意のまま）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "외장 디스크에 용량 제한이 없는 APFS 볼륨을 생성하여 여기에 마운트합니다(경로는 하나로 유지)."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maakt een APFS-volume zonder capaciteitslimiet op de externe schijf en koppelt het hier, met één uniek pad."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tworzy wolumin APFS bez limitu pojemności na dysku zewnętrznym i montuje go tutaj, zachowując jedną ścieżkę."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cria um volume APFS de capacidade ilimitada no disco externo e o monta aqui, mantendo um caminho único."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создаёт том APFS без ограничения ёмкости на внешнем диске и монтирует его сюда, сохраняя единственный путь."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สร้างโวลุ่ม APFS ที่ไม่จำกัดความจุบนดิสก์ภายนอกแล้วต่อเชื่อมที่นี่ โดยเส้นทางคงเป็นหนึ่งเดียว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harici diskte kapasite sınırı olmayan bir APFS birimi oluşturup buraya bağlar; yol tek kalır."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tạo ổ APFS không giới hạn dung lượng trên đĩa ngoài và gắn kết tại đây, giữ đường dẫn duy nhất."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在外置盘上创建不限容量的 APFS 卷并挂载到此目录，路径保持唯一。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在外接磁碟上建立不限容量的 APFS 卷宗並掛載到此目錄，路徑保持唯一。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在外置盘上创建不限容量的 APFS 卷并挂载到此目录，路径保持唯一。"
+          }
+        }
+      }
+    },
+    "在原路径留下符号链接，轻量但同一份数据会有两个路径。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يترك ارتباطًا رمزيًا في المسار الأصلي: خفيف، لكن للبيانات نفسها مسارين."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠇⠑⠁⠦⠑⠎ ⠁ ⠎⠽⠍⠃⠕⠇⠊⠉ ⠇⠊⠝⠅ ⠁⠞ ⠞⠓⠑ ⠕⠗⠊⠛⠊⠝⠁⠇ ⠏⠁⠞⠓⠒ ⠇⠊⠛⠓⠞⠺⠑⠊⠛⠓⠞⠂ ⠃⠥⠞ ⠞⠓⠑ ⠎⠁⠍⠑ ⠙⠁⠞⠁ ⠓⠁⠎ ⠞⠺⠕ ⠏⠁⠞⠓⠎⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lässt einen symbolischen Link am Originalpfad: leichtgewichtig, aber dieselben Daten haben zwei Pfade."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leaves a symbolic link at the original path: lightweight, but the same data has two paths."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lasas simbolan ligilon ĉe la origina vojo: malpeza, sed la samaj datumoj havas du vojojn."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deja un enlace simbólico en la ruta original: ligero, pero los mismos datos tienen dos rutas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laisse un lien symbolique au chemin d’origine : léger, mais les mêmes données ont deux chemins."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मूल पथ पर सांकेतिक लिंक छोड़ता है: हल्का, लेकिन एक ही डेटा के दो पथ हो जाते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meninggalkan tautan simbolik di jalur asli: ringan, tetapi data yang sama punya dua jalur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lascia un collegamento simbolico nel percorso originale: leggero, ma gli stessi dati hanno due percorsi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "元のパスにシンボリックリンクを残します。軽量ですが、同じデータに 2 つのパスができます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "원래 경로에 심볼릭 링크를 남깁니다. 가볍지만 같은 데이터에 두 개의 경로가 생깁니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laat een symbolische koppeling op het oorspronkelijke pad: licht, maar dezelfde gegevens hebben twee paden."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozostawia dowiązanie symboliczne w pierwotnej ścieżce: lekko, ale te same dane mają dwie ścieżki."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deixa um link simbólico no caminho original: leve, mas os mesmos dados têm dois caminhos."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оставляет символическую ссылку по исходному пути: легко, но у одних данных два пути."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "วางลิงก์เชิงสัญลักษณ์ไว้ที่เส้นทางเดิม เบา แต่ข้อมูลเดียวกันจะมีสองเส้นทาง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Özgün yolda sembolik bağlantı bırakır: hafif, ama aynı verinin iki yolu olur."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Để lại liên kết tượng trưng tại đường dẫn gốc: nhẹ, nhưng cùng một dữ liệu có hai đường dẫn."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在原路径留下符号链接，轻量但同一份数据会有两个路径。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在原路徑留下符號連結，輕量但同一份資料會有兩個路徑。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在原路径留下符号链接，轻量但同一份数据会有两个路径。"
+          }
+        }
+      }
+    },
+    "符号链接轻量但同一份数据会有两个路径；卷挂载在外置盘上创建不限容量的 APFS 卷，路径保持唯一。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الارتباط الرمزي خفيف لكنه يمنح البيانات نفسها مسارين؛ تحميل وحدة التخزين ينشئ وحدة APFS بسعة غير محدودة على القرص الخارجي ويحافظ على مسار واحد."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁ ⠎⠽⠍⠃⠕⠇⠊⠉ ⠇⠊⠝⠅ ⠊⠎ ⠇⠊⠛⠓⠞⠺⠑⠊⠛⠓⠞ ⠃⠥⠞ ⠛⠊⠦⠑⠎ ⠞⠓⠑ ⠎⠁⠍⠑ ⠙⠁⠞⠁ ⠞⠺⠕ ⠏⠁⠞⠓⠎⠆ ⠁ ⠦⠕⠇⠥⠍⠑ ⠍⠕⠥⠝⠞ ⠉⠗⠑⠁⠞⠑⠎ ⠁⠝ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠦⠕⠇⠥⠍⠑ ⠕⠋ ⠥⠝⠇⠊⠍⠊⠞⠑⠙ ⠉⠁⠏⠁⠉⠊⠞⠽ ⠕⠝ ⠞⠓⠑ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠊⠎⠅ ⠁⠝⠙ ⠅⠑⠑⠏⠎ ⠁ ⠎⠊⠝⠛⠇⠑ ⠏⠁⠞⠓⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein symbolischer Link ist leichtgewichtig, gibt denselben Daten aber zwei Pfade; die Volume-Einbindung erstellt ein APFS-Volume ohne Kapazitätsbegrenzung auf dem externen Laufwerk und behält einen Pfad."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A symbolic link is lightweight but gives the same data two paths; a volume mount creates an APFS volume of unlimited capacity on the external disk and keeps a single path."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simbola ligilo estas malpeza sed donas al la samaj datumoj du vojojn; volum-muntado kreas APFS-volumon sen kapacita limo sur la ekstera disko kaj konservas unikan vojon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El enlace simbólico es ligero pero da dos rutas a los mismos datos; el montaje de volumen crea un volumen APFS de capacidad ilimitada en el disco externo y mantiene una ruta única."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le lien symbolique est léger mais donne deux chemins aux mêmes données ; le montage de volume crée un volume APFS sans limite de capacité sur le disque externe et conserve un chemin unique."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सांकेतिक लिंक हल्का है पर एक ही डेटा के दो पथ बना देता है; वॉल्यूम माउंट बाहरी डिस्क पर असीमित क्षमता का APFS वॉल्यूम बनाकर पथ एक ही रखता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tautan simbolik ringan tetapi membuat data yang sama punya dua jalur; pemasangan volume membuat volume APFS tanpa batas kapasitas di disk eksternal dan menjaga satu jalur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il collegamento simbolico è leggero ma dà due percorsi agli stessi dati; il montaggio del volume crea un volume APFS senza limiti di capacità sul disco esterno e mantiene un percorso unico."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シンボリックリンクは軽量ですが同じデータに 2 つのパスができます。ボリュームマウントは外付けディスクに容量制限のない APFS ボリュームを作成し、パスを一意に保ちます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "심볼릭 링크는 가볍지만 같은 데이터에 두 개의 경로가 생깁니다. 볼륨 마운트는 외장 디스크에 용량 제한이 없는 APFS 볼륨을 생성하고 경로를 하나로 유지합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een symbolische koppeling is licht maar geeft dezelfde gegevens twee paden; volume koppelen maakt een APFS-volume zonder capaciteitslimiet op de externe schijf en houdt één pad."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dowiązanie symboliczne jest lekkie, ale te same dane mają dwie ścieżki; montowanie woluminu tworzy wolumin APFS bez limitu pojemności na dysku zewnętrznym i zachowuje jedną ścieżkę."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O link simbólico é leve, mas dá dois caminhos aos mesmos dados; a montagem de volume cria um volume APFS de capacidade ilimitada no disco externo e mantém um caminho único."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Символическая ссылка легка, но даёт одним данным два пути; монтирование тома создаёт том APFS без ограничения ёмкости на внешнем диске и сохраняет единственный путь."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลิงก์เชิงสัญลักษณ์เบา แต่ทำให้ข้อมูลเดียวกันมีสองเส้นทาง การต่อเชื่อมโวลุ่มสร้างโวลุ่ม APFS ที่ไม่จำกัดความจุบนดิสก์ภายนอกและคงเส้นทางเดียว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sembolik bağlantı hafiftir ama aynı verinin iki yolu olur; birim bağlama harici diskte kapasite sınırı olmayan bir APFS birimi oluşturur ve yolu tek tutar."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liên kết tượng trưng nhẹ nhưng khiến cùng một dữ liệu có hai đường dẫn; gắn kết ổ tạo ổ APFS không giới hạn dung lượng trên đĩa ngoài và giữ đường dẫn duy nhất."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "符号链接轻量但同一份数据会有两个路径；卷挂载在外置盘上创建不限容量的 APFS 卷，路径保持唯一。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "符號連結輕量但同一份資料會有兩個路徑；卷宗掛載在外接磁碟上建立不限容量的 APFS 卷宗，路徑保持唯一。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "符号链接轻量但同一份数据会有两个路径；卷挂载在外置盘上创建不限容量的 APFS 卷，路径保持唯一。"
+          }
+        }
+      }
+    },
+    "选择迁移方式" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر طريقة الترحيل"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠓⠕⠕⠎⠑ ⠠⠓⠕⠺ ⠞⠕ ⠠⠍⠊⠛⠗⠁⠞⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migrationsart wählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose How to Migrate"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elektu migradmanieron"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir método de migración"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir le mode de migration"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "माइग्रेशन का तरीका चुनें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih cara migrasi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli la modalità di migrazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移行方法を選択"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마이그레이션 방식 선택"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies migratiemethode"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz sposób migracji"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolher método de migração"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите способ переноса"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกวิธีโยกย้าย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taşıma yöntemini seçin"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn cách di chuyển"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择迁移方式"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇移轉方式"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择迁移方式"
+          }
+        }
+      }
+    },
+    "符号链接" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ارتباط رمزي"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠎⠽⠍⠃⠕⠇⠊⠉ ⠠⠇⠊⠝⠅"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbolischer Link"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbolic Link"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simbola ligilo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlace simbólico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lien symbolique"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सांकेतिक लिंक"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tautan simbolik"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collegamento simbolico"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シンボリックリンク"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "심볼릭 링크"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbolische koppeling"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dowiązanie symboliczne"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link simbólico"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Символическая ссылка"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลิงก์เชิงสัญลักษณ์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sembolik bağlantı"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liên kết tượng trưng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "符号链接"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "符號連結"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "符号链接"
+          }
+        }
+      }
+    },
+    "卷挂载" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحميل وحدة تخزين"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠦⠕⠇⠥⠍⠑ ⠠⠍⠕⠥⠝⠞"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume-Einbindung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume Mount"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volum-muntado"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montaje de volumen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montage de volume"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "वॉल्यूम माउंट"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pemasangan volume"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montaggio volume"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボリュームマウント"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "볼륨 마운트"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume koppelen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montowanie woluminu"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montagem de volume"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Монтирование тома"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การต่อเชื่อมโวลุ่ม"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Birim bağlama"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gắn kết ổ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卷挂载"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卷宗掛載"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卷挂载"
+          }
+        }
+      }
+    },
+    "挂载卷" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحميل وحدة التخزين"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠍⠕⠥⠝⠞ ⠠⠦⠕⠇⠥⠍⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume einbinden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mount Volume"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Munti volumon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montar volumen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monter le volume"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "वॉल्यूम माउंट करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasang volume"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Monta volume"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボリュームをマウント"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "볼륨 마운트"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume koppelen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zamontuj wolumin"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montar volume"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Смонтировать том"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ต่อเชื่อมโวลุ่ม"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Birimi bağla"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gắn kết ổ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "挂载卷"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "掛載卷宗"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "挂载卷"
+          }
+        }
+      }
+    },
+    "卸载卷" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إلغاء تحميل وحدة التخزين"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠥⠝⠍⠕⠥⠝⠞ ⠠⠦⠕⠇⠥⠍⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume aushängen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unmount Volume"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demunti volumon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desmontar volumen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Démonter le volume"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "वॉल्यूम अनमाउंट करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lepas volume"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Smonta volume"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボリュームをアンマウント"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "볼륨 마운트 해제"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume ontkoppelen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odmontuj wolumin"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desmontar volume"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Размонтировать том"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยกเลิกการต่อเชื่อมโวลุ่ม"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Birimin bağlantısını kaldır"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bỏ gắn kết ổ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卸载卷"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卸載卷宗"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卸载卷"
+          }
+        }
+      }
+    },
+    "在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إنشاء وحدة تخزين APFS على التخزين الخارجي وتحميلها في هذا المجلد، مع الحفاظ على مسار فريد"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠗⠑⠁⠞⠑ ⠁⠝ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠦⠕⠇⠥⠍⠑ ⠕⠝ ⠞⠓⠑ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠎⠞⠕⠗⠁⠛⠑ ⠁⠝⠙ ⠍⠕⠥⠝⠞ ⠊⠞ ⠓⠑⠗⠑⠂ ⠅⠑⠑⠏⠊⠝⠛ ⠁ ⠎⠊⠝⠛⠇⠑ ⠏⠁⠞⠓"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein APFS-Volume auf dem externen Speicher erstellen und hier einbinden – der Pfad bleibt eindeutig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create an APFS volume on the external storage and mount it here, keeping a single path"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Krei volumon APFS sur la ekstera konservilo kaj munti ĝin ĉi tie, konservante unikan vojon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crear un volumen APFS en el almacenamiento externo y montarlo aquí, manteniendo una ruta única"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créer un volume APFS sur le stockage externe et le monter ici, en conservant un chemin unique"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बाहरी स्टोरेज पर APFS वॉल्यूम बनाएँ और इसे यहाँ माउंट करें, पथ अद्वितीय रहे"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buat volume APFS di penyimpanan eksternal dan pasang di sini, dengan satu jalur tetap unik"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea un volume APFS sull’unità esterna e montalo qui, mantenendo un percorso unico"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部ストレージに APFS ボリュームを作成し、ここにマウントします（パスは一意のまま）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "외장 저장 장치에 APFS 볼륨을 생성하여 여기에 마운트합니다(경로는 하나로 유지)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak een APFS-volume op de externe opslag en koppel het hier, met één uniek pad"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utwórz wolumin APFS na nośniku zewnętrznym i zamontuj go tutaj, zachowując jedną ścieżkę"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cria um volume APFS no armazenamento externo e o monta aqui, mantendo um caminho único"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создать том APFS на внешнем накопителе и смонтировать его сюда, сохранив единственный путь"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สร้างดิสก์โวลุ่ม APFS บนอุปกรณ์จัดเก็บข้อมูลภายนอก แล้วต่อเชื่อมที่นี่ โดยเส้นทางคงเป็นหนึ่งเดียว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harici depolamada bir APFS birimi oluşturup buraya bağlayın; yol tek kalır"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tạo ổ APFS trên bộ nhớ ngoài và gắn kết tại đây, giữ đường dẫn duy nhất"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在外接儲存裝置上建立 APFS 卷宗並掛載到此目錄，路徑保持唯一"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一"
+          }
+        }
+      }
+    },
     "保存" : {
       "localizations" : {
         "ar" : {
