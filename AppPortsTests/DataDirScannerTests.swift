@@ -934,6 +934,71 @@ final class DataDirScannerTests: XCTestCase {
         XCTAssertEqual(item.status, DataDirStatus.volumeMissing)
     }
 
+    /// 卷离线时工具目录要进「挂载暂停」名单：工具目录页据此跳过大小统计，
+    /// 否则只读占位会被统计成 0，看起来像数据被清空了。
+    func testKnownToolDirectoryWithOfflineVolumeIsPausedForSizeMeasurement() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let localURL = workspace.homeURL.appendingPathComponent(".gradle").standardizedFileURL
+        try createDirectoryWithPayload(at: localURL)
+
+        let store = ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("scanner-records.plist"))
+        try store.upsert(ContainerMountRecord(
+            appName: "Gradle 缓存",
+            bundleIdentifier: nil,
+            dataDirType: DataDirType.dotFolder.rawValue,
+            mountPointPath: localURL.path,
+            volumeUUID: "11111111-2222-3333-4444-555555555555",
+            volumeName: "AppPorts-Gradle-test",
+            externalRootPath: workspace.externalRootURL.path
+        ))
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: store,
+            isMountPoint: { _ in false },
+            isVolumeOnline: { _ in false }
+        )
+        _ = await scanner.scanKnownDotFolders()
+        let paused = await scanner.pausedMountDirectoriesSnapshot()
+
+        XCTAssertTrue(
+            directoryIncludesPausedMount(at: localURL, pausedMountDirectories: paused),
+            "卷离线的工具目录应进入挂载暂停名单"
+        )
+    }
+
+    func testKnownToolDirectoryMountedIsNotPausedForSizeMeasurement() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let localURL = workspace.homeURL.appendingPathComponent(".gradle").standardizedFileURL
+        try createDirectoryWithPayload(at: localURL)
+
+        let store = ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("scanner-records.plist"))
+        try store.upsert(ContainerMountRecord(
+            appName: "Gradle 缓存",
+            bundleIdentifier: nil,
+            dataDirType: DataDirType.dotFolder.rawValue,
+            mountPointPath: localURL.path,
+            volumeUUID: "11111111-2222-3333-4444-555555555555",
+            volumeName: "AppPorts-Gradle-test",
+            externalRootPath: workspace.externalRootURL.path
+        ))
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: store,
+            isMountPoint: { $0.standardizedFileURL.path == localURL.path },
+            isVolumeOnline: { _ in true }
+        )
+        _ = await scanner.scanKnownDotFolders()
+        let paused = await scanner.pausedMountDirectoriesSnapshot()
+
+        XCTAssertFalse(directoryIncludesPausedMount(at: localURL, pausedMountDirectories: paused))
+    }
+
     private func makeWorkspace() throws -> (rootURL: URL, homeURL: URL, appsURL: URL, externalRootURL: URL) {
         let rootURL = fileManager.temporaryDirectory.appendingPathComponent("DataDirScannerTests-\(UUID().uuidString)")
         let homeURL = rootURL.appendingPathComponent("Home")

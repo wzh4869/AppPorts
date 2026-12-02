@@ -729,6 +729,15 @@ actor DataDirScanner {
     // MARK: - 公共 API
 
     /// 扫描所有内置已知 dotFolder
+    /// 本轮扫描判定为「挂载暂停」的目录（卷未挂载或用户手动卸载）。
+    ///
+    /// 工具目录页据此跳过大小统计，并为只读占位生成可忽略的读问题；
+    /// 容器数据页走 `AppDataBatchPlan` 自带的同名集合。
+    func pausedMountDirectoriesSnapshot() -> Set<URL> {
+        pausedMountDirectories
+    }
+
+    /// 扫描所有内置已知 dotFolder
     ///
     /// 过滤掉不存在的目录，检测每个目录的链接状态。
     ///
@@ -1801,6 +1810,14 @@ actor DataDirScanner {
             guard let bundleID else {
                 mountRecordsByPath[url.path] = record
                 mountRecordsByPath[path] = record
+                // 工具目录同样要离线保护：卷没挂上时原路径只是只读占位，
+                // 把它当成本地数据统计只会得到 0，还会让用户以为数据丢了。
+                if recoveryInspection?.validationError == nil,
+                   !isMountPoint(url) || (try? mountStore.isManuallyUnmounted(record)) == true {
+                    pausedMountDirectories.insert(url)
+                    pausedMountDirectories.insert(url.deletingLastPathComponent().resolvingSymlinksInPath()
+                        .appendingPathComponent(url.lastPathComponent).standardizedFileURL)
+                }
                 continue
             }
 

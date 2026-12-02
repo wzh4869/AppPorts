@@ -1672,6 +1672,7 @@ struct DataDirsView: View {
         directoryScanTask = Task.detached(priority: .userInitiated) {
             let scanner = DataDirScanner()
             let items = await scanner.scanKnownDotFolders(externalRootURL: selectedExternalRoot)
+            let pausedMounts = await scanner.pausedMountDirectoriesSnapshot()
             guard !Task.isCancelled else { return }
             var snapshot = ToolDirectorySizeCacheStore.shared.load()
             let identities = items.map { ToolDirectorySizeCacheStore.identity(for: $0) }
@@ -1679,6 +1680,12 @@ struct DataDirsView: View {
             var missingIndices: [Int] = []
             for i in items.indices {
                 let key = items[i].path.standardizedFileURL.path
+                // 卷没挂上时原路径只是只读占位：统计只会得到 0，还会让用户以为数据被清空了。
+                if directoryIncludesPausedMount(at: items[i].path, pausedMountDirectories: pausedMounts) {
+                    snapshot.entries.removeValue(forKey: key)
+                    initialItems[i].size = "—"
+                    continue
+                }
                 if !forceSizeRefresh, let identity = identities[i],
                    let cached = snapshot.entries[key], cached.identity == identity {
                     initialItems[i].applySize(DirectorySizeResult(bytes: cached.bytes))
@@ -1687,11 +1694,16 @@ struct DataDirsView: View {
                     missingIndices.append(i)
                 }
             }
+            let pausedIssues = items.compactMap { item in
+                DataDirReadIssue.pausedMountIssue(at: item.path, pausedMountDirectories: pausedMounts,
+                                                  isMountPoint: { DiskUtility.isMountPoint($0) })
+            }
             let displayedItems = initialItems
             let pendingIndices = missingIndices
             await MainActor.run {
                 guard self.dotFolderScanToken == scanToken else { return }
                 self.dotFolderItems = displayedItems
+                self.dotFolderReadIssues.append(contentsOf: pausedIssues)
             }
             AppLogger.shared.logContext(
                 "工具目录扫描完成",
