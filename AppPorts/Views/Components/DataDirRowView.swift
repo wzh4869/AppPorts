@@ -358,54 +358,37 @@ struct DataDirOperationButtons: View {
         .help(title)
     }
 
-    /// 「迁移」与「挂载迁移」合成一个按钮：点主体走迁移，只有想换另一种方式才点箭头。
-    /// 两件事并列放会把目录名挤出可见区域，这里把第二种方式收进下拉。
+    /// 「迁移」与「挂载迁移」合成一个按钮。
+    ///
+    /// 用 `Menu` 的 `primaryAction`（对应 AppKit 的 split button）而不是手拼：
+    /// 点主体执行迁移，点箭头展开另一种方式，点击区域由系统保证。
+    /// 胶囊背景必须放在 Menu **外层**——borderlessButton 样式会吃掉 label 里的
+    /// background，之前把背景画在 label 内时整个胶囊是透明的。
     private func splitMigrationButton(compact: Bool = false) -> some View {
-        HStack(spacing: 0) {
-            Button(action: { onMigrate(item) }) {
-                HStack(spacing: 5) {
-                    Image(systemName: "arrow.right.circle.fill")
-                    if !compact { Text("迁移".localized).lineLimit(1) }
+        Menu {
+            if let onMountMigrate {
+                Button { onMountMigrate(item) } label: {
+                    Label("挂载迁移".localized, systemImage: "externaldrive.fill.badge.plus")
                 }
-                .fixedSize(horizontal: true, vertical: true)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundColor(.white)
-                .padding(.leading, inline ? 8 : 10)
-                .padding(.trailing, inline ? 7 : 9)
-                .padding(.vertical, inline ? 7 : 5)
-                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("迁移".localized)
-            .help("将数据目录迁移到外部存储".localized)
-
-            Rectangle()
-                .fill(Color.white.opacity(0.35))
-                .frame(width: 1)
-                .padding(.vertical, 5)
-
-            Menu {
-                if let onMountMigrate {
-                    Button { onMountMigrate(item) } label: {
-                        Label("挂载迁移".localized, systemImage: "externaldrive.fill.badge.plus")
-                    }
-                }
-            } label: {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 9, weight: .semibold))
-                    .foregroundColor(.white)
-                    .padding(.horizontal, inline ? 7 : 9)
-                    .padding(.vertical, inline ? 7 : 5)
-                    .contentShape(Rectangle())
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "arrow.right.circle.fill")
+                if !compact { Text("迁移".localized).lineLimit(1) }
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
-            .accessibilityLabel("迁移方式".localized)
-            .help("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
+            .font(.system(size: 12, weight: .medium))
+        } primaryAction: {
+            onMigrate(item)
         }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.visible)
+        .fixedSize()
+        .foregroundColor(.white)
+        .padding(.horizontal, inline ? 8 : 10)
+        .padding(.vertical, inline ? 7 : 5)
         .background(Capsule().fill(Color.accentColor))
-        .clipShape(Capsule())
+        .accessibilityLabel("迁移方式".localized)
+        .help("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
     }
 
     private func restoreButton(compact: Bool = false) -> some View {
