@@ -2315,7 +2315,9 @@ struct DataDirsView: View {
                 showError = true
                 return
             }
-            NSLog("[AppPorts][writers] guardNoWriters path=%@ detected=%d", url.path, writers.count)
+            AppLogger.shared.logContext("迁移前的写入者检查", details: [
+                ("path", url.path), ("detected", String(writers.count))
+            ])
             guard !writers.isEmpty else { proceed(); return }
             AppLogger.shared.logContext("迁移前发现目录仍被占用", details: [
                 ("path", url.path),
@@ -2539,7 +2541,10 @@ struct DataDirsView: View {
         if requestAssociatedAppExit(for: item, retrying: retrying, continuing: {
             performMountMigrate(item, encryption: encryption, retrying: retrying)
         }) { return }
-        let app = selectedApp
+        // 工具目录页也能走到这里。那边没有「当前应用」的概念，若沿用应用数据页
+        // 选中的应用，会为它建 AppDataMigrationPreparation，随后 refresh 找不到
+        // 这个工具目录而抛 Failure.changed。只有应用数据页才使用 selectedApp。
+        let app = selectedTab == .appDirs ? selectedApp : nil
         let name = app?.displayName ?? item.name
         let bundleID = app.flatMap { (try? resolveRealAppURL($0)).flatMap { CodeSigner.bundleIdentifier(at: $0) } }
         let wholeWeChatAccount = selectedWeChatPolicy.isAccount(item.path)

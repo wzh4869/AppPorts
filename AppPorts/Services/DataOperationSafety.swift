@@ -171,25 +171,50 @@ struct DataOperationSafety: Sendable {
             if errno == EACCES || errno == EPERM { throw Failure.accessDenied(url.path) }
             throw Failure.inspection(url.path)
         }
-        let directory = info.st_mode & S_IFMT == S_IFDIR
+        // 软链本身不是目录，`+D` 不会跟进，外部真实数据目录里的写入者会被漏掉。
+        // 还原场景传入的正是本地链接路径，所以这里解析一次真实目标再判断。
+        // 链接目标不存在时保留原行为：只检查链接本身。
+        var inspected = url
+        var directory = info.st_mode & S_IFMT == S_IFDIR
+        if info.st_mode & S_IFMT == S_IFLNK {
+            var target = stat()
+            if stat(url.path, &target) == 0 {
+                inspected = URL(fileURLWithPath: url.path).resolvingSymlinksInPath()
+                directory = target.st_mode & S_IFMT == S_IFDIR
+            }
+        }
         let selection: [String]
         let timeout: TimeInterval
         if preferWholeVolumeInspection, directory,
-           let mountPoint = DiskUtility.mountedVolumePath(containing: url),
-           DiskUtility.pathsMatch(mountPoint, url.path) {
+           let mountPoint = DiskUtility.mountedVolumePath(containing: inspected),
+           DiskUtility.pathsMatch(mountPoint, inspected.path) {
             selection = ["+f", "--", mountPoint]
             timeout = 30
         } else {
-            selection = directory ? ["+D", url.path] : ["--", url.path]
+            selection = directory ? ["+D", inspected.path] : ["--", inspected.path]
             timeout = directory ? 1800 : 30
         }
         let result = try await runner.run(executable: "/usr/sbin/lsof",
             arguments: ["-nP", "-F", "pcfan"] + selection, timeout: timeout)
-        guard !result.timedOut else { throw Failure.inspectionTimedOut(url.path) }
-        guard [0, 1].contains(result.status) else { throw Failure.inspection(url.path) }
+        // 与 `requireNoKnownWriters` 同一套判定：lsof 遍历受阻时也可能返回 0/1
+        // 并把错误写进 stderr，只看退出码会把不完整的探测当成「没有占用」。
+        let unexplained = Self.unexplainedLsofDiagnostics(in: result.stderrText, root: inspected,
+                                                          excludingRootEntries: excludingRootEntries)
+        let permissionLines = unexplained.filter {
+            let lower = $0.lowercased()
+            return lower.contains("permission denied") || lower.contains("operation not permitted")
+        }
+        if !permissionLines.isEmpty {
+            let failingPath = permissionLines.compactMap(Self.lsofWarningTargetPath(in:)).first ?? inspected.path
+            throw Failure.accessDenied(failingPath)
+        }
+        guard !result.timedOut else { throw Failure.inspectionTimedOut(inspected.path) }
+        guard [0, 1].contains(result.status), unexplained.isEmpty else {
+            throw Failure.inspection(inspected.path)
+        }
         let writers = Self.writerProcesses(in: result.stdoutText,
                                           ownPID: ProcessInfo.processInfo.processIdentifier,
-                                          under: url.path)
+                                          under: inspected.path)
         return await Self.addingParentInfo(to: writers, runner: runner)
     }
 
@@ -201,22 +226,28 @@ struct DataOperationSafety: Sendable {
     static func addingParentInfo(to processes: [WriterProcess],
                                  runner: any ShellCommandRunning = ProcessCommandRunner()) async -> [WriterProcess] {
         guard !processes.isEmpty else { return processes }
-        let list = processes.map { String($0.pid) }.joined(separator: ",")
+        // 一次取全表：既得到写入者的 ppid，也得到父进程自己的命令。
+        // 分两次 `ps -p <pid>` 在高负载或并行测试下更容易失手，而且父进程的
+        // 名字必须单独查——`ps -p <写入者>` 给出的是写入者自己的命令。
         guard let result = try? await runner.run(executable: "/bin/ps",
-                                                 arguments: ["-o", "pid=,ppid=,comm=", "-p", list],
-                                                 timeout: 15) else { return processes }
-        var parents: [Int32: (Int32, String)] = [:]
+                                                 arguments: ["-axo", "pid=,ppid=,comm="],
+                                                 timeout: 20) else { return processes }
+        var table: [Int32: (ppid: Int32, comm: String)] = [:]
         for line in result.stdoutText.split(whereSeparator: \.isNewline) {
             let parts = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
-            guard parts.count == 3, let pid = Int32(parts[0]),
-                  let ppid = Int32(parts[1]) else { continue }
-            parents[pid] = (ppid, String(parts[2]))
+            guard parts.count == 3, let pid = Int32(parts[0]), let ppid = Int32(parts[1]) else { continue }
+            table[pid] = (ppid, String(parts[2]))
         }
+        guard !table.isEmpty else { return processes }
         return processes.map { process in
-            guard let (ppid, command) = parents[process.pid] else { return process }
+            guard let row = table[process.pid] else { return process }
             var updated = process
-            updated.parentPID = ppid
-            updated.parentName = ppid == 1 ? nil : Self.friendlyExecutableName(command)
+            // ppid 一律记录，调用方据此判断是否受其他进程管理；
+            // launchd（1）不是「父应用」，不参与名称查询。
+            updated.parentPID = row.ppid
+            updated.parentName = row.ppid == 1
+                ? nil
+                : table[row.ppid].map { Self.friendlyExecutableName($0.comm) }
             return updated
         }
     }

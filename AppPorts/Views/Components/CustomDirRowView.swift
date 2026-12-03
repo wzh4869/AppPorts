@@ -113,17 +113,23 @@ struct CustomDirRowView: View {
                     Button("还原到本地".localized) { onRestore(entry) }
                 }
             } else if entry.kind == .local,
-                      [CustomDirStatus.pendingMount, CustomDirStatus.volumeMissing].contains(entry.status),
+                      [CustomDirStatus.pendingMount, CustomDirStatus.volumeMissing,
+                       CustomDirStatus.waitingForUnlock].contains(entry.status),
                       let onMount {
                 Divider()
-                Button("挂载卷".localized) { onMount(entry) }
+                Button(entry.status == CustomDirStatus.waitingForUnlock ? "解锁卷".localized : "挂载卷".localized) {
+                    onMount(entry)
+                }
             }
             if showsDeleteLinkButton {
                 Divider()
                 Button("断开链接".localized) { onDeleteLink(entry) }
             }
             Divider()
+            // 卷还挂着时移除记录会删掉配置却留下 ContainerMountRecord：
+            // 行消失了，卸载/还原入口也跟着消失，只能从账本里手动收拾。
             Button("移除记录".localized) { onRemove(entry.config) }
+                .disabled(entry.status == CustomDirStatus.mounted)
         }
     }
 }

@@ -27,9 +27,12 @@ enum CustomDirStatus {
     static let mounted = DataDirStatus.mounted
     static let pendingMount = DataDirStatus.pendingMount
     static let volumeMissing = DataDirStatus.volumeMissing
+    /// 加密卷在线但未解锁。与 `isVolumeBacked` 使用的 `DataDirStatus.mountStatuses`
+    /// 保持一致，否则这类条目会掉进本地列且没有任何解锁入口。
+    static let waitingForUnlock = DataDirStatus.waitingForUnlock
 
     /// 由挂载账本管理的状态：本地项显示挂载/卸载，不再提供符号链接迁移。
-    static let mountStatuses: Set<String> = [mounted, pendingMount, volumeMissing]
+    static let mountStatuses: Set<String> = [mounted, pendingMount, volumeMissing, waitingForUnlock]
 
     static func localized(_ status: String) -> String {
         switch status {

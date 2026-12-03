@@ -488,7 +488,12 @@ struct CustomDirsView: View {
                 guard isVisible, refreshRequestID == requestID, configs == requestedConfigs else { return }
                 pairs = result
                 selectedLocalIDs.formIntersection(Set(result.map(\.local.id)))
-                selectedExternalIDs.formIntersection(Set(result.map(\.external.id)))
+                // 外部列对卷挂载展示的是本地条目（存 local.id），链接行存 external.id，
+                // 两个都要保留，否则每次刷新都会把卷行的选中清掉。
+                selectedExternalIDs.formIntersection(
+                    Set(result.map(\.external.id))
+                        .union(result.filter { $0.config.isVolumeCarrier }.map(\.local.id))
+                )
                 isScanning = false
             }
         }
@@ -784,7 +789,9 @@ struct CustomDirsView: View {
                     showError = true
                     return
                 }
-                NSLog("[AppPorts][writers] submit path=%@ detected=%d", source.path, writers.count)
+                AppLogger.shared.logContext("提交目录任务前的写入者检查", details: [
+                    ("path", source.path), ("detected", String(writers.count))
+                ])
                 guard !writers.isEmpty else { continue }
                 let allowed = await WriterInterventionPanel.shared.present(targetPath: source.path, processes: writers)
                 guard allowed else {

@@ -230,14 +230,47 @@ struct DataOperationSafetyTests {
         #expect(writers.first?.name == "Editor")
     }
 
-    @Test("父进程信息让界面能识别「杀了又被重启」")
-    func parentInfoIsResolved() async {
-        let processes = await DataOperationSafety.addingParentInfo(to: [
-            WriterProcess(pid: Int32(ProcessInfo.processInfo.processIdentifier), name: "self", paths: [])
-        ])
-        // 测试进程一定有父进程；能取回 ppid 就说明解析链路通了。
-        #expect(processes.first?.parentPID != nil)
+    /// 返回固定进程表的 `ps`，避免用例依赖真实进程状态。
+    private struct ProcessTableRunner: ShellCommandRunning {
+        let output: String
+        func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+            #expect(executable == "/bin/ps")
+            #expect(arguments == ["-axo", "pid=,ppid=,comm="])
+            return ShellCommandResult(status: 0, standardOutput: Data(output.utf8),
+                                      standardError: Data(), timedOut: false)
+        }
+    }
+
+    @Test("父进程名取父进程自己的命令，不是写入者的")
+    func parentInfoUsesParentCommand() async {
+        // 写入者 901 由 OpenCode 拉起，两者可执行文件名不同。
+        // 旧实现会把写入者自己的命令当成父进程名，界面就会出现
+        // 「退出 opencode-cli」却向 OpenCode 发退出请求。
+        let table = """
+            900     1 /Applications/OpenCode.app/Contents/MacOS/OpenCode
+            901   900 /Applications/OpenCode.app/Contents/Resources/opencode-cli
+            """
+        let processes = await DataOperationSafety.addingParentInfo(
+            to: [WriterProcess(pid: 901, name: "opencode-cli", paths: [])],
+            runner: ProcessTableRunner(output: table)
+        )
         #expect(processes.count == 1)
+        #expect(processes.first?.parentPID == 900)
+        #expect(processes.first?.parentName == "OpenCode")
+    }
+
+    @Test("直接由 launchd 拉起的进程不算受其他进程管理")
+    func parentInfoIgnoresLaunchd() async {
+        let table = """
+            901     1 /usr/bin/some-daemon
+            """
+        let processes = await DataOperationSafety.addingParentInfo(
+            to: [WriterProcess(pid: 901, name: "some-daemon", paths: [])],
+            runner: ProcessTableRunner(output: table)
+        )
+        #expect(processes.first?.parentPID == 1)
+        #expect(processes.first?.parentName == nil)
+        #expect(processes.first?.isManagedByAnotherProcess == false)
     }
 
     @Test("从可执行路径取出应用名")

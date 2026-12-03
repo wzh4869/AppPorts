@@ -877,7 +877,9 @@ actor DataDirScanner {
                     let baseCanonical = base.resolvingSymlinksInPath().path
                     return url.path.hasPrefix(base.path + "/") || canonical.hasPrefix(baseCanonical + "/")
                 }
-                guard insideContainerBase else { continue }
+                // 路径索引与离线保护不区分目录类型：挂载账本按路径生效，
+                // 应用数据页现在也能卷挂载 Application Support 这类非容器目录，
+                // 跳过它们会让这些目录失去挂载状态与离线保护。
                 mountRecordsByPath[url.path] = record
                 mountRecordsByPath[canonical] = record
                 if inspection.validationError == nil,
@@ -890,7 +892,8 @@ actor DataDirScanner {
                 }
                 if let bundleID = record.bundleIdentifier, !bundleID.isEmpty {
                     mountsByBundleID[bundleID, default: []].append(record)
-                } else {
+                } else if insideContainerBase {
+                    // 无归属信息的旧记录仍按容器路径匹配，非容器路径无从归属，跳过。
                     legacyMounts.append(record)
                 }
             }
@@ -1824,17 +1827,23 @@ actor DataDirScanner {
             let containerBases = ["Library/Containers", "Library/Group Containers"].map {
                 homeDir.appendingPathComponent($0).standardizedFileURL
             }
-            guard containerBases.contains(where: { base in
+            let insideContainerBase = containerBases.contains { base in
                 let canonical = base.resolvingSymlinksInPath().path
                 let source = url.resolvingSymlinksInPath().path
                 return url.path.hasPrefix(base.path + "/") || source.hasPrefix(canonical + "/")
-            }) else { continue }
-            let root = homeDir.appendingPathComponent("Library/Containers/" + bundleID).standardizedFileURL.path
-            let canonicalRoot = URL(fileURLWithPath: root).resolvingSymlinksInPath().path
-            let legacyIdentityMatches = record.bundleIdentifier == nil
-                && (url.path == root || url.path.hasPrefix(root + "/")
-                    || path == canonicalRoot || path.hasPrefix(canonicalRoot + "/"))
-            guard record.bundleIdentifier == bundleID || legacyIdentityMatches else { continue }
+            }
+            if insideContainerBase {
+                let root = homeDir.appendingPathComponent("Library/Containers/" + bundleID).standardizedFileURL.path
+                let canonicalRoot = URL(fileURLWithPath: root).resolvingSymlinksInPath().path
+                let legacyIdentityMatches = record.bundleIdentifier == nil
+                    && (url.path == root || url.path.hasPrefix(root + "/")
+                        || path == canonicalRoot || path.hasPrefix(canonicalRoot + "/"))
+                guard record.bundleIdentifier == bundleID || legacyIdentityMatches else { continue }
+            } else {
+                // 非容器挂载（Application Support、Caches 等）按归属信息校验：
+                // 没有归属信息的旧记录一律不归到具体应用，避免串目录。
+                guard record.bundleIdentifier == bundleID else { continue }
+            }
             mountRecordsByPath[url.path] = record
             mountRecordsByPath[path] = record
             // Offline guards hide external data even when automatic mounting is not paused.

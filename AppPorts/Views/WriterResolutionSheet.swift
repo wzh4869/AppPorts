@@ -144,23 +144,30 @@ struct WriterResolutionSheet: View {
         errorMessage = nil
         let targets = remaining.filter { $0.parentName == parentName }.compactMap(\.parentPID)
         let unique = Array(Set(targets))
-        let apps = NSRunningApplication.runningApplications(withBundleIdentifier: parentName)
         for pid in unique where pid != 1 {
+            // 先按 PID 拿到应用并请求正常退出：GUI 应用会走自己的「保存并退出」流程。
+            // 直接发信号会跳过未保存文档确认，用户选「退出父应用」反而丢掉编辑内容。
+            if let app = NSRunningApplication(processIdentifier: pid), app.terminate() {
+                continue
+            }
             if kill(pid, SIGTERM) != 0, errno != ESRCH {
                 AppLogger.shared.logContext("退出父应用失败", details: [
                     ("parent", parentName), ("pid", String(pid)), ("errno", String(errno))
                 ], level: "WARN")
             }
         }
-        if !apps.isEmpty {
-            apps.forEach { $0.terminate() }
-        }
         // 应用退出需要时间，轮询等待它真的释放目录。
         var still: [WriterProcess] = []
         for _ in 0..<10 {
             try? await Task.sleep(nanoseconds: 500_000_000)
             let safety = DataOperationSafety()
-            still = (try? await safety.detectWriterProcesses(at: URL(fileURLWithPath: targetPath))) ?? []
+            do {
+                still = try await safety.detectWriterProcesses(at: URL(fileURLWithPath: targetPath))
+            } catch {
+                busy = false
+                errorMessage = "无法检查目录是否被占用，已停止操作：".localized + targetPath
+                return
+            }
             if still.isEmpty { break }
         }
         busy = false
@@ -188,14 +195,22 @@ struct WriterResolutionSheet: View {
         }
         // 杀完必须重新探测：进程可能延迟退出，也可能有别的接手。
         let safety = DataOperationSafety()
-        let still = (try? await safety.detectWriterProcesses(at: URL(fileURLWithPath: targetPath))) ?? []
+        let still: [WriterProcess]
+        do {
+            still = try await safety.detectWriterProcesses(at: URL(fileURLWithPath: targetPath))
+        } catch {
+            busy = false
+            errorMessage = "无法检查目录是否被占用，已停止操作：".localized + targetPath
+            return
+        }
         busy = false
         guard still.isEmpty else {
             remaining = still
             selection = Set(still.map(\.pid))
-            // 出现新的 pid 说明是父应用重新拉起的，继续杀子进程不会有结果。
+            // 只看 pid 差集：出现原来没有的 pid 才是被重新拉起。
+            // 「有父进程」不是重启证据——原来的进程本来就可能由应用启动。
             let restartedNow = !Set(still.map(\.pid)).isSubset(of: Set(processes.map(\.pid)))
-            restarted = restartedNow || still.contains { $0.isManagedByAnotherProcess }
+            restarted = restartedNow
             errorMessage = restartedNow ? nil : "仍有进程占用目录，请确认它们已经退出后再试。".localized
             return
         }
@@ -217,6 +232,8 @@ final class WriterInterventionPanel {
     static let shared = WriterInterventionPanel()
     private var window: NSWindow?
     private var continuation: CheckedContinuation<Bool, Never>?
+    /// 等待展示的请求。写入者的处理必须串行，否则 continuation 会被覆盖。
+    private var pending: [(String, [WriterProcess], CheckedContinuation<Bool, Never>)] = []
 
     /// 展示占用处理窗口，等用户处理完再返回。
     ///
@@ -224,38 +241,76 @@ final class WriterInterventionPanel {
     /// 和正在进行的视图更新抢事件循环，实测窗口可能根本不出现却直接返回。
     /// 这里改用 `withCheckedContinuation` + 浮层窗口，事件循环完全交给 AppKit。
     func present(targetPath: String, processes: [WriterProcess]) async -> Bool {
-        NSLog("[AppPorts][writers] present path=%@ count=%d", targetPath, processes.count)
+        AppLogger.shared.logContext("占用处理界面请求", details: [
+            ("path", targetPath), ("count", String(processes.count))
+        ])
         return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            self.continuation = continuation
-            let view = WriterResolutionSheet(targetPath: targetPath, processes: processes) { [weak self] proceed in
-                self?.finish(proceed)
-            }
-            let hosting = NSHostingView(rootView: view)
-            var size = hosting.fittingSize
-            if size.width < 480 { size.width = 560 }
-            if size.height < 240 { size.height = 520 }
-            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
-                                  styleMask: [.titled, .closable],
-                                  backing: .buffered, defer: false)
-            window.title = "目录仍被占用".localized
-            window.isReleasedWhenClosed = false
-            window.contentView = hosting
-            // 浮在最前，避免被主窗口盖住后用户以为「什么都没发生」。
-            window.level = .modalPanel
-            window.center()
-            self.window = window
-            NSApp.activate(ignoringOtherApps: true)
-            window.makeKeyAndOrderFront(nil)
-            NSLog("[AppPorts][writers] shown visible=%d frame=%@",
-                  window.isVisible ? 1 : 0, NSStringFromRect(window.frame))
+            // 多选还原会为每个目录各起一次异步检查，可能同时走到这里。
+            // 直接覆盖 continuation 会让前一个目录永久挂起，而且它的回调
+            // 可能去放行后一个目录的操作，所以必须排队，一次只展示一个。
+            pending.append((targetPath, processes, continuation))
+            drainIfIdle()
         }
     }
 
+    /// 一次只展示一个请求；上一个结束（完成或取消）后再展示下一个。
+    private func drainIfIdle() {
+        guard continuation == nil, !pending.isEmpty else { return }
+        let (targetPath, processes, continuation) = pending.removeFirst()
+        self.continuation = continuation
+        let view = WriterResolutionSheet(targetPath: targetPath, processes: processes) { [weak self] proceed in
+            self?.finish(proceed)
+        }
+        let hosting = NSHostingView(rootView: view)
+        var size = hosting.fittingSize
+        if size.width < 480 { size.width = 560 }
+        if size.height < 240 { size.height = 520 }
+        let window = CloseReportingWindow(contentRect: NSRect(origin: .zero, size: size),
+                                          styleMask: [.titled, .closable],
+                                          backing: .buffered, defer: false)
+        window.title = "目录仍被占用".localized
+        window.isReleasedWhenClosed = false
+        window.contentView = hosting
+        // 浮在最前，避免被主窗口盖住后用户以为「什么都没发生」。
+        window.level = .modalPanel
+        // 标题栏的红色关闭按钮是启用的：不接管它的话 continuation 永远不返回，
+        // 等待中的目录操作会一直挂在那里。关闭视同「取消」。
+        window.onClose = { [weak self] in self?.finish(false) }
+        window.center()
+        self.window = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+        AppLogger.shared.logContext("占用处理界面已展示", details: [
+            ("path", targetPath), ("visible", window.isVisible ? "1" : "0")
+        ])
+    }
+
     private func finish(_ proceed: Bool) {
-        NSLog("[AppPorts][writers] finish proceed=%d", proceed ? 1 : 0)
+        AppLogger.shared.logContext("占用处理界面结束", details: [("proceed", proceed ? "1" : "0")])
+        let window = self.window
+        self.window = nil
         window?.orderOut(nil)
-        window = nil
+        let continuation = self.continuation
+        self.continuation = nil
         continuation?.resume(returning: proceed)
-        continuation = nil
+        drainIfIdle()
+    }
+}
+
+/// 把标题栏关闭按钮转成一次显式回调。
+private final class CloseReportingWindow: NSWindow, NSWindowDelegate {
+    var onClose: (() -> Void)?
+    private var didReportClose = false
+
+    override init(contentRect: NSRect, styleMask style: NSWindow.StyleMask,
+                  backing backingStoreType: NSWindow.BackingStoreType, defer flag: Bool) {
+        super.init(contentRect: contentRect, styleMask: style, backing: backingStoreType, defer: flag)
+        delegate = self
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard !didReportClose else { return }
+        didReportClose = true
+        onClose?()
     }
 }
