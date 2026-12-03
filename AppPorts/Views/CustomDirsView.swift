@@ -91,14 +91,28 @@ struct CustomDirsView: View {
         }
     }
 
+    /// 该记录当前是否真的由 APFS 卷承载。
+    ///
+    /// 只看 `isVolumeCarrier` 不够：还原之后配置里的载体仍然是「卷挂载」，
+    /// 但数据已经搬回本地，此时它就是一个普通本地文件夹，应该回到「本地」列。
+    /// `DataDirStatus.mountStatuses` 正是「卷还在承载」的几个状态。
+    private func isVolumeBacked(_ pair: CustomDirPair) -> Bool {
+        pair.config.isVolumeCarrier && DataDirStatus.mountStatuses.contains(pair.local.status)
+    }
+
     private var localEntries: [CustomDirEntry] {
-        filteredPairs.map(\.local)
+        // 由卷承载的记录归到「外部」列；本地列只放普通文件夹。
+        filteredPairs.filter { !isVolumeBacked($0) }.map(\.local)
     }
 
     private var externalEntries: [CustomDirEntry] {
-        // 卷挂载没有外部文件夹：卷建在外置盘容器里，挂载点就是原路径，
-        // 硬凑一条「/Volumes/盘/目录名」只会永远显示「未找到」。
-        filteredPairs.filter { !$0.config.isVolumeCarrier }.map { pair in
+        filteredPairs.compactMap { pair -> CustomDirEntry? in
+            if pair.config.isVolumeCarrier {
+                // 卷挂载没有「/Volumes/盘/目录名」这种外部文件夹路径——载体是 APFS 卷，
+                // 挂载点就是本地原路径。由卷承载时用本地条目展示；已经还原的目录
+                // 就是普通本地文件夹，只出现在左侧，不在外部列留一条「未找到」的残影。
+                return isVolumeBacked(pair) ? pair.local : nil
+            }
             var entry = pair.external
             if pair.local.status == CustomDirStatus.local,
                CustomDirRecoveryEligibility.isRetainedExternalCopy(config: pair.config, groups: transferGroups) {
@@ -113,7 +127,12 @@ struct CustomDirsView: View {
     }
 
     private var selectedExternalPairs: [CustomDirPair] {
-        pairs.filter { selectedExternalIDs.contains($0.external.id) }
+        pairs.filter { pair in
+            // 卷挂载在「外部」列展示的是本地条目（载体是卷本身，没有单独的外部路径），
+            // 因此选中集合里记录的是 local.id 而不是 external.id。
+            selectedExternalIDs.contains(pair.external.id)
+                || (pair.config.isVolumeCarrier && selectedExternalIDs.contains(pair.local.id))
+        }
     }
 
     private func activeJob(for config: CustomDirConfig) -> MigrationJob? {
@@ -127,6 +146,8 @@ struct CustomDirsView: View {
     private var relinkablePairs: [CustomDirPair] {
         selectedExternalPairs.filter {
             activeJob(for: $0.config) == nil &&
+            // 「接回」只针对符号链接载体；卷挂载的接回语义是挂载，走另一条路径。
+            !$0.config.isVolumeCarrier &&
             $0.external.status == CustomDirStatus.pendingRelink
                 && !CustomDirRecoveryEligibility.isRetainedExternalCopy(config: $0.config, groups: transferGroups)
         }
@@ -134,11 +155,14 @@ struct CustomDirsView: View {
 
     /// 已挂载的卷挂载目录：可以直接还原（卸载卷 + 数据回迁）。
     ///
-    /// 卷挂载的目录只出现在「本地」列（外部列排除了 `isVolumeCarrier`），
-    /// 所以选中集合是 `selectedLocalIDs` 而不是 `selectedExternalIDs`。
+    /// 卷挂载记录归在「外部文件夹/卷」列，但展示的是本地条目——载体是卷本身，
+    /// 没有单独的「/Volumes/盘/目录名」外部路径。`selectedExternalPairs` 为此
+    /// 同时认 `local.id`，这里按 `isVolumeCarrier` 挑出来。
     private var volumeRestorablePairs: [CustomDirPair] {
-        selectedLocalPairs.filter {
-            activeJob(for: $0.config) == nil && $0.local.status == CustomDirStatus.mounted
+        selectedExternalPairs.filter {
+            activeJob(for: $0.config) == nil
+                && $0.config.isVolumeCarrier
+                && $0.local.status == CustomDirStatus.mounted
         }
     }
 
@@ -149,7 +173,9 @@ struct CustomDirsView: View {
 
     private var restorablePairs: [CustomDirPair] {
         selectedExternalPairs.filter {
-            activeJob(for: $0.config) == nil && (
+            activeJob(for: $0.config) == nil &&
+            // 卷挂载的还原由 volumeRestorablePairs 负责，两者不能重叠。
+            !$0.config.isVolumeCarrier && (
                 $0.external.status == CustomDirStatus.linked
                     || ($0.external.status == CustomDirStatus.pendingRelink
                         && CustomDirRecoveryEligibility.canRestoreMissingSource(config: $0.config, managedLinks: managedLinks))
@@ -275,6 +301,7 @@ struct CustomDirsView: View {
                             onRemove: removeConfig,
                             onMount: mountEntry,
                             onUnmount: unmountEntry,
+                            onRestore: restoreVolumeEntry,
                             activeStatus: activeJob?.badgeStatus,
                             onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
                         )
@@ -309,7 +336,7 @@ struct CustomDirsView: View {
     private var externalPane: some View {
         VStack(spacing: 0) {
             ContentView.HeaderView(
-                title: "外部文件夹".localized,
+                title: "外部文件夹/卷".localized,
                 subtitle: "%lld 个目录".localizedFormat(Int64(configs.count)),
                 icon: "externaldrive.fill",
                 iconColumnWidth: 40,
@@ -335,6 +362,7 @@ struct CustomDirsView: View {
                             onRemove: removeConfig,
                             onMount: mountEntry,
                             onUnmount: unmountEntry,
+                            onRestore: restoreVolumeEntry,
                             activeStatus: activeJob?.badgeStatus,
                             onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
                         )
@@ -696,6 +724,27 @@ struct CustomDirsView: View {
         submitDirectoryTasks(title: "挂载卷".localized, pairs: [pair]) { _, _ in
             try await ContainerVolumeMigrator().mount(record: record, resumingManualPause: true)
             return nil
+        }
+    }
+
+    /// 卷挂载目录的还原：卸载卷并把数据搬回本地。
+    ///
+    /// 与「卸载卷」的区别是数据处理：卸载只是把卷摘下去，外置盘上的数据原样保留；
+    /// 还原会走容器迁移的同一套校验与清理，把数据真正搬回本地。
+    private func restoreVolumeEntry(_ entry: CustomDirEntry) {
+        guard entry.kind == .local else { return }
+        guard let record = ContainerMountStore.shared.record(forMountPoint: entry.url) else {
+            errorMessage = "找不到该目录的挂载记录".localized
+            showError = true
+            return
+        }
+        guard let pair = pairs.first(where: { $0.config.id == entry.config.id }) else { return }
+        submitDirectoryTasks(title: "还原目录".localized, pairs: [pair]) { _, handler in
+            try await ContainerVolumeMigrator().restoreAndComplete(
+                record: record,
+                estimatedTotalBytes: pair.local.sizeBytes,
+                progressHandler: handler
+            )?.message
         }
     }
 

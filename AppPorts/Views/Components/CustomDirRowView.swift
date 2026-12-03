@@ -16,6 +16,8 @@ struct CustomDirRowView: View {
     /// 卷挂载：本地项本身就是外置卷的挂载点，由挂载账本管理。
     var onMount: ((CustomDirEntry) -> Void)? = nil
     var onUnmount: ((CustomDirEntry) -> Void)? = nil
+    /// 还原：卸载卷并把数据搬回本地。与「卸载卷」不同，后者会把数据留在外置盘上。
+    var onRestore: ((CustomDirEntry) -> Void)? = nil
     var activeStatus: String? = nil
     var onViewTask: (() -> Void)? = nil
 
@@ -102,9 +104,14 @@ struct CustomDirRowView: View {
             Divider()
             Button("查看进度".localized, action: onViewTask)
         } else {
-            if entry.kind == .local, entry.status == CustomDirStatus.mounted, let onUnmount {
-                Divider()
-                Button("卸载卷".localized) { onUnmount(entry) }
+            if entry.kind == .local, entry.status == CustomDirStatus.mounted {
+                if let onUnmount {
+                    Divider()
+                    Button("卸载卷".localized) { onUnmount(entry) }
+                }
+                if let onRestore {
+                    Button("还原到本地".localized) { onRestore(entry) }
+                }
             } else if entry.kind == .local,
                       [CustomDirStatus.pendingMount, CustomDirStatus.volumeMissing].contains(entry.status),
                       let onMount {
