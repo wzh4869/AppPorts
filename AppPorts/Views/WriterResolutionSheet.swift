@@ -29,6 +29,13 @@ struct WriterResolutionSheet: View {
 
     private var all: [WriterProcess] { remaining.isEmpty ? processes : remaining }
 
+    /// 有父进程说明的行走两行半，比普通行高一些。
+    private var listHeight: CGFloat {
+        let rowHeight: CGFloat = all.contains { $0.isManagedByAnotherProcess } ? 58 : 42
+        let separators = CGFloat(max(all.count - 1, 0))
+        return min(CGFloat(all.count) * rowHeight + separators, 220)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("以下进程正在使用这个目录".localized)
@@ -57,7 +64,9 @@ struct WriterResolutionSheet: View {
                         }
                     }
                 }
-                .frame(maxHeight: 220)
+                // 按内容定高：ScrollView 给 maxHeight 会在 VStack 里被拉满，
+                // 只有一两个进程时下半屏全是空白。
+                .frame(height: listHeight)
             }
 
             if restarted, let parent = remaining.compactMap(\.parentName).first(where: { $0.isEmpty == false }) {
@@ -207,39 +216,46 @@ struct WriterResolutionSheet: View {
 final class WriterInterventionPanel {
     static let shared = WriterInterventionPanel()
     private var window: NSWindow?
+    private var continuation: CheckedContinuation<Bool, Never>?
 
-    /// 同步模态：返回 true 表示占用已清空、可以继续原操作。
-    func run(targetPath: String, processes: [WriterProcess]) -> Bool {
-        let view = WriterResolutionSheet(targetPath: targetPath, processes: processes) { [weak self] proceed in
-            guard let self else { return }
-            NSApp.stopModal(withCode: proceed ? .OK : .cancel)
-            self.window?.orderOut(nil)
-            self.window = nil
+    /// 展示占用处理窗口，等用户处理完再返回。
+    ///
+    /// 不用 `NSApp.runModal`：它会在 SwiftUI 的 `Task` 里另起一个 runloop，
+    /// 和正在进行的视图更新抢事件循环，实测窗口可能根本不出现却直接返回。
+    /// 这里改用 `withCheckedContinuation` + 浮层窗口，事件循环完全交给 AppKit。
+    func present(targetPath: String, processes: [WriterProcess]) async -> Bool {
+        NSLog("[AppPorts][writers] present path=%@ count=%d", targetPath, processes.count)
+        return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+            self.continuation = continuation
+            let view = WriterResolutionSheet(targetPath: targetPath, processes: processes) { [weak self] proceed in
+                self?.finish(proceed)
+            }
+            let hosting = NSHostingView(rootView: view)
+            var size = hosting.fittingSize
+            if size.width < 480 { size.width = 560 }
+            if size.height < 240 { size.height = 520 }
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+                                  styleMask: [.titled, .closable],
+                                  backing: .buffered, defer: false)
+            window.title = "目录仍被占用".localized
+            window.isReleasedWhenClosed = false
+            window.contentView = hosting
+            // 浮在最前，避免被主窗口盖住后用户以为「什么都没发生」。
+            window.level = .modalPanel
+            window.center()
+            self.window = window
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            NSLog("[AppPorts][writers] shown visible=%d frame=%@",
+                  window.isVisible ? 1 : 0, NSStringFromRect(window.frame))
         }
-        let hosting = NSHostingView(rootView: view)
-        // fittingSize 在首次布局前可能返回 0，给一组兜底尺寸避免窗口塌陷。
-        var size = hosting.fittingSize
-        if size.width < 480 { size.width = 560 }
-        if size.height < 240 { size.height = 520 }
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
-                              styleMask: [.titled, .closable],
-                              backing: .buffered, defer: false)
-        window.title = "目录仍被占用".localized
-        window.isReleasedWhenClosed = false
-        window.contentView = hosting
-        window.center()
-        self.window = window
-        let response = NSApp.runModal(for: window)
-        window.orderOut(nil)
-        self.window = nil
-        return response == .OK
     }
 
-    /// 取消不需要交互的遗留窗口（例如调用方提前退出）。
-    func dismiss() {
-        guard window != nil else { return }
-        NSApp.stopModal(withCode: .cancel)
+    private func finish(_ proceed: Bool) {
+        NSLog("[AppPorts][writers] finish proceed=%d", proceed ? 1 : 0)
         window?.orderOut(nil)
         window = nil
+        continuation?.resume(returning: proceed)
+        continuation = nil
     }
 }

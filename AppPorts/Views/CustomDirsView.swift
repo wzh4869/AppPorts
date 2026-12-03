@@ -132,6 +132,21 @@ struct CustomDirsView: View {
         }
     }
 
+    /// 已挂载的卷挂载目录：可以直接还原（卸载卷 + 数据回迁）。
+    ///
+    /// 卷挂载的目录只出现在「本地」列（外部列排除了 `isVolumeCarrier`），
+    /// 所以选中集合是 `selectedLocalIDs` 而不是 `selectedExternalIDs`。
+    private var volumeRestorablePairs: [CustomDirPair] {
+        selectedLocalPairs.filter {
+            activeJob(for: $0.config) == nil && $0.local.status == CustomDirStatus.mounted
+        }
+    }
+
+    /// 两种载体都能还原，按钮文案与可用状态统一按这个集合算。
+    private var allRestorablePairs: [CustomDirPair] {
+        volumeRestorablePairs + restorablePairs
+    }
+
     private var restorablePairs: [CustomDirPair] {
         selectedExternalPairs.filter {
             activeJob(for: $0.config) == nil && (
@@ -347,7 +362,7 @@ struct CustomDirsView: View {
                         .frame(minWidth: 100, minHeight: 22)
                 }
                 .buttonStyle(AppListPrimaryButtonStyle(isSecondary: true))
-                .disabled(restorablePairs.isEmpty)
+                .disabled(allRestorablePairs.isEmpty)
 
                 Button(action: relinkSelected) {
                     Label(relinkButtonTitle, systemImage: "link")
@@ -394,10 +409,11 @@ struct CustomDirsView: View {
     }
 
     private var restoreButtonTitle: String {
-        if restorablePairs.isEmpty {
+        let count = allRestorablePairs.count
+        if count == 0 {
             return "还原文件夹".localized
         }
-        return "还原 %lld 个文件夹".localizedFormat(Int64(restorablePairs.count))
+        return "还原 %lld 个文件夹".localizedFormat(Int64(count))
     }
 
     private func addConfig(_ config: CustomDirConfig) -> String? {
@@ -560,38 +576,6 @@ struct CustomDirsView: View {
     }
 
     private func startMigration(of selectedPairs: [CustomDirPair], carrier: DirectoryCarrier) {
-        // 迁移要求目录在复制期间不被写入，否则搬过去的内容可能不完整。
-        let sources = selectedPairs.map { $0.local.url }
-        Task { @MainActor in
-            let safety = DataOperationSafety()
-            for source in sources {
-                var writers: [WriterProcess] = []
-                do {
-                    writers = try await safety.detectWriterProcesses(at: source)
-                } catch {
-                    // 探测失败不能当作「没有占用」放行：那正是数据可能被写坏的场景。
-                    AppLogger.shared.logError("迁移前占用探测失败", error: error,
-                                              context: [("local_path", source.path)])
-                    errorMessage = "无法检查目录是否被占用，已停止迁移：".localized + source.path
-                    showError = true
-                    return
-                }
-                guard !writers.isEmpty else { continue }
-                AppLogger.shared.logContext("迁移前发现目录仍被占用", details: [
-                    ("path", source.path),
-                    ("count", String(writers.count)),
-                    ("pids", writers.map { String($0.pid) }.joined(separator: ","))
-                ], level: "WARN")
-                guard WriterInterventionPanel.shared.run(targetPath: source.path, processes: writers) else {
-                    AppLogger.shared.logContext("用户取消了迁移：目录仍被占用", details: [("path", source.path)])
-                    return
-                }
-            }
-            startMigrationNow(of: selectedPairs, carrier: carrier)
-        }
-    }
-
-    private func startMigrationNow(of selectedPairs: [CustomDirPair], carrier: DirectoryCarrier) {
         submitDirectoryTasks(title: "迁移目录".localized, pairs: selectedPairs) { pair, handler in
             try await Self.migratePair(pair, carrier: carrier, progressHandler: handler)
         }
@@ -637,9 +621,28 @@ struct CustomDirsView: View {
     }
 
     private func restoreSelected() {
-        submitDirectoryTasks(title: "还原目录".localized, pairs: restorablePairs) { pair, handler in
-            let result = try await DataDirMover().restoreAndComplete(item: pair.local.dataDirItem, progressHandler: handler)
-            return result.cleanupWarning
+        let linkPairs = restorablePairs
+        if !linkPairs.isEmpty {
+            submitDirectoryTasks(title: "还原目录".localized, pairs: linkPairs) { pair, handler in
+                let result = try await DataDirMover().restoreAndComplete(item: pair.local.dataDirItem,
+                                                                        progressHandler: handler)
+                return result.cleanupWarning
+            }
+        }
+        // 卷挂载走容器迁移的同一份账本与还原实现，不另写一套复制/清理逻辑。
+        for pair in volumeRestorablePairs {
+            guard let record = ContainerMountStore.shared.record(forMountPoint: pair.config.localURL) else {
+                errorMessage = "找不到该目录的挂载记录".localized
+                showError = true
+                return
+            }
+            submitDirectoryTasks(title: "还原目录".localized, pairs: [pair]) { _, handler in
+                try await ContainerVolumeMigrator().restoreAndComplete(
+                    record: record,
+                    estimatedTotalBytes: pair.local.sizeBytes,
+                    progressHandler: handler
+                )?.message
+            }
         }
     }
 
@@ -710,7 +713,41 @@ struct CustomDirsView: View {
         }
     }
 
+    /// 所有目录操作的统一提交点。
+    ///
+    /// 占用检查必须放在这里而不是某个按钮的处理函数里：迁移、还原、接回、挂载
+    /// 以及「添加目录后立即迁移」都汇到这一个入口，只在 `startMigration` 拦会漏掉
+    /// 其余路径——实测「添加并迁移」就是这样绕过检查直接开跑的。
     private func submitDirectoryTasks(
+        title: String, pairs selectedPairs: [CustomDirPair],
+        operation: @escaping @Sendable (CustomDirPair, FileCopier.ProgressHandler?) async throws -> String?
+    ) {
+        let sources = selectedPairs.map { $0.config.localURL }
+        Task { @MainActor in
+            for source in sources {
+                let writers: [WriterProcess]
+                do {
+                    writers = try await DataOperationSafety().detectWriterProcesses(at: source)
+                } catch {
+                    AppLogger.shared.logError("目录操作前占用探测失败", error: error,
+                                              context: [("local_path", source.path)])
+                    errorMessage = "无法检查目录是否被占用，已停止操作：".localized + source.path
+                    showError = true
+                    return
+                }
+                NSLog("[AppPorts][writers] submit path=%@ detected=%d", source.path, writers.count)
+                guard !writers.isEmpty else { continue }
+                let allowed = await WriterInterventionPanel.shared.present(targetPath: source.path, processes: writers)
+                guard allowed else {
+                    AppLogger.shared.logContext("用户取消了目录操作：目录仍被占用", details: [("path", source.path)])
+                    return
+                }
+            }
+            submitDirectoryTasksNow(title: title, pairs: selectedPairs, operation: operation)
+        }
+    }
+
+    private func submitDirectoryTasksNow(
         title: String, pairs selectedPairs: [CustomDirPair],
         operation: @escaping @Sendable (CustomDirPair, FileCopier.ProgressHandler?) async throws -> String?
     ) {

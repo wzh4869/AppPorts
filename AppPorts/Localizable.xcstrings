@@ -197285,6 +197285,143 @@
           }
         }
       }
+    },
+    "无法检查目录是否被占用，已停止操作：" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر التحقق مما إذا كان المجلد قيد الاستخدام، وتم إيقاف العملية: "
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠉⠁⠝⠝⠕⠞ ⠉⠓⠑⠉⠅ ⠕⠉⠉⠥⠏⠁⠝⠉⠽"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ob der Ordner verwendet wird, ließ sich nicht prüfen. Vorgang gestoppt: "
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not check whether the folder is in use; operation stopped: "
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne eblis kontroli, ĉu la dosierujo estas uzata; operacio haltis: "
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo comprobar si la carpeta está en uso; operación detenida: "
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de vérifier si le dossier est utilisé ; opération arrêtée : "
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह जाँच नहीं हो सकी कि फ़ोल्डर उपयोग में है या नहीं; कार्रवाई रोक दी गई: "
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat memeriksa apakah folder sedang digunakan; operasi dihentikan: "
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile verificare se la cartella è in uso; operazione interrotta: "
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォルダが使用中か確認できなかったため、操作を中止しました: "
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "폴더 사용 여부를 확인할 수 없어 작업을 중단했습니다: "
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kon niet controleren of de map in gebruik is; bewerking gestopt: "
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie udało się sprawdzić, czy folder jest używany; operacja zatrzymana: "
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível verificar se a pasta está em uso; operação interrompida: "
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось проверить, используется ли папка; операция остановлена: "
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตรวจสอบไม่ได้ว่าโฟลเดอร์ถูกใช้งานอยู่หรือไม่ จึงหยุดการทำงาน: "
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klasörün kullanımda olup olmadığı denetlenemedi; işlem durduruldu: "
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không kiểm tra được thư mục có đang được dùng không; đã dừng thao tác: "
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法检查目录是否被占用，已停止操作："
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法檢查目錄是否被佔用，已停止操作："
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法检查目录是否被占用，已停止操作："
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

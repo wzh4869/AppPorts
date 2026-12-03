@@ -2315,13 +2315,15 @@ struct DataDirsView: View {
                 showError = true
                 return
             }
+            NSLog("[AppPorts][writers] guardNoWriters path=%@ detected=%d", url.path, writers.count)
             guard !writers.isEmpty else { proceed(); return }
             AppLogger.shared.logContext("迁移前发现目录仍被占用", details: [
                 ("path", url.path),
                 ("count", String(writers.count)),
                 ("pids", writers.map { String($0.pid) }.joined(separator: ","))
             ], level: "WARN")
-            guard WriterInterventionPanel.shared.run(targetPath: url.path, processes: writers) else {
+            let allowed = await WriterInterventionPanel.shared.present(targetPath: url.path, processes: writers)
+            guard allowed else {
                 AppLogger.shared.logContext("用户取消了迁移：目录仍被占用", details: [("path", url.path)])
                 return
             }
