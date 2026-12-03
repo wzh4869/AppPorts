@@ -2393,10 +2393,13 @@ struct DataDirsView: View {
     }
 
     private func performRestore(_ item: DataDirItem) {
-        submitDataTask(item, title: "还原「%@」".localizedFormat(item.name)) { progress in
-            let result = try await DataDirMover().restoreAndComplete(item: item,
-                progressHandler: { progress.update($0) })
-            return result.cleanupWarning
+        // 还原要把外部数据整体搬回本地，期间本地目录同样不能被写入。
+        guardNoWriters(at: item.path) {
+            submitDataTask(item, title: "还原「%@」".localizedFormat(item.name)) { progress in
+                let result = try await DataDirMover().restoreAndComplete(item: item,
+                    progressHandler: { progress.update($0) })
+                return result.cleanupWarning
+            }
         }
     }
 
@@ -2640,13 +2643,27 @@ struct DataDirsView: View {
     private func performMountRestore(_ item: DataDirItem, record: ContainerMountRecord,
                                      retrying: MigrationJob.RetryToken? = nil) {
         if let retrying, !MigrationTaskCenter.shared.canRetry(retrying) { return }
+        // 与迁移一致：重试路径跳过，避免刚结束进程又被重新拦住。
+        // 必须走独立的 Now 版本，否则闭包里再进来还是 retrying == nil，会无限递归。
+        if retrying == nil {
+            guardNoWriters(at: item.path) {
+                performMountRestoreNow(item, record: record, retrying: nil)
+            }
+            return
+        }
+        performMountRestoreNow(item, record: record, retrying: retrying)
+    }
+
+    private func performMountRestoreNow(_ item: DataDirItem, record: ContainerMountRecord,
+                                        retrying: MigrationJob.RetryToken? = nil) {
+        if let retrying, !MigrationTaskCenter.shared.canRetry(retrying) { return }
         if requestAssociatedAppExit(for: item, retrying: retrying, continuing: {
-            performMountRestore(item, record: record, retrying: retrying)
+            performMountRestoreNow(item, record: record, retrying: retrying)
         }) { return }
         submitDataTask(item, title: "还原「%@」".localizedFormat(item.name),
                        mount: true, retrying: retrying, recovery: { error, retry in
             presentAPFSFailure(error, item: item, retryToken: retry,
-                retry: { performMountRestore(item, record: record, retrying: retry) })
+                retry: { performMountRestoreNow(item, record: record, retrying: retry) })
         }) { progress in
             try await ContainerVolumeMigrator().restoreAndComplete(record: record,
                 estimatedTotalBytes: item.sizeBytes, progressHandler: { progress.update($0) })?.message
