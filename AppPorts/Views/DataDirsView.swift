@@ -28,8 +28,6 @@ struct DataDirsView: View {
     @ObservedObject private var operationState = AppOperationState.shared
     @ObservedObject private var migrationTasks = MigrationTaskCenter.shared
     @ObservedObject private var diskEjection = DiskEjectionController.shared
-    /// 迁移前发现目录仍被进程占用时，等用户在弹窗里结束它们。
-    @State private var writerIntervention: WriterIntervention?
 
     // MARK: - 外部依赖
     var isActive: Bool = true
@@ -463,23 +461,6 @@ struct DataDirsView: View {
                 }, onChanged: { refreshOperationRecords() }, onPermissions: {
                     DispatchQueue.main.async { showReadinessCheck = true }
                 })
-        }
-        .sheet(item: $writerIntervention) { intervention in
-            WriterResolutionSheet(
-                targetPath: intervention.path.path,
-                processes: intervention.processes,
-                onRetry: { killed in
-                    // 杀完必须重新探测：进程可能只是延迟退出，也可能有别的接手。
-                    let safety = DataOperationSafety()
-                    let still = (try? await safety.detectWriterProcesses(at: intervention.path)) ?? []
-                    if still.isEmpty {
-                        writerIntervention = nil
-                        intervention.proceed()
-                    }
-                    return still
-                },
-                onCancel: { writerIntervention = nil }
-            )
         }
         // 错误弹窗
         .alert("操作失败".localized, isPresented: $showError) {
@@ -2323,14 +2304,28 @@ struct DataDirsView: View {
     private func guardNoWriters(at url: URL, proceed: @escaping () -> Void) {
         Task { @MainActor in
             let safety = DataOperationSafety()
-            let writers = (try? await safety.detectWriterProcesses(at: url)) ?? []
+            let writers: [WriterProcess]
+            do {
+                writers = try await safety.detectWriterProcesses(at: url)
+            } catch {
+                // 探测失败不能当作「没有占用」放行：那正是数据可能被写坏的场景。
+                AppLogger.shared.logError("迁移前占用探测失败", error: error,
+                                          context: [("path", url.path)])
+                errorMessage = "无法检查目录是否被占用，已停止迁移：".localized + url.path
+                showError = true
+                return
+            }
             guard !writers.isEmpty else { proceed(); return }
             AppLogger.shared.logContext("迁移前发现目录仍被占用", details: [
                 ("path", url.path),
                 ("count", String(writers.count)),
                 ("pids", writers.map { String($0.pid) }.joined(separator: ","))
             ], level: "WARN")
-            writerIntervention = WriterIntervention(path: url, processes: writers, proceed: proceed)
+            guard WriterInterventionPanel.shared.run(targetPath: url.path, processes: writers) else {
+                AppLogger.shared.logContext("用户取消了迁移：目录仍被占用", details: [("path", url.path)])
+                return
+            }
+            proceed()
         }
     }
 

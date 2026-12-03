@@ -10,9 +10,16 @@ struct WriterProcess: Identifiable, Sendable, Equatable {
     let name: String
     /// 该进程在目标目录下打开的文件，最多保留几条用于展示。
     let paths: [String]
+    /// 父进程。由 GUI 应用拉起的子进程被杀后通常会被立刻重启，
+    /// 只结束子进程永远清不空目录，用户需要退出父应用。
+    var parentPID: Int32? = nil
+    /// 父进程可读名；父进程是 `.app` 时取其应用名。
+    var parentName: String? = nil
 
     var id: Int32 { pid }
     var displayName: String { name.isEmpty ? "PID \(pid)" : "\(name) (\(pid))" }
+    /// 父进程是普通的应用或服务，杀掉子进程也会被它重启。
+    var isManagedByAnotherProcess: Bool { parentName != nil && parentPID != 1 }
 }
 
 struct DataOperationSafety: Sendable {
@@ -180,9 +187,47 @@ struct DataOperationSafety: Sendable {
             arguments: ["-nP", "-F", "pcfan"] + selection, timeout: timeout)
         guard !result.timedOut else { throw Failure.inspectionTimedOut(url.path) }
         guard [0, 1].contains(result.status) else { throw Failure.inspection(url.path) }
-        return Self.writerProcesses(in: result.stdoutText,
-                                    ownPID: ProcessInfo.processInfo.processIdentifier,
-                                    under: url.path)
+        let writers = Self.writerProcesses(in: result.stdoutText,
+                                          ownPID: ProcessInfo.processInfo.processIdentifier,
+                                          under: url.path)
+        return await Self.addingParentInfo(to: writers, runner: runner)
+    }
+
+    /// 一次 `ps` 批量取回父进程，填充 `parentPID` / `parentName`。
+    ///
+    /// 不能只报 pid 就完事：`opencode-cli` 这类进程由应用拉起，杀掉之后父应用
+    /// 会立刻重新启动一个新的。只认识 pid 的界面会一直说「仍有进程占用」，
+    /// 用户反复点也没有用，因为占用者每次都是新 pid。
+    static func addingParentInfo(to processes: [WriterProcess],
+                                 runner: any ShellCommandRunning = ProcessCommandRunner()) async -> [WriterProcess] {
+        guard !processes.isEmpty else { return processes }
+        let list = processes.map { String($0.pid) }.joined(separator: ",")
+        guard let result = try? await runner.run(executable: "/bin/ps",
+                                                 arguments: ["-o", "pid=,ppid=,comm=", "-p", list],
+                                                 timeout: 15) else { return processes }
+        var parents: [Int32: (Int32, String)] = [:]
+        for line in result.stdoutText.split(whereSeparator: \.isNewline) {
+            let parts = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
+            guard parts.count == 3, let pid = Int32(parts[0]),
+                  let ppid = Int32(parts[1]) else { continue }
+            parents[pid] = (ppid, String(parts[2]))
+        }
+        return processes.map { process in
+            guard let (ppid, command) = parents[process.pid] else { return process }
+            var updated = process
+            updated.parentPID = ppid
+            updated.parentName = ppid == 1 ? nil : Self.friendlyExecutableName(command)
+            return updated
+        }
+    }
+
+    /// `/Applications/OpenCode.app/Contents/MacOS/OpenCode` → `OpenCode`。
+    static func friendlyExecutableName(_ command: String) -> String {
+        if let range = command.range(of: ".app/Contents/MacOS/") {
+            let appPath = String(command[command.startIndex..<range.lowerBound])
+            return (appPath as NSString).lastPathComponent
+        }
+        return (command as NSString).lastPathComponent
     }
 
     /// 结束进程：先 SIGTERM 给它自己收尾的机会，仍在就 SIGKILL。

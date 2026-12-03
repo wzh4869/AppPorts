@@ -191,6 +191,11 @@ struct DataOperationSafetyTests {
         let expectedPath: String
         let output: String
         func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+            // 探测之后还会补父进程信息，这一路走 ps，不属于本用例的断言范围。
+            if executable == "/bin/ps" {
+                return ShellCommandResult(status: 1, standardOutput: Data(),
+                                          standardError: Data(), timedOut: false)
+            }
             #expect(executable == "/usr/sbin/lsof")
             // 探测必须带 n 字段，否则拿不到路径，也就没法按目标目录过滤。
             #expect(arguments == ["-nP", "-F", "pcfan", "+D", expectedPath])
@@ -223,6 +228,35 @@ struct DataOperationSafetyTests {
         let writers = try await safety.detectWriterProcesses(at: root)
         #expect(writers.map(\.pid) == [4242])
         #expect(writers.first?.name == "Editor")
+    }
+
+    @Test("父进程信息让界面能识别「杀了又被重启」")
+    func parentInfoIsResolved() async {
+        let processes = await DataOperationSafety.addingParentInfo(to: [
+            WriterProcess(pid: Int32(ProcessInfo.processInfo.processIdentifier), name: "self", paths: [])
+        ])
+        // 测试进程一定有父进程；能取回 ppid 就说明解析链路通了。
+        #expect(processes.first?.parentPID != nil)
+        #expect(processes.count == 1)
+    }
+
+    @Test("从可执行路径取出应用名")
+    func friendlyNameExtraction() {
+        #expect(DataOperationSafety.friendlyExecutableName(
+            "/Applications/OpenCode.app/Contents/MacOS/OpenCode") == "OpenCode")
+        #expect(DataOperationSafety.friendlyExecutableName("/usr/sbin/lsof") == "lsof")
+    }
+
+    @Test("被应用拉起的进程会被标记为受其他进程管理")
+    func managedFlag() {
+        var process = WriterProcess(pid: 42, name: "child", paths: [])
+        #expect(!process.isManagedByAnotherProcess)
+        process.parentPID = 100
+        process.parentName = "OpenCode"
+        #expect(process.isManagedByAnotherProcess)
+        // PID 1 是 launchd，不构成「需要退出某个应用」的场景。
+        process.parentPID = 1
+        #expect(!process.isManagedByAnotherProcess)
     }
 
     @Test("结束自己启动的进程，并且不会报告存活")
