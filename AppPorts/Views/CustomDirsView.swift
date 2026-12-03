@@ -914,17 +914,19 @@ private struct AddCustomDirSheet: View {
     /// 卷挂载不需要外部文件夹：卷建在外置盘的 APFS 容器里。
     /// 默认跟随「目标存储」，多块盘时可以在本页直接换一块，不必先回侧栏切换。
     private var volumeTarget: ExternalVolumeCatalog.Candidate? {
+        // 加密盘不作为目标：这条流程不收密码，选中只会在迁移中途失败。
+        let usable = volumeCandidates.filter { !$0.isEncrypted }
         if let selectedVolumeUUID,
-           let picked = volumeCandidates.first(where: { $0.deviceIdentifier == selectedVolumeUUID }) {
+           let picked = usable.first(where: { $0.deviceIdentifier == selectedVolumeUUID }) {
             return picked
         }
         guard let path = UserDefaults.standard.string(forKey: LaunchReadinessChecker.externalDrivePathKey),
-              !path.isEmpty else { return volumeCandidates.first }
+              !path.isEmpty else { return usable.first }
         let standardized = URL(fileURLWithPath: path).standardizedFileURL.path
-        return volumeCandidates.first {
+        return usable.first {
             $0.url.standardizedFileURL.path == standardized
                 || standardized.hasPrefix($0.url.standardizedFileURL.path + "/")
-        } ?? volumeCandidates.first
+        } ?? usable.first
     }
 
     private var volumeTargetPath: String? { volumeTarget?.url.path }
@@ -941,7 +943,8 @@ private struct AddCustomDirSheet: View {
     @ViewBuilder
     private func volumeCandidateRow(_ candidate: ExternalVolumeCatalog.Candidate) -> some View {
         let selected = volumeTarget?.deviceIdentifier == candidate.deviceIdentifier
-        let selectable = volumeCandidates.count > 1
+        // 加密盘不能选：这条流程不收密码，选中只会在迁移中途失败。
+        let selectable = volumeCandidates.count > 1 && !candidate.isEncrypted
         let hovered = selectable && hoveredDeviceID == candidate.deviceIdentifier
         return Button {
             guard selectable else { return }
@@ -993,9 +996,10 @@ private struct AddCustomDirSheet: View {
         candidate.name + "  " + capacityText(candidate.totalBytes)
     }
 
-    /// 次行：容器里还能用的空间，也就是新建卷的上限。
+    /// 次行：容器里还能用的空间，也就是新建卷的上限；加密盘说明为何不可选。
     private static func detail(for candidate: ExternalVolumeCatalog.Candidate) -> String {
-        String(format: "新建卷可用 %@".localized, capacityText(candidate.availableBytes))
+        guard !candidate.isEncrypted else { return "加密磁盘暂不支持创建卷".localized }
+        return String(format: "新建卷可用 %@".localized, capacityText(candidate.availableBytes))
     }
 
     private static func capacityText(_ bytes: Int64) -> String {

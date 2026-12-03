@@ -261,28 +261,65 @@ struct DataOperationSafety: Sendable {
         return (command as NSString).lastPathComponent
     }
 
+    /// 进程启动时刻，用来确认「还是当初那个进程」。
+    ///
+    /// 占用窗口可能停很久：用户去处理别的事，期间原进程退出，macOS 会把同一个
+    /// PID 分配给新进程。只按 PID 发信号会打到无关进程，升级路径还会补一发 SIGKILL。
+    static func processStartTimes(for pids: [Int32],
+                                  runner: any ShellCommandRunning = ProcessCommandRunner()) async -> [Int32: String] {
+        guard !pids.isEmpty else { return [:] }
+        let list = pids.map(String.init).joined(separator: ",")
+        guard let result = try? await runner.run(executable: "/bin/ps",
+                                                 arguments: ["-p", list, "-o", "pid=,lstart="],
+                                                 timeout: 15) else { return [:] }
+        var times: [Int32: String] = [:]
+        for line in result.stdoutText.split(whereSeparator: \.isNewline) {
+            let parts = line.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
+            guard parts.count == 2, let pid = Int32(parts[0]) else { continue }
+            times[pid] = parts[1].trimmingCharacters(in: .whitespaces)
+        }
+        return times
+    }
+
     /// 结束进程：先 SIGTERM 给它自己收尾的机会，仍在就 SIGKILL。
-    /// 只有把进程真的杀掉了才返回 true，调用方据此决定是否重试。
-    static func terminate(processes: [WriterProcess], graceMilliseconds: UInt32 = 1200) async -> [Int32] {
-        var survivors: [Int32] = []
-        for process in processes {
+    ///
+    /// 发信号前后都重新核对启动时刻：占用窗口停留期间原进程可能已经退出、
+    /// PID 被复用，此时跳过而不是对新的占用者开火。
+    static func terminate(processes: [WriterProcess], graceMilliseconds: UInt32 = 1200,
+                          runner: any ShellCommandRunning = ProcessCommandRunner()) async -> [Int32] {
+        guard !processes.isEmpty else { return [] }
+        let pids = processes.map(\.pid)
+        let expected = await processStartTimes(for: pids, runner: runner)
+        var signaled: [Int32] = []
+        for process in processes where expected[process.pid] != nil {
             if kill(process.pid, SIGTERM) != 0, errno != ESRCH {
                 AppLogger.shared.logContext("结束进程失败", details: [
                     ("pid", String(process.pid)), ("errno", String(errno))
                 ], level: "WARN")
-                survivors.append(process.pid)
             }
+            signaled.append(process.pid)
+        }
+        let skipped = pids.filter { expected[$0] == nil }
+        if !skipped.isEmpty {
+            AppLogger.shared.logContext("跳过已退出的进程，未发送信号", details: [
+                ("pids", skipped.map(String.init).joined(separator: ","))
+            ])
         }
         try? await Task.sleep(nanoseconds: UInt64(graceMilliseconds) * 1_000_000)
-        for process in processes where survivors.contains(process.pid) == false {
-            if kill(process.pid, 0) == 0 {
-                if kill(process.pid, SIGKILL) != 0, errno != ESRCH {
-                    survivors.append(process.pid)
-                }
+        // 升级到 SIGKILL 前再确认一次身份：这段时间里 PID 同样可能易主。
+        let current = await processStartTimes(for: signaled, runner: runner)
+        for process in processes
+        where signaled.contains(process.pid) && current[process.pid] == expected[process.pid] {
+            if kill(process.pid, 0) == 0, kill(process.pid, SIGKILL) != 0, errno != ESRCH {
+                AppLogger.shared.logContext("强制结束进程失败", details: [
+                    ("pid", String(process.pid)), ("errno", String(errno))
+                ], level: "WARN")
             }
         }
         try? await Task.sleep(nanoseconds: 200_000_000)
-        return processes.map(\.pid).filter { kill($0, 0) == 0 }
+        // 只报告「当初那个进程」是否还在，PID 被复用不算它还活着。
+        let remaining = await processStartTimes(for: signaled, runner: runner)
+        return signaled.filter { remaining[$0] == expected[$0] && remaining[$0] != nil }
     }
 
     /// Read-only observation, not a lock against future writers. Checks run again

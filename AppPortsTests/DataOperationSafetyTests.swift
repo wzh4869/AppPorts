@@ -306,6 +306,33 @@ struct DataOperationSafetyTests {
         #expect(kill(pid, 0) != 0)
     }
 
+    @Test("进程启动时刻用于确认 PID 没有被复用")
+    func processStartTimesParsed() async {
+        // 占用窗口可能停很久：原进程退出后 macOS 会把同一 PID 分给新进程，
+        // 只按 PID 发信号会打到无关进程。启动时刻就是辨认依据。
+        struct StartTimeRunner: ShellCommandRunning {
+            func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+                #expect(executable == "/bin/ps")
+                #expect(arguments == ["-p", "901,902", "-o", "pid=,lstart="])
+                let output = """
+                    901 Thu Dec  3 10:00:00 2026
+                    902 Thu Dec  3 10:05:30 2026
+                    """
+                return ShellCommandResult(status: 0, standardOutput: Data(output.utf8),
+                                          standardError: Data(), timedOut: false)
+            }
+        }
+        let times = await DataOperationSafety.processStartTimes(for: [901, 902], runner: StartTimeRunner())
+        #expect(times[901] == "Thu Dec  3 10:00:00 2026")
+        #expect(times[902] == "Thu Dec  3 10:05:30 2026")
+    }
+
+    @Test("空进程列表不查询 ps")
+    func processStartTimesEmpty() async {
+        let times = await DataOperationSafety.processStartTimes(for: [])
+        #expect(times.isEmpty)
+    }
+
     @Test("结构化解析保留 pid，并按目标路径过滤掉同一卷里的其它目录")
     func writerProcessesStructure() {
         // 目标目录下的写入者：保留

@@ -126,10 +126,11 @@ struct CustomDirRowView: View {
                 Button("断开链接".localized) { onDeleteLink(entry) }
             }
             Divider()
-            // 卷还挂着时移除记录会删掉配置却留下 ContainerMountRecord：
-            // 行消失了，卸载/还原入口也跟着消失，只能从账本里手动收拾。
+            // 只要这条记录还挂在挂载账本上（已挂载、待挂载、卷丢失、等待解锁），
+            // 移除配置都会留下 ContainerMountRecord：行消失后卸载/还原/解锁入口
+            // 也跟着消失，只能从账本里手动收拾。所以按状态集合禁用，而不是只看已挂载。
             Button("移除记录".localized) { onRemove(entry.config) }
-                .disabled(entry.status == CustomDirStatus.mounted)
+                .disabled(CustomDirStatus.mountStatuses.contains(entry.status))
         }
     }
 }

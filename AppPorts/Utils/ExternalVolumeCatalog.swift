@@ -17,6 +17,9 @@ enum ExternalVolumeCatalog {
         let availableBytes: Int64
         /// 迁移流程使用的路径：该盘上任意一个已挂载卷。
         let url: URL
+        /// 代表卷是否加密。为真时迁移需要密码，而这条流程不收密码，
+        /// 界面据此标注原因并禁用，避免用户在迁移中途才失败。
+        var isEncrypted: Bool = false
 
         var id: String { deviceIdentifier }
         /// 型号缺失时退回盘标识，避免出现空白项。
@@ -24,6 +27,7 @@ enum ExternalVolumeCatalog {
     }
 
     static func available(runner: any ShellCommandRunning = ProcessCommandRunner()) async -> [Candidate] {
+        let disk = DiskUtility(runner: runner)
         let keys: Set<URLResourceKey> = [
             .volumeUUIDStringKey, .volumeIsInternalKey, .volumeIsLocalKey,
             .volumeIsReadOnlyKey, .volumeAvailableCapacityKey
@@ -40,8 +44,14 @@ enum ExternalVolumeCatalog {
                   values.volumeIsReadOnly == false,
                   SignatureBackupStorage.isPhysicalExternalVolume(root) else { continue }
             guard let device = await wholeDiskIdentifier(for: root, runner: runner) else { continue }
-            // 同一个盘只留一项：多个卷指向同一块盘时，第一个挂载卷就够用来迁移。
-            if byDisk[device] != nil { continue }
+            // 迁移以「该盘上任意一个已挂载卷」为入口路径。若那个卷是加密的，
+            // ContainerVolumeMigrator 要求提供密码，而这条流程没有收集密码的入口，
+            // 会在迁移中途抛 encryptedDestination。所以优先挑未加密的代表卷；
+            // 整盘都加密时仍保留该盘，由界面标注原因并禁用，便于用户理解为何选不了。
+            let encrypted = await isEncryptedVolume(root, disk: disk)
+            // 同一个盘只留一项；已经拿到未加密的代表卷就不再换。
+            // 只有「先遇到加密卷、后遇到未加密卷」时才替换，让迁移入口尽量不需要密码。
+            if let existing = byDisk[device], !(existing.isEncrypted && !encrypted) { continue }
             guard let diskInfo = await info(device, runner: runner),
                   (diskInfo["Internal"] as? Bool) == false,
                   let model = diskInfo["MediaName"] as? String,
@@ -49,9 +59,16 @@ enum ExternalVolumeCatalog {
             let container = await containerReference(for: root, runner: runner)
             guard let available = await containerFreeBytes(container, runner: runner) else { continue }
             byDisk[device] = Candidate(deviceIdentifier: device, model: model,
-                                       totalBytes: total, availableBytes: available, url: root)
+                                       totalBytes: total, availableBytes: available, url: root,
+                                       isEncrypted: encrypted)
         }
         return byDisk.values.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// 该挂载卷是否已加密。
+    private static func isEncryptedVolume(_ url: URL, disk: DiskUtility) async -> Bool {
+        guard let info = try? await disk.volumeInfo(for: url.path) else { return false }
+        return info.isEncrypted
     }
 
     /// 卷所在的整块盘：`disk4s2` → `disk4`。分片盘也要收敛到整盘，
