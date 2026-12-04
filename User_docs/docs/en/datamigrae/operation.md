@@ -8,7 +8,7 @@ Data migration moves application data, tool directories or your own folders. It 
 | --- | --- |
 | Messages, caches and other app-related data | App Data in the sidebar; select an app and expand its directories. |
 | Package-manager caches, models and tool data | Tool Directories in the sidebar; inspect detected items. |
-| Your projects, media or other folders | Directory Migration in the sidebar; use + in the local folder area and choose the source and external destination. |
+| Your projects, media or other folders | Directory Migration in the sidebar; use + in the local folder area, choose the source folder, then choose the carrier (Symbolic Link or Volume Mount) and the external destination. |
 
 Every main page includes a top search field (`⌘F` to focus, `Esc` to clear). Dedicated external root folders created by AppPorts default to `AppPorts_Tools`, `AppPorts_Shortcuts`, and `AppPorts_Custom` (with bilingual `README.md` guides), and can be customized or safely consolidated under [Settings → Migration & Storage → External Storage Folders](/docs/settings#external-folders).
 
@@ -35,19 +35,30 @@ A User folder shortcut to Desktop, Downloads or Pictures is not data owned exclu
 
 If a related app is running, AppPorts may offer Quit app and continue to request a normal quit. If the app still needs a save or exit confirmation, handle that prompt, then return to AppPorts and choose Continue.
 
-## Ordinary directories {#linked}
+Before migrating or restoring app data, tool directories and custom folders, AppPorts first detects processes still reading or writing that directory. When it finds one, it shows a Folder still in use window titled These processes are using this folder right now, listing each process and, when known, the app that launched it on its own row. You can use Select All or Select none and then End selected and continue, or Cancel this operation. Afterwards AppPorts detects again and continues only after confirming that the directory is free; if a process restarted or was taken over by a new one, it reports Still in use — the process may have restarted or been replaced by another one. You still need to quit the related programs first. If the check cannot be completed, AppPorts stops this operation and reports Could not check whether the folder is in use; operation stopped: followed by the reason. **Migrating the app itself does not go through this check**, and simply choosing Mount again for an already mounted directory is not blocked either.
 
-For an ordinary directory offering Migrate, click it, check the destination and confirm. AppPorts copies and verifies data, then creates a [symbolic link](/docs/glossary#symlink) at the original location. The resulting state is normally Linked.
+## Ordinary directories: symbolic link or volume mount {#linked}
+
+For an ordinary directory offering Migrate, click it, check the destination and confirm. Ordinary directories have two carriers:
+
+- **Symbolic Link**: AppPorts copies and verifies data, then creates a [symbolic link](/docs/glossary#symlink) at the original location. The resulting state is normally Linked.
+- **Volume Mount**: AppPorts creates an APFS volume without a capacity limit on the external drive and mounts it at the original directory, so the path stays unique. The resulting state is Mounted.
+
+On the Directory Migration page, clicking Migrate first shows Choose How to Migrate, where you can pick Symbolic Link or Volume Mount. The Tool Directories and App Data pages use a split button: the main button is chosen automatically from the target storage, and the other method sits behind the drop-down arrow on the right. When the target storage is APFS, the main button is Mount migration and the drop-down is Symlink Migration; when the target is not APFS or is not connected yet, the main button is Migrate and the drop-down is Mount migration.
+
+Volume Mount requires the target external drive itself to be APFS with an APFS container. The drive list shows each physical disk with its model, whole-disk capacity and New volume can use space; disk images and virtual devices are not offered. Encrypted disks are disabled for the whole row and show Cannot create volumes on encrypted disks. When the system refuses to create or mount a volume, AppPorts requests administrator authorization. One directory maps to only one volume, and a directory that overlaps an already managed directory cannot be added again.
+
+A volume-mounted directory has no external folder path such as `/Volumes/drive/folder`, so it appears in the External folders/volumes column on the Directory Migration page. When it is mounted, the row offers Unmount Volume (data stays on the external drive) or Restore locally (unmount and move the data back to this Mac); when the volume is online but not mounted, use Mount Volume, and when an encrypted volume is not yet unlocked, use Unlock volume. Remove Record is unavailable while a mount record remains. See [Restore, reconnect and unlink](/docs/restore#data) and [Badges and status](/docs/badges#data).
 
 Examples include npm and Gradle caches and some model or editor data. Quit the tool's jobs too; do not move directories while downloads, builds or writes are running.
 
-A custom folder must be a real directory inside your home, not the entire home folder, and must not overlap managed directories. Check the destination shown when adding it before migration.
+A custom folder must be a real directory inside your home, not the entire home folder, and must not overlap managed directories. Check the destination shown when adding it before migration. macOS-protected top-level folders (Desktop, Documents, Downloads, Library, Movies, Music, Pictures, Public), and directories marked as not deletable or renamable, cannot be migrated as a whole; choose a regular subfolder inside one instead.
 
 If an existing link points to a disconnected external drive and you want the app to start fresh locally rather than bringing old contents back, choose Force Unlink inside Link Details. After confirmation, AppPorts removes the local link and creates an empty directory without requiring the external drive online or deleting external originals; see [Restore, reconnect and unlink](/docs/restore#unlink).
 
 ## Mount migration for container data {#mount}
 
-In default mode, eligible container data uses the Migrate button and follows mount migration after checks. In classic mode, the separate action is Mount Migration. It needs **APFS external storage**, enough space and correct permissions.
+Container data still uses mount migration by default: in default mode, eligible container data uses the Migrate button and follows mount migration after checks. In classic mode, the separate action is Mount migration. It needs **APFS external storage**, enough space and correct permissions. Ordinary directories and tool directories can also choose Volume Mount explicitly; see [Ordinary directories: symbolic link or volume mount](/docs/datamigrae/operation#linked).
 
 1. Choose Migrate in default mode, or Mount Migration in classic mode, and read the storage and permission checks.
 2. If requirements are unmet, choose another location or keep the data local. You do not have to erase an existing disk to continue.
@@ -108,6 +119,8 @@ Scanning and verification show processed items, bytes read or the current file. 
 Connect the drive and confirm reconnection before opening the app; if an app or its data lives inside the selected [APFS app library image](/docs/storage-guide#app-library-image), launching through a refreshed local entry runs a windowless check to reattach the image and its data volumes first. For Awaiting Mount, follow the mount prompt. While an external drive is offline or unmounted, managed local directories appear as read-only empty folders to protect mount points; External Drive Disconnected or a readable empty directory does not mean data was deleted or restored locally. See [data states](/docs/badges#data) for other labels.
 
 Read [restoration and reconnection](/docs/restore) to return data locally or rebuild an entry. After interruption, or when only cleanup remains, preserve the copies AppPorts identifies and do not repeatedly start new migrations.
+
+When a migration task completes or needs attention, AppPorts reminds you with a macOS system notification banner (Migration task completed or Migration task needs attention); clicking the notification opens the corresponding task details directly. Notifications can be turned off under [Settings → General & Readiness → Task Center](/docs/settings#notifications).
 
 Related: [two data migration methods](/docs/datamigrae/baseinfo), [external storage](/docs/storage-guide#apfs) and [classic mode](/docs/classic-mode).
 

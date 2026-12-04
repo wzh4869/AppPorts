@@ -1,10 +1,10 @@
 # Settings and permissions
 
-Open Settings in the main window using the gear at the bottom of the sidebar (or press `Command + ,`). Settings is organized into three top tabs — **General & Readiness** (Readiness, Background agents, Task Center, Exclude External Apps from Search), **Migration & Storage** (App Store external install, External Storage Folders, Classic data migration mode), and **Logs & About** (app info & updates, Log Settings) — preserving scroll position and unsaved drafts across tab switches. When permissions are not ready, a red (denied) or orange (unable to confirm) dot appears on the settings gear, the **General & Readiness** tab, and the Check button under Readiness. Check Readiness and follow the permission and storage prompts before migrating; available items can differ between macOS versions.
+Open Settings in the main window using the gear at the bottom of the sidebar (or press `Command + ,`). Settings is organized into three top tabs — **General & Readiness** (Readiness, App Icon, Background agents, Task Center, Exclude External Apps from Search), **Migration & Storage** (App Store external install, External Storage Folders, Classic data migration mode), and **Logs & About** (app info & updates, Log Settings) — preserving scroll position and unsaved drafts across tab switches. When permissions are not ready, a red (denied) or orange (unable to confirm) dot appears on the settings gear, the **General & Readiness** tab, and the Check button under Readiness. Check Readiness and follow the permission and storage prompts before migrating; available items can differ between macOS versions.
 
 ## Application info and in-app updates {#updates}
 
-The application info card at the top of **Logs & About** displays the running AppPorts version, its actual bundle path (selectable for copying), Check for Updates, Boundaries, Website, Docs and About; click **Boundaries** anytime to reopen the read-only **Boundaries & Shared Understanding of AppPorts** sheet.
+The application info card at the top of **Logs & About** displays the running AppPorts version, its actual bundle path (selectable for copying), Check for Updates, Boundaries, Website, Docs and About; click **Boundaries** anytime to reopen the read-only **Boundaries & Shared Understanding of AppPorts** sheet. The bottom of the card also provides a “What’s New” entry, so you can revisit the current version's paged new-feature notes anytime; some pages let you operate the corresponding setting directly.
 
 When Check for Updates finds a new release, you can choose:
 
@@ -35,6 +35,12 @@ If **App Management** or **Full Disk Access** is already enabled in System Setti
 
 
 [View the full recording (MP4)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-readiness-pointer-3174a4492f75ecd4.mp4?sign=cTwbXybA3aUlpQQWk91OQBGuxGLLHAptXRvzyEdIK68%3D%3A0)
+
+## App Icon {#app-icon}
+
+The “App Icon” card in the **General & Readiness** tab switches between four icons: **Liquid Glass** (default), **Azure**, **Frost** and **Classic**. The Dock and in-app icon change immediately after you click; restarting AppPorts is not required.
+
+This setting applies only while the app is running. After you quit, Finder still shows the default icon. Switching does not modify the `.app` bundle and does not affect the app signature or updates.
 
 ## App Store and non-native apps {#app-store}
 
@@ -118,6 +124,12 @@ Click **Show in Finder** to open the current log folder. Clicking **Clear Log** 
 *Diagnostics export dialog. Including this Mac’s app list is unchecked by default. You choose the save location.*
 
 Inspect the contents before sharing, and include macOS and AppPorts versions, the action you took and the displayed message. See [reporting a problem](/docs/faq#feedback) and the [privacy policy](/docs/privacy).
+
+## System notifications for migration results {#notifications}
+
+The Task Center card in the **General & Readiness** tab provides a “System notifications for migration results” switch, enabled by default. While it is on, a completed migration task sends a “Migration task completed” notification, and a task that needs attention sends a “Migration task needs attention” notification (the body is the task title, with a summary of the reason when attention is needed); clicking the notification activates AppPorts and opens the corresponding task details. After you turn the switch off, these notifications are no longer sent, and task results remain available in Task Center.
+
+macOS asks whether AppPorts may send notifications the first time a notification is sent or when you turn the switch on. If you have denied it, Settings shows “System notification permission is disabled. Allow AppPorts to send notifications in System Settings.” and offers an “Open Notification Settings” button; after granting permission, return to this page and it works normally again.
 
 ## Task history {#task-history}
 

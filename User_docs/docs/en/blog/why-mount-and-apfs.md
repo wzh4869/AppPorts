@@ -10,6 +10,8 @@ Native APFS volumes are a separate choice: they provide independently mountable 
 
 This article connects several stages of research without treating earlier hypotheses as established facts. Descriptions of the implementation use public commit `468c788` of the AppPorts 1.9.1 development code. Historical tests retain their original versions and limitations.
 
+**Version note (2.6.0):** The conclusions here correspond to the 1.9.1 development baseline. Since 2.6.0, ordinary directories, developer tool directories and custom folders can also explicitly choose APFS Volume Mount in addition to Symlink Migration (requiring the target external drive itself to be APFS with an APFS container); container data still uses mount migration by default. This does not change the experimental conditions or the conclusions of that time. For current steps, see [Ordinary directories: symbolic link or volume mount](/docs/datamigrae/operation#linked) and [data migration methods](/docs/datamigrae/baseinfo).
+
 ## 1. Preserving how an app uses its data {#problem}
 
 Copying a folder externally is straightforward. The difficulty is that an app may still access its original path and depend on existing permissions, sandbox containers, database relationships, and startup timing.
@@ -136,7 +138,7 @@ The implementation **adds an APFS volume to an existing APFS container**. Storag
 
 The requirement therefore follows from the chosen implementation and preservation scope. It does not mean experiments established that other formats cannot store app data. Mounting is not APFS-exclusive. A backend for HFS+, NTFS, or another filesystem would require separate validation of metadata, permissions, identity, reconnection, and recovery; these experiments did not provide it.
 
-Ordinary directories may still use link migration, provided the destination preserves their required contents and attributes. Copying an ordinary file successfully does not establish suitability for an entire app-data tree. The container requirement is not a prerequisite for every migration.
+Ordinary directories may still use link migration, provided the destination preserves their required contents and attributes. Copying an ordinary file successfully does not establish suitability for an entire app-data tree. The container requirement is not a prerequisite for every migration. Since 2.6.0, ordinary directories can also choose Volume Mount; see [Ordinary directories: symbolic link or volume mount](/docs/datamigrae/operation#linked).
 
 ### Data includes attributes and relationships {#filesystem-semantics}
 
@@ -273,7 +275,7 @@ These are historical results from the installed builds. The review of `468c788` 
 
 | Approach | Strength | Current decision |
 | --- | --- | --- |
-| Symbolic links for ordinary directories | Simple and suitable for many tool and ordinary data folders. | Retained, without promising sandbox access to external targets. |
+| Symbolic links for ordinary directories | Simple and suitable for many tool and ordinary data folders. | Retained; since 2.6.0 ordinary directories can also choose Volume Mount. This does not promise sandbox access to external targets. |
 | Automatic app re-signing for link access | Explored as a way to change access conditions. | Migration and signing are separate; replacing app identity is not a default prerequisite. Historical guidance remains. |
 | Native APFS volume at a business-data directory | Independent volumes, shared space, and observed access under original signatures. | Used for eligible container data, with authorization, reconnection, and recovery management. |
 | APFS disk image | More possible host formats and a Stickies access advantage in the tested setup. | sparsebundle unplug and reclamation results did not meet the requirements for the default; research remains documented. |
@@ -287,7 +289,7 @@ This approach also requires identity tracking, proper ejection, login remounting
 
 ## 9. What this means in daily use {#daily-use}
 
-First distinguish apps, ordinary directories, and container business data. Only the last category requires the dedicated APFS-volume conditions described here.
+First distinguish apps, ordinary directories, and container business data. Only the last category requires the dedicated APFS-volume conditions described here. Since 2.6.0, an ordinary directory that chooses Volume Mount also requires an APFS external drive as its target; choosing Symlink Migration still follows content and filesystem-capability checks.
 
 After migration, check original content and saving. After restarting or reconnecting, confirm the data is mounted before opening dependent apps. Eject properly afterward and include the external storage holding actual data in your backups.
 

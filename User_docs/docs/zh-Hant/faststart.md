@@ -12,7 +12,7 @@ brew install --cask wzh4869/tap/appports
 
 透過 Homebrew 升級或解除安裝的指令見 [AppPorts 的 Homebrew 安裝說明](https://github.com/wzh4869/homebrew-tap#readme)。
 
-2. 從「應用程式」開啟 AppPorts，按引導完成上手：全新使用者會依序看到「核心能力概覽 → 邊界與共識 → 準備狀況」3 步引導；從舊版本升級的原有使用者會看到一次單頁的「關於 AppPorts 的邊界與共識」確認，不會重設既有權限、已遷移應用和記錄，之後也可隨時在「設定 → 日誌與關於」的應用資訊卡片點選「邊界與共識」重看。發起新遷移、操作磁碟映像和開啟權限引導前，AppPorts 會檢查自身是否位於「應用程式」資料夾；不要從安裝映像或暫存目錄長期執行。
+2. 從「應用程式」開啟 AppPorts，按引導完成上手：全新使用者會依序看到「歡迎使用 AppPorts → 選擇應用程式圖示 → 邊界與共識 → 準備狀況」4 步引導，在第二步挑一款圖示風格（之後可隨時在「設定」中更換）。從舊版本升級的原有使用者會看到分頁的「更新說明」，每頁介紹一個目前版本的新功能，部分頁面可以直接操作對應開關，其後可能追加一次「關於 AppPorts 的邊界與共識」確認；這些都不會重設既有權限、已遷移應用和記錄，之後也可隨時在「設定 → 日誌與關於」的應用資訊卡片點選「更新說明」或「邊界與共識」重看。發起新遷移、操作磁碟映像和開啟權限引導前，AppPorts 會檢查自身是否位於「應用程式」資料夾；不要從安裝映像或暫存目錄長期執行。
 
 [![開啟 DMG，將左側的 AppPorts 圖示拖到右側的 Applications 資料夾上，再放開。](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-install-drag-5d967c0d07f9edcb.gif?sign=2fap3x95UNN19dzzLIznjNIjszdqpbwLfVZIy8H99A8%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-install-drag-5d967c0d07f9edcb.gif?sign=2fap3x95UNN19dzzLIznjNIjszdqpbwLfVZIy8H99A8%3D%3A0)
 

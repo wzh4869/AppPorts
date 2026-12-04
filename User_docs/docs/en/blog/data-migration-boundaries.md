@@ -10,6 +10,8 @@ Later experiments revealed another boundary: some business-data subdirectories p
 
 This article combines historical experiments with AppPorts 1.9.1 development code, fixed at public commit `468c788`. It does not imply every described behavior was released in v1.9.0. Personal paths, account identifiers, and business content are excluded.
 
+**Version note (2.6.0):** The experiments and code baseline here are 1.9.1. Since 2.6.0, ordinary directories, developer tool directories and custom folders can also choose APFS Volume Mount, so this article's conclusion that cross-volume operations change once a directory becomes a mount point applies to those directories as well. Custom folders are additionally blocked for macOS-protected directories; when the whole folder cannot be migrated, you can select a regular subfolder inside it. For current steps, see [Ordinary directories: symbolic link or volume mount](/docs/datamigrae/operation#linked) and [Why can't this folder be migrated as a whole?](/docs/faq#protected-folder).
+
 ## 1. Migration succeeded, so why would the app not open? {#starting-point}
 
 [Public issue #65](https://github.com/wzh4869/AppPorts/issues/65) reported WeCom crashing after some data was migrated. AppPorts logs recorded successful copying and mounting. That established completion of those operations, not acceptance of the new layout by the original app.

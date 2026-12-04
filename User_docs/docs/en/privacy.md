@@ -109,6 +109,7 @@ The Software may use these permissions:
 - App Management permission, prompted by macOS when updating or modifying protected application bundles during migration, portal creation, restoration, or cleanup of old app copies. You can manage this in System Settings → Privacy & Security → App Management.
 - Automation (Apple Events) when operations use Finder to move or delete App Store apps or request disk ejection. macOS asks for consent. You may refuse or revoke it in System Settings → Privacy & Security → Automation.
 - Administrator privileges when moving, restoring, re-signing, or repairing ownership of root-owned app installations, cleaning up root-owned retained old data copies during manual retry, or when macOS requires administrator authorization for specific volume mount or unmount operations. Your password goes directly to macOS through its system dialog; the Software does not read, record, or store it.
+- Notification permission, when you turn on “System notifications for migration results” and send the first notification. macOS asks whether AppPorts may send notifications, used to remind you when a migration task completes or needs attention. This permission is granted through a system prompt and can be managed in “System Settings → Notifications”; the Software cannot enable it by itself.
 
 The Software requests no Contacts, Calendar, Photos, microphone, camera, location, Bluetooth, or similar permissions and uses only its local login Keychain items when you choose to save encrypted data-volume passwords.
 

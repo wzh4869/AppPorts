@@ -12,6 +12,8 @@ Decide whether you want to change the **storage location** or the **access entry
 | Data is external but its local link is missing | Relink | Data stays external; a local entry is rebuilt. |
 | A data volume is online but not attached at the original directory | Mount / Resume automatic mounting | Data stays external; access at the original path and automatic remounting resume. |
 | Temporarily detach a single mounted data volume | Unmount | Data stays external; a read-only empty directory remains locally and automatic mounting stays paused. |
+| Move a volume-mounted directory back to its original location | Restore locally | Unmount the volume first, then copy the data back to its original local location. |
+| Temporarily detach the volume of a volume-mounted directory | Unmount Volume | Data stays on the external drive; the original local path no longer attaches that volume. |
 | Drive is unavailable; remove only a data symlink and start with an empty folder | Link Details → Force Unlink | An empty folder is created locally while external originals remain untouched. |
 | Remove only an app's local entry | Row `…` (More Actions) or context menu in Local Apps → Delete Local Entry | The real external app is retained. |
 
@@ -45,6 +47,8 @@ Moving the app back does not automatically restore separately managed data. Cont
 4. Open the app, check existing content and saving, and confirm the final state.
 
 AppPorts then handles external copies or dedicated volumes that can safely be cleaned up. If retained content or unfinished cleanup is reported, keep it and follow the prompt. An app opening successfully does not prove all cleanup is finished.
+
+A volume-mounted directory uses Restore locally in its row: AppPorts unmounts the volume first, then copies the data back to the original location. To detach it only temporarily, use Unmount Volume; the data stays on the external drive. When the volume is online but not mounted, use Mount Volume; when an encrypted volume is not yet unlocked, use Unlock volume. Remove Record is unavailable while a mount record remains. Before restoring, AppPorts also detects processes still reading or writing that directory; when it finds one, end the selected processes or cancel this operation as prompted. See [Prepare before migration](/docs/datamigrae/operation#prepare).
 
 ## Restore only the entry {#reconnect}
 

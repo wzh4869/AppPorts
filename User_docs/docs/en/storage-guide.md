@@ -7,6 +7,7 @@ The external drive becomes the real storage location for moved apps or data. Sta
 | Task | Storage requirements |
 | --- | --- |
 | Mount migration of container data | Currently requires APFS and passing preflight checks. |
+| Volume Mount chosen for an ordinary directory, tool directory or custom folder | Requires the target external drive itself to be APFS with an APFS container; volumes cannot be created on encrypted disks yet (Cannot create volumes on encrypted disks). |
 | Moving ordinary apps, tool directories or custom folders | Depends on content, filesystem capabilities and permissions; container requirements do not apply universally. |
 | Storing apps on a NAS (SMB share) or non-APFS drive | Direct copying is limited by server permissions and filesystem capabilities; you can create an [APFS app library image](/docs/storage-guide#app-library-image) to preserve full signatures and file attributes. A directly mounted network folder itself does not substitute for container APFS mount migration. |
 
@@ -17,7 +18,7 @@ You do not need to reformat a whole disk merely to move an ordinary app. If its 
 From the `…` menu beside Destination Storage in the sidebar, you can use an APFS sparse bundle disk image (`.sparsebundle`) as your external app library. It grows according to actual written data and works on mounted SMB shares or external drives such as exFAT:
 
 1. Make sure AppPorts is in Applications and the backing share or drive is mounted in Finder.
-2. In the Destination Storage menu, choose Create APFS Image (set location, disk name and maximum capacity, then choose Create and Use) or Open Existing Image….
+2. In the Destination Storage menu, under the “Disk Image (Only for NAS / Non-APFS Drives)” group, choose Create APFS Image (set location, disk name and maximum capacity, then choose Create and Use), or choose Open Existing Image….
 3. AppPorts verifies both the backing storage identity (SMB share URL or underlying volume UUID) and the APFS volume UUID inside the image; it never overwrites existing files or guesses targets by volume name.
 
 ```mermaid
@@ -35,7 +36,10 @@ When you no longer need the image mounted, choose Unmount Image from the eject m
 
 Keep these boundaries in mind:
 
+- **Only for non-APFS storage:** a disk image applies only to a NAS (SMB share) or a non-APFS external drive such as exFAT or NTFS. If the external drive itself is already APFS, simply select a folder; no image is needed.
+- **An APFS external drive can be used as target storage directly:** when you select an external drive that is already APFS in the Create APFS Image dialog, the dialog reports “The selected location is already on an APFS external drive. You can use this folder directly as target storage without creating a disk image (full drive space, no extra mount step).” and offers a “Use Folder as Target Storage” button; the “Read the full guide” link in that dialog leads to this page.
 - **An image is not a backup:** image corruption, NAS failures and network interruptions still require independent backups. Write to one image from only one Mac at a time.
+- **Creating an image makes it the current target storage:** apps and app data migrated afterwards are stored in that image by default, and total usage is limited by its maximum capacity.
 - **Automatic recovery covers only the currently selected image:** historical images must be remounted manually, and quitting AppPorts does not unmount the image because migrated apps may still be running.
 - **Credentials, underlying mounts and volume names:** reconnect in Finder if macOS has no saved SMB credentials, and unlock encrypted volumes as usual. The image mount path depends on its volume name; renaming the volume in Finder causes identity verification to fail until renamed back.
 - **Signature originals still require a physical drive:** `AppPorts Backups` excludes disk images, so manual re-signing still requires a suitable local physical external drive.

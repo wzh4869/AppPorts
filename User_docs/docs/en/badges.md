@@ -61,6 +61,9 @@ For an app confirmed as re-signed, the context menu retains “Restore Original 
 | Linked | A symbolic link at the original path accesses external data. | Keep the drive connected. |
 | Mounted | The external data volume is attached at the original directory. | Open the app and verify actual reads and writes; resume automatic mounting if previously paused. |
 | Awaiting Mount | The data volume was found but is not attached at its original path (or automatic mounting was paused by manual unmounting). | Use “Mount.” |
+| Waiting for Unlock | The encrypted data volume is online but not yet unlocked. | Use “Unlock volume” and enter that volume's password. |
+| Automatic mounting paused | You previously unmounted that volume manually, so automatic mounting stays paused. | Manually “Mount” or choose “Resume automatic mounting” when needed. |
+| Restored locally | The volume-mounted directory was unmounted and its data moved back to this Mac. | Data is at its original local location; the volume on the external drive no longer holds this data. |
 | External Drive Disconnected | The managed data volume cannot currently be found; the local directory remains a read-only empty folder for protection. | Connect the original drive and check that the volume is available; a readable empty folder does not mean data was lost. |
 | Awaiting Relink | External data remains, but the local entry needs rebuilding. | Check the target, then use “Relink.” |
 | Needs Normalization | A managed link was recognized, but its location needs tidying. | Read the confirmation for “Normalize.” For old container links, see [classic mode](/docs/classic-mode). |
@@ -71,6 +74,8 @@ For an app confirmed as re-signed, the context menu retains “Restore Original 
 | External | A custom folder's data is stored externally. | Check the local side to decide whether relinking is needed. |
 | Target Conflict | Other content already exists at the destination. | Establish which copy belongs where; do not overwrite it directly. |
 | Copy Retained | An operation left a copy that must be retained or cleaned up later. | Follow the completion message after confirming where the valid data is. |
+
+On the Directory Migration page, the external column is titled “External folders/volumes”. A volume-mounted directory has no separate external folder path, so it is listed in this column; after it is restored locally, it appears only in the local column and leaves no “Not Found” record. While a mount record remains (Mounted, Awaiting Mount, External Drive Disconnected, Waiting for Unlock), “Remove Record” in the row is unavailable; restore or unmount first.
 
 ## Important, Recommended, and Optional {#priority}
 

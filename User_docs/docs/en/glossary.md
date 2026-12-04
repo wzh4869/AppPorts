@@ -41,11 +41,19 @@ Moving app data, tool directories, or custom folders. It can be used independent
 
 ### Link migration {#linked-migration}
 
-Data moves to an external location and the original directory becomes a symbolic link to it. Access through the old path leads to the target; permission restrictions still apply.
+Data moves to an external location and the original directory becomes a symbolic link to it. Access through the old path leads to the target; permission restrictions still apply. In the interface this corresponds to “Symlink Migration”.
 
 ### Mount migration {#mount-migration}
 
-Eligible container data moves into a dedicated APFS data volume, which is then attached at the original directory. The real app keeps its signature. This currently requires APFS storage. See [data migration methods](/docs/datamigrae/baseinfo#mount).
+Eligible container data moves into a dedicated APFS data volume, which is then attached at the original directory. The real app keeps its signature. This currently requires APFS storage. Container data uses this method by default; ordinary directories, tool directories and custom folders can also choose it explicitly. See [data migration methods](/docs/datamigrae/baseinfo#mount).
+
+### Volume Mount {#volume-mount}
+
+A carrier that ordinary directories, tool directories and custom folders can choose: AppPorts creates an APFS volume without a capacity limit on the external drive and mounts it at the original directory, so the path stays unique. It requires the target external drive itself to be APFS with an APFS container, volumes cannot be created on encrypted disks yet (Cannot create volumes on encrypted disks), and one directory maps to only one volume. Afterwards the row offers “Unmount Volume” or “Restore locally”.
+
+### Carrier {#carrier}
+
+The storage method you choose when adding a custom folder on the Directory Migration page, either “Symbolic Link” or “Volume Mount”. It determines how the original path keeps accessing external data after migration.
 
 ### Move back, restore {#restore}
 
@@ -84,6 +92,10 @@ Two background login services in Settings that are enabled by default and indepe
 ### Pending Move Out {#pending-move}
 
 A state shown when the real local app appears newer than the external copy. After checking versions, you can migrate the newer local app again. It does not mean migration is running in the background.
+
+### In-use process guard {#writer-guard}
+
+Before migrating or restoring app data, tool directories and custom folders, AppPorts first detects processes still reading or writing that directory and lists them in the “Folder still in use” window, where you can select several of them, end them and continue, or cancel this operation. It does not cover migration of the app itself. See [Prepare before migration](/docs/datamigrae/operation#prepare).
 
 ### Historical feature archive {#archive}
 

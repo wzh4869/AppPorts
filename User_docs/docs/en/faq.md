@@ -32,6 +32,8 @@ If you previously chose Unmount Image in the sidebar, automatic recovery stays p
 
 Check permissions, connectivity, format and encryption under Readiness in Settings. Installation location and operation-specific space are checked when starting migration. Container mount migration currently requires APFS; do not apply that requirement to all other content. Choose another destination or keep data local. See [storage preparation](/docs/storage-guide#apfs).
 
+When ordinary directories, tool directories and custom folders explicitly choose Volume Mount, the target external drive itself must also be APFS with an APFS container; encrypted disks show “Cannot create volumes on encrypted disks” and the whole row is disabled. The Volume Mount drive list shows each physical disk with its model, whole-disk capacity and “New volume can use” space; disk images and virtual devices are not offered. When the system refuses to create or mount a volume, AppPorts requests administrator authorization.
+
 ## After migrating, an app says the data directory is not mine {#owners}
 
 Such messages come from the app's own background service — for example clash-verge's system service refusing to start the kernel (error 1012). The usual cause is not lost permissions but a target disk that does not record file ownership: exFAT and FAT32 have no ownership field, and HFS+ mounted with ownership ignored writes new files as a placeholder user. Your account sees itself; the administrator service sees that placeholder, so the two disagree.
@@ -91,3 +93,19 @@ Pause waits for a safe checkpoint; cancellation waits for safe cleanup. Keep the
 ## Launching says app data is being migrated {#launch-protection}
 
 An updated native launcher asks you to wait while associated data is migrating, being restored or paused during copying. Check the task in AppPorts and wait for completion. Protection cannot stop other routes such as opening the real app directly. Do not bypass the warning; see [launch protection](/docs/datamigrae/operation#launch-protection) for its scope.
+
+## The folder is still in use before migration {#writer-guard}
+
+Before migrating or restoring app data, tool directories and custom folders, AppPorts detects processes still reading or writing that directory. When the “Folder still in use” window appears, each row shows the process name and, when known, the app that launched it; you can use “Select All” or “Select none” and then “End selected and continue”, or choose “Cancel” and quit the related programs yourself first. Save the work of those processes before ending them.
+
+Afterwards AppPorts detects again: if the directory is still in use, it reports “Still in use — the process may have restarted or been replaced by another one.” and asks you to confirm again; if the parent app was restarted, it reports that the process was restarted, asks you to quit that app and try again, and offers a “Quit … and continue” button for it. If the check cannot be completed, AppPorts stops this operation and reports “Could not check whether the folder is in use; operation stopped:” followed by the reason.
+
+This check covers migration and restoration of app data, tool directories and custom folders (both Symbolic Link and Volume Mount). It does not cover migration of the app itself, and it does not block re-running “Mount” for an already mounted directory. For steps, see [Prepare before migration](/docs/datamigrae/operation#prepare).
+
+## System notifications do not appear {#notifications}
+
+First confirm that “System notifications for migration results” is on under “Settings → General & Readiness → Task Center”. If the switch is on but Settings shows “System notification permission is disabled. Allow AppPorts to send notifications in System Settings.”, click “Open Notification Settings”, allow AppPorts to send notifications in System Settings, then return to AppPorts. Notification style or Focus modes at the system level can also affect whether banners appear; task results are always available in Task Center. See [System notifications for migration results](/docs/settings#notifications).
+
+## Why can this folder not be migrated as a whole? {#protected-folder}
+
+A custom folder must be a real directory inside your home folder: the entire home folder, symbolic-link directories, and directories that overlap an already managed directory cannot be added. macOS-protected top-level folders (Desktop, Documents, Downloads, Library, Movies, Music, Pictures, Public), and directories marked as not deletable or renamable, cannot be migrated as a whole either. AppPorts reports “This folder is protected by macOS (cannot be deleted or renamed) and cannot be migrated directly. You can select a regular subfolder inside it instead.”; choose a regular subfolder inside it instead. For container directory restrictions, see [Why are some container directories protected?](/docs/faq#protected).
