@@ -94,28 +94,35 @@ struct DataDirRowView: View {
 
             Spacer()
 
-            // 大小
-            VStack(alignment: .trailing, spacing: 2) {
-                if let size = item.size {
-                    Text(size)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(.primary)
-                        .monospacedDigit()
-                } else {
-                    Text("计算中...".localized)
-                        .font(.system(size: 11))
-                        .foregroundColor(.secondary.opacity(0.5))
+            // 大小与状态徽章分列横向排布，避免「—」与多枚徽章竖向叠高
+            HStack(spacing: 10) {
+                Group {
+                    if let size = item.size {
+                        Text(size)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(size == "—" ? .secondary : .primary)
+                            .monospacedDigit()
+                    } else {
+                        Text("计算中...".localized)
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary.opacity(0.5))
+                    }
                 }
+                .lineLimit(1)
+                .frame(minWidth: 56, alignment: .trailing)
 
-                // 状态徽章
-                DataDirStatusBadge(status: activeStatus ?? item.displayedStatus)
-                if activeStatus == nil, item.autoMountPaused {
-                    DataDirStatusBadge(status: DataDirStatus.mountPaused)
+                HStack(spacing: 6) {
+                    if activeStatus == nil, item.autoMountPaused {
+                        DataDirStatusBadge(status: DataDirStatus.mountPaused)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                            .help(ManualMountPauseError.paused.localizedDescription)
+                    }
+                    DataDirStatusBadge(status: activeStatus ?? item.displayedStatus)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .help(ManualMountPauseError.paused.localizedDescription)
                 }
             }
+            .fixedSize(horizontal: true, vertical: false)
 
             // 操作按钮
             operationButtons

@@ -583,7 +583,7 @@ private struct AppDataDirectoryRow<Actions: View>: View {
                     .font(.system(size: 13, weight: .medium))
                     .monospacedDigit()
                     .lineLimit(1)
-                    .foregroundColor(isEmphasized ? .white : (row.item.size == nil ? .secondary : .primary))
+                    .foregroundColor(isEmphasized ? .white : ((row.item.size == nil || row.item.size == "—") ? .secondary : .primary))
                 DataDirStatusBadge(status: activeStatus ?? row.item.displayedStatus, isEmphasized: isEmphasized)
                 if activeStatus == nil, row.item.autoMountPaused {
                     DataDirStatusBadge(status: DataDirStatus.mountPaused, isEmphasized: isEmphasized)
