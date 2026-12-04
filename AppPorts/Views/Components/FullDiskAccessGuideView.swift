@@ -86,6 +86,12 @@ final class PermissionApplicationDragView: NSView, NSDraggingSource {
         return item
     }
 
+    // The guide floats in an inactive non-activating panel above System Settings;
+    // accept first mouse and claim mouseDown so the very first drag begins immediately.
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func mouseDown(with event: NSEvent) {}
+
     override func mouseDragged(with event: NSEvent) {
         guard !isDraggingApplication else { return }
         isDraggingApplication = true

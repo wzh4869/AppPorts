@@ -136,6 +136,32 @@ final class FullDiskAccessGuideTests: XCTestCase {
         XCTAssertEqual(completions, 0)
     }
 
+    func testApplicationDragIconAcceptsFirstMouseInInactiveGuidePanel() throws {
+        let panel = NSPanel(
+            contentRect: NSRect(x: -10_000, y: 0, width: FullDiskAccessGuide.panelSize.width, height: FullDiskAccessGuide.panelSize.height),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        let host = NSHostingController(rootView: FullDiskAccessGuideView(
+            applicationURL: URL(fileURLWithPath: "/Applications/AppPorts.app"),
+            permission: .fullDiskAccess,
+            onDragEnded: { _ in }
+        ))
+        panel.contentViewController = host
+        let contentView = try XCTUnwrap(panel.contentView)
+        contentView.frame = NSRect(origin: .zero, size: FullDiskAccessGuide.panelSize)
+        contentView.layoutSubtreeIfNeeded()
+
+        // Icon tile is 72x72 inset 22pt from the leading edge, vertically centered in the 116pt panel.
+        let iconCenter = NSPoint(x: 22 + 36, y: FullDiskAccessGuide.panelSize.height / 2)
+        let hit = contentView.hitTest(iconCenter)
+        let dragView = try XCTUnwrap(hit as? PermissionApplicationDragView)
+        XCTAssertTrue(dragView.acceptsFirstMouse(for: nil))
+    }
+
     func testRenderPermissionAttentionControls() async throws {
         guard let output = ProcessInfo.processInfo.environment["APPPORTS_RENDER_UI_OUTPUT"] else {
             throw XCTSkip("Set APPPORTS_RENDER_UI_OUTPUT for permission attention visual review")
