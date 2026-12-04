@@ -7,6 +7,13 @@
 
 import Foundation
 
+/// 目录迁移的承载方式：符号链接，或在外置盘上建卷并挂载到原路径。
+/// 一目录一卷：卷挂载保证同一份数据只有一条合法路径。
+enum DirectoryCarrier: String, Codable, Sendable {
+    case link
+    case volume
+}
+
 enum CustomDirStatus {
     static let local = "本地"
     static let linked = "已链接"
@@ -16,6 +23,16 @@ enum CustomDirStatus {
     static let external = "外部"
     static let destinationConflict = "目标冲突"
     static let retainedCopy = "保留副本"
+    /// 卷挂载：目录本身就是外置卷的挂载点，与容器数据共用同一份挂载账本。
+    static let mounted = DataDirStatus.mounted
+    static let pendingMount = DataDirStatus.pendingMount
+    static let volumeMissing = DataDirStatus.volumeMissing
+    /// 加密卷在线但未解锁。与 `isVolumeBacked` 使用的 `DataDirStatus.mountStatuses`
+    /// 保持一致，否则这类条目会掉进本地列且没有任何解锁入口。
+    static let waitingForUnlock = DataDirStatus.waitingForUnlock
+
+    /// 由挂载账本管理的状态：本地项显示挂载/卸载，不再提供符号链接迁移。
+    static let mountStatuses: Set<String> = [mounted, pendingMount, volumeMissing, waitingForUnlock]
 
     static func localized(_ status: String) -> String {
         switch status {
@@ -35,6 +52,12 @@ enum CustomDirStatus {
             return "目标冲突".localized
         case retainedCopy:
             return "保留副本".localized
+        case mounted:
+            return "已挂载".localized
+        case pendingMount:
+            return "待挂载".localized
+        case volumeMissing:
+            return DataDirStatus.localized(volumeMissing)
         case "处理中":
             return "处理中".localized
         case "等待中":
@@ -52,18 +75,26 @@ struct CustomDirConfig: Identifiable, Codable, Equatable, Sendable {
     var localPath: String
     var externalBasePath: String
     var createdAt: Date
+    /// 承载方式。旧配置没有这个字段，解码为 nil，按符号链接处理。
+    var carrier: DirectoryCarrier?
 
     init(
         id: UUID = UUID(),
         localPath: String,
         externalBasePath: String,
-        createdAt: Date = Date()
+        createdAt: Date = Date(),
+        carrier: DirectoryCarrier? = nil
     ) {
         self.id = id
         self.localPath = localPath
         self.externalBasePath = externalBasePath
         self.createdAt = createdAt
+        self.carrier = carrier
     }
+
+    /// 卷挂载没有外部文件夹：卷建在外置盘的 APFS 容器里，挂载点就是原路径。
+    /// `externalBasePath` 此时只记录「数据在哪块盘上」，不参与配对。
+    nonisolated var isVolumeCarrier: Bool { carrier == .volume }
 
     nonisolated var localURL: URL {
         URL(fileURLWithPath: localPath).standardizedFileURL

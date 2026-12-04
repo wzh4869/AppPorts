@@ -57,7 +57,7 @@ struct DataOperationSafetyTests {
             case .writers(let path, let processes):
                 #expect(scenario == "writer")
                 #expect(path == source.path)
-                #expect(processes == ["Writer (987)"])
+                #expect(processes.map(\.displayName) == ["Writer (987)"])
             default: Issue.record("Unexpected inspection failure: \(failure)")
             }
         }
@@ -185,6 +185,173 @@ struct DataOperationSafetyTests {
     func descriptorAccess(value: (String, Bool)) {
         #expect(!DataOperationSafety.writingProcesses(in: value.0, ownPID: 123).isEmpty == value.1)
         #expect(DataOperationSafety.writingProcesses(in: value.0, ownPID: 987).isEmpty)
+    }
+
+    private struct WriterProbeRunner: ShellCommandRunning {
+        let expectedPath: String
+        let output: String
+        func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+            // 探测之后还会补父进程信息，这一路走 ps，不属于本用例的断言范围。
+            if executable == "/bin/ps" {
+                return ShellCommandResult(status: 1, standardOutput: Data(),
+                                          standardError: Data(), timedOut: false)
+            }
+            #expect(executable == "/usr/sbin/lsof")
+            // 探测必须带 n 字段，否则拿不到路径，也就没法按目标目录过滤。
+            #expect(arguments == ["-nP", "-F", "pcfan", "+D", expectedPath])
+            return ShellCommandResult(status: 0,
+                                      standardOutput: Data(output.utf8),
+                                      standardError: Data(),
+                                      timedOut: false)
+        }
+    }
+
+    @Test("探测接口带 n 字段，并且只报告目标目录下的写入者")
+    func detectWriterProcessesIntegration() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("WriterProbe-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let output = """
+        p4242
+        cEditor
+        f7
+        aw
+        n\(root.path)/cache.db
+        p5151
+        cUnrelated
+        f7
+        aw
+        n/tmp/elsewhere.bin
+        """
+        let safety = DataOperationSafety(
+            runner: WriterProbeRunner(expectedPath: root.path, output: output))
+        let writers = try await safety.detectWriterProcesses(at: root)
+        #expect(writers.map(\.pid) == [4242])
+        #expect(writers.first?.name == "Editor")
+    }
+
+    /// 返回固定进程表的 `ps`，避免用例依赖真实进程状态。
+    private struct ProcessTableRunner: ShellCommandRunning {
+        let output: String
+        func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+            #expect(executable == "/bin/ps")
+            #expect(arguments == ["-axo", "pid=,ppid=,comm="])
+            return ShellCommandResult(status: 0, standardOutput: Data(output.utf8),
+                                      standardError: Data(), timedOut: false)
+        }
+    }
+
+    @Test("父进程名取父进程自己的命令，不是写入者的")
+    func parentInfoUsesParentCommand() async {
+        // 写入者 901 由 OpenCode 拉起，两者可执行文件名不同。
+        // 旧实现会把写入者自己的命令当成父进程名，界面就会出现
+        // 「退出 opencode-cli」却向 OpenCode 发退出请求。
+        let table = """
+            900     1 /Applications/OpenCode.app/Contents/MacOS/OpenCode
+            901   900 /Applications/OpenCode.app/Contents/Resources/opencode-cli
+            """
+        let processes = await DataOperationSafety.addingParentInfo(
+            to: [WriterProcess(pid: 901, name: "opencode-cli", paths: [])],
+            runner: ProcessTableRunner(output: table)
+        )
+        #expect(processes.count == 1)
+        #expect(processes.first?.parentPID == 900)
+        #expect(processes.first?.parentName == "OpenCode")
+    }
+
+    @Test("直接由 launchd 拉起的进程不算受其他进程管理")
+    func parentInfoIgnoresLaunchd() async {
+        let table = """
+            901     1 /usr/bin/some-daemon
+            """
+        let processes = await DataOperationSafety.addingParentInfo(
+            to: [WriterProcess(pid: 901, name: "some-daemon", paths: [])],
+            runner: ProcessTableRunner(output: table)
+        )
+        #expect(processes.first?.parentPID == 1)
+        #expect(processes.first?.parentName == nil)
+        #expect(processes.first?.isManagedByAnotherProcess == false)
+    }
+
+    @Test("从可执行路径取出应用名")
+    func friendlyNameExtraction() {
+        #expect(DataOperationSafety.friendlyExecutableName(
+            "/Applications/OpenCode.app/Contents/MacOS/OpenCode") == "OpenCode")
+        #expect(DataOperationSafety.friendlyExecutableName("/usr/sbin/lsof") == "lsof")
+    }
+
+    @Test("被应用拉起的进程会被标记为受其他进程管理")
+    func managedFlag() {
+        var process = WriterProcess(pid: 42, name: "child", paths: [])
+        #expect(!process.isManagedByAnotherProcess)
+        process.parentPID = 100
+        process.parentName = "OpenCode"
+        #expect(process.isManagedByAnotherProcess)
+        // PID 1 是 launchd，不构成「需要退出某个应用」的场景。
+        process.parentPID = 1
+        #expect(!process.isManagedByAnotherProcess)
+    }
+
+    @Test("结束自己启动的进程，并且不会报告存活")
+    func terminateStopsProcess() async throws {
+        let target = Process()
+        target.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        target.arguments = ["30"]
+        try target.run()
+        let pid = target.processIdentifier
+        let survivors = await DataOperationSafety.terminate(processes: [
+            WriterProcess(pid: pid, name: "sleep", paths: [])
+        ])
+        #expect(survivors.isEmpty)
+        #expect(kill(pid, 0) != 0)
+    }
+
+    @Test("进程启动时刻用于确认 PID 没有被复用")
+    func processStartTimesParsed() async {
+        // 占用窗口可能停很久：原进程退出后 macOS 会把同一 PID 分给新进程，
+        // 只按 PID 发信号会打到无关进程。启动时刻就是辨认依据。
+        struct StartTimeRunner: ShellCommandRunning {
+            func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+                #expect(executable == "/bin/ps")
+                #expect(arguments == ["-p", "901,902", "-o", "pid=,lstart="])
+                let output = """
+                    901 Thu Dec  3 10:00:00 2026
+                    902 Thu Dec  3 10:05:30 2026
+                    """
+                return ShellCommandResult(status: 0, standardOutput: Data(output.utf8),
+                                          standardError: Data(), timedOut: false)
+            }
+        }
+        let times = await DataOperationSafety.processStartTimes(for: [901, 902], runner: StartTimeRunner())
+        #expect(times[901] == "Thu Dec  3 10:00:00 2026")
+        #expect(times[902] == "Thu Dec  3 10:05:30 2026")
+    }
+
+    @Test("空进程列表不查询 ps")
+    func processStartTimesEmpty() async {
+        let times = await DataOperationSafety.processStartTimes(for: [])
+        #expect(times.isEmpty)
+    }
+
+    @Test("结构化解析保留 pid，并按目标路径过滤掉同一卷里的其它目录")
+    func writerProcessesStructure() {
+        // 目标目录下的写入者：保留
+        let inside = "p4242\ncEditor\nf7\naw\nn/Users/me/.tool/cache.db\n"
+        let kept = DataOperationSafety.writerProcesses(in: inside, ownPID: 1, under: "/Users/me/.tool")
+        #expect(kept.map(\.pid) == [4242])
+        #expect(kept.first?.paths == ["/Users/me/.tool/cache.db"])
+
+        // 同一卷、不同目录的写入者：+f 模式下会出现在输出里，必须过滤掉
+        let outside = "p5151\ncOther\nf7\naw\nn/Users/me/other/file.bin\n"
+        #expect(DataOperationSafety.writerProcesses(in: outside, ownPID: 1, under: "/Users/me/.tool").isEmpty)
+
+        // 只读句柄不构成占用
+        let readOnly = "p6262\ncReader\nf7\nar\nn/Users/me/.tool/data.bin\n"
+        #expect(DataOperationSafety.writerProcesses(in: readOnly, ownPID: 1, under: "/Users/me/.tool").isEmpty)
+
+        // 不过滤时保留全部，且路径最多三条
+        let many = "p7373\ncBulk\nf1\naw\nn/a\nf2\naw\nn/b\nf3\naw\nn/c\nf4\naw\nn/d\n"
+        #expect(DataOperationSafety.writerProcesses(in: many, ownPID: 1, pathLimit: 3).first?.paths.count == 3)
     }
 
     private static let locked = ["", "Data", "Data/Documents", "Data/Library", "Data/Library/Application Scripts",

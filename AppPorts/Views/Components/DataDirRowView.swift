@@ -31,6 +31,10 @@ struct DataDirRowView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        content.onDisappear { PopupMenuPanel.shared.dismiss() }
+    }
+
+    private var content: some View {
         HStack(spacing: 12) {
             // 树形缩进指示
             if level > 0 {
@@ -181,6 +185,9 @@ struct DataDirOperationButtons: View {
     var onMountRestore: ((DataDirItem) -> Void)? = nil
     /// 经典模式：容器目录同时提供符号链接「迁移」
     var classicModeActive: Bool = false
+    /// 箭头按钮的真实 NSView，把浮层定位到它下方。下拉用独立面板绘制：
+    /// SwiftUI 的 overlay 溢出区域无法命中点击，popover 的尖角与间距又改不了。
+    @State private var anchorView: NSView?
     /// 行内保留全部直接操作，次要操作使用图标以节省名称空间。
     var inline = false
     var onViewTask: (() -> Void)? = nil
@@ -322,10 +329,20 @@ struct DataDirOperationButtons: View {
                     .font(.system(size: 13))
                     .foregroundColor(.secondary.opacity(0.5))
                     .help("沙盒应用的容器数据不支持符号链接迁移".localized)
+            } else if !item.isMigratable {
+                // 结构性不可迁移：显示原因，不提供会立刻失败的按钮
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 13))
+                    .foregroundColor(.secondary.opacity(0.5))
+                    .help(item.nonMigratableReason ?? "此目录不支持迁移".localized)
             } else {
-                // 本地：显示「迁移」按钮
-                migrationButton(title: "迁移".localized, icon: "arrow.right.circle.fill") { onMigrate(item) }
-                .help("将数据目录迁移到外部存储".localized)
+                // 本地：默认动作是迁移，另一种方式收在右侧箭头里
+                if onMountMigrate != nil {
+                    splitMigrationButton()
+                } else {
+                    migrationButton(title: "迁移".localized, icon: "arrow.right.circle.fill") { onMigrate(item) }
+                        .help("将数据目录迁移到外部存储".localized)
+                }
             }
         }
     }
@@ -346,6 +363,65 @@ struct DataDirOperationButtons: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .help(title)
+    }
+
+    /// 「迁移」与「挂载迁移」合成一个按钮：点主体走迁移，点右侧箭头展开另一种方式。
+    ///
+    /// 两段热区用一条 1pt 分隔线隔开。下拉用独立面板绘制——SwiftUI 的 overlay
+    /// 溢出父视图 bounds 的部分能画、能 hover，但不参与点击命中，点下去会穿透到
+    /// 背后的行；popover 能点，但尖角、间距、空间不足时自动翻到上方都改不了。
+    private func splitMigrationButton(compact: Bool = false) -> some View {
+        HStack(spacing: 0) {
+            Button(action: { onMigrate(item) }) {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.right.circle.fill")
+                    if !compact { Text("迁移".localized).lineLimit(1) }
+                }
+                .font(.system(size: 12, weight: .medium))
+                .foregroundColor(.white)
+                .padding(.leading, inline ? 9 : 11)
+                .padding(.trailing, inline ? 5 : 6)
+                .padding(.vertical, inline ? 7 : 5)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("迁移".localized)
+            .help("将数据目录迁移到外部存储".localized)
+
+            Rectangle()
+                .fill(Color.white.opacity(0.4))
+                .frame(width: 1, height: inline ? 16 : 14)
+
+            Button(action: presentMountMenu) {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundColor(.white.opacity(0.9))
+                    .frame(width: inline ? 24 : 20)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("迁移方式".localized)
+            .help("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
+            .background(PopupMenuAnchor { anchorView = $0 })
+        }
+        .fixedSize()
+        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.accentColor))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    private func presentMountMenu() {
+        if PopupMenuPanel.shared.isPresenting {
+            PopupMenuPanel.shared.dismiss()
+            return
+        }
+        guard onMountMigrate != nil, let anchorView else { return }
+        let item = self.item
+        let card = MountMenuCard {
+            PopupMenuPanel.shared.dismiss()
+            onMountMigrate?(item)
+        }
+        PopupMenuPanel.shared.present(card, below: anchorView)
     }
 
     private func restoreButton(compact: Bool = false) -> some View {
@@ -538,5 +614,56 @@ struct DataDirStatusBadge: View {
         case "等待中": return Color.primary.opacity(0.06)
         default:       return .gray.opacity(0.08)
         }
+    }
+}
+
+/// 下拉卡片。
+///
+/// 独立成 View 有两个原因：hover 状态必须活在面板自己的 hosting 视图里
+/// （挂在外部 @State 上时，面板内容是一次性快照，悬停不会刷新画面）；
+/// 卡片是独立窗口里的根视图，本来也不该依赖行的状态。
+private struct MountMenuCard: View {
+    let onSelect: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: onSelect) {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "externaldrive.fill.badge.plus")
+                    .font(.system(size: 13))
+                    .foregroundColor(.accentColor)
+                    .frame(width: 20, height: 20)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("挂载迁移".localized)
+                        .font(.system(size: 13))
+                        .foregroundColor(.primary)
+                    Text("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
+                        .font(.system(size: 11))
+                        .foregroundColor(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .frame(width: 296, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(isHovered ? Color.accentColor.opacity(0.22) : Color.clear)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .padding(4)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color(nsColor: .windowBackgroundColor))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .stroke(Color.accentColor.opacity(0.5), lineWidth: 1)
+        )
     }
 }

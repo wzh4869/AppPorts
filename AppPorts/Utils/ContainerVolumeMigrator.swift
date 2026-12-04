@@ -1675,7 +1675,13 @@ actor ContainerVolumeMigrator {
             guard try DataPathIdentity.capture(source) == transfer.sourceIdentity else {
                 throw DataOperationSafety.Failure.conflict(source.path)
             }
-            writeNeverIndexMarkerIfNeeded(at: staging, operationID: operationID)
+            // 只为容器数据排除索引：微信这类容器卷上百 GB，Spotlight 持续扫描内部
+            // 数据既占卷空间也吃 IO，收益明确。
+            // 工具目录与目录迁移的卷挂在 ~ 下、带 nobrowse，在 /Volumes 和 Finder 里
+            // 都看不到第二条路径，不存在搜索结果重复，排除只省下几 MB 索引，不做。
+            if item.type == .containers || item.type == .groupContainers {
+                writeNeverIndexMarkerIfNeeded(at: staging, operationID: operationID)
+            }
             // Initialize management files while the new volume is writable. The
             // strict copier applies the source root's final mode (including 0555).
             try writeVolumeMarker(at: staging, mountPointPath: source.path, volumeUUID: uuid,

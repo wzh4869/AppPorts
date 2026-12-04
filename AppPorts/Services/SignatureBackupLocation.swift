@@ -127,7 +127,9 @@ enum SignatureBackupStorage {
         throw CodeSigner.SigningError.backupStorageUnavailable
     }
 
-    private static func isPhysicalExternalVolume(_ root: URL) -> Bool {
+    /// 外置物理盘判定：排除内置盘、磁盘映像与虚拟设备。
+    /// 目标存储选择与签名备份共用这一份，避免出现第二套「什么算外置盘」。
+    static func isPhysicalExternalVolume(_ root: URL) -> Bool {
         guard let session = DASessionCreate(nil),
               let disk = DADiskCreateFromVolumePath(nil, session, root as CFURL),
               let description = DADiskCopyDescription(disk) as? [String: Any],

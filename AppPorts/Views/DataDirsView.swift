@@ -521,6 +521,10 @@ struct DataDirsView: View {
                                     onManageExistingLink: { askManageExistingLink($0) },
                                     onNormalizeManagedLink: { askNormalizeManagedLink($0) },
                                     onRelinkExternalData: { askRelinkExternalData($0) },
+                                    onMountMigrate: { askMountMigrate($0) },
+                                    onMount: { performMount($0) },
+                                    onUnmount: { performUnmount($0) },
+                                    onMountRestore: { askMountRestore($0) },
                                     activeStatus: activeJob?.badgeStatus,
                                     onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
                                 )
@@ -1668,6 +1672,7 @@ struct DataDirsView: View {
         directoryScanTask = Task.detached(priority: .userInitiated) {
             let scanner = DataDirScanner()
             let items = await scanner.scanKnownDotFolders(externalRootURL: selectedExternalRoot)
+            let pausedMounts = await scanner.pausedMountDirectoriesSnapshot()
             guard !Task.isCancelled else { return }
             var snapshot = ToolDirectorySizeCacheStore.shared.load()
             let identities = items.map { ToolDirectorySizeCacheStore.identity(for: $0) }
@@ -1675,6 +1680,12 @@ struct DataDirsView: View {
             var missingIndices: [Int] = []
             for i in items.indices {
                 let key = items[i].path.standardizedFileURL.path
+                // 卷没挂上时原路径只是只读占位：统计只会得到 0，还会让用户以为数据被清空了。
+                if directoryIncludesPausedMount(at: items[i].path, pausedMountDirectories: pausedMounts) {
+                    snapshot.entries.removeValue(forKey: key)
+                    initialItems[i].size = "—"
+                    continue
+                }
                 if !forceSizeRefresh, let identity = identities[i],
                    let cached = snapshot.entries[key], cached.identity == identity {
                     initialItems[i].applySize(DirectorySizeResult(bytes: cached.bytes))
@@ -1683,11 +1694,16 @@ struct DataDirsView: View {
                     missingIndices.append(i)
                 }
             }
+            let pausedIssues = items.compactMap { item in
+                DataDirReadIssue.pausedMountIssue(at: item.path, pausedMountDirectories: pausedMounts,
+                                                  isMountPoint: { DiskUtility.isMountPoint($0) })
+            }
             let displayedItems = initialItems
             let pendingIndices = missingIndices
             await MainActor.run {
                 guard self.dotFolderScanToken == scanToken else { return }
                 self.dotFolderItems = displayedItems
+                self.dotFolderReadIssues.append(contentsOf: pausedIssues)
             }
             AppLogger.shared.logContext(
                 "工具目录扫描完成",
@@ -2258,6 +2274,14 @@ struct DataDirsView: View {
     }
 
     private func performMigrate(_ item: DataDirItem, to dest: URL, associatedApp: AppItem? = nil) {
+        // 迁移要求目录在复制期间不被写入，否则搬过去的内容可能不完整。
+        // 先探测，再有占用时交给用户结束进程；结束后重新探测确认。
+        guardNoWriters(at: item.path) {
+            performMigrateNow(item, to: dest, associatedApp: associatedApp)
+        }
+    }
+
+    private func performMigrateNow(_ item: DataDirItem, to dest: URL, associatedApp: AppItem? = nil) {
         let app = associatedApp ?? (selectedTab == .appDirs ? selectedApp : nil)
         if app != nil, !AppInstallationLocation.confirmIfNeeded() { return }
         let expectedRoot = externalDriveURL
@@ -2273,6 +2297,39 @@ struct DataDirsView: View {
                 expectedRoot: expectedRoot,
                 progressHandler: { progress.update($0) })
             return result.cleanupWarning
+        }
+    }
+
+    /// 目录里还有进程在写就先拦下，让用户结束它们；没有则直接继续。
+    private func guardNoWriters(at url: URL, proceed: @escaping () -> Void) {
+        Task { @MainActor in
+            let safety = DataOperationSafety()
+            let writers: [WriterProcess]
+            do {
+                writers = try await safety.detectWriterProcesses(at: url)
+            } catch {
+                // 探测失败不能当作「没有占用」放行：那正是数据可能被写坏的场景。
+                AppLogger.shared.logError("迁移前占用探测失败", error: error,
+                                          context: [("path", url.path)])
+                errorMessage = "无法检查目录是否被占用，已停止迁移：".localized + url.path
+                showError = true
+                return
+            }
+            AppLogger.shared.logContext("迁移前的写入者检查", details: [
+                ("path", url.path), ("detected", String(writers.count))
+            ])
+            guard !writers.isEmpty else { proceed(); return }
+            AppLogger.shared.logContext("迁移前发现目录仍被占用", details: [
+                ("path", url.path),
+                ("count", String(writers.count)),
+                ("pids", writers.map { String($0.pid) }.joined(separator: ","))
+            ], level: "WARN")
+            let allowed = await WriterInterventionPanel.shared.present(targetPath: url.path, processes: writers)
+            guard allowed else {
+                AppLogger.shared.logContext("用户取消了迁移：目录仍被占用", details: [("path", url.path)])
+                return
+            }
+            proceed()
         }
     }
 
@@ -2338,10 +2395,13 @@ struct DataDirsView: View {
     }
 
     private func performRestore(_ item: DataDirItem) {
-        submitDataTask(item, title: "还原「%@」".localizedFormat(item.name)) { progress in
-            let result = try await DataDirMover().restoreAndComplete(item: item,
-                progressHandler: { progress.update($0) })
-            return result.cleanupWarning
+        // 还原要把外部数据整体搬回本地，期间本地目录同样不能被写入。
+        guardNoWriters(at: item.path) {
+            submitDataTask(item, title: "还原「%@」".localizedFormat(item.name)) { progress in
+                let result = try await DataDirMover().restoreAndComplete(item: item,
+                    progressHandler: { progress.update($0) })
+                return result.cleanupWarning
+            }
         }
     }
 
@@ -2458,6 +2518,19 @@ struct DataDirsView: View {
 
     private func performMountMigrate(_ item: DataDirItem, encryption: APFSVolumeEncryption.Credentials? = nil,
                                      retrying: MigrationJob.RetryToken? = nil) {
+        // 与符号链接迁移同样要求目录安静：卷挂载同样要把内容整体搬走。
+        // 重试路径跳过，避免用户重试时被再次拦住。
+        if retrying == nil {
+            guardNoWriters(at: item.path) {
+                performMountMigrateNow(item, encryption: encryption, retrying: nil)
+            }
+            return
+        }
+        performMountMigrateNow(item, encryption: encryption, retrying: retrying)
+    }
+
+    private func performMountMigrateNow(_ item: DataDirItem, encryption: APFSVolumeEncryption.Credentials? = nil,
+                                        retrying: MigrationJob.RetryToken? = nil) {
         if let retrying, !MigrationTaskCenter.shared.canRetry(retrying) { return }
         if retrying == nil, !AppInstallationLocation.confirmIfNeeded() { return }
         if retrying == nil, weChatMigrationMode.isSplit, selectedWeChatPolicy.isAccount(item.path) {
@@ -2468,7 +2541,10 @@ struct DataDirsView: View {
         if requestAssociatedAppExit(for: item, retrying: retrying, continuing: {
             performMountMigrate(item, encryption: encryption, retrying: retrying)
         }) { return }
-        let app = selectedApp
+        // 工具目录页也能走到这里。那边没有「当前应用」的概念，若沿用应用数据页
+        // 选中的应用，会为它建 AppDataMigrationPreparation，随后 refresh 找不到
+        // 这个工具目录而抛 Failure.changed。只有应用数据页才使用 selectedApp。
+        let app = selectedTab == .appDirs ? selectedApp : nil
         let name = app?.displayName ?? item.name
         let bundleID = app.flatMap { (try? resolveRealAppURL($0)).flatMap { CodeSigner.bundleIdentifier(at: $0) } }
         let wholeWeChatAccount = selectedWeChatPolicy.isAccount(item.path)
@@ -2572,13 +2648,27 @@ struct DataDirsView: View {
     private func performMountRestore(_ item: DataDirItem, record: ContainerMountRecord,
                                      retrying: MigrationJob.RetryToken? = nil) {
         if let retrying, !MigrationTaskCenter.shared.canRetry(retrying) { return }
+        // 与迁移一致：重试路径跳过，避免刚结束进程又被重新拦住。
+        // 必须走独立的 Now 版本，否则闭包里再进来还是 retrying == nil，会无限递归。
+        if retrying == nil {
+            guardNoWriters(at: item.path) {
+                performMountRestoreNow(item, record: record, retrying: nil)
+            }
+            return
+        }
+        performMountRestoreNow(item, record: record, retrying: retrying)
+    }
+
+    private func performMountRestoreNow(_ item: DataDirItem, record: ContainerMountRecord,
+                                        retrying: MigrationJob.RetryToken? = nil) {
+        if let retrying, !MigrationTaskCenter.shared.canRetry(retrying) { return }
         if requestAssociatedAppExit(for: item, retrying: retrying, continuing: {
-            performMountRestore(item, record: record, retrying: retrying)
+            performMountRestoreNow(item, record: record, retrying: retrying)
         }) { return }
         submitDataTask(item, title: "还原「%@」".localizedFormat(item.name),
                        mount: true, retrying: retrying, recovery: { error, retry in
             presentAPFSFailure(error, item: item, retryToken: retry,
-                retry: { performMountRestore(item, record: record, retrying: retry) })
+                retry: { performMountRestoreNow(item, record: record, retrying: retry) })
         }) { progress in
             try await ContainerVolumeMigrator().restoreAndComplete(record: record,
                 estimatedTotalBytes: item.sizeBytes, progressHandler: { progress.update($0) })?.message

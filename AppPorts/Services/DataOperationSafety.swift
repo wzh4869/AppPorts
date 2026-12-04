@@ -4,12 +4,30 @@ import Foundation
 
 /// Execution guards are independent from scanner/UI eligibility. All persistent
 /// reads throw: a corrupt document can never authorize a destructive operation.
+/// 占用目标目录的进程。UI 需要 pid 才能提供「结束进程」。
+struct WriterProcess: Identifiable, Sendable, Equatable {
+    let pid: Int32
+    let name: String
+    /// 该进程在目标目录下打开的文件，最多保留几条用于展示。
+    let paths: [String]
+    /// 父进程。由 GUI 应用拉起的子进程被杀后通常会被立刻重启，
+    /// 只结束子进程永远清不空目录，用户需要退出父应用。
+    var parentPID: Int32? = nil
+    /// 父进程可读名；父进程是 `.app` 时取其应用名。
+    var parentName: String? = nil
+
+    var id: Int32 { pid }
+    var displayName: String { name.isEmpty ? "PID \(pid)" : "\(name) (\(pid))" }
+    /// 父进程是普通的应用或服务，杀掉子进程也会被它重启。
+    var isManagedByAnotherProcess: Bool { parentName != nil && parentPID != 1 }
+}
+
 struct DataOperationSafety: Sendable {
     enum Failure: LocalizedError {
         case protectedPath(String, DataPathPolicy.Reason? = nil)
         case conflict(String), occupied(String), inspection(String)
         case inspectionTimedOut(String)
-        case writers(String, [String])
+        case writers(String, [WriterProcess])
         case accessDenied(String)
         var errorDescription: String? {
             switch self {
@@ -31,7 +49,7 @@ struct DataOperationSafety: Sendable {
                 return String(format: "数据安全检查超时，已停止操作并保留数据：%@".localized, path)
             case .writers(let path, let processes):
                 return String(format: "以下进程正在写入数据，请退出后继续：%@\n%@".localized,
-                    processes.localizedListJoined, path)
+                    processes.map(\.displayName).localizedListJoined, path)
             case .accessDenied(let path):
                 return "AppPorts 暂时无法访问这个位置，请在系统设置中检查访问权限，然后继续：".localized + path
             }
@@ -141,6 +159,169 @@ struct DataOperationSafety: Sendable {
         }
     }
 
+    /// 探测占用目标目录的进程，不抛错，供「结束进程」界面使用。
+    ///
+    /// 与 `requireNoKnownWriters` 的区别：这里带 `n` 字段取回打开的文件路径，
+    /// 而且只做观察——杀掉进程后必须重新探测，不能假设目录已经空闲。
+    func detectWriterProcesses(at url: URL, preferWholeVolumeInspection: Bool = false,
+                               excludingRootEntries: Set<String> = []) async throws -> [WriterProcess] {
+        var info = stat()
+        guard lstat(url.path, &info) == 0 else {
+            if errno == ENOENT { return [] }
+            if errno == EACCES || errno == EPERM { throw Failure.accessDenied(url.path) }
+            throw Failure.inspection(url.path)
+        }
+        // 软链本身不是目录，`+D` 不会跟进，外部真实数据目录里的写入者会被漏掉。
+        // 还原场景传入的正是本地链接路径，所以这里解析一次真实目标再判断。
+        // 链接目标不存在时保留原行为：只检查链接本身。
+        var inspected = url
+        var directory = info.st_mode & S_IFMT == S_IFDIR
+        if info.st_mode & S_IFMT == S_IFLNK {
+            var target = stat()
+            if stat(url.path, &target) == 0 {
+                inspected = URL(fileURLWithPath: url.path).resolvingSymlinksInPath()
+                directory = target.st_mode & S_IFMT == S_IFDIR
+            }
+        }
+        let selection: [String]
+        let timeout: TimeInterval
+        if preferWholeVolumeInspection, directory,
+           let mountPoint = DiskUtility.mountedVolumePath(containing: inspected),
+           DiskUtility.pathsMatch(mountPoint, inspected.path) {
+            selection = ["+f", "--", mountPoint]
+            timeout = 30
+        } else {
+            selection = directory ? ["+D", inspected.path] : ["--", inspected.path]
+            timeout = directory ? 1800 : 30
+        }
+        let result = try await runner.run(executable: "/usr/sbin/lsof",
+            arguments: ["-nP", "-F", "pcfan"] + selection, timeout: timeout)
+        // 与 `requireNoKnownWriters` 同一套判定：lsof 遍历受阻时也可能返回 0/1
+        // 并把错误写进 stderr，只看退出码会把不完整的探测当成「没有占用」。
+        let unexplained = Self.unexplainedLsofDiagnostics(in: result.stderrText, root: inspected,
+                                                          excludingRootEntries: excludingRootEntries)
+        let permissionLines = unexplained.filter {
+            let lower = $0.lowercased()
+            return lower.contains("permission denied") || lower.contains("operation not permitted")
+        }
+        if !permissionLines.isEmpty {
+            let failingPath = permissionLines.compactMap(Self.lsofWarningTargetPath(in:)).first ?? inspected.path
+            throw Failure.accessDenied(failingPath)
+        }
+        guard !result.timedOut else { throw Failure.inspectionTimedOut(inspected.path) }
+        guard [0, 1].contains(result.status), unexplained.isEmpty else {
+            throw Failure.inspection(inspected.path)
+        }
+        let writers = Self.writerProcesses(in: result.stdoutText,
+                                          ownPID: ProcessInfo.processInfo.processIdentifier,
+                                          under: inspected.path)
+        return await Self.addingParentInfo(to: writers, runner: runner)
+    }
+
+    /// 一次 `ps` 批量取回父进程，填充 `parentPID` / `parentName`。
+    ///
+    /// 不能只报 pid 就完事：`opencode-cli` 这类进程由应用拉起，杀掉之后父应用
+    /// 会立刻重新启动一个新的。只认识 pid 的界面会一直说「仍有进程占用」，
+    /// 用户反复点也没有用，因为占用者每次都是新 pid。
+    static func addingParentInfo(to processes: [WriterProcess],
+                                 runner: any ShellCommandRunning = ProcessCommandRunner()) async -> [WriterProcess] {
+        guard !processes.isEmpty else { return processes }
+        // 一次取全表：既得到写入者的 ppid，也得到父进程自己的命令。
+        // 分两次 `ps -p <pid>` 在高负载或并行测试下更容易失手，而且父进程的
+        // 名字必须单独查——`ps -p <写入者>` 给出的是写入者自己的命令。
+        guard let result = try? await runner.run(executable: "/bin/ps",
+                                                 arguments: ["-axo", "pid=,ppid=,comm="],
+                                                 timeout: 20) else { return processes }
+        var table: [Int32: (ppid: Int32, comm: String)] = [:]
+        for line in result.stdoutText.split(whereSeparator: \.isNewline) {
+            let parts = line.split(separator: " ", maxSplits: 2, omittingEmptySubsequences: true)
+            guard parts.count == 3, let pid = Int32(parts[0]), let ppid = Int32(parts[1]) else { continue }
+            table[pid] = (ppid, String(parts[2]))
+        }
+        guard !table.isEmpty else { return processes }
+        return processes.map { process in
+            guard let row = table[process.pid] else { return process }
+            var updated = process
+            // ppid 一律记录，调用方据此判断是否受其他进程管理；
+            // launchd（1）不是「父应用」，不参与名称查询。
+            updated.parentPID = row.ppid
+            updated.parentName = row.ppid == 1
+                ? nil
+                : table[row.ppid].map { Self.friendlyExecutableName($0.comm) }
+            return updated
+        }
+    }
+
+    /// `/Applications/OpenCode.app/Contents/MacOS/OpenCode` → `OpenCode`。
+    static func friendlyExecutableName(_ command: String) -> String {
+        if let range = command.range(of: ".app/Contents/MacOS/") {
+            let appPath = String(command[command.startIndex..<range.lowerBound])
+            return (appPath as NSString).lastPathComponent
+        }
+        return (command as NSString).lastPathComponent
+    }
+
+    /// 进程启动时刻，用来确认「还是当初那个进程」。
+    ///
+    /// 占用窗口可能停很久：用户去处理别的事，期间原进程退出，macOS 会把同一个
+    /// PID 分配给新进程。只按 PID 发信号会打到无关进程，升级路径还会补一发 SIGKILL。
+    static func processStartTimes(for pids: [Int32],
+                                  runner: any ShellCommandRunning = ProcessCommandRunner()) async -> [Int32: String] {
+        guard !pids.isEmpty else { return [:] }
+        let list = pids.map(String.init).joined(separator: ",")
+        guard let result = try? await runner.run(executable: "/bin/ps",
+                                                 arguments: ["-p", list, "-o", "pid=,lstart="],
+                                                 timeout: 15) else { return [:] }
+        var times: [Int32: String] = [:]
+        for line in result.stdoutText.split(whereSeparator: \.isNewline) {
+            let parts = line.split(separator: " ", maxSplits: 1, omittingEmptySubsequences: true)
+            guard parts.count == 2, let pid = Int32(parts[0]) else { continue }
+            times[pid] = parts[1].trimmingCharacters(in: .whitespaces)
+        }
+        return times
+    }
+
+    /// 结束进程：先 SIGTERM 给它自己收尾的机会，仍在就 SIGKILL。
+    ///
+    /// 发信号前后都重新核对启动时刻：占用窗口停留期间原进程可能已经退出、
+    /// PID 被复用，此时跳过而不是对新的占用者开火。
+    static func terminate(processes: [WriterProcess], graceMilliseconds: UInt32 = 1200,
+                          runner: any ShellCommandRunning = ProcessCommandRunner()) async -> [Int32] {
+        guard !processes.isEmpty else { return [] }
+        let pids = processes.map(\.pid)
+        let expected = await processStartTimes(for: pids, runner: runner)
+        var signaled: [Int32] = []
+        for process in processes where expected[process.pid] != nil {
+            if kill(process.pid, SIGTERM) != 0, errno != ESRCH {
+                AppLogger.shared.logContext("结束进程失败", details: [
+                    ("pid", String(process.pid)), ("errno", String(errno))
+                ], level: "WARN")
+            }
+            signaled.append(process.pid)
+        }
+        let skipped = pids.filter { expected[$0] == nil }
+        if !skipped.isEmpty {
+            AppLogger.shared.logContext("跳过已退出的进程，未发送信号", details: [
+                ("pids", skipped.map(String.init).joined(separator: ","))
+            ])
+        }
+        try? await Task.sleep(nanoseconds: UInt64(graceMilliseconds) * 1_000_000)
+        // 升级到 SIGKILL 前再确认一次身份：这段时间里 PID 同样可能易主。
+        let current = await processStartTimes(for: signaled, runner: runner)
+        for process in processes
+        where signaled.contains(process.pid) && current[process.pid] == expected[process.pid] {
+            if kill(process.pid, 0) == 0, kill(process.pid, SIGKILL) != 0, errno != ESRCH {
+                AppLogger.shared.logContext("强制结束进程失败", details: [
+                    ("pid", String(process.pid)), ("errno", String(errno))
+                ], level: "WARN")
+            }
+        }
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        // 只报告「当初那个进程」是否还在，PID 被复用不算它还活着。
+        let remaining = await processStartTimes(for: signaled, runner: runner)
+        return signaled.filter { remaining[$0] == expected[$0] && remaining[$0] != nil }
+    }
+
     /// Read-only observation, not a lock against future writers. Checks run again
     /// before switching/cleanup; verified originals remain retained afterwards.
     func requireNoKnownWriters(at url: URL, bundleIdentifier: String? = nil,
@@ -212,7 +393,7 @@ struct DataOperationSafety: Sendable {
             ], level: "WARN")
             throw Failure.inspection(url.path)
         }
-        let writers = Self.writingProcesses(in: result.stdoutText, ownPID: ProcessInfo.processInfo.processIdentifier)
+        let writers = Self.writerProcesses(in: result.stdoutText, ownPID: ProcessInfo.processInfo.processIdentifier)
         guard writers.isEmpty else { throw Failure.writers(url.path, writers) }
     }
 
@@ -316,24 +497,52 @@ struct DataOperationSafety: Sendable {
     /// Unknown file access remains conservative; executable/cwd handles and
     /// explicit read-only descriptors do not imply that data is being written.
     static func writingProcesses(in output: String, ownPID: Int32) -> [String] {
-        var pid: Int32?, name: String?, descriptor: String?, access: String?
+        writerProcesses(in: output, ownPID: ownPID).map(\.displayName)
+    }
+
+    /// 与 `writingProcesses` 同一套判定，但保留 pid 和打开的文件，
+    /// 供「结束进程」界面展示。`-F` 里带 `n` 时才会填充 `paths`。
+    ///
+    /// `under` 不为空时按路径过滤：`lsof +f` 列的是整个文件系统上的打开文件，
+    /// 不过滤会把同一卷里其它目录的进程也报成占用者。过滤必须在截断之前做，
+    /// 否则目标路径的条目可能落在 `pathLimit` 之外被丢掉。
+    static func writerProcesses(in output: String, ownPID: Int32,
+                                under rootPath: String? = nil,
+                                pathLimit: Int = 3) -> [WriterProcess] {
+        let root = rootPath.map { URL(fileURLWithPath: $0).standardizedFileURL.path }
+        var pid: Int32?, name: String?
+        var descriptor: String?, access: String?
+        var descriptorPaths: [String] = []
         var sawDescriptor = false, writes = false
-        var result: [String] = []
+        var paths: [String] = []
+        var result: [WriterProcess] = []
+
+        func pathMatches(_ value: String) -> Bool {
+            guard let root else { return true }
+            return value == root || value.hasPrefix(root + "/")
+        }
         func finishDescriptor() {
+            defer { descriptorPaths = [] }
             guard let descriptor else { return }
-            if access == "r" { return }
+            // 只读句柄不算侵占；cwd/rtd/txt 是进程自身的引用，不代表写入。
+            let writable = !(access == "r")
+            guard writable else { return }
+            let relevant = root == nil || descriptorPaths.contains(where: pathMatches)
+            guard relevant else { return }
             if access == "w" || access == "u" { writes = true; return }
             if !["cwd", "rtd", "txt"].contains(descriptor) { writes = true }
         }
         func finishProcess() {
             finishDescriptor()
             if let pid, pid != ownPID, writes || !sawDescriptor {
-                result.append(name.map { "\($0) (\(pid))" } ?? String(pid))
+                result.append(WriterProcess(pid: pid, name: name ?? "", paths: paths))
             }
+            paths = []
         }
         for line in output.split(separator: "\n") {
+            guard let marker = line.first else { continue }
             let value = String(line.dropFirst())
-            switch line.first {
+            switch marker {
             case "p":
                 finishProcess()
                 pid = Int32(value); name = nil; descriptor = nil; access = nil
@@ -343,6 +552,9 @@ struct DataOperationSafety: Sendable {
                 finishDescriptor()
                 descriptor = value; access = nil; sawDescriptor = true
             case "a": access = value
+            case "n":
+                descriptorPaths.append(value)
+                if paths.count < pathLimit, pathMatches(value) { paths.append(value) }
             default: break
             }
         }

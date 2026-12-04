@@ -9,9 +9,35 @@ import Foundation
 
 actor CustomDirScanner {
     private let fileManager: FileManager
+    private let mountStore: ContainerMountStore
+    private let isMountPoint: @Sendable (URL) -> Bool
+    private let volumeStateProvider: @Sendable (String) -> DiskUtility.VolumePresenceAndLockState
 
-    init(fileManager: FileManager = .default) {
+    init(fileManager: FileManager = .default,
+         mountStore: ContainerMountStore = .shared,
+         isMountPoint: @escaping @Sendable (URL) -> Bool = { DiskUtility.isMountPoint($0) },
+         volumeState: @escaping @Sendable (String) -> DiskUtility.VolumePresenceAndLockState = {
+             DiskUtility.volumePresenceAndLockState($0)
+         }) {
         self.fileManager = fileManager
+        self.mountStore = mountStore
+        self.isMountPoint = isMountPoint
+        self.volumeStateProvider = volumeState
+    }
+
+    /// 单次扫描内的卷存活状态缓存，避免同一块盘被反复查询。
+    private var volumeStateCache: [String: DiskUtility.VolumePresenceAndLockState] = [:]
+
+    private func mountRecord(for url: URL) -> ContainerMountRecord? {
+        mountStore.record(forMountPoint: url)
+    }
+
+    private func volumeState(for volumeUUID: String) -> DiskUtility.VolumePresenceAndLockState {
+        let key = volumeUUID.uppercased()
+        if let cached = volumeStateCache[key] { return cached }
+        let state = volumeStateProvider(volumeUUID)
+        volumeStateCache[key] = state
+        return state
     }
 
     private(set) var sizeCacheUpdatedAt: Date?
@@ -101,6 +127,20 @@ actor CustomDirScanner {
     }
 
     private func inspectLocal(localURL: URL, expectedExternalURL: URL) -> (status: String, linkedDestination: URL?) {
+        // 卷挂载与容器数据共用同一份账本：按挂载点路径匹配，不区分目录类型。
+        // 命中后不再按符号链接判定，否则已挂载的目录会被当成普通本地目录。
+        if let record = mountRecord(for: localURL) {
+            if isMountPoint(localURL) {
+                return (CustomDirStatus.mounted, nil)
+            }
+            let volume = volumeState(for: record.volumeUUID)
+            guard volume.isOnline else { return (CustomDirStatus.volumeMissing, nil) }
+            if record.isEncrypted == true, volume.isLocked {
+                return (DataDirStatus.waitingForUnlock, nil)
+            }
+            return (CustomDirStatus.pendingMount, nil)
+        }
+
         if isSymbolicLink(at: localURL) {
             guard let destination = resolveSymlinkDestination(of: localURL) else {
                 return (CustomDirStatus.orphanedLink, nil)

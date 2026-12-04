@@ -13,6 +13,11 @@ struct CustomDirRowView: View {
     let isSelected: Bool
     let onDeleteLink: (CustomDirEntry) -> Void
     let onRemove: (CustomDirConfig) -> Void
+    /// 卷挂载：本地项本身就是外置卷的挂载点，由挂载账本管理。
+    var onMount: ((CustomDirEntry) -> Void)? = nil
+    var onUnmount: ((CustomDirEntry) -> Void)? = nil
+    /// 还原：卸载卷并把数据搬回本地。与「卸载卷」不同，后者会把数据留在外置盘上。
+    var onRestore: ((CustomDirEntry) -> Void)? = nil
     var activeStatus: String? = nil
     var onViewTask: (() -> Void)? = nil
 
@@ -99,12 +104,33 @@ struct CustomDirRowView: View {
             Divider()
             Button("查看进度".localized, action: onViewTask)
         } else {
+            if entry.kind == .local, entry.status == CustomDirStatus.mounted {
+                if let onUnmount {
+                    Divider()
+                    Button("卸载卷".localized) { onUnmount(entry) }
+                }
+                if let onRestore {
+                    Button("还原到本地".localized) { onRestore(entry) }
+                }
+            } else if entry.kind == .local,
+                      [CustomDirStatus.pendingMount, CustomDirStatus.volumeMissing,
+                       CustomDirStatus.waitingForUnlock].contains(entry.status),
+                      let onMount {
+                Divider()
+                Button(entry.status == CustomDirStatus.waitingForUnlock ? "解锁卷".localized : "挂载卷".localized) {
+                    onMount(entry)
+                }
+            }
             if showsDeleteLinkButton {
                 Divider()
                 Button("断开链接".localized) { onDeleteLink(entry) }
             }
             Divider()
+            // 只要这条记录还挂在挂载账本上（已挂载、待挂载、卷丢失、等待解锁），
+            // 移除配置都会留下 ContainerMountRecord：行消失后卸载/还原/解锁入口
+            // 也跟着消失，只能从账本里手动收拾。所以按状态集合禁用，而不是只看已挂载。
             Button("移除记录".localized) { onRemove(entry.config) }
+                .disabled(CustomDirStatus.mountStatuses.contains(entry.status))
         }
     }
 }
@@ -121,6 +147,12 @@ private struct CustomDirStatusBadge: View {
         case CustomDirStatus.pendingRelink, "已暂停":
             return .orange
         case CustomDirStatus.orphanedLink, CustomDirStatus.destinationConflict:
+            return .red
+        case CustomDirStatus.mounted:
+            return .green
+        case CustomDirStatus.pendingMount:
+            return .orange
+        case CustomDirStatus.volumeMissing:
             return .red
         default:
             return .secondary
