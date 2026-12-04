@@ -29,6 +29,7 @@ struct SidebarTargetSection: View {
     let showsTarget: Bool
     let onChoose: () -> Void
     let onImageReady: (URL) -> Void
+    var onUseDirectory: ((URL) -> Void)? = nil
     @ObservedObject private var images = AppLibraryImageController.shared
     @State private var isChooseHovered = false
 
@@ -55,7 +56,9 @@ struct SidebarTargetSection: View {
                     Spacer(minLength: 4)
                     if directory == nil {
                         AppLibraryImageControls(onReady: onImageReady,
-                                                onChooseLocation: onChoose, hasLocation: false)
+                                                onChooseLocation: onChoose,
+                                                onUseDirectory: onUseDirectory,
+                                                hasLocation: false)
                             .controlSize(.small)
                     }
                 }
@@ -70,7 +73,9 @@ struct SidebarTargetSection: View {
                         HStack(spacing: 2) {
                             DiskEjectionControls(externalURL: directory, compact: true)
                             AppLibraryImageControls(onReady: onImageReady,
-                                                    onChooseLocation: onChoose, hasLocation: true)
+                                                    onChooseLocation: onChoose,
+                                                    onUseDirectory: onUseDirectory,
+                                                    hasLocation: true)
                         }
                         .controlSize(.small)
                     }

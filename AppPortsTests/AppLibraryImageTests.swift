@@ -1,5 +1,8 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
+import XCTest
 @testable import AppPorts
 
 private actor ImageCreationRunner: ShellCommandRunning {
@@ -189,5 +192,95 @@ struct AppLibraryImageTests {
     @Test(arguments: [0, -1, 65537, Int.max])
     func rejectsInvalidCapacity(size: Int) {
         #expect(throws: (any Error).self) { try AppLibraryImageService.validate(name: "AppPorts", capacityGiB: size) }
+    }
+
+    @Test func recommendsDirectDirectoryOnlyForPhysicalExternalAPFSDrive() {
+        let externalDir = URL(fileURLWithPath: "/Volumes/ExternalSSD/Apps")
+        #expect(AppLibraryImageLocationAdvisory.shouldRecommendDirectDirectory(for: nil) == false)
+
+        let physicalAPFS = AppLibraryImageLocationAdvisory.Probe(
+            prefersAPFS: { _ in true },
+            isPhysicalExternalVolume: { _ in true }
+        )
+        #expect(AppLibraryImageLocationAdvisory.shouldRecommendDirectDirectory(for: externalDir, probe: physicalAPFS) == true)
+
+        let nonAPFSDrive = AppLibraryImageLocationAdvisory.Probe(
+            prefersAPFS: { _ in false },
+            isPhysicalExternalVolume: { _ in true }
+        )
+        #expect(AppLibraryImageLocationAdvisory.shouldRecommendDirectDirectory(for: externalDir, probe: nonAPFSDrive) == false)
+
+        let mountedDiskImage = AppLibraryImageLocationAdvisory.Probe(
+            prefersAPFS: { _ in true },
+            isPhysicalExternalVolume: { _ in false }
+        )
+        #expect(AppLibraryImageLocationAdvisory.shouldRecommendDirectDirectory(for: externalDir, probe: mountedDiskImage) == false)
+
+        let smbShareOrSystemDisk = AppLibraryImageLocationAdvisory.Probe(
+            prefersAPFS: { _ in false },
+            isPhysicalExternalVolume: { _ in false }
+        )
+        #expect(AppLibraryImageLocationAdvisory.shouldRecommendDirectDirectory(for: externalDir, probe: smbShareOrSystemDisk) == false)
+    }
+}
+
+final class AppLibraryImageVisualRenderTests: XCTestCase {
+    @MainActor
+    func testRenderCreationSheetAndControlsWhenRequested() async throws {
+        guard let path = ProcessInfo.processInfo.environment["APPPORTS_RENDER_UI_OUTPUT"], !path.isEmpty else {
+            throw XCTSkip("Set APPPORTS_RENDER_UI_OUTPUT for visual review")
+        }
+        let output = URL(fileURLWithPath: path)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+
+        let oldLanguage = LanguageManager.shared.language
+        let oldPreference = UserDefaults.standard.object(forKey: "selectedLanguage")
+        defer {
+            LanguageManager.shared.language = oldLanguage
+            if let oldPreference { UserDefaults.standard.set(oldPreference, forKey: "selectedLanguage") }
+            else { UserDefaults.standard.removeObject(forKey: "selectedLanguage") }
+        }
+        LanguageManager.shared.language = "zh-Hans"
+
+        let apfsProbe = AppLibraryImageLocationAdvisory.Probe(
+            prefersAPFS: { _ in true },
+            isPhysicalExternalVolume: { _ in true }
+        )
+        let sheetCases: [(String, URL?, AppLibraryImageLocationAdvisory.Probe)] = [
+            ("sheet-default", nil, .live),
+            ("sheet-apfs-advisory", URL(fileURLWithPath: "/Volumes/hano/AppPorts"), apfsProbe)
+        ]
+
+        for (name, dir, probe) in sheetCases {
+            for dark in [true, false] {
+                let appearanceName: NSAppearance.Name = dark ? .darkAqua : .aqua
+                let view = AppLibraryImageCreationSheet(
+                    initialDirectory: dir,
+                    advisoryProbe: probe,
+                    onCreate: { _, _, _ in },
+                    onUseDirectory: { _ in }
+                )
+                .environment(\.locale, Locale(identifier: "zh-Hans"))
+                .preferredColorScheme(dark ? .dark : .light)
+                .background(Color(nsColor: .windowBackgroundColor))
+
+                let host = NSHostingView(rootView: view)
+                host.appearance = NSAppearance(named: appearanceName)
+                let size = host.fittingSize
+                let rect = NSRect(origin: .zero, size: NSSize(width: max(520, ceil(size.width)), height: ceil(size.height)))
+                let window = NSWindow(contentRect: rect, styleMask: [.borderless], backing: .buffered, defer: false)
+                window.isReleasedWhenClosed = false
+                window.appearance = NSAppearance(named: appearanceName)
+                window.contentView = host
+                host.frame = rect
+                host.layoutSubtreeIfNeeded()
+                let bitmap = try XCTUnwrap(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                let mode = dark ? "dark" : "light"
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                    .write(to: output.appendingPathComponent("\(name)-\(mode).png"))
+                window.close()
+            }
+        }
     }
 }

@@ -1092,7 +1092,8 @@ struct ContentView: View {
                 directory: externalDriveURL,
                 showsTarget: true,
                 onChoose: { _ = openPanelForExternalDrive() },
-                onImageReady: { externalDriveURL = $0 }
+                onImageReady: { externalDriveURL = $0 },
+                onUseDirectory: applyExternalDriveSelection
             )
             Spacer(minLength: 8)
             SidebarStorageSection(
@@ -1341,7 +1342,10 @@ struct ContentView: View {
                         .buttonStyle(.borderedProminent)
                         .controlSize(.regular)
 
-                        AppLibraryImageControls(onReady: { externalDriveURL = $0 })
+                        AppLibraryImageControls(
+                            onReady: { externalDriveURL = $0 },
+                            onUseDirectory: applyExternalDriveSelection
+                        )
                             .buttonStyle(.bordered)
                             .controlSize(.regular)
                     }
@@ -2100,17 +2104,21 @@ struct ContentView: View {
         openPanel.canChooseFiles = false
         AppLogger.shared.log("打开外部路径选择面板")
         if openPanel.runModal() == .OK, let url = openPanel.urls.first {
-            self.externalDriveURL = url
-            AppLogger.shared.logContext("用户选择外部路径", details: [("path", url.path)])
-            // 记录外接硬盘信息
-            AppLogger.shared.logExternalDriveInfo(at: url)
-            Task.detached(priority: .utility) {
-                ExternalDirectoryReadmeService.ensureReadmesForExistingDirectories(in: url)
-            }
+            applyExternalDriveSelection(url)
             return url
         } else {
             AppLogger.shared.log("用户取消选择外部路径", level: "TRACE")
             return nil
+        }
+    }
+
+    private func applyExternalDriveSelection(_ url: URL) {
+        self.externalDriveURL = url
+        AppLogger.shared.logContext("用户选择外部路径", details: [("path", url.path)])
+        // 记录外接硬盘信息
+        AppLogger.shared.logExternalDriveInfo(at: url)
+        Task.detached(priority: .utility) {
+            ExternalDirectoryReadmeService.ensureReadmesForExistingDirectories(in: url)
         }
     }
 

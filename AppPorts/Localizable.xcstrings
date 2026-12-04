@@ -96765,143 +96765,6 @@
         }
       }
     },
-    "映像按实际写入占用空间，可存放在已挂载的 SMB 共享中。同一映像请只在一台 Mac 上写入。" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The image uses space as data is written and can be stored on a mounted SMB share. Write to an image from only one Mac at a time."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "映像按实际写入占用空间，可存放在已挂载的 SMB 共享中。同一映像请只在一台 Mac 上写入。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "映像依實際寫入量佔用空間，可存放於已掛載的 SMB 共享資料夾。同一映像請僅由一台 Mac 寫入。"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La imagen utiliza espacio a medida que se escriben los datos y se puede almacenar en un recurso compartido SMB montado. Escribe en una imagen desde una sola Mac a la vez."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'image utilise de l'espace lors de l'écriture des données et peut être stockée sur un partage SMB monté. Écrivez sur une image à partir d’un seul Mac à la fois."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A imagem usa espaço enquanto os dados são gravados e pode ser armazenada em um compartilhamento SMB montado. Escreva em uma imagem de apenas um Mac por vez."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'immagine utilizza lo spazio durante la scrittura dei dati e può essere archiviata in una condivisione SMB montata. Scrivi su un'immagine da un solo Mac alla volta."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Image belegt beim Schreiben von Daten Speicherplatz und kann auf einer eingebundenen SMB-Freigabe gespeichert werden. Schreiben Sie immer nur von einem Mac gleichzeitig auf dasselbe Image."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "イメージはデータの書き込み時にスペースを使用し、マウントされた SMB 共有に保存できます。一度に 1 台の Mac からのみイメージに書き込みます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이미지는 데이터가 기록될 때 공간을 사용하며 탑재된 SMB 공유에 저장할 수 있습니다. 한 번에 하나의 Mac에서만 이미지에 쓸 수 있습니다."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Образ использует пространство при записи данных и может храниться на подключенном общем ресурсе SMB. Записывайте изображения только с одного Mac одновременно."
-          }
-        },
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تستخدم الصورة المساحة أثناء كتابة البيانات ويمكن تخزينها على مشاركة SMB مثبتة. الكتابة على صورة من جهاز Mac واحد فقط في المرة الواحدة."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "डेटा लिखते समय छवि स्थान का उपयोग करती है और इसे माउंटेड SMB शेयर पर संग्रहीत किया जा सकता है। एक समय में केवल एक मैक से छवि पर लिखें।"
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hình ảnh sử dụng không gian khi dữ liệu được ghi và có thể được lưu trữ trên một chia sẻ SMB được gắn kết. Mỗi lần chỉ ghi vào một hình ảnh từ một máy Mac."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "รูปภาพใช้พื้นที่ในการเขียนข้อมูลและสามารถจัดเก็บไว้ในการแชร์ SMB ที่เมาท์ได้ เขียนลงในรูปภาพจาก Mac เครื่องเดียวในแต่ละครั้ง"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Görüntü, veri yazılırken alan kullanır ve takılı bir SMB paylaşımında saklanabilir. Aynı anda yalnızca bir Mac'ten bir görüntüye yazın."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De afbeelding gebruikt ruimte terwijl gegevens worden geschreven en kan worden opgeslagen op een gekoppelde SMB-share. Schrijf vanaf slechts één Mac tegelijk naar een afbeelding."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obraz zajmuje miejsce podczas zapisywania danych i może być przechowywany w zamontowanym udziale SMB. Zapisuj na obrazie tylko z jednego komputera Mac w danym momencie."
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gambar menggunakan ruang saat data ditulis dan dapat disimpan di share SMB yang terpasang. Menulis ke gambar hanya dari satu Mac dalam satu waktu."
-          }
-        },
-        "eo" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La bildo uzas spacon kiam datumoj estas skribitaj kaj povas esti konservita sur muntita SMB-akcio. Skribu al bildo de nur unu Mac samtempe."
-          }
-        },
-        "br" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⠠⠞⠓⠑ ⠊⠍⠁⠛⠑ ⠥⠎⠑⠎ ⠎⠏⠁⠉⠑ ⠁⠎ ⠙⠁⠞⠁ ⠊⠎ ⠺⠗⠊⠞⠞⠑⠝ ⠁⠝⠙ ⠉⠁⠝ ⠃⠑ ⠎⠞⠕⠗⠑⠙ ⠕⠝ ⠁ ⠍⠕⠥⠝⠞⠑⠙ ⠠⠎⠠⠍⠠⠃ ⠎⠓⠁⠗⠑⠲ ⠠⠺⠗⠊⠞⠑ ⠞⠕ ⠁⠝ ⠊⠍⠁⠛⠑ ⠋⠗⠕⠍ ⠕⠝⠇⠽ ⠕⠝⠑ ⠠⠍⠁⠉ ⠁⠞ ⠁ ⠞⠊⠍⠑⠲"
-          }
-        },
-        "zh-martian" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "映像按實際寫入占詠空間，可邨放╪已挂载の SMB 共享㊥。茼一映像請只╪一台 Mac 上寫入。"
-          }
-        }
-      }
-    },
     "映像操作未完成，已有文件会保留。" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -201238,6 +201101,958 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外置存儲爲 APFS 時，開發工具與普通數據目錄默認直接提供「掛載遷移」，一鍵即可按物理盤創建 APFS 卷掛載；點右側下拉箭頭仍可改鼡「符號鏈接遷移」，需要時點「還原」即可卸載回遷。"
+          }
+        }
+      }
+    },
+    "磁盘映像（仅 NAS / 非 APFS 外置盘需要）" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "صورة القرص (لـ NAS أو الأقراص غير APFS فقط)"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠙⠊⠎⠅ ⠠⠊⠍⠁⠛⠑ ⠐⠣⠠⠕⠝⠇⠽ ⠋⠕⠗ ⠠⠝⠠⠁⠠⠎ ⠌ ⠠⠝⠕⠝⠤⠠⠁⠠⠏⠠⠋⠠⠎ ⠠⠙⠗⠊⠧⠑⠎⠐⠜"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disk-Image (nur für NAS / Nicht-APFS-Laufwerke)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disk Image (Only for NAS / Non-APFS Drives)"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diska bildo (nur por NAS / ne-APFS diskoj)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagen de disco (solo para NAS o discos no APFS)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image disque (uniquement pour NAS / disques non APFS)"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डिस्क इमेज (केवल NAS / गैर-APFS ड्राइव के लिए)"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Citra Disk (Hanya untuk NAS / Drive Non-APFS)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Immagine disco (solo per NAS / unità non APFS)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ディスクイメージ（NAS / 非 APFS 外付けドライブ専用）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "디스크 이미지 (NAS / 비 APFS 외장 드라이브 전용)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schijfkopie (alleen voor NAS / niet-APFS-schijven)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obraz dysku (tylko dla NAS / dysków innych niż APFS)"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagem de disco (somente para NAS / discos não APFS)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Образ диска (только для NAS и не-APFS дисков)"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ดิสก์อิมเมจ (สำหรับ NAS หรือไดรฟ์ที่ไม่ใช่ APFS เท่านั้น)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disk Görüntüsü (Yalnızca NAS / APFS Olmayan Diskler)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ảnh đĩa (chỉ dành cho NAS / ổ ngoài không phải APFS)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "磁盘映像（仅 NAS / 非 APFS 外置盘需要）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "磁碟映像（僅 NAS / 非 APFS 外接硬碟需要）"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "磁盤映像（僅 NAS / 婓 APFS 外置盤需喓）"
+          }
+        }
+      }
+    },
+    "仅适用于 NAS（SMB）或 exFAT 等非 APFS 外置盘；APFS 移动硬盘直接选择文件夹即可。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مطلوب فقط لأجهزة NAS (SMB) أو الأقراص غير APFS مثل exFAT. للأقراص الخارجية بتنسيق APFS، اختر مجلدًا مباشرة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠕⠝⠇⠽ ⠝⠑⠑⠙⠑⠙ ⠋⠕⠗ ⠠⠝⠠⠁⠠⠎ ⠐⠣⠠⠎⠠⠍⠠⠃⠐⠜ ⠕⠗ ⠝⠕⠝⠤⠠⠁⠠⠏⠠⠋⠠⠎ ⠙⠗⠊⠧⠑⠎ ⠎⠥⠉⠓ ⠁⠎ ⠑⠭⠠⠋⠠⠁⠠⠞⠲ ⠠⠋⠕⠗ ⠁⠝ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑⠂ ⠉⠓⠕⠕⠎⠑ ⠁ ⠋⠕⠇⠙⠑⠗ ⠙⠊⠗⠑⠉⠞⠇⠽⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur für NAS (SMB) oder Nicht-APFS-Laufwerke wie exFAT erforderlich. Wählen Sie bei einem APFS-Laufwerk direkt einen Ordner."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only needed for NAS (SMB) or non-APFS drives such as exFAT. For an APFS external drive, choose a folder directly."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bezonata nur por NAS (SMB) aŭ ne-APFS diskoj kiel exFAT. Por ekstera APFS-disko, elektu dosierujon rekte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo es necesaria para NAS (SMB) o discos que no sean APFS como exFAT. En un disco externo APFS, elige una carpeta directamente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utile uniquement pour un NAS (SMB) ou un disque non APFS tel qu'exFAT. Pour un disque externe APFS, choisissez directement un dossier."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह केवल NAS (SMB) या exFAT जैसी गैर-APFS ड्राइव के लिए आवश्यक है। APFS एक्सटर्नल ड्राइव के लिए सीधे फ़ोल्डर चुनें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hanya diperlukan untuk NAS (SMB) atau drive non-APFS seperti exFAT. Untuk drive eksternal APFS, pilih folder secara langsung."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necessaria solo per NAS (SMB) o unità non APFS come exFAT. Con un'unità esterna APFS, scegli direttamente una cartella."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAS（SMB）や exFAT など非 APFS の外付けドライブ向けです。APFS の外付けドライブでは直接フォルダを選択してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAS(SMB)나 exFAT 같은 비 APFS 외장 드라이브에만 필요합니다. APFS 외장 드라이브는 폴더를 바로 선택하면 됩니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen nodig voor NAS (SMB) of niet-APFS-schijven zoals exFAT. Kies bij een externe APFS-schijf direct een map."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potrzebny tylko dla NAS (SMB) lub dysków innych niż APFS, takich jak exFAT. Na dysku zewnętrznym APFS po prostu wybierz folder."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necessária apenas para NAS (SMB) ou discos não APFS, como exFAT. Em um disco externo APFS, escolha uma pasta diretamente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нужен только для NAS (SMB) или дисков не-APFS, например exFAT. Для внешнего диска APFS просто выберите папку."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "จำเป็นเฉพาะสำหรับ NAS (SMB) หรือไดรฟ์ภายนอกที่ไม่ใช่ APFS เช่น exFAT หากเป็นไดรฟ์ APFS ให้เลือกโฟลเดอร์โดยตรงได้เลย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca NAS (SMB) veya exFAT gibi APFS olmayan diskler için gereklidir. APFS harici disklerde doğrudan bir klasör seçin."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ cần cho NAS (SMB) hoặc ổ ngoài không phải APFS như exFAT. Với ổ cứng ngoài APFS, hãy chọn trực tiếp thư mục."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅适用于 NAS（SMB）或 exFAT 等非 APFS 外置盘；APFS 移动硬盘直接选择文件夹即可。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅適用於 NAS（SMB）或 exFAT 等非 APFS 外接硬碟；APFS 行動硬碟直接選擇資料夾即可。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅適詠於 NAS（SMB）或 exFAT 等婓 APFS 外置盤；APFS 移動硬盤直接選擇呅件夾即岢。"
+          }
+        }
+      }
+    },
+    "更换目标存储位置，或为 NAS / 非 APFS 外置盘管理 APFS 磁盘映像。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غيّر مجلد التخزين المستهدف أو أدر صورة قرص APFS لجهاز NAS أو قرص خارجي غير APFS."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠓⠁⠝⠛⠑ ⠞⠓⠑ ⠞⠁⠗⠛⠑⠞ ⠎⠞⠕⠗⠁⠛⠑ ⠋⠕⠇⠙⠑⠗⠂ ⠕⠗ ⠍⠁⠝⠁⠛⠑ ⠁⠝ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠙⠊⠎⠅ ⠊⠍⠁⠛⠑ ⠋⠕⠗ ⠁ ⠠⠝⠠⠁⠠⠎ ⠕⠗ ⠝⠕⠝⠤⠠⠁⠠⠏⠠⠋⠠⠎ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zielspeicherordner ändern oder ein APFS-Disk-Image für ein NAS oder ein Nicht-APFS-Laufwerk verwalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change the target storage folder, or manage an APFS disk image for a NAS or non-APFS external drive."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ŝanĝu la celan konservejon aŭ administru APFS-diskbildon por NAS aŭ ne-APFS ekstera disko."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia la carpeta de almacenamiento de destino o gestiona una imagen de disco APFS para un NAS o disco externo no APFS."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifiez le dossier de stockage cible ou gérez une image disque APFS pour un NAS ou un disque externe non APFS."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "लक्ष्य संग्रहण फ़ोल्डर बदलें, या NAS या गैर-APFS एक्सटर्नल ड्राइव के लिए APFS डिस्क इमेज प्रबंधित करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ubah folder penyimpanan target, atau kelola citra disk APFS untuk NAS atau drive eksternal non-APFS."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambia la cartella di archiviazione di destinazione o gestisci un'immagine disco APFS per un NAS o un'unità esterna non APFS."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対象ストレージフォルダを変更するか、NAS や非 APFS 外付けドライブ用の APFS ディスクイメージを管理します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "대상 저장소 폴더를 변경하거나 NAS 및 비 APFS 외장 드라이브용 APFS 디스크 이미지를 관리합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wijzig de doelmap voor opslag of beheer een APFS-schijfkopie voor een NAS of niet-APFS-schijf."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zmień docelowy folder pamięci lub zarządzaj obrazem dysku APFS dla NAS albo dysku zewnętrznego innego niż APFS."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altere a pasta de armazenamento de destino ou gerencie uma imagem de disco APFS para um NAS ou disco externo não APFS."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Измените папку целевого хранилища или управляйте образом диска APFS для NAS либо внешнего диска не-APFS."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปลี่ยนโฟลเดอร์ปลายทาง หรือจัดการดิสก์อิมเมจ APFS สำหรับ NAS หรือไดรฟ์ภายนอกที่ไม่ใช่ APFS"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hedef depolama klasörünü değiştirin veya NAS ya da APFS olmayan harici disk için APFS disk görüntüsünü yönetin."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đổi thư mục lưu trữ đích hoặc quản lý ảnh đĩa APFS cho NAS hay ổ ngoài không phải APFS."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更换目标存储位置，或为 NAS / 非 APFS 外置盘管理 APFS 磁盘映像。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更換目標儲存位置，或為 NAS / 非 APFS 外接硬碟管理 APFS 磁碟映像。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更換目標存儲位置，或為 NAS / 婓 APFS 外置盤管哩 APFS 磁盤映像。"
+          }
+        }
+      }
+    },
+    "仅适用于 NAS（SMB 共享）或 exFAT / NTFS 等非 APFS 外置硬盘。如果移动硬盘本身已是 APFS 格式，直接选择文件夹即可，无需创建映像。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مطلوب فقط لأجهزة NAS (مشاركات SMB) أو الأقراص الخارجية غير APFS مثل exFAT وNTFS. إذا كان القرص الخارجي بتنسيق APFS بالفعل، فاختر مجلدًا مباشرة دون إنشاء صورة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠕⠝⠇⠽ ⠝⠑⠑⠙⠑⠙ ⠋⠕⠗ ⠠⠝⠠⠁⠠⠎ ⠐⠣⠠⠎⠠⠍⠠⠃ ⠎⠓⠁⠗⠑⠎⠐⠜ ⠕⠗ ⠝⠕⠝⠤⠠⠁⠠⠏⠠⠋⠠⠎ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑⠎ ⠎⠥⠉⠓ ⠁⠎ ⠑⠭⠠⠋⠠⠁⠠⠞ ⠁⠝⠙ ⠠⠝⠠⠞⠠⠋⠠⠎⠲ ⠠⠊⠋ ⠽⠕⠥⠗ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑ ⠁⠇⠗⠑⠁⠙⠽ ⠥⠎⠑⠎ ⠠⠁⠠⠏⠠⠋⠠⠎⠂ ⠉⠓⠕⠕⠎⠑ ⠁ ⠋⠕⠇⠙⠑⠗ ⠙⠊⠗⠑⠉⠞⠇⠽ ⠊⠝⠎⠞⠑⠁⠙ ⠕⠋ ⠉⠗⠑⠁⠞⠊⠝⠛ ⠁⠝ ⠊⠍⠁⠛⠑⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nur erforderlich für NAS (SMB-Freigaben) oder externe Nicht-APFS-Laufwerke wie exFAT und NTFS. Wenn Ihr Laufwerk bereits APFS verwendet, wählen Sie einfach direkt einen Ordner."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only needed for NAS (SMB shares) or non-APFS external drives such as exFAT and NTFS. If your external drive already uses APFS, choose a folder directly instead of creating an image."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bezonata nur por NAS (SMB-dividoj) aŭ ne-APFS eksteraj diskoj kiel exFAT kaj NTFS. Se via ekstera disko jam uzas APFS, elektu dosierujon rekte anstataŭ krei bildon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo es necesaria para NAS (recursos SMB) o discos externos que no sean APFS como exFAT o NTFS. Si tu disco externo ya usa APFS, elige una carpeta directamente en lugar de crear una imagen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utile uniquement pour un NAS (partages SMB) ou un disque externe non APFS comme exFAT ou NTFS. Si votre disque externe est déjà en APFS, choisissez directement un dossier sans créer d'image."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "केवल NAS (SMB शेयर) या exFAT / NTFS जैसी गैर-APFS एक्सटर्नल ड्राइव के लिए आवश्यक है। यदि आपकी एक्सटर्नल ड्राइव पहले से APFS है, तो इमेज बनाए बिना सीधे फ़ोल्डर चुनें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hanya diperlukan untuk NAS (berbagi SMB) atau drive eksternal non-APFS seperti exFAT dan NTFS. Jika drive eksternal Anda sudah berformat APFS, pilih folder langsung tanpa membuat citra."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necessaria solo per NAS (condivisioni SMB) o unità esterne non APFS come exFAT e NTFS. Se l'unità esterna è già in APFS, scegli direttamente una cartella senza creare un'immagine."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAS（SMB 共有）や exFAT / NTFS など非 APFS の外付けドライブ向けです。外付けドライブがすでに APFS 形式の場合は、イメージを作成せず直接フォルダを選択してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAS(SMB 공유)나 exFAT / NTFS 같은 비 APFS 외장 드라이브에만 필요합니다. 외장 드라이브가 이미 APFS 형식이면 이미지를 만들지 말고 폴더를 바로 선택하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alleen nodig voor NAS (SMB-shares) of niet-APFS-schijven zoals exFAT en NTFS. Als je externe schijf al APFS gebruikt, kies dan direct een map in plaats van een schijfkopie te maken."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potrzebny tylko dla NAS (udziałów SMB) lub dysków zewnętrznych innych niż APFS, takich jak exFAT i NTFS. Jeśli dysk zewnętrzny ma już format APFS, po prostu wybierz folder zamiast tworzyć obraz."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necessária apenas para NAS (compartilhamentos SMB) ou discos externos não APFS, como exFAT e NTFS. Se o disco externo já estiver em APFS, escolha uma pasta diretamente sem criar uma imagem."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нужен только для NAS (SMB-ресурсов) или внешних дисков не-APFS, таких как exFAT и NTFS. Если внешний диск уже в формате APFS, просто выберите папку без создания образа."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "จำเป็นเฉพาะสำหรับ NAS (แชร์ SMB) หรือไดรฟ์ภายนอกที่ไม่ใช่ APFS เช่น exFAT และ NTFS หากไดรฟ์ภายนอกเป็น APFS อยู่แล้ว ให้เลือกโฟลเดอร์โดยตรงโดยไม่ต้องสร้างอิมเมจ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca NAS (SMB paylaşımları) veya exFAT / NTFS gibi APFS olmayan harici diskler için gereklidir. Harici diskiniz zaten APFS ise görüntü oluşturmak yerine doğrudan bir klasör seçin."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ cần cho NAS (chia sẻ SMB) hoặc ổ cứng ngoài không phải APFS như exFAT và NTFS. Nếu ổ ngoài đã là APFS, hãy chọn trực tiếp thư mục mà không cần tạo ảnh đĩa."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅适用于 NAS（SMB 共享）或 exFAT / NTFS 等非 APFS 外置硬盘。如果移动硬盘本身已是 APFS 格式，直接选择文件夹即可，无需创建映像。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅適用於 NAS（SMB 共享）或 exFAT / NTFS 等非 APFS 外接硬碟。如果行動硬碟本身已是 APFS 格式，直接選擇資料夾即可，無需建立映像。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅適詠於 NAS（SMB 共享）或 exFAT / NTFS 等婓 APFS 外置硬盤。洳果移動硬盤本身巳昰 APFS 格弌，直接選擇呅件夾即岢，無需創建映像。"
+          }
+        }
+      }
+    },
+    "所选位置已经是 APFS 移动硬盘，直接设为目标存储即可，无需额外创建磁盘映像（可直接使用整盘空间，也无需额外挂载步骤）。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الموقع المحدد موجود بالفعل على قرص خارجي بتنسيق APFS. يمكنك استخدام هذا المجلد مباشرة كمخزن مستهدف دون إنشاء صورة قرص (مساحة القرص الكاملة دون خطوة توصيل إضافية)."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠑ ⠎⠑⠇⠑⠉⠞⠑⠙ ⠇⠕⠉⠁⠞⠊⠕⠝ ⠊⠎ ⠁⠇⠗⠑⠁⠙⠽ ⠕⠝ ⠁⠝ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑⠲ ⠠⠽⠕⠥ ⠉⠁⠝ ⠥⠎⠑ ⠞⠓⠊⠎ ⠋⠕⠇⠙⠑⠗ ⠙⠊⠗⠑⠉⠞⠇⠽ ⠁⠎ ⠞⠁⠗⠛⠑⠞ ⠎⠞⠕⠗⠁⠛⠑ ⠺⠊⠞⠓⠕⠥⠞ ⠉⠗⠑⠁⠞⠊⠝⠛ ⠁ ⠙⠊⠎⠅ ⠊⠍⠁⠛⠑ ⠐⠣⠋⠥⠇⠇ ⠙⠗⠊⠧⠑ ⠎⠏⠁⠉⠑⠂ ⠝⠕ ⠑⠭⠞⠗⠁ ⠍⠕⠥⠝⠞ ⠎⠞⠑⠏⠐⠜⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der gewählte Speicherort liegt bereits auf einem externen APFS-Laufwerk. Sie können diesen Ordner direkt als Zielspeicher verwenden, ohne ein Disk-Image zu erstellen (volle Kapazität, kein zusätzliches Einbinden)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The selected location is already on an APFS external drive. You can use this folder directly as target storage without creating a disk image (full drive space, no extra mount step)."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La elektita loko jam estas sur ekstera APFS-disko. Vi povas rekte uzi ĉi tiun dosierujon kiel celan konservejon sen krei diskbildon (plena spaco, neniu aldona muntado)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ubicación elegida ya está en un disco externo APFS. Puedes usar esta carpeta directamente como almacenamiento de destino sin crear una imagen de disco (usa todo el espacio del disco y evita un montaje adicional)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'emplacement choisi se trouve déjà sur un disque externe APFS. Vous pouvez utiliser ce dossier directement comme stockage cible sans créer d'image disque (tout l'espace du disque, sans montage supplémentaire)."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चुना गया स्थान पहले से ही APFS एक्सटर्नल ड्राइव पर है। आप डिस्क इमेज बनाए बिना इस फ़ोल्डर को सीधे लक्ष्य संग्रहण के रूप में सेट कर सकते हैं (पूरी ड्राइव स्पेस, कोई अतिरिक्त माउंट चरण नहीं)।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokasi yang dipilih sudah berada di drive eksternal APFS. Anda dapat langsung menetapkan folder ini sebagai penyimpanan target tanpa membuat citra disk (kapasitas penuh drive, tanpa langkah pemasangan tambahan)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La posizione scelta è già su un'unità esterna APFS. Puoi usare questa cartella direttamente come archiviazione di destinazione senza creare un'immagine disco (tutto lo spazio dell'unità, nessun montaggio aggiuntivo)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択した場所はすでに APFS 外付けドライブ上にあります。ディスクイメージを作成せず、このフォルダをそのまま対象ストレージに設定できます（ドライブ全体を使え、追加のマウントも不要です）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 위치는 이미 APFS 외장 드라이브에 있습니다. 디스크 이미지를 만들지 않고 이 폴더를 바로 대상 저장소로 설정할 수 있습니다(전체 공간 사용, 추가 마운트 불필요)."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De gekozen locatie staat al op een externe APFS-schijf. Je kunt deze map direct als doelopslag instellen zonder een schijfkopie te maken (volledige schijfruimte, geen extra koppelstap)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybrana lokalizacja znajduje się już na zewnętrznym dysku APFS. Możesz użyć tego folderu bezpośrednio jako docelowej pamięci bez tworzenia obrazu dysku (pełna przestrzeń dysku, bez dodatkowego montowania)."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O local escolhido já está em um disco externo APFS. Você pode usar esta pasta diretamente como armazenamento de destino sem criar uma imagem de disco (espaço total do disco, sem montagem extra)."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбранное расположение уже находится на внешнем диске APFS. Эту папку можно сразу назначить целевым хранилищем без создания образа диска (доступно всё место диска и не требуется дополнительное подключение)."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตำแหน่งที่เลือกอยู่บนไดรฟ์ภายนอกแบบ APFS อยู่แล้ว คุณสามารถตั้งโฟลเดอร์นี้เป็นที่เก็บข้อมูลปลายทางได้โดยตรงโดยไม่ต้องสร้างดิสก์อิมเมจ (ใช้พื้นที่ได้เต็มไดรฟ์และไม่ต้องเมานต์เพิ่ม)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçilen konum zaten bir APFS harici diskte bulunuyor. Disk görüntüsü oluşturmadan bu klasörü doğrudan hedef depolama olarak ayarlayabilirsiniz (tüm disk alanı kullanılır, ek bağlama gerekmez)."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vị trí đã chọn vốn đã nằm trên ổ cứng ngoài APFS. Bạn có thể đặt trực tiếp thư mục này làm lưu trữ đích mà không cần tạo ảnh đĩa (dùng toàn bộ dung lượng ổ và không cần bước gắn kết thêm)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所选位置已经是 APFS 移动硬盘，直接设为目标存储即可，无需额外创建磁盘映像（可直接使用整盘空间，也无需额外挂载步骤）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所選位置已經是 APFS 行動硬碟，直接設為目標儲存即可，無需額外建立磁碟映像（可直接使用整顆硬碟空間，也無需額外掛載步驟）。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所選位置巳經昰 APFS 移動硬盤，直接設為目標存儲即岢，無需額外創建磁盤映像（岢直接使詠整盤空間，也無需額外掛載步驟）。"
+          }
+        }
+      }
+    },
+    "直接设为目标存储" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استخدام المجلد كمخزن مستهدف"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠥⠎⠑ ⠠⠋⠕⠇⠙⠑⠗ ⠁⠎ ⠠⠞⠁⠗⠛⠑⠞ ⠠⠎⠞⠕⠗⠁⠛⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordner direkt als Zielspeicher verwenden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use Folder as Target Storage"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uzi dosierujon kiel celan konservejon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar carpeta como almacenamiento de destino"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser ce dossier comme stockage cible"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस फ़ोल्डर को सीधे लक्ष्य संग्रहण बनाएं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gunakan Folder sebagai Penyimpanan Target"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa cartella come archiviazione di destinazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このフォルダを対象ストレージに設定"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 폴더를 대상 저장소로 바로 사용"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Map direct als doelopslag gebruiken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ustaw folder jako docelową pamięć"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar pasta como armazenamento de destino"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Использовать папку как целевое хранилище"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตั้งโฟลเดอร์นี้เป็นที่เก็บปลายทางทันที"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klasörü Hedef Depolama Olarak Kullan"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đặt trực tiếp làm lưu trữ đích"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接设为目标存储"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接設為目標儲存"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "直接設為目標存儲"
+          }
+        }
+      }
+    },
+    "映像按实际写入占用空间，可存放在已挂载的 SMB 共享或非 APFS 外置盘中。创建后会切换为当前「目标存储」，后续迁移的应用和应用数据默认都会存入该映像（总占用受最大容量限制）。同一映像请只在一台 Mac 上写入。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تستهلك الصورة المساحة بحسب البيانات المكتوبة فعليًا ويمكن حفظها على مشاركة SMB متصلة أو قرص خارجي غير APFS. بعد إنشائها تصبح المخزن المستهدف الحالي، فتُحفظ التطبيقات وبياناتها المنقولة بداخلها افتراضيًا (ضمن السعة القصوى). اكتب على الصورة من جهاز Mac واحد فقط في الوقت نفسه."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠑ ⠊⠍⠁⠛⠑ ⠥⠎⠑⠎ ⠎⠏⠁⠉⠑ ⠁⠎ ⠙⠁⠞⠁ ⠊⠎ ⠺⠗⠊⠞⠞⠑⠝ ⠁⠝⠙ ⠉⠁⠝ ⠃⠑ ⠎⠞⠕⠗⠑⠙ ⠕⠝ ⠁ ⠍⠕⠥⠝⠞⠑⠙ ⠠⠎⠠⠍⠠⠃ ⠎⠓⠁⠗⠑ ⠕⠗ ⠝⠕⠝⠤⠠⠁⠠⠏⠠⠋⠠⠎ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑⠲ ⠠⠕⠝⠉⠑ ⠉⠗⠑⠁⠞⠑⠙⠂ ⠊⠞ ⠃⠑⠉⠕⠍⠑⠎ ⠞⠓⠑ ⠁⠉⠞⠊⠧⠑ ⠠⠞⠁⠗⠛⠑⠞ ⠠⠎⠞⠕⠗⠁⠛⠑⠂ ⠎⠕ ⠍⠊⠛⠗⠁⠞⠑⠙ ⠁⠏⠏⠎ ⠁⠝⠙ ⠁⠏⠏ ⠙⠁⠞⠁ ⠺⠊⠇⠇ ⠃⠑ ⠎⠞⠕⠗⠑⠙ ⠊⠝⠎⠊⠙⠑ ⠊⠞ ⠃⠽ ⠙⠑⠋⠁⠥⠇⠞ ⠐⠣⠥⠏ ⠞⠕ ⠞⠓⠑ ⠍⠁⠭⠊⠍⠥⠍ ⠉⠁⠏⠁⠉⠊⠞⠽⠐⠜⠲ ⠠⠺⠗⠊⠞⠑ ⠞⠕ ⠁⠝ ⠊⠍⠁⠛⠑ ⠋⠗⠕⠍ ⠕⠝⠇⠽ ⠕⠝⠑ ⠠⠍⠁⠉ ⠁⠞ ⠁ ⠞⠊⠍⠑⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Image belegt nur den tatsächlich geschriebenen Speicherplatz und kann auf einer eingebundenen SMB-Freigabe oder einem Nicht-APFS-Laufwerk liegen. Nach dem Erstellen wird es zum aktiven Zielspeicher, sodass migrierte Apps und App-Daten standardmäßig darin gespeichert werden (bis zur maximalen Kapazität). Schreiben Sie immer nur von einem Mac gleichzeitig auf dasselbe Image."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The image uses space as data is written and can be stored on a mounted SMB share or non-APFS external drive. Once created, it becomes the active Target Storage, so migrated apps and app data will be stored inside it by default (up to the maximum capacity). Write to an image from only one Mac at a time."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bildo okupas spacon laŭ skribitaj datumoj kaj povas esti konservita sur muntita SMB-divido aŭ ne-APFS ekstera disko. Post kreado ĝi fariĝas la aktiva cela konservejo, do migritaj aplikaĵoj kaj datumoj defaŭlte konserviĝos en ĝi (ĝis la maksimuma kapacito). Skribu al unu sama bildo nur de unu Mac samtempe."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La imagen ocupa espacio según los datos escritos y puede guardarse en un recurso SMB montado o en un disco externo no APFS. Al crearla pasará a ser el almacenamiento de destino actual, por lo que las apps y sus datos migrados se guardarán dentro por omisión (hasta la capacidad máxima). Escribe en una misma imagen desde un solo Mac a la vez."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'image n'occupe d'espace qu'au fur et à mesure des écritures et peut être stockée sur un partage SMB monté ou un disque externe non APFS. Une fois créée, elle devient le stockage cible actif : les apps et données migrées y seront enregistrées par défaut (dans la limite de sa capacité maximale). N'écrivez sur une même image que depuis un seul Mac à la fois."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इमेज केवल लिखे गए डेटा के अनुसार स्थान घेरती है और इसे माउंट किए गए SMB शेयर या गैर-APFS एक्सटर्नल ड्राइव पर रखा जा सकता है। बनने के बाद यह वर्तमान लक्ष्य संग्रहण बन जाती है, इसलिए माइग्रेट किए गए ऐप और ऐप डेटा डिफ़ॉल्ट रूप से इसी में सहेजे जाएंगे (अधिकतम क्षमता की सीमा तक)। एक समय में केवल एक Mac से ही इस इमेज में लिखें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Citra hanya menggunakan ruang sesuai data yang ditulis dan dapat disimpan di berbagi SMB yang terpasang atau drive eksternal non-APFS. Setelah dibuat, citra ini menjadi Penyimpanan Target aktif sehingga aplikasi dan data aplikasi yang dimigrasikan akan disimpan di dalamnya secara default (hingga batas kapasitas maksimum). Tulis ke satu citra hanya dari satu Mac pada satu waktu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'immagine occupa spazio man mano che i dati vengono scritti e può essere salvata su una condivisione SMB montata o su un'unità esterna non APFS. Una volta creata diventa l'archiviazione di destinazione attiva, quindi app e dati migrati vi verranno salvati per impostazione predefinita (fino alla capacità massima). Scrivi su una stessa immagine da un solo Mac alla volta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "イメージは実際に書き込まれた分だけ容量を使用し、マウント済みの SMB 共有や非 APFS の外付けドライブに保存できます。作成すると現在の「対象ストレージ」に切り替わり、以降に移行するアプリとアプリデータは既定でこのイメージ内に保存されます（上限は最大容量まで）。同一イメージへの書き込みは一度に 1 台の Mac から行ってください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지는 실제 기록된 만큼만 공간을 사용하며 마운트된 SMB 공유나 비 APFS 외장 드라이브에 저장할 수 있습니다. 생성 후 현재 '대상 저장소'로 전환되어 이후 마이그레이션하는 앱과 앱 데이터가 기본적으로 이 이미지 안에 저장됩니다(최대 용량 한도 적용). 같은 이미지는 한 번에 한 대의 Mac에서만 기록하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De schijfkopie gebruikt alleen ruimte naarmate er gegevens worden geschreven en kan op een gekoppelde SMB-share of een niet-APFS-schijf staan. Na het aanmaken wordt dit de actieve doelopslag, zodat gemigreerde apps en app-gegevens standaard hierin worden opgeslagen (tot de maximale capaciteit). Schrijf steeds vanaf slechts één Mac tegelijk naar dezelfde schijfkopie."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obraz zajmuje miejsce w miarę zapisywania danych i może być przechowywany w zamontowanym udziale SMB lub na dysku zewnętrznym innym niż APFS. Po utworzeniu staje się aktywną pamięcią docelową, więc przenoszone aplikacje i ich dane będą domyślnie zapisywane w tym obrazie (do limitu maksymalnej pojemności). Zapisuj na jednym obrazie tylko z jednego Maca naraz."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A imagem ocupa espaço conforme os dados são gravados e pode ficar em um compartilhamento SMB montado ou em um disco externo não APFS. Após criada, ela passa a ser o armazenamento de destino atual, e os apps e dados migrados serão salvos nela por padrão (até a capacidade máxima). Grave em uma mesma imagem a partir de apenas um Mac por vez."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Образ занимает место по мере записи данных и может храниться на подключённом ресурсе SMB или внешнем диске не-APFS. После создания он станет текущим целевым хранилищем, и переносимые приложения с их данными по умолчанию будут сохраняться внутри него (в пределах максимальной ёмкости). Записывайте один и тот же образ только с одного Mac одновременно."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อิมเมจจะใช้พื้นที่ตามข้อมูลที่เขียนจริง และเก็บไว้บนแชร์ SMB ที่เมานต์แล้วหรือไดรฟ์ภายนอกที่ไม่ใช่ APFS ได้ เมื่อสร้างแล้วจะสลับเป็นที่เก็บปลายทางปัจจุบัน ทำให้แอปและข้อมูลแอปที่ย้ายหลังจากนี้ถูกเก็บไว้ในอิมเมจนี้โดยค่าเริ่มต้น (ไม่เกินความจุสูงสุด) โปรดเขียนลงอิมเมจเดียวกันจาก Mac เพียงเครื่องเดียวในแต่ละครั้ง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görüntü yalnızca yazılan veri kadar alan kullanır ve bağlı bir SMB paylaşımında ya da APFS olmayan harici diskte saklanabilir. Oluşturulduğunda geçerli Hedef Depolama olur; bundan sonra taşınan uygulamalar ve uygulama verileri varsayılan olarak bu görüntünün içinde saklanır (en fazla kapasite sınırına kadar). Aynı görüntüye aynı anda yalnızca tek bir Mac'ten yazın."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ảnh đĩa chỉ chiếm dung lượng theo dữ liệu thực ghi và có thể lưu trên thư mục chia sẻ SMB đã gắn kết hoặc ổ ngoài không phải APFS. Sau khi tạo, nó sẽ trở thành Lưu trữ đích hiện tại nên ứng dụng và dữ liệu ứng dụng di chuyển về sau mặc định sẽ lưu trong ảnh đĩa này (giới hạn bởi dung lượng tối đa). Chỉ ghi vào cùng một ảnh đĩa từ một máy Mac tại một thời điểm."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像按实际写入占用空间，可存放在已挂载的 SMB 共享或非 APFS 外置盘中。创建后会切换为当前「目标存储」，后续迁移的应用和应用数据默认都会存入该映像（总占用受最大容量限制）。同一映像请只在一台 Mac 上写入。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像依實際寫入量佔用空間，可存放於已掛載的 SMB 共享資料夾或非 APFS 外接硬碟。建立後會切換為目前的「目標儲存」，後續遷移的應用程式與應用資料預設都會存入該映像（總佔用受最大容量限制）。同一映像請僅由一台 Mac 寫入。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像按實際寫入占詠空間，岢邨放╪巳掛載の SMB 共享或婓 APFS 外置盤㊥。創建後會切換為當前「目標存儲」，後續遷移の應詠與應詠數據默認都會邨入該映像（總占詠受最大容糧限制）。茼一映像請只╪一台 Mac 上寫入。"
           }
         }
       }

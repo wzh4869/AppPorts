@@ -108,10 +108,31 @@ final class AppLibraryImageController: ObservableObject {
     }
 }
 
+enum AppLibraryImageLocationAdvisory {
+    struct Probe: Sendable {
+        var prefersAPFS: @Sendable (URL) -> Bool
+        var isPhysicalExternalVolume: @Sendable (URL) -> Bool
+
+        static let live = Probe(
+            prefersAPFS: { DataDirMountPreference.prefersMountMigration(for: $0) },
+            isPhysicalExternalVolume: { url in
+                let volumeRoot = DiskUtility.mountedVolumePath(containing: url).map(URL.init(fileURLWithPath:)) ?? url
+                return SignatureBackupStorage.isPhysicalExternalVolume(volumeRoot)
+            }
+        )
+    }
+
+    static func shouldRecommendDirectDirectory(for directory: URL?, probe: Probe = .live) -> Bool {
+        guard let directory else { return false }
+        return probe.prefersAPFS(directory) && probe.isPhysicalExternalVolume(directory)
+    }
+}
+
 @MainActor
 struct AppLibraryImageControls: View {
     let onReady: (URL) -> Void
     var onChooseLocation: (() -> Void)? = nil
+    var onUseDirectory: ((URL) -> Void)? = nil
     var hasLocation = false
     @ObservedObject private var controller = AppLibraryImageController.shared
     @ObservedObject private var operations = AppOperationState.shared
@@ -123,13 +144,15 @@ struct AppLibraryImageControls: View {
                 Button(hasLocation ? "更换位置".localized : "选择文件夹".localized, action: onChooseLocation)
                 Divider()
             }
-            Button("创建 APFS 映像".localized) {
-                guard AppInstallationLocation.confirmIfNeeded() else { return }
-                showsCreation = true
-            }
-            Button("打开已有映像…".localized) { openImage() }
-            if controller.record != nil {
-                Button("重新挂载映像".localized) { controller.remount(onReady: onReady) }
+            Section(header: Text("磁盘映像（仅 NAS / 非 APFS 外置盘需要）".localized)) {
+                Button("创建 APFS 映像".localized) {
+                    guard AppInstallationLocation.confirmIfNeeded() else { return }
+                    showsCreation = true
+                }
+                Button("打开已有映像…".localized) { openImage() }
+                if controller.record != nil {
+                    Button("重新挂载映像".localized) { controller.remount(onReady: onReady) }
+                }
             }
         } label: {
             if controller.isWorking {
@@ -144,7 +167,9 @@ struct AppLibraryImageControls: View {
             }
         }
         .accessibilityLabel(onChooseLocation == nil ? "磁盘映像".localized : "更换位置".localized)
-        .help(onChooseLocation == nil ? "磁盘映像".localized : "更换位置".localized)
+        .help(onChooseLocation == nil
+              ? "仅适用于 NAS（SMB）或 exFAT 等非 APFS 外置盘；APFS 移动硬盘直接选择文件夹即可。".localized
+              : "更换目标存储位置，或为 NAS / 非 APFS 外置盘管理 APFS 磁盘映像。".localized)
         .menuIndicator(onChooseLocation == nil ? .visible : .hidden)
         .menuStyle(.borderlessButton)
         .fixedSize()
@@ -152,10 +177,16 @@ struct AppLibraryImageControls: View {
         .tint(.secondary)
         .disabled(operations.isBusy)
         .sheet(isPresented: $showsCreation) {
-            AppLibraryImageCreationSheet { directory, name, capacity in
-                showsCreation = false
-                controller.create(directory: directory, name: name, capacityGiB: capacity, onReady: onReady)
-            }
+            AppLibraryImageCreationSheet(
+                onCreate: { directory, name, capacity in
+                    showsCreation = false
+                    controller.create(directory: directory, name: name, capacityGiB: capacity, onReady: onReady)
+                },
+                onUseDirectory: { directory in
+                    showsCreation = false
+                    (onUseDirectory ?? onReady)(directory)
+                }
+            )
         }
         .alert("磁盘映像".localized, isPresented: Binding(
             get: { controller.errorMessage != nil },
@@ -183,19 +214,46 @@ struct AppLibraryImageControls: View {
     }
 }
 
-private struct AppLibraryImageCreationSheet: View {
+struct AppLibraryImageCreationSheet: View {
     let onCreate: (URL, String, Int) -> Void
+    let onUseDirectory: (URL) -> Void
+    let advisoryProbe: AppLibraryImageLocationAdvisory.Probe
     @Environment(\.dismiss) private var dismiss
     @State private var directory: URL?
     @State private var name = "AppPorts"
     @State private var capacity = "256"
     @State private var errorMessage: String?
+    @State private var recommendsDirectDirectory: Bool
+
+    init(
+        initialDirectory: URL? = nil,
+        advisoryProbe: AppLibraryImageLocationAdvisory.Probe = .live,
+        onCreate: @escaping (URL, String, Int) -> Void,
+        onUseDirectory: @escaping (URL) -> Void
+    ) {
+        self.onCreate = onCreate
+        self.onUseDirectory = onUseDirectory
+        self.advisoryProbe = advisoryProbe
+        _directory = State(initialValue: initialDirectory)
+        _recommendsDirectDirectory = State(
+            initialValue: AppLibraryImageLocationAdvisory.shouldRecommendDirectDirectory(
+                for: initialDirectory,
+                probe: advisoryProbe
+            )
+        )
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack {
-                Text("创建 APFS 映像".localized).font(AppDialogTypography.title)
-                Spacer()
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("创建 APFS 映像".localized).font(AppDialogTypography.title)
+                    Spacer()
+                }
+                Text("仅适用于 NAS（SMB 共享）或 exFAT / NTFS 等非 APFS 外置硬盘。如果移动硬盘本身已是 APFS 格式，直接选择文件夹即可，无需创建映像。".localized)
+                    .font(AppDialogTypography.body)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Text("存放位置".localized)
@@ -204,14 +262,51 @@ private struct AppLibraryImageCreationSheet: View {
                 Spacer()
                 Button("选择文件夹".localized) { chooseDirectory() }
             }
+            if recommendsDirectDirectory, let directory {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "info.circle")
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 2)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("所选位置已经是 APFS 移动硬盘，直接设为目标存储即可，无需额外创建磁盘映像（可直接使用整盘空间，也无需额外挂载步骤）。".localized)
+                            .font(AppDialogTypography.body)
+                            .foregroundStyle(.primary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("直接设为目标存储".localized) {
+                            onUseDirectory(directory)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
+                    }
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.primary.opacity(0.04))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                )
+            }
             TextField("磁盘名称".localized, text: $name)
             HStack {
                 Text("最大容量（GiB）".localized)
                 TextField("最大容量（GiB）".localized, text: $capacity)
                     .frame(width: 100)
             }
-            Text("映像按实际写入占用空间，可存放在已挂载的 SMB 共享中。同一映像请只在一台 Mac 上写入。".localized)
-                .font(AppDialogTypography.body).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text("映像按实际写入占用空间，可存放在已挂载的 SMB 共享或非 APFS 外置盘中。创建后会切换为当前「目标存储」，后续迁移的应用和应用数据默认都会存入该映像（总占用受最大容量限制）。同一映像请只在一台 Mac 上写入。".localized)
+                    .font(AppDialogTypography.body)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Link(
+                    "查看完整说明".localized,
+                    destination: DocumentationLink.url(page: "storage-guide", anchor: "app-library-image")
+                )
+                .font(AppDialogTypography.body)
+            }
             if let errorMessage { Text(errorMessage).foregroundStyle(.red).font(AppDialogTypography.body) }
             HStack {
                 Button("取消".localized) { dismiss() }.keyboardShortcut(.cancelAction)
@@ -231,7 +326,7 @@ private struct AppLibraryImageCreationSheet: View {
         .textFieldStyle(.roundedBorder)
         .padding(24)
         .appDialogTypography()
-        .frame(width: 500)
+        .frame(width: 520)
     }
 
     private func chooseDirectory() {
@@ -239,6 +334,12 @@ private struct AppLibraryImageCreationSheet: View {
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK { directory = panel.url }
+        if panel.runModal() == .OK {
+            directory = panel.url
+            recommendsDirectDirectory = AppLibraryImageLocationAdvisory.shouldRecommendDirectDirectory(
+                for: panel.url,
+                probe: advisoryProbe
+            )
+        }
     }
 }
