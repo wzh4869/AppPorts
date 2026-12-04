@@ -1619,7 +1619,18 @@ actor TreeCopySession {
                 ("hardlinks", a.hardlinkGroup == b.hardlinkGroup || (profile.toleratesUnsupportedHardlink && a.kind == .file))
             ]
             AppLogger.shared.logContext("文件校验不一致，保留副本",
-                details: [("relative_path", b.path), ("differences", checks.filter { !$0.1 }.map { $0.0 }.joined(separator: ", "))],
+                details: [
+                    ("relative_path", b.path),
+                    ("differences", checks.filter { !$0.1 }.map { $0.0 }.joined(separator: ", ")),
+                    ("source_mode", String(format: "%#o", a.mode & 0o7777)),
+                    ("target_mode", String(format: "%#o", b.mode & 0o7777)),
+                    ("source_owner_role", AppLogger.ownerRoleDescription(for: a.uid)),
+                    ("target_owner_role", AppLogger.ownerRoleDescription(for: b.uid)),
+                    ("source_flags", AppLogger.describeBSDFlags(a.flags)),
+                    ("target_flags", AppLogger.describeBSDFlags(b.flags)),
+                    ("source_has_acl", a.acl != nil ? "true" : "false"),
+                    ("target_has_acl", b.acl != nil ? "true" : "false")
+                ],
                 level: "WARN")
             throw TreeCopyError.verificationFailed(b.path)
         }
@@ -1726,6 +1737,15 @@ actor TreeCopySession {
         let code = errno
         let fullPath = diagnosticPath(fd: fd, fallback: path)
         let reason = String(cString: strerror(code))
+        AppLogger.shared.logContext(
+            "复制元数据操作失败",
+            details: [
+                ("path", fullPath),
+                ("errno", String(code)),
+                ("health", AppLogger.shared.fileHealthSummary(forPath: fullPath))
+            ],
+            level: "DIAG"
+        )
         return NSError(domain: NSPOSIXErrorDomain, code: Int(code), userInfo: [
             NSFilePathErrorKey: fullPath,
             NSLocalizedDescriptionKey: String(format: "%@\n路径：%@\n系统错误：%@（errno=%@）".localized, operation.localizedDescription, fullPath, reason, String(code))
@@ -1776,7 +1796,18 @@ actor TreeCopySession {
                 ("SF_NOUNLINK", UInt32(SF_NOUNLINK))
             ]
             let names = knownFlags.filter { value.st_flags & $0.1 != 0 }.map(\.0).joined(separator: ", ")
-            throw TreeCopyError.unsupportedMetadata(diagnosticPath(fd: descriptor, child: child, fallback: path),
+            let resolvedPath = diagnosticPath(fd: descriptor, child: child, fallback: path)
+            AppLogger.shared.logContext(
+                "文件标记检查未通过",
+                details: [
+                    ("path", resolvedPath),
+                    ("flags", AppLogger.describeBSDFlags(value.st_flags)),
+                    ("unsupported_bits", "0x" + String(unsupported, radix: 16)),
+                    ("health", AppLogger.shared.fileHealthSummary(forPath: resolvedPath))
+                ],
+                level: "DIAG"
+            )
+            throw TreeCopyError.unsupportedMetadata(resolvedPath,
                 details: String(format: "检查文件标记失败：存在当前复制器不支持的标记。\n实际标记：0x%@%@\n不支持的位：0x%@\n允许的标记：UF_HIDDEN、UF_NODUMP、UF_COMPRESSED、UF_TRACKED；无标记也允许。".localized, String(value.st_flags, radix: 16), names.isEmpty ? "" : "（\(names)）", String(unsupported, radix: 16)))
         }
     }

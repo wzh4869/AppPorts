@@ -460,9 +460,15 @@ struct AppStoreSettingsView: View {
                 }
                 .help(logDirectoryPath)
                 Divider()
-                logActionButtons
-                    .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
-                    .padding(.vertical, 10)
+                VStack(alignment: .leading, spacing: 8) {
+                    logActionButtons
+                    Text("对外反馈问题请使用「导出诊断包」（默认自动脱敏），避免直接发送本地原始日志。".localized)
+                        .font(AppSettingsStyle.secondaryFont)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                .padding(.vertical, 10)
             }
             if !autoResignPolicyError.isEmpty {
                 Divider()

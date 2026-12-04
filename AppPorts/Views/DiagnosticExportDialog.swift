@@ -6,12 +6,13 @@ enum DiagnosticExportDialog {
     struct Options {
         let destinationURL: URL
         let includeAppInventory: Bool
+        let includeFullFileNames: Bool
     }
 
     static func run(defaultFileName: String) -> Options? {
         let layoutDirection: NSUserInterfaceLayoutDirection =
             LanguageManager.shared.layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 480, height: 260),
+        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 480, height: 290),
                             styleMask: [.titled, .closable], backing: .buffered, defer: false)
         panel.title = "导出诊断包".localized
         panel.isReleasedWhenClosed = false
@@ -26,7 +27,11 @@ enum DiagnosticExportDialog {
         defer { panel.orderOut(nil) }
         guard NSApp.runModal(for: panel) == .OK,
               let destinationURL = optionsView.destinationURL else { return nil }
-        return Options(destinationURL: destinationURL, includeAppInventory: optionsView.includeAppInventory)
+        return Options(
+            destinationURL: destinationURL,
+            includeAppInventory: optionsView.includeAppInventory,
+            includeFullFileNames: optionsView.includeFullFileNames
+        )
     }
 }
 
@@ -35,16 +40,18 @@ private final class DiagnosticExportOptionsView: NSView, NSWindowDelegate {
     private(set) var destinationURL: URL?
     private let pathField = NSTextField(labelWithString: "请选择保存路径".localized)
     private let inventoryCheckbox = NSButton(frame: .zero)
+    private let fullFileNamesCheckbox = NSButton(frame: .zero)
     let exportButton = NSButton(title: "导出".localized, target: nil, action: nil)
     private let defaultFileName: String
 
     private(set) var includeAppInventory = false
+    private(set) var includeFullFileNames = false
 
     init(defaultFileName: String) {
         self.defaultFileName = defaultFileName
-        super.init(frame: NSRect(x: 0, y: 0, width: 480, height: 260))
+        super.init(frame: NSRect(x: 0, y: 0, width: 480, height: 290))
 
-        let explanation = NSTextField(wrappingLabelWithString: "诊断包包含运行日志、系统信息和最近操作记录，用于排查问题。默认不包含本机应用列表，并会隐藏用户名和外置盘名称。".localized)
+        let explanation = NSTextField(wrappingLabelWithString: "诊断包包含运行日志、系统信息和最近操作记录，用于排查问题。默认隐藏用户名、外置盘名称、社交账号与个人目录/文件名（保留应用名与扩展名），也不包含本机应用列表；分享前仍建议快速浏览确认。".localized)
         explanation.font = .systemFont(ofSize: NSFont.systemFontSize)
         explanation.preferredMaxLayoutWidth = 440
         let saveLabel = NSTextField(labelWithString: "保存路径".localized)
@@ -80,6 +87,19 @@ private final class DiagnosticExportOptionsView: NSView, NSWindowDelegate {
         inventoryCheckbox.allowsMixedState = false
         inventoryCheckbox.state = .off
         inventoryCheckbox.setContentCompressionResistancePriority(.required, for: .vertical)
+        fullFileNamesCheckbox.setButtonType(.switch)
+        fullFileNamesCheckbox.title = "允许包含完整文件名与子目录路径".localized
+        fullFileNamesCheckbox.font = .systemFont(ofSize: NSFont.systemFontSize)
+        fullFileNamesCheckbox.alignment = .natural
+        fullFileNamesCheckbox.imagePosition = .imageLeading
+        fullFileNamesCheckbox.target = self
+        fullFileNamesCheckbox.action = #selector(toggleFullFileNames(_:))
+        fullFileNamesCheckbox.isTransparent = false
+        fullFileNamesCheckbox.isHidden = false
+        fullFileNamesCheckbox.isEnabled = true
+        fullFileNamesCheckbox.allowsMixedState = false
+        fullFileNamesCheckbox.state = .off
+        fullFileNamesCheckbox.setContentCompressionResistancePriority(.required, for: .vertical)
         let cancelButton = NSButton(title: "取消".localized, target: self, action: #selector(cancelExport))
         cancelButton.keyEquivalent = "\u{1b}"
         exportButton.target = self
@@ -95,7 +115,7 @@ private final class DiagnosticExportOptionsView: NSView, NSWindowDelegate {
             exportButton.isEnabled = false
         }
         for button in [cancelButton, exportButton] { button.bezelStyle = .rounded }
-        let controls: [NSView] = [explanation, saveLabel, pathField, underline, chooseButton, inventoryCheckbox, cancelButton, exportButton]
+        let controls: [NSView] = [explanation, saveLabel, pathField, underline, chooseButton, inventoryCheckbox, fullFileNamesCheckbox, cancelButton, exportButton]
         for view in controls {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
@@ -121,7 +141,11 @@ private final class DiagnosticExportOptionsView: NSView, NSWindowDelegate {
             inventoryCheckbox.trailingAnchor.constraint(equalTo: explanation.trailingAnchor),
             inventoryCheckbox.heightAnchor.constraint(equalToConstant: 24),
             inventoryCheckbox.topAnchor.constraint(equalTo: chooseButton.bottomAnchor, constant: 16),
-            exportButton.topAnchor.constraint(equalTo: inventoryCheckbox.bottomAnchor, constant: 20),
+            fullFileNamesCheckbox.leadingAnchor.constraint(equalTo: explanation.leadingAnchor),
+            fullFileNamesCheckbox.trailingAnchor.constraint(equalTo: explanation.trailingAnchor),
+            fullFileNamesCheckbox.heightAnchor.constraint(equalToConstant: 24),
+            fullFileNamesCheckbox.topAnchor.constraint(equalTo: inventoryCheckbox.bottomAnchor, constant: 8),
+            exportButton.topAnchor.constraint(equalTo: fullFileNamesCheckbox.bottomAnchor, constant: 20),
             exportButton.trailingAnchor.constraint(equalTo: explanation.trailingAnchor),
             exportButton.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -20),
             exportButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 80),
@@ -135,6 +159,10 @@ private final class DiagnosticExportOptionsView: NSView, NSWindowDelegate {
 
     @objc private func toggleAppInventory(_ sender: NSButton) {
         includeAppInventory = sender.state == .on
+    }
+
+    @objc private func toggleFullFileNames(_ sender: NSButton) {
+        includeFullFileNames = sender.state == .on
     }
 
     @objc private func chooseDestination() {

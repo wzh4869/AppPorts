@@ -81,17 +81,25 @@ final class AppLoggerTests: XCTestCase {
         [2026-03-12 20:00:00] [DISK] [session:TEST] [pid:1]   Volume Name: Alice Private Disk
         """
 
-        let redacted = logger.redactedDiagnosticText(from: raw)
+        let redactedDefault = logger.redactedDiagnosticText(from: raw)
+        XCTAssertFalse(redactedDefault.contains("/Users/alice"))
+        XCTAssertTrue(redactedDefault.contains("/Users/<redacted-user>/Library/Application Support/AppPorts"))
+        XCTAssertFalse(redactedDefault.contains("Private Disk"))
+        XCTAssertFalse(redactedDefault.contains("Private Test User"))
+        XCTAssertFalse(redactedDefault.contains("Alice%20Private%20Disk"))
+        XCTAssertFalse(redactedDefault.contains("/Apps/"))
+        XCTAssertTrue(redactedDefault.contains("/Foo.app"))
+        XCTAssertTrue(redactedDefault.contains("volume_root=/Volumes/<redacted-volume>\n"))
+        XCTAssertTrue(redactedDefault.contains("custom_home=/Users/<redacted-user>/Desktop/Foo.app"))
+        XCTAssertTrue(redactedDefault.contains("Volume Name: <redacted-volume>"))
 
-        XCTAssertFalse(redacted.contains("/Users/alice"))
-        XCTAssertTrue(redacted.contains("/Users/<redacted-user>/Library/Application Support/AppPorts"))
-        XCTAssertFalse(redacted.contains("Private Disk"))
-        XCTAssertFalse(redacted.contains("Private Test User"))
-        XCTAssertFalse(redacted.contains("Alice%20Private%20Disk"))
-        XCTAssertTrue(redacted.contains("/Volumes/<redacted-volume>/Apps/Foo.app"))
-        XCTAssertTrue(redacted.contains("volume_root=/Volumes/<redacted-volume>\n"))
-        XCTAssertTrue(redacted.contains("custom_home=/Users/<redacted-user>/Desktop/Foo.app"))
-        XCTAssertTrue(redacted.contains("Volume Name: <redacted-volume>"))
+        let redactedFullPaths = logger.redactedDiagnosticText(from: raw, includeFullFileNames: true)
+        XCTAssertFalse(redactedFullPaths.contains("/Users/alice"))
+        XCTAssertFalse(redactedFullPaths.contains("Private Disk"))
+        XCTAssertFalse(redactedFullPaths.contains("Alice%20Private%20Disk"))
+        XCTAssertTrue(redactedFullPaths.contains("/Volumes/<redacted-volume>/Apps/Foo.app"))
+        XCTAssertTrue(redactedFullPaths.contains("custom_home=/Users/<redacted-user>/Desktop/Foo.app"))
+        XCTAssertTrue(redactedFullPaths.contains("Volume Name: <redacted-volume>"))
     }
 
     func testBuildDiagnosticPackageIncludesRedactedLogAndFailureSummary() throws {
@@ -144,18 +152,28 @@ final class AppLoggerTests: XCTestCase {
         XCTAssertEqual(failures.last?.operationID, "app-move-1234")
         XCTAssertEqual(failures.last?.errorCode, "APP-MOVE-PORTAL-CREATE-FAILED")
         XCTAssertNotNil(failures.last?.durationMs)
-        XCTAssertEqual(failures.last?.details["source_path"], "/Users/<redacted-user>/Library/Private Project/Foo.app")
-        XCTAssertEqual(failures.last?.details["destination_path"], "/Volumes/<redacted-volume>/Apps/Foo.app")
+        let redactedSource = try XCTUnwrap(failures.last?.details["source_path"])
+        let redactedDestination = try XCTUnwrap(failures.last?.details["destination_path"])
+        XCTAssertTrue(redactedSource.hasPrefix("/Users/<redacted-user>/Library/<item_"))
+        XCTAssertTrue(redactedSource.hasSuffix("/Foo.app"))
+        XCTAssertFalse(redactedSource.contains("Private Project"))
+        XCTAssertTrue(redactedDestination.hasPrefix("/Volumes/<redacted-volume>/<item_"))
+        XCTAssertTrue(redactedDestination.hasSuffix("/Foo.app"))
+        XCTAssertFalse(redactedDestination.contains("/Apps/"))
         XCTAssertEqual(failures.last?.details["volume"], "<redacted-volume>")
 
         let operationsData = try Data(contentsOf: packageURL.appendingPathComponent("recent-operations.json"))
         let operations = try JSONDecoder().decode([AppLogger.OperationSummaryRecord].self, from: operationsData)
-        XCTAssertEqual(operations.last?.category, "app_move /Volumes/<redacted-volume>/Category")
+        let redactedCategory = try XCTUnwrap(operations.last?.category)
+        XCTAssertTrue(redactedCategory.hasPrefix("app_move /Volumes/<redacted-volume>/<item_"))
+        XCTAssertFalse(redactedCategory.contains("Category"))
         XCTAssertEqual(operations.last?.details, failures.last?.details)
 
         let metadataData = try Data(contentsOf: packageURL.appendingPathComponent("diagnostic-summary.json"))
         let metadata = try JSONDecoder().decode([String: String].self, from: metadataData)
-        XCTAssertEqual(metadata["redaction_mode"], "share_safe")
+        XCTAssertEqual(metadata["redaction_mode"], DiagnosticRedactionMode.redactedPaths.rawValue)
+        XCTAssertEqual(metadata["full_file_names_included"], "false")
+        XCTAssertFalse((metadata["export_id"] ?? "").isEmpty)
         XCTAssertTrue(try XCTUnwrap(metadata["volume_state_inventory"]).contains("state:"))
         XCTAssertTrue(try XCTUnwrap(metadata["update_guardian"]).contains("enabled:"))
         XCTAssertTrue(summaryText.contains("update_guardian"))
@@ -698,10 +716,12 @@ final class AppLoggerTests: XCTestCase {
 
         let exportedLog = try String(contentsOf: packageDir.appendingPathComponent("AppPorts_Log.share-safe.txt"), encoding: .utf8)
         XCTAssertTrue(exportedLog.contains("诊断包导出副本仅包含最近"))
-        XCTAssertTrue(exportedLog.contains("RECENT-TAIL-ENTRY /Volumes/<redacted-volume>/Apps/Demo.app"))
+        XCTAssertTrue(exportedLog.contains("RECENT-TAIL-ENTRY /Volumes/<redacted-volume>/<item_"))
+        XCTAssertTrue(exportedLog.contains("/Demo.app"))
         XCTAssertTrue(exportedLog.contains("<key>VolumeName</key>\n\t<string><redacted-volume></string>"))
         XCTAssertFalse(exportedLog.contains("VERY-OLD-ENTRY-SHOULD-BE-OUTSIDE-EXPORT-WINDOW"))
         XCTAssertFalse(exportedLog.contains("Alice Private Disk"))
+        XCTAssertFalse(exportedLog.contains("/Apps/Demo.app"))
     }
 
     func testClearLogMovesLogVolumesToTrashAndFallsBackOnError() throws {
@@ -743,6 +763,361 @@ final class AppLoggerTests: XCTestCase {
         try Data("archive\n".utf8).write(to: logDir.appendingPathComponent("AppPorts_Log.1.txt"))
         fallbackLogger.clearLog()
         XCTAssertFalse(fileManager.fileExists(atPath: logDir.appendingPathComponent("AppPorts_Log.1.txt").path))
+    }
+
+    func testDefaultRedactionProtectsPersonalDocumentsAccountsAPFSVolumesAndRelativePaths() throws {
+        let root = try XCTUnwrap(tempRootURL)
+        let customLogURL = root.appendingPathComponent("SecretCompanyLog.txt")
+        logger.setLogPath(customLogURL)
+
+        let longDocumentName = String(repeating: "ConfidentialReport", count: 12) + ".pdf"
+        let docPath = "/Users/alice/Documents/AcmeMerger/2026_Salary_ZhangSan.docx"
+        let weChatPath = "/Users/alice/Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files/wxid_secret9876543210/msg/file/2026-10/2026_Salary_ZhangSan.docx"
+        let qqPath = "/Users/alice/Library/Containers/com.tencent.qq/Data/Library/Application Support/QQ/123456789/FileRecv/BoardDeck.pptx"
+        let extAppPath = "/Volumes/CorpBackupDrive/Workproject/AppPorts.noindex/WeChat.app/Contents/MacOS/WeChat"
+
+        logger.logContext(
+            "迁移前目录扫描不完整，已阻止迁移",
+            details: [
+                ("path", "/Users/alice/Documents/AcmeMerger"),
+                ("issues", "\(docPath) [permissionDenied=true]: Operation not permitted\n/Users/alice/Documents/AcmeMerger/\(longDocumentName) [permissionDenied=false]: busy")
+            ],
+            level: "WARN"
+        )
+        logger.logContext(
+            "文件校验不一致，保留副本",
+            details: [
+                ("relative_path", "AcmeMerger/2026_Salary_ZhangSan.docx"),
+                ("error_file_path", "2026_Salary_ZhangSan.docx"),
+                ("drive_name", "CorpBackupDrive"),
+                ("mount_point", weChatPath),
+                ("target", extAppPath),
+                ("command", "diskutil apfs addVolume disk7 APFS AppPorts-AcmeFinance-af-918e28 -nomount"),
+                ("output", "Volume AppPorts-com.tencent.xinWeChat-file-628db3 on disk7s2 mounted"),
+                ("url", "file:///Volumes/Corp%20Disk/AcmeMerger/%E8%96%AA%E8%B5%84.docx"),
+                ("host_note", "Connected via zhangsan-studio.local"),
+                ("special_files", "/Users/alice/Documents/.DS_Store")
+            ],
+            level: "ERROR"
+        )
+        logger.logContext(
+            "特殊文件检查",
+            details: [
+                ("path", "/Users/alice/Documents/AcmeMerger/._Contract.docx"),
+                ("source", "/Users/alice/Documents/AcmeMerger/.Contract.docx.icloud"),
+                ("destination", qqPath)
+            ],
+            level: "TRACE"
+        )
+        logger.logOperationSummary(
+            category: "migration_task",
+            operationID: "op-redact-1",
+            result: "failed",
+            errorCode: "EACCES",
+            details: [
+                ("task_title", "迁移目录 · AcmeFinance"),
+                ("resource_paths", "\(docPath)\n\(weChatPath)"),
+                ("error_description", "数据在操作期间发生变化或校验不一致，已保留副本，请检查后重试：AcmeMerger/2026_Salary_ZhangSan.docx")
+            ]
+        )
+        logger.flush()
+
+        let export1 = root.appendingPathComponent("Export1", isDirectory: true)
+        let export2 = root.appendingPathComponent("Export2", isDirectory: true)
+        try fileManager.createDirectory(at: export1, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: export2, withIntermediateDirectories: true)
+
+        let pkg1 = try logger.buildDiagnosticPackage(in: export1)
+        let pkg2 = try logger.buildDiagnosticPackage(in: export2)
+
+        let forbiddenTerms = [
+            "AcmeMerger", "2026_Salary_ZhangSan", "ConfidentialReport",
+            "wxid_secret9876543210", "123456789", "BoardDeck",
+            "CorpBackupDrive", "Workproject", "AcmeFinance",
+            "zhangsan-studio.local", "SecretCompanyLog", "Contract", "%E8%96%AA%E8%B5%84", "薪资"
+        ]
+
+        let mainLog1 = try String(contentsOf: pkg1.appendingPathComponent("AppPorts_Log.share-safe.txt"), encoding: .utf8)
+        let traceLog1 = try String(contentsOf: pkg1.appendingPathComponent("AppPorts_Trace.share-safe.txt"), encoding: .utf8)
+        let failures1 = try String(contentsOf: pkg1.appendingPathComponent("recent-failures.json"), encoding: .utf8)
+        let ops1 = try String(contentsOf: pkg1.appendingPathComponent("recent-operations.json"), encoding: .utf8)
+        let summaryJSON1 = try String(contentsOf: pkg1.appendingPathComponent("diagnostic-summary.json"), encoding: .utf8)
+
+        for content in [mainLog1, traceLog1, failures1, ops1, summaryJSON1] {
+            for term in forbiddenTerms {
+                XCTAssertFalse(content.contains(term), "Found leaked term '\(term)'")
+            }
+        }
+
+        // System skeletons, .app names, bundle IDs, extensions, and standard APFS names stay visible.
+        XCTAssertTrue(mainLog1.contains("com.tencent.xinWeChat/Data/Documents/xwechat_files/<account_"))
+        XCTAssertTrue(mainLog1.contains("/AppPorts.noindex/WeChat.app/Contents/MacOS/WeChat"))
+        XCTAssertTrue(mainLog1.contains("drive_name: <redacted-volume>"))
+        XCTAssertTrue(mainLog1.contains("AppPorts-com.tencent.xinWeChat-file-628db3"))
+        XCTAssertTrue(mainLog1.contains("AppPorts-<item_"))
+        XCTAssertTrue(mainLog1.contains(".DS_Store"))
+        XCTAssertTrue(mainLog1.contains("[len="))
+        XCTAssertTrue(mainLog1.contains("<redacted-host>"))
+        XCTAssertTrue(traceLog1.contains("._<item_"))
+        XCTAssertTrue(traceLog1.contains(".icloud"))
+        XCTAssertTrue(traceLog1.contains("com.tencent.qq/Data/Library/Application Support/QQ/<account_"))
+
+        // Same file segment maps to the exact same token across main log, relative path, bare file name, and failure JSON.
+        let tokenRegex = try NSRegularExpression(pattern: #"<item_[0-9a-f]+>\.docx"#)
+        func firstDocxToken(in line: String) -> String? {
+            let r = NSRange(line.startIndex..<line.endIndex, in: line)
+            guard let m = tokenRegex.firstMatch(in: line, range: r), let sr = Range(m.range, in: line) else { return nil }
+            return String(line[sr])
+        }
+        let relLine = try XCTUnwrap(mainLog1.components(separatedBy: "\n").first { $0.contains("relative_path:") })
+        let bareLine = try XCTUnwrap(mainLog1.components(separatedBy: "\n").first { $0.contains("error_file_path:") })
+        let issueLine = try XCTUnwrap(mainLog1.components(separatedBy: "\n").first { $0.contains("issues:") })
+        let tokenRel = try XCTUnwrap(firstDocxToken(in: relLine))
+        let tokenBare = try XCTUnwrap(firstDocxToken(in: bareLine))
+        let tokenIssue = try XCTUnwrap(firstDocxToken(in: issueLine))
+        XCTAssertEqual(tokenRel, tokenBare)
+        XCTAssertEqual(tokenRel, tokenIssue)
+        XCTAssertTrue(failures1.contains(tokenRel))
+
+        // Different export uses a fresh random salt so tokens cannot be linked across exports.
+        let mainLog2 = try String(contentsOf: pkg2.appendingPathComponent("AppPorts_Log.share-safe.txt"), encoding: .utf8)
+        let bareLine2 = try XCTUnwrap(mainLog2.components(separatedBy: "\n").first { $0.contains("error_file_path:") })
+        let tokenBare2 = try XCTUnwrap(firstDocxToken(in: bareLine2))
+        XCTAssertNotEqual(tokenBare, tokenBare2)
+    }
+
+    func testIncludeFullFileNamesModePreservesSubpathsWhileStillRedactingUserVolumeHostAndShares() throws {
+        let root = try XCTUnwrap(tempRootURL)
+        logger.logContext(
+            "完整路径模式测试",
+            details: [
+                ("path", "/Users/alice/Documents/AcmeProject/Report.docx"),
+                ("destination", "/Volumes/SecretDrive/Backups/Report.docx"),
+                ("drive_name", "SecretDrive"),
+                ("share", "smb://alice@nas.local/work"),
+                ("host", "alice-macbook.local")
+            ],
+            level: "ERROR"
+        )
+        logger.flush()
+
+        let exportRoot = root.appendingPathComponent("FullPathExport", isDirectory: true)
+        try fileManager.createDirectory(at: exportRoot, withIntermediateDirectories: true)
+        let pkg = try logger.buildDiagnosticPackage(in: exportRoot, includeAppInventory: false, includeFullFileNames: true)
+
+        let logText = try String(contentsOf: pkg.appendingPathComponent("AppPorts_Log.share-safe.txt"), encoding: .utf8)
+        let metadata = try JSONDecoder().decode(
+            [String: String].self,
+            from: Data(contentsOf: pkg.appendingPathComponent("diagnostic-summary.json"))
+        )
+        XCTAssertEqual(metadata["redaction_mode"], DiagnosticRedactionMode.fullPaths.rawValue)
+        XCTAssertEqual(metadata["full_file_names_included"], "true")
+        XCTAssertTrue(logText.contains("/Users/<redacted-user>/Documents/AcmeProject/Report.docx"))
+        XCTAssertTrue(logText.contains("/Volumes/<redacted-volume>/Backups/Report.docx"))
+        XCTAssertTrue(logText.contains("drive_name: <redacted-volume>"))
+        XCTAssertTrue(logText.contains("smb://<redacted-share>"))
+        XCTAssertTrue(logText.contains("<redacted-host>"))
+        XCTAssertFalse(logText.contains("/Users/alice"))
+        XCTAssertFalse(logText.contains("SecretDrive"))
+        XCTAssertFalse(logText.contains("alice-macbook.local"))
+        XCTAssertTrue(logger.diagnosticRedactionMapStore.listRecords().isEmpty)
+    }
+
+    func testLocalRedactionMapStorePermissionsLookupAndClearLogLifecycle() throws {
+        let root = try XCTUnwrap(tempRootURL)
+        let workDir = root.appendingPathComponent("WorkDocs", isDirectory: true)
+        try fileManager.createDirectory(at: workDir, withIntermediateDirectories: true)
+        let realDoc = workDir.appendingPathComponent("Budget2026.xlsx")
+        try Data("sample".utf8).write(to: realDoc)
+
+        logger.logContext(
+            "权限失败",
+            details: [
+                ("path", realDoc.path),
+                ("external", "/Volumes/MyExternalDisk/PrivateFolder/Budget2026.xlsx")
+            ],
+            level: "ERROR"
+        )
+        logger.flush()
+
+        let archiveURL = try logger.createDiagnosticArchive(includeAppInventory: false, includeFullFileNames: false)
+        defer { try? fileManager.removeItem(at: archiveURL.deletingLastPathComponent()) }
+
+        // 1. Verify ZIP archive contains no local mapping files.
+        let extractedRoot = root.appendingPathComponent("ExtractedForMapCheck", isDirectory: true)
+        try fileManager.createDirectory(at: extractedRoot, withIntermediateDirectories: true)
+        _ = try AppLogger.runDiagnosticCommand(
+            executableURL: URL(fileURLWithPath: "/usr/bin/ditto"),
+            arguments: ["-x", "-k", archiveURL.path, extractedRoot.path],
+            timeout: 30
+        )
+        let packageDir = try XCTUnwrap(fileManager.contentsOfDirectory(at: extractedRoot, includingPropertiesForKeys: nil).first)
+        let archivedNames = try fileManager.contentsOfDirectory(atPath: packageDir.path)
+        XCTAssertFalse(archivedNames.contains { $0.localizedCaseInsensitiveContains("map") })
+
+        // 2. Verify local private map exists with strict 0700 / 0600 permissions.
+        let mapsDir = logger.diagnosticMapsDirectoryURL
+        let dirAttrs = try fileManager.attributesOfItem(atPath: mapsDir.path)
+        XCTAssertEqual((dirAttrs[.posixPermissions] as? NSNumber)?.intValue, 0o700)
+        let mapFiles = try fileManager.contentsOfDirectory(at: mapsDir, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "json" }
+        XCTAssertEqual(mapFiles.count, 1)
+        let fileAttrs = try fileManager.attributesOfItem(atPath: mapFiles[0].path)
+        XCTAssertEqual((fileAttrs[.posixPermissions] as? NSNumber)?.intValue, 0o600)
+
+        // 3. Verify lookup works for both a pasted whole redacted line and a bare token.
+        let exportedLog = try String(contentsOf: packageDir.appendingPathComponent("AppPorts_Log.share-safe.txt"), encoding: .utf8)
+        let pathLine = try XCTUnwrap(exportedLog.components(separatedBy: "\n").first { $0.contains("  path: ") })
+        let redactedPath = try XCTUnwrap(pathLine.components(separatedBy: "  path: ").last)
+
+        let lineLookup = try XCTUnwrap(logger.diagnosticRedactionMapStore.lookup(query: redactedPath))
+        XCTAssertTrue(lineLookup.resolvedPaths.contains(realDoc.path))
+
+        let tokenRegex = try NSRegularExpression(pattern: #"<item_[0-9a-f]+>"#)
+        let matches = tokenRegex.matches(in: redactedPath, range: NSRange(redactedPath.startIndex..<redactedPath.endIndex, in: redactedPath))
+        let lastRange = try XCTUnwrap(matches.last.flatMap { Range($0.range, in: redactedPath) })
+        let fileToken = String(redactedPath[lastRange])
+
+        let tokenLookup = try XCTUnwrap(logger.diagnosticRedactionMapStore.lookup(query: fileToken))
+        XCTAssertEqual(tokenLookup.matchedTokens.first?.originalValue, "Budget2026.xlsx")
+        XCTAssertTrue(tokenLookup.resolvedPaths.contains(realDoc.path))
+        XCTAssertTrue(tokenLookup.resolvedPaths.contains("/Volumes/MyExternalDisk/PrivateFolder/Budget2026.xlsx"))
+
+        // 4. Verify max retention limit (10 maps) prunes older records.
+        let isolatedStore = DiagnosticRedactionMapStore(
+            directoryURL: root.appendingPathComponent("RetentionMaps", isDirectory: true),
+            maxRetainedMaps: 10
+        )
+        for index in 1...12 {
+            let id = String(format: "20261204-2300%02d-aaaa", index)
+            try isolatedStore.save(DiagnosticRedactionMapRecord(
+                exportID: id,
+                createdAt: "2026-12-04 23:00:\(String(format: "%02d", index))",
+                tokens: ["<item_0001>": "file-\(index).txt"],
+                paths: []
+            ))
+        }
+        let retained = isolatedStore.listRecords()
+        XCTAssertEqual(retained.count, 10)
+        XCTAssertEqual(retained.first?.exportID, "20261204-230012-aaaa")
+        XCTAssertFalse(retained.contains { $0.exportID == "20261204-230001-aaaa" })
+
+        // 5. Verify clearLog() also clears local redaction maps.
+        logger.clearLog()
+        XCTAssertTrue(logger.diagnosticRedactionMapStore.listRecords().isEmpty)
+    }
+
+    func testNonPrivacyFileHealthSummaryAndPathStateRecordMetadataWithoutLeakingUsername() throws {
+        let root = try XCTUnwrap(tempRootURL)
+        let sampleFile = root.appendingPathComponent("HealthCheck.docx")
+        try Data("hello".utf8).write(to: sampleFile)
+        try fileManager.setAttributes([.posixPermissions: 0o640], ofItemAtPath: sampleFile.path)
+
+        let summary = logger.fileHealthSummary(for: sampleFile)
+        XCTAssertTrue(summary.contains("kind=file"))
+        XCTAssertTrue(summary.contains("owner=current_user"))
+        XCTAssertTrue(summary.contains("mode=0640"))
+        XCTAssertTrue(summary.contains("flags=0x"))
+        XCTAssertTrue(summary.contains("acl=false"))
+        XCTAssertTrue(summary.contains("dataless=false"))
+        XCTAssertTrue(summary.contains("path_bytes="))
+        XCTAssertTrue(summary.contains("name_bytes="))
+        let currentUsername = NSUserName()
+        if currentUsername.count >= 3 {
+            XCTAssertFalse(summary.contains(currentUsername))
+        }
+
+        logger.logPathState("health_probe", url: sampleFile, level: "DIAG")
+        logger.flush()
+        let logContent = try String(contentsOf: logger.logFileURL, encoding: .utf8)
+        XCTAssertTrue(logContent.contains("owner_role: current_user"))
+        XCTAssertTrue(logContent.contains("bsd_flags: 0x"))
+        XCTAssertTrue(logContent.contains("has_acl: false"))
+        XCTAssertTrue(logContent.contains("is_dataless: false"))
+        XCTAssertTrue(logContent.contains("path_utf8_bytes:"))
+        XCTAssertTrue(logContent.contains("name_utf8_bytes:"))
+    }
+
+    func testTokenLookupDisplaySelectionPrefersExistingPathAndHandlesSymlinksAndPermissionDenied() throws {
+        let root = try XCTUnwrap(tempRootURL)
+        let missingPath = "/Volumes/Disk/AppPorts_Tools/.gradle"
+        let existingPath = "/Volumes/Disk/AppPorts_Tools/.npm"
+        let thirdPath = "/Volumes/Disk/AppPorts_Tools/.cargo"
+        let result = DiagnosticTokenLookupResult(
+            exportID: "20261204-233857-abed",
+            createdAt: "2026-12-04 23:38:57",
+            restoredText: "AppPorts_Tools",
+            matchedTokens: [.init(token: "<item_013c>", originalValue: "AppPorts_Tools")],
+            resolvedPaths: [missingPath, existingPath, thirdPath]
+        )
+
+        let withExisting = DiagnosticTokenLookupDialog.resolveDisplaySelection(
+            result: result,
+            inspectPresence: { $0 == existingPath ? .exists : .missing }
+        )
+        XCTAssertEqual(withExisting.primaryPath, existingPath)
+        XCTAssertEqual(withExisting.revealPath, existingPath)
+        XCTAssertEqual(withExisting.additionalPaths, [missingPath, thirdPath])
+        XCTAssertFalse(withExisting.showsMissingPathWarning)
+
+        let allMissing = DiagnosticTokenLookupDialog.resolveDisplaySelection(
+            result: result,
+            inspectPresence: { _ in .missing }
+        )
+        XCTAssertEqual(allMissing.primaryPath, missingPath)
+        XCTAssertNil(allMissing.revealPath)
+        XCTAssertEqual(allMissing.additionalPaths, [existingPath, thirdPath])
+        XCTAssertTrue(allMissing.showsMissingPathWarning)
+
+        // 权限受阻路径不得误报“文件已删除”，并回退至最近可访问父目录供 Finder 打开。
+        let deniedResult = DiagnosticTokenLookupResult(
+            exportID: "20261204-233857-abed",
+            createdAt: "2026-12-04 23:38:57",
+            restoredText: "Secret.docx",
+            matchedTokens: [.init(token: "<item_9c12>", originalValue: "Secret.docx")],
+            resolvedPaths: ["/Users/alice/Documents/LockedDir/Secret.docx"]
+        )
+        let deniedSelection = DiagnosticTokenLookupDialog.resolveDisplaySelection(
+            result: deniedResult,
+            inspectPresence: { path in
+                if path == "/Users/alice/Documents/LockedDir/Secret.docx" { return .permissionDenied }
+                if path == "/Users/alice/Documents/LockedDir" { return .exists }
+                return .missing
+            }
+        )
+        XCTAssertEqual(deniedSelection.primaryPath, "/Users/alice/Documents/LockedDir/Secret.docx")
+        XCTAssertEqual(deniedSelection.revealPath, "/Users/alice/Documents/LockedDir")
+        XCTAssertFalse(deniedSelection.showsMissingPathWarning)
+
+        // 真实悬空软链与隐藏目录都应由 lstat 识别为存在，不误报缺失。
+        let hiddenDir = root.appendingPathComponent(".hidden_gradle", isDirectory: true)
+        try fileManager.createDirectory(at: hiddenDir, withIntermediateDirectories: true)
+        XCTAssertEqual(DiagnosticTokenLookupDialog.inspectPathPresence(at: hiddenDir.path), .exists)
+
+        let brokenLink = root.appendingPathComponent("broken-link")
+        try fileManager.createSymbolicLink(atPath: brokenLink.path, withDestinationPath: root.appendingPathComponent("nonexistent-target").path)
+        XCTAssertEqual(DiagnosticTokenLookupDialog.inspectPathPresence(at: brokenLink.path), .exists)
+
+        // 单查目录代号时应优先截断还原到该目录本身（如 AppPorts_Tools），同时保留完整子路径作上下文。
+        let store = DiagnosticRedactionMapStore(directoryURL: root.appendingPathComponent("PrefixLookupMaps", isDirectory: true))
+        try store.save(DiagnosticRedactionMapRecord(
+            exportID: "20261204-235000-beef",
+            createdAt: "2026-12-04 23:50:00",
+            tokens: [
+                "<item_2a86>": "appdisks",
+                "<item_013c>": "AppPorts_Tools",
+                "<item_d0a7>": ".gradle"
+            ],
+            paths: [
+                .init(
+                    redactedPath: "/Volumes/<redacted-volume>/<item_2a86>/<item_013c>/.<item_d0a7>",
+                    originalPath: "/Volumes/hano/appdisks/AppPorts_Tools/.gradle"
+                )
+            ]
+        ))
+        let dirLookup = try XCTUnwrap(store.lookup(query: "<item_013c>"))
+        XCTAssertEqual(dirLookup.resolvedPaths.first, "/Volumes/hano/appdisks/AppPorts_Tools")
+        XCTAssertTrue(dirLookup.resolvedPaths.contains("/Volumes/hano/appdisks/AppPorts_Tools/.gradle"))
     }
 
     private func stringValues(in value: Any) -> [String] {

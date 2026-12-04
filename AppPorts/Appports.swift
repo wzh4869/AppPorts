@@ -229,6 +229,10 @@ struct AppMoverApp: App {
                 Button("导出诊断包（菜单）".localized) {
                     AppLogger.shared.exportDiagnosticPackageInteractively()
                 }
+
+                Button("查找脱敏代号（菜单）".localized) {
+                    DiagnosticTokenLookupDialog.run(mapStore: AppLogger.shared.diagnosticRedactionMapStore)
+                }
                 
                 Button("设置日志位置...".localized) {
                     let panel = NSOpenPanel()

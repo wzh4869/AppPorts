@@ -54,7 +54,8 @@ struct AppDataMigrationPreparation: Sendable {
         try Task.checkCancellation()
         guard measured.isComplete else {
             let issueSummary = measured.readIssues.prefix(5).map { issue in
-                "\(issue.url.path) [permissionDenied=\(issue.isPermissionDenied)]: \(issue.errorDescription)"
+                let health = AppLogger.shared.fileHealthSummary(for: issue.url)
+                return "\(issue.url.path) [permissionDenied=\(issue.isPermissionDenied)]: \(issue.errorDescription) | health: \(health)"
             }.joined(separator: "\n")
             AppLogger.shared.logContext("迁移前目录扫描不完整，已阻止迁移", details: [
                 ("path", fresh.path.path),

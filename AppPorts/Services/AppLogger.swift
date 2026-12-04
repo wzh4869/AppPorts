@@ -346,6 +346,18 @@ final class AppLogger: @unchecked Sendable {
         }
     }
     
+    /// 本机私密脱敏对照表目录（仅存放在本机私有目录，0700/0600 权限，绝不打进诊断包）
+    nonisolated var diagnosticMapsDirectoryURL: URL {
+        if usesTestLogDirectory || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            return logFileURL.deletingLastPathComponent().appendingPathComponent("DiagnosticMaps", isDirectory: true)
+        }
+        return defaultLogFileURL.deletingLastPathComponent().appendingPathComponent("DiagnosticMaps", isDirectory: true)
+    }
+
+    nonisolated var diagnosticRedactionMapStore: DiagnosticRedactionMapStore {
+        DiagnosticRedactionMapStore(directoryURL: diagnosticMapsDirectoryURL)
+    }
+
     /// 弹出二次确认框后再清空日志；默认按回车为取消，避免误点。
     @MainActor
     @discardableResult
@@ -391,6 +403,7 @@ final class AppLogger: @unchecked Sendable {
                     }
                 }
             }
+            diagnosticRedactionMapStore.clearAll()
             writeLogMessages(["日志已清空".localized], level: "INFO", timestamp: timestamp, titleForTelemetry: "日志已清空")
         }
     }
@@ -427,11 +440,16 @@ final class AppLogger: @unchecked Sendable {
         }
         let destinationURL = options.destinationURL
         let includeAppInventory = options.includeAppInventory
+        let includeFullFileNames = options.includeFullFileNames
         Task { @MainActor in
             defer { diagnosticExportInProgress = false }
             do {
                 try await Task.detached(priority: .utility) { [self] in
-                    try exportDiagnosticArchive(to: destinationURL, includeAppInventory: includeAppInventory)
+                    try exportDiagnosticArchive(
+                        to: destinationURL,
+                        includeAppInventory: includeAppInventory,
+                        includeFullFileNames: includeFullFileNames
+                    )
                 }.value
                 NSWorkspace.shared.activateFileViewerSelecting([destinationURL])
             } catch {
@@ -444,20 +462,29 @@ final class AppLogger: @unchecked Sendable {
         }
     }
 
-    nonisolated private func exportDiagnosticArchive(to destinationURL: URL, includeAppInventory: Bool) throws {
+    nonisolated private func exportDiagnosticArchive(
+        to destinationURL: URL,
+        includeAppInventory: Bool,
+        includeFullFileNames: Bool
+    ) throws {
         do {
-            let archiveURL = try createDiagnosticArchive(includeAppInventory: includeAppInventory)
+            let archiveURL = try createDiagnosticArchive(
+                includeAppInventory: includeAppInventory,
+                includeFullFileNames: includeFullFileNames
+            )
             defer { try? fileManager.removeItem(at: archiveURL.deletingLastPathComponent()) }
             // Foundation writes a temporary sibling first and atomically
             // replaces the destination only when the new archive is complete.
             // A failed read/write leaves an existing export untouched.
             try Data(contentsOf: archiveURL, options: .mappedIfSafe).write(to: destinationURL, options: .atomic)
+            let mode: DiagnosticRedactionMode = includeFullFileNames ? .fullPaths : .redactedPaths
             logContext(
                 "诊断包导出完成".localized,
                 details: [
                     ("destination", destinationURL.path),
-                    ("redaction_mode", "share_safe"),
-                    ("app_inventory_included", String(includeAppInventory))
+                    ("redaction_mode", mode.rawValue),
+                    ("app_inventory_included", String(includeAppInventory)),
+                    ("full_file_names_included", String(includeFullFileNames))
                 ],
                 level: "DIAG"
             )
@@ -1187,13 +1214,20 @@ final class AppLogger: @unchecked Sendable {
         "AppPorts-Diagnostic-\(archiveTimestampString(for: Date())).zip"
     }
 
-    nonisolated func createDiagnosticArchive(includeAppInventory: Bool) throws -> URL {
+    nonisolated func createDiagnosticArchive(
+        includeAppInventory: Bool,
+        includeFullFileNames: Bool = false
+    ) throws -> URL {
         let tempRootURL = fileManager.temporaryDirectory.appendingPathComponent("AppPorts-Diagnostic-\(UUID().uuidString)", isDirectory: true)
         try fileManager.createDirectory(at: tempRootURL, withIntermediateDirectories: true)
 
         var completed = false
         defer { if !completed { try? fileManager.removeItem(at: tempRootURL) } }
-        let packageURL = try buildDiagnosticPackage(in: tempRootURL, includeAppInventory: includeAppInventory)
+        let packageURL = try buildDiagnosticPackage(
+            in: tempRootURL,
+            includeAppInventory: includeAppInventory,
+            includeFullFileNames: includeFullFileNames
+        )
         let archiveURL = tempRootURL.appendingPathComponent("\(packageURL.lastPathComponent).zip")
 
         do {
@@ -1221,10 +1255,20 @@ final class AppLogger: @unchecked Sendable {
     nonisolated func buildDiagnosticPackage(
         in rootURL: URL,
         includeAppInventory: Bool = false,
+        includeFullFileNames: Bool = false,
         guardianSummary: [String]? = nil
     ) throws -> URL {
-        let packageURL = rootURL.appendingPathComponent("AppPorts-Diagnostic-\(archiveTimestampString(for: Date()))", isDirectory: true)
+        let now = Date()
+        let generatedAt = timestampString(for: now)
+        let packageURL = rootURL.appendingPathComponent("AppPorts-Diagnostic-\(archiveTimestampString(for: now))", isDirectory: true)
         try fileManager.createDirectory(at: packageURL, withIntermediateDirectories: true)
+
+        let redactionMode: DiagnosticRedactionMode = includeFullFileNames ? .fullPaths : .redactedPaths
+        let redactionSession = DiagnosticRedactionSession(
+            mode: redactionMode,
+            exportID: DiagnosticRedactionSession.makeExportID(date: now),
+            volumeNameLabels: Self.volumeNameLabels
+        )
 
         let snapshot = writeQueue.sync { () -> (
             mainLogContent: String,
@@ -1271,11 +1315,11 @@ final class AppLogger: @unchecked Sendable {
         let exportMainContent = includeAppInventory
             ? snapshot.mainLogContent
             : removingAppInventoryEntries(from: snapshot.mainLogContent)
-        let redactedMainContent = redactedDiagnosticText(from: exportMainContent)
+        let redactedMainContent = redactionSession.redactLogText(exportMainContent)
 
         let redactedTraceContent: String? = snapshot.traceLogContent.map { rawTrace in
             let filtered = includeAppInventory ? rawTrace : removingAppInventoryEntries(from: rawTrace)
-            return redactedDiagnosticText(from: filtered)
+            return redactionSession.redactLogText(filtered)
         }
 
         let operationSummaries = snapshot.operationSummaries
@@ -1285,7 +1329,8 @@ final class AppLogger: @unchecked Sendable {
         let volumeInventory = VolumeStateReporting.diagnosticSection(VolumeStateReporting.lastInventory())
         let updateGuardian = guardianSummary ?? UpdateGuardianReporting.diagnosticSection()
         var metadata: [String: String] = [
-            "generated_at": timestampString(for: Date()),
+            "generated_at": generatedAt,
+            "export_id": redactionSession.exportID,
             "session_id": sessionID,
             "pid": String(processID),
             "app_version": getAppVersion(),
@@ -1302,7 +1347,8 @@ final class AppLogger: @unchecked Sendable {
             "max_log_size": formattedMaxLogSize(),
             "main_log_export_truncated": String(snapshot.mainLogTruncated),
             "trace_log_export_truncated": String(snapshot.traceLogTruncated),
-            "redaction_mode": "share_safe",
+            "redaction_mode": redactionSession.mode.rawValue,
+            "full_file_names_included": String(includeFullFileNames),
             "app_inventory_included": String(includeAppInventory),
             "recent_operation_count": String(operationSummaries.count),
             "recent_failure_count": String(recentFailures.count),
@@ -1313,15 +1359,15 @@ final class AppLogger: @unchecked Sendable {
             metadata["app_inventory_count"] = String(snapshot.appInventory.count)
         }
 
-        try writeJSON(metadata, to: packageURL.appendingPathComponent("diagnostic-summary.json"))
-        try writeJSON(operationSummaries, to: packageURL.appendingPathComponent("recent-operations.json"))
-        try writeJSON(recentFailures.suffix(20), to: packageURL.appendingPathComponent("recent-failures.json"))
+        try writeJSON(metadata, to: packageURL.appendingPathComponent("diagnostic-summary.json"), session: redactionSession)
+        try writeJSON(operationSummaries, to: packageURL.appendingPathComponent("recent-operations.json"), session: redactionSession)
+        try writeJSON(recentFailures.suffix(20), to: packageURL.appendingPathComponent("recent-failures.json"), session: redactionSession)
 
         if includeAppInventory {
-            try writeJSON(snapshot.appInventory, to: packageURL.appendingPathComponent("app-inventory.json"))
+            try writeJSON(snapshot.appInventory, to: packageURL.appendingPathComponent("app-inventory.json"), session: redactionSession)
         }
 
-        let summaryText = redactedDiagnosticText(from: buildDiagnosticSummaryText(
+        let summaryText = redactionSession.redactLogText(buildDiagnosticSummaryText(
             metadata: metadata,
             lastFailure: recentFailures.last,
             operationCount: operationSummaries.count
@@ -1342,6 +1388,15 @@ final class AppLogger: @unchecked Sendable {
                 atomically: true,
                 encoding: .utf8
             )
+        }
+
+        // 仅在脱敏模式下将代号对照表写入本机私有目录（0600 权限），绝不进入诊断包。
+        if let mapRecord = redactionSession.makeMapRecord(createdAt: generatedAt) {
+            do {
+                try diagnosticRedactionMapStore.save(mapRecord)
+            } catch {
+                reportLogWriteFailure(error)
+            }
         }
 
         return packageURL
@@ -1369,38 +1424,17 @@ final class AppLogger: @unchecked Sendable {
         }.joined(separator: "\n")
     }
 
-    nonisolated func redactedDiagnosticText(from rawText: String) -> String {
-        var sanitized = rawText
-        let homeDirectory = NSHomeDirectory()
-
-        if !homeDirectory.isEmpty {
-            sanitized = sanitized.replacingOccurrences(of: homeDirectory + "/", with: "~/")
-            if sanitized == homeDirectory { sanitized = "~" }
-        }
-
-        // 路径组件允许空格；在引号、逗号、分号、尖括号或下一个斜杠处停止，避免同行过度吞字或破坏 XML 标签。
-        // 先对字符串值脱敏，再编码 JSON，避免破坏 JSON 转义和类型。
-        let volumeLabels = Self.volumeNameLabels.sorted().map(NSRegularExpression.escapedPattern(for:)).joined(separator: "|")
-        let redactionRules: [(pattern: String, replacement: String)] = [
-            (#"(?i)\b(smb|afp|cifs|nfs)://[^\s"'<>]+"#, "$1://<redacted-share>"),
-            (#"(<key>VolumeName</key>\s*<string>)[^<]*(</string>)"#, "$1<redacted-volume>$2"),
-            (#"/Users/[^/\r\n"',;<>]+"#, "/Users/<redacted-user>"),
-            (#"/Volumes/[^/\r\n"',;<>]+"#, "/Volumes/<redacted-volume>"),
-            (#"(?m)^((?:\[[^\]\r\n]*\][ \t]*)*[ \t]*(?:"# + volumeLabels + #"):[ \t]*)[^\r\n]+"#, "$1<redacted-volume>")
-        ]
-
-        for rule in redactionRules {
-            guard let regex = try? NSRegularExpression(pattern: rule.pattern) else { continue }
-            let range = NSRange(sanitized.startIndex..<sanitized.endIndex, in: sanitized)
-            sanitized = regex.stringByReplacingMatches(in: sanitized, range: range, withTemplate: rule.replacement)
-        }
-
-        return sanitized
+    nonisolated func redactedDiagnosticText(from rawText: String, includeFullFileNames: Bool = false) -> String {
+        let session = DiagnosticRedactionSession(
+            mode: includeFullFileNames ? .fullPaths : .redactedPaths,
+            volumeNameLabels: Self.volumeNameLabels
+        )
+        return session.redactLogText(rawText)
     }
 
     /// 包含旧日志可能使用的语言，切换应用语言后导出仍能识别独立卷名称字段。
     nonisolated private static let volumeNameLabels: Set<String> = {
-        var labels: Set<String> = ["volume", "volume_name", "卷名称", "Volume Name"]
+        var labels: Set<String> = ["volume", "volume_name", "drive_name", "卷名称", "Volume Name"]
         for localization in Bundle.main.localizations {
             if let path = Bundle.main.path(forResource: localization, ofType: "lproj"),
                let bundle = Bundle(path: path) {
@@ -1699,6 +1733,8 @@ final class AppLogger: @unchecked Sendable {
             }
         }
 
+        details.append(contentsOf: nonPrivacyFileHealthFields(forPath: standardizedURL.path))
+
         if let symlinkTarget = resolveSymlinkDestination(at: standardizedURL) {
             details.append(("symlink_target", symlinkTarget.path))
         }
@@ -1714,6 +1750,94 @@ final class AppLogger: @unchecked Sendable {
         }
 
         return details
+    }
+
+    /// 采集单文件的非隐私体检字段（仅在出错路径调用，绝不包含用户名或文件名内容）。
+    nonisolated func fileHealthSummary(for url: URL) -> String {
+        fileHealthSummary(forPath: url.path)
+    }
+
+    nonisolated func fileHealthSummary(forPath path: String) -> String {
+        let name = (path as NSString).lastPathComponent
+        let pathBytes = path.utf8.count
+        let nameBytes = name.utf8.count
+        var st = stat()
+        guard Darwin.lstat(path, &st) == 0 else {
+            return "lstat_errno=\(errno) path_bytes=\(pathBytes) name_bytes=\(nameBytes)"
+        }
+        let kind = Self.describePOSIXFileKind(st.st_mode)
+        let ownerRole = Self.ownerRoleDescription(for: st.st_uid)
+        let mode = String(format: "%#o", st.st_mode & 0o7777)
+        let flags = Self.describeBSDFlags(st.st_flags)
+        let dataless = (st.st_flags & Self.sfDatalessBit) != 0
+        let hasACL = Self.pathHasExtendedACL(path)
+        return "kind=\(kind) owner=\(ownerRole) mode=\(mode) flags=\(flags) acl=\(hasACL) dataless=\(dataless) path_bytes=\(pathBytes) name_bytes=\(nameBytes)"
+    }
+
+    nonisolated private func nonPrivacyFileHealthFields(forPath path: String) -> [(String, String?)] {
+        let name = (path as NSString).lastPathComponent
+        var fields: [(String, String?)] = [
+            ("path_utf8_bytes", String(path.utf8.count)),
+            ("name_utf8_bytes", String(name.utf8.count))
+        ]
+        var st = stat()
+        guard Darwin.lstat(path, &st) == 0 else {
+            fields.append(("lstat_errno", String(errno)))
+            return fields
+        }
+        fields.append(("owner_role", Self.ownerRoleDescription(for: st.st_uid)))
+        fields.append(("bsd_flags", Self.describeBSDFlags(st.st_flags)))
+        fields.append(("is_dataless", (st.st_flags & Self.sfDatalessBit) != 0 ? "true" : "false"))
+        fields.append(("has_acl", Self.pathHasExtendedACL(path) ? "true" : "false"))
+        return fields
+    }
+
+    nonisolated private static let sfDatalessBit: UInt32 = 0x40000000
+
+    nonisolated static func ownerRoleDescription(for uid: uid_t) -> String {
+        if uid == getuid() { return "current_user" }
+        if uid == 0 { return "root" }
+        return "other_user"
+    }
+
+    nonisolated static func describeBSDFlags(_ flags: UInt32) -> String {
+        let hex = "0x" + String(flags, radix: 16)
+        let known: [(String, UInt32)] = [
+            ("UF_NODUMP", UInt32(UF_NODUMP)),
+            ("UF_IMMUTABLE", UInt32(UF_IMMUTABLE)),
+            ("UF_APPEND", UInt32(UF_APPEND)),
+            ("UF_OPAQUE", UInt32(UF_OPAQUE)),
+            ("UF_COMPRESSED", UInt32(UF_COMPRESSED)),
+            ("UF_TRACKED", UInt32(UF_TRACKED)),
+            ("UF_DATAVAULT", UInt32(UF_DATAVAULT)),
+            ("UF_HIDDEN", UInt32(UF_HIDDEN)),
+            ("SF_ARCHIVED", UInt32(SF_ARCHIVED)),
+            ("SF_IMMUTABLE", UInt32(SF_IMMUTABLE)),
+            ("SF_APPEND", UInt32(SF_APPEND)),
+            ("SF_RESTRICTED", UInt32(SF_RESTRICTED)),
+            ("SF_NOUNLINK", UInt32(SF_NOUNLINK)),
+            ("SF_DATALESS", sfDatalessBit)
+        ]
+        let names = known.filter { flags & $0.1 != 0 }.map(\.0)
+        return names.isEmpty ? hex : "\(hex)(\(names.joined(separator: ",")))"
+    }
+
+    nonisolated private static func describePOSIXFileKind(_ mode: mode_t) -> String {
+        switch mode & S_IFMT {
+        case S_IFREG: return "file"
+        case S_IFDIR: return "directory"
+        case S_IFLNK: return "symlink"
+        case S_IFIFO: return "fifo"
+        case S_IFSOCK: return "socket"
+        default: return "special"
+        }
+    }
+
+    nonisolated private static func pathHasExtendedACL(_ path: String) -> Bool {
+        guard let acl = acl_get_link_np(path, ACL_TYPE_EXTENDED) else { return false }
+        defer { acl_free(UnsafeMutableRawPointer(acl)) }
+        var entry: acl_entry_t?
+        return acl_get_entry(acl, ACL_FIRST_ENTRY.rawValue, &entry) == 0
     }
 
     nonisolated private func describeFileKind(_ values: URLResourceValues?) -> String {
@@ -1757,6 +1881,9 @@ final class AppLogger: @unchecked Sendable {
         }
         if let filePath = nsError.userInfo[NSFilePathErrorKey] as? String {
             details.append(("\(prefix)_file_path", filePath))
+            if !Thread.isMainThread, filePath.hasPrefix("/") {
+                details.append(("\(prefix)_file_health", fileHealthSummary(forPath: filePath)))
+            }
         }
         if let url = nsError.userInfo[NSURLErrorKey] as? URL {
             details.append(("\(prefix)_url", url.path))
@@ -1787,27 +1914,18 @@ final class AppLogger: @unchecked Sendable {
         return details
     }
 
-    nonisolated private func writeJSON<T: Encodable>(_ value: T, to url: URL) throws {
+    nonisolated private func writeJSON<T: Encodable>(
+        _ value: T,
+        to url: URL,
+        session: DiagnosticRedactionSession
+    ) throws {
         let encoder = JSONEncoder()
         let jsonValue = try JSONSerialization.jsonObject(with: encoder.encode(value))
         let data = try JSONSerialization.data(
-            withJSONObject: redactedDiagnosticValue(jsonValue),
+            withJSONObject: session.redactJSONValue(jsonValue),
             options: [.prettyPrinted, .sortedKeys]
         )
         try data.write(to: url, options: .atomic)
-    }
-
-    nonisolated private func redactedDiagnosticValue(_ value: Any) -> Any {
-        if let text = value as? String { return redactedDiagnosticText(from: text) }
-        if let values = value as? [Any] { return values.map(redactedDiagnosticValue) }
-        if let fields = value as? [String: Any] {
-            return fields.reduce(into: [String: Any]()) { result, field in
-                result[field.key] = Self.volumeNameLabels.contains(field.key) && field.value is String
-                    ? "<redacted-volume>"
-                    : redactedDiagnosticValue(field.value)
-            }
-        }
-        return value
     }
 
     nonisolated private func buildDiagnosticSummaryText(
@@ -1818,6 +1936,7 @@ final class AppLogger: @unchecked Sendable {
         var lines: [String] = [
             "AppPorts 诊断摘要".localized,
             "generated_at: \(metadata["generated_at"] ?? "unknown")",
+            "export_id: \(metadata["export_id"] ?? "unknown")",
             "session_id: \(metadata["session_id"] ?? "unknown")",
             "app_version: \(metadata["app_version"] ?? "unknown")",
             "app_language: \(metadata["app_language"] ?? "unknown")",
@@ -1828,7 +1947,8 @@ final class AppLogger: @unchecked Sendable {
             "main_log_size: \(metadata["main_log_size"] ?? "unknown")",
             "trace_log_size: \(metadata["trace_log_size"] ?? "unknown")",
             "max_log_size: \(metadata["max_log_size"] ?? "unknown")",
-            "redaction_mode: share_safe",
+            "redaction_mode: \(metadata["redaction_mode"] ?? DiagnosticRedactionMode.redactedPaths.rawValue)",
+            "full_file_names_included: \(metadata["full_file_names_included"] ?? "false")",
             "app_inventory_included: \(metadata["app_inventory_included"] ?? "false")",
             "recent_operation_count: \(operationCount)"
         ]

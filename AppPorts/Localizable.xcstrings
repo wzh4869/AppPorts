@@ -144730,143 +144730,6 @@
         }
       }
     },
-    "诊断包包含运行日志、系统信息和最近操作记录，用于排查问题。默认不包含本机应用列表，并会隐藏用户名和外置盘名称。" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تتضمن حزمة التشخيص سجلات التشغيل ومعلومات النظام وسجل العمليات الأخيرة لاستكشاف المشكلات. لا تتضمن افتراضياً قائمة تطبيقات هذا الـ Mac، وتخفي أسماء المستخدمين وأسماء الأقراص الخارجية."
-          }
-        },
-        "br" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⠠⠞⠓⠑ ⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠏⠁⠉⠅⠁⠛⠑ ⠉⠕⠝⠞⠁⠊⠝⠎ ⠗⠥⠝ ⠇⠕⠛⠎⠂ ⠎⠽⠎⠞⠑⠍ ⠊⠝⠋⠕⠗⠍⠁⠞⠊⠕⠝⠂ ⠁⠝⠙ ⠁ ⠗⠑⠉⠕⠗⠙ ⠕⠋ ⠗⠑⠉⠑⠝⠞ ⠕⠏⠑⠗⠁⠞⠊⠕⠝⠎⠂ ⠞⠕ ⠓⠑⠇⠏ ⠞⠗⠕⠥⠃⠇⠑⠎⠓⠕⠕⠞ ⠏⠗⠕⠃⠇⠑⠍⠎⠲ ⠠⠃⠽ ⠙⠑⠋⠁⠥⠇⠞ ⠊⠞ ⠙⠕⠑⠎ ⠝⠕⠞ ⠊⠝⠉⠇⠥⠙⠑ ⠞⠓⠑ ⠇⠊⠎⠞ ⠕⠋ ⠁⠏⠏⠎ ⠕⠝ ⠞⠓⠊⠎ ⠠⠍⠁⠉⠂ ⠁⠝⠙ ⠊⠞ ⠓⠊⠙⠑⠎ ⠥⠎⠑⠗ ⠝⠁⠍⠑⠎ ⠁⠝⠙ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑ ⠝⠁⠍⠑⠎⠲"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Diagnosepaket enthält Ausführungsprotokolle, Systeminformationen und die letzten Vorgänge, um Probleme zu untersuchen. Standardmäßig enthält es nicht die App-Liste dieses Macs und blendet Benutzernamen sowie Namen externer Laufwerke aus."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The diagnostic package contains run logs, system information, and a record of recent operations, to help troubleshoot problems. By default it does not include the list of apps on this Mac, and it hides user names and external drive names."
-          }
-        },
-        "eo" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La diagnoza pako enhavas rulprotokolojn, sisteminformojn kaj rikordon de lastaj operacioj por helpi trovi problemojn. Defaŭlte ĝi ne inkluzivas la liston de aplikaĵoj de ĉi tiu Mac, kaj kaŝas uzantajn nomojn kaj nomojn de eksteraj diskoj."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El paquete de diagnóstico incluye registros de ejecución, información del sistema y un registro de las operaciones recientes para ayudar a resolver problemas. De forma predeterminada no incluye la lista de apps de este Mac y oculta los nombres de usuario y de los discos externos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le paquet de diagnostic contient les journaux d’exécution, les informations système et l’historique des opérations récentes pour aider au dépannage. Par défaut, il n’inclut pas la liste des apps de ce Mac et masque les noms d’utilisateur et des disques externes."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "निदान पैकेज में रन लॉग, सिस्टम जानकारी और हाल की कार्रवाइयों का रिकॉर्ड होता है, जो समस्याएँ जाँचने में मदद करता है। डिफ़ॉल्ट रूप से इसमें इस Mac के ऐप की सूची शामिल नहीं होती, और उपयोगकर्ता नाम तथा बाहरी ड्राइव के नाम छिपा दिए जाते हैं।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paket diagnostik berisi log eksekusi, informasi sistem, dan catatan operasi terbaru untuk membantu menelusuri masalah. Secara bawaan tidak menyertakan daftar app di Mac ini, dan akan menyembunyikan nama pengguna serta nama drive eksternal."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il pacchetto di diagnostica contiene i log di esecuzione, le informazioni di sistema e la cronologia delle operazioni recenti per aiutare nella risoluzione dei problemi. Per impostazione predefinita non include l’elenco delle app di questo Mac e nasconde i nomi utente e dei dischi esterni."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "診断パッケージには、実行ログ、システム情報、最近の操作記録が含まれ、問題の調査に使用されます。既定ではこのMacのアプリ一覧を含まず、ユーザー名と外付けドライブ名は伏せられます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "진단 패키지에는 실행 로그, 시스템 정보, 최근 작업 기록이 포함되어 문제 해결에 사용됩니다. 기본적으로 이 Mac의 앱 목록은 포함하지 않으며 사용자 이름과 외장 드라이브 이름은 가려집니다."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Het diagnostisch pakket bevat uitvoeringslogboeken, systeeminformatie en een overzicht van recente bewerkingen om problemen op te sporen. Standaard bevat het niet de app-lijst van deze Mac en worden gebruikersnamen en namen van externe schijven verborgen."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pakiet diagnostyczny zawiera dzienniki działania, informacje o systemie i zapis ostatnich operacji, służące do diagnozowania problemów. Domyślnie nie zawiera listy aplikacji z tego Maca, a nazwy użytkowników i dysków zewnętrznych są ukrywane."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O pacote de diagnóstico inclui registros de execução, informações do sistema e o registro das operações recentes para ajudar a resolver problemas. Por padrão, não inclui a lista de apps deste Mac e oculta nomes de usuário e de discos externos."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Диагностический пакет содержит журналы работы, сведения о системе и запись последних операций и используется для поиска неисправностей. По умолчанию он не включает список приложений этого Mac, а имена пользователей и внешних дисков скрываются."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "แพ็กเกจวินิจฉัยประกอบด้วยบันทึกการทำงาน ข้อมูลระบบ และบันทึกการดำเนินการล่าสุด เพื่อใช้ตรวจหาปัญหา โดยค่าเริ่มต้นจะไม่รวมรายการแอปใน Mac เครื่องนี้ และจะซ่อนชื่อผู้ใช้และชื่อไดรฟ์ภายนอก"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tanılama paketi, sorunları incelemeye yardımcı olmak için çalışma günlüklerini, sistem bilgilerini ve son işlemlerin kaydını içerir. Varsayılan olarak bu Mac’teki uygulama listesini içermez; kullanıcı adlarını ve harici disk adlarını gizler."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gói chẩn đoán chứa nhật ký chạy, thông tin hệ thống và bản ghi các thao tác gần đây để hỗ trợ khắc phục sự cố. Mặc định gói không kèm danh sách ứng dụng trên Mac này và sẽ ẩn tên người dùng cũng như tên ổ ngoài."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "诊断包包含运行日志、系统信息和最近操作记录，用于排查问题。默认不包含本机应用列表，并会隐藏用户名和外置盘名称。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "診斷包包含執行日誌、系統資訊和最近操作記錄，用於排查問題。預設不包含本機應用程式列表，並會隱藏使用者名稱和外接磁碟名稱。"
-          }
-        },
-        "zh-martian" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "诊断包包含運荇曰志、繫統信息啝最近操莋記錄，詠於排查問题。默認⑧包含夲机應詠列表，並會隐藏詠户洺啝外寘盤洺称。"
-          }
-        }
-      }
-    },
     "诊断包导出完成" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -203684,6 +203547,2609 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "以下應用來自 App Store 或歸屬系統（root），受 macOS 葆護：\n\n%@\n\n目前 AppPorts 還沒獲得「App 管理」權限。建議先開啟該權限，否則可能在切換本地入口時被系統拒絕；切換入口和清理舊副本時，系統也可能請求輸入管理員密碼。"
+          }
+        }
+      }
+    },
+    "诊断包包含运行日志、系统信息和最近操作记录，用于排查问题。默认隐藏用户名、外置盘名称、社交账号与个人目录/文件名（保留应用名与扩展名），也不包含本机应用列表；分享前仍建议快速浏览确认。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تتضمن حزمة التشخيص سجلات التشغيل ومعلومات النظام وسجل العمليات الأخيرة لاستكشاف المشكلات. تخفي افتراضياً أسماء المستخدمين وأسماء الأقراص الخارجية ومعرّفات الحسابات الاجتماعية وأسماء المجلدات والملفات الشخصية (مع الاحتفاظ بأسماء التطبيقات وامتدادات الملفات)، ولا تتضمن قائمة تطبيقات هذا الـ Mac؛ ويُفضّل مراجعتها سريعاً قبل المشاركة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠑ ⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠏⠁⠉⠅⠁⠛⠑ ⠉⠕⠝⠞⠁⠊⠝⠎ ⠗⠥⠝ ⠇⠕⠛⠎⠂ ⠎⠽⠎⠞⠑⠍ ⠊⠝⠋⠕⠗⠍⠁⠞⠊⠕⠝⠂ ⠁⠝⠙ ⠗⠑⠉⠑⠝⠞ ⠕⠏⠑⠗⠁⠞⠊⠕⠝⠎ ⠋⠕⠗ ⠞⠗⠕⠥⠃⠇⠑⠎⠓⠕⠕⠞⠊⠝⠛⠲ ⠠⠃⠽ ⠙⠑⠋⠁⠥⠇⠞⠂ ⠊⠞ ⠓⠊⠙⠑⠎ ⠥⠎⠑⠗⠝⠁⠍⠑⠎⠂ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑ ⠝⠁⠍⠑⠎⠂ ⠎⠕⠉⠊⠁⠇ ⠁⠉⠉⠕⠥⠝⠞ ⠠⠊⠠⠙⠎⠂ ⠁⠝⠙ ⠏⠑⠗⠎⠕⠝⠁⠇ ⠋⠕⠇⠙⠑⠗ ⠕⠗ ⠋⠊⠇⠑ ⠝⠁⠍⠑⠎ ⠐⠣⠺⠓⠊⠇⠑ ⠅⠑⠑⠏⠊⠝⠛ ⠁⠏⠏ ⠝⠁⠍⠑⠎ ⠁⠝⠙ ⠋⠊⠇⠑ ⠑⠭⠞⠑⠝⠎⠊⠕⠝⠎⠐⠜⠂ ⠁⠝⠙ ⠑⠭⠉⠇⠥⠙⠑⠎ ⠞⠓⠊⠎ ⠠⠍⠁⠉⠄⠎ ⠁⠏⠏ ⠇⠊⠎⠞⠲ ⠠⠗⠑⠧⠊⠑⠺ ⠊⠞ ⠃⠗⠊⠑⠋⠇⠽ ⠃⠑⠋⠕⠗⠑ ⠎⠓⠁⠗⠊⠝⠛⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Diagnosepaket enthält Ausführungsprotokolle, Systeminformationen und aktuelle Vorgänge zur Fehleranalyse. Standardmäßig werden Benutzernamen, Namen externer Laufwerke, Social-Account-IDs sowie persönliche Ordner- und Dateinamen verborgen (App-Namen und Dateiendungen bleiben erhalten), und die App-Liste dieses Macs ist nicht enthalten. Prüfen Sie den Inhalt vor dem Teilen dennoch kurz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The diagnostic package contains run logs, system information, and recent operations for troubleshooting. By default, it hides usernames, external drive names, social account IDs, and personal folder or file names (while keeping app names and file extensions), and excludes this Mac’s app list. Review it briefly before sharing."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La diagnoza pakaĵo enhavas rulprotokolojn, sistemajn informojn kaj lastajn operaciojn por solvi problemojn. Defaŭlte ĝi kaŝas uzantnomojn, nomojn de eksteraj diskoj, identigilojn de sociaj kontoj kaj nomojn de personaj dosierujoj aŭ dosieroj (konservante nomojn de aplikaĵoj kaj finaĵojn), kaj ne inkluzivas la liston de aplikaĵoj de ĉi tiu Mac; tamen rapide kontrolu ĝin antaŭ kundivido."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El paquete de diagnóstico incluye registros de ejecución, información del sistema y operaciones recientes para investigar problemas. De forma predeterminada oculta nombres de usuario, nombres de discos externos, ID de cuentas sociales y nombres de carpetas o archivos personales (conservando los nombres de apps y extensiones) y excluye la lista de apps de este Mac; conviene revisarlo brevemente antes de compartirlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le paquet de diagnostic contient les journaux d’exécution, les informations système et les opérations récentes pour le dépannage. Par défaut, il masque les noms d’utilisateur, les noms de disques externes, les identifiants de comptes sociaux et les noms de dossiers ou fichiers personnels (tout en conservant les noms d’apps et les extensions) et exclut la liste des apps de ce Mac ; vérifiez-le rapidement avant de le partager."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डायग्नोस्टिक पैकेज में समस्या निवारण के लिए रन लॉग, सिस्टम जानकारी और हाल की कार्रवाइयाँ शामिल होती हैं। डिफ़ॉल्ट रूप से यह उपयोगकर्ता नाम, बाहरी ड्राइव नाम, सोशल अकाउंट आईडी और निजी फ़ोल्डर/फ़ाइल नाम छिपाता है (ऐप नाम और फ़ाइल एक्सटेंशन बनाए रखते हुए) तथा इस Mac के ऐप की सूची शामिल नहीं करता; साझा करने से पहले इसकी त्वरित समीक्षा करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paket diagnostik berisi log proses, informasi sistem, dan riwayat operasi terbaru untuk pemecahan masalah. Secara default, paket ini menyembunyikan nama pengguna, nama drive eksternal, ID akun sosial, serta nama folder atau file pribadi (tetap mempertahankan nama app dan ekstensi file), dan tidak menyertakan daftar app Mac ini; sebaiknya tinjau singkat sebelum dibagikan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il pacchetto diagnostico contiene i registri di esecuzione, le informazioni di sistema e le operazioni recenti per la risoluzione dei problemi. Per impostazione predefinita nasconde nomi utente, nomi di unità esterne, ID di account social e nomi di cartelle o file personali (mantenendo nomi delle app ed estensioni) ed esclude l’elenco delle app di questo Mac; controllalo rapidamente prima di condividerlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "診断パッケージには、問題調査のための実行ログ、システム情報、最近の操作記録が含まれます。既定ではユーザー名、外付けドライブ名、SNSアカウントID、個人フォルダ名・ファイル名を伏せ（アプリ名と拡張子は保持）、このMacのアプリ一覧も含めません。共有前に内容を軽く確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "진단 패키지에는 문제 해결을 위한 실행 로그, 시스템 정보 및 최근 작업 기록이 포함됩니다. 기본적으로 사용자 이름, 외장 드라이브 이름, 소셜 계정 ID, 개인 폴더 및 파일 이름을 가리고(앱 이름과 확장자는 유지) 이 Mac의 앱 목록도 제외합니다. 공유하기 전에 내용을 간단히 확인해 주세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het diagnostisch pakket bevat uitvoeringslogboeken, systeeminformatie en recente bewerkingen voor probleemoplossing. Standaard worden gebruikersnamen, namen van externe schijven, sociale account-ID’s en persoonlijke map- of bestandsnamen verborgen (app-namen en extensies blijven behouden) en wordt de app-lijst van deze Mac uitgesloten; controleer het pakket voor het delen toch even."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pakiet diagnostyczny zawiera dzienniki działania, informacje o systemie i ostatnie operacje do diagnozowania problemów. Domyślnie ukrywa nazwy użytkowników, nazwy dysków zewnętrznych, identyfikatory kont społecznościowych oraz nazwy prywatnych folderów i plików (zachowując nazwy aplikacji i rozszerzenia) oraz pomija listę aplikacji z tego Maca; przed udostępnieniem warto go krótko przejrzeć."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O pacote de diagnóstico contém registros de execução, informações do sistema e operações recentes para solução de problemas. Por padrão, oculta nomes de usuário, nomes de discos externos, IDs de contas sociais e nomes de pastas ou arquivos pessoais (mantendo nomes de apps e extensões) e exclui a lista de apps deste Mac; faça uma breve revisão antes de compartilhar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Диагностический пакет содержит журналы работы, сведения о системе и недавние операции для поиска неисправностей. По умолчанию он скрывает имена пользователей, названия внешних дисков, идентификаторы аккаунтов и названия личных папок и файлов (сохраняя названия приложений и расширения), а также не включает список приложений этого Mac; перед отправкой всё же рекомендуем быстро проверить содержимое."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แพ็กเกจวินิจฉัยประกอบด้วยบันทึกการทำงาน ข้อมูลระบบ และการดำเนินการล่าสุดเพื่อช่วยตรวจสอบปัญหา โดยค่าเริ่มต้นจะซ่อนชื่อผู้ใช้ ชื่อไดรฟ์ภายนอก รหัสบัญชีโซเชียล และชื่อโฟลเดอร์หรือไฟล์ส่วนตัว (คงชื่อแอปและนามสกุลไฟล์ไว้) รวมถึงไม่แนบรายการแอปของ Mac เครื่องนี้ ควรตรวจสอบคร่าวๆ ก่อนแชร์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanılama paketi, sorun giderme için çalışma günlüklerini, sistem bilgilerini ve son işlemleri içerir. Varsayılan olarak kullanıcı adlarını, harici disk adlarını, sosyal hesap kimliklerini ve kişisel klasör/dosya adlarını gizler (uygulama adlarını ve uzantıları korur) ve bu Mac’teki uygulama listesini dahil etmez; paylaşmadan önce kısaca gözden geçirmeniz önerilir."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gói chẩn đoán gồm nhật ký chạy, thông tin hệ thống và các thao tác gần đây để xử lý sự cố. Mặc định gói ẩn tên người dùng, tên ổ ngoài, ID tài khoản mạng xã hội và tên thư mục hoặc tệp cá nhân (giữ nguyên tên ứng dụng và phần mở rộng), đồng thời không kèm danh sách ứng dụng trên Mac này; bạn vẫn nên xem lướt trước khi chia sẻ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "诊断包包含运行日志、系统信息和最近操作记录，用于排查问题。默认隐藏用户名、外置盘名称、社交账号与个人目录/文件名（保留应用名与扩展名），也不包含本机应用列表；分享前仍建议快速浏览确认。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "診斷包包含執行日誌、系統資訊和最近操作記錄，用於排查問題。預設隱藏使用者名稱、外接磁碟名稱、社群帳號與個人目錄/檔案名稱（保留應用程式名稱與副檔名），也不包含本機應用程式列表；分享前仍建議快速瀏覽確認。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "诊断包包含運荇曰志、繫統信息啝最近操莋記錄，詠於排查問题。默認隐藏詠户洺、外寘盤洺称、社交账號與個亽目录/文件洺（保留應詠洺與擴展洺），也⑧包含夲机應詠列表；分享前仍建議快速瀏覽確認。"
+          }
+        }
+      }
+    },
+    "允许包含完整文件名与子目录路径" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السماح بتضمين أسماء الملفات الكاملة ومسارات المجلدات الفرعية"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠇⠇⠕⠺ ⠠⠊⠝⠉⠇⠥⠙⠊⠝⠛ ⠠⠋⠥⠇⠇ ⠠⠋⠊⠇⠑ ⠠⠝⠁⠍⠑⠎ ⠁⠝⠙ ⠠⠎⠥⠃⠋⠕⠇⠙⠑⠗ ⠠⠏⠁⠞⠓⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vollständige Dateinamen und Unterordnerpfade einschließen erlauben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow Including Full File Names and Subfolder Paths"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permesi inkluzivi plenajn dosiernomojn kaj subdosierujajn vojojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir incluir nombres de archivo completos y rutas de subcarpetas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoriser l’inclusion des noms de fichiers complets et chemins de sous-dossiers"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पूर्ण फ़ाइल नाम और सबफ़ोल्डर पथ शामिल करने की अनुमति दें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izinkan menyertakan nama file lengkap dan jalur subfolder"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consenti di includere nomi di file completi e percorsi delle sottocartelle"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完全なファイル名とサブフォルダのパスを含めることを許可"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "전체 파일 이름 및 하위 폴더 경로 포함 허용"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toestaan dat volledige bestandsnamen en submappaden worden meegestuurd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zezwalaj na dołączenie pełnych nazw plików i ścieżek podfolderów"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permitir incluir nomes completos de arquivos e caminhos de subpastas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разрешить включать полные имена файлов и пути подпапок"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อนุญาตให้รวมชื่อไฟล์เต็มและเส้นทางโฟลเดอร์ย่อย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tam dosya adlarının ve alt klasör yollarının eklenmesine izin ver"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cho phép kèm tên tệp đầy đủ và đường dẫn thư mục con"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允许包含完整文件名与子目录路径"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許包含完整檔案名稱與子目錄路徑"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "允許包含完整文件洺與孓目录路徑"
+          }
+        }
+      }
+    },
+    "查找脱敏代号（菜单）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البحث عن رمز مُخفى…"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠇⠕⠕⠅ ⠠⠥⠏ ⠠⠗⠑⠙⠁⠉⠞⠑⠙ ⠠⠞⠕⠅⠑⠝⠲⠲⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anonymisierte Kennung nachschlagen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Look Up Redacted Token…"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serĉi kaŝitan kodon…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar código anonimizado…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher un code anonymisé…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "संपादित टोकन खोजें…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cari Kode Tersembunyi…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca codice oscurato…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "伏せ字コードを検索…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가려진 코드 찾기…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geanonimiseerde code opzoeken…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyszukaj zanonimizowany kod…"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consultar código ocultado…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Найти скрытый код…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ค้นหารหัสที่ปกปิดไว้…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizlenmiş Kodu Ara…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tra cứu mã đã ẩn…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找脱敏代号…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查詢脫敏代號…"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找脫敏代號…"
+          }
+        }
+      }
+    },
+    "查找脱敏代号" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "البحث عن رمز مُخفى"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠇⠕⠕⠅ ⠠⠥⠏ ⠠⠗⠑⠙⠁⠉⠞⠑⠙ ⠠⠞⠕⠅⠑⠝"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anonymisierte Kennung nachschlagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Look Up Redacted Token"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serĉi kaŝitan kodon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar código anonimizado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher un code anonymisé"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "संपादित टोकन खोजें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cari Kode Tersembunyi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerca codice oscurato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "伏せ字コードを検索"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "가려진 코드 찾기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geanonimiseerde code opzoeken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyszukaj zanonimizowany kod"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consultar código ocultado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Найти скрытый код"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ค้นหารหัสที่ปกปิดไว้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gizlenmiş Kodu Ara"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tra cứu mã đã ẩn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找脱敏代号"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查詢脫敏代號"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "查找脫敏代號"
+          }
+        }
+      }
+    },
+    "粘贴诊断包里的代号（如 <item_3f8a>）或整行脱敏路径，即可对照本机记录还原真实路径。本机对照表不会包含在导出的诊断包中。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصق رمزاً من حزمة التشخيص (مثل <item_3f8a>) أو سطراً كاملاً لمسار مُخفى لاستعادة المسار الحقيقي من السجل المحلي. لا يتم تضمين جدول المطابقة المحلي في حزمة التشخيص المُصدَّرة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠏⠁⠎⠞⠑ ⠁ ⠞⠕⠅⠑⠝ ⠋⠗⠕⠍ ⠁ ⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠏⠁⠉⠅⠁⠛⠑ ⠐⠣⠎⠥⠉⠓ ⠁⠎ ⠈⠣⠊⠞⠑⠍⠨⠤⠼⠉⠰⠋⠼⠓⠰⠁⠈⠜⠐⠜ ⠕⠗ ⠁⠝ ⠑⠝⠞⠊⠗⠑ ⠗⠑⠙⠁⠉⠞⠑⠙ ⠏⠁⠞⠓ ⠇⠊⠝⠑ ⠞⠕ ⠗⠑⠎⠞⠕⠗⠑ ⠞⠓⠑ ⠗⠑⠁⠇ ⠏⠁⠞⠓ ⠋⠗⠕⠍ ⠇⠕⠉⠁⠇ ⠗⠑⠉⠕⠗⠙⠎⠲ ⠠⠞⠓⠑ ⠇⠕⠉⠁⠇ ⠍⠁⠏⠏⠊⠝⠛ ⠊⠎ ⠝⠑⠧⠑⠗ ⠊⠝⠉⠇⠥⠙⠑⠙ ⠊⠝ ⠑⠭⠏⠕⠗⠞⠑⠙ ⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠏⠁⠉⠅⠁⠛⠑⠎⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fügen Sie eine Kennung aus dem Diagnosepaket (z. B. <item_3f8a>) oder eine ganze anonymisierte Pfadzeile ein, um den echten Pfad anhand lokaler Einträge wiederherzustellen. Die lokale Zuordnung wird nie in exportierte Pakete aufgenommen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste a token from a diagnostic package (such as <item_3f8a>) or an entire redacted path line to restore the real path from local records. The local mapping is never included in exported diagnostic packages."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algluu kodon el diagnoza pakaĵo (ekz. <item_3f8a>) aŭ tutan kaŝitan vojan linion por restarigi la veran vojon el lokaj registroj. La loka mapado neniam inkluziviĝas en eksportitaj diagnozaj pakaĵoj."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pega un código del paquete de diagnóstico (como <item_3f8a>) o una línea completa con ruta anonimizada para restaurar la ruta real desde los registros locales. La tabla local nunca se incluye en los paquetes exportados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collez un code issu d’un paquet de diagnostic (par exemple <item_3f8a>) ou une ligne entière de chemin anonymisé pour retrouver le chemin réel à partir des enregistrements locaux. La table locale n’est jamais incluse dans les paquets exportés."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्थानीय रिकॉर्ड से वास्तविक पथ पुनर्स्थापित करने के लिए डायग्नोस्टिक पैकेज से कोई टोकन (जैसे <item_3f8a>) या पूरी संपादित पथ पंक्ति पेस्ट करें। स्थानीय मैपिंग कभी भी निर्यात किए गए डायग्नोस्टिक पैकेज में शामिल नहीं होती।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempel kode dari paket diagnostik (seperti <item_3f8a>) atau satu baris jalur tersembunyi untuk memulihkan jalur asli dari catatan lokal. Tabel pemetaan lokal tidak pernah disertakan dalam paket diagnostik yang diekspor."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incolla un codice dal pacchetto diagnostico (come <item_3f8a>) o un’intera riga di percorso oscurato per ripristinare il percorso reale dai registri locali. La tabella locale non viene mai inclusa nei pacchetti esportati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "診断パッケージ内のコード（例：<item_3f8a>）または伏せ字パス行全体を貼り付けると、ローカル記録から元のパスを復元できます。ローカルの対応表が診断パッケージに含まれることはありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "진단 패키지의 코드(예: <item_3f8a>)나 가려진 전체 경로 줄을 붙여 넣으면 로컬 기록과 대조해 실제 경로를 복원합니다. 로컬 대조표는 내보낸 진단 패키지에 포함되지 않습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plak een code uit een diagnostisch pakket (zoals <item_3f8a>) of een volledige geanonimiseerde padregel om het echte pad uit lokale gegevens te herstellen. De lokale koppeltabel wordt nooit in geëxporteerde pakketten opgenomen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wklej kod z pakietu diagnostycznego (np. <item_3f8a>) lub cały wiersz zanonimizowanej ścieżki, aby odtworzyć rzeczywistą ścieżkę na podstawie lokalnego zapisu. Lokalna tabela nigdy nie trafia do eksportowanych pakietów."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cole um código do pacote de diagnóstico (como <item_3f8a>) ou uma linha inteira de caminho ocultado para restaurar o caminho real pelos registros locais. O mapa local nunca é incluído nos pacotes exportados."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вставьте код из диагностического пакета (например, <item_3f8a>) или всю строку скрытого пути, чтобы восстановить исходный путь по локальной таблице. Локальная таблица никогда не попадает в экспортируемые пакеты."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "วางรหัสจากแพ็กเกจวินิจฉัย (เช่น <item_3f8a>) หรือทั้งบรรทัดของเส้นทางที่ปกปิดไว้เพื่อกู้คืนเส้นทางจริงจากบันทึกในเครื่อง ตารางเทียบในเครื่องจะไม่ถูกรวมไว้ในแพ็กเกจวินิจฉัยที่ส่งออก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerel kayıtlardan gerçek yolu geri yüklemek için tanılama paketindeki bir kodu (ör. <item_3f8a>) veya gizlenmiş yol satırının tamamını yapıştırın. Yerel eşleme tablosu dışa aktarılan tanılama paketlerine asla dahil edilmez."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dán mã trong gói chẩn đoán (như <item_3f8a>) hoặc cả dòng đường dẫn đã ẩn để khôi phục đường dẫn thật từ bản ghi cục bộ. Bảng đối chiếu cục bộ không bao giờ nằm trong gói chẩn đoán xuất ra."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘贴诊断包里的代号（如 <item_3f8a>）或整行脱敏路径，即可对照本机记录还原真实路径。本机对照表不会包含在导出的诊断包中。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "貼上診斷包裡的代號（如 <item_3f8a>）或整行脫敏路徑，即可對照本機記錄還原真實路徑。本機對照表不會包含在匯出的診斷包中。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘貼诊断包裏哋代號（如 <item_3f8a>）或整荇脫敏路徑，即可對照夲机記錄還原眞實路徑。夲机對照表⑧會包含茬導絀哋诊断包中。"
+          }
+        }
+      }
+    },
+    "导出批次" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "دفعة التصدير"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠑⠭⠏⠕⠗⠞ ⠠⠃⠁⠞⠉⠓"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export-Charge"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Export Batch"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eksporta aro"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lote de exportación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lot d’exportation"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "निर्यात बैच"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batch Ekspor"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Batch di esportazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "エクスポート履歴"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내보내기 회차"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportbatch"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seria eksportu"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lote de exportação"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пакет экспорта"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ชุดการส่งออก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dışa Aktarma Kaydı"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đợt xuất"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出批次"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯出批次"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "導絀批佽"
+          }
+        }
+      }
+    },
+    "全部本机记录（优先匹配最新）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "كل السجلات المحلية (الأحدث أولاً)"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠇⠇ ⠠⠇⠕⠉⠁⠇ ⠠⠗⠑⠉⠕⠗⠙⠎ ⠐⠣⠠⠝⠑⠺⠑⠎⠞ ⠠⠋⠊⠗⠎⠞⠐⠜"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle lokalen Einträge (neueste zuerst)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All Local Records (Newest First)"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĉiuj lokaj registroj (plej novaj unue)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los registros locales (más recientes primero)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les enregistrements locaux (plus récents d’abord)"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सभी स्थानीय रिकॉर्ड (नवीनतम पहले)"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semua Catatan Lokal (Terbaru Dulu)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutti i registri locali (più recenti prima)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのローカル記録（新しい順）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 로컬 기록(최신 우선)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle lokale records (nieuwste eerst)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wszystkie lokalne zapisy (najnowsze najpierw)"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os registros locais (mais recentes primeiro)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все локальные записи (сначала новые)"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บันทึกในเครื่องทั้งหมด (ล่าสุดก่อน)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm Yerel Kayıtlar (Önce En Yeni)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tất cả bản ghi cục bộ (ưu tiên mới nhất)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部本机记录（优先匹配最新）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部本機記錄（優先符合最新）"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部夲机記錄（優先匹配最新）"
+          }
+        }
+      }
+    },
+    "脱敏代号或路径" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرمز أو المسار المُخفى"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠕⠅⠑⠝ ⠕⠗ ⠠⠏⠁⠞⠓"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kennung oder Pfad"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token or Path"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kodo aŭ vojo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código o ruta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code ou chemin"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टोकन या पथ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kode atau Jalur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Codice o percorso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コードまたはパス"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코드 또는 경로"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code of pad"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kod lub ścieżka"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Código ou caminho"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Код или путь"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รหัสหรือเส้นทาง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kod veya Yol"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mã hoặc đường dẫn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "脱敏代号或路径"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "脫敏代號或路徑"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "脫敏代號或路徑"
+          }
+        }
+      }
+    },
+    "粘贴代号或整行脱敏路径…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الصق الرمز أو سطر المسار المُخفى…"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠏⠁⠎⠞⠑ ⠁ ⠞⠕⠅⠑⠝ ⠕⠗ ⠗⠑⠙⠁⠉⠞⠑⠙ ⠏⠁⠞⠓ ⠇⠊⠝⠑⠲⠲⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kennung oder anonymisierte Pfadzeile einfügen…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste a token or redacted path line…"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algluu kodon aŭ kaŝitan vojan linion…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pega un código o una línea de ruta anonimizada…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collez un code ou une ligne de chemin anonymisé…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टोकन या संपादित पथ पंक्ति पेस्ट करें…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempel kode atau baris jalur tersembunyi…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incolla un codice o una riga di percorso oscurato…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "コードまたは伏せ字パス行を貼り付け…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "코드나 가려진 경로 줄 붙여 넣기…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plak een code of geanonimiseerde padregel…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wklej kod lub wiersz zanonimizowanej ścieżki…"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cole um código ou linha de caminho ocultado…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вставьте код или строку скрытого пути…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "วางรหัสหรือบรรทัดเส้นทางที่ปกปิดไว้…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir kod veya gizlenmiş yol satırı yapıştırın…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dán mã hoặc dòng đường dẫn đã ẩn…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘贴代号或整行脱敏路径…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "貼上代號或整行脫敏路徑…"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘貼代號或整荇脫敏路徑…"
+          }
+        }
+      }
+    },
+    "尚未找到本机脱敏对照记录。请先导出一次默认脱敏诊断包。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يتم العثور على أي سجل مطابقة محلي بعد. يرجى تصدير حزمة تشخيص مُخفاة افتراضياً أولاً."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠝⠕ ⠇⠕⠉⠁⠇ ⠗⠑⠙⠁⠉⠞⠊⠕⠝ ⠍⠁⠏ ⠗⠑⠉⠕⠗⠙⠎ ⠋⠕⠥⠝⠙ ⠽⠑⠞⠲ ⠠⠑⠭⠏⠕⠗⠞ ⠁ ⠙⠑⠋⠁⠥⠇⠞ ⠗⠑⠙⠁⠉⠞⠑⠙ ⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠏⠁⠉⠅⠁⠛⠑ ⠋⠊⠗⠎⠞⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Noch keine lokale Zuordnung gefunden. Exportieren Sie zuerst einmal ein standardmäßig anonymisiertes Diagnosepaket."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No local redaction map records found yet. Export a default redacted diagnostic package first."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neniu loka mapada registro trovita ankoraŭ. Unue eksportu defaŭltan kaŝitan diagnozan pakaĵon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún no se encontraron registros locales de correspondencia. Exporta primero un paquete de diagnóstico anonimizado por defecto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune table de correspondance locale trouvée pour le moment. Exportez d’abord un paquet de diagnostic anonymisé par défaut."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अभी तक कोई स्थानीय संपादन मैप रिकॉर्ड नहीं मिला। पहले एक डिफ़ॉल्ट संपादित डायग्नोस्टिक पैकेज निर्यात करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belum ada catatan pemetaan lokal yang ditemukan. Ekspor paket diagnostik tersembunyi default terlebih dahulu."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun registro locale di corrispondenza trovato. Esporta prima un pacchetto diagnostico oscurato predefinito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカルの対応記録がまだありません。先に既定の伏せ字診断パッケージを一度エクスポートしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로컬 대조 기록이 아직 없습니다. 먼저 기본 가림 진단 패키지를 한 번 내보내 주세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nog geen lokale koppeltabellen gevonden. Exporteer eerst een standaard geanonimiseerd diagnostisch pakket."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie znaleziono jeszcze lokalnych zapisów mapowania. Najpierw wyeksportuj domyślny zanonimizowany pakiet diagnostyczny."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum registro local de correspondência encontrado ainda. Exporte primeiro um pacote de diagnóstico ocultado padrão."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Локальные таблицы соответствия пока не найдены. Сначала экспортируйте диагностический пакет с обычной анонимизацией."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยังไม่พบบันทึกตารางเทียบในเครื่อง กรุณาส่งออกแพ็กเกจวินิจฉัยแบบปกปิดค่าเริ่มต้นก่อนหนึ่งครั้ง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Henüz yerel eşleme kaydı bulunamadı. Önce varsayılan gizli tanılama paketini bir kez dışa aktarın."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chưa có bản ghi đối chiếu cục bộ nào. Hãy xuất một gói chẩn đoán ẩn mặc định trước."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未找到本机脱敏对照记录。请先导出一次默认脱敏诊断包。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未找到本機脫敏對照記錄。請先匯出一次預設脫敏診斷包。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "尚未找菿夲机脫敏對照記錄。請先導絀①佽默認脫敏诊断包。"
+          }
+        }
+      }
+    },
+    "请输入诊断包中的代号或整行脱敏路径。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل رمزاً من حزمة التشخيص أو سطراً كاملاً لمسار مُخفى."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠑⠝⠞⠑⠗ ⠁ ⠞⠕⠅⠑⠝ ⠕⠗ ⠋⠥⠇⠇ ⠗⠑⠙⠁⠉⠞⠑⠙ ⠏⠁⠞⠓ ⠇⠊⠝⠑ ⠋⠗⠕⠍ ⠁ ⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠏⠁⠉⠅⠁⠛⠑⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geben Sie eine Kennung oder eine vollständige anonymisierte Pfadzeile aus dem Diagnosepaket ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a token or full redacted path line from a diagnostic package."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enigu kodon aŭ tutan kaŝitan vojan linion el diagnoza pakaĵo."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introduce un código o una línea completa de ruta anonimizada de un paquete de diagnóstico."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez un code ou une ligne complète de chemin anonymisé issu d’un paquet de diagnostic."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डायग्नोस्टिक पैकेज से एक टोकन या पूरी संपादित पथ पंक्ति दर्ज करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masukkan kode atau satu baris lengkap jalur tersembunyi dari paket diagnostik."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inserisci un codice o un’intera riga di percorso oscurato da un pacchetto diagnostico."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "診断パッケージ内のコードまたは伏せ字パス行を入力してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "진단 패키지의 코드나 가려진 전체 경로 줄을 입력하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voer een code of volledige geanonimiseerde padregel uit een diagnostisch pakket in."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wpisz kod lub pełny wiersz zanonimizowanej ścieżki z pakietu diagnostycznego."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digite um código ou uma linha completa de caminho ocultado de um pacote de diagnóstico."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите код или полную строку скрытого пути из диагностического пакета."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ป้อนรหัสหรือทั้งบรรทัดของเส้นทางที่ปกปิดไว้จากแพ็กเกจวินิจฉัย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanılama paketindeki bir kodu veya gizlenmiş tam yol satırını girin."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhập mã hoặc cả dòng đường dẫn đã ẩn từ gói chẩn đoán."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入诊断包中的代号或整行脱敏路径。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請輸入診斷包中的代號或整行脫敏路徑。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請輸叺诊断包中哋代號或整荇脫敏路徑。"
+          }
+        }
+      }
+    },
+    "未在本机对照记录中找到匹配的代号。请确认该诊断包是在当前设备导出的。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يتم العثور على رمز مطابق في السجلات المحلية. تأكد من أن حزمة التشخيص تم تصديرها على هذا الجهاز."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠝⠕ ⠍⠁⠞⠉⠓⠊⠝⠛ ⠞⠕⠅⠑⠝ ⠋⠕⠥⠝⠙ ⠊⠝ ⠇⠕⠉⠁⠇ ⠗⠑⠉⠕⠗⠙⠎⠲ ⠠⠍⠁⠅⠑ ⠎⠥⠗⠑ ⠞⠓⠑ ⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠏⠁⠉⠅⠁⠛⠑ ⠺⠁⠎ ⠑⠭⠏⠕⠗⠞⠑⠙ ⠕⠝ ⠞⠓⠊⠎ ⠠⠍⠁⠉⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine passende Kennung in den lokalen Einträgen gefunden. Prüfen Sie, ob das Diagnosepaket auf diesem Mac exportiert wurde."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No matching token found in local records. Make sure the diagnostic package was exported on this Mac."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neniu kongrua kodo trovita en lokaj registroj. Certigu, ke la diagnoza pakaĵo estis eksportita sur ĉi tiu Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontró ningún código coincidente en los registros locales. Verifica que el paquete se haya exportado en este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun code correspondant n’a été trouvé dans les enregistrements locaux. Vérifiez que le paquet a été exporté sur ce Mac."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्थानीय रिकॉर्ड में कोई मेल खाता टोकन नहीं मिला। सुनिश्चित करें कि डायग्नोस्टिक पैकेज इसी Mac पर निर्यात किया गया था।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak ditemukan kode yang cocok di catatan lokal. Pastikan paket diagnostik diekspor di Mac ini."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun codice corrispondente trovato nei registri locali. Verifica che il pacchetto sia stato esportato su questo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカル記録に一致するコードが見つかりませんでした。このMacでエクスポートされた診断パッケージか確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로컬 기록에서 일치하는 코드를 찾지 못했습니다. 이 Mac에서 내보낸 진단 패키지인지 확인해 주세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen overeenkomende code gevonden in lokale records. Controleer of het diagnostisch pakket op deze Mac is geëxporteerd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie znaleziono pasującego kodu w lokalnych zapisach. Upewnij się, że pakiet wyeksportowano na tym Macu."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nenhum código correspondente encontrado nos registros locais. Confirme que o pacote foi exportado neste Mac."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Совпадающий код в локальных записях не найден. Убедитесь, что диагностический пакет был экспортирован на этом Mac."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่พบรหัสที่ตรงกันในบันทึกในเครื่อง โปรดตรวจสอบว่าแพ็กเกจวินิจฉัยนี้ถูกส่งออกจาก Mac เครื่องนี้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerel kayıtlarda eşleşen kod bulunamadı. Tanılama paketinin bu Mac’te dışa aktarıldığından emin olun."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không tìm thấy mã khớp trong bản ghi cục bộ. Hãy đảm bảo gói chẩn đoán được xuất từ máy Mac này."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未在本机对照记录中找到匹配的代号。请确认该诊断包是在当前设备导出的。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未在本機對照記錄中找到符合的代號。請確認該診斷包是在目前裝置匯出的。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未茬夲机對照記錄中找菿匹配哋代號。請確認該诊断包昰茬当前設備導絀哋。"
+          }
+        }
+      }
+    },
+    "还原结果" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نتيجة الاستعادة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠗⠑⠎⠞⠕⠗⠑⠙ ⠠⠗⠑⠎⠥⠇⠞"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiederhergestelltes Ergebnis"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restored Result"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restarigita rezulto"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resultado restaurado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Résultat restauré"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पुनर्स्थापित परिणाम"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hasil Pemulihan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Risultato ripristinato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "復元結果"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "복원 결과"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hersteld resultaat"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odtworzony wynik"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resultado restaurado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Восстановленный результат"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ผลลัพธ์ที่กู้คืน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geri Yüklenen Sonuç"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kết quả khôi phục"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "还原结果"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還原結果"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "還原結果"
+          }
+        }
+      }
+    },
+    "该路径当前不存在，文件可能已被移动或删除。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هذا المسار غير موجود حالياً؛ ربما تم نقل الملف أو حذفه."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠊⠎ ⠏⠁⠞⠓ ⠝⠕ ⠇⠕⠝⠛⠑⠗ ⠑⠭⠊⠎⠞⠎⠆ ⠞⠓⠑ ⠋⠊⠇⠑ ⠍⠁⠽ ⠓⠁⠧⠑ ⠃⠑⠑⠝ ⠍⠕⠧⠑⠙ ⠕⠗ ⠙⠑⠇⠑⠞⠑⠙⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Pfad existiert derzeit nicht; die Datei wurde möglicherweise verschoben oder gelöscht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This path no longer exists; the file may have been moved or deleted."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĉi tiu vojo ne plu ekzistas; la dosiero eble estis movita aŭ forigita."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta ruta ya no existe; es posible que el archivo se haya movido o eliminado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce chemin n’existe plus ; le fichier a peut-être été déplacé ou supprimé."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह पथ अब मौजूद नहीं है; फ़ाइल को स्थानांतरित या हटाया जा चुका हो सकता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jalur ini tidak lagi ada; file mungkin telah dipindahkan atau dihapus."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo percorso non esiste più; il file potrebbe essere stato spostato o eliminato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このパスは現在存在しません。ファイルが移動または削除された可能性があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 경로가 현재 존재하지 않습니다. 파일이 이동되었거나 삭제되었을 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dit pad bestaat niet meer; het bestand is mogelijk verplaatst of verwijderd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta ścieżka obecnie nie istnieje; plik mógł zostać przeniesiony lub usunięty."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este caminho não existe mais; o arquivo pode ter sido movido ou apagado."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот путь сейчас не существует; возможно, файл был перемещён или удалён."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่พบเส้นทางนี้ในขณะนี้ ไฟล์อาจถูกย้ายหรือลบไปแล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu yol artık mevcut değil; dosya taşınmış veya silinmiş olabilir."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đường dẫn này hiện không tồn tại; tệp có thể đã bị di chuyển hoặc xóa."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该路径当前不存在，文件可能已被移动或删除。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "該路徑目前不存在，檔案可能已被移動或刪除。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "該路徑当前⑧存茬，文件可能巳被移働或刪除。"
+          }
+        }
+      }
+    },
+    "清除本机对照记录" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مسح سجلات المطابقة المحلية"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠇⠑⠁⠗ ⠠⠇⠕⠉⠁⠇ ⠠⠍⠁⠏ ⠠⠗⠑⠉⠕⠗⠙⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokale Zuordnungen löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clear Local Map Records"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forigi lokajn mapadajn registrojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Borrar registros locales de correspondencia"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Effacer les tables locales"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्थानीय मैप रिकॉर्ड साफ़ करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus Catatan Pemetaan Lokal"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancella registri locali di corrispondenza"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカル対応記録を消去"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로컬 대조 기록 지우기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokale koppeltabellen wissen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyczyść lokalne zapisy mapowania"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar registros locais de correspondência"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистить локальные таблицы"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ล้างบันทึกตารางเทียบในเครื่อง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerel Eşleme Kayıtlarını Temizle"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa bản ghi đối chiếu cục bộ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除本机对照记录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除本機對照記錄"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除夲机對照記錄"
+          }
+        }
+      }
+    },
+    "确定要清除所有本机脱敏对照记录吗？" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "هل تريد حقاً مسح جميع سجلات المطابقة المحلية؟"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠗⠑ ⠽⠕⠥ ⠎⠥⠗⠑ ⠽⠕⠥ ⠺⠁⠝⠞ ⠞⠕ ⠉⠇⠑⠁⠗ ⠁⠇⠇ ⠇⠕⠉⠁⠇ ⠗⠑⠙⠁⠉⠞⠊⠕⠝ ⠍⠁⠏ ⠗⠑⠉⠕⠗⠙⠎⠦"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Möchten Sie wirklich alle lokalen Zuordnungsdatensätze löschen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Are you sure you want to clear all local redaction map records?"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĉu vi certe volas forigi ĉiujn lokajn mapadajn registrojn?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Seguro que quieres borrar todos los registros locales de correspondencia?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voulez-vous vraiment effacer toutes les tables de correspondance locales ?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "क्या आप वाकई सभी स्थानीय संपादन मैप रिकॉर्ड साफ़ करना चाहते हैं?"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yakin ingin menghapus semua catatan pemetaan lokal?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuoi davvero cancellare tutti i registri locali di corrispondenza?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべてのローカル対応記録を消去してもよろしいですか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 로컬 대조 기록을 지우시겠습니까?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weet je zeker dat je alle lokale koppeltabellen wilt wissen?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Czy na pewno chcesz wyczyścić wszystkie lokalne zapisy mapowania?"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tem certeza de que deseja limpar todos os registros locais de correspondência?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вы уверены, что хотите очистить все локальные таблицы соответствия?"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คุณแน่ใจหรือไม่ว่าต้องการล้างบันทึกตารางเทียบในเครื่องทั้งหมด?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm yerel eşleme kayıtlarını temizlemek istediğinizden emin misiniz?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bạn có chắc muốn xóa tất cả bản ghi đối chiếu cục bộ không?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确定要清除所有本机脱敏对照记录吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確定要清除所有本機脫敏對照記錄嗎？"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確定崾清除所囿夲机脫敏對照記錄嗎？"
+          }
+        }
+      }
+    },
+    "清除后将无法通过本机查找历史诊断包中的脱敏代号，不影响已导出的诊断包和本地日志文件。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد المسح لن تتمكن من البحث محلياً عن الرموز المُخفاة في حزم التشخيص السابقة، ولن يتأثر ذلك بالحزم المُصدَّرة أو ملفات السجل المحلية."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠋⠞⠑⠗ ⠉⠇⠑⠁⠗⠊⠝⠛⠂ ⠽⠕⠥ ⠺⠊⠇⠇ ⠝⠕ ⠇⠕⠝⠛⠑⠗ ⠃⠑ ⠁⠃⠇⠑ ⠞⠕ ⠇⠕⠕⠅ ⠥⠏ ⠗⠑⠙⠁⠉⠞⠑⠙ ⠞⠕⠅⠑⠝⠎ ⠋⠗⠕⠍ ⠏⠁⠎⠞ ⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠏⠁⠉⠅⠁⠛⠑⠎ ⠕⠝ ⠞⠓⠊⠎ ⠠⠍⠁⠉⠲ ⠠⠑⠭⠏⠕⠗⠞⠑⠙ ⠏⠁⠉⠅⠁⠛⠑⠎ ⠁⠝⠙ ⠇⠕⠉⠁⠇ ⠇⠕⠛ ⠋⠊⠇⠑⠎ ⠁⠗⠑ ⠝⠕⠞ ⠁⠋⠋⠑⠉⠞⠑⠙⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem Löschen lassen sich Kennungen aus früheren Diagnosepaketen lokal nicht mehr nachschlagen; bereits exportierte Pakete und lokale Protokolldateien bleiben unberührt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After clearing, you will no longer be able to look up redacted tokens from past diagnostic packages on this Mac. Exported packages and local log files are not affected."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post forigo vi ne plu povos serĉi kaŝitajn kodojn el pasintaj diagnozaj pakaĵoj sur ĉi tiu Mac; eksportitaj pakaĵoj kaj lokaj protokoloj ne estos tuŝitaj."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras borrarlos, ya no podrás consultar localmente códigos de paquetes de diagnóstico anteriores. Los paquetes ya exportados y los archivos de registro locales no se verán afectados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois effacées, les codes anonymisés des anciens paquets de diagnostic ne pourront plus être retrouvés localement ; les paquets déjà exportés et les journaux locaux ne sont pas affectés."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "साफ़ करने के बाद आप इस Mac पर पिछले डायग्नोस्टिक पैकेज के संपादित टोकन नहीं खोज पाएंगे। निर्यात किए गए पैकेज और स्थानीय लॉग फ़ाइलें प्रभावित नहीं होंगी।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setelah dihapus, Anda tidak lagi dapat mencari kode dari paket diagnostik sebelumnya di Mac ini. Paket yang sudah diekspor dan file log lokal tidak terpengaruh."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopo la cancellazione non potrai più cercare localmente i codici dei pacchetti diagnostici precedenti; i pacchetti già esportati e i file di log locali non vengono modificati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "消去すると過去の診断パッケージの伏せ字コードをローカル検索できなくなります。エクスポート済みの診断パッケージやローカルログファイルには影響しません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지우고 나면 이전 진단 패키지의 가려진 코드를 이 Mac에서 다시 찾을 수 없습니다. 이미 내보낸 진단 패키지나 로컬 로그 파일에는 영향을 주지 않습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na het wissen kun je codes uit eerdere diagnostische pakketten niet meer lokaal opzoeken. Reeds geëxporteerde pakketten en lokale logbestanden blijven ongewijzigd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po wyczyszczeniu nie będzie już można lokalnie sprawdzać kodów ze starszych pakietów diagnostycznych. Wyeksportowane pakiety i lokalne pliki dzienników pozostaną nietknięte."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Após limpar, não será mais possível consultar localmente códigos de pacotes de diagnóstico anteriores. Pacotes já exportados e arquivos de registro locais não são afetados."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "После очистки вы больше не сможете локально находить скрытые коды из прежних диагностических пакетов. Уже экспортированные пакеты и локальные файлы журналов не будут затронуты."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หลังจากล้างแล้ว คุณจะไม่สามารถค้นหารหัสที่ปกปิดไว้จากแพ็กเกจวินิจฉัยก่อนหน้าบนเครื่องนี้ได้ โดยไม่มีผลต่อแพ็กเกจที่ส่งออกไปแล้วหรือไฟล์บันทึกในเครื่อง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temizledikten sonra önceki tanılama paketlerindeki gizlenmiş kodları bu Mac’te arayamazsınız. Dışa aktarılan paketler ve yerel günlük dosyaları etkilenmez."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sau khi xóa, bạn sẽ không thể tra cứu cục bộ các mã đã ẩn từ các gói chẩn đoán trước đó. Các gói đã xuất và tệp nhật ký cục bộ không bị ảnh hưởng."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除后将无法通过本机查找历史诊断包中的脱敏代号，不影响已导出的诊断包和本地日志文件。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除後將無法透過本機查詢歷史診斷包中的脫敏代號，不影響已匯出的診斷包和本機日誌檔案。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除後將無法通過夲机查找歷史诊断包中哋脫敏代號，⑧影響巳導絀哋诊断包啝夲地曰志文件。"
+          }
+        }
+      }
+    },
+    "对外反馈问题请使用「导出诊断包」（默认自动脱敏），避免直接发送本地原始日志。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عند الإبلاغ عن المشكلات، استخدم «تصدير حزمة التشخيص» (تخفي البيانات الحساسة افتراضياً) بدلاً من إرسال ملفات السجل المحلية الأصلية مباشرة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠺⠓⠑⠝ ⠎⠓⠁⠗⠊⠝⠛ ⠇⠕⠛⠎ ⠋⠕⠗ ⠎⠥⠏⠏⠕⠗⠞⠂ ⠥⠎⠑ ⠘⠦⠠⠑⠭⠏⠕⠗⠞ ⠠⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠠⠏⠁⠉⠅⠁⠛⠑⠘⠴ ⠐⠣⠗⠑⠙⠁⠉⠞⠑⠙ ⠃⠽ ⠙⠑⠋⠁⠥⠇⠞⠐⠜ ⠊⠝⠎⠞⠑⠁⠙ ⠕⠋ ⠎⠑⠝⠙⠊⠝⠛ ⠗⠁⠺ ⠇⠕⠉⠁⠇ ⠇⠕⠛ ⠋⠊⠇⠑⠎ ⠙⠊⠗⠑⠉⠞⠇⠽⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwenden Sie zum Melden von Problemen bitte „Diagnosepaket exportieren“ (standardmäßig anonymisiert) und versenden Sie keine rohen lokalen Protokolldateien direkt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When sharing logs for support, use “Export Diagnostic Package” (redacted by default) instead of sending raw local log files directly."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Por raporti problemojn, uzu «Eksporti diagnozan pakaĵon» (defaŭlte kaŝitan) anstataŭ rekte sendi krudajn lokajn protokolojn."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Para reportar problemas, usa «Exportar paquete de diagnóstico» (anonimizado por defecto) en lugar de enviar directamente los registros locales sin procesar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour signaler un problème, utilisez « Exporter le paquet de diagnostic » (anonymisé par défaut) plutôt que d’envoyer directement les journaux locaux bruts."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "समस्या की रिपोर्ट करते समय कच्ची स्थानीय लॉग फ़ाइलें सीधे भेजने के बजाय “डायग्नोस्टिक पैकेज निर्यात करें” (डिफ़ॉल्ट रूप से संपादित) का उपयोग करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saat melaporkan masalah, gunakan “Ekspor Paket Diagnostik” (tersembunyi secara default) alih-alih mengirim file log lokal mentah secara langsung."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per segnalare problemi, usa «Esporta pacchetto diagnostico» (oscurato per impostazione predefinita) invece di inviare direttamente i file di log locali non elaborati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不具合を報告する際は、ローカルの元ログを直接送らず、既定で伏せ字処理される「診断パッケージを書き出す」を使用してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "문제를 제보할 때는 로컬 원본 로그 파일을 직접 보내지 말고 기본 가림 처리가 적용되는 ‘진단 패키지 내보내기’를 사용해 주세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gebruik voor het melden van problemen ‘Diagnostisch pakket exporteren’ (standaard geanonimiseerd) in plaats van onbewerkte lokale logbestanden direct te delen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zgłaszając problem, użyj opcji „Eksportuj pakiet diagnostyczny” (domyślnie zanonimizowany) zamiast wysyłać bezpośrednio surowe lokalne pliki dzienników."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ao relatar problemas, use “Exportar Pacote de Diagnóstico” (ocultado por padrão) em vez de enviar diretamente os arquivos de registro locais brutos."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "При отправке отчёта о проблеме используйте «Экспорт диагностического пакета» (анонимизируется по умолчанию), а не отправляйте напрямую исходные локальные файлы журналов."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เมื่อแจ้งปัญหา โปรดใช้ “ส่งออกแพ็กเกจวินิจฉัย” (ปกปิดข้อมูลอัตโนมัติตามค่าเริ่มต้น) แทนการส่งไฟล์บันทึกต้นฉบับในเครื่องโดยตรง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sorun bildirirken ham yerel günlük dosyalarını doğrudan göndermek yerine varsayılan olarak gizlenen “Tanılama Paketini Dışa Aktar” seçeneğini kullanın."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khi gửi phản hồi sự cố, hãy dùng “Xuất gói chẩn đoán” (tự động ẩn thông tin nhạy cảm) thay vì gửi trực tiếp tệp nhật ký gốc trên máy."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对外反馈问题请使用「导出诊断包」（默认自动脱敏），避免直接发送本地原始日志。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對外回報問題請使用「匯出診斷包」（預設自動脫敏），避免直接傳送本機原始日誌。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對外反饋問题請使詠「導絀诊断包」（默認自動脫敏），避免直接發送夲地原姺曰志。"
+          }
+        }
+      }
+    },
+    "匹配记录：%@（%@）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "السجل المطابق: %@ (%@)"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠍⠁⠞⠉⠓⠑⠙ ⠠⠗⠑⠉⠕⠗⠙⠒ %@ ⠐⠣%@⠐⠜"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passender Eintrag: %@ (%@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matched Record: %@ (%@)"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kongrua registro: %@ (%@)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro coincidente: %@ (%@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrement correspondant : %@ (%@)"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मिलान रिकॉर्ड: %@ (%@)"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catatan Cocok: %@ (%@)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro corrispondente: %@ (%@)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一致した記録：%@（%@）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "일치하는 기록: %@ (%@)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overeenkomend record: %@ (%@)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopasowany zapis: %@ (%@)"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro correspondente: %@ (%@)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Найденная запись: %@ (%@)"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บันทึกที่ตรงกัน: %@ (%@)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşleşen Kayıt: %@ (%@)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản ghi khớp: %@ (%@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匹配记录：%@（%@）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "符合記錄：%@（%@）"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匹配記錄：%@（%@）"
           }
         }
       }
