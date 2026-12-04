@@ -39,6 +39,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         false
     }
 
+    static func bringMainWindowToFront() {
+        mainWindow?.makeKeyAndOrderFront(nil)
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         guard let window = Self.mainWindow else { return true }
         window.makeKeyAndOrderFront(nil)
@@ -106,6 +110,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        MigrationNotificationService.shared.configureDelegate()
+        MigrationNotificationService.shared.refreshAuthorizationStatus()
         AppUpdateInstaller.acknowledgeLaunch()
         ShipItTaskObserver.shared.start()
         AppLibraryAgentSync.shared.selectionDidChange()

@@ -214,7 +214,7 @@ final class MigrationJob: ObservableObject, Identifiable {
 /// Completed rows stay available until explicitly removed by the user.
 @MainActor
 final class MigrationTaskCenter: ObservableObject {
-    static let shared = MigrationTaskCenter()
+    static let shared = MigrationTaskCenter(notificationService: .shared)
     @Published private(set) var jobs: [MigrationJob] = []
     @Published var detailID: UUID?
     @Published var showsList = false
@@ -223,13 +223,16 @@ final class MigrationTaskCenter: ObservableObject {
     private let historyStore: MigrationTaskHistoryStore
     private let operationState: AppOperationState
     private let makeOperationLock: @Sendable () -> OperationLock
+    private let notificationService: MigrationNotificationService?
 
     init(historyStore: MigrationTaskHistoryStore = MigrationTaskHistoryStore(),
          operationState: AppOperationState? = nil,
-         makeOperationLock: @escaping @Sendable () -> OperationLock = { OperationLock() }) {
+         makeOperationLock: @escaping @Sendable () -> OperationLock = { OperationLock() },
+         notificationService: MigrationNotificationService? = nil) {
         self.historyStore = historyStore
         self.operationState = operationState ?? .shared
         self.makeOperationLock = makeOperationLock
+        self.notificationService = notificationService
         jobs = historyStore.load().map { entry in
             let job = MigrationJob(id: entry.id, title: entry.title, category: entry.category,
                                    resources: entry.resources, startedAt: entry.startedAt, observedKey: entry.observedKey)
@@ -318,6 +321,7 @@ final class MigrationTaskCenter: ObservableObject {
             jobs.append(job)
         }
         if status == .running, job.startedAt == nil { job.markStarted() }
+        let previousStatus = job.status
         job.status = status
         job.message = message
         job.observedResult = result
@@ -328,6 +332,9 @@ final class MigrationTaskCenter: ObservableObject {
         job.finishedAt = status.isFinished ? ProcessInfo.processInfo.systemUptime : nil
         persistHistory()
         objectWillChange.send()
+        if previousStatus != status, status == .completed || status == .attention {
+            notificationService?.notify(job: job)
+        }
         return job
     }
 
@@ -540,6 +547,7 @@ final class MigrationTaskCenter: ObservableObject {
         completion?()
         scheduleRunnableJobs()
         publishCount()
+        notificationService?.notify(job: job)
     }
 
     private func publishCount() {

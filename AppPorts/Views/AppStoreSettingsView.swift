@@ -20,6 +20,7 @@ struct AppStoreSettingsView: View {
     }
 
     @AppStorage(MigrationTaskHistoryStore.clearCompletedOnExitKey) private var clearCompletedTasksOnExit = true
+    @AppStorage(MigrationNotificationService.enabledDefaultsKey) private var migrationNotificationsEnabled = true
     @AppStorage("allowAppStoreMigration") private var allowAppStoreMigration = false
     @AppStorage("allowIOSAppMigration") private var allowIOSAppMigration = false
     @AppStorage("LogEnabled") private var isLoggingEnabled = true
@@ -43,6 +44,7 @@ struct AppStoreSettingsView: View {
     @StateObject private var readiness: ReadinessCheckModel
     @ObservedObject private var operationState = AppOperationState.shared
     @ObservedObject private var permissionReadiness = PermissionReadiness.shared
+    @ObservedObject private var notifications = MigrationNotificationService.shared
     @ObservedObject private var agentSync: AppLibraryAgentSync
     @ObservedObject private var appStoreInstall: AppStoreExternalInstallSettings
     private let canOpenSearchExclusion: Bool
@@ -122,10 +124,16 @@ struct AppStoreSettingsView: View {
             }
             refreshAppStoreInstall()
             refreshLogSettingsState()
+            notifications.refreshAuthorizationStatus()
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshAppStoreInstall()
             refreshLogSettingsState()
+            notifications.refreshAuthorizationStatus()
+        }
+        .onChange(of: migrationNotificationsEnabled) { enabled in
+            guard enabled else { return }
+            Task { _ = await notifications.requestAuthorizationIfNeeded() }
         }
         .onChange(of: selectedTab) { tab in
             if tab == .migration { hasOpenedMigration = true }
@@ -224,6 +232,29 @@ struct AppStoreSettingsView: View {
 
     private var taskCenterSection: some View {
         AppSettingsGroup(title: "任务中心".localized) {
+            AppSettingsToggle(
+                title: "迁移结果系统通知".localized,
+                detail: "迁移完成或遇到异常需要处理时，通过 macOS 系统通知提醒你。".localized,
+                isOn: $migrationNotificationsEnabled
+            )
+            if migrationNotificationsEnabled, notifications.authorizationStatus == .denied {
+                Divider()
+                HStack(alignment: .center, spacing: AppSettingsStyle.gap) {
+                    Text("系统通知权限未开启，请前往系统设置允许 AppPorts 发送通知。".localized)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button("打开系统通知设置".localized) {
+                        MigrationNotificationService.openSystemNotificationSettings()
+                    }
+                    .font(AppSettingsStyle.bodyFont)
+                    .fixedSize()
+                }
+                .font(AppSettingsStyle.secondaryFont)
+                .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                .padding(.vertical, 10)
+            }
+            Divider()
             AppSettingsToggle(
                 title: "退出后清理已完成的任务列表".localized,
                 detail: "",
