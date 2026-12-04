@@ -1120,6 +1120,66 @@ final class AppLoggerTests: XCTestCase {
         XCTAssertTrue(dirLookup.resolvedPaths.contains("/Volumes/hano/appdisks/AppPorts_Tools/.gradle"))
     }
 
+    func testRedactionCoversPlistRegistryNamesEscapedJSONPathsExtraKeysPlaceholderContinuationAndTaskPrefixes() {
+        let raw = """
+        \t<key>IORegistryEntryName</key>
+        \t<string>Devil</string>
+        \t<key>Name</key>
+        \t<string>Data_b</string>
+        \t<key>Name</key>
+        \t<string>Macintosh HD</string>
+        \t<key>IORegistryEntryName</key>
+        \t<string>AppPorts-com.tencent.WeWorkMac-cefcache-87cb09</string>
+        \t<key>IORegistryEntryName</key>
+        \t<string>AppPorts-CorpSecret-cs-918e28</string>
+        [2026-10-15 17:38:24] [ERROR] [session:TEST] [pid:1]   external_path: /Volumes/<redacted-volume>/00_System_Infra/SecretProject
+        [2026-10-15 17:38:24] [ERROR] [session:TEST] [pid:1]   local_path: /Users/alice/Documents/SecretProject
+        [2026-10-15 17:38:24] [ERROR] [session:TEST] [pid:1]   item_name: SecretProject
+        [2026-10-15 17:38:24] [ERROR] [session:TEST] [pid:1]   item_name: WeChat.app
+        [2026-10-15 17:38:24] [ERROR] [session:TEST] [pid:1]   custom_backup_path: /Volumes/Devil/PrivateBackup/Report.pdf
+        [2026-11-25 22:52:00] [ERROR] [session:TEST] [pid:1]   task_title: 正在还原「Group Containers: appstore」
+        [2026-11-25 22:52:00] [ERROR] [session:TEST] [pid:1]   path: ~/Library/Group Containers/6N38VWS5BX.ru.keepcoder.Telegram/appstore
+          "asiSignatures" : ["failed integrity checks for container at \\/Users\\/alice_real\\/Library\\/Containers\\/com.tencent.WeWorkMac\\/Data: Invalid argument"],
+        """
+
+        let session = DiagnosticRedactionSession(mode: .redactedPaths)
+        let redacted = session.redactLogText(raw)
+
+        // 1. Plist IORegistryEntryName & Name redact user external volumes while keeping system & standard AppPorts volume names.
+        XCTAssertTrue(redacted.contains("<key>IORegistryEntryName</key>\n\t<string><redacted-volume></string>"))
+        XCTAssertTrue(redacted.contains("<key>Name</key>\n\t<string><redacted-volume></string>"))
+        XCTAssertTrue(redacted.contains("<key>Name</key>\n\t<string>Macintosh HD</string>"))
+        XCTAssertTrue(redacted.contains("<string>AppPorts-com.tencent.WeWorkMac-cefcache-87cb09</string>"))
+        XCTAssertFalse(redacted.contains("Devil"))
+        XCTAssertFalse(redacted.contains("Data_b"))
+        XCTAssertFalse(redacted.contains("CorpSecret"))
+
+        // 2. Placeholder-containing paths and extra path/item_name keys are redacted cleanly.
+        XCTAssertFalse(redacted.contains("00_System_Infra"))
+        XCTAssertFalse(redacted.contains("SecretProject"))
+        XCTAssertFalse(redacted.contains("PrivateBackup"))
+        XCTAssertFalse(redacted.contains("Report.pdf"))
+        XCTAssertTrue(redacted.contains("item_name: WeChat.app"))
+        XCTAssertTrue(redacted.contains(".pdf"))
+
+        // 3. JSON-escaped paths redact username while preserving JSON escaping and trailing error text.
+        XCTAssertFalse(redacted.contains("alice_real"))
+        XCTAssertTrue(redacted.contains(#"\/Users\/<redacted-user>\/Library\/Containers\/com.tencent.WeWorkMac\/Data: Invalid argument"#))
+
+        // 4. task_title preserves category prefix without spurious [special_chars] and matches the path token.
+        XCTAssertFalse(redacted.contains("[special_chars]"))
+        XCTAssertTrue(redacted.contains("正在还原「Group Containers: <item_"))
+        let tokenRegex = try! NSRegularExpression(pattern: #"<item_[0-9a-f]+>"#)
+        let titleLine = redacted.components(separatedBy: "\n").first { $0.contains("task_title:") }!
+        let pathLine = redacted.components(separatedBy: "\n").first { $0.contains("6N38VWS5BX.ru.keepcoder.Telegram/") }!
+        let titleMatch = tokenRegex.firstMatch(in: titleLine, range: NSRange(titleLine.startIndex..<titleLine.endIndex, in: titleLine))!
+        let pathMatch = tokenRegex.firstMatch(in: pathLine, range: NSRange(pathLine.startIndex..<pathLine.endIndex, in: pathLine))!
+        XCTAssertEqual(
+            String(titleLine[Range(titleMatch.range, in: titleLine)!]),
+            String(pathLine[Range(pathMatch.range, in: pathLine)!])
+        )
+    }
+
     private func stringValues(in value: Any) -> [String] {
         if let string = value as? String { return [string] }
         if let array = value as? [Any] { return array.flatMap(stringValues) }

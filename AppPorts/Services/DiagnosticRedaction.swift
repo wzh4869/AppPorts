@@ -56,8 +56,11 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
         "path", "standardized_path", "parent_path",
         "symlink_target", "contents_symlink_target", "macos_symlink_target",
         "relative_path", "source", "destination", "source_path", "destination_path",
+        "external_path", "local_path", "old_path", "real_path", "original_path",
+        "retained_path", "library_path", "failing_path", "recorded_application_path",
         "mount_point", "target_mount_point", "current_mount_point",
         "external_root", "external_directory", "local_apps_directory",
+        "current_directory", "volume_root", "existing_destination", "backup", "mount",
         "bundle_path", "target", "log_file", "new_path", "directory",
         "app_path", "identity_bundle_path", "real_app_path",
         "executable", "previous_executable", "plist",
@@ -73,11 +76,15 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
         "application_path", "related_record_path", "lock_path"
     ]
 
-    private static let multiLinePathKeys: Set<String> = ["resource_paths"]
+    private static let nonPathSuffixKeys: Set<String> = [
+        "is_directory", "directory_count", "path_utf8_bytes"
+    ]
+    private static let multiLinePathKeys: Set<String> = ["resource_paths", "unclaimed_paths"]
     private static let commaSeparatedPathKeys: Set<String> = ["roots"]
     private static let issueListKeys: Set<String> = ["issues"]
     private static let logFileNameKeys: Set<String> = ["log_file_name", "trace_log_file_name"]
-    private static let taskTitleKeys: Set<String> = ["task_title"]
+    private static let taskTitleKeys: Set<String> = ["task_title", "title"]
+    private static let itemNameKeys: Set<String> = ["item_name"]
     private static let errorDescriptionKeys: Set<String> = [
         "error_description", "error_underlying_description", "error_NSDebugDescription",
         "cause_description", "cause_underlying_description", "cause_NSDebugDescription",
@@ -166,11 +173,21 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
         "Application", "Support", "Library", "Containers"
     ]
 
+    private static let taskCategoryPrefixes: [String] = [
+        "Group Containers: ", "Containers: ", "Application Support: ",
+        "Caches: ", "Preferences: ", "Saved Application State: ", "Logs: "
+    ]
+
+    private static let systemAPFSVolumeNames: Set<String> = [
+        "Macintosh HD", "Macintosh HD - Data", "Preboot", "Recovery", "VM",
+        "Update", "Data", "Hardware", "xART", "iSCPreboot", "AppleAPFSMedia"
+    ]
+
     private static let networkShareRegex = try! NSRegularExpression(
         pattern: #"(?i)\b(smb|afp|cifs|nfs)://[^\s"'<>]+"#
     )
-    private static let plistVolumeNameRegex = try! NSRegularExpression(
-        pattern: #"(<key>VolumeName</key>\s*<string>)[^<]*(</string>)"#
+    private static let plistVolumeEntryRegex = try! NSRegularExpression(
+        pattern: #"(<key>(VolumeName|IORegistryEntryName|Name)</key>\s*<string>)([^<]*)(</string>)"#
     )
     private static let usersPathRegex = try! NSRegularExpression(
         pattern: #"/Users/[^/\r\n"',;<>]+"#
@@ -184,8 +201,11 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
     private static let fileURLRegex = try! NSRegularExpression(
         pattern: #"file:///[^\s"'<>|,;）\)\]]+"#
     )
+    private static let escapedJSONPathRegex = try! NSRegularExpression(
+        pattern: #"\\/(?:Users|Volumes|Applications|Library|System|private|var|tmp)\\/(?:<(?:redacted-user|redacted-volume|(?:item|account)_[0-9a-f]{4,16})>|[^\r\n"'<>|,;）\)\]])+"#
+    )
     private static let absolutePathInTextRegex = try! NSRegularExpression(
-        pattern: #"(?:~/|/(?:Users|Volumes|Applications|Library|System|private|var|tmp)/)[^\r\n"'<>|,;）\)\]]+"#
+        pattern: #"(?:~/|/(?:Users|Volumes|Applications|Library|System|private|var|tmp)/)(?:<(?:redacted-user|redacted-volume|(?:item|account)_[0-9a-f]{4,16})>|[^\r\n"'<>|,;）\)\]])+"#
     )
     private static let apfsVolumeNameRegex = try! NSRegularExpression(
         pattern: #"\bAppPorts-(?!Diagnostic-|update-)([^\s"'<>/,;）\)\]]+)"#
@@ -294,8 +314,8 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
     /// 对自由日志文本或完整多行日志执行脱敏。
     nonisolated func redactLogText(_ rawText: String) -> String {
         guard !rawText.isEmpty else { return rawText }
-        // 先处理跨行 XML plist VolumeName，再逐行做字段感知与全文脱敏
-        let plistProtected = replaceRegex(Self.plistVolumeNameRegex, in: rawText, template: "$1<redacted-volume>$2")
+        // 先处理跨行 XML plist 卷名字段（VolumeName / IORegistryEntryName / Name），再逐行做字段感知与全文脱敏
+        let plistProtected = redactPlistVolumeEntries(in: rawText)
         let lines = plistProtected.components(separatedBy: "\n")
         return lines.map(redactSingleLogLine).joined(separator: "\n")
     }
@@ -331,10 +351,13 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
             if Self.taskTitleKeys.contains(key) {
                 return redactTaskTitle(value)
             }
-            if Self.pathDetailKeys.contains(key) {
+            if Self.itemNameKeys.contains(key) {
+                return redactItemNameValue(value)
+            }
+            if isPathDetailKey(key) {
                 return redactStructuredPath(value)
             }
-            if Self.multiLinePathKeys.contains(key) {
+            if isMultiLinePathKey(key) {
                 return value.components(separatedBy: "\n")
                     .map { line in line.isEmpty ? "" : redactStructuredPath(line) }
                     .joined(separator: "\n")
@@ -383,14 +406,25 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
         return prefix + redactFreeText(body)
     }
 
+    nonisolated private func isPathDetailKey(_ key: String) -> Bool {
+        if Self.pathDetailKeys.contains(key) { return true }
+        if Self.nonPathSuffixKeys.contains(key) { return false }
+        return key.hasSuffix("_path") || key.hasSuffix("_directory") || key.hasSuffix("_dir") || key.hasSuffix("_root")
+    }
+
+    nonisolated private func isMultiLinePathKey(_ key: String) -> Bool {
+        Self.multiLinePathKeys.contains(key) || key.hasSuffix("_paths")
+    }
+
     nonisolated private func isRecognizedKey(_ key: String) -> Bool {
         volumeNameLabels.contains(key)
-            || Self.pathDetailKeys.contains(key)
-            || Self.multiLinePathKeys.contains(key)
+            || isPathDetailKey(key)
+            || isMultiLinePathKey(key)
             || Self.commaSeparatedPathKeys.contains(key)
             || Self.issueListKeys.contains(key)
             || Self.logFileNameKeys.contains(key)
             || Self.taskTitleKeys.contains(key)
+            || Self.itemNameKeys.contains(key)
             || Self.errorDescriptionKeys.contains(key)
             || key == "command"
             || key == "output"
@@ -402,28 +436,84 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
         text = replaceRegex(Self.networkShareRegex, in: text, template: "$1://<redacted-share>")
         // 2. file:// URL（解码百分号编码并按模式脱敏）
         text = redactFileURLs(in: text)
-        // 3. 当前主目录与 /Users / /Volumes
+        // 3. 日志内嵌 JSON 转义路径（如 \/Users\/name\/... 与 \/Volumes\/disk\/...）
+        text = redactEscapedJSONPaths(in: text)
+        // 4. 当前主目录与 /Users / /Volumes
         if mode == .fullPaths {
             text = applyBasePathRedaction(to: text)
             text = redactHostNames(in: text)
             return text
         }
 
-        // 4. 默认严格路径脱敏模式：先脱敏正文中的绝对与波浪号路径（保留原路径用于本机反查表）
+        // 5. 默认严格路径脱敏模式：先脱敏正文中的绝对与波浪号路径（保留原路径用于本机反查表）
         text = redactInlinePaths(in: text)
-        // 5. 兜底可能残留的裸 /Users、/Volumes、homeDirectory
+        // 6. 兜底可能残留的裸 /Users、/Volumes、homeDirectory
         text = applyBasePathRedaction(to: text)
-        // 6. 脱敏 APFS 自定义卷名（如 AppPorts-公司资料-slug-abcdef）
+        // 7. 脱敏 APFS 自定义卷名（如 AppPorts-公司资料-slug-abcdef）
         text = redactAPFSVolumeNames(in: text)
-        // 7. 脱敏正文中直接出现的 wxid_... 微信原始账号 ID
+        // 8. 脱敏正文中直接出现的 wxid_... 微信原始账号 ID
         text = replaceMatches(Self.wxidInlineRegex, in: text) { match in
             self.tokenForAccountSegment(match)
         }
-        // 8. 兜底已知错误文案后紧跟的相对路径或裸文件名（含多行报错续行）
+        // 9. 兜底已知错误文案后紧跟的相对路径或裸文件名（含多行报错续行）
         text = redactKnownErrorTrailingPaths(in: text)
-        // 9. 脱敏局域网主机名与本机计算机名
+        // 10. 脱敏局域网主机名与本机计算机名
         text = redactHostNames(in: text)
         return text
+    }
+
+    nonisolated private func redactPlistVolumeEntries(in text: String) -> String {
+        let nsRange = NSRange(text.startIndex..<text.endIndex, in: text)
+        let matches = Self.plistVolumeEntryRegex.matches(in: text, range: nsRange)
+        guard !matches.isEmpty else { return text }
+
+        var output = ""
+        var cursor = text.startIndex
+        for match in matches {
+            guard let fullRange = Range(match.range, in: text),
+                  let openRange = Range(match.range(at: 1), in: text),
+                  let keyRange = Range(match.range(at: 2), in: text),
+                  let valRange = Range(match.range(at: 3), in: text),
+                  let closeRange = Range(match.range(at: 4), in: text) else { continue }
+            output.append(contentsOf: text[cursor..<fullRange.lowerBound])
+            let keyName = String(text[keyRange])
+            let rawValue = String(text[valRange])
+            let replacementValue: String
+            if keyName == "VolumeName" {
+                replacementValue = "<redacted-volume>"
+            } else if rawValue.isEmpty || Self.systemAPFSVolumeNames.contains(rawValue) {
+                replacementValue = rawValue
+            } else if rawValue.hasPrefix("AppPorts-") {
+                replacementValue = mode == .redactedPaths ? redactAPFSVolumeNames(in: rawValue) : rawValue
+            } else {
+                replacementValue = "<redacted-volume>"
+            }
+            output.append(contentsOf: text[openRange])
+            output.append(contentsOf: replacementValue)
+            output.append(contentsOf: text[closeRange])
+            cursor = fullRange.upperBound
+        }
+        output.append(contentsOf: text[cursor...])
+        return output
+    }
+
+    nonisolated private func redactEscapedJSONPaths(in text: String) -> String {
+        guard text.contains("\\/") else { return text }
+        return replaceMatches(Self.escapedJSONPathRegex, in: text) { rawMatch in
+            let unescaped = rawMatch.replacingOccurrences(of: "\\/", with: "/")
+            var candidate = unescaped
+            var suffix = ""
+            if let colonSpace = candidate.range(of: ": ") {
+                suffix = String(candidate[colonSpace.lowerBound...])
+                candidate = String(candidate[..<colonSpace.lowerBound])
+            }
+            let (pathSlice, extraSuffix) = self.splitTrailingCommandOrSentence(candidate)
+            let redacted = self.mode == .fullPaths
+                ? self.applyBasePathRedaction(to: pathSlice)
+                : self.redactStructuredPath(pathSlice)
+            let reescaped = redacted.replacingOccurrences(of: "/", with: "\\/")
+            return reescaped + extraSuffix + suffix
+        }
     }
 
     nonisolated private func redactErrorDescription(_ rawText: String) -> String {
@@ -478,12 +568,10 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
     }
 
     nonisolated private func redactInlinePaths(in text: String) -> String {
-        // 先替换当前用户主目录前缀，统一按 ~/ 识别，避免用户名被当成未知目录段
-        var working = text
         let originalHomePrefix = homeDirectory.isEmpty ? nil : (homeDirectory.hasSuffix("/") ? homeDirectory : homeDirectory + "/")
 
         // 在替换前先识别带 homeDirectory 或标准根的路径，从而保留原始完整路径用于本机对照表
-        return replaceMatches(Self.absolutePathInTextRegex, in: working) { rawMatch in
+        return replaceMatches(Self.absolutePathInTextRegex, in: text) { rawMatch in
             let (pathSlice, trailingSuffix) = self.splitTrailingCommandOrSentence(rawMatch)
             let redacted = self.redactStructuredPath(pathSlice)
             return redacted + trailingSuffix
@@ -809,15 +897,31 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
         if let sepRange = title.range(of: " · ") {
             let head = String(title[..<sepRange.upperBound])
             let tail = String(title[sepRange.upperBound...]).trimmingCharacters(in: .whitespaces)
-            if isSafeTaskSubject(tail) { return title }
-            return head + tokenForItemSegment(tail)
+            return head + redactTaskSubject(tail)
         }
         if let open = title.range(of: "「"), let close = title.range(of: "」", range: open.upperBound..<title.endIndex) {
             let subject = String(title[open.upperBound..<close.lowerBound])
-            if isSafeTaskSubject(subject) { return title }
-            return String(title[..<open.upperBound]) + tokenForItemSegment(subject) + String(title[close.lowerBound...])
+            return String(title[..<open.upperBound]) + redactTaskSubject(subject) + String(title[close.lowerBound...])
         }
         return redactFreeText(title)
+    }
+
+    nonisolated private func redactTaskSubject(_ subject: String) -> String {
+        for prefix in Self.taskCategoryPrefixes where subject.hasPrefix(prefix) {
+            let remainder = String(subject.dropFirst(prefix.count))
+            if isSafeTaskSubject(remainder) { return subject }
+            return prefix + tokenForItemSegment(remainder)
+        }
+        if isSafeTaskSubject(subject) { return subject }
+        return tokenForItemSegment(subject)
+    }
+
+    nonisolated private func redactItemNameValue(_ value: String) -> String {
+        let trimmed = value.trimmingCharacters(in: .whitespaces)
+        if trimmed.contains("/") {
+            return redactStructuredPath(trimmed)
+        }
+        return redactTaskSubject(trimmed)
     }
 
     nonisolated private func redactLogFileName(_ name: String) -> String {
