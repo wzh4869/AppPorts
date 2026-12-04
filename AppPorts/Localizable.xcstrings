@@ -198929,6 +198929,414 @@
           }
         }
       }
+    },
+    "推荐：在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "موصى به: ينشئ وحدة APFS على القرص الخارجي ويربطها بهذا المجلد مع الحفاظ على مسار واحد فريد"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠗⠑⠉⠕⠍⠍⠑⠝⠙⠑⠙: ⠉⠗⠑⠁⠞⠑⠎ ⠁⠝ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠧⠕⠇⠥⠍⠑ ⠕⠝ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠎⠞⠕⠗⠁⠛⠑ ⠁⠝⠙ ⠍⠕⠥⠝⠞⠎ ⠊⠞ ⠓⠑⠗⠑ ⠺⠓⠊⠇⠑ ⠅⠑⠑⠏⠊⠝⠛ ⠁ ⠎⠊⠝⠛⠇⠑ ⠉⠁⠝⠕⠝⠊⠉⠁⠇ ⠏⠁⠞⠓"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empfohlen: Erstellt ein APFS-Volume auf dem externen Laufwerk und hängt es unter diesem Ordner ein, sodass der Pfad eindeutig bleibt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommended: creates an APFS volume on external storage and mounts it here while keeping a single canonical path"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rekomendita: kreas APFS-volumenon sur ekstera disko kaj muntas ĝin ĉi tie konservante unikan vojon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recomendado: crea un volumen APFS en el almacenamiento externo y lo monta en esta carpeta manteniendo una ruta única"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recommandé : crée un volume APFS sur le stockage externe et le monte sur ce dossier tout en gardant un chemin unique"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अनुशंसित: बाहरी स्टोरेज पर APFS वॉल्यूम बनाकर इस फ़ोल्डर में माउंट करता है और पथ को एकल बनाए रखता है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disarankan: membuat volume APFS di penyimpanan eksternal dan memasangnya ke folder ini dengan jalur tetap tunggal"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consigliato: crea un volume APFS sull’archiviazione esterna e lo monta su questa cartella mantenendo un percorso univoco"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推奨：外部ストレージ上に APFS ボリュームを作成してこのフォルダにマウントし、パスを一意に保ちます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "권장: 외부 저장소에 APFS 볼륨을 생성해 이 폴더에 마운트하며 경로를 하나로 유지합니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aanbevolen: maakt een APFS-volume op externe opslag en koppelt dit op deze map met behoud van één pad"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zalecane: tworzy wolumin APFS na dysku zewnętrznym i montuje go w tym folderze, zachowując jedną ścieżkę"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recomendado: cria um volume APFS no armazenamento externo e o monta nesta pasta mantendo um caminho único"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рекомендуется: создаёт том APFS на внешнем накопителе и монтирует его в эту папку, сохраняя единый путь"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แนะนำ: สร้างโวลุ่ม APFS บนไดรฟ์ภายนอกและเมานต์เข้ากับโฟลเดอร์นี้โดยคงเส้นทางเดียว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önerilen: Harici depolamada APFS birimi oluşturur ve yolu tekil tutarak bu klasöre bağlar"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khuyên dùng: tạo phân vùng APFS trên ổ ngoài và gắn vào thư mục này trong khi giữ nguyên một đường dẫn duy nhất"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推荐：在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推薦：在外接儲存裝置上建立 APFS 卷宗並掛載到此目錄，路徑保持唯一"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "推薦：在外置存儲上創建 APFS 卷並掛載到此目錄，路徑保持唯一"
+          }
+        }
+      }
+    },
+    "符号链接迁移" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ترحيل بالرابط الرمزي"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠎⠽⠍⠇⠊⠝⠅ ⠠⠍⠊⠛⠗⠁⠞⠊⠕⠝"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symlink-Migration"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symlink Migration"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simbolligila migrado"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migración por enlace simbólico"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migration par lien symbolique"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिमलिंक माइग्रेशन"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migrasi Symlink"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migrazione con link simbolico"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シンボリックリンク移行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "심볼릭 링크 마이그레이션"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symlink-migratie"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migracja przez dowiązanie symboliczne"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migração por link simbólico"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перенос через символическую ссылку"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ย้ายด้วยสัญลักษณ์ลิงก์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sembolik Bağlantı ile Taşı"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di chuyển bằng liên kết tượng trưng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "符号链接迁移"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "符號連結遷移"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "符號鏈接遷移"
+          }
+        }
+      }
+    },
+    "不新建 APFS 卷，以符号链接指向外置存储；适合需与外盘项目同卷硬链接等场景" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا ينشئ وحدة APFS جديدة ويستخدم رابطاً رمزياً إلى القرص الخارجي؛ مناسب عند الحاجة لروابط صلبة على نفس الوحدة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠇⠊⠝⠅⠎ ⠞⠕ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠎⠞⠕⠗⠁⠛⠑ ⠺⠊⠞⠓⠕⠥⠞ ⠉⠗⠑⠁⠞⠊⠝⠛ ⠁ ⠝⠑⠺ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠧⠕⠇⠥⠍⠑; ⠥⠎⠑⠋⠥⠇ ⠺⠓⠑⠝ ⠓⠁⠗⠙⠇⠊⠝⠅⠎ ⠺⠊⠞⠓ ⠏⠗⠕⠚⠑⠉⠞⠎ ⠕⠝ ⠞⠓⠑ ⠎⠁⠍⠑ ⠙⠗⠊⠧⠑ ⠁⠗⠑ ⠝⠑⠑⠙⠑⠙"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellt kein neues APFS-Volume, sondern verweist per Symlink auf das externe Laufwerk; geeignet für Hardlinks auf demselben Volume"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Links to external storage without creating a new APFS volume; useful when hardlinks with projects on the same drive are needed"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne kreas novan APFS-volumenon kaj uzas simbolan ligilon al ekstera disko; taŭgas kiam necesas samvolumenaj malmolaj ligiloj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No crea un nuevo volumen APFS y apunta al disco externo mediante enlace simbólico; útil cuando necesitas enlaces duros en el mismo volumen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne crée pas de volume APFS et pointe vers le stockage externe par lien symbolique ; utile si vous avez besoin de liens matériels sur le même volume"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नया APFS वॉल्यूम बनाए बिना बाहरी स्टोरेज पर सिमलिंक करता है; एक ही वॉल्यूम पर हार्डलिंक की आवश्यकता होने पर उपयोगी"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak membuat volume APFS baru dan mengarah ke penyimpanan eksternal dengan symlink; cocok bila butuh hardlink pada volume yang sama"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non crea un nuovo volume APFS e punta all’archiviazione esterna con un link simbolico; utile quando servono hardlink sullo stesso volume"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しい APFS ボリュームを作らず外部ストレージへシンボリックリンクで接続します。同一ボリューム上のハードリンクが必要な場合に適しています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 APFS 볼륨을 만들지 않고 외부 저장소로 심볼릭 링크를 연결합니다. 같은 볼륨 내 하드 링크가 필요한 경우 적합합니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maakt geen nieuw APFS-volume aan maar verwijst met een symlink naar externe opslag; handig voor hardlinks op hetzelfde volume"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie tworzy nowego woluminu APFS i wskazuje dysk zewnętrzny dowiązaniem symbolicznym; przydatne, gdy wymagane są twarde dowiązania na tym samym woluminie"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não cria um novo volume APFS e aponta para o armazenamento externo via link simbólico; útil quando há necessidade de hardlinks no mesmo volume"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не создаёт новый том APFS и использует символическую ссылку на внешний диск; подходит, если нужны жёсткие ссылки в пределах одного тома"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่สร้างโวลุ่ม APFS ใหม่แต่ชี้ไปยังไดรฟ์ภายนอกด้วยสัญลักษณ์ลิงก์ เหมาะกับกรณีที่ต้องใช้ฮาร์ดลิงก์ในโวลุ่มเดียวกัน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni APFS birimi oluşturmadan harici depolamaya sembolik bağlantı kurar; aynı birim üzerinde sabit bağlantı gereken durumlar için uygundur"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không tạo phân vùng APFS mới mà trỏ tới ổ ngoài bằng liên kết tượng trưng; phù hợp khi cần liên kết cứng cùng phân vùng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不新建 APFS 卷，以符号链接指向外置存储；适合需与外盘项目同卷硬链接等场景"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不新建 APFS 卷宗，以符號連結指向外接儲存裝置；適合需與外接磁碟專案同卷硬連結等情境"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不新建 APFS 卷，以符號鏈接指向外置存儲；適合需與外盤項目同卷硬鏈接等場景"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

@@ -3,6 +3,7 @@
 //  AppPorts
 //
 
+import Darwin
 import Foundation
 
 // MARK: - 挂载迁移前的只读检查
@@ -77,6 +78,45 @@ extension MountMigrationPreflight.Probe {
         },
         availableCapacity: { DiskUtility.availableCapacity(at: $0) }
     )
+}
+
+// MARK: - 非容器目录默认迁移方式判定
+
+/// 判断当前选中的外部存储是否在线且为非系统根卷的原生 APFS，
+/// 用于决定工具目录与普通数据目录两段式按钮的主操作（APFS 优先一键「挂载迁移」，非 APFS 保持一键「迁移」）。
+enum DataDirMountPreference {
+    struct VolumeProbe: Sendable {
+        var pathExists: @Sendable (URL) -> Bool
+        var filesystemInfo: @Sendable (URL) -> (type: String, mountPoint: String)?
+
+        static let live = VolumeProbe(
+            pathExists: { FileManager.default.fileExists(atPath: $0.path) },
+            filesystemInfo: { url in
+                var info = statfs()
+                guard statfs(url.path, &info) == 0 else { return nil }
+                let type = withUnsafeBytes(of: &info.f_fstypename) { raw in
+                    guard let base = raw.baseAddress else { return "" }
+                    return String(cString: base.assumingMemoryBound(to: CChar.self))
+                }
+                let mountPoint = withUnsafeBytes(of: &info.f_mntonname) { raw in
+                    guard let base = raw.baseAddress else { return "" }
+                    return String(cString: base.assumingMemoryBound(to: CChar.self))
+                }
+                return (type, mountPoint)
+            }
+        )
+    }
+
+    static func prefersMountMigration(
+        for destination: URL?,
+        probe: VolumeProbe = .live
+    ) -> Bool {
+        guard let destination, probe.pathExists(destination) else { return false }
+        guard let info = probe.filesystemInfo(destination) else { return false }
+        let normalizedType = info.type.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let normalizedMount = info.mountPoint.trimmingCharacters(in: .whitespacesAndNewlines)
+        return normalizedType == "apfs" && !normalizedMount.isEmpty && normalizedMount != "/"
+    }
 }
 
 // MARK: - 引导内容

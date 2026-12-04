@@ -154,6 +154,8 @@ struct DataDirsView: View {
     @State private var mountMigrationRequest: WarningSheetRequest?
     /// 挂载迁移前正在检查目标盘；检查期间忽略重复点击
     @State private var isCheckingMountDestination = false
+    /// 目标外部存储在线且为原生 APFS 时，非容器目录主按钮默认走「挂载迁移」。
+    @State private var externalDrivePrefersMountMigration = false
     @State private var pendingCleanups: [ContainerCleanupRecord] = []
     @State private var dataTransfers: [DataTransferRecord] = []
     @State private var preservedMaterials: [DataTransferMaterial] = []
@@ -281,6 +283,7 @@ struct DataDirsView: View {
             isVisible = isActive
             markSubTabOpened(selectedTab)
             lastObservedTab = selectedTab
+            refreshExternalDriveMountPreference()
             guard !hasLoadedDirectories else { return }
             hasLoadedDirectories = true
             reloadCurrentTab(useCachedAppData: true)
@@ -313,10 +316,12 @@ struct DataDirsView: View {
             if isVisible { reloadCurrentTab() }
         }
         .onChange(of: externalDriveURL) { _ in
+            refreshExternalDriveMountPreference()
             invalidateAppDataCaches()
             reloadCurrentTab()
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { notification in
+            refreshExternalDriveMountPreference()
             if let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL {
                 invalidateSizeCache(for: volumeURL)
             }
@@ -340,6 +345,7 @@ struct DataDirsView: View {
             suspendDirectoryScans()
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { notification in
+            refreshExternalDriveMountPreference()
             if let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL {
                 invalidateSizeCache(for: volumeURL)
             }
@@ -525,6 +531,7 @@ struct DataDirsView: View {
                                     onMount: { performMount($0) },
                                     onUnmount: { performUnmount($0) },
                                     onMountRestore: { askMountRestore($0) },
+                                    prefersMountMigration: externalDrivePrefersMountMigration,
                                     activeStatus: activeJob?.badgeStatus,
                                     onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
                                 )
@@ -1234,6 +1241,7 @@ struct DataDirsView: View {
             onUnmount: performUnmount,
             onMountRestore: askMountRestore,
             classicModeActive: classicModeActive,
+            prefersMountMigration: externalDrivePrefersMountMigration,
             inline: true,
             onViewTask: activeJob(for: item).map { job in { migrationTasks.openJobDetail(job) } }
         )
@@ -1529,6 +1537,10 @@ struct DataDirsView: View {
         isScanning = false
     }
 
+    private func refreshExternalDriveMountPreference() {
+        externalDrivePrefersMountMigration = DataDirMountPreference.prefersMountMigration(for: externalDriveURL)
+    }
+
     private func reloadCurrentTab(forceToolSizeRefresh: Bool = false, useCachedAppData: Bool = false) {
         guard isVisible else { return }
         if selectedTab == .appDirs {
@@ -1546,6 +1558,8 @@ struct DataDirsView: View {
             ],
             level: "TRACE"
         )
+        // 工具目录与目录迁移共用挂载预检前，刷新一次按钮默认方式。
+        refreshExternalDriveMountPreference()
         if selectedTab == .toolDirs {
             cancelAppListSizeScan()
             libraryScanToken = UUID()

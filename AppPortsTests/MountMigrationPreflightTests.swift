@@ -181,6 +181,32 @@ struct MountMigrationPreflightTests {
         #expect(DocumentationLink.homeURL(language: "ja").absoluteString == "https://docs-appports.shimoko.com/en")
     }
 
+    @Test("目标外置盘在线且为非系统根卷的 APFS 时，非容器目录默认优先挂载迁移；非 APFS、掉盘或根卷回退符号链接")
+    func dataDirMountPreferenceAdaptsToExternalFilesystem() {
+        let apfsProbe = DataDirMountPreference.VolumeProbe(
+            pathExists: { _ in true },
+            filesystemInfo: { _ in (type: "apfs", mountPoint: "/Volumes/hano") }
+        )
+        let exfatProbe = DataDirMountPreference.VolumeProbe(
+            pathExists: { _ in true },
+            filesystemInfo: { _ in (type: "exfat", mountPoint: "/Volumes/USB") }
+        )
+        let rootProbe = DataDirMountPreference.VolumeProbe(
+            pathExists: { _ in true },
+            filesystemInfo: { _ in (type: "apfs", mountPoint: "/") }
+        )
+        let offlineProbe = DataDirMountPreference.VolumeProbe(
+            pathExists: { _ in false },
+            filesystemInfo: { _ in (type: "apfs", mountPoint: "/") }
+        )
+
+        #expect(DataDirMountPreference.prefersMountMigration(for: destination, probe: apfsProbe))
+        #expect(!DataDirMountPreference.prefersMountMigration(for: destination, probe: exfatProbe))
+        #expect(!DataDirMountPreference.prefersMountMigration(for: destination, probe: rootProbe))
+        #expect(!DataDirMountPreference.prefersMountMigration(for: destination, probe: offlineProbe))
+        #expect(!DataDirMountPreference.prefersMountMigration(for: nil, probe: apfsProbe))
+    }
+
     // MARK: 辅助
 
     private func makeGuidance(_ outcome: MountMigrationPreflight.Outcome) -> MountMigrationGuidance {

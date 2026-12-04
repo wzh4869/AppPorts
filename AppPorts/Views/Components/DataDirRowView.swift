@@ -24,6 +24,8 @@ struct DataDirRowView: View {
     var onMountRestore: ((DataDirItem) -> Void)? = nil
     /// 经典模式：容器目录同时提供符号链接「迁移」
     var classicModeActive: Bool = false
+    /// 目标外部存储在线且为 APFS 时，非容器目录主按钮优先走「挂载迁移」，下拉切换「符号链接迁移」。
+    var prefersMountMigration: Bool = false
     var activeStatus: String? = nil
     var onViewTask: (() -> Void)? = nil
 
@@ -164,6 +166,7 @@ struct DataDirRowView: View {
             onUnmount: onUnmount,
             onMountRestore: onMountRestore,
             classicModeActive: classicModeActive,
+            prefersMountMigration: prefersMountMigration,
             onViewTask: onViewTask
         )
     }
@@ -192,6 +195,8 @@ struct DataDirOperationButtons: View {
     var onMountRestore: ((DataDirItem) -> Void)? = nil
     /// 经典模式：容器目录同时提供符号链接「迁移」
     var classicModeActive: Bool = false
+    /// 目标外部存储在线且为 APFS 时，非容器目录主按钮优先走「挂载迁移」，下拉切换「符号链接迁移」。
+    var prefersMountMigration: Bool = false
     /// 箭头按钮的真实 NSView，把浮层定位到它下方。下拉用独立面板绘制：
     /// SwiftUI 的 overlay 溢出区域无法命中点击，popover 的尖角与间距又改不了。
     @State private var anchorView: NSView?
@@ -372,17 +377,34 @@ struct DataDirOperationButtons: View {
         .help(title)
     }
 
-    /// 「迁移」与「挂载迁移」合成一个按钮：点主体走迁移，点右侧箭头展开另一种方式。
+    /// 「迁移」与「挂载迁移」合成一个按钮：
+    /// 目标盘为 APFS 时主按钮一键走「挂载迁移」，下拉提供「符号链接迁移」；
+    /// 目标盘非 APFS 或未连接时主按钮走「迁移」（符号链接），下拉保留「挂载迁移」。
     ///
     /// 两段热区用一条 1pt 分隔线隔开。下拉用独立面板绘制——SwiftUI 的 overlay
     /// 溢出父视图 bounds 的部分能画、能 hover，但不参与点击命中，点下去会穿透到
     /// 背后的行；popover 能点，但尖角、间距、空间不足时自动翻到上方都改不了。
     private func splitMigrationButton(compact: Bool = false) -> some View {
-        HStack(spacing: 0) {
-            Button(action: { onMigrate(item) }) {
+        let primaryTitle = prefersMountMigration ? "挂载迁移".localized : "迁移".localized
+        let primaryIcon = prefersMountMigration ? "externaldrive.fill.badge.plus" : "arrow.right.circle.fill"
+        let primaryHelp = prefersMountMigration
+            ? "推荐：在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized
+            : "将数据目录迁移到外部存储".localized
+        let secondaryHelp = prefersMountMigration
+            ? "不新建 APFS 卷，以符号链接指向外置存储；适合需与外盘项目同卷硬链接等场景".localized
+            : "在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized
+
+        return HStack(spacing: 0) {
+            Button(action: {
+                if prefersMountMigration, let onMountMigrate {
+                    onMountMigrate(item)
+                } else {
+                    onMigrate(item)
+                }
+            }) {
                 HStack(spacing: 5) {
-                    Image(systemName: "arrow.right.circle.fill")
-                    if !compact { Text("迁移".localized).lineLimit(1) }
+                    Image(systemName: primaryIcon)
+                    if !compact { Text(primaryTitle).lineLimit(1) }
                 }
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(.white)
@@ -392,14 +414,14 @@ struct DataDirOperationButtons: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("迁移".localized)
-            .help("将数据目录迁移到外部存储".localized)
+            .accessibilityLabel(primaryTitle)
+            .help(primaryHelp)
 
             Rectangle()
                 .fill(Color.white.opacity(0.4))
                 .frame(width: 1, height: inline ? 16 : 14)
 
-            Button(action: presentMountMenu) {
+            Button(action: presentAlternateMigrationMenu) {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundColor(.white.opacity(0.9))
@@ -409,7 +431,7 @@ struct DataDirOperationButtons: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("迁移方式".localized)
-            .help("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
+            .help(secondaryHelp)
             .background(PopupMenuAnchor { anchorView = $0 })
         }
         .fixedSize()
@@ -417,16 +439,32 @@ struct DataDirOperationButtons: View {
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
-    private func presentMountMenu() {
+    private func presentAlternateMigrationMenu() {
         if PopupMenuPanel.shared.isPresenting {
             PopupMenuPanel.shared.dismiss()
             return
         }
         guard onMountMigrate != nil, let anchorView else { return }
         let item = self.item
-        let card = MountMenuCard {
-            PopupMenuPanel.shared.dismiss()
-            onMountMigrate?(item)
+        let card: MountMenuCard
+        if prefersMountMigration {
+            card = MountMenuCard(
+                icon: "link",
+                title: "符号链接迁移".localized,
+                subtitle: "不新建 APFS 卷，以符号链接指向外置存储；适合需与外盘项目同卷硬链接等场景".localized
+            ) {
+                PopupMenuPanel.shared.dismiss()
+                onMigrate(item)
+            }
+        } else {
+            card = MountMenuCard(
+                icon: "externaldrive.fill.badge.plus",
+                title: "挂载迁移".localized,
+                subtitle: "在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized
+            ) {
+                PopupMenuPanel.shared.dismiss()
+                onMountMigrate?(item)
+            }
         }
         PopupMenuPanel.shared.present(card, below: anchorView)
     }
@@ -630,21 +668,24 @@ struct DataDirStatusBadge: View {
 /// （挂在外部 @State 上时，面板内容是一次性快照，悬停不会刷新画面）；
 /// 卡片是独立窗口里的根视图，本来也不该依赖行的状态。
 private struct MountMenuCard: View {
+    let icon: String
+    let title: String
+    let subtitle: String
     let onSelect: () -> Void
     @State private var isHovered = false
 
     var body: some View {
         Button(action: onSelect) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "externaldrive.fill.badge.plus")
+                Image(systemName: icon)
                     .font(.system(size: 13))
                     .foregroundColor(.accentColor)
                     .frame(width: 20, height: 20)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("挂载迁移".localized)
+                    Text(title)
                         .font(.system(size: 13))
                         .foregroundColor(.primary)
-                    Text("在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized)
+                    Text(subtitle)
                         .font(.system(size: 11))
                         .foregroundColor(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
