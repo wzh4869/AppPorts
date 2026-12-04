@@ -60,13 +60,9 @@ xcodebuild clean build \
   CODE_SIGNING_ALLOWED=NO
 ```
 
-### As applicable: focused tests {#section-7}
+### As applicable: relevant module tests {#section-7}
 
-External contributors are encouraged to run the relevant focused tests when a PR changes these modules. CI also runs them in advisory mode: they provide feedback without blocking merges.
-
-#### Data-directory tests {#section-8}
-
-For `DataDirMover`, `DataDirScanner`, or related migration logic:
+Test suites expand as features evolve, so this guide intentionally avoids maintaining a hardcoded list of suite names. When a PR modifies a module, find the matching `*Tests` suites under `AppPortsTests/` for that module and affected callers and run them as needed (for example, `LocalizationAuditTests` for user-facing copy changes, or running timing checks separately when changing subprocess deadlines):
 
 ```bash
 xcodebuild test \
@@ -74,100 +70,24 @@ xcodebuild test \
   -configuration Debug \
   -destination 'platform=macOS' \
   -derivedDataPath build \
-  -only-testing:"AppPortsTests/DataDirMoverTests" \
-  -only-testing:"AppPortsTests/DataDirScannerTests" \
+  -only-testing:"AppPortsTests/<TestSuiteName>" \
   CODE_SIGN_IDENTITY="" \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGN_ENTITLEMENTS="" \
   CODE_SIGNING_ALLOWED=NO
 ```
 
-#### App-migration tests {#section-9}
+### CI and full validation {#section-12}
 
-For `AppMigrationService`, `AppScanner`, or app-migration logic:
+CI runs the full `AppPortsTests` target on a disposable macOS runner in separate app-regression, process-timing, and localization steps. All remain advisory on PRs; a green advisory job does not guarantee every test passed, so inspect the `Tests (Advisory)` step summary and `.xcresult` artifacts (retained for five days). New commits cancel older checks for the same PR. After merging to `main`, app regression and process timing must pass, localization remains advisory, and CI builds and validates the unsigned Release app.
 
-```bash
-xcodebuild test \
-  -scheme "AppPorts" \
-  -configuration Debug \
-  -destination 'platform=macOS' \
-  -derivedDataPath build \
-  -only-testing:"AppPortsTests/AppMigrationServiceTests" \
-  -only-testing:"AppPortsTests/AppScannerTests" \
-  CODE_SIGN_IDENTITY="" \
-  CODE_SIGNING_REQUIRED=NO \
-  CODE_SIGN_ENTITLEMENTS="" \
-  CODE_SIGNING_ALLOWED=NO
-```
-
-#### Logging tests {#section-10}
-
-For `AppLogger` or diagnostics:
-
-```bash
-xcodebuild test \
-  -scheme "AppPorts" \
-  -configuration Debug \
-  -destination 'platform=macOS' \
-  -derivedDataPath build \
-  -only-testing:"AppPortsTests/AppLoggerTests" \
-  CODE_SIGN_IDENTITY="" \
-  CODE_SIGNING_REQUIRED=NO \
-  CODE_SIGN_ENTITLEMENTS="" \
-  CODE_SIGNING_ALLOWED=NO
-```
-
-#### Localization audit {#section-11}
-
-For user-visible text, menus, dialogs, settings, and errors:
-
-```bash
-xcodebuild test \
-  -scheme "AppPorts" \
-  -configuration Debug \
-  -destination 'platform=macOS' \
-  -derivedDataPath build \
-  -only-testing:"AppPortsTests/LocalizationAuditTests" \
-  CODE_SIGN_IDENTITY="" \
-  CODE_SIGNING_REQUIRED=NO \
-  CODE_SIGN_ENTITLEMENTS="" \
-  CODE_SIGNING_ALLOWED=NO
-```
-
-### Test overview {#section-12}
-
-| Suite | Area | When to run |
-| --- | --- | --- |
-| Compilation smoke check | Entire project | **Required** by CI |
-| `DataDirMoverTests` | Data migration | Changes to `DataDirMover` |
-| `DataDirScannerTests` | Data scanning | Changes to `DataDirScanner` |
-| `AppMigrationServiceTests` | App migration | Changes to `AppMigrationService` |
-| `AppScannerTests` | App scanning | Changes to `AppScanner` |
-| `AppLoggerTests` | Logs and diagnostics | Changes to `AppLogger` |
-| `LocalizationAuditTests` | Localization | User-visible text changes |
-
-Other test entry points (not exhaustive; include affected callers):
-
-| Change area | Test entry points |
-| --- | --- |
-| Custom folders | `CustomDirScannerTests`, `CustomDirRecoveryEligibilityTests` |
-| File copying and ownership | `FileCopierTests`, `TreeCopySessionTests`, `TreeCopyOwnershipTests` |
-| Container mount migration | `ContainerVolumeMigratorTests`, `ContainerMountSafetyTests` |
-| Signing and repair | `CodeSignerTests`, `SignatureOperationTests`, `SignatureRepairSafetyTests` |
-| Transfer records and recovery | `DataTransferStoreTests`, `DataTransferRecoveryTests`, `AppTransferTransactionTests` |
-| Operation state and Dock | `AppOperationStateTests`, `DockShortcutServiceTests` |
-| Subprocess deadlines | `ProcessCommandRunnerTests` (run separately) |
-| Updates and sponsors | `UpdateCheckerTests`, `SponsorsTests` |
-
-After one Debug test build, CI runs the full suite in separate app-regression, process-timing, and localization steps. All are advisory on PRs. After merging to `main`, app regression and process timing must pass; localization remains advisory. CI then builds Release, validates the app bundle and ZIP, and uploads the unsigned app. A green advisory job does not guarantee passing tests: read the step summary. Logs and `.xcresult` artifacts are kept for five days. New commits cancel older checks for the same PR.
-
-See the [shared CI script](https://github.com/wzh4869/AppPorts/blob/main/.github/scripts/run-xcode-check.sh) for full commands: run `prepare-tests`, then `regression`, `process`, and `localization` on the same runner and DerivedData; `release` performs the Release clean build. Set `CI_DERIVED_DATA_PATH` and `CI_RESULTS_DIR` to dedicated validation directories before invoking it; use a fresh results directory on repeat runs to avoid existing `.xcresult` conflicts. Before advancing `main` after shared copy, scan, or transfer changes, also complete the full isolated-runner validation required by `CLAUDE.md`.
+The [shared CI script](https://github.com/wzh4869/AppPorts/blob/main/.github/scripts/run-xcode-check.sh) is the single source of truth for full CI commands. Before advancing `main` after changes to shared copy, scan, or transfer primitives, complete the full isolated-runner validation required by `CLAUDE.md`.
 
 ## Localization {#section-13}
 
-- External contributors may defer complete translations, but code must still use the localization system: add new keys to `AppPorts/Localizable.xcstrings`, use `.localized` for AppKit/API copy, format keys for dynamic text, and `AppLanguageCatalog` for the language list.
-- If translations are deferred, list affected text, languages, actual fallback display, and follow-up plans in the PR. Do not hide missing translations by copying English, deleting audit assertions, or broadening exemptions. AI assistants confirm the translation scope with the maintainer as required by `CLAUDE.md`.
-- Limit string-catalog edits to relevant keys and translations; avoid unrelated catalog reordering. For menu, dialog, settings, error, status, and onboarding changes, inspect the actual `zh-Hans` and `en` display where possible.
+- **Completing all languages is optional**: external contributors do not have to translate every supported language in a PR, as long as code integrates properly with the localization system (add new keys to `AppPorts/Localizable.xcstrings`, use `.localized` for AppKit/API copy, use format keys for dynamic text, and keep the language list in `AppLanguageCatalog`).
+- If translations are left incomplete, briefly note the affected copy, fallback display, and follow-up plan in the PR. Do not hide missing translations by copying English, deleting audit assertions, or broadening exemptions. AI assistants confirm the translation scope with the maintainer as required by `CLAUDE.md`.
+- **If you choose to add or update translations, never break the original key order**: edit only the relevant keys and translations incrementally in `AppPorts/Localizable.xcstrings`, and **do not reorder or re-sort existing keys**, which creates noisy diffs and merge conflicts. After copy changes, inspect the rendered `zh-Hans` and `en` UI where possible.
 
 See [LOCALIZATION.md](https://github.com/wzh4869/AppPorts/blob/main/LOCALIZATION.md)
 

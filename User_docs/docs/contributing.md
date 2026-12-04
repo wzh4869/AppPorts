@@ -66,13 +66,9 @@ xcodebuild clean build \
   CODE_SIGNING_ALLOWED=NO
 ```
 
-### 按需运行：专项测试 {#section-7}
+### 按需运行：相关模块测试 {#section-7}
 
-当 PR 涉及对应模块时，建议主动补跑以下专项测试。CI 也会在 PR 中以 Advisory 模式运行，结果不阻塞合并，但会提供反馈。
-
-#### 数据目录测试 {#section-8}
-
-当 PR 涉及 `DataDirMover`、`DataDirScanner` 或数据目录迁移相关逻辑时运行：
+测试套件会随版本与功能持续演进，这里不再列举固定的测试类名清单。当 PR 涉及具体模块时，建议到 `AppPortsTests/` 下查找对应模块及受影响调用方的 `*Tests` 套件按需运行（例如涉及用户可见文案时可运行 `LocalizationAuditTests`，涉及子进程超时逻辑时建议单独运行对应计时测试）：
 
 ```bash
 xcodebuild test \
@@ -80,100 +76,24 @@ xcodebuild test \
   -configuration Debug \
   -destination 'platform=macOS' \
   -derivedDataPath build \
-  -only-testing:"AppPortsTests/DataDirMoverTests" \
-  -only-testing:"AppPortsTests/DataDirScannerTests" \
+  -only-testing:"AppPortsTests/<TestSuiteName>" \
   CODE_SIGN_IDENTITY="" \
   CODE_SIGNING_REQUIRED=NO \
   CODE_SIGN_ENTITLEMENTS="" \
   CODE_SIGNING_ALLOWED=NO
 ```
 
-#### 应用迁移测试 {#section-9}
+### CI 与完整验证 {#section-12}
 
-当 PR 涉及 `AppMigrationService`、`AppScanner` 或应用迁移逻辑时运行：
+CI 会在独立的 macOS runner 上分步运行完整 `AppPortsTests`（包含应用回归、独立计时检查与本地化审计）。PR 中这些测试为 Advisory，不阻塞合并，但绿色任务不代表所有 Advisory 用例通过，请结合 `Tests (Advisory)` 步骤摘要与 `.xcresult` 诊断产物（保存 5 天）确认结果；同一 PR 的新提交会取消旧检查。合并到 `main` 后，应用回归与计时测试必须通过，本地化审计仍为 Advisory，随后编译并校验未签名 Release 包。
 
-```bash
-xcodebuild test \
-  -scheme "AppPorts" \
-  -configuration Debug \
-  -destination 'platform=macOS' \
-  -derivedDataPath build \
-  -only-testing:"AppPortsTests/AppMigrationServiceTests" \
-  -only-testing:"AppPortsTests/AppScannerTests" \
-  CODE_SIGN_IDENTITY="" \
-  CODE_SIGNING_REQUIRED=NO \
-  CODE_SIGN_ENTITLEMENTS="" \
-  CODE_SIGNING_ALLOWED=NO
-```
-
-#### 日志测试 {#section-10}
-
-当 PR 涉及 `AppLogger` 或诊断功能时运行：
-
-```bash
-xcodebuild test \
-  -scheme "AppPorts" \
-  -configuration Debug \
-  -destination 'platform=macOS' \
-  -derivedDataPath build \
-  -only-testing:"AppPortsTests/AppLoggerTests" \
-  CODE_SIGN_IDENTITY="" \
-  CODE_SIGNING_REQUIRED=NO \
-  CODE_SIGN_ENTITLEMENTS="" \
-  CODE_SIGNING_ALLOWED=NO
-```
-
-#### 本地化审计 {#section-11}
-
-当 PR 涉及用户可见文案、菜单、弹窗、设置项、错误提示时运行：
-
-```bash
-xcodebuild test \
-  -scheme "AppPorts" \
-  -configuration Debug \
-  -destination 'platform=macOS' \
-  -derivedDataPath build \
-  -only-testing:"AppPortsTests/LocalizationAuditTests" \
-  CODE_SIGN_IDENTITY="" \
-  CODE_SIGNING_REQUIRED=NO \
-  CODE_SIGN_ENTITLEMENTS="" \
-  CODE_SIGNING_ALLOWED=NO
-```
-
-### 测试总览 {#section-12}
-
-| 测试套件 | 涉及模块 | 运行时机 |
-|----------|----------|----------|
-| 编译烟雾检查 | 全项目 | **必须**（CI 强制） |
-| `DataDirMoverTests` | 数据目录迁移 | 涉及 `DataDirMover` 时 |
-| `DataDirScannerTests` | 数据目录扫描 | 涉及 `DataDirScanner` 时 |
-| `AppMigrationServiceTests` | 应用迁移 | 涉及 `AppMigrationService` 时 |
-| `AppScannerTests` | 应用扫描 | 涉及 `AppScanner` 时 |
-| `AppLoggerTests` | 日志与诊断 | 涉及 `AppLogger` 时 |
-| `LocalizationAuditTests` | 本地化 | 涉及用户可见文案时 |
-
-其他改动的测试入口（并非完整清单，须结合调用方选择）：
-
-| 改动领域 | 测试入口 |
-| --- | --- |
-| 自选目录 | `CustomDirScannerTests`、`CustomDirRecoveryEligibilityTests` |
-| 文件复制与所有权 | `FileCopierTests`、`TreeCopySessionTests`、`TreeCopyOwnershipTests` |
-| 容器挂载迁移 | `ContainerVolumeMigratorTests`、`ContainerMountSafetyTests` |
-| 签名操作与修复 | `CodeSignerTests`、`SignatureOperationTests`、`SignatureRepairSafetyTests` |
-| 迁移账本与恢复 | `DataTransferStoreTests`、`DataTransferRecoveryTests`、`AppTransferTransactionTests` |
-| 操作状态与 Dock | `AppOperationStateTests`、`DockShortcutServiceTests` |
-| 子进程期限 | `ProcessCommandRunnerTests`（单独运行） |
-| 更新与赞助名单 | `UpdateCheckerTests`、`SponsorsTests` |
-
-CI 在一次 Debug 测试编译后分应用回归、进程计时、本地化三步运行完整测试。PR 中均为 Advisory；合并到 `main` 后应用回归与进程计时必须通过，本地化仍为 Advisory，随后编译 Release 并校验、上传未签名应用包。绿色 Advisory 任务不保证全部测试通过，请阅读步骤摘要；日志与 `.xcresult` 保存 5 天。同一 PR 的新提交会取消旧检查。
-
-CI 的完整命令见[共用脚本](https://github.com/wzh4869/AppPorts/blob/main/.github/scripts/run-xcode-check.sh)：`prepare-tests` 后依次运行 `regression`、`process`、`localization`，共用同一 runner 和 DerivedData；`release` 执行 Release clean build。调用前设置 `CI_DERIVED_DATA_PATH` 和 `CI_RESULTS_DIR` 为本次验证专用目录，重复运行使用新的结果目录，避免已有 `.xcresult` 冲突。修改共享复制、扫描或传输基础逻辑后，推进 `main` 前还须按 `CLAUDE.md` 完成隔离 runner 的完整验证。
+CI 的完整命令编排以[共用脚本](https://github.com/wzh4869/AppPorts/blob/main/.github/scripts/run-xcode-check.sh)为唯一来源。修改共享复制、扫描或传输基础逻辑后，推进 `main` 前仍须按 `CLAUDE.md` 完成隔离 runner 的完整验证。
 
 ## 本地化 {#section-13}
 
-- 全语言翻译可以在外部贡献者的 PR 中延后，但代码仍须正确接入本地化：新增 key 进入 `AppPorts/Localizable.xcstrings`，AppKit/API 文案使用 `.localized`，动态文案使用格式化 key，语言列表来自 `AppLanguageCatalog`。
-- 未完成翻译时，在 PR 中列出受影响文案、语言、实际回退显示和后续计划；不要用复制英文、删除审计断言或扩大豁免名单来掩盖缺译。AI 助手按 `CLAUDE.md` 与维护者确认本次翻译范围。
-- 字符串目录只修改相关 key 和译文，避免夹带整份目录重排。菜单、弹窗、设置、错误、状态和 onboarding 文案变更后，建议检查 `zh-Hans` 与 `en` 的实际显示。
+- **补齐全部语言是非必须的**：外部贡献者在 PR 中无需补全所有受支持语言的翻译，但代码仍须正确接入本地化——新增 key 进入 `AppPorts/Localizable.xcstrings`，AppKit/API 文案使用 `.localized`，动态文案使用格式化 key，语言列表来自 `AppLanguageCatalog`。
+- 未补齐全部语言时，在 PR 中简述受影响文案、回退显示和后续计划即可；不要用复制英文充当完成翻译、删除审计断言或扩大豁免名单来掩盖缺译。AI 助手按 `CLAUDE.md` 与维护者确认本次翻译范围。
+- **如需补齐或修改翻译，不能破坏原始键顺序**：只对本次涉及的 key 和译文做增量修改，**严禁重排整份 `AppPorts/Localizable.xcstrings` 的既有键顺序**，以免引入大面积无关 diff 和合并冲突。文案变更后建议检查 `zh-Hans` 与 `en` 的实际显示。
 
 更多规则见：[LOCALIZATION.md](https://github.com/wzh4869/AppPorts/blob/main/LOCALIZATION.md)
 

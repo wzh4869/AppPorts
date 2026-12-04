@@ -15,7 +15,7 @@
 
 ## 🧪 测试情况 | Testing
 - [ ] 已在本地 Xcode 环境运行通过 | Passed local Xcode build and run
-- [ ] 如有需要，已运行专项测试（如数据目录或本地化检查） | Ran focused tests if needed (for example data-directory or localization checks)
+- [ ] 如有需要，已运行与改动模块对应的测试 | Ran relevant module tests under `AppPortsTests/` if needed
 - [ ] 核心功能经过手动验证 | Core functions manually verified
 - [ ] 修复了可能导致的权限或异常问题 | Fixed potential permission or exception issues
 
@@ -37,12 +37,12 @@
 > Report passed, failed, skipped, or not-run checks and reasons. Advisory failures do not block merging, but explain whether they relate to this change. AI changes to covered modules must run the relevant tests under CLAUDE.md.
 
 ## 🌐 本地化影响 | Localization Impact
-> 如本次 PR 涉及任何用户可见文案、菜单、弹窗、设置项、错误提示、日志导出文案或状态文案，欢迎同步完成本地化适配；完整翻译可以延后，但代码仍须正确接入本地化，新增 key 须进入字符串目录。延后时说明受影响文案、语言、实际回退显示及后续计划。
+> 补齐全部语言翻译**非必须**；但代码仍须正确接入本地化，新增 key 须进入 `AppPorts/Localizable.xcstrings`。如暂未补全其他语言，请在说明中简述受影响文案与回退情况。**如选择补齐或修改翻译，只能增量改动相关词条，严禁破坏或重排 `Localizable.xcstrings` 的原始键顺序。**
 >
-> Complete translations may be deferred, but code must use the localization system and new keys must enter the catalog. If deferred, list affected text, languages, actual fallback display, and follow-up plans.
+> Completing all translations is **optional**, but code must still use the localization system and add new keys to `AppPorts/Localizable.xcstrings`. If other languages are deferred, briefly note the affected copy and fallback behavior. **If you choose to add or update translations, edit only the relevant entries incrementally and never reorder existing keys in `Localizable.xcstrings`.**
 
 - [ ] 本 PR 不涉及任何用户可见文案 | This PR does not change any user-facing copy
-- [ ] 如涉及用户可见文案，已同步更新 `Localizable.xcstrings` | If user-facing copy changed, `Localizable.xcstrings` was updated in this PR
+- [ ] 如涉及用户可见文案，已同步更新 `Localizable.xcstrings`（且未破坏原始键顺序） | If user-facing copy changed, `Localizable.xcstrings` was updated without reordering existing keys
 - [ ] 如涉及用户可见文案，本次暂未同步本地化，已在说明中写明原因或后续计划 | If user-facing copy changed and localization was not included, I documented the reason or follow-up plan
 - [ ] 如涉及用户可见文案，已检查至少 `zh-Hans` 与 `en` 的实际显示（可选） | If user-facing copy changed, I optionally verified the rendered result in at least `zh-Hans` and `en`
 - [ ] 如涉及用户可见文案，已运行 `LocalizationAuditTests` 或等效本地化检查（可选） | If user-facing copy changed, I optionally ran `LocalizationAuditTests` or an equivalent localization check

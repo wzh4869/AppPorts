@@ -19,7 +19,7 @@ AppPorts 的本地化不再依赖人工记忆，而是依赖三层约束：
 
 ### 翻译范围与验证责任
 
-外部贡献者可以延后完整翻译，但下列代码接入规则仍适用。请在 PR 中列出未完成的文案、语言、实际回退显示和后续计划。AI 助手按 `CLAUDE.md` 与维护者确认范围；不要复制英文充当完成翻译或放宽审计来隐藏缺译。PR 的本地化 CI 为 Advisory，具体贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+补齐全部语言的翻译对外部贡献者而言**非必须**，但下列代码接入规则仍适用。未补齐时，请在 PR 中简述受影响文案、回退显示和后续计划。AI 助手按 `CLAUDE.md` 与维护者确认范围；不要复制英文充当完成翻译或放宽审计来隐藏缺译。**如果选择在 PR 中补齐或修改翻译，只增量编辑涉及的 key 与译文，严禁破坏或重排 `AppPorts/Localizable.xcstrings` 的原始键顺序。** PR 的本地化 CI 为 Advisory，具体贡献流程见 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ### 开发规则
 
@@ -99,7 +99,7 @@ AppPorts localization is now guarded by automation instead of memory:
 
 ### Translation scope and verification responsibilities
 
-External contributors may defer complete translations, but the code-integration rules below still apply. List deferred text, languages, actual fallback display, and follow-up plans in the PR. AI assistants confirm scope with the maintainer under `CLAUDE.md`; do not copy English as a completed translation or weaken auditing to hide gaps. Localization CI is advisory on PRs; see [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow.
+Completing all language translations is **optional** for external contributors, though the code-integration rules below still apply. When translations are left incomplete, briefly note the affected copy, fallback display, and follow-up plan in the PR. AI assistants confirm scope with the maintainer under `CLAUDE.md`; do not copy English as a completed translation or weaken auditing to hide gaps. **If you choose to add or update translations, edit only the relevant keys incrementally and never break or reorder the original key order in `AppPorts/Localizable.xcstrings`.** Localization CI is advisory on PRs; see [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow.
 
 ### Rules
 

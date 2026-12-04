@@ -50,7 +50,7 @@ xcodebuild test -scheme "AppPorts" -destination 'platform=macOS' \
   CODE_SIGNING_ALLOWED=NO -derivedDataPath /tmp/AppPortsDerived
 ```
 
-The test target mixes XCTest and Swift Testing. Use the shared `AppPorts` scheme; there is no separate `AppPortsTests` scheme. Find relevant suites in `AppPortsTests/` and the test navigation in [CONTRIBUTING.md](CONTRIBUTING.md). Check affected callers as well as the changed module.
+The test target mixes XCTest and Swift Testing. Use the shared `AppPorts` scheme; there is no separate `AppPortsTests` scheme. Find relevant suites directly under `AppPortsTests/` and the general testing workflow in [CONTRIBUTING.md](CONTRIBUTING.md). Check affected callers as well as the changed module.
 
 ## Source Exploration
 
