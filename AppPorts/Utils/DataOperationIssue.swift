@@ -26,6 +26,9 @@ enum DataOperationIssue {
         if let underlying = value.userInfo[NSUnderlyingErrorKey] as? Error,
            needsAccessPermission(underlying, depth: depth + 1) { return true }
         let message = error.localizedDescription.lowercased()
-        return message.contains("operation not permitted") || message.contains("permission denied")
+        return message.contains("operation not permitted")
+            || message.contains("permission denied")
+            || message.contains("restricted by sandbox")
+            || message.contains("(-69464)")
     }
 }
