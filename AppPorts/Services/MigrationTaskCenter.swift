@@ -141,6 +141,7 @@ final class MigrationJob: ObservableObject, Identifiable {
     private(set) var startedAt: Date?
     private(set) var startedUptime: TimeInterval?
     var restoredPaused = false
+    var rolledBackCleanly = false
     var restoredFraction: Double?
     var restoredElapsed: TimeInterval?
     var finishedAt: TimeInterval?
@@ -234,6 +235,7 @@ final class MigrationTaskCenter: ObservableObject {
                                    resources: entry.resources, startedAt: entry.startedAt, observedKey: entry.observedKey)
             job.observedResult = entry.observedResult
             job.restoredPaused = entry.paused && (!entry.status.isFinished || entry.status == .attention)
+            job.rolledBackCleanly = entry.rolledBackCleanly ?? false
             job.restoredFraction = entry.fraction
             job.restoredElapsed = entry.elapsed
             job.status = entry.status.isFinished ? entry.status : .attention
@@ -508,6 +510,10 @@ final class MigrationTaskCenter: ObservableObject {
                               ("resource_paths", job.resources.paths.sorted().joined(separator: "\n"))])
                 job.status = .attention
                 job.message = error.localizedDescription
+                if case ContainerVolumeMigrator.AutomaticRecoveryError.restored(_, let retainedDetails) = error,
+                   retainedDetails == nil {
+                    job.rolledBackCleanly = true
+                }
                 if let block = error as? AppMigrationStartBlock, let operation = job.operation {
                     job.blockedAppStart = block
                     let retry = job.retryToken, title = job.title, resources = job.resources

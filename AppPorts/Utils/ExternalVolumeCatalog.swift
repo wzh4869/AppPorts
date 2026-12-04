@@ -26,6 +26,44 @@ enum ExternalVolumeCatalog {
         var name: String { model.isEmpty ? deviceIdentifier : model }
     }
 
+    /// 根据配置记录的外部路径和可选兜底盘，解析卷挂载实际应落到哪块外置盘。
+    enum TargetResolution: Equatable, Sendable {
+        case ready(URL)
+        case encrypted(Candidate)
+        case unavailable
+    }
+
+    static func resolveTarget(recordedBaseURL: URL, catalog: [Candidate],
+                              fallbackURL: URL?) -> TargetResolution {
+        if let matched = matchingCandidate(for: recordedBaseURL, in: catalog) {
+            return matched.isEncrypted ? .encrypted(matched) : .ready(matched.url)
+        }
+        if let fallbackURL, let matched = matchingCandidate(for: fallbackURL, in: catalog) {
+            return matched.isEncrypted ? .encrypted(matched) : .ready(matched.url)
+        }
+        return .unavailable
+    }
+
+    private static func matchingCandidate(for url: URL, in catalog: [Candidate]) -> Candidate? {
+        let target = normalizedPath(url)
+        let matches = catalog.filter { candidate in
+            let root = normalizedPath(candidate.url)
+            return target == root || target.hasPrefix(root == "/" ? "/" : root + "/")
+        }
+        return matches.max { lhs, rhs in
+            let lhsLen = normalizedPath(lhs.url).count
+            let rhsLen = normalizedPath(rhs.url).count
+            if lhsLen != rhsLen { return lhsLen < rhsLen }
+            return lhs.isEncrypted && !rhs.isEncrypted
+        }
+    }
+
+    private static func normalizedPath(_ url: URL) -> String {
+        let path = url.standardizedFileURL.path
+        guard path.count > 1, path.hasSuffix("/") else { return path }
+        return String(path.dropLast())
+    }
+
     static func available(runner: any ShellCommandRunning = ProcessCommandRunner()) async -> [Candidate] {
         let disk = DiskUtility(runner: runner)
         let keys: Set<URLResourceKey> = [

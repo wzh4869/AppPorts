@@ -230,6 +230,35 @@ struct DataOperationSafetyTests {
         #expect(writers.first?.name == "Editor")
     }
 
+    @Test("探测接口排除卷根系统目录警告后仍可返回正常结果或真实写入者")
+    func detectWriterProcessesExcludesVolumeArtifacts() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("WriterProbeArtifacts-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let canonical = root.resolvingSymlinksInPath().standardizedFileURL.path
+        let warning = "lsof: WARNING: can't opendir(\(canonical)/.TemporaryItems): Permission denied\n"
+        struct ArtifactRunner: ShellCommandRunning {
+            let stdout: String
+            let stderr: String
+            func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+                if executable == "/bin/ps" {
+                    return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data(), timedOut: false)
+                }
+                return ShellCommandResult(status: 1, standardOutput: Data(stdout.utf8),
+                                          standardError: Data(stderr.utf8), timedOut: false)
+            }
+        }
+        let safety = DataOperationSafety(runner: ArtifactRunner(stdout: "", stderr: warning))
+        let writers = try await safety.detectWriterProcesses(
+            at: root,
+            excludingRootEntries: ContainerVolumeMigrator.volumeSystemArtifacts
+        )
+        #expect(writers.isEmpty)
+        await #expect(throws: DataOperationSafety.Failure.self) {
+            _ = try await safety.detectWriterProcesses(at: root)
+        }
+    }
+
     /// 返回固定进程表的 `ps`，避免用例依赖真实进程状态。
     private struct ProcessTableRunner: ShellCommandRunning {
         let output: String

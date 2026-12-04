@@ -2306,7 +2306,7 @@ struct DataDirsView: View {
             let safety = DataOperationSafety()
             let writers: [WriterProcess]
             do {
-                writers = try await safety.detectWriterProcesses(at: url)
+                writers = try await safety.detectWriterProcessesForOperation(at: url)
             } catch {
                 // 探测失败不能当作「没有占用」放行：那正是数据可能被写坏的场景。
                 AppLogger.shared.logError("迁移前占用探测失败", error: error,

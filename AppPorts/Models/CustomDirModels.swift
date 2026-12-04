@@ -5,6 +5,7 @@
 //  Created by Codex on 2026/6/26.
 //
 
+import Darwin
 import Foundation
 
 /// 目录迁移的承载方式：符号链接，或在外置盘上建卷并挂载到原路径。
@@ -149,6 +150,7 @@ enum CustomDirValidationError: LocalizedError, Equatable {
     case externalNotDirectory
     case localOutsideHome
     case localIsHome
+    case localProtectedBySystem
     case localIsSymlink
     case localOverlapsManagedDirectory
     case externalInsideLocal
@@ -170,6 +172,8 @@ enum CustomDirValidationError: LocalizedError, Equatable {
             return "本地目录必须位于当前用户目录下".localized
         case .localIsHome:
             return "不能迁移整个用户目录".localized
+        case .localProtectedBySystem:
+            return "此目录受 macOS 系统保护（禁止删除或改名），不能直接迁移整个目录；可以选择它内部的普通子文件夹。".localized
         case .localIsSymlink:
             return "不能迁移软链接目录，请选择真实文件夹".localized
         case .localOverlapsManagedDirectory:
@@ -183,6 +187,14 @@ enum CustomDirValidationError: LocalizedError, Equatable {
 }
 
 enum CustomDirValidator {
+    /// macOS 主目录下默认带 `everyone deny delete` 系统保护锁的标准一级文件夹。
+    /// 这些文件夹本身无法被改名或替换，迁移会在最终切换阶段必然报权限拒绝；
+    /// 但它们内部的普通子文件夹仍可正常迁移。
+    static let systemProtectedHomeDirectoryNames: Set<String> = [
+        "desktop", "documents", "downloads", "library",
+        "movies", "music", "pictures", "public"
+    ]
+
     static func validateLocalDirectory(
         _ localURL: URL,
         existingConfigs: [CustomDirConfig],
@@ -208,6 +220,10 @@ enum CustomDirValidator {
 
         guard isDescendant(localPath, of: homePath) else {
             throw CustomDirValidationError.localOutsideHome
+        }
+
+        if isSystemProtectedDirectory(localURL, homeURL: homeURL) {
+            throw CustomDirValidationError.localProtectedBySystem
         }
 
         for config in existingConfigs {
@@ -292,6 +308,53 @@ enum CustomDirValidator {
             || isSameOrDescendant(resolvedExternalBasePath, of: resolvedHomePath) {
             throw CustomDirValidationError.externalInsideHome
         }
+    }
+
+    /// 判定目录本身是否禁止删除/改名：既覆盖 macOS 标准一级主目录，
+    /// 也实时检查磁盘上的不可变标记（`uchg`/`schg`）和扩展 ACL 的 `deny delete`。
+    static func isSystemProtectedDirectory(
+        _ localURL: URL,
+        homeURL: URL = FileManager.default.homeDirectoryForCurrentUser
+    ) -> Bool {
+        let localPath = normalizedPath(localURL)
+        let homePath = normalizedPath(homeURL)
+        if isDescendant(localPath, of: homePath) {
+            let suffix = String(localPath.dropFirst(homePath.count + 1))
+            if !suffix.contains("/"),
+               systemProtectedHomeDirectoryNames.contains(suffix.lowercased()) {
+                return true
+            }
+        }
+        return isDeleteProtectedOnDisk(localPath)
+    }
+
+    static func isDeleteProtectedOnDisk(_ path: String) -> Bool {
+        var st = stat()
+        if lstat(path, &st) == 0 {
+            let immutableMask = UInt32(UF_IMMUTABLE) | UInt32(SF_IMMUTABLE)
+            if (st.st_flags & immutableMask) != 0 {
+                return true
+            }
+        }
+        guard let acl = acl_get_file(path, ACL_TYPE_EXTENDED) else {
+            return false
+        }
+        defer { acl_free(UnsafeMutableRawPointer(acl)) }
+
+        var entry: acl_entry_t?
+        var status = acl_get_entry(acl, ACL_FIRST_ENTRY.rawValue, &entry)
+        while status == 0, let current = entry {
+            var tag = ACL_UNDEFINED_TAG
+            if acl_get_tag_type(current, &tag) == 0, tag == ACL_EXTENDED_DENY {
+                var permset: acl_permset_t?
+                if acl_get_permset(current, &permset) == 0, let permset,
+                   acl_get_perm_np(permset, ACL_DELETE) == 1 {
+                    return true
+                }
+            }
+            status = acl_get_entry(acl, ACL_NEXT_ENTRY.rawValue, &entry)
+        }
+        return false
     }
 
     private static func isSymbolicLink(at url: URL, fileManager: FileManager) -> Bool {

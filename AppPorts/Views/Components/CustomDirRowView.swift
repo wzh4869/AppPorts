@@ -150,7 +150,7 @@ private struct CustomDirStatusBadge: View {
             return .red
         case CustomDirStatus.mounted:
             return .green
-        case CustomDirStatus.pendingMount:
+        case CustomDirStatus.pendingMount, CustomDirStatus.waitingForUnlock:
             return .orange
         case CustomDirStatus.volumeMissing:
             return .red

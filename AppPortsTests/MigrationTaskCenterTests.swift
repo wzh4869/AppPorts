@@ -512,6 +512,37 @@ struct MigrationTaskCenterTests {
         #expect(fixture.center.activeJob(overlappingAllPaths: [appURL]) == nil)
     }
 
+    @Test("Clean automatic rollback marks job as rolledBackCleanly and persists across reload")
+    func cleanAutomaticRollbackPersistsFlag() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let cleanID = fixture.center.submit(title: "Clean rollback", category: .directories, resources: fixture.resources) { _ in
+            throw ContainerVolumeMigrator.AutomaticRecoveryError.restored(
+                operation: NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES)),
+                retainedDetails: nil
+            )
+        }
+        let cleanJob = try #require(fixture.center.jobs.first(where: { $0.id == cleanID }))
+        await cleanJob.worker?.value
+        #expect(cleanJob.status == .attention)
+        #expect(cleanJob.rolledBackCleanly)
+
+        let retainedID = fixture.center.submit(title: "Retained rollback", category: .directories, resources: fixture.resources) { _ in
+            throw ContainerVolumeMigrator.AutomaticRecoveryError.restored(
+                operation: NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES)),
+                retainedDetails: "Retained copy remains"
+            )
+        }
+        let retainedJob = try #require(fixture.center.jobs.first(where: { $0.id == retainedID }))
+        await retainedJob.worker?.value
+        #expect(retainedJob.status == .attention)
+        #expect(!retainedJob.rolledBackCleanly)
+
+        let reopened = fixture.reopen()
+        #expect(reopened.jobs.first(where: { $0.id == cleanID })?.rolledBackCleanly == true)
+        #expect(reopened.jobs.first(where: { $0.id == retainedID })?.rolledBackCleanly == false)
+    }
+
     @MainActor
     private struct Fixture {
         let root: URL

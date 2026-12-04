@@ -356,6 +356,79 @@ final class CustomDirScannerTests: XCTestCase {
         XCTAssertTrue(pair.local.dataDirItem.isMigratable)
     }
 
+    func testValidatorRejectsSystemProtectedHomeDirectoriesButAllowsSubfolders() throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let downloadsURL = workspace.homeURL.appendingPathComponent("Downloads")
+        let downloadsChildURL = downloadsURL.appendingPathComponent("MyProject")
+        let libraryURL = workspace.homeURL.appendingPathComponent("Library")
+        let libraryChildURL = libraryURL.appendingPathComponent("pnpm/store")
+        try createDirectoryWithPayload(at: downloadsChildURL)
+        try createDirectoryWithPayload(at: libraryChildURL)
+
+        for protectedURL in [downloadsURL, libraryURL] {
+            XCTAssertThrowsError(
+                try CustomDirValidator.validateLocalDirectory(
+                    protectedURL,
+                    existingConfigs: [],
+                    homeURL: workspace.homeURL,
+                    fileManager: fileManager
+                )
+            ) { error in
+                XCTAssertEqual(error as? CustomDirValidationError, .localProtectedBySystem)
+            }
+        }
+
+        XCTAssertNoThrow(
+            try CustomDirValidator.validateLocalDirectory(
+                downloadsChildURL,
+                existingConfigs: [],
+                homeURL: workspace.homeURL,
+                fileManager: fileManager
+            )
+        )
+        XCTAssertNoThrow(
+            try CustomDirValidator.validateLocalDirectory(
+                libraryChildURL,
+                existingConfigs: [],
+                homeURL: workspace.homeURL,
+                fileManager: fileManager
+            )
+        )
+
+        let guardrail = CustomDirLocalOpenPanelGuard(
+            homeURL: workspace.homeURL,
+            existingConfigs: [],
+            fileManager: fileManager
+        )
+        // 用户必须仍能点进 Downloads 挑选其内部子文件夹，但在确认选择 Downloads 本身时应被拦截。
+        XCTAssertTrue(guardrail.shouldEnable(downloadsURL))
+        XCTAssertEqual(guardrail.validationError(for: downloadsURL) as? CustomDirValidationError, .localProtectedBySystem)
+        XCTAssertNil(guardrail.validationError(for: downloadsChildURL))
+    }
+
+    func testValidatorRejectsImmutableDirectoryOnDisk() throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let lockedURL = workspace.homeURL.appendingPathComponent("LockedDir")
+        try createDirectoryWithPayload(at: lockedURL)
+        XCTAssertEqual(chflags(lockedURL.path, UInt32(UF_IMMUTABLE)), 0)
+        defer { _ = chflags(lockedURL.path, 0) }
+
+        XCTAssertThrowsError(
+            try CustomDirValidator.validateLocalDirectory(
+                lockedURL,
+                existingConfigs: [],
+                homeURL: workspace.homeURL,
+                fileManager: fileManager
+            )
+        ) { error in
+            XCTAssertEqual(error as? CustomDirValidationError, .localProtectedBySystem)
+        }
+    }
+
     private func makeMountStore(in rootURL: URL) throws -> ContainerMountStore {
         let url = rootURL.appendingPathComponent("mounts.plist")
         try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)

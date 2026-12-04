@@ -352,6 +352,7 @@ private struct MigrationTaskRow: View {
 struct MigrationTaskDetail: View {
     @State private var showsAppRecovery = false
     @State private var showsDataRecovery = false
+    @State private var hasPendingDataRecovery = false
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var job: MigrationJob
     @ObservedObject private var center: MigrationTaskCenter
@@ -383,7 +384,7 @@ struct MigrationTaskDetail: View {
                         } else if job.status == .attention, let block = job.blockedAppStart, let retry = job.recoveryAction {
                             BlockedAppMigrationButton(block: block, canRetry: { center.canRetry(job.retryToken) }, retry: retry)
                                 .id(ObjectIdentifier(job))
-                        } else if job.status == .attention, job.observedKey == nil {
+                        } else if job.status == .attention, job.observedKey == nil, showsRecoveryButton {
                             Button("处理异常".localized) {
                                 if job.category == .apps { showsAppRecovery = true }
                                 else if job.recoveryAction == nil { showsDataRecovery = true }
@@ -433,6 +434,43 @@ struct MigrationTaskDetail: View {
         .sheet(isPresented: $showsDataRecovery) {
             DataMigrationTaskRecoveryView(job: job)
         }
+        .task(id: "\(job.id.uuidString)-\(job.status.rawValue)-\(job.recoveryAction != nil)") {
+            await refreshPendingDataRecovery()
+        }
+    }
+
+    private var showsRecoveryButton: Bool {
+        if job.category == .apps { return true }
+        if job.recoveryAction != nil { return true }
+        return hasPendingDataRecovery
+    }
+
+    /// 自动回滚干净、账本里没有残留待处理记录的失败任务不展示「处理异常」，
+    /// 避免用户点进去只看到“没有可确认属于此任务的待处理记录”。
+    private func refreshPendingDataRecovery() async {
+        guard job.status == .attention,
+              job.observedKey == nil,
+              job.category != .apps,
+              job.recoveryAction == nil else {
+            hasPendingDataRecovery = false
+            return
+        }
+        let scope = DataTaskRecoveryScope(jobID: job.id, resources: job.resources,
+                                          startedAt: job.startedAt, elapsed: job.elapsed)
+        let hasRecords = await Task.detached(priority: .utility) {
+            do {
+                let inventory = try ContainerMountStore.shared.recordsForInspection()
+                if inventory.validationError != nil { return true }
+                let ids = scope.operationIDs(transfers: inventory.transfers, materials: inventory.preservedMaterials)
+                let hasTransfer = inventory.transfers.contains { $0.retainedCopyRemovedAt == nil && ids.contains($0.id) }
+                let hasMaterial = inventory.preservedMaterials.contains { ids.contains($0.id) }
+                return hasTransfer || hasMaterial
+            } catch {
+                return true
+            }
+        }.value
+        guard !Task.isCancelled else { return }
+        hasPendingDataRecovery = hasRecords
     }
 
     private var resultIcon: String {

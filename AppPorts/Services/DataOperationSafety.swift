@@ -159,15 +159,31 @@ struct DataOperationSafety: Sendable {
         }
     }
 
-    /// 探测占用目标目录的进程，不抛错，供「结束进程」界面使用。
-    ///
-    /// 与 `requireNoKnownWriters` 的区别：这里带 `n` 字段取回打开的文件路径，
-    /// 而且只做观察——杀掉进程后必须重新探测，不能假设目录已经空闲。
-    func detectWriterProcesses(at url: URL, preferWholeVolumeInspection: Bool = false,
-                               excludingRootEntries: Set<String> = []) async throws -> [WriterProcess] {
+    /// UI 迁移/还原/卸载前置检测入口：当目标本身已是活跃挂载点时，
+    /// 走整卷快速探测（`+f`）并跳过 macOS 卷根系统目录（`.Trashes`、
+    /// `.TemporaryItems` 等），与 `ContainerVolumeMigrator.requireNoKnownWriters`
+    /// 保持一致，避免在大卷上逐文件扫描超时或因系统目录无权限误拦还原。
+    func detectWriterProcessesForOperation(at url: URL) async throws -> [WriterProcess] {
+        guard let target = try resolveInspectedTarget(at: url) else { return [] }
+        let isMountPoint: Bool
+        if target.isDirectory,
+           let mountPoint = DiskUtility.mountedVolumePath(containing: target.url),
+           DiskUtility.pathsMatch(mountPoint, target.url.path) {
+            isMountPoint = true
+        } else {
+            isMountPoint = false
+        }
+        return try await detectWriterProcesses(
+            at: url,
+            preferWholeVolumeInspection: isMountPoint,
+            excludingRootEntries: isMountPoint ? ContainerVolumeMigrator.volumeSystemArtifacts : []
+        )
+    }
+
+    private func resolveInspectedTarget(at url: URL) throws -> (url: URL, isDirectory: Bool)? {
         var info = stat()
         guard lstat(url.path, &info) == 0 else {
-            if errno == ENOENT { return [] }
+            if errno == ENOENT { return nil }
             if errno == EACCES || errno == EPERM { throw Failure.accessDenied(url.path) }
             throw Failure.inspection(url.path)
         }
@@ -183,6 +199,18 @@ struct DataOperationSafety: Sendable {
                 directory = target.st_mode & S_IFMT == S_IFDIR
             }
         }
+        return (inspected, directory)
+    }
+
+    /// 探测占用目标目录的进程，供「结束进程」界面使用。
+    ///
+    /// 与 `requireNoKnownWriters` 的区别：这里带 `n` 字段取回打开的文件路径，
+    /// 而且只做观察——杀掉进程后必须重新探测，不能假设目录已经空闲。
+    func detectWriterProcesses(at url: URL, preferWholeVolumeInspection: Bool = false,
+                               excludingRootEntries: Set<String> = []) async throws -> [WriterProcess] {
+        guard let target = try resolveInspectedTarget(at: url) else { return [] }
+        let inspected = target.url
+        let directory = target.isDirectory
         let selection: [String]
         let timeout: TimeInterval
         if preferWholeVolumeInspection, directory,

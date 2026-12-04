@@ -17,6 +17,7 @@ struct MigrationTaskHistoryStore {
         let paused: Bool
         let observedKey: String?
         let observedResult: MigrationJob.ObservedResult?
+        let rolledBackCleanly: Bool?
 
         @MainActor
         init(_ job: MigrationJob) {
@@ -32,6 +33,7 @@ struct MigrationTaskHistoryStore {
             paused = job.status.isFinished ? (job.status == .attention && job.restoredPaused) : job.control.snapshot().pauseRequested
             observedKey = job.observedKey
             observedResult = job.observedResult
+            rolledBackCleanly = job.rolledBackCleanly ? true : nil
         }
     }
 

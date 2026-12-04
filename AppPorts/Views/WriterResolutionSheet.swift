@@ -162,7 +162,7 @@ struct WriterResolutionSheet: View {
             try? await Task.sleep(nanoseconds: 500_000_000)
             let safety = DataOperationSafety()
             do {
-                still = try await safety.detectWriterProcesses(at: URL(fileURLWithPath: targetPath))
+                still = try await safety.detectWriterProcessesForOperation(at: URL(fileURLWithPath: targetPath))
             } catch {
                 busy = false
                 errorMessage = "无法检查目录是否被占用，已停止操作：".localized + targetPath
@@ -197,7 +197,7 @@ struct WriterResolutionSheet: View {
         let safety = DataOperationSafety()
         let still: [WriterProcess]
         do {
-            still = try await safety.detectWriterProcesses(at: URL(fileURLWithPath: targetPath))
+            still = try await safety.detectWriterProcessesForOperation(at: URL(fileURLWithPath: targetPath))
         } catch {
             busy = false
             errorMessage = "无法检查目录是否被占用，已停止操作：".localized + targetPath
