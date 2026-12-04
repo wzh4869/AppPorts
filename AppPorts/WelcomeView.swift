@@ -9,10 +9,10 @@ import SwiftUI
 
 // MARK: - 欢迎界面
 
-/// 三步式欢迎界面与升级老用户一次性「边界与共识」确认页。
+/// 四步式欢迎界面与升级老用户一次性「新版本说明 / 边界与共识」引导页。
 ///
-/// - `.fullOnboarding`（全新用户）：① 核心能力概览 → ② 边界与共识（勾选确认） → ③ 准备情况
-/// - `.boundaryConsensusOnly`（升级老用户）：单屏「边界与共识」（勾选确认一次即进入主界面，不改动 `welcomeCompleted`）
+/// - `.fullOnboarding`（全新用户）：① 核心能力概览 → ② 选择应用图标 → ③ 边界与共识（勾选确认） → ④ 准备情况
+/// - `.upgrade(steps:)`（升级老用户）：按版本差距展示一次「新版本说明」与/或「边界与共识」，完成后不改动 `welcomeCompleted`
 struct WelcomeView: View {
     /// 完成完整欢迎引导后写入的键，供 `LegacyPermissionResetter` 区分新老用户。
     static let completionDefaultsKey = WelcomeLaunchPolicy.welcomeCompletedDefaultsKey
@@ -27,7 +27,7 @@ struct WelcomeView: View {
     @ObservedObject private var languageManager = LanguageManager.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// 当前步骤（`.fullOnboarding`: 0 概览，1 边界与共识，2 准备情况；`.boundaryConsensusOnly`: 固定 0）
+    /// 当前步骤索引（对应 `mode.steps`）
     @State private var step = 0
 
     /// 用户是否已勾选确认边界与数据风险
@@ -39,16 +39,25 @@ struct WelcomeView: View {
     /// 居中内容列宽度上限，兼顾中英文长句阅读节奏与主窗口最小宽度（930pt）。
     private let contentMaxWidth: CGFloat = 620
 
+    private var steps: [WelcomeStep] {
+        mode.steps
+    }
+
     private var stepCount: Int {
-        mode == .fullOnboarding ? 3 : 1
+        steps.count
+    }
+
+    private var currentStep: WelcomeStep {
+        guard steps.indices.contains(step) else { return .intro }
+        return steps[step]
     }
 
     private var isBoundaryStep: Bool {
-        mode == .boundaryConsensusOnly || step == 1
+        currentStep == .boundaryConsensus
     }
 
     private var isHeroStep: Bool {
-        mode == .fullOnboarding && step == 0
+        currentStep == .intro
     }
 
     private var isPrimaryButtonDisabled: Bool {
@@ -57,9 +66,12 @@ struct WelcomeView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if isBoundaryStep {
+            switch currentStep {
+            case .boundaryConsensus:
                 boundaryPageBody
-            } else {
+            case .whatsNew(let pageIndex):
+                whatsNewPageBody(pageIndex: pageIndex)
+            case .intro, .appIcon, .readiness:
                 standardPageBody
             }
 
@@ -84,6 +96,44 @@ struct WelcomeView: View {
         .onAppear {
             contentIn = true
         }
+    }
+
+    // MARK: - 新版本说明页（升级老用户首次打开分页演示）
+
+    private func whatsNewPageBody(pageIndex: Int) -> some View {
+        let release = WhatsNewCatalog.current
+        let safeIndex = release.pages.indices.contains(pageIndex) ? pageIndex : 0
+        let page = release.pages[safeIndex]
+
+        return GeometryReader { geometry in
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(alignment: .center, spacing: 10) {
+                        AppPortsBrandIconView()
+                            .frame(width: 30, height: 30)
+                            .accessibilityHidden(true)
+
+                        Text(String(format: "AppPorts %@ 更新内容".localized, release.version))
+                            .font(.system(size: 13.5, weight: .semibold))
+                            .foregroundStyle(.secondary)
+
+                        Spacer(minLength: 0)
+                    }
+                    // 右侧为右上角语言切换胶囊预留安全空间，避免窄窗口标题重叠。
+                    .padding(.trailing, 120)
+
+                    WhatsNewPageView(page: page)
+                        .id(page.id)
+                }
+                .frame(maxWidth: contentMaxWidth, alignment: .leading)
+                .padding(.horizontal, 36)
+                .padding(.vertical, 24)
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height, alignment: .center)
+            }
+        }
+        .transition(.opacity)
+        .opacity(contentIn ? 1 : 0)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: contentIn)
     }
 
     // MARK: - 边界与共识页（无顶部分隔线，整体流畅排印）
@@ -141,7 +191,8 @@ struct WelcomeView: View {
 
     @ViewBuilder
     private var standardHeader: some View {
-        if isHeroStep {
+        switch currentStep {
+        case .intro:
             VStack(spacing: 12) {
                 HeroIcon()
 
@@ -161,7 +212,31 @@ struct WelcomeView: View {
             .opacity(contentIn ? 1 : 0)
             .offset(y: (contentIn || reduceMotion) ? 0 : 10)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.5).delay(0.12), value: contentIn)
-        } else {
+
+        case .appIcon:
+            HStack(alignment: .center, spacing: 14) {
+                AppPortsBrandIconView()
+                    .frame(width: 56, height: 56)
+                    .shadow(color: .black.opacity(0.12), radius: 8, x: 0, y: 4)
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("选择应用图标".localized)
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(.primary)
+
+                    Text("挑选一款喜欢的图标风格，之后随时可在「设置」中更换。".localized)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(.trailing, 120)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+        case .readiness, .whatsNew, .boundaryConsensus:
             HStack(alignment: .center, spacing: 12) {
                 AppPortsBrandIconView()
                     .frame(width: 52, height: 52)
@@ -189,15 +264,23 @@ struct WelcomeView: View {
     @ViewBuilder
     private var standardStepContent: some View {
         Group {
-            if isHeroStep {
+            switch currentStep {
+            case .intro:
                 introCards
-            } else {
+            case .appIcon:
+                appIconCard
+            case .readiness, .whatsNew, .boundaryConsensus:
                 readinessCards
             }
         }
         .opacity(contentIn ? 1 : 0)
         .offset(y: (contentIn || reduceMotion) ? 0 : 12)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.48).delay(0.24), value: contentIn)
+    }
+
+    private var appIconCard: some View {
+        AppIconPickerView()
+            .editorialCardStyle(padding: 18)
     }
 
     private var introCards: some View {
@@ -213,7 +296,7 @@ struct WelcomeView: View {
                 icon: "cylinder.split.1x2",
                 color: BoundaryConsensusStyle.mutedTeal,
                 title: "容器与数据分离迁移".localized,
-                detail: "适用的容器数据默认通过 APFS 挂载迁移，保留应用原始签名；普通数据、开发工具与自选目录按适用条件使用符号链接。".localized
+                detail: "适用的容器数据默认通过 APFS 卷挂载迁移，保留应用原始签名；普通数据、开发工具与自选目录支持按需选择符号链接或 APFS 卷挂载迁移。".localized
             )
 
             FeatureCard(
@@ -236,7 +319,8 @@ struct WelcomeView: View {
     private var readinessCards: some View {
         ReadinessCheckView(
             refreshPlacement: .bottom,
-            footnote: "完成后可在「设置」中重新检查".localized
+            footnote: "完成后可在「设置」中重新检查".localized,
+            showsLegacyPermissionReset: false
         )
     }
 
@@ -271,7 +355,7 @@ struct WelcomeView: View {
 
                 Spacer(minLength: 0)
 
-                if mode == .fullOnboarding && step > 0 {
+                if stepCount > 1 && step > 0 {
                     Button(action: goBack) {
                         Text("上一步".localized)
                             .font(.system(size: 13, weight: .semibold))
@@ -311,11 +395,14 @@ struct WelcomeView: View {
     }
 
     private var primaryButtonTitle: String {
+        guard step == stepCount - 1 else {
+            return "继续".localized
+        }
         switch mode {
-        case .boundaryConsensusOnly:
-            return "确认并进入 AppPorts".localized
         case .fullOnboarding:
-            return step == stepCount - 1 ? "开始使用".localized : "继续".localized
+            return "开始使用".localized
+        case .upgrade:
+            return isBoundaryStep ? "确认并进入 AppPorts".localized : "进入 AppPorts".localized
         }
     }
 
@@ -365,9 +452,16 @@ struct WelcomeView: View {
         case .fullOnboarding:
             WelcomeLaunchPolicy.recordFullOnboardingCompleted()
             AppLogger.shared.log("已完成欢迎引导与边界共识确认")
-        case .boundaryConsensusOnly:
-            WelcomeLaunchPolicy.recordBoundaryConsensusAcknowledged()
-            AppLogger.shared.log("升级老用户已确认边界与共识")
+        case .upgrade(let upgradeSteps):
+            WelcomeLaunchPolicy.recordUpgradeCompleted(steps: upgradeSteps)
+            let hasWhatsNew = upgradeSteps.contains(where: \.isWhatsNew)
+            if hasWhatsNew && upgradeSteps.contains(.boundaryConsensus) {
+                AppLogger.shared.log("升级老用户已完成新版本说明与边界共识确认")
+            } else if hasWhatsNew {
+                AppLogger.shared.log("升级老用户已确认新版本说明")
+            } else {
+                AppLogger.shared.log("升级老用户已确认边界与共识")
+            }
         }
 
         if reduceMotion {

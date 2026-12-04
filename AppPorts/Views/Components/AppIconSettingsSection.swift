@@ -21,7 +21,6 @@ struct AppPortsBrandIconView: View {
 struct AppIconSettingsSection: View {
     @ObservedObject private var appIconManager: AppIconManager
     @ObservedObject private var languageManager = LanguageManager.shared
-    @State private var hoveredChoice: AppIconChoice?
 
     init(appIconManager: AppIconManager? = nil) {
         self.appIconManager = appIconManager ?? .shared
@@ -29,19 +28,39 @@ struct AppIconSettingsSection: View {
 
     var body: some View {
         AppSettingsGroup(title: "应用图标".localized) {
-            VStack(alignment: .leading, spacing: 12) {
-                HStack(spacing: 12) {
-                    ForEach(AppIconChoice.allCases) { choice in
-                        iconChoiceButton(for: choice)
-                    }
-                }
+            AppIconPickerView(appIconManager: appIconManager)
+                .padding(AppSettingsStyle.panelInset)
+        }
+    }
+}
 
+/// 可复用的四选一应用图标选择视图，供设置页、欢迎引导页与新版本说明复用。
+@MainActor
+struct AppIconPickerView: View {
+    @ObservedObject private var appIconManager: AppIconManager
+    @ObservedObject private var languageManager = LanguageManager.shared
+    @State private var hoveredChoice: AppIconChoice?
+    private let showsFootnote: Bool
+
+    init(appIconManager: AppIconManager? = nil, showsFootnote: Bool = true) {
+        self.appIconManager = appIconManager ?? .shared
+        self.showsFootnote = showsFootnote
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                ForEach(AppIconChoice.allCases) { choice in
+                    iconChoiceButton(for: choice)
+                }
+            }
+
+            if showsFootnote {
                 Text("仅在应用运行时生效；退出后，访达中仍显示默认图标。".localized)
                     .font(AppSettingsStyle.secondaryFont)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            .padding(AppSettingsStyle.panelInset)
         }
     }
 

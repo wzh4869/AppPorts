@@ -199337,6 +199337,1910 @@
           }
         }
       }
+    },
+    "选择应用图标" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختيار أيقونة التطبيق"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠓⠕⠕⠎⠑ ⠠⠁⠏⠏ ⠠⠊⠉⠕⠝"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-Symbol auswählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose App Icon"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elekti apan ikonon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir icono de la app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisir l’icône de l’app"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ऐप आइकन चुनें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih Ikon Aplikasi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli icona dell’app"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリアイコンを選択"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱 아이콘 선택"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-icoon kiezen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz ikonę aplikacji"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolher ícone do app"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите значок приложения"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกไอคอนแอป"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama Simgesini Seç"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn biểu tượng ứng dụng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择应用图标"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇應用程式圖示"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選澤應鼡圖標"
+          }
+        }
+      }
+    },
+    "挑选一款喜欢的图标风格，之后随时可在「设置」中更换。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر نمط الأيقونة الذي تفضله؛ يمكنك تغييره في أي وقت من الإعدادات."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠏⠊⠉⠅ ⠁⠝ ⠊⠉⠕⠝ ⠎⠞⠽⠇⠑ ⠽⠕⠥ ⠇⠊⠅⠑. ⠠⠽⠕⠥ ⠉⠁⠝ ⠉⠓⠁⠝⠛⠑ ⠊⠞ ⠁⠝⠽⠞⠊⠍⠑ ⠊⠝ ⠠⠎⠑⠞⠞⠊⠝⠛⠎."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle deinen bevorzugten Symbolstil. Du kannst ihn jederzeit in den Einstellungen ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pick an icon style you like. You can change it anytime in Settings."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elektu ikonstilon, kiun vi ŝatas. Vi povas ŝanĝi ĝin iam ajn en Agordoj."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige el estilo de icono que prefieras. Puedes cambiarlo en cualquier momento en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez le style d’icône qui vous plaît. Vous pourrez le modifier à tout moment dans les Réglages."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपनी पसंद की आइकन शैली चुनें। आप इसे कभी भी सेटिंग्स में बदल सकते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih gaya ikon yang Anda sukai. Anda dapat mengubahnya kapan saja di Pengaturan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli lo stile di icona che preferisci. Puoi cambiarlo in qualsiasi momento nelle Impostazioni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お好みのアイコンスタイルを選んでください。あとから「設定」でいつでも変更できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "원하는 아이콘 스타일을 선택하세요. 나중에 설정에서 언제든지 변경할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies een icoonstijl die je mooi vindt. Je kunt dit op elk moment wijzigen in Instellingen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz ulubiony styl ikony. Możesz go zmienić w dowolnym momencie w Ustawieniach."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha o estilo de ícone de sua preferência. Você pode alterá-lo a qualquer momento em Ajustes."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите понравившийся стиль значка. Его можно в любой момент изменить в Настройках."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกรูปแบบไอคอนที่คุณชอบ คุณสามารถเปลี่ยนได้ทุกเมื่อในการตั้งค่า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beğendiğiniz simge stilini seçin. İstediğiniz zaman Ayarlar’dan değiştirebilirsiniz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn kiểu biểu tượng bạn thích. Bạn có thể thay đổi bất cứ lúc nào trong Cài đặt."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "挑选一款喜欢的图标风格，之后随时可在「设置」中更换。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "挑選一款喜歡的圖示風格，之後隨時可在「設定」中更換。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "挑選一款囍歡啲圖標風格，之後隨時可在「設置」中更換。"
+          }
+        }
+      }
+    },
+    "适用的容器数据默认通过 APFS 卷挂载迁移，保留应用原始签名；普通数据、开发工具与自选目录支持按需选择符号链接或 APFS 卷挂载迁移。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُرحّل بيانات الحاويات المؤهلة افتراضياً عبر ربط وحدة APFS مع الحفاظ على التوقيع الأصلي للتطبيق؛ وتدعم البيانات العادية وأدوات التطوير والمجلدات المخصصة اختيار الروابط الرمزية أو ربط وحدة APFS حسب الحاجة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠑⠇⠊⠛⠊⠃⠇⠑ ⠉⠕⠝⠞⠁⠊⠝⠑⠗ ⠙⠁⠞⠁ ⠍⠊⠛⠗⠁⠞⠑⠎ ⠧⠊⠁ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠧⠕⠇⠥⠍⠑ ⠍⠕⠥⠝⠞⠊⠝⠛ ⠃⠽ ⠙⠑⠋⠁⠥⠇⠞ ⠞⠕ ⠏⠗⠑⠎⠑⠗⠧⠑ ⠕⠗⠊⠛⠊⠝⠁⠇ ⠁⠏⠏ ⠎⠊⠛⠝⠁⠞⠥⠗⠑⠎; ⠗⠑⠛⠥⠇⠁⠗ ⠙⠁⠞⠁, ⠙⠑⠧⠑⠇⠕⠏⠑⠗ ⠞⠕⠕⠇⠎, ⠁⠝⠙ ⠉⠥⠎⠞⠕⠍ ⠋⠕⠇⠙⠑⠗⠎ ⠎⠥⠏⠏⠕⠗⠞ ⠉⠓⠕⠕⠎⠊⠝⠛ ⠑⠊⠞⠓⠑⠗ ⠎⠽⠍⠇⠊⠝⠅⠎ ⠕⠗ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠧⠕⠇⠥⠍⠑ ⠍⠕⠥⠝⠞⠎."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geeignete Container-Daten werden standardmäßig per APFS-Volume-Mount migriert, sodass die Originalsignatur erhalten bleibt; normale Daten, Entwicklertools und eigene Ordner unterstützen wahlweise symbolische Links oder APFS-Volume-Mounts."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eligible container data migrates via APFS volume mounting by default to preserve original app signatures; regular data, developer tools, and custom folders support choosing either symlinks or APFS volume mounts."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taŭgaj ujaj datumoj defaŭlte migras per APFS-volumena muntado konservante originalajn subskribojn; ordinaraj datumoj, evoluigiloj kaj propraj dosierujoj subtenas elekton inter simbolaj ligiloj aŭ APFS-volumena muntado."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los datos de contenedor compatibles se migran de forma predeterminada mediante montaje de volumen APFS para conservar la firma original; los datos comunes, herramientas de desarrollo y carpetas personalizadas permiten elegir entre enlaces simbólicos o montaje de volumen APFS."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les données de conteneur compatibles migrent par défaut via montage de volume APFS afin de préserver la signature d’origine ; les données classiques, outils de développement et dossiers personnalisés permettent de choisir entre liens symboliques et montage de volume APFS."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "योग्य कंटेनर डेटा मूल ऐप हस्ताक्षर सुरक्षित रखते हुए डिफ़ॉल्ट रूप से APFS वॉल्यूम माउंट द्वारा माइग्रेट होता है; सामान्य डेटा, डेवलपर टूल और कस्टम फ़ोल्डर आवश्यकता के अनुसार सिमलिंक या APFS वॉल्यूम माउंट चुनने का समर्थन करते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data kontainer yang memenuhi syarat dimigrasi secara default melalui mount volume APFS untuk menjaga tanda tangan asli aplikasi; data biasa, alat pengembang, dan folder kustom mendukung pilihan symlink atau mount volume APFS sesuai kebutuhan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I dati dei contenitori idonei vengono migrati per impostazione predefinita tramite montaggio di volumi APFS preservando la firma originale; dati ordinari, strumenti di sviluppo e cartelle personalizzate consentono di scegliere tra link simbolici o montaggio di volumi APFS."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対象となるコンテナデータは既定で APFS ボリュームマウントにより移行してアプリの元署名を維持します。通常データ・開発ツール・カスタムフォルダは必要に応じてシンボリックリンクと APFS ボリュームマウントを選択できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "지원되는 컨테이너 데이터는 기본적으로 APFS 볼륨 마운트로 마이그레이션해 앱 원본 서명을 유지하며, 일반 데이터·개발 도구·사용자 지정 폴더는 필요에 따라 심볼릭 링크 또는 APFS 볼륨 마운트를 선택할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschikte containergegevens worden standaard gemigreerd via APFS-volume-mounts met behoud van de oorspronkelijke handtekening; gewone gegevens, ontwikkeltools en eigen mappen ondersteunen naar keuze symlinks of APFS-volume-mounts."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kwalifikujące się dane kontenerów są domyślnie migrowane przez montowanie woluminu APFS z zachowaniem oryginalnego podpisu aplikacji; zwykłe dane, narzędzia deweloperskie i własne foldery pozwalają wybrać dowiązania symboliczne lub montowanie woluminu APFS."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dados de contêiner compatíveis são migrados por padrão via montagem de volume APFS para preservar a assinatura original; dados comuns, ferramentas de desenvolvimento e pastas personalizadas permitem escolher entre links simbólicos ou montagem de volume APFS."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подходящие данные контейнеров по умолчанию переносятся через монтирование тома APFS с сохранением исходной подписи приложения; обычные данные, инструменты разработки и пользовательские папки поддерживают выбор между символическими ссылками и монтированием тома APFS."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ข้อมูลคอนเทนเนอร์ที่รองรับจะย้ายด้วยการเมานต์โวลุ่ม APFS เป็นค่าเริ่มต้นเพื่อคงลายเซ็นเดิมของแอป ส่วนข้อมูลทั่วไป เครื่องมือนักพัฒนา และโฟลเดอร์กำหนดเองสามารถเลือกใช้สัญลักษณ์ลิงก์หรือการเมานต์โวลุ่ม APFS ได้ตามต้องการ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygun kapsayıcı verileri, uygulamanın özgün imzasını koruyarak varsayılan olarak APFS birim bağlama ile taşınır; normal veriler, geliştirici araçları ve özel klasörler ihtiyaca göre sembolik bağlantı veya APFS birim bağlama seçeneğini destekler."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu vùng chứa phù hợp mặc định được di chuyển qua gắn phân vùng APFS để giữ nguyên chữ ký gốc của ứng dụng; dữ liệu thông thường, công cụ phát triển và thư mục tùy chỉnh cho phép chọn liên kết tượng trưng hoặc gắn phân vùng APFS theo nhu cầu."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "适用的容器数据默认通过 APFS 卷挂载迁移，保留应用原始签名；普通数据、开发工具与自选目录支持按需选择符号链接或 APFS 卷挂载迁移。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "適用的容器資料預設透過 APFS 卷宗掛載遷移，保留應用程式原始簽章；一般資料、開發工具與自選目錄支援依需求選擇符號連結或 APFS 卷宗掛載遷移。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "適用啲容器數據默認通過 APFS 卷掛載遷移，保留應鼡原始簽名；普通數據、開發工具與自選目錄支持按需選澤符號鏈接或 APFS 卷掛載遷移。"
+          }
+        }
+      }
+    },
+    "AppPorts %@ 更新内容" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما الجديد في AppPorts %@"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠺⠓⠁⠞’⠎ ⠠⠝⠑⠺ ⠊⠝ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuigkeiten in AppPorts %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What’s New in AppPorts %@"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kio novas en AppPorts %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novedades de AppPorts %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveautés d’AppPorts %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts %@ में नया क्या है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yang Baru di AppPorts %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novità di AppPorts %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts %@ の新機能"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts %@ 새로운 기능"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuw in AppPorts %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Co nowego w AppPorts %@"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novidades do AppPorts %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Что нового в AppPorts %@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "มีอะไรใหม่ใน AppPorts %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts %@ Yenilikleri"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Có gì mới trong AppPorts %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts %@ 更新内容"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts %@ 更新內容"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts %@ 哽新內容"
+          }
+        }
+      }
+    },
+    "更新说明" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ما الجديد"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠺⠓⠁⠞’⠎ ⠠⠝⠑⠺"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuigkeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What’s New"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novaj trajtoj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novedades"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveautés"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "क्या नया है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yang Baru"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novità"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新機能"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새로운 기능"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wat is er nieuw"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Co nowego"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novidades"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Что нового"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "มีอะไรใหม่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yenilikler"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Có gì mới"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新说明"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新說明"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "哽新說明"
+          }
+        }
+      }
+    },
+    "进入 AppPorts" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الانتقال إلى AppPorts"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠑⠝⠞⠑⠗ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter AppPorts"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eniri AppPorts"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrar en AppPorts"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accéder à AppPorts"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts खोलें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masuk ke AppPorts"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri AppPorts"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts を開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts 시작하기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts openen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przejdź do AppPorts"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrar no AppPorts"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перейти в AppPorts"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เข้าสู่ AppPorts"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts’a Gir"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vào AppPorts"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "进入 AppPorts"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "進入 AppPorts"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "進入 AppPorts"
+          }
+        }
+      }
+    },
+    "全新液态玻璃图标与四款图标切换" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أيقونة الزجاج السائل الجديدة والتبديل بين 4 أيقونات"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠝⠑⠺ ⠠⠇⠊⠟⠥⠊⠙ ⠠⠛⠇⠁⠎⠎ ⠠⠊⠉⠕⠝ ⠁⠝⠙ ⠠⠋⠕⠥⠗ ⠠⠎⠺⠊⠞⠉⠓⠁⠃⠇⠑ ⠠⠎⠞⠽⠇⠑⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Liquid-Glass-Symbol und vier Symbolstile"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Liquid Glass Icon and Four Switchable Styles"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nova likvovitra ikono kaj kvar ŝanĝeblaj stiloj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo icono Liquid Glass y cuatro estilos intercambiables"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouvelle icône Verre liquide et quatre styles au choix"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नया लिक्विड ग्लास आइकन और चार आइकन विकल्प"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikon Liquid Glass Baru dan Empat Pilihan Gaya"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuova icona Liquid Glass e quattro stili selezionabili"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しいリキッドグラスアイコンと 4 種類のアイコン切替"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새로운 리퀴드 글래스 아이콘 및 4가지 아이콘 전환"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuw Liquid Glass-icoon en vier wisselbare stijlen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowa ikona Liquid Glass i cztery style do wyboru"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novo ícone Liquid Glass e quatro estilos alternáveis"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новый значок Liquid Glass и четыре стиля на выбор"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไอคอน Liquid Glass ใหม่พร้อมตัวเลือก 4 สไตล์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni Sıvı Cam Simgesi ve Dört Simge Seçeneği"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biểu tượng Liquid Glass mới và bốn phong cách chuyển đổi"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全新液态玻璃图标与四款图标切换"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全新液態玻璃圖示與四款圖示切換"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全新液態玻璃圖標與四款圖標切換"
+          }
+        }
+      }
+    },
+    "默认应用图标升级为原生液态玻璃风格，并支持在液态玻璃、湛蓝、素白、经典四款之间随时切换；之后也可在「设置」中更改。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت ترقية الأيقونة الافتراضية إلى تصميم الزجاج السائل الأصلي مع إمكانية التبديل بين الأيقونات الأربع في أي وقت؛ ويمكنك تغييرها لاحقاً من الإعدادات."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠑ ⠙⠑⠋⠁⠥⠇⠞ ⠊⠉⠕⠝ ⠝⠕⠺ ⠥⠎⠑⠎ ⠝⠁⠞⠊⠧⠑ ⠠⠇⠊⠟⠥⠊⠙ ⠠⠛⠇⠁⠎⠎, ⠺⠊⠞⠓ ⠊⠝⠎⠞⠁⠝⠞ ⠎⠺⠊⠞⠉⠓⠊⠝⠛ ⠁⠍⠕⠝⠛ ⠠⠇⠊⠟⠥⠊⠙ ⠠⠛⠇⠁⠎⠎, ⠠⠁⠵⠥⠗⠑, ⠠⠋⠗⠕⠎⠞, ⠁⠝⠙ ⠠⠉⠇⠁⠎⠎⠊⠉. ⠠⠽⠕⠥ ⠉⠁⠝ ⠉⠓⠁⠝⠛⠑ ⠊⠞ ⠁⠝⠽⠞⠊⠍⠑ ⠊⠝ ⠠⠎⠑⠞⠞⠊⠝⠛⠎."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Standardsymbol wurde auf natives Liquid Glass aktualisiert. Du kannst jederzeit zwischen den vier Stilen wechseln oder deine Wahl später in den Einstellungen ändern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The default icon now uses native Liquid Glass, with instant switching among Liquid Glass, Azure, Frost, and Classic. You can change it anytime in Settings."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La defaŭlta ikono nun uzas nativan likvovitran stilon, kun tuja ŝanĝo inter kvar stiloj; vi ankaŭ povas ŝanĝi ĝin poste en Agordoj."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El icono predeterminado adopta el estilo nativo Liquid Glass y puedes cambiar entre Liquid Glass, Azul intenso, Blanco puro y Clásico en cualquier momento desde aquí o en Ajustes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’icône par défaut adopte le style natif Verre liquide et vous pouvez alterner entre les quatre styles à tout moment, ici ou plus tard dans les Réglages."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डिफ़ॉल्ट आइकन अब नेटिव लिक्विड ग्लास शैली में है और आप चार आइकन विकल्पों में से कभी भी चुन सकते हैं; इसे बाद में सेटिंग्स में भी बदला जा सकता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ikon bawaan kini hadir dalam gaya Liquid Glass asli dan dapat diganti di antara empat pilihan kapan saja; Anda juga dapat mengubahnya nanti di Pengaturan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’icona predefinita adotta lo stile nativo Liquid Glass e puoi alternare tra i quattro stili in qualsiasi momento, anche in seguito nelle Impostazioni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "デフォルトアイコンをネイティブのリキッドグラス調に刷新し、4 種類のスタイルをいつでも切り替えられるようになりました。あとから「設定」でも変更できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기본 앱 아이콘이 네이티브 리퀴드 글래스 스타일로 업그레이드되었으며 4가지 아이콘을 언제든 전환할 수 있습니다. 나중에 설정에서도 변경할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het standaardicoon is vernieuwd naar native Liquid Glass en je kunt direct wisselen tussen de vier stijlen; je kunt dit later altijd wijzigen in Instellingen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domyślna ikona korzysta z natywnego stylu Liquid Glass i pozwala w dowolnej chwili przełączać cztery style; możesz ją także zmienić później w Ustawieniach."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O ícone padrão agora usa o estilo nativo Liquid Glass e permite alternar entre os quatro modelos a qualquer momento; também é possível mudar depois em Ajustes."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Значок по умолчанию обновлён до нативного стиля Liquid Glass с мгновенным переключением между четырьмя вариантами; его также можно изменить позже в Настройках."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไอคอนเริ่มต้นอัปเกรดเป็นสไตล์ Liquid Glass แบบเนทีฟ และสลับระหว่างทั้ง 4 แบบได้ทุกเมื่อ หรือเปลี่ยนภายหลังในการตั้งค่าได้เช่นกัน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan simge yerel Sıvı Cam stiline yükseltildi ve dört stil arasında istediğiniz zaman geçiş yapabilirsiniz; daha sonra Ayarlar’dan da değiştirebilirsiniz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Biểu tượng mặc định được nâng cấp lên phong cách Liquid Glass nguyên bản và có thể chuyển đổi giữa bốn kiểu bất cứ lúc nào; bạn cũng có thể đổi lại trong Cài đặt."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认应用图标升级为原生液态玻璃风格，并支持在液态玻璃、湛蓝、素白、经典四款之间随时切换；之后也可在「设置」中更改。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預設應用程式圖示升級為原生液態玻璃風格，並支援在液態玻璃、湛藍、素白、經典四款之間隨時切換；之後也可在「設定」中更改。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默認應鼡圖標升級爲原生液態玻璃風格，並支持在液態玻璃、湛藍、素白、經典四款之間隨時切換；之後也可在「設置」中更改。"
+          }
+        }
+      }
+    },
+    "自定义与工具目录支持卷挂载迁移与还原" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ترحيل واستعادة مجلدات الأدوات والمجلدات المخصصة عبر ربط وحدات APFS"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠧⠕⠇⠥⠍⠑-⠠⠍⠕⠥⠝⠞ ⠠⠍⠊⠛⠗⠁⠞⠊⠕⠝ & ⠠⠗⠑⠎⠞⠕⠗⠑ ⠋⠕⠗ ⠠⠉⠥⠎⠞⠕⠍ ⠁⠝⠙ ⠠⠞⠕⠕⠇ ⠠⠋⠕⠇⠙⠑⠗⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume-Mount-Migration und Wiederherstellung für Tool- und eigene Ordner"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume-Mount Migration & Restore for Custom and Tool Folders"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volumen-munta migrado kaj restarigo por ilaj kaj propraj dosierujoj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migración y restauración por montaje de volumen para carpetas personalizadas y de herramientas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migration et restauration par montage de volume pour les dossiers d’outils et personnalisés"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कस्टम और टूल फ़ोल्डर के लिए वॉल्यूम-माउंट माइग्रेशन और रीस्टोर"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migrasi & Pemulihan Mount Volume untuk Folder Kustom dan Alat"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migrazione e ripristino tramite montaggio volume per cartelle personalizzate e di strumenti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開発ツール・カスタムフォルダのボリュームマウント移行と復元"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도구 및 사용자 지정 폴더의 볼륨 마운트 마이그레이션 및 복원"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume-mount-migratie en herstel voor aangepaste en toolmappen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migracja i przywracanie przez montowanie woluminu dla folderów narzędzi i własnych"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migração e restauração por montagem de volume para pastas personalizadas e de ferramentas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перенос и возврат папок инструментов и пользовательских папок через монтирование тома"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ย้ายและกู้คืนโฟลเดอร์เครื่องมือและโฟลเดอร์กำหนดเองด้วยการเมานต์โวลุ่ม"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Özel ve Araç Klasörleri için Birim Bağlamalı Taşıma ve Geri Yükleme"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di chuyển và khôi phục bằng gắn phân vùng cho thư mục công cụ và tùy chỉnh"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定义与工具目录支持卷挂载迁移与还原"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自訂與工具目錄支援卷宗掛載遷移與還原"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自定義與工具目錄支持卷掛載遷移與還原"
+          }
+        }
+      }
+    },
+    "数据与目录迁移/还原前自动拦截进程占用" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتشاف العمليات النشطة قبل ترحيل أو استعادة البيانات والمجلدات"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠉⠞⠊⠧⠑ ⠠⠏⠗⠕⠉⠑⠎⠎ ⠠⠛⠥⠁⠗⠙ ⠠⠃⠑⠋⠕⠗⠑ ⠠⠙⠁⠞⠁ & ⠠⠋⠕⠇⠙⠑⠗ ⠠⠍⠊⠛⠗⠁⠞⠊⠕⠝ ⠕⠗ ⠠⠗⠑⠎⠞⠕⠗⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prozessprüfung vor Migration oder Wiederherstellung von Daten und Ordnern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Active Process Guard Before Data & Folder Migration or Restore"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proceza blokado antaŭ migrado aŭ restarigo de datumoj kaj dosierujoj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detección de procesos activos antes de migrar o restaurar datos y carpetas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Détection des processus actifs avant migration ou restauration de données et dossiers"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डेटा और फ़ोल्डर माइग्रेशन/रीस्टोर से पहले सक्रिय प्रोसेस जांच"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pencegahan Proses Aktif Sebelum Migrasi atau Pemulihan Data & Folder"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controllo dei processi attivi prima di migrare o ripristinare dati e cartelle"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "データ・フォルダ移行／復元前の使用中プロセス自動検出"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데이터·폴더 마이그레이션/복원 전 사용 중인 프로세스 자동 감지"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controle op actieve processen vóór migratie of herstel van gegevens en mappen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wykrywanie aktywnych procesów przed migracją lub przywracaniem danych i folderów"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bloqueio de processos ativos antes de migrar ou restaurar dados e pastas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверка занятых процессов перед переносом и возвратом данных и папок"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตรวจจับโปรเซสที่ใช้งานอยู่ก่อนย้ายหรือกู้คืนข้อมูลและโฟลเดอร์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veri ve Klasör Taşıma/Geri Yükleme Öncesi İşlem Koruması"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chặn tiến trình đang chiếm dụng trước khi di chuyển/khôi phục dữ liệu và thư mục"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "数据与目录迁移/还原前自动拦截进程占用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "資料與目錄遷移／還原前自動攔截程序佔用"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "數據與目錄遷移/還原前自動攔截進程佔用"
+          }
+        }
+      }
+    },
+    "仅用于应用数据、开发工具与自选目录的迁移与还原。开始前自动检测仍在读写目录的进程，可在弹窗中多选结束，降低中途失败与数据不一致风险。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ينطبق فقط على ترحيل واستعادة بيانات التطبيقات وأدوات التطوير والمجلدات المخصصة. يفحص العمليات النشطة قبل البدء ويتيح إنهاءها معاً من نافذة واحدة لتقليل الفشل أو عدم اتساق البيانات."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠏⠏⠇⠊⠑⠎ ⠞⠕ ⠍⠊⠛⠗⠁⠞⠊⠝⠛ ⠁⠝⠙ ⠗⠑⠎⠞⠕⠗⠊⠝⠛ ⠁⠏⠏ ⠙⠁⠞⠁, ⠙⠑⠧⠑⠇⠕⠏⠑⠗ ⠞⠕⠕⠇⠎, ⠁⠝⠙ ⠉⠥⠎⠞⠕⠍ ⠋⠕⠇⠙⠑⠗⠎. ⠠⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽ ⠙⠑⠞⠑⠉⠞⠎ ⠏⠗⠕⠉⠑⠎⠎⠑⠎ ⠎⠞⠊⠇⠇ ⠁⠉⠉⠑⠎⠎⠊⠝⠛ ⠞⠓⠑ ⠋⠕⠇⠙⠑⠗ ⠃⠑⠋⠕⠗⠑ ⠎⠞⠁⠗⠞⠊⠝⠛ ⠎⠕ ⠽⠕⠥ ⠉⠁⠝ ⠟⠥⠊⠞ ⠎⠑⠇⠑⠉⠞⠑⠙ ⠕⠝⠑⠎ ⠞⠕⠛⠑⠞⠓⠑⠗ ⠁⠝⠙ ⠁⠧⠕⠊⠙ ⠋⠁⠊⠇⠥⠗⠑⠎ ⠕⠗ ⠙⠁⠞⠁ ⠙⠗⠊⠋⠞."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gilt ausschließlich für Migration und Wiederherstellung von App-Daten, Entwicklertools und eigenen Ordnern. Prüft vor dem Start auf aktive Schreibprozesse und lässt sie gesammelt beenden, um Abbrüche und Datenabweichungen zu vermeiden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Applies to migrating and restoring app data, developer tools, and custom folders. Automatically detects processes still accessing the folder before starting so you can quit selected ones together and avoid failures or data drift."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikiĝas nur al migrado kaj restarigo de apaj datumoj, evoluigiloj kaj propraj dosierujoj. Aŭtomate detektas procezojn ankoraŭ alirantajn la dosierujon kaj ebligas plur-elekte ĉesigi ilin por eviti fiaskojn."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se aplica únicamente a la migración y restauración de datos de apps, herramientas de desarrollo y carpetas personalizadas. Detecta procesos activos antes de empezar y permite cerrarlos desde un diálogo para reducir fallos e inconsistencias."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S’applique uniquement à la migration et à la restauration des données d’apps, outils de développement et dossiers personnalisés. Détecte automatiquement les processus actifs avant de démarrer afin de les fermer en une fois."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह केवल ऐप डेटा, डेवलपर टूल और कस्टम फ़ोल्डर के माइग्रेशन व रीस्टोर पर लागू होता है। शुरू होने से पहले सक्रिय प्रोसेस पहचानकर एक साथ बंद करने की सुविधा देता है जिससे विफलता और डेटा असंगति कम होती है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hanya berlaku untuk migrasi dan pemulihan data aplikasi, alat pengembang, serta folder kustom. Mendeteksi proses yang masih mengakses folder sebelum dimulai agar Anda dapat menutupnya sekaligus dan mencegah kegagalan data."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si applica solo alla migrazione e al ripristino di dati delle app, strumenti di sviluppo e cartelle personalizzate. Rileva automaticamente i processi attivi prima dell’avvio consentendo di terminarli insieme per ridurre errori e incongruenze."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリデータ・開発ツール・カスタムフォルダの移行および復元に適用されます。開始前にフォルダを読み書き中のプロセスを自動検出し、ダイアログからまとめて終了して途中失敗やデータ不整合を防ぎます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱 데이터, 개발 도구 및 사용자 지정 폴더의 마이그레이션과 복원에만 적용됩니다. 시작 전 폴더를 읽고 쓰는 프로세스를 자동 감지해 대화상자에서 한꺼번에 종료함으로써 실패와 데이터 불일치를 줄입니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geldt uitsluitend voor het migreren en herstellen van app-gegevens, ontwikkeltools en eigen mappen. Detecteert vóór de start actieve processen zodat je ze samen kunt afsluiten en fouten of data-afwijkingen voorkomt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dotyczy wyłącznie migracji i przywracania danych aplikacji, narzędzi deweloperskich oraz własnych folderów. Przed startem wykrywa aktywne procesy i pozwala zbiorczo je zakończyć, zmniejszając ryzyko błędów i rozbieżności danych."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplica-se apenas à migração e restauração de dados de apps, ferramentas de desenvolvimento e pastas personalizadas. Detecta processos ativos antes de iniciar e permite encerrá-los juntos para evitar falhas e inconsistências."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Применяется только к переносу и возврату данных приложений, папок инструментов и пользовательских папок. Перед началом находит процессы, использующие папку, и позволяет завершить их в одном окне, снижая риск сбоя и расхождения данных."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ใช้เฉพาะกับการย้ายและกู้คืนข้อมูลแอป เครื่องมือนักพัฒนา และโฟลเดอร์กำหนดเอง โดยตรวจจับโปรเซสที่ยังใช้งานโฟลเดอร์ก่อนเริ่มและให้เลือกปิดพร้อมกันเพื่อลดความเสี่ยงล้มเหลวหรือข้อมูลไม่ตรงกัน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yalnızca uygulama verileri, geliştirici araçları ve özel klasörlerin taşınması ve geri yüklenmesinde geçerlidir. Başlamadan önce klasörü kullanan işlemleri algılar ve tek pencerede topluca sonlandırmanıza olanak tanır."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chỉ áp dụng cho việc di chuyển và khôi phục dữ liệu ứng dụng, công cụ phát triển và thư mục tùy chỉnh. Tự động phát hiện tiến trình đang dùng thư mục trước khi bắt đầu để bạn chọn đóng cùng lúc, giảm lỗi và lệch dữ liệu."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅用于应用数据、开发工具与自选目录的迁移与还原。开始前自动检测仍在读写目录的进程，可在弹窗中多选结束，降低中途失败与数据不一致风险。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅用於應用程式資料、開發工具與自選目錄的遷移與還原。開始前自動偵測仍在讀寫目錄的程序，可在彈窗中多選結束，降低中途失敗與資料不一致風險。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅鼡於應鼡數據、開發工具與自選目錄啲遷移與還原。開始前自動檢測仍在讀寫目錄啲進程，可在彈窗中多選結束，降低中途失敗與數據不一致風險。"
+          }
+        }
+      }
+    },
+    "迁移结果 macOS 系统通知" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إشعارات نظام macOS لنتائج الترحيل"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠍⠁⠉⠠⠕⠠⠎ ⠠⠎⠽⠎⠞⠑⠍ ⠠⠝⠕⠞⠊⠋⠊⠉⠁⠞⠊⠕⠝⠎ ⠋⠕⠗ ⠠⠍⠊⠛⠗⠁⠞⠊⠕⠝ ⠠⠗⠑⠎⠥⠇⠞⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS-Systemmitteilungen für Migrationsergebnisse"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS System Notifications for Migration Results"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS-sistemaj sciigoj pri migradaj rezultoj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notificaciones del sistema macOS para resultados de migración"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications système macOS pour les résultats de migration"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "माइग्रेशन परिणामों के लिए macOS सिस्टम सूचनाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifikasi Sistem macOS untuk Hasil Migrasi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifiche di sistema macOS per i risultati della migrazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移行結果の macOS システム通知"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마이그레이션 결과 macOS 시스템 알림"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS-systeemmeldingen voor migratieresultaten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Powiadomienia systemowe macOS o wynikach migracji"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notificações do sistema macOS para resultados de migração"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Системные уведомления macOS о результатах переноса"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การแจ้งเตือนระบบ macOS สำหรับผลการย้าย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taşıma Sonuçları için macOS Sistem Bildirimleri"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thông báo hệ thống macOS cho kết quả di chuyển"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "迁移结果 macOS 系统通知"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遷移結果 macOS 系統通知"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遷移結果 macOS 係統通知"
+          }
+        }
+      }
+    },
+    "迁移任务完成或遇到异常需要处理时，通过 macOS 系统通知横幅及时提醒，点击通知可直达对应任务详情。你可以在下方直接决定是否开启：" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُرسل إشعارات macOS فوراً عند اكتمال الترحيل أو عند الحاجة للتدخل؛ انقر على الإشعار للانتقال مباشرة إلى تفاصيل المهمة. يمكنك تفعيلها أو إيقافها أدناه:"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠗⠑⠉⠑⠊⠧⠑ ⠍⠁⠉⠠⠕⠠⠎ ⠝⠕⠞⠊⠋⠊⠉⠁⠞⠊⠕⠝ ⠃⠁⠝⠝⠑⠗⠎ ⠺⠓⠑⠝ ⠁ ⠍⠊⠛⠗⠁⠞⠊⠕⠝ ⠉⠕⠍⠏⠇⠑⠞⠑⠎ ⠕⠗ ⠝⠑⠑⠙⠎ ⠁⠞⠞⠑⠝⠞⠊⠕⠝, ⠁⠝⠙ ⠉⠇⠊⠉⠅ ⠁ ⠃⠁⠝⠝⠑⠗ ⠞⠕ ⠚⠥⠍⠏ ⠎⠞⠗⠁⠊⠛⠓⠞ ⠞⠕ ⠞⠁⠎⠅ ⠙⠑⠞⠁⠊⠇⠎. ⠠⠉⠓⠕⠕⠎⠑ ⠺⠓⠑⠞⠓⠑⠗ ⠞⠕ ⠑⠝⠁⠃⠇⠑ ⠊⠞ ⠃⠑⠇⠕⠺:"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erhalte macOS-Mitteilungen, sobald eine Migration abgeschlossen ist oder Eingreifen erfordert; ein Klick öffnet direkt die Aufgabendetails. Du kannst die Option direkt unten umschalten:"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receive macOS notification banners when a migration completes or needs attention, and click a banner to jump straight to task details. Choose whether to enable it below:"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricevu macOS-sciigajn rubandojn kiam migrado finiĝas aŭ postulas atenton, kaj alklaku por malfermi la taskodetalojn. Elektu sube ĉu ŝalti ĝin:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recibe avisos del sistema macOS cuando una migración finalice o requiera atención y haz clic en ellos para ir al detalle de la tarea. Puedes decidir abajo si activarlos:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recevez une bannière de notification macOS lorsqu’une migration se termine ou nécessite votre attention, puis cliquez dessus pour ouvrir ses détails. Vous pouvez activer ou désactiver l’option ci-dessous :"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जब माइग्रेशन पूरा हो या ध्यान देने की आवश्यकता हो, तो macOS सूचना बैनर तुरंत सूचित करता है और क्लिक करने पर सीधे कार्य विवरण खुलता है। आप नीचे इसे चालू या बंद कर सकते हैं:"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terima spanduk notifikasi macOS saat migrasi selesai atau memerlukan perhatian, lalu klik untuk membuka detail tugas. Anda dapat memilih mengaktifkannya langsung di bawah ini:"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricevi un banner di notifica macOS quando una migrazione termina o richiede attenzione e fai clic per aprire i dettagli dell’attività. Puoi scegliere qui sotto se attivarlo:"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移行タスクの完了や対処が必要な異常を macOS 通知バナーでお知らせし、クリックするとタスク詳細へ直接移動できます。以下から今すぐオン／オフを選べます："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마이그레이션이 완료되거나 조치가 필요할 때 macOS 알림 배너로 즉시 알려 주며, 클릭하면 해당 작업 상세로 이동합니다. 아래에서 바로 켜거나 끌 수 있습니다:"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ontvang macOS-meldingsbanners wanneer een migratie klaar is of aandacht vraagt en klik erop om direct de taakdetails te openen. Kies hieronder of je dit wilt inschakelen:"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otrzymuj banery powiadomień macOS po zakończeniu migracji lub gdy wymagana jest uwaga; kliknięcie otwiera szczegóły zadania. Możesz włączyć lub wyłączyć tę opcję poniżej:"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receba banners de notificação do macOS quando uma migração terminar ou exigir atenção e clique para abrir os detalhes da tarefa. Escolha abaixo se deseja ativar:"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Получайте баннеры уведомлений macOS при завершении переноса или возникновении ошибки; нажатие открывает подробности задачи. Вы можете включить или отключить уведомления прямо ниже:"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รับแบนเนอร์การแจ้งเตือน macOS เมื่องานย้ายเสร็จสิ้นหรือพบปัญหาที่ต้องจัดการ และคลิกเพื่อเปิดรายละเอียดงานได้ทันที คุณสามารถเลือกเปิดหรือปิดได้ด้านล่าง:"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir taşıma tamamlandığında veya müdahale gerektiğinde macOS bildirim başlığı alırsınız; tıklayarak görev ayrıntılarına gidebilirsiniz. Aşağıdan hemen açıp kapatabilirsiniz:"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhận biểu ngữ thông báo macOS khi tác vụ di chuyển hoàn tất hoặc cần xử lý, và nhấn vào để mở ngay chi tiết tác vụ. Bạn có thể bật hoặc tắt trực tiếp bên dưới:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "迁移任务完成或遇到异常需要处理时，通过 macOS 系统通知横幅及时提醒，点击通知可直达对应任务详情。你可以在下方直接决定是否开启："
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遷移任務完成或遇到異常需要處理時，透過 macOS 系統通知橫幅及時提醒，點擊通知可直達對應任務詳情。你可以在下方直接決定是否開啟："
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "遷移任務完成或遇到異常需要處理時，通過 macOS 係統通知橫幅及時提醒，點擊通知可直達對應任務詳情。你可以在下方直接決定是否開啟："
+          }
+        }
+      }
+    },
+    "外置存储为 APFS 时，开发工具与普通数据目录默认直接提供「挂载迁移」，一键即可按物理盘创建 APFS 卷挂载；点右侧下拉箭头仍可改用「符号链接迁移」，需要时点「还原」即可卸载回迁。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عندما يكون القرص الخارجي بصيغة APFS، تعرض صفوف أدوات التطوير والبيانات العادية زر «ترحيل بالربط» افتراضياً لإنشاء وحدة APFS بنقرة واحدة؛ ويمكنك اختيار «ترحيل بالرابط الرمزي» من السهم الجانبي أو «استعادة» لفصلها وإعادتها متى شئت."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠺⠓⠑⠝ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠎⠞⠕⠗⠁⠛⠑ ⠊⠎ ⠠⠁⠠⠏⠠⠋⠠⠎, ⠙⠑⠧⠑⠇⠕⠏⠑⠗ ⠞⠕⠕⠇ ⠁⠝⠙ ⠗⠑⠛⠥⠇⠁⠗ ⠙⠁⠞⠁ ⠋⠕⠇⠙⠑⠗⠎ ⠎⠓⠕⠺ ⠠⠍⠕⠥⠝⠞ ⠠⠍⠊⠛⠗⠁⠞⠊⠕⠝ ⠃⠽ ⠙⠑⠋⠁⠥⠇⠞ ⠋⠕⠗ ⠕⠝⠑-⠉⠇⠊⠉⠅ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠧⠕⠇⠥⠍⠑ ⠍⠕⠥⠝⠞⠊⠝⠛; ⠉⠇⠊⠉⠅ ⠞⠓⠑ ⠙⠗⠕⠏⠙⠕⠺⠝ ⠁⠗⠗⠕⠺ ⠁⠝⠽⠞⠊⠍⠑ ⠞⠕ ⠎⠺⠊⠞⠉⠓ ⠞⠕ ⠠⠎⠽⠍⠇⠊⠝⠅ ⠠⠍⠊⠛⠗⠁⠞⠊⠕⠝, ⠕⠗ ⠉⠇⠊⠉⠅ ⠠⠗⠑⠎⠞⠕⠗⠑ ⠞⠕ ⠥⠝⠍⠕⠥⠝⠞ ⠁⠝⠙ ⠍⠕⠧⠑ ⠃⠁⠉⠅."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei einem APFS-Laufwerk bieten Entwicklertool- und normale Datenordner standardmäßig direkt „Mount-Migration“ per Klick an; über den Pfeil rechts bleibt „Symlink-Migration“ verfügbar, und „Wiederherstellen“ holt die Daten jederzeit zurück."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When external storage is APFS, developer tool and regular data folders show Mount Migration by default for one-click APFS volume mounting; click the dropdown arrow anytime to switch to Symlink Migration, or click Restore to unmount and move back."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiam ekstera disko estas APFS, evoluigilaj kaj ordinaraj datumdosierujoj defaŭlte montras Muntan Migradon per unu klako; per la dekstra sago vi plu povas elekti Simbolligilan Migradon, kaj Restarigi malmuntas kaj revenigas."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando el disco externo es APFS, las carpetas de herramientas y datos comunes ofrecen directamente Migración por montaje en un clic; la flecha derecha mantiene la opción de Migración por enlace simbólico, y Restaurar desmonta y devuelve los datos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur un stockage externe APFS, les dossiers d’outils et de données classiques proposent directement la Migration par montage en un clic ; la flèche à droite garde l’option Migration par lien symbolique et Restaurer démonte puis rapatrie les données."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बाहरी स्टोरेज APFS होने पर डेवलपर टूल और सामान्य डेटा फ़ोल्डर डिफ़ॉल्ट रूप से एक-क्लिक माउंट माइग्रेशन दिखाते हैं; दाईं ओर तीर से सिमलिंक माइग्रेशन चुन सकते हैं और ज़रूरत पर रीस्टोर से अनमाउंट कर वापस ला सकते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saat penyimpanan eksternal berformat APFS, folder alat pengembang dan data biasa langsung menampilkan Migrasi Mount satu klik; panah di kanan tetap menyediakan Migrasi Symlink, dan Pulihkan melepas lalu mengembalikannya kapan saja."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando l’archiviazione esterna è APFS, le cartelle degli strumenti e dei dati ordinari mostrano direttamente Migrazione con montaggio in un clic; dalla freccia a destra puoi scegliere Migrazione con link simbolico, oppure Ripristina per smontare e riportare tutto in locale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部ストレージが APFS の場合、開発ツールや通常データフォルダは既定でワンクリックの「マウント移行」を表示します。右側の矢印から「シンボリックリンク移行」も選べ、必要時は「復元」でアンマウントして戻せます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "외부 저장소가 APFS인 경우 개발 도구와 일반 데이터 폴더는 기본적으로 원클릭 마운트 마이그레이션을 표시합니다. 오른쪽 화살표에서 심볼릭 링크 마이그레이션으로 전환할 수 있으며 필요할 때 복원으로 마운트 해제 후 되돌릴 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wanneer de externe opslag APFS is, tonen ontwikkeltool- en gewone datamappen standaard met één klik Mount-migratie; via de pijl rechts blijft Symlink-migratie beschikbaar en met Herstellen koppel je los en zet je alles terug."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gdy dysk zewnętrzny korzysta z APFS, foldery narzędzi i zwykłych danych domyślnie oferują Migrację przez montowanie jednym kliknięciem; strzałka po prawej nadal udostępnia Migrację przez dowiązanie symboliczne, a Przywróć odmontowuje i przenosi dane z powrotem."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando o armazenamento externo é APFS, pastas de ferramentas e dados comuns exibem Migração por montagem em um clique por padrão; a seta à direita mantém Migração por link simbólico e Restaurar desmonta e traz os dados de volta."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Если внешний накопитель отформатирован в APFS, папки инструментов и обычных данных по умолчанию предлагают «Монтируемый перенос» в один клик; стрелка справа сохраняет «Перенос через символическую ссылку», а «Восстановить» размонтирует и вернёт данные."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เมื่อไดรฟ์ภายนอกเป็น APFS โฟลเดอร์เครื่องมือและข้อมูลทั่วไปจะแสดงปุ่มย้ายแบบเมานต์เป็นค่าเริ่มต้นให้คลิกครั้งเดียว และยังเลือกย้ายด้วยสัญลักษณ์ลิงก์จากลูกศรด้านขวาหรือคลิกกู้คืนเพื่อย้ายกลับได้ทุกเมื่อ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harici depolama APFS olduğunda geliştirici araçları ve normal veri klasörleri tek tıkla Bağlayarak Taşı seçeneğini varsayılan olarak sunar; sağdaki oktan Sembolik Bağlantı ile Taşı’ya geçebilir, istediğinizde Geri Yükle ile ayırıp geri taşıyabilirsiniz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khi ổ ngoài là APFS, thư mục công cụ và dữ liệu thông thường mặc định hiển thị Di chuyển gắn phân vùng một chạm; mũi tên bên phải vẫn cho phép đổi sang Di chuyển bằng liên kết tượng trưng, và nhấn Khôi phục để gỡ gắn rồi chuyển về máy."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外置存储为 APFS 时，开发工具与普通数据目录默认直接提供「挂载迁移」，一键即可按物理盘创建 APFS 卷挂载；点右侧下拉箭头仍可改用「符号链接迁移」，需要时点「还原」即可卸载回迁。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外接儲存裝置為 APFS 時，開發工具與一般資料目錄預設直接提供「掛載遷移」，一鍵即可依實體磁碟建立 APFS 卷宗掛載；點右側下拉箭頭仍可改用「符號連結遷移」，需要時點「還原」即可卸載回遷。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外置存儲爲 APFS 時，開發工具與普通數據目錄默認直接提供「掛載遷移」，一鍵即可按物理盤創建 APFS 卷掛載；點右側下拉箭頭仍可改鼡「符號鏈接遷移」，需要時點「還原」即可卸載回遷。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

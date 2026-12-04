@@ -10,40 +10,110 @@ import SwiftUI
 
 // MARK: - 欢迎与边界确认启动策略
 
-/// 欢迎入口的展示形态。
-enum WelcomePresentationMode: Equatable, Sendable {
-    /// 全新用户：完整 3 步引导（概览 → 边界与共识 → 准备情况）。
-    case fullOnboarding
-    /// 已完成旧版欢迎页的升级老用户：仅展示一次单屏「边界与共识」。
-    case boundaryConsensusOnly
+/// 欢迎与升级引导中的单个步骤。
+enum WelcomeStep: Equatable, Sendable {
+    case intro
+    case appIcon
+    case whatsNew(pageIndex: Int)
+    case boundaryConsensus
+    case readiness
+
+    var isWhatsNew: Bool {
+        if case .whatsNew = self { return true }
+        return false
+    }
 }
 
-/// 决定应用启动时是否展示欢迎或边界确认页，并保持 `welcomeCompleted` 语义稳定。
+/// 欢迎入口的展示形态。
+enum WelcomePresentationMode: Equatable, Sendable {
+    /// 全新用户：完整 4 步引导（概览 → 选择应用图标 → 边界与共识 → 准备情况）。
+    case fullOnboarding
+    /// 已完成欢迎引导的升级老用户：按缺失项展示一次分页「新版本说明」与/或「边界与共识」。
+    case upgrade(steps: [WelcomeStep])
+
+    var steps: [WelcomeStep] {
+        switch self {
+        case .fullOnboarding:
+            return [.intro, .appIcon, .boundaryConsensus, .readiness]
+        case .upgrade(let steps):
+            return steps
+        }
+    }
+}
+
+/// 决定应用启动时是否展示欢迎、新版本说明或边界确认页，并保持 `welcomeCompleted` 语义稳定。
 ///
 /// `LegacyPermissionResetter` 依赖 `welcomeCompleted == true` 识别老用户，
-/// 因此升级老用户的边界确认使用独立版本号键记录，绝不重置 `welcomeCompleted`。
+/// 因此升级老用户的新版本说明与边界确认均使用独立版本号键记录，绝不重置 `welcomeCompleted`。
 enum WelcomeLaunchPolicy {
     static let welcomeCompletedDefaultsKey = "welcomeCompleted"
     static let boundaryConsensusVersionDefaultsKey = "boundaryConsensusAcknowledgedVersion"
+    static let whatsNewVersionDefaultsKey = "whatsNewAcknowledgedVersion"
     static let currentBoundaryConsensusVersion = 1
 
-    static func presentationMode(defaults: UserDefaults = .standard) -> WelcomePresentationMode? {
+    static var currentWhatsNewVersion: Int {
+        WhatsNewCatalog.current.revision
+    }
+
+    static var currentWhatsNewPageCount: Int {
+        WhatsNewCatalog.current.pages.count
+    }
+
+    static func presentationMode(
+        defaults: UserDefaults = .standard,
+        whatsNewVersion: Int = currentWhatsNewVersion,
+        whatsNewPageCount: Int = currentWhatsNewPageCount
+    ) -> WelcomePresentationMode? {
         if !defaults.bool(forKey: welcomeCompletedDefaultsKey) {
             return .fullOnboarding
         }
-        if defaults.integer(forKey: boundaryConsensusVersionDefaultsKey) < currentBoundaryConsensusVersion {
-            return .boundaryConsensusOnly
+        var upgradeSteps: [WelcomeStep] = []
+        if whatsNewVersion > 0,
+           whatsNewPageCount > 0,
+           defaults.integer(forKey: whatsNewVersionDefaultsKey) < whatsNewVersion {
+            upgradeSteps.append(contentsOf: (0..<whatsNewPageCount).map { .whatsNew(pageIndex: $0) })
         }
-        return nil
+        if defaults.integer(forKey: boundaryConsensusVersionDefaultsKey) < currentBoundaryConsensusVersion {
+            upgradeSteps.append(.boundaryConsensus)
+        }
+        return upgradeSteps.isEmpty ? nil : .upgrade(steps: upgradeSteps)
     }
 
-    static func recordFullOnboardingCompleted(defaults: UserDefaults = .standard) {
+    static func recordFullOnboardingCompleted(
+        defaults: UserDefaults = .standard,
+        whatsNewVersion: Int = currentWhatsNewVersion
+    ) {
         defaults.set(true, forKey: welcomeCompletedDefaultsKey)
         defaults.set(currentBoundaryConsensusVersion, forKey: boundaryConsensusVersionDefaultsKey)
+        if whatsNewVersion > 0 {
+            defaults.set(whatsNewVersion, forKey: whatsNewVersionDefaultsKey)
+        }
+    }
+
+    static func recordUpgradeCompleted(
+        steps: [WelcomeStep],
+        defaults: UserDefaults = .standard,
+        whatsNewVersion: Int = currentWhatsNewVersion
+    ) {
+        if steps.contains(where: \.isWhatsNew), whatsNewVersion > 0 {
+            defaults.set(whatsNewVersion, forKey: whatsNewVersionDefaultsKey)
+        }
+        if steps.contains(.boundaryConsensus) {
+            defaults.set(currentBoundaryConsensusVersion, forKey: boundaryConsensusVersionDefaultsKey)
+        }
     }
 
     static func recordBoundaryConsensusAcknowledged(defaults: UserDefaults = .standard) {
         defaults.set(currentBoundaryConsensusVersion, forKey: boundaryConsensusVersionDefaultsKey)
+    }
+
+    static func recordWhatsNewAcknowledged(
+        defaults: UserDefaults = .standard,
+        whatsNewVersion: Int = currentWhatsNewVersion
+    ) {
+        if whatsNewVersion > 0 {
+            defaults.set(whatsNewVersion, forKey: whatsNewVersionDefaultsKey)
+        }
     }
 }
 

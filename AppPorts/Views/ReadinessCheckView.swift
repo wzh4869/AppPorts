@@ -32,6 +32,7 @@ struct ReadinessCheckView: View {
 
     var onOpenSettings: (() -> Void)?
     var isEmbedded: Bool
+    var showsLegacyPermissionReset: Bool
     @StateObject private var model: ReadinessCheckModel
     @State private var isResettingLegacyPermissions = false
     @State private var legacyResetFeedback: String?
@@ -39,11 +40,13 @@ struct ReadinessCheckView: View {
 
     init(refreshPlacement: RefreshPlacement = .top, footnote: String? = nil,
          onOpenSettings: (() -> Void)? = nil, isEmbedded: Bool = false,
+         showsLegacyPermissionReset: Bool = true,
          model: ReadinessCheckModel? = nil) {
         self.refreshPlacement = refreshPlacement
         self.footnote = footnote
         self.onOpenSettings = onOpenSettings
         self.isEmbedded = isEmbedded
+        self.showsLegacyPermissionReset = showsLegacyPermissionReset
         _model = StateObject(wrappedValue: model ?? ReadinessCheckModel())
     }
 
@@ -76,7 +79,7 @@ struct ReadinessCheckView: View {
                     if isEmbedded, item.id != model.items.last?.id { Divider() }
                 }
 
-                if !resettablePermissions.isEmpty {
+                if showsLegacyPermissionReset && !resettablePermissions.isEmpty {
                     if isEmbedded { Divider() }
                     legacyResetCard
                 }

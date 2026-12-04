@@ -7,6 +7,7 @@ struct UpdateSettingsSection: View {
     @State private var result: UpdateCheckResult?
     @State private var availableUpdate: AppUpdateInfo?
     @State private var showBoundaryConsensus = false
+    @State private var showWhatsNew = false
     @ObservedObject private var updater = AppUpdateController.shared
     @ObservedObject private var languageManager = LanguageManager.shared
 
@@ -40,8 +41,12 @@ struct UpdateSettingsSection: View {
         .sheet(isPresented: $showBoundaryConsensus) {
             BoundaryConsensusSheet()
         }
+        .sheet(isPresented: $showWhatsNew) {
+            WhatsNewSheet()
+        }
         .modifier(AppUpdatePresentationDismissal {
             showBoundaryConsensus = false
+            showWhatsNew = false
         })
         .onDisappear { isChecking = false }
     }
@@ -123,6 +128,10 @@ struct UpdateSettingsSection: View {
             .fixedSize()
         Link("文档".localized, destination: DocumentationLink.homeURL())
             .fixedSize()
+        Button("更新说明".localized) {
+            showWhatsNew = true
+        }
+        .fixedSize()
         Button("边界与共识".localized) {
             showBoundaryConsensus = true
         }

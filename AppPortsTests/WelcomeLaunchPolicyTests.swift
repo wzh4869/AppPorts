@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import AppPorts
@@ -9,22 +10,84 @@ struct WelcomeLaunchPolicyTests {
         return (defaults, suite)
     }
 
-    @Test("全新用户进入完整三步欢迎引导")
+    @Test("全新用户进入完整四步欢迎引导（含图标选择）")
     func freshUserGetsFullOnboarding() {
         let (defaults, suite) = makeIsolatedDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
 
-        #expect(WelcomeLaunchPolicy.presentationMode(defaults: defaults) == .fullOnboarding)
+        let mode = WelcomeLaunchPolicy.presentationMode(defaults: defaults, whatsNewVersion: 1)
+        #expect(mode == .fullOnboarding)
+        #expect(mode?.steps == [.intro, .appIcon, .boundaryConsensus, .readiness])
     }
 
-    @Test("完成旧版欢迎页的升级老用户仅展示一次单屏边界共识")
-    func upgradingExistingUserGetsBoundaryConsensusOnly() {
+    @Test("已确认过边界共识的升级老用户展示逐页新版本说明")
+    func upgradingExistingUserWithBoundaryConsensusGetsWhatsNewPages() {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        defaults.set(true, forKey: WelcomeLaunchPolicy.welcomeCompletedDefaultsKey)
+        defaults.set(
+            WelcomeLaunchPolicy.currentBoundaryConsensusVersion,
+            forKey: WelcomeLaunchPolicy.boundaryConsensusVersionDefaultsKey
+        )
+
+        #expect(
+            WelcomeLaunchPolicy.presentationMode(defaults: defaults, whatsNewVersion: 1, whatsNewPageCount: 4)
+                == .upgrade(steps: [.whatsNew(pageIndex: 0), .whatsNew(pageIndex: 1), .whatsNew(pageIndex: 2), .whatsNew(pageIndex: 3)])
+        )
+    }
+
+    @Test("更早版本跨版本升级的老用户依次展示分页新版本说明与边界共识")
+    func upgradingLegacyUserGetsWhatsNewAndBoundaryConsensus() {
         let (defaults, suite) = makeIsolatedDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
 
         defaults.set(true, forKey: WelcomeLaunchPolicy.welcomeCompletedDefaultsKey)
 
-        #expect(WelcomeLaunchPolicy.presentationMode(defaults: defaults) == .boundaryConsensusOnly)
+        #expect(
+            WelcomeLaunchPolicy.presentationMode(defaults: defaults, whatsNewVersion: 1, whatsNewPageCount: 2)
+                == .upgrade(steps: [.whatsNew(pageIndex: 0), .whatsNew(pageIndex: 1), .boundaryConsensus])
+        )
+    }
+
+    @Test("已看过当前新版本说明但未确认边界共识的老用户仅展示单屏边界共识")
+    func upgradingUserWhoSawWhatsNewGetsBoundaryConsensusOnly() {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        defaults.set(true, forKey: WelcomeLaunchPolicy.welcomeCompletedDefaultsKey)
+        defaults.set(1, forKey: WelcomeLaunchPolicy.whatsNewVersionDefaultsKey)
+
+        #expect(
+            WelcomeLaunchPolicy.presentationMode(defaults: defaults, whatsNewVersion: 1, whatsNewPageCount: 4)
+                == .upgrade(steps: [.boundaryConsensus])
+        )
+    }
+
+    @Test("升级老用户确认新版本说明后不再重复弹出，后续版本递增时自动再次触发，且保留 welcomeCompleted 语义")
+    func acknowledgingWhatsNewStopsRepromptingUntilNextReleaseRevision() {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        defaults.set(true, forKey: WelcomeLaunchPolicy.welcomeCompletedDefaultsKey)
+        defaults.set(
+            WelcomeLaunchPolicy.currentBoundaryConsensusVersion,
+            forKey: WelcomeLaunchPolicy.boundaryConsensusVersionDefaultsKey
+        )
+
+        WelcomeLaunchPolicy.recordUpgradeCompleted(
+            steps: [.whatsNew(pageIndex: 0), .whatsNew(pageIndex: 1)],
+            defaults: defaults,
+            whatsNewVersion: 1
+        )
+
+        #expect(defaults.bool(forKey: WelcomeView.completionDefaultsKey) == true)
+        #expect(defaults.integer(forKey: WelcomeLaunchPolicy.whatsNewVersionDefaultsKey) == 1)
+        #expect(WelcomeLaunchPolicy.presentationMode(defaults: defaults, whatsNewVersion: 1, whatsNewPageCount: 4) == nil)
+        #expect(
+            WelcomeLaunchPolicy.presentationMode(defaults: defaults, whatsNewVersion: 2, whatsNewPageCount: 2)
+                == .upgrade(steps: [.whatsNew(pageIndex: 0), .whatsNew(pageIndex: 1)])
+        )
     }
 
     @Test("老用户确认边界共识后不再重复弹出，且保留 welcomeCompleted 语义")
@@ -33,29 +96,111 @@ struct WelcomeLaunchPolicyTests {
         defer { defaults.removePersistentDomain(forName: suite) }
 
         defaults.set(true, forKey: WelcomeLaunchPolicy.welcomeCompletedDefaultsKey)
-        WelcomeLaunchPolicy.recordBoundaryConsensusAcknowledged(defaults: defaults)
+        WelcomeLaunchPolicy.recordUpgradeCompleted(
+            steps: [.whatsNew(pageIndex: 0), .boundaryConsensus],
+            defaults: defaults,
+            whatsNewVersion: 1
+        )
 
         #expect(defaults.bool(forKey: WelcomeView.completionDefaultsKey) == true)
         #expect(
             defaults.integer(forKey: WelcomeLaunchPolicy.boundaryConsensusVersionDefaultsKey)
                 == WelcomeLaunchPolicy.currentBoundaryConsensusVersion
         )
-        #expect(WelcomeLaunchPolicy.presentationMode(defaults: defaults) == nil)
+        #expect(defaults.integer(forKey: WelcomeLaunchPolicy.whatsNewVersionDefaultsKey) == 1)
+        #expect(WelcomeLaunchPolicy.presentationMode(defaults: defaults, whatsNewVersion: 1, whatsNewPageCount: 4) == nil)
     }
 
-    @Test("新用户走完完整欢迎引导后同时记录欢迎与边界共识确认")
-    func completingFullOnboardingRecordsBothFlags() {
+    @Test("新用户走完完整欢迎引导后同时记录欢迎、边界共识与当前新版本说明，并在下次大版本升级时自动看到新版本说明")
+    func completingFullOnboardingRecordsAllFlagsAndTriggersOnlyOnFutureRelease() {
         let (defaults, suite) = makeIsolatedDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
 
-        WelcomeLaunchPolicy.recordFullOnboardingCompleted(defaults: defaults)
+        WelcomeLaunchPolicy.recordFullOnboardingCompleted(defaults: defaults, whatsNewVersion: 1)
 
         #expect(defaults.bool(forKey: WelcomeView.completionDefaultsKey) == true)
         #expect(
             defaults.integer(forKey: WelcomeLaunchPolicy.boundaryConsensusVersionDefaultsKey)
                 == WelcomeLaunchPolicy.currentBoundaryConsensusVersion
         )
-        #expect(WelcomeLaunchPolicy.presentationMode(defaults: defaults) == nil)
+        #expect(defaults.integer(forKey: WelcomeLaunchPolicy.whatsNewVersionDefaultsKey) == 1)
+        #expect(WelcomeLaunchPolicy.presentationMode(defaults: defaults, whatsNewVersion: 1, whatsNewPageCount: 4) == nil)
+        #expect(
+            WelcomeLaunchPolicy.presentationMode(defaults: defaults, whatsNewVersion: 2, whatsNewPageCount: 1)
+                == .upgrade(steps: [.whatsNew(pageIndex: 0)])
+        )
+    }
+
+    @Test("新版本说明配图与视频按语言码精确匹配、基础语言回退与通用回退，缺失时返回 nil")
+    func whatsNewImageLoaderResolvesLocalePriorityAndFallback() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("WhatsNewImageLoaderTests-\(UUID().uuidString)")
+        let bundleURL = root.appendingPathComponent("Fixture.bundle")
+        let whatsNewDir = bundleURL.appendingPathComponent("Contents/Resources/WhatsNew")
+        try FileManager.default.createDirectory(at: whatsNewDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        try PropertyListSerialization.data(
+            fromPropertyList: [
+                "CFBundleIdentifier": "org.appports.tests.whatsnew",
+                "CFBundlePackageType": "BNDL"
+            ],
+            format: .xml,
+            options: 0
+        ).write(to: bundleURL.appendingPathComponent("Contents/Info.plist"))
+
+        let pngData = try #require(makeTinyPNGData())
+        try pngData.write(to: whatsNewDir.appendingPathComponent("demo_zh-Hans.png"))
+        try pngData.write(to: whatsNewDir.appendingPathComponent("demo_en.png"))
+        try pngData.write(to: whatsNewDir.appendingPathComponent("demo.png"))
+        try Data("stub".utf8).write(to: whatsNewDir.appendingPathComponent("clip_en.mp4"))
+        try Data("stub".utf8).write(to: whatsNewDir.appendingPathComponent("clip.mp4"))
+
+        let bundle = try #require(Bundle(url: bundleURL))
+        #expect(
+            WhatsNewImageLoader.resourceURL(baseName: "demo", language: "zh-Hans", bundle: bundle)?.lastPathComponent
+                == "demo_zh-Hans.png"
+        )
+        #expect(
+            WhatsNewImageLoader.resourceURL(baseName: "demo", language: "en-US", bundle: bundle)?.lastPathComponent
+                == "demo_en.png"
+        )
+        #expect(
+            WhatsNewImageLoader.resourceURL(baseName: "demo", language: "ja", bundle: bundle)?.lastPathComponent
+                == "demo.png"
+        )
+        #expect(
+            WhatsNewImageLoader.image(baseName: "demo", language: "en", bundle: bundle) != nil
+        )
+        #expect(
+            WhatsNewImageLoader.videoURL(baseName: "clip", language: "en-GB", bundle: bundle)?.lastPathComponent
+                == "clip_en.mp4"
+        )
+        #expect(
+            WhatsNewImageLoader.videoURL(baseName: "clip", language: "ja", bundle: bundle)?.lastPathComponent
+                == "clip.mp4"
+        )
+        #expect(
+            WhatsNewImageLoader.resourceURL(baseName: "missing", language: "zh-Hans", bundle: bundle) == nil
+        )
+    }
+
+    private func makeTinyPNGData() -> Data? {
+        guard let rep = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: 2,
+            pixelsHigh: 2,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ) else {
+            return nil
+        }
+        return rep.representation(using: .png, properties: [:])
     }
 
     @Test("富文本格式化支持按位置占位符重排并保留链接属性")
