@@ -2508,12 +2508,13 @@ struct ContentView: View {
         
         guard !validApps.isEmpty else { return }
 
-        // 受保护应用（App Store / root 拥有）预警：自动迁移可能因权限被拒，先提示用户
+        // 迁移前统一检查「App 管理」权限与受保护应用（App Store / root 拥有），合并为单个提示避免连弹。
+        let needsAppManagement = AppManagementPermission.state() == .denied
         let protectedApps = validApps.filter { protectedMigrationReason(for: $0) != nil }
-        if !protectedApps.isEmpty {
+        if needsAppManagement || !protectedApps.isEmpty {
             pendingProtectedApps = protectedApps
             pendingMigrationAfterWarning = validApps
-            protectedAppsRequest = makeProtectedAppsRequest()
+            protectedAppsRequest = makeProtectedAppsRequest(needsAppManagement: needsAppManagement)
             return
         }
 
@@ -2619,28 +2620,59 @@ struct ContentView: View {
         )
     }
 
-    /// 组装「受保护应用」迁移预警的内容快照。
-    private func makeProtectedAppsRequest() -> WarningSheetRequest {
+    /// 组装迁移前「App 管理」权限或「受保护应用」预警的内容快照。
+    private func makeProtectedAppsRequest(needsAppManagement: Bool) -> WarningSheetRequest {
         let names = pendingProtectedApps.map { $0.displayName }.localizedListJoined
+        let clearPending: () -> Void = {
+            pendingProtectedApps = []
+            pendingMigrationAfterWarning = []
+        }
+        let continueMigration: () -> Void = {
+            let apps = pendingMigrationAfterWarning
+            clearPending()
+            if let dest = externalDriveURL {
+                DispatchQueue.main.async {
+                    proceedWithMigration(validApps: apps, dest: dest)
+                }
+            }
+        }
+        let openAppManagementSettings: () -> Void = {
+            clearPending()
+            FullDiskAccessGuide.shared.openSettings(for: .appManagement, dismiss: {
+                protectedAppsRequest = nil
+            })
+        }
+
+        if needsAppManagement {
+            let intro: String
+            if pendingProtectedApps.isEmpty {
+                intro = "AppPorts 尚未获得系统的「App 管理」权限。继续迁移可能在切换本地入口或清理旧副本时被系统拒绝。\n\n建议先前往系统设置开启权限，再开始迁移。".localized
+            } else {
+                intro = String(
+                    format: "以下应用来自 App Store 或归属系统（root），受 macOS 保护：\n\n%@\n\n当前 AppPorts 尚未获得「App 管理」权限。建议先开启该权限，否则可能在切换本地入口时被系统拒绝；切换入口和清理旧副本时，系统也可能请求输入管理员密码。".localized,
+                    names
+                )
+            }
+            return WarningSheetRequest(
+                title: pendingProtectedApps.isEmpty ? "需要「App 管理」权限".localized : "受保护的应用".localized,
+                icon: "app.badge.checkmark",
+                tint: .orange,
+                intro: intro,
+                onCancel: clearPending,
+                actions: [
+                    WarningAction("仍然继续".localized, style: .normal, handler: continueMigration),
+                    WarningAction("前往「App 管理」设置".localized, style: .preferred, isDefault: true, handler: openAppManagementSettings)
+                ]
+            )
+        }
+
         return WarningSheetRequest(
             title: "受保护的应用".localized,
             tint: .orange,
-            intro: String(format: "以下应用来自 App Store 或归属系统（root），受 macOS 保护：\n\n%@\n\n迁移时 AppPorts 会先把应用完整复制到外部存储，再删除本地副本。\n\n删除本地副本时系统会要求输入管理员密码，你也会听到垃圾桶的声音 —— 这都是正常的，点允许即可，AppPorts 会自动完成后续步骤。".localized, names),
-            onCancel: {
-                pendingProtectedApps = []
-                pendingMigrationAfterWarning = []
-            },
+            intro: String(format: "以下应用来自 App Store 或归属系统（root），受 macOS 保护：\n\n%@\n\n迁移时 AppPorts 会先将应用完整复制到外部存储并核验签名，再切换本地入口并清理旧副本。\n\n切换本地入口和清理旧副本时，系统可能会请求输入管理员密码，确认后 AppPorts 会自动完成后续步骤。".localized, names),
+            onCancel: clearPending,
             actions: [
-                WarningAction("继续迁移".localized, style: .preferred) {
-                    let apps = pendingMigrationAfterWarning
-                    pendingProtectedApps = []
-                    pendingMigrationAfterWarning = []
-                    if let dest = externalDriveURL {
-                        DispatchQueue.main.async {
-                            proceedWithMigration(validApps: apps, dest: dest)
-                        }
-                    }
-                }
+                WarningAction("继续迁移".localized, style: .preferred, handler: continueMigration)
             ]
         )
     }

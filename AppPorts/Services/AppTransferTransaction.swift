@@ -452,11 +452,10 @@ final class AppTransferTransaction {
         // performs the same final source/process checks immediately afterwards.
         try verifySource(journal.record)
         try requireNotRunning(source: source, applicationPaths: journal.record.applicationPaths)
-        DataTransferSession.progress?.begin(.switching,
-            detail: journal.record.direction == .migrate
-                ? "应用文件已检查，正在将本地入口连接到外置盘上的应用，并保存记录。".localized
-                : "应用文件已检查，正在将应用放回本地并更新入口及记录。".localized,
-            title: "正在切换应用位置".localized)
+        let switchDetail = journal.record.direction == .migrate
+            ? "应用文件已检查，正在将本地入口连接到外置盘上的应用，并保存记录。".localized
+            : "应用文件已检查，正在将应用放回本地并更新入口及记录。".localized
+        DataTransferSession.progress?.begin(.switching, detail: switchDetail, title: "正在切换应用位置".localized)
         journal.record.phase = .switching
         journal.record.switchIntentRecorded = true
         try journal.save()
@@ -474,18 +473,20 @@ final class AppTransferTransaction {
                 throw Self.failure("暂存入口已改变，未切换应用。".localized, at: portal)
             }
             try store.recheckWriterAdmission()
+            DataTransferSession.progress?.begin(.switching, detail: switchDetail, title: "正在切换应用位置".localized)
             do { try hooks.exchange(source, portal) }
             catch {
-                guard mayAuthorize(error, at: source) else { throw error }
+                guard let reason = authorizationReason(for: error, at: source) else { throw error }
                 try authorize(.init(action: .exchange, record: journal.record,
                     sourceBaseline: store.baseline("source", operationID: journal.record.operationID),
                     candidateBaseline: store.baseline("candidate", operationID: journal.record.operationID),
-                    portalBaseline: captureBaseline(portal)))
+                    portalBaseline: captureBaseline(portal, reportsProgress: false)), reason: reason)
             }
         } else {
             let destination = URL(fileURLWithPath: journal.record.destinationPath)
             try verifyExistingDestination(journal.record)
             try store.recheckWriterAdmission()
+            DataTransferSession.progress?.begin(.switching, detail: switchDetail, title: "正在切换应用位置".localized)
             if journal.record.existingDestinationIdentity != nil { try Self.exchange(destination, journal.record.candidateURL) }
             else { try Self.moveExclusively(journal.record.candidateURL, destination) }
         }
@@ -876,9 +877,9 @@ final class AppTransferTransaction {
             catch {
                 let retained = try TreeCopySession.retainedRemovalURL(at: url, removalID: item.id) ?? url
                 guard item.role == .source, journal.record.direction == .migrate,
-                      mayAuthorize(error, at: retained) else { throw error }
+                      let reason = authorizationReason(for: error, at: retained) else { throw error }
                 try authorize(.init(action: .remove, record: journal.record, sourceBaseline: baseline,
-                                    cleanupItem: item))
+                                    cleanupItem: item), reason: reason)
             }
         } else if !item.deletionStarted {
             throw Self.failure("旧副本已不在记录位置，未将其视为已清理。".localized, at: url)
@@ -1099,14 +1100,21 @@ final class AppTransferTransaction {
         return value
     }
 
-    private func captureBaseline(_ url: URL) throws -> AppTransferBaseline {
+    private func captureBaseline(_ url: URL, reportsProgress: Bool = true) throws -> AppTransferBaseline {
         if try SignatureSnapshot.info(at: url).st_mode & S_IFMT == S_IFLNK {
             return .init(tree: nil, linkTarget: try fileManager.destinationOfSymbolicLink(atPath: url.path), linkIdentity: try DataPathIdentity.capture(url))
         }
-        return .init(tree: try TreeCopySession.snapshot(at: url, profile: Self.copyProfile,
-            scanTitle: "正在记录应用文件状态".localized,
-            scanDetail: "正在记录文件结构和属性，作为后续复核及安全清理的依据。".localized),
-                     linkTarget: nil, linkIdentity: nil,
+        let snapshot: TreeCopySnapshot
+        if reportsProgress {
+            snapshot = try TreeCopySession.snapshot(at: url, profile: Self.copyProfile,
+                scanTitle: "正在记录应用文件状态".localized,
+                scanDetail: "正在记录文件结构和属性，作为后续复核及安全清理的依据。".localized)
+        } else {
+            snapshot = try DataTransferSession.$progress.withValue(nil) {
+                try TreeCopySession.snapshot(at: url, profile: Self.copyProfile)
+            }
+        }
+        return .init(tree: snapshot, linkTarget: nil, linkIdentity: nil,
                      volumeUUID: try DataPathIdentity.capture(url).volumeUUID)
     }
 
@@ -1278,20 +1286,79 @@ final class AppTransferTransaction {
         }
     }
 
-    private func mayAuthorize(_ error: Error, at url: URL) -> Bool {
-        let error = error as NSError
-        guard allowsAdministratorPrompt, error.domain == NSPOSIXErrorDomain,
-              error.code == Int(EACCES) || error.code == Int(EPERM) else { return false }
-        return hooks.administratorOperation != nil || (try? SignatureSnapshot.info(at: url).st_uid) == 0
+    static func isProtectedBundleForAuthorization(at url: URL) -> Bool {
+        let fm = FileManager.default
+        if fm.fileExists(atPath: url.appendingPathComponent("Contents/_MASReceipt").path)
+            || fm.fileExists(atPath: url.appendingPathComponent("WrappedBundle").path) {
+            return true
+        }
+        let wrapper = url.appendingPathComponent("Wrapper")
+        if let children = try? fm.contentsOfDirectory(at: wrapper, includingPropertiesForKeys: nil, options: .skipsHiddenFiles),
+           children.contains(where: { $0.pathExtension.lowercased() == "app" }) {
+            return true
+        }
+        if url.pathExtension.lowercased() != "app",
+           let children = try? fm.contentsOfDirectory(at: url, includingPropertiesForKeys: nil, options: .skipsHiddenFiles) {
+            return children.contains {
+                $0.pathExtension.lowercased() == "app" && isProtectedBundleForAuthorization(at: $0)
+            }
+        }
+        return false
     }
 
-    private func authorize(_ request: PrivilegedAppTransfer.Request) throws {
-        try Task.checkCancellation()
+    static func authorizationReason(for error: Error, at url: URL,
+                                    allowsAdministratorPrompt: Bool,
+                                    hasCustomAuthorizer: Bool = false) -> String? {
+        let error = error as NSError
+        guard allowsAdministratorPrompt, error.domain == NSPOSIXErrorDomain,
+              error.code == Int(EACCES) || error.code == Int(EPERM) else { return nil }
+        if hasCustomAuthorizer { return "test_hook" }
+        let currentUID = geteuid()
+        if let info = try? SignatureSnapshot.info(at: url) {
+            if info.st_uid == 0 { return "root_owned" }
+            if info.st_uid != currentUID { return "other_owner_\(info.st_uid)" }
+        }
+        if let failingPath = error.userInfo[NSFilePathErrorKey] as? String,
+           failingPath != url.path,
+           let failingInfo = try? SignatureSnapshot.info(at: URL(fileURLWithPath: failingPath)) {
+            if failingInfo.st_uid == 0 { return "child_root_owned" }
+            if failingInfo.st_uid != currentUID { return "child_other_owner_\(failingInfo.st_uid)" }
+        }
+        if isProtectedBundleForAuthorization(at: url) { return "app_store_bundle" }
+        return nil
+    }
+
+    private func authorizationReason(for error: Error, at url: URL) -> String? {
+        Self.authorizationReason(for: error, at: url,
+                                 allowsAdministratorPrompt: allowsAdministratorPrompt,
+                                 hasCustomAuthorizer: hooks.administratorOperation != nil)
+    }
+
+    private func authorize(_ request: PrivilegedAppTransfer.Request, reason: String) throws {
+        try MigrationExecution.checkpoint()
         try store.recheckWriterAdmission()
+        let stage: DataTransferStage = request.action == .exchange ? .switching : .cleaning
+        let progress = DataTransferSession.progress
+        progress?.begin(stage,
+            detail: "请在系统弹窗中输入管理员密码以完成操作；如果未看到弹窗，请检查是否被其他窗口遮挡。".localized,
+            title: "正在等待管理员授权".localized)
         AppLogger.shared.logContext("应用位置操作需要管理员授权", details: [
-            ("operation_id", request.record.operationID.uuidString), ("action", request.action.rawValue)])
+            ("operation_id", request.record.operationID.uuidString),
+            ("action", request.action.rawValue),
+            ("reason", reason),
+            ("app_management_permission", String(describing: AppManagementPermission.state()))
+        ])
         let prepared = try request.preparedForAuthorization()
-        try (hooks.administratorOperation ?? PrivilegedAppTransfer.authorize)(prepared)
+        if let override = hooks.administratorOperation {
+            try override(prepared)
+        } else {
+            let executingDetail = request.action == .exchange
+                ? "已通过管理员验证，正在核验并切换应用位置；大型应用可能需要几分钟。".localized
+                : "已通过管理员验证，正在核验并清理旧副本；大型应用可能需要几分钟。".localized
+            try PrivilegedAppTransfer.authorize(prepared, onAuthorized: {
+                progress?.begin(stage, detail: executingDetail, title: "正在执行管理员操作".localized)
+            })
+        }
     }
 
     /// Rename that never replaces an existing name.

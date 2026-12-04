@@ -17,7 +17,7 @@ enum PrivilegedDataCleanup {
         let args = CommandLine.arguments
         guard args.dropFirst().first == argument else { return false }
         do {
-            try perform(PrivilegedAppTransfer.readRequest(Request.self, arguments: args))
+            try PrivilegedAppTransfer.runValidated(Request.self, arguments: args) { try perform($0) }
             return true
         } catch {
             FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))

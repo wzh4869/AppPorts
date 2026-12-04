@@ -598,7 +598,9 @@ struct AppMigrationService {
     }
 
     @discardableResult
-    func retryTransfer(operationID: UUID, progressHandler: FileCopier.ProgressHandler? = nil) async throws -> AppTransferResult {
+    func retryTransfer(operationID: UUID,
+                       allowsAdministratorPrompt: Bool = false,
+                       progressHandler: FileCopier.ProgressHandler? = nil) async throws -> AppTransferResult {
         try await Self.mutationCoordinator.begin()
         defer { Self.mutationCoordinator.end() }
         let operationLock = makeOperationLock()
@@ -617,7 +619,9 @@ struct AppMigrationService {
         guard !ejection.blocks(volumeUUIDs: [record.sourceIdentity.volumeUUID,
             record.sourceParentIdentity.volumeUUID, record.destinationParentIdentity.volumeUUID],
             paths: [record.sourcePath, record.destinationPath, record.stagePath]) else { throw DiskEjectionError.paused }
-        return try await transferTransaction(retrying: true).resume(operationID, progress: progressHandler)
+        return try await transferTransaction(retrying: true,
+                                             allowsAdministratorPrompt: allowsAdministratorPrompt)
+            .resume(operationID, progress: progressHandler)
     }
 
     /// User-requested recovery bypasses content verification, never the operation locks.
@@ -776,7 +780,7 @@ struct AppMigrationService {
         return notes
     }
 
-    private func transferTransaction(retrying: Bool = false) -> AppTransferTransaction {
+    private func transferTransaction(retrying: Bool = false, allowsAdministratorPrompt: Bool? = nil) -> AppTransferTransaction {
         AppTransferTransaction(store: transferStore, fileManager: fileManager, facts: signatureFactStore,
             buildPortal: { record, localURL in
                 let external = URL(fileURLWithPath: record.destinationPath)
@@ -795,7 +799,8 @@ struct AppMigrationService {
             prepareUpdaterCaches: { source, isFolder in
                 try self.unlockUpdaterCaches(at: source, isFolder: isFolder)
             },
-            homebrew: homebrewRouting, runningApplications: runningApplications, hooks: transferHooks, allowsAdministratorPrompt: !retrying)
+            homebrew: homebrewRouting, runningApplications: runningApplications, hooks: transferHooks,
+            allowsAdministratorPrompt: allowsAdministratorPrompt ?? !retrying)
     }
 
     private func sameApplicationContainer(_ source: URL, _ destination: URL, folder: Bool) -> Bool {

@@ -203,7 +203,7 @@ enum SignatureSnapshot {
         let rootInfo = try info(at: root)
         try requireOrdinaryRoot(root, info: rootInfo)
         while let item = pending.popLast() {
-            try Task.checkCancellation()
+            try MigrationExecution.checkpoint()
             let current = try info(at: item)
             guard current.st_dev == rootInfo.st_dev else { throw TreeCopyError.mountBoundary(item.path) }
             result.append((item, current))
@@ -234,7 +234,7 @@ enum SignatureSnapshot {
     static func fingerprint(of root: URL) throws -> String {
         var hash = SHA256()
         for (url, itemStat) in try itemsWithInfo(in: root) {
-            try Task.checkCancellation()
+            try MigrationExecution.checkpoint()
             try updateFingerprintHash(&hash, rootPathCount: root.path.count, url: url, info: itemStat)
         }
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
@@ -265,7 +265,7 @@ enum SignatureSnapshot {
             defer { try? input.close() }
             var contents = SHA256()
             while true {
-                try Task.checkCancellation()
+                try MigrationExecution.checkpoint()
                 // FileHandle 的 NSData 桥接会延迟释放；逐块排空，避免多次应用校验
                 // 把累计读取的 GB 级数据留在同一个同步 actor 任务的自动释放池中。
                 let hasData = try autoreleasepool {
@@ -303,7 +303,7 @@ enum SignatureSnapshot {
         }.sorted()
         field(Data(String(attributes.count).utf8))
         for name in attributes {
-            try Task.checkCancellation()
+            try MigrationExecution.checkpoint()
             field(Data(name.utf8))
             let size = getxattr(url.path, name, nil, 0, 0, XATTR_NOFOLLOW)
             guard size >= 0 else { throw posixError(at: url) }

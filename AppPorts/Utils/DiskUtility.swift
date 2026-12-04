@@ -304,10 +304,14 @@ struct DiskUtility: Sendable {
         self.ejectionInventoryOverride = ejectionInventory
     }
 
-    /// 通过共享脚本执行管理员命令，短期保留同一授权会话；是否再次验证由系统决定。
-    static func runWithAdministratorPrivileges(executable: String, arguments: [String]) throws -> ShellCommandResult {
+    /// 通过独立 `osascript` 子进程执行管理员命令，支持任务取消与分阶段超时。
+    static func runWithAdministratorPrivileges(
+        executable: String,
+        arguments: [String],
+        options: AdministratorAuthorization.Options = .init()
+    ) throws -> ShellCommandResult {
         let command = ([executable] + arguments).map(shellQuoted).joined(separator: " ")
-        return try AdministratorAuthorization.shared.run(command: command)
+        return try AdministratorAuthorization.shared.run(command: command, options: options)
     }
 
     private static func shellQuoted(_ value: String) -> String {

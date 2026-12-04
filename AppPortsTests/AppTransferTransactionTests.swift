@@ -3177,6 +3177,127 @@ final class AppTransferTransactionTests: XCTestCase {
         XCTAssertEqual(inventory.records.first?.origin, .managed)
     }
 
+    func testExchangeFailureReportsSwitchingStageNotVerifying() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let source = w.local.appendingPathComponent("App.app")
+        let destination = w.external.appendingPathComponent("App.app")
+        try makeApp(source)
+        let progress = DataTransferProgress()
+        do {
+            _ = try await progress.track { handler in
+                try await w.service(exchange: { a, _ in
+                    throw NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES), userInfo: [NSFilePathErrorKey: a.path])
+                }).moveAndLink(appToMove: self.item(source), destinationURL: destination,
+                               isRunning: false, progressHandler: handler)
+            }
+            XCTFail("Expected permission error from exchange")
+        } catch {
+            let native = error as NSError
+            XCTAssertEqual(native.domain, NSPOSIXErrorDomain)
+            XCTAssertEqual(native.code, Int(EACCES))
+            XCTAssertEqual(progress.snapshot().stage, .switching)
+        }
+    }
+
+    func testAuthorizedExchangeKeepsSwitchingStageWithoutRegressingToScanning() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let source = w.local.appendingPathComponent("App.app")
+        let destination = w.external.appendingPathComponent("App.app")
+        try makeApp(source)
+        let progress = DataTransferProgress()
+        var observedDuringAuth: DataTransferProgress.Snapshot?
+        let result = try await progress.track { handler in
+            try await w.service(exchange: { a, _ in
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES), userInfo: [NSFilePathErrorKey: a.path])
+            }, administratorOperation: { request in
+                observedDuringAuth = progress.snapshot()
+                try PrivilegedAppTransfer.perform(request)
+            }).moveAndLink(appToMove: self.item(source), destinationURL: destination,
+                           isRunning: false, progressHandler: handler)
+        }
+        XCTAssertTrue(result.isComplete, result.pendingMessage ?? "")
+        let snapshot = try XCTUnwrap(observedDuringAuth)
+        XCTAssertEqual(snapshot.stage, .switching)
+        XCTAssertEqual(snapshot.stepTitle, "正在等待管理员授权".localized)
+        XCTAssertFalse(snapshot.detail.contains("正在记录文件结构和属性"))
+    }
+
+    func testForegroundRetryTransferAllowsAdministratorPromptWhileBackgroundStaysSilent() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let source = w.local.appendingPathComponent("App.app")
+        let destination = w.external.appendingPathComponent("App.app")
+        try makeApp(source)
+        var prompts = 0
+        var shouldSucceed = false
+        let service = w.service(exchange: { a, _ in
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES), userInfo: [NSFilePathErrorKey: a.path])
+        }, administratorOperation: { request in
+            prompts += 1
+            if shouldSucceed {
+                try PrivilegedAppTransfer.perform(request)
+            } else {
+                throw CancellationError()
+            }
+        })
+        do {
+            _ = try await service.moveAndLink(appToMove: item(source), destinationURL: destination,
+                                            isRunning: false, progressHandler: nil)
+            XCTFail("Expected cancelled authorization")
+        } catch is CancellationError {}
+        let record = try XCTUnwrap(w.store.records().first)
+        XCTAssertEqual(prompts, 1)
+
+        // Default background retry must stay silent.
+        shouldSucceed = true
+        do {
+            _ = try await service.retryTransfer(operationID: record.id)
+            XCTFail("Background retry must not prompt")
+        } catch {
+            XCTAssertEqual((error as NSError).code, Int(EACCES))
+        }
+        XCTAssertEqual(prompts, 1)
+
+        // Explicit foreground retry allows administrator authorization and completes.
+        let finished = try await service.retryTransfer(operationID: record.id, allowsAdministratorPrompt: true)
+        XCTAssertTrue(finished.isComplete, finished.pendingMessage ?? "")
+        XCTAssertEqual(prompts, 2)
+        XCTAssertEqual(try CodeSigner.resolveAppURL(at: source).path, destination.path)
+        XCTAssertTrue(try w.store.records().isEmpty)
+        try assertNoStages(w)
+    }
+
+    func testAuthorizationReasonAdmitsAppStoreBundleEvenWhenOwnedByCurrentUser() throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let plainApp = w.local.appendingPathComponent("Plain.app")
+        try makeApp(plainApp)
+        let accessDenied = NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES),
+                                   userInfo: [NSFilePathErrorKey: plainApp.path])
+        XCTAssertNil(AppTransferTransaction.authorizationReason(
+            for: accessDenied, at: plainApp, allowsAdministratorPrompt: true))
+
+        // Mac App Store bundle (_MASReceipt) owned by current user still qualifies on EACCES.
+        let receiptDir = plainApp.appendingPathComponent("Contents/_MASReceipt")
+        try FileManager.default.createDirectory(at: receiptDir, withIntermediateDirectories: true)
+        try Data("receipt".utf8).write(to: receiptDir.appendingPathComponent("receipt"))
+        XCTAssertEqual(AppTransferTransaction.authorizationReason(
+            for: accessDenied, at: plainApp, allowsAdministratorPrompt: true), "app_store_bundle")
+        XCTAssertNil(AppTransferTransaction.authorizationReason(
+            for: accessDenied, at: plainApp, allowsAdministratorPrompt: false))
+        let notFound = NSError(domain: NSPOSIXErrorDomain, code: Int(ENOENT),
+                               userInfo: [NSFilePathErrorKey: plainApp.path])
+        XCTAssertNil(AppTransferTransaction.authorizationReason(
+            for: notFound, at: plainApp, allowsAdministratorPrompt: true))
+
+        // iOS WrappedBundle owned by current user also qualifies on EPERM.
+        let iosApp = w.local.appendingPathComponent("Mobile.app")
+        try FileManager.default.createDirectory(at: iosApp.appendingPathComponent("WrappedBundle"),
+                                                withIntermediateDirectories: true)
+        let permDenied = NSError(domain: NSPOSIXErrorDomain, code: Int(EPERM),
+                                 userInfo: [NSFilePathErrorKey: iosApp.path])
+        XCTAssertEqual(AppTransferTransaction.authorizationReason(
+            for: permDenied, at: iosApp, allowsAdministratorPrompt: true), "app_store_bundle")
+    }
+
     private func assertNoStages(_ workspace: Workspace, file: StaticString = #filePath, line: UInt = #line) throws {
         for directory in [workspace.local, workspace.external] {
             let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)

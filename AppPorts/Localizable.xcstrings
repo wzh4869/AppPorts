@@ -29598,139 +29598,138 @@
         }
       }
     },
-    "以下应用来自 App Store 或归属系统（root），受 macOS 保护：\n\n%@\n\n迁移时 AppPorts 会先把应用完整复制到外部存储，再删除本地副本。\n\n删除本地副本时系统会要求输入管理员密码，你也会听到垃圾桶的声音 —— 这都是正常的，点允许即可，AppPorts 会自动完成后续步骤。" : {
-      "extractionState" : "manual",
+    "以下应用来自 App Store 或归属系统（root），受 macOS 保护：\n\n%@\n\n迁移时 AppPorts 会先将应用完整复制到外部存储并核验签名，再切换本地入口并清理旧副本。\n\n切换本地入口和清理旧副本时，系统可能会请求输入管理员密码，确认后 AppPorts 会自动完成后续步骤。" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "التطبيقات التالية من App Store أو مملوكة للنظام (root) ومحميّة بواسطة macOS:\n\n%@\n\nعند الترحيل، ينسخ AppPorts التطبيق بالكامل إلى التخزين الخارجي أولاً، ثم يحذف النسخة المحلية.\n\nسيطلب macOS كلمة مرور المسؤول عند حذف النسخة المحلية، وستسمع صوت سلة المهملات. كلاهما طبيعي: وافق على الطلب وسيكمل AppPorts بقية الخطوات تلقائيًا."
+            "value" : "التطبيقات التالية مصدرها App Store أو مملوكة للنظام (root) ومحمية بواسطة macOS:\n\n%@\n\nينسخ AppPorts كل تطبيق بالكامل إلى وحدة التخزين الخارجية ويتحقق من توقيعه أولاً، ثم يبدّل المدخل المحلي وينظّف النسخة القديمة.\n\nقد يطلب النظام كلمة مرور المسؤول عند تبديل المدخل المحلي وتنظيف النسخة القديمة. بعد التأكيد يكمل AppPorts بقية الخطوات تلقائياً."
           }
         },
         "br" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⠠⠞⠓⠑ ⠋⠕⠇⠇⠕⠺⠊⠝⠛ ⠁⠏⠏⠎ ⠉⠕⠍⠑ ⠋⠗⠕⠍ ⠞⠓⠑ ⠠⠁⠏⠏ ⠠⠎⠞⠕⠗⠑ ⠕⠗ ⠁⠗⠑ ⠕⠺⠝⠑⠙ ⠃⠽ ⠞⠓⠑ ⠎⠽⠎⠞⠑⠍ ⠐⠣⠗⠕⠕⠞⠐⠜ ⠁⠝⠙ ⠁⠗⠑ ⠏⠗⠕⠞⠑⠉⠞⠑⠙ ⠃⠽ ⠍⠁⠉⠠⠕⠠⠎⠒\n\n%@\n\n⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠉⠕⠏⠊⠑⠎ ⠑⠁⠉⠓ ⠁⠏⠏ ⠞⠕ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠎⠞⠕⠗⠁⠛⠑ ⠊⠝ ⠋⠥⠇⠇ ⠋⠊⠗⠎⠞⠂ ⠞⠓⠑⠝ ⠙⠑⠇⠑⠞⠑⠎ ⠞⠓⠑ ⠇⠕⠉⠁⠇ ⠉⠕⠏⠽⠲\n\n⠍⠁⠉⠠⠕⠠⠎ ⠺⠊⠇⠇ ⠁⠎⠅ ⠋⠕⠗ ⠽⠕⠥⠗ ⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠏⠁⠎⠎⠺⠕⠗⠙ ⠺⠓⠑⠝ ⠞⠓⠑ ⠇⠕⠉⠁⠇ ⠉⠕⠏⠽ ⠊⠎ ⠙⠑⠇⠑⠞⠑⠙⠂ ⠁⠝⠙ ⠽⠕⠥ ⠺⠊⠇⠇ ⠓⠑⠁⠗ ⠞⠓⠑ ⠠⠞⠗⠁⠎⠓ ⠎⠕⠥⠝⠙⠲ ⠠⠃⠕⠞⠓ ⠁⠗⠑ ⠝⠕⠗⠍⠁⠇ — ⠁⠏⠏⠗⠕⠧⠑ ⠞⠓⠑ ⠏⠗⠕⠍⠏⠞ ⠁⠝⠙ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠋⠊⠝⠊⠎⠓⠑⠎ ⠞⠓⠑ ⠗⠑⠎⠞ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽⠲"
+            "value" : "⠠⠞⠓⠑ ⠋⠕⠇⠇⠕⠺⠊⠝⠛ ⠁⠏⠏⠎ ⠉⠕⠍⠑ ⠋⠗⠕⠍ ⠞⠓⠑ ⠠⠁⠏⠏ ⠠⠎⠞⠕⠗⠑ ⠕⠗ ⠁⠗⠑ ⠕⠺⠝⠑⠙ ⠃⠽ ⠞⠓⠑ ⠎⠽⠎⠞⠑⠍ ⠐⠣⠗⠕⠕⠞⠐⠜ ⠁⠝⠙ ⠁⠗⠑ ⠏⠗⠕⠞⠑⠉⠞⠑⠙ ⠃⠽ ⠍⠁⠉⠠⠕⠠⠎⠒\n\n%@\n\n⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠉⠕⠏⠊⠑⠎ ⠑⠁⠉⠓ ⠁⠏⠏ ⠞⠕ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠎⠞⠕⠗⠁⠛⠑ ⠁⠝⠙ ⠧⠑⠗⠊⠋⠊⠑⠎ ⠊⠞⠎ ⠎⠊⠛⠝⠁⠞⠥⠗⠑ ⠋⠊⠗⠎⠞⠂ ⠞⠓⠑⠝ ⠎⠺⠊⠞⠉⠓⠑⠎ ⠞⠓⠑ ⠇⠕⠉⠁⠇ ⠑⠝⠞⠗⠽ ⠁⠝⠙ ⠉⠇⠑⠁⠝⠎ ⠥⠏ ⠞⠓⠑ ⠕⠇⠙ ⠉⠕⠏⠽⠲\n\n⠍⠁⠉⠠⠕⠠⠎ ⠍⠁⠽ ⠁⠎⠅ ⠋⠕⠗ ⠽⠕⠥⠗ ⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠏⠁⠎⠎⠺⠕⠗⠙ ⠺⠓⠑⠝ ⠎⠺⠊⠞⠉⠓⠊⠝⠛ ⠞⠓⠑ ⠇⠕⠉⠁⠇ ⠑⠝⠞⠗⠽ ⠁⠝⠙ ⠉⠇⠑⠁⠝⠊⠝⠛ ⠥⠏ ⠞⠓⠑ ⠕⠇⠙ ⠉⠕⠏⠽⠲ ⠠⠕⠝⠉⠑ ⠁⠏⠏⠗⠕⠧⠑⠙⠂ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠋⠊⠝⠊⠎⠓⠑⠎ ⠞⠓⠑ ⠗⠑⠍⠁⠊⠝⠊⠝⠛ ⠎⠞⠑⠏⠎ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽⠲"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die folgenden Apps stammen aus dem App Store oder gehören dem System (root) und sind durch macOS geschützt:\n\n%@\n\nAppPorts kopiert die App zuerst vollständig auf den externen Speicher und löscht danach die lokale Kopie.\n\nBeim Löschen fragt macOS nach dem Administratorpasswort, und du hörst den Papierkorb-Sound. Beides ist normal – bestätige die Abfrage, und AppPorts erledigt den Rest automatisch."
+            "value" : "Die folgenden Apps stammen aus dem App Store oder gehören dem System (root) und werden von macOS geschützt:\n\n%@\n\nAppPorts kopiert jede App zuerst vollständig auf den externen Speicher, prüft ihre Signatur, tauscht dann den lokalen Zugang aus und entfernt die alte Kopie.\n\nBeim Austauschen des lokalen Zugangs und beim Entfernen der alten Kopie fragt macOS möglicherweise nach dem Administratorpasswort. Nach Ihrer Bestätigung erledigt AppPorts die restlichen Schritte automatisch."
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The following apps come from the App Store or are owned by the system (root) and are protected by macOS:\n\n%@\n\nAppPorts copies each app to external storage in full first, then deletes the local copy.\n\nmacOS will ask for your administrator password when the local copy is deleted, and you will hear the Trash sound. Both are normal — approve the prompt and AppPorts finishes the rest automatically."
+            "value" : "The following apps come from the App Store or are owned by the system (root) and are protected by macOS:\n\n%@\n\nAppPorts copies each app to external storage and verifies its signature first, then switches the local entry and cleans up the old copy.\n\nmacOS may ask for your administrator password when switching the local entry and cleaning up the old copy. Once approved, AppPorts finishes the remaining steps automatically."
           }
         },
         "eo" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La jenaj aplikaĵoj devenas de App Store aŭ apartenas al la sistemo (root) kaj estas protektataj de macOS:\n\n%@\n\nDum migrado AppPorts unue kopias la aplikaĵon tute al ekstera konservejo, poste forigas la lokan kopion.\n\nDum forigo de la loka kopio macOS petos administran pasvorton, kaj vi aŭdos la sonon de la rubujo. Ambaŭ estas normalaj: aprobu la peton kaj AppPorts finos la reston aŭtomate."
+            "value" : "La jenaj aplikaĵoj venas el App Store aŭ apartenas al la sistemo (root) kaj estas protektataj de macOS:\n\n%@\n\nAppPorts unue plene kopias ĉiun aplikaĵon al ekstera konservejo kaj kontrolas ĝian subskribon, poste ŝanĝas la lokan eniron kaj purigas la malnovan kopion.\n\nmacOS povas peti vian administrantan pasvorton dum ŝanĝo de la loka eniro kaj purigo de la malnova kopio. Post konfirmo, AppPorts aŭtomate finas la ceterajn paŝojn."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Las siguientes apps vienen de App Store o pertenecen al sistema (root) y macOS las protege:\n\n%@\n\nAl migrar, AppPorts copia primero la app completa al almacenamiento externo y después elimina la copia local.\n\nmacOS pedirá tu contraseña de administrador al eliminar la copia local y oirás el sonido de la papelera. Todo esto es normal: concede el permiso y AppPorts termina el resto automáticamente."
+            "value" : "Las siguientes apps provienen de App Store o pertenecen al sistema (root) y están protegidas por macOS:\n\n%@\n\nAppPorts copia primero cada app por completo al almacenamiento externo y verifica su firma, luego cambia la entrada local y limpia la copia anterior.\n\nmacOS puede solicitar tu contraseña de administrador al cambiar la entrada local y limpiar la copia anterior. Tras confirmar, AppPorts completará automáticamente el resto de los pasos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les apps suivantes proviennent de l’App Store ou appartiennent au système (root) et sont protégées par macOS :\n\n%@\n\nLors de la migration, AppPorts copie d’abord l’app entièrement vers le stockage externe, puis supprime la copie locale.\n\nmacOS demandera votre mot de passe administrateur lors de la suppression, et vous entendrez le son de la corbeille. C’est normal : approuvez la demande et AppPorts termine le reste automatiquement."
+            "value" : "Les applications suivantes proviennent de l'App Store ou appartiennent au système (root) et sont protégées par macOS :\n\n%@\n\nAppPorts copie d'abord entièrement chaque application sur le stockage externe et vérifie sa signature, puis remplace l'entrée locale et nettoie l'ancienne copie.\n\nmacOS peut demander votre mot de passe administrateur lors du remplacement de l'entrée locale et du nettoyage de l'ancienne copie. Après confirmation, AppPorts termine automatiquement la suite."
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "निम्न ऐप्स App Store से हैं या सिस्टम (root) के स्वामित्व में हैं और macOS द्वारा सुरक्षित हैं:\n\n%@\n\nमाइग्रेशन के समय AppPorts पहले ऐप को पूरी तरह बाहरी स्टोरेज पर कॉपी करता है, फिर स्थानीय प्रतिलिपि हटाता है।\n\nस्थानीय प्रतिलिपि हटाते समय macOS व्यवस्थापक पासवर्ड मांगेगा और आपको ट्रैश की आवाज़ सुनाई देगी। दोनों सामान्य हैं — अनुमति दें, बाकी AppPorts स्वतः पूरा कर लेगा।"
+            "value" : "निम्नलिखित ऐप्स App Store से हैं या सिस्टम (root) के स्वामित्व में हैं और macOS द्वारा सुरक्षित हैं:\n\n%@\n\nAppPorts पहले प्रत्येक ऐप को बाहरी स्टोरेज पर पूरी तरह कॉपी करके उसका हस्ताक्षर सत्यापित करता है, फिर स्थानीय एंट्री बदलता है और पुरानी कॉपी साफ करता है।\n\nस्थानीय एंट्री बदलने और पुरानी कॉपी हटाने के दौरान सिस्टम आपसे व्यवस्थापक पासवर्ड माँग सकता है। पुष्टि के बाद AppPorts बाकी चरण अपने-आप पूरे कर देगा।"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "App berikut berasal dari App Store atau dimiliki sistem (root) dan dilindungi oleh macOS:\n\n%@\n\nSaat migrasi, AppPorts menyalin app sepenuhnya ke penyimpanan eksternal terlebih dahulu, baru menghapus salinan lokal.\n\nmacOS akan meminta kata sandi administrator saat salinan lokal dihapus, dan Anda akan mendengar suara Tempat Sampah. Keduanya normal: setujui permintaan itu dan AppPorts menyelesaikan sisanya secara otomatis."
+            "value" : "Aplikasi berikut berasal dari App Store atau dimiliki oleh sistem (root) dan dilindungi oleh macOS:\n\n%@\n\nAppPorts menyalin setiap aplikasi sepenuhnya ke penyimpanan eksternal dan memverifikasi tanda tangannya terlebih dahulu, lalu menukar entri lokal dan membersihkan salinan lama.\n\nmacOS mungkin meminta kata sandi administrator saat menukar entri lokal dan membersihkan salinan lama. Setelah dikonfirmasi, AppPorts menyelesaikan langkah berikutnya secara otomatis."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le seguenti app provengono da App Store o appartengono al sistema (root) e sono protette da macOS:\n\n%@\n\nDurante la migrazione AppPorts copia prima l’app per intero nell’archiviazione esterna, poi elimina la copia locale.\n\nmacOS chiederà la password di amministratore quando elimina la copia locale e sentirai il suono del cestino. È tutto normale: concedi il permesso e AppPorts completa il resto automaticamente."
+            "value" : "Le seguenti app provengono dall'App Store o appartengono al sistema (root) e sono protette da macOS:\n\n%@\n\nAppPorts copia prima interamente ogni app sull'archiviazione esterna e ne verifica la firma, poi sostituisce l'accesso locale e rimuove la vecchia copia.\n\nmacOS potrebbe richiedere la password di amministratore durante la sostituzione dell'accesso locale e la pulizia della vecchia copia. Dopo la conferma, AppPorts completerà automaticamente il resto."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "次のアプリは App Store 由来、またはシステム（root）所有のため macOS によって保護されています:\n\n%@\n\n移行時に AppPorts はまずアプリを外部ストレージへ完全にコピーし、その後でローカルのコピーを削除します。\n\nローカルのコピーを削除する際、macOS が管理者パスワードを求め、ゴミ箱の音が鳴ります。どちらも正常な動作です。「許可」を押せば、あとは AppPorts が自動で完了します。"
+            "value" : "以下のアプリは App Store から入手されたもの、またはシステム（root）所有で macOS により保護されています：\n\n%@\n\nAppPorts はまずアプリを外部ストレージへ完全にコピーして署名を検証し、その後にローカルの入口を切り替えて古いコピーを削除します。\n\nローカル入口の切り替えと古いコピーの削除時に管理者パスワードを求められる場合があります。承認すると AppPorts が残りの手順を自動で完了します。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "다음 앱은 App Store에서 받았거나 시스템(root) 소유라 macOS에서 보호됩니다:\n\n%@\n\n마이그레이션할 때 AppPorts는 먼저 앱을 외부 저장소로 완전히 복사한 다음 로컬 복사본을 삭제합니다.\n\n로컬 복사본을 삭제할 때 macOS가 관리자 암호를 요청하고 휴지통 소리가 들립니다. 둘 다 정상입니다. 허용을 누르면 나머지는 AppPorts가 자동으로 처리합니다."
+            "value" : "다음 앱은 App Store에서 설치되었거나 시스템(root) 소유로 macOS의 보호를 받습니다:\n\n%@\n\nAppPorts는 먼저 앱을 외장 저장소로 완전히 복사하고 서명을 검증한 뒤 로컬 진입점을 전환하고 기존 사본을 정리합니다.\n\n로컬 진입점 전환과 기존 사본 정리 시 시스템이 관리자 암호를 요청할 수 있으며, 승인하면 AppPorts가 나머지 단계를 자동으로 완료합니다."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De volgende apps komen uit de App Store of zijn eigendom van het systeem (root) en worden door macOS beschermd:\n\n%@\n\nBij het migreren kopieert AppPorts de app eerst volledig naar externe opslag en verwijdert daarna de lokale kopie.\n\nmacOS vraagt om je beheerderswachtwoord wanneer de lokale kopie wordt verwijderd, en je hoort het geluid van de prullenmand. Dat is normaal: geef toestemming en AppPorts doet de rest automatisch."
+            "value" : "De volgende apps komen uit de App Store of zijn eigendom van het systeem (root) en worden door macOS beschermd:\n\n%@\n\nAppPorts kopieert elke app eerst volledig naar externe opslag en controleert de handtekening, schakelt daarna de lokale toegang om en ruimt de oude kopie op.\n\nBij het omschakelen van de lokale toegang en het opruimen van de oude kopie kan macOS om uw beheerderswachtwoord vragen. Na bevestiging rondt AppPorts de rest automatisch af."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Następujące aplikacje pochodzą z App Store lub należą do systemu (root) i są chronione przez macOS:\n\n%@\n\nPodczas migracji AppPorts najpierw kopiuje aplikację w całości na pamięć zewnętrzną, a dopiero potem usuwa kopię lokalną.\n\nPrzy usuwaniu kopii lokalnej macOS poprosi o hasło administratora, a Ty usłyszysz dźwięk kosza. To normalne — zatwierdź prośbę, a AppPorts dokończy resztę automatycznie."
+            "value" : "Następujące aplikacje pochodzą z App Store lub należą do systemu (root) i są chronione przez macOS:\n\n%@\n\nAppPorts najpierw w całości kopiuje każdą aplikację na dysk zewnętrzny i weryfikuje jej podpis, a następnie przełącza lokalny wpis i usuwa starą kopię.\n\nPodczas przełączania lokalnego wpisu i usuwania starej kopii macOS może poprosić o hasło administratora. Po zatwierdzeniu AppPorts automatycznie dokończy pozostałe kroki."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os apps a seguir vêm da App Store ou pertencem ao sistema (root) e são protegidos pelo macOS:\n\n%@\n\nAo migrar, o AppPorts copia o app por completo para o armazenamento externo primeiro e só depois remove a cópia local.\n\nO macOS pedirá sua senha de administrador ao remover a cópia local, e você ouvirá o som da lixeira. Tudo isso é normal: autorize e o AppPorts conclui o resto automaticamente."
+            "value" : "Os seguintes apps vêm da App Store ou pertencem ao sistema (root) e são protegidos pelo macOS:\n\n%@\n\nO AppPorts copia primeiro cada app por completo para o armazenamento externo e verifica a assinatura, depois troca a entrada local e limpa a cópia antiga.\n\nO macOS pode solicitar a senha de administrador ao trocar a entrada local e limpar a cópia antiga. Após confirmar, o AppPorts conclui o restante automaticamente."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Следующие приложения получены из App Store или принадлежат системе (root) и защищены macOS:\n\n%@\n\nПри переносе AppPorts сначала полностью копирует приложение на внешнее хранилище и только затем удаляет локальную копию.\n\nПри удалении локальной копии macOS запросит пароль администратора, и вы услышите звук корзины. Это нормально: подтвердите запрос, и AppPorts завершит всё автоматически."
+            "value" : "Следующие приложения получены из App Store или принадлежат системе (root) и защищены macOS:\n\n%@\n\nAppPorts сначала полностью копирует приложение на внешний накопитель и проверяет подпись, затем переключает локальный вход и очищает старую копию.\n\nПри переключении локального входа и очистке старой копии система может запросить пароль администратора. После подтверждения AppPorts автоматически завершит остальные шаги."
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "แอปต่อไปนี้มาจาก App Store หรือเป็นของระบบ (root) และถูก macOS ป้องกันไว้:\n\n%@\n\nตอนย้าย AppPorts จะคัดลอกแอปไปยังที่จัดเก็บข้อมูลภายนอกให้เสร็จก่อน แล้วจึงลบสำเนาในเครื่อง\n\nขณะลบสำเนาในเครื่อง macOS จะขอรหัสผ่านผู้ดูแลระบบ และคุณจะได้ยินเสียงถังขยะ ทั้งสองอย่างเป็นเรื่องปกติ เพียงกดอนุญาต AppPorts จะจัดการที่เหลือให้เอง"
+            "value" : "แอปต่อไปนี้มาจาก App Store หรือเป็นของระบบ (root) และได้รับการปกป้องโดย macOS:\n\n%@\n\nAppPorts จะคัดลอกแอปไปยังที่เก็บข้อมูลภายนอกให้ครบถ้วนและตรวจสอบลายเซ็นก่อน จากนั้นจึงสลับทางเข้าบนเครื่องและลบสำเนาเดิม\n\nระหว่างสลับทางเข้าบนเครื่องและลบสำเนาเดิม ระบบอาจขอรหัสผ่านผู้ดูแลระบบ เมื่อยืนยันแล้ว AppPorts จะดำเนินการขั้นตอนที่เหลือให้โดยอัตโนมัติ"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aşağıdaki uygulamalar App Store’dan gelmiş veya sistem (root) sahibindedir ve macOS tarafından korunur:\n\n%@\n\nAppPorts taşıma sırasında uygulamayı önce eksiksiz olarak harici depolamaya kopyalar, ardından yerel kopyayı siler.\n\nYerel kopya silinirken macOS yönetici parolanızı ister ve Çöp kutusu sesini duyarsınız. İkisi de normaldir: izni onaylayın, AppPorts geri kalanını otomatik tamamlar."
+            "value" : "Aşağıdaki uygulamalar App Store kaynaklıdır veya sisteme (root) aittir ve macOS tarafından korunur:\n\n%@\n\nAppPorts önce her uygulamayı harici depolamaya eksiksiz kopyalayıp imzasını doğrular, ardından yerel girişi değiştirir ve eski kopyayı temizler.\n\nYerel giriş değiştirilirken ve eski kopya temizlenirken macOS yönetici parolanızı isteyebilir. Onayladıktan sonra AppPorts kalan adımları otomatik olarak tamamlar."
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Các ứng dụng sau đến từ App Store hoặc thuộc sở hữu hệ thống (root) và được macOS bảo vệ:\n\n%@\n\nKhi di chuyển, AppPorts sao chép toàn bộ ứng dụng sang bộ nhớ ngoài trước, rồi mới xóa bản sao cục bộ.\n\nmacOS sẽ yêu cầu mật khẩu quản trị khi xóa bản sao cục bộ và bạn sẽ nghe thấy tiếng Thùng rác. Đây đều là bình thường: hãy cho phép, AppPorts sẽ tự hoàn tất phần còn lại."
+            "value" : "Các ứng dụng sau đến từ App Store hoặc thuộc sở hữu hệ thống (root) và được macOS bảo vệ:\n\n%@\n\nAppPorts sẽ sao chép đầy đủ ứng dụng sang ổ lưu trữ ngoài và xác minh chữ ký trước, sau đó chuyển lối vào cục bộ và dọn bản sao cũ.\n\nKhi chuyển lối vào cục bộ và dọn bản sao cũ, hệ thống có thể yêu cầu mật khẩu quản trị viên. Sau khi xác nhận, AppPorts sẽ tự động hoàn tất các bước còn lại."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以下应用来自 App Store 或归属系统（root），受 macOS 保护：\n\n%@\n\n迁移时 AppPorts 会先把应用完整复制到外部存储，再删除本地副本。\n\n删除本地副本时系统会要求输入管理员密码，你也会听到垃圾桶的声音 —— 这都是正常的，点允许即可，AppPorts 会自动完成后续步骤。"
+            "value" : "以下应用来自 App Store 或归属系统（root），受 macOS 保护：\n\n%@\n\n迁移时 AppPorts 会先将应用完整复制到外部存储并核验签名，再切换本地入口并清理旧副本。\n\n切换本地入口和清理旧副本时，系统可能会请求输入管理员密码，确认后 AppPorts 会自动完成后续步骤。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以下應用來自 App Store 或歸屬系統（root），受到 macOS 保護：\n\n%@\n\n遷移時 AppPorts 會先把應用完整複製到外部儲存裝置，再刪除本機副本。\n\n刪除本機副本時系統會要求輸入管理員密碼，你也會聽到垃圾桶的聲音 —— 這些都是正常的，按下允許即可，AppPorts 會自動完成後續步驟。"
+            "value" : "以下應用來自 App Store 或歸屬系統（root），受 macOS 保護：\n\n%@\n\n遷移時 AppPorts 會先將應用完整複製到外部儲存裝置並核驗簽名，再切換本機入口並清理舊副本。\n\n切換本機入口和清理舊副本時，系統可能會請求輸入管理員密碼，確認後 AppPorts 會自動完成後續步驟。"
           }
         },
         "zh-martian" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "以下應用來自 App Store 或歸屬系統（root），受 macOS 葆護：\n\n%@\n\n遷迻時 AppPorts 會先把應用完整複製到外部存儲，再刪除本地副本。\n\n刪除本地副本時系統會要求輸入管理員密碼，你也會聽到垃圾桶の聲音 —— 這些都是正常の，按下允許即可，剩下的 AppPorts 會自動完成。"
+            "value" : "以下應用來自 App Store 或歸屬系統（root），受 macOS 葆護：\n\n%@\n\n遷迻時 AppPorts 會先把應用完整複製到外部存儲並核驗簽名，再切換本地入口並清理舊副本。\n\n切換本地入口和清理舊副本時，系統可能會請求輸入管理員密碼，確認後 AppPorts 會自動完成後續步驟。"
           }
         }
       }
@@ -202053,6 +202052,1638 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "映像按實際寫入占詠空間，岢邨放╪巳掛載の SMB 共享或婓 APFS 外置盤㊥。創建後會切換為當前「目標存儲」，後續遷移の應詠與應詠數據默認都會邨入該映像（總占詠受最大容糧限制）。茼一映像請只╪一台 Mac 上寫入。"
+          }
+        }
+      }
+    },
+    "等待管理员授权超时。请确认系统密码弹窗是否被其他窗口遮挡后重试。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهت مهلة انتظار تفويض المسؤول. تحقق مما إذا كانت نافذة كلمة مرور النظام مخفية خلف نوافذ أخرى ثم أعد المحاولة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠊⠍⠑⠙ ⠕⠥⠞ ⠺⠁⠊⠞⠊⠝⠛ ⠋⠕⠗ ⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠁⠥⠞⠓⠕⠗⠊⠵⠁⠞⠊⠕⠝⠲ ⠠⠉⠓⠑⠉⠅ ⠺⠓⠑⠞⠓⠑⠗ ⠞⠓⠑ ⠎⠽⠎⠞⠑⠍ ⠏⠁⠎⠎⠺⠕⠗⠙ ⠏⠗⠕⠍⠏⠞ ⠊⠎ ⠓⠊⠙⠙⠑⠝ ⠃⠑⠓⠊⠝⠙ ⠕⠞⠓⠑⠗ ⠺⠊⠝⠙⠕⠺⠎⠂ ⠞⠓⠑⠝ ⠞⠗⠽ ⠁⠛⠁⠊⠝⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitüberschreitung beim Warten auf die Administratorautorisierung. Prüfen Sie, ob das System-Passwortfenster von anderen Fenstern verdeckt wird, und versuchen Sie es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Timed out waiting for administrator authorization. Check whether the system password prompt is hidden behind other windows, then try again."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempolimo pasis atendante administrantan rajtigon. Kontrolu ĉu la sistema pasvorta fenestro estas kaŝita malantaŭ aliaj fenestroj kaj reprovu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se agotó el tiempo de espera para la autorización de administrador. Comprueba si el cuadro de contraseña del sistema quedó oculto detrás de otras ventanas e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Délai dépassé lors de l'attente de l'autorisation administrateur. Vérifiez si la fenêtre de mot de passe système est masquée derrière d'autres fenêtres, puis réessayez."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "व्यवस्थापक प्राधिकरण की प्रतीक्षा समय-सीमा समाप्त हो गई। जाँचें कि कहीं सिस्टम पासवर्ड विंडो अन्य विंडो के पीछे तो नहीं छिपी है, फिर पुनः प्रयास करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waktu tunggu otorisasi administrator habis. Periksa apakah jendela kata sandi sistem tertutup jendela lain, lalu coba lagi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo scaduto in attesa dell'autorizzazione amministratore. Verifica se la finestra della password di sistema è nascosta dietro altre finestre, poi riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者認証の待機がタイムアウトしました。システムのパスワード入力ダイアログが他のウィンドウの背後に隠れていないか確認して再試行してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자 인증 대기 시간이 초과되었습니다. 시스템 암호 창이 다른 창 뒤에 가려져 있는지 확인한 뒤 다시 시도하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time-out tijdens het wachten op beheerdersautorisatie. Controleer of het systeemwachtwoordvenster achter andere vensters schuilgaat en probeer het opnieuw."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przekroczono czas oczekiwania na autoryzację administratora. Sprawdź, czy okno hasła systemowego nie zostało zasłonięte przez inne okna, i spróbuj ponownie."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempo esgotado ao aguardar a autorização de administrador. Verifique se a janela de senha do sistema ficou atrás de outras janelas e tente novamente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Истекло время ожидания авторизации администратора. Проверьте, не скрыто ли системное окно ввода пароля за другими окнами, и повторите попытку."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หมดเวลารอการยืนยันสิทธิ์ผู้ดูแลระบบ โปรดตรวจสอบว่าหน้าต่างรหัสผ่านระบบถูกหน้าต่างอื่นบังอยู่หรือไม่ แล้วลองใหม่อีกครั้ง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönetici yetkilendirmesi beklenirken zaman aşımına uğradı. Sistem parola penceresinin başka pencerelerin arkasında kalıp kalmadığını kontrol edip yeniden deneyin."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hết thời gian chờ xác thực quản trị viên. Hãy kiểm tra xem hộp thoại mật khẩu hệ thống có bị cửa sổ khác che khuất không rồi thử lại."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待管理员授权超时。请确认系统密码弹窗是否被其他窗口遮挡后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待管理員授權逾時。請確認系統密碼彈窗是否被其他視窗遮擋後重試。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待管理員授權逾時。請確認系統密碼彈窗是否被其他視窗遮擋後重試。"
+          }
+        }
+      }
+    },
+    "请在「系统设置 → 隐私与安全性 → App 管理」中为 AppPorts 开启权限后重试。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يرجى تمكين AppPorts في «إعدادات النظام → الخصوصية والأمن → إدارة التطبيقات» ثم إعادة المحاولة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠑⠝⠁⠃⠇⠑ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠊⠝ ⠠⠎⠽⠎⠞⠑⠍ ⠠⠎⠑⠞⠞⠊⠝⠛⠎ → ⠠⠏⠗⠊⠧⠁⠉⠽ & ⠠⠎⠑⠉⠥⠗⠊⠞⠽ → ⠠⠁⠏⠏ ⠠⠍⠁⠝⠁⠛⠑⠍⠑⠝⠞⠂ ⠞⠓⠑⠝ ⠞⠗⠽ ⠁⠛⠁⠊⠝⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivieren Sie AppPorts unter „Systemeinstellungen → Datenschutz & Sicherheit → App-Verwaltung“ und versuchen Sie es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enable AppPorts in System Settings → Privacy & Security → App Management, then try again."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ŝaltu permeson por AppPorts en Sistemaj Agordoj → Privateco kaj Sekureco → Aplikaĵa Administrado, kaj reprovu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa AppPorts en Ajustes del Sistema → Privacidad y seguridad → Gestión de apps y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez AppPorts dans Réglages Système → Confidentialité et sécurité → Gestion des applications, puis réessayez."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कृपया सिस्टम सेटिंग्स → गोपनीयता और सुरक्षा → ऐप प्रबंधन में AppPorts की अनुमति चालू करके पुनः प्रयास करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktifkan izin AppPorts di Pengaturan Sistem → Privasi & Keamanan → Manajemen App, lalu coba lagi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attiva AppPorts in Impostazioni di Sistema → Privacy e sicurezza → Gestione app, poi riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「システム設定 → プライバシーとセキュリティ → アプリ管理」で AppPorts を許可してから再試行してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「시스템 설정 → 개인정보 보호 및 보안 → 앱 관리」에서 AppPorts 권한을 켠 뒤 다시 시도하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schakel AppPorts in via Systeeminstellingen → Privacy en beveiliging → App-beheer en probeer het opnieuw."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Włącz uprawnienie dla AppPorts w Ustawieniach systemowych → Prywatność i ochrona → Zarządzanie aplikacjami, a następnie spróbuj ponownie."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ative o AppPorts em Ajustes do Sistema → Privacidade e Segurança → Gerenciamento de Apps e tente novamente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Включите разрешение для AppPorts в «Системные настройки → Конфиденциальность и безопасность → Управление приложениями» и повторите попытку."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "โปรดเปิดสิทธิ์ให้ AppPorts ใน การตั้งค่าระบบ → ความเป็นส่วนตัวและความปลอดภัย → การจัดการแอป แล้วลองใหม่อีกครั้ง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistem Ayarları → Gizlilik ve Güvenlik → Uygulama Yönetimi bölümünden AppPorts iznini açıp yeniden deneyin."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hãy bật quyền cho AppPorts trong Cài đặt hệ thống → Quyền riêng tư & Bảo mật → Quản lý ứng dụng rồi thử lại."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在「系统设置 → 隐私与安全性 → App 管理」中为 AppPorts 开启权限后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在「系統設定 → 隱私權與安全性 → App 管理」中為 AppPorts 開啟權限後重試。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在「系統設置 → 隱私與安全性 → App 管理」中為 AppPorts 開啟權限後重試。"
+          }
+        }
+      }
+    },
+    "正在等待管理员授权" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "في انتظار تفويض المسؤول"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠺⠁⠊⠞⠊⠝⠛ ⠋⠕⠗ ⠠⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠠⠁⠥⠞⠓⠕⠗⠊⠵⠁⠞⠊⠕⠝"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Warten auf Administratorautorisierung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waiting for Administrator Authorization"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atendante administrantan rajtigon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esperando autorización de administrador"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En attente d'autorisation administrateur"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "व्यवस्थापक प्राधिकरण की प्रतीक्षा जारी है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menunggu Otorisasi Administrator"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In attesa dell'autorizzazione amministratore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者認証を待機中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자 인증 대기 중"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wachten op beheerdersautorisatie"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oczekiwanie na autoryzację administratora"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aguardando autorização de administrador"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ожидание авторизации администратора"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังรอการยืนยันสิทธิ์ผู้ดูแลระบบ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönetici yetkilendirmesi bekleniyor"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chờ xác thực quản trị viên"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待管理员授权"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待管理員授權"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在等待管理員授權"
+          }
+        }
+      }
+    },
+    "请在系统弹窗中输入管理员密码以完成操作；如果未看到弹窗，请检查是否被其他窗口遮挡。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل كلمة مرور المسؤول في نافذة النظام لإكمال العملية؛ إذا لم تظهر النافذة، فتحقق مما إذا كانت مخفية خلف نوافذ أخرى."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠑⠝⠞⠑⠗ ⠽⠕⠥⠗ ⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠏⠁⠎⠎⠺⠕⠗⠙ ⠊⠝ ⠞⠓⠑ ⠎⠽⠎⠞⠑⠍ ⠏⠗⠕⠍⠏⠞ ⠞⠕ ⠉⠕⠝⠞⠊⠝⠥⠑⠲ ⠠⠊⠋ ⠽⠕⠥ ⠙⠕ ⠝⠕⠞ ⠎⠑⠑ ⠊⠞⠂ ⠉⠓⠑⠉⠅ ⠺⠓⠑⠞⠓⠑⠗ ⠊⠞ ⠊⠎ ⠓⠊⠙⠙⠑⠝ ⠃⠑⠓⠊⠝⠙ ⠕⠞⠓⠑⠗ ⠺⠊⠝⠙⠕⠺⠎⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geben Sie im Systemfenster das Administratorpasswort ein, um fortzufahren. Falls kein Fenster sichtbar ist, prüfen Sie, ob es von anderen Fenstern verdeckt wird."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter your administrator password in the system prompt to continue. If you do not see it, check whether it is hidden behind other windows."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enigu vian administrantan pasvorton en la sistema dialogo por daŭrigi; se vi ne vidas ĝin, kontrolu ĉu aliaj fenestroj kaŝas ĝin."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introduce tu contraseña de administrador en el cuadro del sistema para continuar; si no lo ves, comprueba si quedó oculto detrás de otras ventanas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez votre mot de passe administrateur dans la fenêtre système pour continuer ; si vous ne la voyez pas, vérifiez qu'elle n'est pas masquée derrière d'autres fenêtres."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "प्रक्रिया पूरी करने के लिए सिस्टम विंडो में व्यवस्थापक पासवर्ड दर्ज करें; यदि विंडो नहीं दिख रही है, तो जाँचें कि कहीं वह अन्य विंडो के पीछे तो नहीं है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masukkan kata sandi administrator di jendela sistem untuk melanjutkan; jika tidak terlihat, periksa apakah tertutup jendela lain."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inserisci la password di amministratore nella finestra di sistema per completare l'operazione; se non la vedi, controlla che non sia dietro altre finestre."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "続行するにはシステムのダイアログで管理者パスワードを入力してください。表示されない場合は他のウィンドウの背後に隠れていないか確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "작업을 완료하려면 시스템 창에 관리자 암호를 입력하세요. 창이 보이지 않으면 다른 창 뒤에 가려져 있는지 확인하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voer uw beheerderswachtwoord in het systeemvenster in om door te gaan. Ziet u het niet, controleer dan of het achter andere vensters staat."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wpisz hasło administratora w oknie systemowym, aby dokończyć operację; jeśli go nie widać, sprawdź, czy nie jest zasłonięte przez inne okna."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Digite a senha de administrador na janela do sistema para concluir a operação; se ela não aparecer, verifique se ficou atrás de outras janelas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите пароль администратора в системном окне для завершения операции; если окно не видно, проверьте, не скрыто ли оно за другими окнами."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กรอกรหัสผ่านผู้ดูแลระบบในหน้าต่างของระบบเพื่อดำเนินการต่อ หากไม่เห็นหน้าต่าง โปรดตรวจสอบว่าถูกหน้าต่างอื่นบังอยู่หรือไม่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İşlemi tamamlamak için sistem penceresinde yönetici parolanızı girin; pencere görünmüyorsa başka pencerelerin arkasında kalıp kalmadığını kontrol edin."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhập mật khẩu quản trị viên trong hộp thoại hệ thống để tiếp tục; nếu không thấy hộp thoại, hãy kiểm tra xem có bị cửa sổ khác che khuất không."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在系统弹窗中输入管理员密码以完成操作；如果未看到弹窗，请检查是否被其他窗口遮挡。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在系統彈窗中輸入管理員密碼以完成操作；如果未看到彈窗，請檢查是否被其他視窗遮擋。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "請在系統彈窗中輸入管理員密碼以完成操作；如果沒看到彈窗，請檢查是否被其他視窗遮擋。"
+          }
+        }
+      }
+    },
+    "正在执行管理员操作" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ تنفيذ عملية المسؤول"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠗⠥⠝⠝⠊⠝⠛ ⠠⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠠⠕⠏⠑⠗⠁⠞⠊⠕⠝"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administratorvorgang wird ausgeführt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Running Administrator Operation"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plenumante administrantan operacion"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecutando operación de administrador"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exécution de l'opération administrateur"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "व्यवस्थापक संचालन निष्पादित किया जा रहा है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menjalankan Operasi Administrator"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esecuzione operazione amministratore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者操作を実行中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자 작업 실행 중"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beheerdersbewerking uitvoeren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wykonywanie operacji administratora"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Executando operação de administrador"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выполнение операции администратора"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังดำเนินการด้วยสิทธิ์ผู้ดูแลระบบ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönetici işlemi yürütülüyor"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang thực hiện thao tác quản trị viên"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在执行管理员操作"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在執行管理員操作"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在執行管理員操作"
+          }
+        }
+      }
+    },
+    "已通过管理员验证，正在核验并切换应用位置；大型应用可能需要几分钟。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم التحقق من المسؤول، وجارٍ فحص التطبيق وتبديل موقعه؛ قد تستغرق التطبيقات الكبيرة بضع دقائق."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠁⠉⠉⠑⠎⠎ ⠁⠏⠏⠗⠕⠧⠑⠙⠲ ⠠⠧⠑⠗⠊⠋⠽⠊⠝⠛ ⠁⠝⠙ ⠎⠺⠊⠞⠉⠓⠊⠝⠛ ⠞⠓⠑ ⠁⠏⠏ ⠇⠕⠉⠁⠞⠊⠕⠝⠆ ⠇⠁⠗⠛⠑ ⠁⠏⠏⠎ ⠍⠁⠽ ⠞⠁⠅⠑ ⠁ ⠋⠑⠺ ⠍⠊⠝⠥⠞⠑⠎⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administratorbestätigung erfolgreich. Die App wird geprüft und umgeschaltet; bei großen Apps kann dies einige Minuten dauern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administrator access approved. Verifying and switching the app location; large apps may take a few minutes."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administranta rajtigo aprobita. Kontrolante kaj ŝanĝante la aplikaĵan lokon; grandaj aplikaĵoj povas daŭri kelkajn minutojn."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorización de administrador aprobada. Verificando y cambiando la ubicación de la app; las apps grandes pueden tardar unos minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisation administrateur validée. Vérification et basculement de l'emplacement de l'application ; les applications volumineuses peuvent prendre quelques minutes."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "व्यवस्थापक सत्यापन सफल रहा। ऐप का स्थान सत्यापित कर बदला जा रहा है; बड़े ऐप्स में कुछ मिनट लग सकते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifikasi administrator berhasil. Memverifikasi dan memindahkan lokasi aplikasi; aplikasi besar mungkin memerlukan beberapa menit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorizzazione amministratore approvata. Verifica e sostituzione della posizione dell'app in corso; le app grandi possono richiedere alcuni minuti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者認証が完了しました。アプリを検証して配置を切り替えています。大規模なアプリは数分かかる場合があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자 인증이 완료되어 앱을 검증하고 위치를 전환하는 중입니다. 용량이 큰 앱은 몇 분 걸릴 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beheerdersverificatie geslaagd. App-locatie wordt gecontroleerd en omgeschakeld; grote apps kunnen enkele minuten duren."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoryzacja administratora potwierdzona. Trwa weryfikacja i przełączanie lokalizacji aplikacji; w przypadku dużych aplikacji może to potrwać kilka minut."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificação de administrador concluída. Validando e alternando o local do app; apps grandes podem levar alguns minutos."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Авторизация администратора подтверждена. Идёт проверка и переключение расположения приложения; для крупных приложений это может занять несколько минут."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยืนยันสิทธิ์ผู้ดูแลระบบแล้ว กำลังตรวจสอบและสลับตำแหน่งแอป แอปขนาดใหญ่อาจใช้เวลาสักครู่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönetici doğrulaması onaylandı. Uygulama doğrulanıp konumu değiştiriliyor; büyük uygulamalar birkaç dakika sürebilir."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã xác thực quản trị viên. Đang kiểm tra và chuyển vị trí ứng dụng; các ứng dụng lớn có thể mất vài phút."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通过管理员验证，正在核验并切换应用位置；大型应用可能需要几分钟。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通過管理員驗證，正在核驗並切換應用位置；大型應用可能需要幾分鐘。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通過管理員驗證，正在核驗並切換應用位置；大型應用可能需要幾分鐘。"
+          }
+        }
+      }
+    },
+    "已通过管理员验证，正在核验并清理旧副本；大型应用可能需要几分钟。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم التحقق من المسؤول، وجارٍ فحص النسخة القديمة وتنظيفها؛ قد تستغرق التطبيقات الكبيرة بضع دقائق."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠁⠉⠉⠑⠎⠎ ⠁⠏⠏⠗⠕⠧⠑⠙⠲ ⠠⠧⠑⠗⠊⠋⠽⠊⠝⠛ ⠁⠝⠙ ⠉⠇⠑⠁⠝⠊⠝⠛ ⠥⠏ ⠞⠓⠑ ⠕⠇⠙ ⠉⠕⠏⠽⠆ ⠇⠁⠗⠛⠑ ⠁⠏⠏⠎ ⠍⠁⠽ ⠞⠁⠅⠑ ⠁ ⠋⠑⠺ ⠍⠊⠝⠥⠞⠑⠎⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administratorbestätigung erfolgreich. Die alte Kopie wird geprüft und entfernt; bei großen Apps kann dies einige Minuten dauern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administrator access approved. Verifying and cleaning up the old copy; large apps may take a few minutes."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administranta rajtigo aprobita. Kontrolante kaj purigante la malnovan kopion; grandaj aplikaĵoj povas daŭri kelkajn minutojn."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorización de administrador aprobada. Verificando y limpiando la copia anterior; las apps grandes pueden tardar unos minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisation administrateur validée. Vérification et nettoyage de l'ancienne copie ; les applications volumineuses peuvent prendre quelques minutes."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "व्यवस्थापक सत्यापन सफल रहा। पुरानी कॉपी सत्यापित कर हटाई जा रही है; बड़े ऐप्स में कुछ मिनट लग सकते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifikasi administrator berhasil. Memverifikasi dan membersihkan salinan lama; aplikasi besar mungkin memerlukan beberapa menit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorizzazione amministratore approvata. Verifica e pulizia della vecchia copia in corso; le app grandi possono richiedere alcuni minuti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者認証が完了しました。古いコピーを検証して削除しています。大規模なアプリは数分かかる場合があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자 인증이 완료되어 기존 사본을 검증하고 정리하는 중입니다. 용량이 큰 앱은 몇 분 걸릴 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beheerdersverificatie geslaagd. De oude kopie wordt gecontroleerd en opgeruimd; grote apps kunnen enkele minuten duren."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoryzacja administratora potwierdzona. Trwa weryfikacja i usuwanie starej kopii; w przypadku dużych aplikacji może to potrwać kilka minut."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificação de administrador concluída. Validando e limpando a cópia antiga; apps grandes podem levar alguns minutos."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Авторизация администратора подтверждена. Идёт проверка и очистка старой копии; для крупных приложений это может занять несколько минут."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยืนยันสิทธิ์ผู้ดูแลระบบแล้ว กำลังตรวจสอบและลบสำเนาเดิม แอปขนาดใหญ่อาจใช้เวลาสักครู่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönetici doğrulaması onaylandı. Eski kopya doğrulanıp temizleniyor; büyük uygulamalar birkaç dakika sürebilir."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã xác thực quản trị viên. Đang kiểm tra và dọn bản sao cũ; các ứng dụng lớn có thể mất vài phút."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通过管理员验证，正在核验并清理旧副本；大型应用可能需要几分钟。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通過管理員驗證，正在核驗並清理舊副本；大型應用可能需要幾分鐘。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通過管理員驗證，正在核驗並清理舊副本；大型應用可能需要幾分鐘。"
+          }
+        }
+      }
+    },
+    "AppPorts 尚未获得系统的「App 管理」权限，可能导致替换或清理本地应用时被拒绝。开启权限后点击下方「重试处理」即可继续，无需重新复制。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يحصل AppPorts بعد على إذن «إدارة التطبيقات» من النظام، مما قد يؤدي إلى رفض استبدال التطبيق المحلي أو تنظيفه. بعد تفعيل الإذن انقر على «إعادة المحاولة» أدناه للمتابعة دون إعادة النسخ."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠙⠕⠑⠎ ⠝⠕⠞ ⠽⠑⠞ ⠓⠁⠧⠑ ⠠⠁⠏⠏ ⠠⠍⠁⠝⠁⠛⠑⠍⠑⠝⠞ ⠏⠑⠗⠍⠊⠎⠎⠊⠕⠝⠂ ⠺⠓⠊⠉⠓ ⠉⠁⠝ ⠉⠁⠥⠎⠑ ⠍⠁⠉⠠⠕⠠⠎ ⠞⠕ ⠙⠑⠝⠽ ⠗⠑⠏⠇⠁⠉⠊⠝⠛ ⠕⠗ ⠉⠇⠑⠁⠝⠊⠝⠛ ⠥⠏ ⠇⠕⠉⠁⠇ ⠁⠏⠏⠎⠲ ⠠⠑⠝⠁⠃⠇⠑ ⠞⠓⠑ ⠏⠑⠗⠍⠊⠎⠎⠊⠕⠝⠂ ⠞⠓⠑⠝ ⠉⠇⠊⠉⠅ ⠠⠗⠑⠞⠗⠽ ⠃⠑⠇⠕⠺ ⠞⠕ ⠉⠕⠝⠞⠊⠝⠥⠑ ⠺⠊⠞⠓⠕⠥⠞ ⠉⠕⠏⠽⠊⠝⠛ ⠁⠛⠁⠊⠝⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts hat noch keine Berechtigung für „App-Verwaltung“. Das Ersetzen oder Entfernen lokaler Apps kann daher verweigert werden. Aktivieren Sie die Berechtigung und klicken Sie unten auf „Erneut versuchen“, um ohne erneutes Kopieren fortzufahren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts does not yet have App Management permission, which can cause macOS to deny replacing or cleaning up local apps. Enable the permission, then click Retry below to continue without copying again."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts ankoraŭ ne havas la permeson «Aplikaĵa Administrado», kio povas kaŭzi rifuzon dum anstataŭigo aŭ purigo de lokaj aplikaĵoj. Ŝaltu la permeson kaj alklaku «Reprovi» sube por daŭrigi sen denova kopiado."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts aún no tiene permiso de «Gestión de apps», por lo que el sistema puede denegar el reemplazo o la limpieza de la app local. Activa el permiso y pulsa «Reintentar» abajo para continuar sin volver a copiar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts ne dispose pas encore de l'autorisation « Gestion des applications », ce qui peut bloquer le remplacement ou le nettoyage de l'app locale. Activez l'autorisation puis cliquez sur « Réessayer » ci-dessous pour continuer sans tout recopier."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts को अभी तक सिस्टम की \"ऐप प्रबंधन\" अनुमति नहीं मिली है, जिससे स्थानीय ऐप बदलने या हटाने पर अस्वीकृति हो सकती है। अनुमति चालू करने के बाद बिना दोबारा कॉपी किए जारी रखने के लिए नीचे \"पुनः प्रयास करें\" पर क्लिक करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts belum memiliki izin \"Manajemen App\", sehingga penggantian atau pembersihan aplikasi lokal dapat ditolak. Aktifkan izin lalu klik \"Coba Lagi\" di bawah untuk melanjutkan tanpa menyalin ulang."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts non dispone ancora del permesso \"Gestione app\", quindi la sostituzione o pulizia dell'app locale potrebbe essere negata. Attiva il permesso e fai clic su \"Riprova\" qui sotto per continuare senza copiare di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts にシステムの「アプリ管理」権限が付与されていないため、ローカルアプリの置き換えや削除が拒否される場合があります。権限を有効にして下の「再試行」をクリックすると、再コピーせずに続行できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts에 시스템의 「앱 관리」 권한이 없어 로컬 앱 교체나 정리가 거부될 수 있습니다. 권한을 켠 뒤 아래 「다시 시도」를 누르면 다시 복사하지 않고 이어서 진행할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts heeft nog geen machtiging voor 'App-beheer', waardoor het vervangen of opruimen van lokale apps kan worden geweigerd. Schakel de machtiging in en klik hieronder op 'Opnieuw proberen' om verder te gaan zonder opnieuw te kopiëren."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts nie ma jeszcze uprawnienia „Zarządzanie aplikacjami”, przez co system może odmówić podmiany lub usunięcia lokalnej aplikacji. Włącz uprawnienie, a następnie kliknij „Ponów” poniżej, aby kontynuować bez ponownego kopiowania."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O AppPorts ainda não tem permissão de \"Gerenciamento de Apps\", o que pode impedir a substituição ou limpeza do app local. Ative a permissão e clique em \"Tentar novamente\" abaixo para continuar sem copiar de novo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У AppPorts пока нет разрешения «Управление приложениями», из-за чего система может отклонять замену или очистку локального приложения. Включите разрешение и нажмите «Повторить» ниже, чтобы продолжить без повторного копирования."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts ยังไม่ได้รับสิทธิ์ \"การจัดการแอป\" จากระบบ ซึ่งอาจทำให้ถูกปฏิเสธเมื่อเปลี่ยนหรือลบแอปบนเครื่อง หลังเปิดสิทธิ์แล้วคลิก \"ลองใหม่\" ด้านล่างเพื่อดำเนินการต่อโดยไม่ต้องคัดลอกซ้ำ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts henüz sistemin \"Uygulama Yönetimi\" iznine sahip değil; bu durum yerel uygulamanın değiştirilmesini veya temizlenmesini engelleyebilir. İzni açtıktan sonra yeniden kopyalamadan devam etmek için aşağıdaki \"Yeniden Dene\" düğmesine tıklayın."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts chưa có quyền \"Quản lý ứng dụng\" của hệ thống, có thể khiến việc thay thế hoặc dọn ứng dụng cục bộ bị từ chối. Sau khi bật quyền, nhấn \"Thử lại\" bên dưới để tiếp tục mà không cần sao chép lại."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts 尚未获得系统的「App 管理」权限，可能导致替换或清理本地应用时被拒绝。开启权限后点击下方「重试处理」即可继续，无需重新复制。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts 尚未獲得系統的「App 管理」權限，可能導致替換或清理本機應用時被拒絕。開啟權限後點擊下方「重試處理」即可繼續，無需重新複製。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts 還沒拿到系統的「App 管理」權限，可能導致替換或清理本地應用時被拒絕。開啟權限後點下面「重試處理」即可繼續，不用重新複製。"
+          }
+        }
+      }
+    },
+    "需要「App 管理」权限" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مطلوب إذن «إدارة التطبيقات»"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠏⠏ ⠠⠍⠁⠝⠁⠛⠑⠍⠑⠝⠞ ⠠⠏⠑⠗⠍⠊⠎⠎⠊⠕⠝ ⠠⠝⠑⠑⠙⠑⠙"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berechtigung „App-Verwaltung“ erforderlich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Management Permission Needed"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permeso «Aplikaĵa Administrado» bezonata"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se necesita permiso de «Gestión de apps»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisation « Gestion des applications » requise"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"ऐप प्रबंधन\" अनुमति आवश्यक है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Izin \"Manajemen App\" Diperlukan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permesso \"Gestione app\" richiesto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「アプリ管理」権限が必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「앱 관리」 권한 필요"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Machtiging 'App-beheer' vereist"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wymagane uprawnienie „Zarządzanie aplikacjami”"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permissão de \"Gerenciamento de Apps\" necessária"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Требуется разрешение «Управление приложениями»"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ต้องใช้สิทธิ์ \"การจัดการแอป\""
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Uygulama Yönetimi\" İzni Gerekli"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cần quyền \"Quản lý ứng dụng\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要「App 管理」权限"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要「App 管理」權限"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要「App 管理」權限"
+          }
+        }
+      }
+    },
+    "仍然继续" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المتابعة على أي حال"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠕⠝⠞⠊⠝⠥⠑ ⠠⠁⠝⠽⠺⠁⠽"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trotzdem fortfahren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue Anyway"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daŭrigi tamen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar de todos modos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer quand même"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "फिर भी जारी रखें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tetap Lanjutkan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continua comunque"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このまま続行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "그래도 계속"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toch doorgaan"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontynuuj mimo to"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuar mesmo assim"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всё равно продолжить"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ดำเนินการต่ออยู่ดี"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yine de Devam Et"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vẫn tiếp tục"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仍然继续"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仍然繼續"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仍然繼續"
+          }
+        }
+      }
+    },
+    "AppPorts 尚未获得系统的「App 管理」权限。继续迁移可能在切换本地入口或清理旧副本时被系统拒绝。\n\n建议先前往系统设置开启权限，再开始迁移。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يحصل AppPorts بعد على إذن «إدارة التطبيقات» من النظام. قد يؤدي متابعة النقل إلى رفض النظام عند تبديل المدخل المحلي أو تنظيف النسخة القديمة.\n\nيُوصى بفتح إعدادات النظام لتفعيل الإذن أولاً قبل بدء النقل."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠙⠕⠑⠎ ⠝⠕⠞ ⠽⠑⠞ ⠓⠁⠧⠑ ⠠⠁⠏⠏ ⠠⠍⠁⠝⠁⠛⠑⠍⠑⠝⠞ ⠏⠑⠗⠍⠊⠎⠎⠊⠕⠝⠲ ⠠⠉⠕⠝⠞⠊⠝⠥⠊⠝⠛ ⠍⠁⠽ ⠉⠁⠥⠎⠑ ⠍⠁⠉⠠⠕⠠⠎ ⠞⠕ ⠙⠑⠝⠽ ⠎⠺⠊⠞⠉⠓⠊⠝⠛ ⠞⠓⠑ ⠇⠕⠉⠁⠇ ⠑⠝⠞⠗⠽ ⠕⠗ ⠉⠇⠑⠁⠝⠊⠝⠛ ⠥⠏ ⠞⠓⠑ ⠕⠇⠙ ⠉⠕⠏⠽⠲\n\n⠠⠺⠑ ⠗⠑⠉⠕⠍⠍⠑⠝⠙ ⠑⠝⠁⠃⠇⠊⠝⠛ ⠞⠓⠊⠎ ⠏⠑⠗⠍⠊⠎⠎⠊⠕⠝ ⠊⠝ ⠠⠎⠽⠎⠞⠑⠍ ⠠⠎⠑⠞⠞⠊⠝⠛⠎ ⠃⠑⠋⠕⠗⠑ ⠎⠞⠁⠗⠞⠊⠝⠛ ⠞⠓⠑ ⠍⠊⠛⠗⠁⠞⠊⠕⠝⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts hat noch keine Berechtigung für „App-Verwaltung“. Beim Fortfahren kann macOS das Umschalten des lokalen Zugangs oder das Entfernen der alten Kopie ablehnen.\n\nAktivieren Sie die Berechtigung am besten zuerst in den Systemeinstellungen, bevor Sie die Migration starten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts does not yet have App Management permission. Continuing may cause macOS to deny switching the local entry or cleaning up the old copy.\n\nWe recommend enabling this permission in System Settings before starting the migration."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts ankoraŭ ne havas la permeson «Aplikaĵa Administrado». Daŭrigi povas kaŭzi rifuzon de la sistemo dum ŝanĝo de la loka eniro aŭ purigo de la malnova kopio.\n\nNi rekomendas unue ŝalti la permeson en Sistemaj Agordoj antaŭ ol komenci la migradon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts aún no tiene permiso de «Gestión de apps». Si continúas, el sistema puede denegar el cambio de la entrada local o la limpieza de la copia anterior.\n\nTe recomendamos activar primero este permiso en Ajustes del Sistema antes de iniciar la migración."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts ne dispose pas encore de l'autorisation « Gestion des applications ». Continuer peut entraîner un refus du système lors du basculement de l'entrée locale ou du nettoyage de l'ancienne copie.\n\nIl est recommandé d'activer d'abord cette autorisation dans Réglages Système avant de lancer la migration."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts के पास अभी तक सिस्टम की \"ऐप प्रबंधन\" अनुमति नहीं है। माइग्रेशन जारी रखने पर स्थानीय एंट्री बदलने या पुरानी कॉपी हटाने के दौरान सिस्टम अनुमति अस्वीकार कर सकता है।\n\nमाइग्रेशन शुरू करने से पहले सिस्टम सेटिंग्स में यह अनुमति चालू करने की सलाह दी जाती है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts belum memiliki izin \"Manajemen App\". Melanjutkan migrasi dapat menyebabkan sistem menolak saat menukar entri lokal atau membersihkan salinan lama.\n\nSebaiknya aktifkan izin ini terlebih dahulu di Pengaturan Sistem sebelum memulai migrasi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts non dispone ancora del permesso \"Gestione app\". Continuando, il sistema potrebbe negare la sostituzione dell'accesso locale o la pulizia della vecchia copia.\n\nTi consigliamo di attivare prima questo permesso in Impostazioni di Sistema prima di avviare la migrazione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts にシステムの「アプリ管理」権限が付与されていません。このまま移行すると、ローカル入口の切り替えや古いコピーの削除時にシステムから拒否される可能性があります。\n\n移行を始める前に、システム設定で権限を有効にすることをおすすめします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts에 시스템의 「앱 관리」 권한이 아직 없습니다. 그대로 마이그레이션을 진행하면 로컬 진입점 전환이나 기존 사본 정리 단계에서 거부될 수 있습니다.\n\n마이그레이션을 시작하기 전에 시스템 설정에서 권한을 먼저 켜는 것을 권장합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts heeft nog geen machtiging voor 'App-beheer'. Als u doorgaat, kan het systeem het omschakelen van de lokale toegang of het opruimen van de oude kopie weigeren.\n\nWe raden aan eerst deze machtiging in Systeeminstellingen in te schakelen voordat u de migratie start."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts nie ma jeszcze uprawnienia „Zarządzanie aplikacjami”. Kontynuowanie migracji może skutkować odmową systemu przy przełączaniu lokalnego wpisu lub usuwaniu starej kopii.\n\nZalecamy najpierw włączyć to uprawnienie w Ustawieniach systemowych przed rozpoczęciem migracji."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O AppPorts ainda não tem permissão de \"Gerenciamento de Apps\". Continuar pode fazer o sistema recusar a troca da entrada local ou a limpeza da cópia antiga.\n\nRecomendamos ativar essa permissão nos Ajustes do Sistema antes de iniciar a migração."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У AppPorts пока нет разрешения «Управление приложениями». При продолжении система может отказать при переключении локального входа или очистке старой копии.\n\nРекомендуем сначала включить это разрешение в «Системных настройках», прежде чем начинать перенос."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts ยังไม่ได้รับสิทธิ์ \"การจัดการแอป\" จากระบบ หากดำเนินการย้ายต่อ ระบบอาจปฏิเสธในขั้นตอนสลับทางเข้าบนเครื่องหรือลบสำเนาเดิม\n\nแนะนำให้เปิดสิทธิ์ใน การตั้งค่าระบบ ก่อนเริ่มการย้าย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts henüz sistemin \"Uygulama Yönetimi\" iznine sahip değil. Devam ederseniz yerel giriş değiştirilirken veya eski kopya temizlenirken sistem erişimi reddedebilir.\n\nTaşımaya başlamadan önce Sistem Ayarları üzerinden bu izni açmanızı öneririz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts chưa có quyền \"Quản lý ứng dụng\" của hệ thống. Tiếp tục di chuyển có thể bị hệ thống từ chối khi chuyển lối vào cục bộ hoặc dọn bản sao cũ.\n\nKhuyến nghị bật quyền này trong Cài đặt hệ thống trước khi bắt đầu di chuyển."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts 尚未获得系统的「App 管理」权限。继续迁移可能在切换本地入口或清理旧副本时被系统拒绝。\n\n建议先前往系统设置开启权限，再开始迁移。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts 尚未獲得系統的「App 管理」權限。繼續遷移可能在切換本機入口或清理舊副本時被系統拒絕。\n\n建議先前往系統設定開啟權限，再開始遷移。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts 還沒獲得系統的「App 管理」權限。繼續遷迻可能在切換本地入口或清理舊副本時被系統拒絕。\n\n建議先前往系統設置開啟權限，再開始遷迻。"
+          }
+        }
+      }
+    },
+    "以下应用来自 App Store 或归属系统（root），受 macOS 保护：\n\n%@\n\n当前 AppPorts 尚未获得「App 管理」权限。建议先开启该权限，否则可能在切换本地入口时被系统拒绝；切换入口和清理旧副本时，系统也可能请求输入管理员密码。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التطبيقات التالية مصدرها App Store أو مملوكة للنظام (root) ومحمية بواسطة macOS:\n\n%@\n\nلا يملك AppPorts حالياً إذن «إدارة التطبيقات». يُنصح بتفعيله أولاً لتجنب رفض النظام عند تبديل المدخل المحلي؛ كما قد يطلب النظام كلمة مرور المسؤول عند تبديل المدخل وتنظيف النسخة القديمة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠑ ⠋⠕⠇⠇⠕⠺⠊⠝⠛ ⠁⠏⠏⠎ ⠉⠕⠍⠑ ⠋⠗⠕⠍ ⠞⠓⠑ ⠠⠁⠏⠏ ⠠⠎⠞⠕⠗⠑ ⠕⠗ ⠁⠗⠑ ⠕⠺⠝⠑⠙ ⠃⠽ ⠞⠓⠑ ⠎⠽⠎⠞⠑⠍ ⠐⠣⠗⠕⠕⠞⠐⠜ ⠁⠝⠙ ⠁⠗⠑ ⠏⠗⠕⠞⠑⠉⠞⠑⠙ ⠃⠽ ⠍⠁⠉⠠⠕⠠⠎⠒\n\n%@\n\n⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠙⠕⠑⠎ ⠝⠕⠞ ⠉⠥⠗⠗⠑⠝⠞⠇⠽ ⠓⠁⠧⠑ ⠠⠁⠏⠏ ⠠⠍⠁⠝⠁⠛⠑⠍⠑⠝⠞ ⠏⠑⠗⠍⠊⠎⠎⠊⠕⠝⠲ ⠠⠑⠝⠁⠃⠇⠑ ⠊⠞ ⠋⠊⠗⠎⠞ ⠞⠕ ⠁⠧⠕⠊⠙ ⠍⠁⠉⠠⠕⠠⠎ ⠙⠑⠝⠽⠊⠝⠛ ⠞⠓⠑ ⠇⠕⠉⠁⠇ ⠑⠝⠞⠗⠽ ⠎⠺⠊⠞⠉⠓⠆ ⠍⠁⠉⠠⠕⠠⠎ ⠍⠁⠽ ⠁⠇⠎⠕ ⠁⠎⠅ ⠋⠕⠗ ⠽⠕⠥⠗ ⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠏⠁⠎⠎⠺⠕⠗⠙ ⠺⠓⠑⠝ ⠎⠺⠊⠞⠉⠓⠊⠝⠛ ⠞⠓⠑ ⠑⠝⠞⠗⠽ ⠁⠝⠙ ⠉⠇⠑⠁⠝⠊⠝⠛ ⠥⠏ ⠞⠓⠑ ⠕⠇⠙ ⠉⠕⠏⠽⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die folgenden Apps stammen aus dem App Store oder gehören dem System (root) und werden von macOS geschützt:\n\n%@\n\nAppPorts hat derzeit keine Berechtigung für „App-Verwaltung“. Aktivieren Sie sie am besten zuerst, da macOS das Umschalten des lokalen Zugangs sonst ablehnen kann; beim Umschalten und Entfernen der alten Kopie wird möglicherweise zusätzlich das Administratorpasswort abgefragt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The following apps come from the App Store or are owned by the system (root) and are protected by macOS:\n\n%@\n\nAppPorts does not currently have App Management permission. Enable it first to avoid macOS denying the local entry switch; macOS may also ask for your administrator password when switching the entry and cleaning up the old copy."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La jenaj aplikaĵoj venas el App Store aŭ apartenas al la sistemo (root) kaj estas protektataj de macOS:\n\n%@\n\nAppPorts nuntempe ne havas la permeson «Aplikaĵa Administrado». Unue ŝaltu ĝin por eviti rifuzon dum ŝanĝo de la loka eniro; la sistemo ankaŭ povas peti vian administrantan pasvorton dum ŝanĝo kaj purigo de la malnova kopio."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las siguientes apps provienen de App Store o pertenecen al sistema (root) y están protegidas por macOS:\n\n%@\n\nActualmente AppPorts no tiene permiso de «Gestión de apps». Actívalo primero para evitar que el sistema deniegue el cambio de la entrada local; además, puede pedir tu contraseña de administrador al cambiar la entrada y limpiar la copia anterior."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les applications suivantes proviennent de l'App Store ou appartiennent au système (root) et sont protégées par macOS :\n\n%@\n\nAppPorts ne dispose pas actuellement de l'autorisation « Gestion des applications ». Activez-la d'abord pour éviter un refus lors du basculement de l'entrée locale ; macOS peut aussi demander votre mot de passe administrateur lors du basculement et du nettoyage de l'ancienne copie."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "निम्नलिखित ऐप्स App Store से हैं या सिस्टम (root) के स्वामित्व में हैं और macOS द्वारा सुरक्षित हैं:\n\n%@\n\nAppPorts को अभी \"ऐप प्रबंधन\" अनुमति नहीं मिली है। स्थानीय एंट्री बदलते समय सिस्टम की अस्वीकृति से बचने के लिए पहले इसे चालू करें; एंट्री बदलने और पुरानी कॉपी हटाने के दौरान सिस्टम व्यवस्थापक पासवर्ड भी माँग सकता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikasi berikut berasal dari App Store atau dimiliki oleh sistem (root) dan dilindungi oleh macOS:\n\n%@\n\nAppPorts saat ini belum memiliki izin \"Manajemen App\". Aktifkan terlebih dahulu agar sistem tidak menolak penukaran entri lokal; macOS juga dapat meminta kata sandi administrator saat menukar entri dan membersihkan salinan lama."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le seguenti app provengono dall'App Store o appartengono al sistema (root) e sono protette da macOS:\n\n%@\n\nAppPorts non ha attualmente il permesso \"Gestione app\". Attivalo prima per evitare che il sistema neghi la sostituzione dell'accesso locale; macOS potrebbe anche chiedere la password di amministratore durante lo scambio e la pulizia della vecchia copia."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以下のアプリは App Store から入手されたもの、またはシステム（root）所有で macOS により保護されています：\n\n%@\n\n現在 AppPorts に「アプリ管理」権限が付与されていません。ローカル入口の切り替えが拒否されるのを防ぐため先に有効化をおすすめします。また、入口の切り替えと古いコピーの削除時に管理者パスワードを求められる場合があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 앱은 App Store에서 설치되었거나 시스템(root) 소유로 macOS의 보호를 받습니다:\n\n%@\n\n현재 AppPorts에 「앱 관리」 권한이 없습니다. 로컬 진입점 전환이 거부되지 않도록 먼저 권한을 켜는 것을 권장하며, 전환과 기존 사본 정리 시 관리자 암호를 요청할 수도 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De volgende apps komen uit de App Store of zijn eigendom van het systeem (root) en worden door macOS beschermd:\n\n%@\n\nAppPorts heeft momenteel geen machtiging voor 'App-beheer'. Schakel deze eerst in om weigering bij het omschakelen van de lokale toegang te voorkomen; macOS kan ook om uw beheerderswachtwoord vragen bij het omschakelen en opruimen van de oude kopie."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Następujące aplikacje pochodzą z App Store lub należą do systemu (root) i są chronione przez macOS:\n\n%@\n\nAppPorts nie ma obecnie uprawnienia „Zarządzanie aplikacjami”. Włącz je najpierw, aby uniknąć odmowy podczas przełączania lokalnego wpisu; system może też poprosić o hasło administratora przy przełączaniu wpisu i usuwaniu starej kopii."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os seguintes apps vêm da App Store ou pertencem ao sistema (root) e são protegidos pelo macOS:\n\n%@\n\nO AppPorts não possui atualmente permissão de \"Gerenciamento de Apps\". Ative-a primeiro para evitar recusa ao trocar a entrada local; o sistema também pode pedir a senha de administrador ao trocar a entrada e limpar a cópia antiga."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Следующие приложения получены из App Store или принадлежат системе (root) и защищены macOS:\n\n%@\n\nУ AppPorts сейчас нет разрешения «Управление приложениями». Сначала включите его, чтобы избежать отказа при переключении локального входа; система также может запросить пароль администратора при переключении входа и очистке старой копии."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แอปต่อไปนี้มาจาก App Store หรือเป็นของระบบ (root) และได้รับการปกป้องโดย macOS:\n\n%@\n\nขณะนี้ AppPorts ยังไม่มีสิทธิ์ \"การจัดการแอป\" แนะนำให้เปิดสิทธิ์ก่อนเพื่อป้องกันระบบปฏิเสธตอนสลับทางเข้าบนเครื่อง และระบบอาจขอรหัสผ่านผู้ดูแลระบบตอนสลับทางเข้าและลบสำเนาเดิมด้วย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aşağıdaki uygulamalar App Store kaynaklıdır veya sisteme (root) aittir ve macOS tarafından korunur:\n\n%@\n\nAppPorts şu anda \"Uygulama Yönetimi\" iznine sahip değil. Yerel giriş değiştirilirken reddedilmemesi için önce bu izni açmanız önerilir; giriş değiştirilirken ve eski kopya temizlenirken sistem yönetici parolası da isteyebilir."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các ứng dụng sau đến từ App Store hoặc thuộc sở hữu hệ thống (root) và được macOS bảo vệ:\n\n%@\n\nHiện tại AppPorts chưa có quyền \"Quản lý ứng dụng\". Nên bật quyền này trước để tránh bị hệ thống từ chối khi chuyển lối vào cục bộ; hệ thống cũng có thể yêu cầu mật khẩu quản trị viên khi chuyển lối vào và dọn bản sao cũ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以下应用来自 App Store 或归属系统（root），受 macOS 保护：\n\n%@\n\n当前 AppPorts 尚未获得「App 管理」权限。建议先开启该权限，否则可能在切换本地入口时被系统拒绝；切换入口和清理旧副本时，系统也可能请求输入管理员密码。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以下應用來自 App Store 或歸屬系統（root），受 macOS 保護：\n\n%@\n\n目前 AppPorts 尚未獲得「App 管理」權限。建議先開啟該權限，否則可能在切換本機入口時被系統拒絕；切換入口和清理舊副本時，系統也可能請求輸入管理員密碼。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以下應用來自 App Store 或歸屬系統（root），受 macOS 葆護：\n\n%@\n\n目前 AppPorts 還沒獲得「App 管理」權限。建議先開啟該權限，否則可能在切換本地入口時被系統拒絕；切換入口和清理舊副本時，系統也可能請求輸入管理員密碼。"
           }
         }
       }

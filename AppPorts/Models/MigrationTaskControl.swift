@@ -113,9 +113,13 @@ enum MigrationExecution {
     /// Managed jobs have already claimed all overlapping paths. Their leases
     /// share one process lock, still excluding agents and older app instances.
     @TaskLocal static var managed = false
+    /// Allows a one-shot privileged child process to observe parent cancellation
+    /// through an owner-verified marker file inside its request directory.
+    @TaskLocal static var externalCancellationCheck: (@Sendable () -> Bool)?
 
     static func checkpoint() throws {
         try Task.checkCancellation()
+        if externalCancellationCheck?() == true { throw CancellationError() }
         try control?.checkpoint()
     }
 }
