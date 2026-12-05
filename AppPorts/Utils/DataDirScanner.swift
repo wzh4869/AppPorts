@@ -508,7 +508,12 @@ actor DataDirScanner {
 
     // MARK: - 内置已知 dotFolder 列表
 
-    private let knownDotFolders: [KnownDotFolder] = [
+    /// 供测试校验清单约束（例如外部目录名不得重复），不参与运行时行为。
+    static var knownDotFolderRelativePaths: [String] {
+        knownDotFolders.map(\.relativePath)
+    }
+
+    private static let knownDotFolders: [KnownDotFolder] = [
         // ── 开发工具 / 包管理 ────────────────────────────────────
         KnownDotFolder(
             name: "npm 缓存",
@@ -707,14 +712,124 @@ actor DataDirScanner {
             description: "自然语言处理 NLTK 语料库"
         ),
 
+        // ── 语言工具链与包缓存 ────────────────────────────────────
+        // 实测确认：这些目录整体以符号链接搬家后，工具链与命令行工具均正常
+        // （rustc/cargo 编译、node/npm 运行、.local/bin 下的 Mach-O 与脚本执行）。
+        // 迁移保留原路径，目录内的绝对路径自引用因此继续有效。
+        KnownDotFolder(
+            name: "Rust 工具链",
+            relativePath: ".rustup",
+            priority: .recommended,
+            description: "rustup 安装的工具链与下载缓存"
+        ),
+        KnownDotFolder(
+            name: "Rust Cargo 缓存",
+            relativePath: ".cargo/registry",
+            priority: .recommended,
+            description: "Cargo 依赖包源码与压缩包缓存"
+        ),
+        KnownDotFolder(
+            name: "Go 模块缓存",
+            relativePath: "go/pkg/mod",
+            priority: .recommended,
+            description: "Go 依赖模块下载缓存"
+        ),
+        KnownDotFolder(
+            name: "uv 包缓存",
+            relativePath: ".cache/uv",
+            priority: .recommended,
+            description: "uv 包管理器缓存与虚拟环境源"
+        ),
+        // 注：`.npm/_npx` 嵌在 `.npm` 内部，清单里已有 `.npm` 条目，
+        // 父子同时出现会让外部目录重叠、大小重复统计，因此不再单列。
+        KnownDotFolder(
+            name: "pip 下载缓存",
+            relativePath: "Library/Caches/pip",
+            priority: .optional,
+            description: "pip 下载的包缓存"
+        ),
+        KnownDotFolder(
+            name: "Homebrew 下载缓存",
+            relativePath: "Library/Caches/Homebrew",
+            priority: .optional,
+            description: "Homebrew 下载过的安装包"
+        ),
+        KnownDotFolder(
+            name: "Yarn 缓存",
+            relativePath: "Library/Caches/Yarn",
+            priority: .optional,
+            description: "Yarn 下载缓存"
+        ),
+        KnownDotFolder(
+            name: "Puppeteer 浏览器",
+            relativePath: ".cache/puppeteer",
+            priority: .optional,
+            description: "Puppeteer 下载的浏览器"
+        ),
+
+        // ── 本地模型 ──────────────────────────────────────────────
+        KnownDotFolder(
+            name: "Hugging Face 模型",
+            relativePath: ".cache/huggingface",
+            priority: .recommended,
+            description: "Hugging Face 下载的模型与数据集"
+        ),
+        KnownDotFolder(
+            name: "ModelScope 模型",
+            relativePath: ".cache/modelscope",
+            priority: .recommended,
+            description: "ModelScope 魔搭下载的模型"
+        ),
+        KnownDotFolder(
+            name: "LM Studio 模型",
+            relativePath: ".lmstudio/models",
+            priority: .optional,
+            description: "LM Studio 本地模型"
+        ),
+
+        // ── 用户级工具安装（.local 细分）──────────────────────────
+        // .local 整体迁移会波及 lib/share/state，粒度过粗；这里按可迁移性拆开。
+        KnownDotFolder(
+            name: "用户命令行工具",
+            relativePath: ".local/bin",
+            priority: .recommended,
+            description: "pipx 等安装的用户级命令行工具"
+        ),
+        KnownDotFolder(
+            name: "pipx 环境",
+            relativePath: ".local/pipx",
+            priority: .optional,
+            description: "pipx 安装的 Python 应用环境"
+        ),
+        KnownDotFolder(
+            name: "fnm Node 版本",
+            relativePath: ".local/share/fnm",
+            priority: .recommended,
+            description: "fnm 安装的多个 Node.js 版本"
+        ),
+        // 注：`.local/share/uv` 与 `.cache/uv` 迁移后外部目录同名（都取末段 `uv`），
+        // 会造成两个条目指向同一个外部目录，因此只保留体积更大的 `.cache/uv`。
+        KnownDotFolder(
+            name: "OpenCode 会话数据",
+            relativePath: ".local/share/opencode/storage",
+            priority: .recommended,
+            description: "OpenCode 的会话历史与消息记录"
+        ),
+        KnownDotFolder(
+            name: "OpenCode 快照",
+            relativePath: ".local/share/opencode/snapshot",
+            priority: .recommended,
+            description: "OpenCode 的文件快照仓库"
+        ),
+
         // ── 不可整体迁移（危险目录，只展示）────────────────────────
         KnownDotFolder(
-            name: ".local（系统工具）",
-            relativePath: ".local",
-            priority: .critical,
-            description: "Python pip 等工具的用户级安装目录，内部结构复杂",
+            name: ".local（其余）",
+            relativePath: ".local/lib",
+            priority: .optional,
+            description: ".local 下的库与共享数据",
             isMigratable: false,
-            nonMigratableReason: "该目录包含可执行文件路径引用，整体迁移可能导致命令行工具失效"
+            nonMigratableReason: "该目录与工具运行的运行时环境耦合，整体迁移可能导致命令行工具失效"
         ),
         KnownDotFolder(
             name: ".config（工具配置）",
@@ -748,7 +863,7 @@ actor DataDirScanner {
             "DataDirScanner 开始扫描工具目录",
             details: [
                 ("scan_id", scanID),
-                ("known_count", String(knownDotFolders.count)),
+                ("known_count", String(Self.knownDotFolders.count)),
                 ("external_root", externalRootURL?.path)
             ],
             level: "TRACE"
@@ -757,7 +872,7 @@ actor DataDirScanner {
         volumeStateCache.removeAll(keepingCapacity: true)
         var results: [DataDirItem] = []
 
-        for known in knownDotFolders {
+        for known in Self.knownDotFolders {
             let fullPath = homeDir.appendingPathComponent(known.relativePath)
 
             var item = DataDirItem(

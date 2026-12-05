@@ -8,6 +8,27 @@ final class DataDirScannerTests: XCTestCase {
     private var originalLogPath: String?
     private let issue49RelativePaths = [".gradle", ".android", ".pub-cache"]
 
+    /// 工具目录的外部路径规则是「分类目录 + 末段路径」，两条记录末段相同就会
+    /// 指向同一个外部目录，迁移时互相覆盖。这个约束靠清单维护，用测试钉住。
+    func testKnownDotFolderExternalNamesAreUnique() {
+        let paths = DataDirScanner.knownDotFolderRelativePaths
+        XCTAssertFalse(paths.isEmpty, "工具目录清单不应为空")
+        let names = paths.map { ($0 as NSString).lastPathComponent }
+        let duplicates = Dictionary(grouping: names, by: { $0 }).filter { $0.value.count > 1 }
+        XCTAssertTrue(duplicates.isEmpty,
+                      "外部目录名重复会互相覆盖：\(duplicates.keys.sorted())")
+    }
+
+    /// 清单条目不能互相嵌套：父子目录同时出现会让大小重复统计，迁移也会重叠。
+    func testKnownDotFoldersAreNotNested() {
+        let paths = DataDirScanner.knownDotFolderRelativePaths.sorted()
+        for (index, path) in paths.enumerated() {
+            for other in paths[(index + 1)...] where other.hasPrefix(path + "/") {
+                XCTFail("清单存在嵌套路径：\(path) 与 \(other)")
+            }
+        }
+    }
+
     private enum Issue49LocalState: CaseIterable {
         case missing
         case directory
