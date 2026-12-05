@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import UniformTypeIdentifiers
 
 @MainActor
@@ -12,183 +13,56 @@ enum DiagnosticExportDialog {
     static func run(defaultFileName: String) -> Options? {
         let layoutDirection: NSUserInterfaceLayoutDirection =
             LanguageManager.shared.layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight
-        let panel = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 480, height: 290),
-                            styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 520, height: 420),
+            styleMask: [.titled, .closable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
         panel.title = "导出诊断包".localized
+        panel.titleVisibility = .hidden
+        panel.titlebarAppearsTransparent = true
+        panel.isMovableByWindowBackground = true
         panel.isReleasedWhenClosed = false
-        let optionsView = DiagnosticExportOptionsView(defaultFileName: defaultFileName)
-        optionsView.userInterfaceLayoutDirection = layoutDirection
-        panel.contentView = optionsView
-        panel.delegate = optionsView
-        panel.defaultButtonCell = optionsView.exportButton.cell as? NSButtonCell
-        optionsView.layoutSubtreeIfNeeded()
-        panel.setContentSize(NSSize(width: 480, height: optionsView.fittingSize.height))
+        panel.standardWindowButton(.closeButton)?.isHidden = true
+        panel.standardWindowButton(.miniaturizeButton)?.isHidden = true
+        panel.standardWindowButton(.zoomButton)?.isHidden = true
+
+        var selectedOptions: Options?
+        let delegate = ModalCloseDelegate()
+        let initialURL = defaultDestinationURL(fileName: defaultFileName)
+
+        let rootView = DiagnosticExportSheetView(
+            defaultFileName: defaultFileName,
+            initialDestinationURL: initialURL,
+            onCancel: {
+                NSApp.stopModal(withCode: .cancel)
+            },
+            onConfirm: { url, includeAppInventory, includeFullFileNames in
+                selectedOptions = Options(
+                    destinationURL: url,
+                    includeAppInventory: includeAppInventory,
+                    includeFullFileNames: includeFullFileNames
+                )
+                NSApp.stopModal(withCode: .OK)
+            }
+        )
+
+        let hostingView = NSHostingView(rootView: rootView)
+        hostingView.userInterfaceLayoutDirection = layoutDirection
+        panel.contentView = hostingView
+        panel.delegate = delegate
+        hostingView.layoutSubtreeIfNeeded()
+        let fitting = hostingView.fittingSize
+        panel.setContentSize(NSSize(width: 520, height: max(fitting.height, 360)))
         panel.center()
         defer { panel.orderOut(nil) }
-        guard NSApp.runModal(for: panel) == .OK,
-              let destinationURL = optionsView.destinationURL else { return nil }
-        return Options(
-            destinationURL: destinationURL,
-            includeAppInventory: optionsView.includeAppInventory,
-            includeFullFileNames: optionsView.includeFullFileNames
-        )
-    }
-}
 
-@MainActor
-private final class DiagnosticExportOptionsView: NSView, NSWindowDelegate {
-    private(set) var destinationURL: URL?
-    private let pathField = NSTextField(labelWithString: "请选择保存路径".localized)
-    private let inventoryCheckbox = NSButton(frame: .zero)
-    private let fullFileNamesCheckbox = NSButton(frame: .zero)
-    let exportButton = NSButton(title: "导出".localized, target: nil, action: nil)
-    private let defaultFileName: String
-
-    private(set) var includeAppInventory = false
-    private(set) var includeFullFileNames = false
-
-    init(defaultFileName: String) {
-        self.defaultFileName = defaultFileName
-        super.init(frame: NSRect(x: 0, y: 0, width: 480, height: 290))
-
-        let explanation = NSTextField(wrappingLabelWithString: "诊断包包含运行日志、系统信息和最近操作记录，用于排查问题。默认隐藏用户名、外置盘名称、社交账号与个人目录/文件名（保留应用名与扩展名），也不包含本机应用列表；分享前仍建议快速浏览确认。".localized)
-        explanation.font = .systemFont(ofSize: NSFont.systemFontSize)
-        explanation.preferredMaxLayoutWidth = 440
-        let saveLabel = NSTextField(labelWithString: "保存路径".localized)
-        saveLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-        pathField.maximumNumberOfLines = 1
-        pathField.lineBreakMode = .byTruncatingMiddle
-        pathField.isEditable = false
-        pathField.isSelectable = false
-        pathField.focusRingType = .none
-        pathField.textColor = .secondaryLabelColor
-        pathField.isBezeled = false
-        pathField.isBordered = false
-        pathField.drawsBackground = false
-        pathField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        pathField.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        pathField.setAccessibilityLabel("保存路径".localized)
-        let underline = NSBox()
-        underline.boxType = .separator
-        let chooseButton = NSButton(title: "选择路径…".localized, target: self, action: #selector(chooseDestination))
-        chooseButton.bezelStyle = .rounded
-        chooseButton.setContentHuggingPriority(.required, for: .horizontal)
-        chooseButton.setContentCompressionResistancePriority(.required, for: .horizontal)
-        inventoryCheckbox.setButtonType(.switch)
-        inventoryCheckbox.title = "允许包含本机应用列表".localized
-        inventoryCheckbox.font = .systemFont(ofSize: NSFont.systemFontSize)
-        inventoryCheckbox.alignment = .natural
-        inventoryCheckbox.imagePosition = .imageLeading
-        inventoryCheckbox.target = self
-        inventoryCheckbox.action = #selector(toggleAppInventory(_:))
-        inventoryCheckbox.isTransparent = false
-        inventoryCheckbox.isHidden = false
-        inventoryCheckbox.isEnabled = true
-        inventoryCheckbox.allowsMixedState = false
-        inventoryCheckbox.state = .off
-        inventoryCheckbox.setContentCompressionResistancePriority(.required, for: .vertical)
-        fullFileNamesCheckbox.setButtonType(.switch)
-        fullFileNamesCheckbox.title = "允许包含完整文件名与子目录路径".localized
-        fullFileNamesCheckbox.font = .systemFont(ofSize: NSFont.systemFontSize)
-        fullFileNamesCheckbox.alignment = .natural
-        fullFileNamesCheckbox.imagePosition = .imageLeading
-        fullFileNamesCheckbox.target = self
-        fullFileNamesCheckbox.action = #selector(toggleFullFileNames(_:))
-        fullFileNamesCheckbox.isTransparent = false
-        fullFileNamesCheckbox.isHidden = false
-        fullFileNamesCheckbox.isEnabled = true
-        fullFileNamesCheckbox.allowsMixedState = false
-        fullFileNamesCheckbox.state = .off
-        fullFileNamesCheckbox.setContentCompressionResistancePriority(.required, for: .vertical)
-        let cancelButton = NSButton(title: "取消".localized, target: self, action: #selector(cancelExport))
-        cancelButton.keyEquivalent = "\u{1b}"
-        exportButton.target = self
-        exportButton.action = #selector(confirmExport)
-        exportButton.keyEquivalent = "\r"
-        if let defaultDestination = Self.defaultDestinationURL(fileName: defaultFileName) {
-            destinationURL = defaultDestination
-            pathField.stringValue = defaultDestination.path
-            pathField.textColor = .labelColor
-            pathField.toolTip = defaultDestination.path
-            exportButton.isEnabled = true
-        } else {
-            exportButton.isEnabled = false
-        }
-        for button in [cancelButton, exportButton] { button.bezelStyle = .rounded }
-        let controls: [NSView] = [explanation, saveLabel, pathField, underline, chooseButton, inventoryCheckbox, fullFileNamesCheckbox, cancelButton, exportButton]
-        for view in controls {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
-        NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: 480),
-            explanation.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 20),
-            explanation.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -20),
-            explanation.topAnchor.constraint(equalTo: topAnchor, constant: 20),
-            saveLabel.leadingAnchor.constraint(equalTo: explanation.leadingAnchor),
-            saveLabel.centerYAnchor.constraint(equalTo: chooseButton.centerYAnchor),
-            pathField.leadingAnchor.constraint(equalTo: saveLabel.trailingAnchor, constant: 12),
-            pathField.trailingAnchor.constraint(equalTo: chooseButton.leadingAnchor, constant: -12),
-            pathField.centerYAnchor.constraint(equalTo: chooseButton.centerYAnchor),
-            pathField.widthAnchor.constraint(greaterThanOrEqualToConstant: 100),
-            underline.leadingAnchor.constraint(equalTo: pathField.leadingAnchor),
-            underline.trailingAnchor.constraint(equalTo: pathField.trailingAnchor),
-            underline.topAnchor.constraint(equalTo: pathField.bottomAnchor, constant: 2),
-            underline.heightAnchor.constraint(equalToConstant: 1),
-            chooseButton.trailingAnchor.constraint(equalTo: explanation.trailingAnchor),
-            chooseButton.topAnchor.constraint(equalTo: explanation.bottomAnchor, constant: 16),
-            inventoryCheckbox.leadingAnchor.constraint(equalTo: explanation.leadingAnchor),
-            inventoryCheckbox.trailingAnchor.constraint(equalTo: explanation.trailingAnchor),
-            inventoryCheckbox.heightAnchor.constraint(equalToConstant: 24),
-            inventoryCheckbox.topAnchor.constraint(equalTo: chooseButton.bottomAnchor, constant: 16),
-            fullFileNamesCheckbox.leadingAnchor.constraint(equalTo: explanation.leadingAnchor),
-            fullFileNamesCheckbox.trailingAnchor.constraint(equalTo: explanation.trailingAnchor),
-            fullFileNamesCheckbox.heightAnchor.constraint(equalToConstant: 24),
-            fullFileNamesCheckbox.topAnchor.constraint(equalTo: inventoryCheckbox.bottomAnchor, constant: 8),
-            exportButton.topAnchor.constraint(equalTo: fullFileNamesCheckbox.bottomAnchor, constant: 20),
-            exportButton.trailingAnchor.constraint(equalTo: explanation.trailingAnchor),
-            exportButton.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -20),
-            exportButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 80),
-            cancelButton.trailingAnchor.constraint(equalTo: exportButton.leadingAnchor, constant: -8),
-            cancelButton.centerYAnchor.constraint(equalTo: exportButton.centerYAnchor),
-            cancelButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 80)
-        ])
+        guard NSApp.runModal(for: panel) == .OK else { return nil }
+        return selectedOptions
     }
 
-    required init?(coder: NSCoder) { return nil }
-
-    @objc private func toggleAppInventory(_ sender: NSButton) {
-        includeAppInventory = sender.state == .on
-    }
-
-    @objc private func toggleFullFileNames(_ sender: NSButton) {
-        includeFullFileNames = sender.state == .on
-    }
-
-    @objc private func chooseDestination() {
-        let panel = NSSavePanel()
-        panel.title = "选择诊断包保存路径".localized
-        panel.prompt = "选择".localized
-        panel.allowedContentTypes = [UTType.zip]
-        panel.canCreateDirectories = true
-        panel.nameFieldStringValue = destinationURL?.lastPathComponent ?? defaultFileName
-        panel.directoryURL = destinationURL?.deletingLastPathComponent()
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        destinationURL = url
-        pathField.stringValue = url.path
-        pathField.textColor = .labelColor
-        pathField.toolTip = url.path
-        exportButton.isEnabled = true
-    }
-
-    @objc private func confirmExport() {
-        guard destinationURL != nil else { return }
-        NSApp.stopModal(withCode: .OK)
-    }
-
-    @objc private func cancelExport() { NSApp.stopModal(withCode: .cancel) }
-
-    private static func defaultDestinationURL(fileName: String) -> URL? {
+    static func defaultDestinationURL(fileName: String) -> URL? {
         let fileManager = FileManager.default
         let candidates = [
             fileManager.urls(for: .desktopDirectory, in: .userDomainMask).first,
@@ -201,8 +75,189 @@ private final class DiagnosticExportOptionsView: NSView, NSWindowDelegate {
         return nil
     }
 
-    func windowShouldClose(_ sender: NSWindow) -> Bool {
-        NSApp.stopModal(withCode: .cancel)
-        return true
+    private final class ModalCloseDelegate: NSObject, NSWindowDelegate {
+        func windowShouldClose(_ sender: NSWindow) -> Bool {
+            NSApp.stopModal(withCode: .cancel)
+            return true
+        }
+    }
+}
+
+/// 导出诊断包弹窗主视图，复用全应用 `WarningSheet` 的图标标题 + 要点列表 + 文档链接排版。
+@MainActor
+struct DiagnosticExportSheetView: View {
+    let defaultFileName: String
+    let onCancel: () -> Void
+    let onConfirm: (URL, Bool, Bool) -> Void
+
+    @State private var destinationURL: URL?
+    @State private var includeAppInventory = false
+    @State private var includeFullFileNames = false
+    @ObservedObject private var languageManager = LanguageManager.shared
+
+    private let sheetWidth: CGFloat = 520
+    private let contentPadding: CGFloat = 24
+
+    init(
+        defaultFileName: String,
+        initialDestinationURL: URL?,
+        onCancel: @escaping () -> Void,
+        onConfirm: @escaping (URL, Bool, Bool) -> Void
+    ) {
+        self.defaultFileName = defaultFileName
+        self._destinationURL = State(initialValue: initialDestinationURL)
+        self.onCancel = onCancel
+        self.onConfirm = onConfirm
+    }
+
+    var body: some View {
+        let docsURL = DocumentationLink.url(page: "principles/logging")
+
+        VStack(alignment: .leading, spacing: 0) {
+            header
+            Divider()
+
+            VStack(alignment: .leading, spacing: 14) {
+                Text("打包运行日志、系统信息与近期操作记录，用于排查迁移与挂载问题。诊断包仅保存到你选择的位置，不会自动上传。".localized)
+                    .font(AppDialogTypography.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.leading)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    bulletRow(
+                        icon: "eye.slash",
+                        text: "默认隐藏用户名、外置盘名、社交账号与个人目录/文件名，仅保留应用名与扩展名".localized
+                    )
+                    bulletRow(
+                        icon: "list.bullet.rectangle",
+                        text: "默认不包含本机应用列表，可在下方按需勾选放开".localized
+                    )
+                    bulletRow(
+                        icon: "magnifyingglass",
+                        text: "收到维护者指出的脱敏代号后，可通过菜单栏「日志 → 查找脱敏代号…」在本机还原对应文件".localized
+                    )
+                    bulletRow(
+                        icon: "exclamationmark.circle",
+                        text: "对外分享前仍建议快速浏览确认内容符合你的隐私预期".localized
+                    )
+                }
+
+                Link(destination: docsURL) {
+                    HStack(spacing: 4) {
+                        Text("详情请参阅文档".localized)
+                        Image(systemName: "arrow.up.right.square")
+                    }
+                    .font(AppDialogTypography.body)
+                }
+                .help(docsURL.absoluteString)
+
+                Divider()
+                    .padding(.vertical, 2)
+
+                savePathRow
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Toggle("允许包含本机应用列表".localized, isOn: $includeAppInventory)
+                        .toggleStyle(.checkbox)
+                    Toggle("允许包含完整文件名与子目录路径".localized, isOn: $includeFullFileNames)
+                        .toggleStyle(.checkbox)
+                }
+                .font(AppDialogTypography.body)
+            }
+            .padding(.vertical, 16)
+
+            Divider()
+            actionBar
+        }
+        .padding(contentPadding)
+        .appDialogTypography()
+        .frame(width: sheetWidth)
+        .environment(\.layoutDirection, languageManager.layoutDirection)
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "checkmark.shield.fill")
+                .font(.title2)
+                .foregroundColor(.accentColor)
+
+            Text("导出诊断包".localized)
+                .font(AppDialogTypography.title)
+
+            Spacer(minLength: 0)
+        }
+        .padding(.bottom, 14)
+    }
+
+    private func bulletRow(icon: String, text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: icon)
+                .frame(width: 16)
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(AppDialogTypography.body)
+        .foregroundColor(.secondary)
+    }
+
+    private var savePathRow: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Text("保存路径".localized)
+                .font(AppDialogTypography.body)
+                .fixedSize()
+
+            Text(destinationURL?.path ?? "请选择保存路径".localized)
+                .font(AppDialogTypography.body)
+                .foregroundColor(destinationURL == nil ? .secondary : .primary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(Color.primary.opacity(0.035))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                )
+                .help(destinationURL?.path ?? "")
+
+            Button("选择路径…".localized, action: chooseDestination)
+                .buttonStyle(.bordered)
+                .fixedSize()
+        }
+    }
+
+    private var actionBar: some View {
+        HStack(spacing: 12) {
+            Spacer(minLength: 0)
+
+            Button("取消".localized, action: onCancel)
+                .keyboardShortcut(.cancelAction)
+
+            Button("导出".localized) {
+                guard let destinationURL else { return }
+                onConfirm(destinationURL, includeAppInventory, includeFullFileNames)
+            }
+            .buttonStyle(.borderedProminent)
+            .keyboardShortcut(.defaultAction)
+            .disabled(destinationURL == nil)
+        }
+        .padding(.top, 14)
+    }
+
+    private func chooseDestination() {
+        let panel = NSSavePanel()
+        panel.title = "选择诊断包保存路径".localized
+        panel.prompt = "选择".localized
+        panel.allowedContentTypes = [UTType.zip]
+        panel.canCreateDirectories = true
+        panel.nameFieldStringValue = destinationURL?.lastPathComponent ?? defaultFileName
+        panel.directoryURL = destinationURL?.deletingLastPathComponent()
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        destinationURL = url
     }
 }

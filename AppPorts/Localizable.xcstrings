@@ -203551,143 +203551,6 @@
         }
       }
     },
-    "诊断包包含运行日志、系统信息和最近操作记录，用于排查问题。默认隐藏用户名、外置盘名称、社交账号与个人目录/文件名（保留应用名与扩展名），也不包含本机应用列表；分享前仍建议快速浏览确认。" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تتضمن حزمة التشخيص سجلات التشغيل ومعلومات النظام وسجل العمليات الأخيرة لاستكشاف المشكلات. تخفي افتراضياً أسماء المستخدمين وأسماء الأقراص الخارجية ومعرّفات الحسابات الاجتماعية وأسماء المجلدات والملفات الشخصية (مع الاحتفاظ بأسماء التطبيقات وامتدادات الملفات)، ولا تتضمن قائمة تطبيقات هذا الـ Mac؛ ويُفضّل مراجعتها سريعاً قبل المشاركة."
-          }
-        },
-        "br" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⠠⠞⠓⠑ ⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠏⠁⠉⠅⠁⠛⠑ ⠉⠕⠝⠞⠁⠊⠝⠎ ⠗⠥⠝ ⠇⠕⠛⠎⠂ ⠎⠽⠎⠞⠑⠍ ⠊⠝⠋⠕⠗⠍⠁⠞⠊⠕⠝⠂ ⠁⠝⠙ ⠗⠑⠉⠑⠝⠞ ⠕⠏⠑⠗⠁⠞⠊⠕⠝⠎ ⠋⠕⠗ ⠞⠗⠕⠥⠃⠇⠑⠎⠓⠕⠕⠞⠊⠝⠛⠲ ⠠⠃⠽ ⠙⠑⠋⠁⠥⠇⠞⠂ ⠊⠞ ⠓⠊⠙⠑⠎ ⠥⠎⠑⠗⠝⠁⠍⠑⠎⠂ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑ ⠝⠁⠍⠑⠎⠂ ⠎⠕⠉⠊⠁⠇ ⠁⠉⠉⠕⠥⠝⠞ ⠠⠊⠠⠙⠎⠂ ⠁⠝⠙ ⠏⠑⠗⠎⠕⠝⠁⠇ ⠋⠕⠇⠙⠑⠗ ⠕⠗ ⠋⠊⠇⠑ ⠝⠁⠍⠑⠎ ⠐⠣⠺⠓⠊⠇⠑ ⠅⠑⠑⠏⠊⠝⠛ ⠁⠏⠏ ⠝⠁⠍⠑⠎ ⠁⠝⠙ ⠋⠊⠇⠑ ⠑⠭⠞⠑⠝⠎⠊⠕⠝⠎⠐⠜⠂ ⠁⠝⠙ ⠑⠭⠉⠇⠥⠙⠑⠎ ⠞⠓⠊⠎ ⠠⠍⠁⠉⠄⠎ ⠁⠏⠏ ⠇⠊⠎⠞⠲ ⠠⠗⠑⠧⠊⠑⠺ ⠊⠞ ⠃⠗⠊⠑⠋⠇⠽ ⠃⠑⠋⠕⠗⠑ ⠎⠓⠁⠗⠊⠝⠛⠲"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Diagnosepaket enthält Ausführungsprotokolle, Systeminformationen und aktuelle Vorgänge zur Fehleranalyse. Standardmäßig werden Benutzernamen, Namen externer Laufwerke, Social-Account-IDs sowie persönliche Ordner- und Dateinamen verborgen (App-Namen und Dateiendungen bleiben erhalten), und die App-Liste dieses Macs ist nicht enthalten. Prüfen Sie den Inhalt vor dem Teilen dennoch kurz."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The diagnostic package contains run logs, system information, and recent operations for troubleshooting. By default, it hides usernames, external drive names, social account IDs, and personal folder or file names (while keeping app names and file extensions), and excludes this Mac’s app list. Review it briefly before sharing."
-          }
-        },
-        "eo" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La diagnoza pakaĵo enhavas rulprotokolojn, sistemajn informojn kaj lastajn operaciojn por solvi problemojn. Defaŭlte ĝi kaŝas uzantnomojn, nomojn de eksteraj diskoj, identigilojn de sociaj kontoj kaj nomojn de personaj dosierujoj aŭ dosieroj (konservante nomojn de aplikaĵoj kaj finaĵojn), kaj ne inkluzivas la liston de aplikaĵoj de ĉi tiu Mac; tamen rapide kontrolu ĝin antaŭ kundivido."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El paquete de diagnóstico incluye registros de ejecución, información del sistema y operaciones recientes para investigar problemas. De forma predeterminada oculta nombres de usuario, nombres de discos externos, ID de cuentas sociales y nombres de carpetas o archivos personales (conservando los nombres de apps y extensiones) y excluye la lista de apps de este Mac; conviene revisarlo brevemente antes de compartirlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le paquet de diagnostic contient les journaux d’exécution, les informations système et les opérations récentes pour le dépannage. Par défaut, il masque les noms d’utilisateur, les noms de disques externes, les identifiants de comptes sociaux et les noms de dossiers ou fichiers personnels (tout en conservant les noms d’apps et les extensions) et exclut la liste des apps de ce Mac ; vérifiez-le rapidement avant de le partager."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "डायग्नोस्टिक पैकेज में समस्या निवारण के लिए रन लॉग, सिस्टम जानकारी और हाल की कार्रवाइयाँ शामिल होती हैं। डिफ़ॉल्ट रूप से यह उपयोगकर्ता नाम, बाहरी ड्राइव नाम, सोशल अकाउंट आईडी और निजी फ़ोल्डर/फ़ाइल नाम छिपाता है (ऐप नाम और फ़ाइल एक्सटेंशन बनाए रखते हुए) तथा इस Mac के ऐप की सूची शामिल नहीं करता; साझा करने से पहले इसकी त्वरित समीक्षा करें।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paket diagnostik berisi log proses, informasi sistem, dan riwayat operasi terbaru untuk pemecahan masalah. Secara default, paket ini menyembunyikan nama pengguna, nama drive eksternal, ID akun sosial, serta nama folder atau file pribadi (tetap mempertahankan nama app dan ekstensi file), dan tidak menyertakan daftar app Mac ini; sebaiknya tinjau singkat sebelum dibagikan."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il pacchetto diagnostico contiene i registri di esecuzione, le informazioni di sistema e le operazioni recenti per la risoluzione dei problemi. Per impostazione predefinita nasconde nomi utente, nomi di unità esterne, ID di account social e nomi di cartelle o file personali (mantenendo nomi delle app ed estensioni) ed esclude l’elenco delle app di questo Mac; controllalo rapidamente prima di condividerlo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "診断パッケージには、問題調査のための実行ログ、システム情報、最近の操作記録が含まれます。既定ではユーザー名、外付けドライブ名、SNSアカウントID、個人フォルダ名・ファイル名を伏せ（アプリ名と拡張子は保持）、このMacのアプリ一覧も含めません。共有前に内容を軽く確認してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "진단 패키지에는 문제 해결을 위한 실행 로그, 시스템 정보 및 최근 작업 기록이 포함됩니다. 기본적으로 사용자 이름, 외장 드라이브 이름, 소셜 계정 ID, 개인 폴더 및 파일 이름을 가리고(앱 이름과 확장자는 유지) 이 Mac의 앱 목록도 제외합니다. 공유하기 전에 내용을 간단히 확인해 주세요."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Het diagnostisch pakket bevat uitvoeringslogboeken, systeeminformatie en recente bewerkingen voor probleemoplossing. Standaard worden gebruikersnamen, namen van externe schijven, sociale account-ID’s en persoonlijke map- of bestandsnamen verborgen (app-namen en extensies blijven behouden) en wordt de app-lijst van deze Mac uitgesloten; controleer het pakket voor het delen toch even."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pakiet diagnostyczny zawiera dzienniki działania, informacje o systemie i ostatnie operacje do diagnozowania problemów. Domyślnie ukrywa nazwy użytkowników, nazwy dysków zewnętrznych, identyfikatory kont społecznościowych oraz nazwy prywatnych folderów i plików (zachowując nazwy aplikacji i rozszerzenia) oraz pomija listę aplikacji z tego Maca; przed udostępnieniem warto go krótko przejrzeć."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O pacote de diagnóstico contém registros de execução, informações do sistema e operações recentes para solução de problemas. Por padrão, oculta nomes de usuário, nomes de discos externos, IDs de contas sociais e nomes de pastas ou arquivos pessoais (mantendo nomes de apps e extensões) e exclui a lista de apps deste Mac; faça uma breve revisão antes de compartilhar."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Диагностический пакет содержит журналы работы, сведения о системе и недавние операции для поиска неисправностей. По умолчанию он скрывает имена пользователей, названия внешних дисков, идентификаторы аккаунтов и названия личных папок и файлов (сохраняя названия приложений и расширения), а также не включает список приложений этого Mac; перед отправкой всё же рекомендуем быстро проверить содержимое."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "แพ็กเกจวินิจฉัยประกอบด้วยบันทึกการทำงาน ข้อมูลระบบ และการดำเนินการล่าสุดเพื่อช่วยตรวจสอบปัญหา โดยค่าเริ่มต้นจะซ่อนชื่อผู้ใช้ ชื่อไดรฟ์ภายนอก รหัสบัญชีโซเชียล และชื่อโฟลเดอร์หรือไฟล์ส่วนตัว (คงชื่อแอปและนามสกุลไฟล์ไว้) รวมถึงไม่แนบรายการแอปของ Mac เครื่องนี้ ควรตรวจสอบคร่าวๆ ก่อนแชร์"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tanılama paketi, sorun giderme için çalışma günlüklerini, sistem bilgilerini ve son işlemleri içerir. Varsayılan olarak kullanıcı adlarını, harici disk adlarını, sosyal hesap kimliklerini ve kişisel klasör/dosya adlarını gizler (uygulama adlarını ve uzantıları korur) ve bu Mac’teki uygulama listesini dahil etmez; paylaşmadan önce kısaca gözden geçirmeniz önerilir."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gói chẩn đoán gồm nhật ký chạy, thông tin hệ thống và các thao tác gần đây để xử lý sự cố. Mặc định gói ẩn tên người dùng, tên ổ ngoài, ID tài khoản mạng xã hội và tên thư mục hoặc tệp cá nhân (giữ nguyên tên ứng dụng và phần mở rộng), đồng thời không kèm danh sách ứng dụng trên Mac này; bạn vẫn nên xem lướt trước khi chia sẻ."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "诊断包包含运行日志、系统信息和最近操作记录，用于排查问题。默认隐藏用户名、外置盘名称、社交账号与个人目录/文件名（保留应用名与扩展名），也不包含本机应用列表；分享前仍建议快速浏览确认。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "診斷包包含執行日誌、系統資訊和最近操作記錄，用於排查問題。預設隱藏使用者名稱、外接磁碟名稱、社群帳號與個人目錄/檔案名稱（保留應用程式名稱與副檔名），也不包含本機應用程式列表；分享前仍建議快速瀏覽確認。"
-          }
-        },
-        "zh-martian" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "诊断包包含運荇曰志、繫統信息啝最近操莋記錄，詠於排查問题。默認隐藏詠户洺、外寘盤洺称、社交账號與個亽目录/文件洺（保留應詠洺與擴展洺），也⑧包含夲机應詠列表；分享前仍建議快速瀏覽確認。"
-          }
-        }
-      }
-    },
     "允许包含完整文件名与子目录路径" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -206424,6 +206287,691 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匯絀的診斷包預設隱藏詠户洺稱、外寘盤洺稱、個亽目录與文件洺稱、社交账號、網路共用與主機洺稱，只保留應詠洺稱與擴展洺等排障線索；同一份套件內使詠一致代號，跨次匯絀無法關聯。"
+          }
+        }
+      }
+    },
+    "打包运行日志、系统信息与近期操作记录，用于排查迁移与挂载问题。诊断包仅保存到你选择的位置，不会自动上传。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحزم سجلات التشغيل ومعلومات النظام وسجل العمليات الأخيرة لتشخيص مشكلات الترحيل والتثبيت. تُحفظ الحزمة فقط في الموقع الذي تختاره ولا تُرفع تلقائيًا."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠏⠁⠉⠅⠁⠛⠑⠎ ⠗⠥⠝ ⠇⠕⠛⠎⠂ ⠎⠽⠎⠞⠑⠍ ⠊⠝⠋⠕⠂ ⠁⠝⠙ ⠗⠑⠉⠑⠝⠞ ⠕⠏⠑⠗⠁⠞⠊⠕⠝⠎ ⠞⠕ ⠞⠗⠕⠥⠃⠇⠑⠎⠓⠕⠕⠞ ⠍⠊⠛⠗⠁⠞⠊⠕⠝ ⠁⠝⠙ ⠍⠕⠥⠝⠞ ⠊⠎⠎⠥⠑⠎⠲ ⠠⠎⠁⠧⠑⠙ ⠕⠝⠇⠽ ⠞⠕ ⠽⠕⠥⠗ ⠉⠓⠕⠎⠑⠝ ⠏⠁⠞⠓ ⠁⠝⠙ ⠝⠑⠧⠑⠗ ⠥⠏⠇⠕⠁⠙⠑⠙ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bündelt Laufzeitprotokolle, Systeminfos und aktuelle Vorgänge zur Analyse von Migrations- und Mount-Problemen. Das Paket wird nur am gewählten Ort gespeichert und nie automatisch hochgeladen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bundles run logs, system info, and recent operations to troubleshoot migration and mount issues. Saved only to your chosen location and never uploaded automatically."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunigas rulprotokolojn, sistemajn informojn kaj lastajn operaciojn por diagnozi problemojn pri migrado kaj muntado. Konservita nur en via elektita loko kaj neniam alŝutita aŭtomate."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empaqueta registros de ejecución, información del sistema y operaciones recientes para diagnosticar problemas de migración y montaje. Solo se guarda en la ubicación que elijas y nunca se sube automáticamente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regroupe les journaux d’exécution, les informations système et les opérations récentes pour résoudre les problèmes de migration et de montage. Enregistré uniquement à l’emplacement choisi et jamais envoyé automatiquement."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "माइग्रेशन और माउंट समस्याओं की जांच के लिए रन लॉग, सिस्टम जानकारी और हाल की कार्रवाइयों को पैकेज करता है। केवल आपके चुने गए स्थान पर सहेजा जाता है और कभी स्वतः अपलोड नहीं होता।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mengemas log proses, info sistem, dan operasi terbaru untuk memecahkan masalah migrasi dan mount. Hanya disimpan ke lokasi pilihan Anda dan tidak pernah diunggah otomatis."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raccoglie registri di esecuzione, informazioni di sistema e operazioni recenti per diagnosticare problemi di migrazione e montaggio. Viene salvato solo nella posizione scelta e non viene mai caricato automaticamente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移行やマウントの問題を調査するため、実行ログ・システム情報・最近の操作記録をまとめます。指定した場所にのみ保存され、自動送信されることはありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "마이그레이션 및 마운트 문제 해결을 위해 실행 로그, 시스템 정보 및 최근 작업 기록을 묶습니다. 선택한 위치에만 저장되며 자동으로 업로드되지 않습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bundelt uitvoeringslogboeken, systeeminformatie en recente bewerkingen om migratie- en koppelingsproblemen op te sporen. Wordt alleen op de gekozen locatie bewaard en nooit automatisch geüpload."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pakuje dzienniki działania, informacje o systemie i ostatnie operacje do diagnozowania problemów z migracją i montowaniem. Zapisywany wyłącznie we wskazanym miejscu i nigdy nie jest wysyłany automatycznie."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reúne registros de execução, informações do sistema e operações recentes para diagnosticar problemas de migração e montagem. Salvo apenas no local escolhido e nunca enviado automaticamente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Собирает журналы работы, сведения о системе и недавние операции для диагностики проблем переноса и монтирования. Сохраняется только в выбранное место и не отправляется автоматически."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รวมบันทึกการทำงาน ข้อมูลระบบ และการดำเนินการล่าสุดเพื่อตรวจสอบปัญหาการย้ายและเมาท์ บันทึกไว้เฉพาะตำแหน่งที่คุณเลือกและจะไม่อัปโหลดโดยอัตโนมัติ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taşıma ve bağlama sorunlarını gidermek için çalışma günlüklerini, sistem bilgilerini ve son işlemleri paketler. Yalnızca seçtiğiniz konuma kaydedilir ve asla otomatik yüklenmez."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đóng gói nhật ký chạy, thông tin hệ thống và thao tác gần đây để chẩn đoán sự cố di chuyển và gắn ổ. Chỉ lưu vào vị trí bạn chọn và không bao giờ tự động tải lên."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打包运行日志、系统信息与近期操作记录，用于排查迁移与挂载问题。诊断包仅保存到你选择的位置，不会自动上传。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打包執行日誌、系統資訊與近期操作記錄，用於排查遷移與掛載問題。診斷包僅儲存到你選擇的位置，不會自動上傳。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打包運荇曰志、繫統信息與近期操莋記錄，詠於排查遷移與掛載問题。診斷包僅儲存到你選擇的位置，⑧會自動上傳。"
+          }
+        }
+      }
+    },
+    "默认隐藏用户名、外置盘名、社交账号与个人目录/文件名，仅保留应用名与扩展名" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يخفي افتراضيًا أسماء المستخدمين وأسماء الأقراص الخارجية والحسابات الاجتماعية وأسماء المجلدات والملفات الشخصية، مع إبقاء أسماء التطبيقات والامتدادات فقط"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠓⠊⠙⠑⠎ ⠥⠎⠑⠗⠝⠁⠍⠑⠎⠂ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑ ⠝⠁⠍⠑⠎⠂ ⠎⠕⠉⠊⠁⠇ ⠁⠉⠉⠕⠥⠝⠞ ⠠⠊⠠⠙⠎⠂ ⠁⠝⠙ ⠏⠑⠗⠎⠕⠝⠁⠇ ⠋⠕⠇⠙⠑⠗ ⠕⠗ ⠋⠊⠇⠑ ⠝⠁⠍⠑⠎ ⠃⠽ ⠙⠑⠋⠁⠥⠇⠞⠂ ⠅⠑⠑⠏⠊⠝⠛ ⠁⠏⠏ ⠝⠁⠍⠑⠎ ⠁⠝⠙ ⠋⠊⠇⠑ ⠑⠭⠞⠑⠝⠎⠊⠕⠝⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbirgt standardmäßig Benutzernamen, externe Laufwerksnamen, Social-Konten sowie persönliche Ordner-/Dateinamen und behält nur App-Namen und Erweiterungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hides usernames, external drive names, social accounts, and personal folder or file names by default, keeping only app names and extensions"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Defaŭlte kaŝas uzantnomojn, eksterajn disknomojn, sociajn kontojn kaj personajn dosieruj- aŭ dosiernomojn, konservante nur aplikaĵnomojn kaj finaĵojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oculta de forma predeterminada nombres de usuario, discos externos, cuentas sociales y carpetas o archivos personales, manteniendo solo nombres de apps y extensiones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Masque par défaut noms d’utilisateur, disques externes, comptes sociaux et dossiers ou fichiers personnels, en ne gardant que les noms d’apps et extensions"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डिफ़ॉल्ट रूप से उपयोगकर्ता नाम, बाहरी ड्राइव नाम, सोशल अकाउंट और निजी फ़ोल्डर/फ़ाइल नाम छिपाता है, केवल ऐप नाम और एक्सटेंशन रखता है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secara default menyembunyikan nama pengguna, nama drive eksternal, akun sosial, dan nama folder atau file pribadi, hanya menyimpan nama app dan ekstensi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nasconde per impostazione predefinita nomi utente, unità esterne, account social e cartelle o file personali, mantenendo solo nomi di app ed estensioni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "既定でユーザー名、外付けドライブ名、SNSアカウント、個人フォルダ・ファイル名を隠し、アプリ名と拡張子のみ残します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기본적으로 사용자 이름, 외장 드라이브 이름, 소셜 계정, 개인 폴더 및 파일 이름을 가리고 앱 이름과 확장자만 유지합니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbergt standaard gebruikersnamen, externe schijfnamen, sociale accounts en persoonlijke map- of bestandsnamen, en behoudt alleen app-namen en extensies"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domyślnie ukrywa nazwy użytkowników, dysków zewnętrznych, kont społecznościowych oraz prywatnych folderów i plików, zachowując tylko nazwy aplikacji i rozszerzenia"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oculta por padrão nomes de usuário, discos externos, contas sociais e pastas ou arquivos pessoais, mantendo apenas nomes de apps e extensões"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По умолчанию скрывает имена пользователей, названия внешних дисков, аккаунты и личные папки/файлы, сохраняя только названия приложений и расширения"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ซ่อนชื่อผู้ใช้ ชื่อไดรฟ์ภายนอก บัญชีโซเชียล และชื่อโฟลเดอร์หรือไฟล์ส่วนตัวตามค่าเริ่มต้น โดยคงไว้เฉพาะชื่อแอปและนามสกุลไฟล์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan olarak kullanıcı adlarını, harici disk adlarını, sosyal hesapları ve kişisel klasör/dosya adlarını gizler; yalnızca uygulama adlarını ve uzantıları korur"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mặc định ẩn tên người dùng, tên ổ ngoài, tài khoản mạng xã hội và tên thư mục/tệp cá nhân, chỉ giữ lại tên ứng dụng và phần mở rộng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认隐藏用户名、外置盘名、社交账号与个人目录/文件名，仅保留应用名与扩展名"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預設隱藏使用者名稱、外接磁碟名稱、社群帳號與個人目錄/檔案名稱，僅保留應用程式名稱與副檔名"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默認隱藏詠户洺、外寘盤洺、社群账號與個亽目录/文件洺，僅保留應詠洺與擴展洺"
+          }
+        }
+      }
+    },
+    "默认不包含本机应用列表，可在下方按需勾选放开" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يتضمن قائمة تطبيقات هذا الجهاز افتراضيًا، ويمكنك تفعيلها أدناه عند الحاجة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠑⠭⠉⠇⠥⠙⠑⠎ ⠞⠓⠊⠎ ⠠⠍⠁⠉⠄⠎ ⠁⠏⠏ ⠇⠊⠎⠞ ⠃⠽ ⠙⠑⠋⠁⠥⠇⠞⠆ ⠉⠓⠑⠉⠅ ⠃⠑⠇⠕⠺ ⠕⠝⠇⠽ ⠊⠋ ⠝⠑⠑⠙⠑⠙"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App-Liste dieses Macs ist standardmäßig ausgeschlossen und kann unten bei Bedarf aktiviert werden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excludes this Mac’s app list by default; check below only if needed"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Defaŭlte ne inkluzivas la liston de aplikaĵoj de ĉi tiu Mac; marku sube laŭbezone"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluye la lista de apps de este Mac de forma predeterminada; márcala abajo solo si hace falta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exclut par défaut la liste des apps de ce Mac ; cochez ci-dessous uniquement si nécessaire"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डिफ़ॉल्ट रूप से इस Mac के ऐप्स की सूची शामिल नहीं है; आवश्यकता होने पर ही नीचे चुनें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak menyertakan daftar app Mac ini secara default; centang di bawah hanya bila perlu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esclude per impostazione predefinita l’elenco delle app di questo Mac; spunta qui sotto solo se necessario"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "既定ではこの Mac のアプリ一覧は含まれません。必要な場合のみ下でチェックしてください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기본적으로 이 Mac의 앱 목록은 제외되며 필요한 경우에만 아래에서 선택할 수 있습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sluit de app-lijst van deze Mac standaard uit; vink hieronder alleen aan indien nodig"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domyślnie pomija listę aplikacji z tego Maca; zaznacz poniżej tylko w razie potrzeby"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exclui a lista de apps deste Mac por padrão; marque abaixo apenas se necessário"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Список приложений этого Mac по умолчанию не включается; при необходимости отметьте его ниже"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่รวมรายการแอปของ Mac เครื่องนี้ตามค่าเริ่มต้น เลือกเปิดด้านล่างได้เมื่อจำเป็น"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Mac’teki uygulama listesi varsayılan olarak dahil edilmez; yalnızca gerektiğinde aşağıdan seçin"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mặc định không kèm danh sách ứng dụng trên Mac này; chỉ chọn bên dưới khi cần"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认不包含本机应用列表，可在下方按需勾选放开"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預設不包含本機應用程式列表，可在下方按需勾選放開"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默認⑧包含夲机應詠列表，可在下方按需勾選放開"
+          }
+        }
+      }
+    },
+    "收到维护者指出的脱敏代号后，可通过菜单栏「日志 → 查找脱敏代号…」在本机还原对应文件" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عند تلقي رمز إخفاء من المطوّر، استعد الملف الأصلي محليًا عبر شريط القوائم «السجلات ← البحث عن رمز مُخفى…»"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠺⠓⠑⠝ ⠁ ⠍⠁⠊⠝⠞⠁⠊⠝⠑⠗ ⠗⠑⠋⠑⠗⠎ ⠞⠕ ⠁ ⠗⠑⠙⠁⠉⠞⠑⠙ ⠞⠕⠅⠑⠝⠂ ⠗⠑⠎⠕⠇⠧⠑ ⠞⠓⠑ ⠇⠕⠉⠁⠇ ⠋⠊⠇⠑ ⠧⠊⠁ ⠠⠇⠕⠛⠎ ⠐⠕ ⠠⠇⠕⠕⠅ ⠠⠥⠏ ⠠⠗⠑⠙⠁⠉⠞⠑⠙ ⠠⠞⠕⠅⠑⠝⠒"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn ein Entwickler ein anonymisiertes Kürzel nennt, lässt es sich lokal über „Protokolle → Anonymisiertes Kürzel suchen…“ auflösen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When a maintainer points to a redacted token, resolve the original file locally via Logs → Look Up Redacted Token…"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiam prizorganto indikas anonimigitan ĵetonon, trovu la originalan dosieron loke per Protokoloj → Serĉi anonimigitan ĵetonon…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si un desarrollador señala un código anonimizado, puedes localizar el archivo real en Registros → Buscar código anonimizado…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lorsqu’un mainteneur indique un jeton anonymisé, retrouvez le fichier réel localement via Journaux → Rechercher un jeton anonymisé…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मेंटेनर द्वारा बताए गए गोपनीय टोकन से असली फ़ाइल को मेनू बार के \"लॉग → गोपनीय टोकन खोजें…\" द्वारा स्थानीय रूप से खोजें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jika pengembang menyebut token anonim, pulihkan file aslinya secara lokal lewat menu Log → Cari Token Tersembunyi…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando uno sviluppatore indica un token oscurato, individua il file reale localmente da Registri → Cerca token oscurato…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開発者から匿名コードの指摘を受けたら、メニューバー「ログ → 匿名コードを検索…」から元のファイルをローカルで確認できます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자가 익명화된 토큰을 알려주면 메뉴 막대 ‘로그 → 익명화 토큰 찾기…’에서 원래 파일을 로컬로 확인할 수 있습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als een beheerder een geanonimiseerde code noemt, herstel je het echte bestand lokaal via Logboeken → Geanonimiseerde code opzoeken…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gdy opiekun wskaże zanonimizowany identyfikator, odszukasz prawdziwy plik lokalnie przez Dzienniki → Wyszukaj zanonimizowany identyfikator…"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando um mantenedor indicar um código anonimizado, localize o arquivo real no Mac via Registros → Consultar código anonimizado…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Если разработчик укажет обезличенный токен, исходный файл можно найти локально через «Журналы → Найти обезличенный токен…»"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หากผู้ดูแลระบุโทเค็นที่ปิดบังไว้ สามารถกู้ดูไฟล์จริงบนเครื่องได้ที่แถบเมนู บันทึก → ค้นหาโทเค็นที่ปิดบัง…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geliştirici anonimleştirilmiş bir kod belirttiğinde menü çubuğundan Günlükler → Anonim Kodu Ara… ile gerçek dosyayı yerel olarak bulun"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khi người bảo trì chỉ ra mã ẩn danh, hãy khôi phục tệp gốc cục bộ qua thanh menu Nhật ký → Tra cứu mã ẩn danh…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收到维护者指出的脱敏代号后，可通过菜单栏「日志 → 查找脱敏代号…」在本机还原对应文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收到維護者指出的脫敏代號後，可透過選單列「日誌 → 查詢脫敏代號…」在本機還原對應檔案"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "收菿維護者指絀的脫敏代號後，可透過選單列「曰誌 → 查詢脫敏代號…」在夲机還原對應檔案"
+          }
+        }
+      }
+    },
+    "对外分享前仍建议快速浏览确认内容符合你的隐私预期" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يزال يُنصح بمراجعة المحتوى سريعًا قبل المشاركة للتأكد من توافقه مع توقعات خصوصيتك"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠗⠑⠧⠊⠑⠺ ⠞⠓⠑ ⠏⠁⠉⠅⠁⠛⠑ ⠃⠗⠊⠑⠋⠇⠽ ⠃⠑⠋⠕⠗⠑ ⠎⠓⠁⠗⠊⠝⠛ ⠞⠕ ⠉⠕⠝⠋⠊⠗⠍ ⠊⠞ ⠍⠑⠑⠞⠎ ⠽⠕⠥⠗ ⠏⠗⠊⠧⠁⠉⠽ ⠑⠭⠏⠑⠉⠞⠁⠞⠊⠕⠝⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüfen Sie den Inhalt vor dem Teilen dennoch kurz, um sicherzugehen, dass er Ihren Datenschutzerwartungen entspricht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still skim the archive before sharing to confirm it matches your privacy expectations"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamen rapide kontrolu la enhavon antaŭ kundivido por certigi, ke ĝi kongruas kun viaj privatecaj atendoj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conviene revisar brevemente el contenido antes de compartirlo para confirmar que cumple tus expectativas de privacidad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pensez tout de même à vérifier rapidement le contenu avant de le partager pour confirmer qu’il respecte vos attentes de confidentialité"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बाहर साझा करने से पहले सामग्री को एक बार सरसरी निगाह से जांच लें कि वह आपकी गोपनीयता अपेक्षाओं के अनुरूप है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tetap disarankan meninjau sekilas sebelum dibagikan untuk memastikan isinya sesuai ekspektasi privasi Anda"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "È comunque consigliabile dare una rapida occhiata prima di condividere per confermare che rispetti le tue aspettative di privacy"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共有する前に、内容がプライバシーの期待どおりか軽く確認することをおすすめします"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "외부 공유 전 내용이 개인정보 보호 기준에 맞는지 한 번 훑어보는 것을 권장합니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blader het archief vóór het delen toch even door om te controleren of het aan je privacyverwachtingen voldoet"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przed udostępnieniem warto jeszcze szybko przejrzeć zawartość i upewnić się, że spełnia Twoje oczekiwania prywatności"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda recomendamos revisar rapidamente o conteúdo antes de compartilhar para confirmar que atende à sua privacidade"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перед отправкой всё же рекомендуем быстро просмотреть архив и убедиться в соответствии вашим требованиям приватности"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ยังแนะนำให้เปิดดูคร่าวๆ ก่อนแชร์เพื่อยืนยันว่าตรงตามความคาดหวังด้านความเป็นส่วนตัวของคุณ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paylaşmadan önce içeriğin gizlilik beklentilerinize uygun olduğundan emin olmak için yine de kısaca göz atmanız önerilir"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vẫn nên xem lướt nội dung trước khi chia sẻ để chắc chắn phù hợp với kỳ vọng quyền riêng tư của bạn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对外分享前仍建议快速浏览确认内容符合你的隐私预期"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對外分享前仍建議快速瀏覽確認內容符合你的隱私預期"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對外分享前仍建議快速瀏覽確認內容符合你的隱私預期"
           }
         }
       }
