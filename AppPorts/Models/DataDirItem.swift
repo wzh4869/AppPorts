@@ -456,6 +456,10 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     /// 只能把外置卷挂载到原目录上。为 true 时行内展示「挂载迁移」而不是符号链接迁移。
     var requiresMountMigration: Bool = false
 
+    /// 仅限制「符号链接迁移」的原因（例如目录内包含指向目录外的相对软链，搬走目录会导致相对目标失效）。
+    /// 为非 nil 时界面隐藏符号链接入口、仅保留挂载迁移，不复用 `requiresMountMigration`（避免误显示沙盒应用标记）。
+    var symlinkMigrationBlockedReason: String? = nil
+
     // MARK: - 符号链接信息
 
     /// 如果已链接，链接指向的外部路径
@@ -494,6 +498,7 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
         lhs.children == rhs.children &&
         lhs.managesExternalSlotDirectory == rhs.managesExternalSlotDirectory &&
         lhs.migrationWarning == rhs.migrationWarning &&
-        lhs.requiresMountMigration == rhs.requiresMountMigration
+        lhs.requiresMountMigration == rhs.requiresMountMigration &&
+        lhs.symlinkMigrationBlockedReason == rhs.symlinkMigrationBlockedReason
     }
 }

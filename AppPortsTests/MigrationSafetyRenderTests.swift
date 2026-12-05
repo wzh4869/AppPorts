@@ -590,6 +590,96 @@ final class MigrationSafetyRenderTests: XCTestCase {
     }
 
     @MainActor
+    func testSymlinkBlockedToolDirectoryShowsOnlyMountMigrationButton() async throws {
+        let path = URL(fileURLWithPath: "/AppPortsSyntheticHome/.local/bin")
+        let blockedReason = "该目录包含指向相邻目录的相对链接，仅支持挂载迁移".localized
+
+        var blocked = DataDirItem(
+            name: "用户命令行工具".localized,
+            path: path,
+            type: .dotFolder,
+            priority: .recommended,
+            description: "pipx 等安装的用户级命令行工具".localized
+        )
+        blocked.status = DataDirStatus.local
+        blocked.symlinkMigrationBlockedReason = blockedReason
+
+        var allowed = DataDirItem(
+            name: "用户命令行工具".localized,
+            path: path,
+            type: .dotFolder,
+            priority: .recommended,
+            description: "pipx 等安装的用户级命令行工具".localized
+        )
+        allowed.status = DataDirStatus.local
+
+        var sandboxContainer = DataDirItem(
+            name: "Documents",
+            path: URL(fileURLWithPath: "/AppPortsSyntheticHome/Library/Containers/com.example/Data/Documents"),
+            type: .containers,
+            priority: .recommended,
+            description: ""
+        )
+        sandboxContainer.status = DataDirStatus.local
+        sandboxContainer.requiresMountMigration = true
+
+        func buttons(for item: DataDirItem, withMount: Bool) -> DataDirOperationButtons {
+            DataDirOperationButtons(
+                item: item,
+                onMigrate: { _ in },
+                onRestore: { _ in },
+                onManageExistingLink: { _ in },
+                onNormalizeManagedLink: { _ in },
+                onRelinkExternalData: { _ in },
+                onMountMigrate: withMount ? { _ in } : nil,
+                onMount: { _ in },
+                onUnmount: { _ in },
+                onMountRestore: { _ in },
+                inline: true
+            )
+        }
+
+        let blockedMountOnly = buttons(for: blocked, withMount: true)
+        XCTAssertEqual(blockedMountOnly.localMigrationControl, .mountOnly(reason: blockedReason))
+        XCTAssertEqual(buttons(for: blocked, withMount: false).localMigrationControl, .symlinkBlocked(reason: blockedReason))
+
+        let allowedSplit = buttons(for: allowed, withMount: true)
+        XCTAssertEqual(allowedSplit.localMigrationControl, .splitButton)
+        XCTAssertEqual(buttons(for: sandboxContainer, withMount: true).localMigrationControl, .containerMountOnly)
+
+        let (blockedSize, blockedSubviews) = try await hostMetrics(for: blockedMountOnly)
+        XCTAssertGreaterThan(blockedSize.width, 0)
+        XCTAssertGreaterThan(blockedSize.height, 0)
+
+        let (allowedSize, allowedSubviews) = try await hostMetrics(for: allowedSplit)
+        XCTAssertGreaterThan(allowedSize.width, 0)
+        XCTAssertGreaterThan(allowedSize.height, 0)
+        XCTAssertGreaterThan(allowedSubviews, blockedSubviews, "Split button mounts extra views including PopupMenuAnchor for the alternate symlink option")
+    }
+
+    @MainActor
+    private func hostMetrics<V: View>(for view: V) async throws -> (NSSize, Int) {
+        let host = NSHostingView(rootView: view.frame(width: 240, height: 60))
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: NSSize(width: 240, height: 60)),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = host
+        window.setFrameOrigin(NSPoint(x: -10_000, y: 0))
+        window.orderFront(nil)
+        host.frame = NSRect(origin: .zero, size: NSSize(width: 240, height: 60))
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(nanoseconds: 150_000_000)
+        host.layoutSubtreeIfNeeded()
+        host.displayIfNeeded()
+
+        func countDescendants(in view: NSView) -> Int {
+            view.subviews.reduce(0) { $0 + 1 + countDescendants(in: $1) }
+        }
+        return (host.fittingSize, countDescendants(in: host))
+    }
+
+    @MainActor
     private func actions(for item: DataDirItem) -> some View {
         DataDirOperationButtons(item: item, onMigrate: { _ in }, onRestore: { _ in },
                                 onManageExistingLink: { _ in }, onNormalizeManagedLink: { _ in },

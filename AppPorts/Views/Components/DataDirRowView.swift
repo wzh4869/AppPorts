@@ -204,6 +204,33 @@ struct DataDirOperationButtons: View {
     var inline = false
     var onViewTask: (() -> Void)? = nil
 
+    enum LocalMigrationControl: Equatable {
+        case containerMountOnly
+        case containerClassicDual
+        case containerBlocked
+        case nonMigratable(reason: String)
+        case mountOnly(reason: String)
+        case symlinkBlocked(reason: String)
+        case splitButton
+        case symlinkOnly
+    }
+
+    var localMigrationControl: LocalMigrationControl {
+        if item.requiresMountMigration {
+            if onMountMigrate != nil {
+                return classicModeActive ? .containerClassicDual : .containerMountOnly
+            }
+            return .containerBlocked
+        }
+        if !item.isMigratable {
+            return .nonMigratable(reason: item.nonMigratableReason ?? "此目录不支持迁移".localized)
+        }
+        if let blockedReason = item.symlinkMigrationBlockedReason {
+            return onMountMigrate != nil ? .mountOnly(reason: blockedReason) : .symlinkBlocked(reason: blockedReason)
+        }
+        return onMountMigrate != nil ? .splitButton : .symlinkOnly
+    }
+
     private var existingContainerRecovery: Bool {
         !classicModeActive && (item.type == .containers || item.type == .groupContainers)
     }
@@ -315,46 +342,56 @@ struct DataDirOperationButtons: View {
                 .help("外部目录已存在，在原路径补建符号链接".localized)
             }
         } else if item.status == "本地" {
-            if item.requiresMountMigration, let onMountMigrate {
+            switch localMigrationControl {
+            case .containerClassicDual:
                 // 容器数据：挂载迁移；经典模式下额外提供符号链接迁移
-                if classicModeActive {
-                    Button(action: { onMigrate(item) }) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "arrow.right.circle")
-                            if !inline { Text("迁移".localized) }
-                        }
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(.accentColor)
-                        .padding(.horizontal, inline ? 8 : 10)
-                        .padding(.vertical, inline ? 7 : 5)
-                        .background(Capsule().stroke(Color.accentColor.opacity(0.6), lineWidth: 1))
+                Button(action: { onMigrate(item) }) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrow.right.circle")
+                        if !inline { Text("迁移".localized) }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("迁移".localized)
-                    .help("经典模式：用符号链接迁移（不推荐）".localized)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(.accentColor)
+                    .padding(.horizontal, inline ? 8 : 10)
+                    .padding(.vertical, inline ? 7 : 5)
+                    .background(Capsule().stroke(Color.accentColor.opacity(0.6), lineWidth: 1))
                 }
-                migrationButton(title: classicModeActive ? "挂载迁移".localized : "迁移".localized,
-                                icon: "externaldrive.fill.badge.plus") { onMountMigrate(item) }
+                .buttonStyle(.plain)
+                .accessibilityLabel("迁移".localized)
+                .help("经典模式：用符号链接迁移（不推荐）".localized)
+                migrationButton(title: "挂载迁移".localized,
+                                icon: "externaldrive.fill.badge.plus") { onMountMigrate?(item) }
                 .help("在外部存储上创建 APFS 卷并挂载到此目录（实验性）".localized)
-            } else if item.requiresMountMigration {
+            case .containerMountOnly:
+                migrationButton(title: "迁移".localized,
+                                icon: "externaldrive.fill.badge.plus") { onMountMigrate?(item) }
+                .help("在外部存储上创建 APFS 卷并挂载到此目录（实验性）".localized)
+            case .containerBlocked:
                 Image(systemName: "lock.fill")
                     .font(.system(size: 13))
                     .foregroundColor(.secondary.opacity(0.5))
                     .help("沙盒应用的容器数据不支持符号链接迁移".localized)
-            } else if !item.isMigratable {
+            case .nonMigratable(let reason):
                 // 结构性不可迁移：显示原因，不提供会立刻失败的按钮
                 Image(systemName: "lock.fill")
                     .font(.system(size: 13))
                     .foregroundColor(.secondary.opacity(0.5))
-                    .help(item.nonMigratableReason ?? "此目录不支持迁移".localized)
-            } else {
-                // 本地：默认动作是迁移，另一种方式收在右侧箭头里
-                if onMountMigrate != nil {
-                    splitMigrationButton()
-                } else {
-                    migrationButton(title: "迁移".localized, icon: "arrow.right.circle.fill") { onMigrate(item) }
-                        .help("将数据目录迁移到外部存储".localized)
-                }
+                    .help(reason)
+            case .mountOnly(let reason):
+                migrationButton(title: "挂载迁移".localized,
+                                icon: "externaldrive.fill.badge.plus",
+                                compact: inline) { onMountMigrate?(item) }
+                .help(reason)
+            case .symlinkBlocked(let reason):
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 13))
+                    .foregroundColor(.secondary.opacity(0.5))
+                    .help(reason)
+            case .splitButton:
+                splitMigrationButton()
+            case .symlinkOnly:
+                migrationButton(title: "迁移".localized, icon: "arrow.right.circle.fill") { onMigrate(item) }
+                    .help("将数据目录迁移到外部存储".localized)
             }
         }
     }
