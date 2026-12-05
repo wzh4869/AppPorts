@@ -11,54 +11,30 @@ enum DiagnosticExportDialog {
     }
 
     static func run(defaultFileName: String) -> Options? {
-        let layoutDirection: NSUserInterfaceLayoutDirection =
-            LanguageManager.shared.layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight
-        let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 420),
-            styleMask: [.titled, .closable, .fullSizeContentView],
-            backing: .buffered,
-            defer: false
-        )
-        panel.title = "导出诊断包".localized
-        panel.titleVisibility = .hidden
-        panel.titlebarAppearsTransparent = true
-        panel.isMovableByWindowBackground = true
-        panel.isReleasedWhenClosed = false
-        panel.standardWindowButton(.closeButton)?.isHidden = true
-        panel.standardWindowButton(.miniaturizeButton)?.isHidden = true
-        panel.standardWindowButton(.zoomButton)?.isHidden = true
-
         var selectedOptions: Options?
-        let delegate = ModalCloseDelegate()
         let initialURL = defaultDestinationURL(fileName: defaultFileName)
-
-        let rootView = DiagnosticExportSheetView(
-            defaultFileName: defaultFileName,
-            initialDestinationURL: initialURL,
-            onCancel: {
-                NSApp.stopModal(withCode: .cancel)
-            },
-            onConfirm: { url, includeAppInventory, includeFullFileNames in
-                selectedOptions = Options(
-                    destinationURL: url,
-                    includeAppInventory: includeAppInventory,
-                    includeFullFileNames: includeFullFileNames
-                )
-                NSApp.stopModal(withCode: .OK)
-            }
-        )
-
-        let hostingView = NSHostingView(rootView: rootView)
-        hostingView.userInterfaceLayoutDirection = layoutDirection
-        panel.contentView = hostingView
-        panel.delegate = delegate
-        hostingView.layoutSubtreeIfNeeded()
-        let fitting = hostingView.fittingSize
-        panel.setContentSize(NSSize(width: 520, height: max(fitting.height, 360)))
-        panel.center()
-        defer { panel.orderOut(nil) }
-
-        guard NSApp.runModal(for: panel) == .OK else { return nil }
+        let response = AppModalPanel.run(
+            title: "导出诊断包".localized,
+            width: 520,
+            minHeight: 220
+        ) { stopModal in
+            DiagnosticExportSheetView(
+                defaultFileName: defaultFileName,
+                initialDestinationURL: initialURL,
+                onCancel: {
+                    stopModal(.cancel)
+                },
+                onConfirm: { url, includeAppInventory, includeFullFileNames in
+                    selectedOptions = Options(
+                        destinationURL: url,
+                        includeAppInventory: includeAppInventory,
+                        includeFullFileNames: includeFullFileNames
+                    )
+                    stopModal(.OK)
+                }
+            )
+        }
+        guard response == .OK else { return nil }
         return selectedOptions
     }
 
@@ -73,13 +49,6 @@ enum DiagnosticExportDialog {
             return directory.appendingPathComponent(fileName)
         }
         return nil
-    }
-
-    private final class ModalCloseDelegate: NSObject, NSWindowDelegate {
-        func windowShouldClose(_ sender: NSWindow) -> Bool {
-            NSApp.stopModal(withCode: .cancel)
-            return true
-        }
     }
 }
 

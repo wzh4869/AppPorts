@@ -60,7 +60,7 @@ struct CustomDirsView: View {
     @State private var retainedTransfers: [DataTransferRecord] = []
     @State private var managedLinks: [ManagedDataLinkRecord] = []
     /// 迁移前先让用户选承载方式，再走对应的执行路径。
-    @State private var showsCarrierChoice = false
+    @State private var carrierChoiceRequest: WarningSheetRequest?
     @State private var pendingCarrierPairs: [CustomDirPair] = []
     @State private var unlockRequest: CustomDirUnlockRequest?
     private var transferGroups: [DataTransferGroup] { DataTransferGroup.groups(from: retainedTransfers) }
@@ -289,16 +289,7 @@ struct CustomDirsView: View {
         } message: {
             Text(errorMessage)
         }
-        .confirmationDialog("选择迁移方式".localized, isPresented: $showsCarrierChoice,
-                            titleVisibility: .visible) {
-            Button("符号链接".localized) { beginMigration(with: .link) }
-            Button("卷挂载".localized) { beginMigration(with: .volume) }
-            Button("取消".localized, role: .cancel) {
-                pendingCarrierPairs = []
-            }
-        } message: {
-            Text("符号链接轻量但同一份数据会有两个路径；卷挂载在外置盘上创建不限容量的 APFS 卷，路径保持唯一。".localized)
-        }
+        .warningSheet($carrierChoiceRequest)
         .warningSheet($ownershipAdvisoryRequest)
     }
 
@@ -579,17 +570,51 @@ struct CustomDirsView: View {
         return operationID
     }
 
+    static func makeCarrierChoiceRequest(
+        onLink: @escaping () -> Void,
+        onVolume: @escaping () -> Void,
+        onCancel: @escaping () -> Void = {}
+    ) -> WarningSheetRequest {
+        WarningSheetRequest(
+            title: "选择迁移方式".localized,
+            icon: "externaldrive.badge.plus",
+            tint: .accentColor,
+            intro: "为选中的目录选择迁移承载方式。".localized,
+            bullets: [
+                WarningBullet("link", "符号链接：轻量且无卷数限制，但同一份数据会有两个路径".localized),
+                WarningBullet("externaldrive.fill.badge.plus", "卷挂载：在外置盘上创建按需扩容的 APFS 卷，路径保持唯一".localized),
+                WarningBullet("info.circle", "卷挂载仅支持 APFS 格式外部存储，可在事后随时卸载还原".localized)
+            ],
+            documentationURL: DocumentationLink.url(page: "datamigrae/baseinfo"),
+            onCancel: onCancel,
+            actions: [
+                WarningAction("符号链接".localized, handler: onLink),
+                WarningAction("卷挂载".localized, style: .preferred, isDefault: true, handler: onVolume)
+            ]
+        )
+    }
+
     private func migrateSelected() {
         let selectedPairs = migratablePairs
         guard !selectedPairs.isEmpty else { return }
         pendingCarrierPairs = selectedPairs
-        showsCarrierChoice = true
+        carrierChoiceRequest = Self.makeCarrierChoiceRequest(
+            onLink: {
+                DispatchQueue.main.async { beginMigration(with: .link) }
+            },
+            onVolume: {
+                DispatchQueue.main.async { beginMigration(with: .volume) }
+            },
+            onCancel: {
+                pendingCarrierPairs = []
+            }
+        )
     }
 
     private func beginMigration(with carrier: DirectoryCarrier) {
         let selectedPairs = pendingCarrierPairs
         pendingCarrierPairs = []
-        showsCarrierChoice = false
+        carrierChoiceRequest = nil
         guard !selectedPairs.isEmpty else { return }
 
         if selectedPairs.contains(where: { CustomDirValidator.isSystemProtectedDirectory($0.config.localURL) }) {

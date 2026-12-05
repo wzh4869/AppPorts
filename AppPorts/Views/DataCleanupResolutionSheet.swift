@@ -15,8 +15,7 @@ struct DataCleanupResolutionSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var busy = false
     @State private var errorMessage: String?
-    @State private var confirmKeep = false
-    @State private var keepRequest: DataTransferRecord?
+    @State private var keepConfirmationRequest: WarningSheetRequest?
     @State private var updated: [UUID: DataTransferRecord.CleanupDisposition] = [:]
 
     var body: some View {
@@ -90,15 +89,24 @@ struct DataCleanupResolutionSheet: View {
         .frame(width: 620, height: 460)
         .disabled(busy)
         .interactiveDismissDisabled(busy)
-        .alert("保留副本并结束清理？".localized, isPresented: $confirmKeep) {
-            Button("取消".localized, role: .cancel) { keepRequest = nil }
-            Button("保留副本".localized) {
-                if let transfer = keepRequest { decide(.keep, for: transfer) }
-                keepRequest = nil
-            }
-        } message: {
-            Text("所有剩余旧文件会保留在原位置，继续占用空间，不会合并或覆盖正在使用的数据。软件将停止自动清理和异常提醒，你仍可在这里打开副本或重新尝试清理。".localized)
-        }
+        .warningSheet($keepConfirmationRequest)
+    }
+
+    static func makeKeepConfirmationRequest(onConfirm: @escaping () -> Void) -> WarningSheetRequest {
+        WarningSheetRequest(
+            title: "保留副本并结束清理？".localized,
+            icon: "exclamationmark.triangle.fill",
+            tint: .orange,
+            intro: "确认将保留旧文件并结束当前自动清理与提醒：".localized,
+            bullets: [
+                WarningBullet("internaldrive", "所有剩余旧文件会保留在原位置，继续占用磁盘空间".localized),
+                WarningBullet("checkmark.shield", "不会合并或覆盖当前正在使用的数据".localized),
+                WarningBullet("bell.slash", "软件将停止自动清理与异常提醒，但你仍可随时在此打开副本或重新尝试清理".localized)
+            ],
+            actions: [
+                WarningAction("保留副本".localized, style: .preferred, handler: onConfirm)
+            ]
+        )
     }
 
     private func retainedPath(_ path: String) -> some View {
@@ -161,7 +169,11 @@ struct DataCleanupResolutionSheet: View {
                 }
                 HStack {
                     if transfer.isDataSwitchComplete, disposition != .keep {
-                        Button("保留副本并结束清理".localized) { keepRequest = transfer; confirmKeep = true }
+                        Button("保留副本并结束清理".localized) {
+                            keepConfirmationRequest = Self.makeKeepConfirmationRequest {
+                                decide(.keep, for: transfer)
+                            }
+                        }
                     }
                     if disposition == nil {
                         Button("稍后处理".localized) { decide(.deferred, for: transfer) }

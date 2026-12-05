@@ -358,23 +358,30 @@ final class AppLogger: @unchecked Sendable {
         DiagnosticRedactionMapStore(directoryURL: diagnosticMapsDirectoryURL)
     }
 
-    /// 弹出二次确认框后再清空日志；默认按回车为取消，避免误点。
+    @MainActor
+    static func makeClearLogConfirmationRequest(onConfirm: @escaping () -> Void) -> WarningSheetRequest {
+        WarningSheetRequest(
+            title: "确定要清空日志吗？".localized,
+            icon: "trash.fill",
+            tint: .red,
+            intro: "将清空主日志、追踪日志、滚动备份与近期操作摘要缓存。".localized,
+            bullets: [
+                WarningBullet("trash", "现有日志文件将移至废纸篓，可在需要时从废纸篓恢复。".localized),
+                WarningBullet("key.slash", "同时会清除本机保存的脱敏代号对照表，旧诊断包将无法再在本机反查".localized)
+            ],
+            actions: [
+                WarningAction("清空日志".localized, style: .destructive, isDefault: false, handler: onConfirm)
+            ]
+        )
+    }
+
+    /// 弹出二次确认框后再清空日志；默认按回车不触发破坏性按钮，避免误点。
     @MainActor
     @discardableResult
     func confirmAndClearLog() -> Bool {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = "确定要清空日志吗？".localized
-        alert.informativeText = "现有日志文件将移至废纸篓，可在需要时从废纸篓恢复。".localized
-        if LanguageManager.shared.layoutDirection == .rightToLeft {
-            alert.window.contentView?.userInterfaceLayoutDirection = .rightToLeft
-        }
-        let confirmButton = alert.addButton(withTitle: "清空日志".localized)
-        confirmButton.hasDestructiveAction = true
-        confirmButton.keyEquivalent = ""
-        let cancelButton = alert.addButton(withTitle: "取消".localized)
-        cancelButton.keyEquivalent = "\r"
-        guard alert.runModal() == .alertFirstButtonReturn else { return false }
+        var confirmed = false
+        WarningSheet.runModal(Self.makeClearLogConfirmationRequest { confirmed = true })
+        guard confirmed else { return false }
         clearLog()
         return true
     }

@@ -77533,143 +77533,6 @@
         }
       }
     },
-    "所有剩余旧文件会保留在原位置，继续占用空间，不会合并或覆盖正在使用的数据。软件将停止自动清理和异常提醒，你仍可在这里打开副本或重新尝试清理。" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تبقى جميع الملفات القديمة المتبقية في مكانها وتستمر في شغل مساحة، ولن تُدمج مع البيانات المستخدمة أو تكتب فوقها. سيتوقف AppPorts عن التنظيف التلقائي وتنبيهات الأخطاء؛ لا يزال بإمكانك فتح النسخة هنا أو إعادة محاولة التنظيف."
-          }
-        },
-        "br" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⠠⠁⠇⠇ ⠗⠑⠍⠁⠊⠝⠊⠝⠛ ⠕⠇⠙ ⠋⠊⠇⠑⠎ ⠎⠞⠁⠽ ⠊⠝ ⠏⠇⠁⠉⠑ ⠁⠝⠙ ⠅⠑⠑⠏ ⠥⠎⠊⠝⠛ ⠎⠏⠁⠉⠑⠲ ⠠⠞⠓⠑⠽ ⠁⠗⠑ ⠝⠕⠞ ⠍⠑⠗⠛⠑⠙ ⠊⠝⠞⠕ ⠕⠗ ⠺⠗⠊⠞⠞⠑⠝ ⠕⠧⠑⠗ ⠙⠁⠞⠁ ⠊⠝ ⠥⠎⠑⠲ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠎⠞⠕⠏⠎ ⠁⠥⠞⠕⠍⠁⠞⠊⠉ ⠉⠇⠑⠁⠝⠥⠏ ⠁⠝⠙ ⠊⠎⠎⠥⠑ ⠁⠇⠑⠗⠞⠎⠆ ⠽⠕⠥ ⠉⠁⠝ ⠎⠞⠊⠇⠇ ⠕⠏⠑⠝ ⠞⠓⠑ ⠉⠕⠏⠽ ⠓⠑⠗⠑ ⠕⠗ ⠞⠗⠽ ⠉⠇⠑⠁⠝⠥⠏ ⠁⠛⠁⠊⠝⠲"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle verbleibenden alten Dateien bleiben an ihrem Ort und belegen weiterhin Speicherplatz; sie werden nicht mit verwendeten Daten zusammengeführt und überschreiben sie nicht. AppPorts beendet die automatische Bereinigung und die Hinweise auf Anomalien. Sie können die Kopie weiterhin hier öffnen oder die Bereinigung erneut versuchen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "All remaining old files stay in place and keep using space. They are not merged into or written over data in use. AppPorts stops automatic cleanup and issue alerts; you can still open the copy here or try cleanup again."
-          }
-        },
-        "eo" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ĉiuj restantaj malnovaj dosieroj restas surloke kaj plu okupas spacon; ili ne estas kunfanditaj kun aŭ skribitaj super la uzataj datumoj. AppPorts ĉesigos aŭtomatan purigadon kaj anomaliajn sciigojn; vi ankoraŭ povas malfermi la kopion ĉi tie aŭ reprovi la purigadon."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los archivos antiguos restantes se quedan donde están y siguen ocupando espacio; no se combinan ni sobrescriben los datos en uso. AppPorts dejará de limpiar automáticamente y de avisar de incidencias; aún puedes abrir la copia aquí o volver a intentar la limpieza."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les anciens fichiers restants restent à leur emplacement et continuent d’occuper de l’espace ; ils ne sont ni fusionnés avec les données utilisées ni écrits par-dessus. AppPorts arrête le nettoyage automatique et les alertes d’anomalie ; vous pouvez toujours ouvrir la copie ici ou relancer le nettoyage."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "शेष सभी पुरानी फ़ाइलें अपनी जगह पर रहेंगी और जगह लेती रहेंगी; उन्हें उपयोग में लाए जा रहे डेटा के साथ मिलाया या ऊपर नहीं लिखा जाएगा। AppPorts स्वचालित सफ़ाई और समस्या की सूचनाएँ बंद कर देगा; आप यहाँ से प्रति खोल सकते हैं या सफ़ाई फिर आज़मा सकते हैं।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Semua berkas lama yang tersisa tetap di lokasinya dan terus memakan ruang; berkas tidak digabungkan atau ditimpa ke data yang sedang digunakan. AppPorts akan berhenti membersihkan otomatis dan berhenti memberi peringatan masalah; Anda tetap dapat membuka salinan di sini atau mencoba pembersihan lagi."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I file precedenti rimasti restano al loro posto e continuano a occupare spazio; non vengono uniti ai dati in uso né li sovrascrivono. AppPorts interrompe la pulizia automatica e gli avvisi di anomalia; puoi comunque aprire la copia qui o riprovare la pulizia."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "残っている古いファイルはその場所に残り、引き続き容量を使用します。使用中のデータと統合されたり上書きされたりすることはありません。AppPorts は自動クリーンアップと異常の通知を停止します。ここでコピーを開くか、クリーンアップを再試行できます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "남은 이전 파일은 원래 위치에 그대로 남아 공간을 계속 차지합니다. 사용 중인 데이터와 병합되거나 덮어써지지 않습니다. AppPorts는 자동 정리와 이상 알림을 중단합니다. 여기에서 사본을 열거나 정리를 다시 시도할 수 있습니다."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alle resterende oude bestanden blijven staan en nemen ruimte in gebruik; ze worden niet samengevoegd met de gebruikte gegevens en overschrijven die niet. AppPorts stopt met automatisch opschonen en met meldingen over afwijkingen; je kunt de kopie hier nog openen of het opschonen opnieuw proberen."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wszystkie pozostałe stare pliki pozostają na miejscu i nadal zajmują miejsce; nie są łączone z używanymi danymi ani ich nie nadpisują. AppPorts przestanie automatycznie czyścić i zgłaszać anomalie; nadal można otworzyć kopię tutaj lub ponowić czyszczenie."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os ficheiros antigos restantes ficam no local e continuam a ocupar espaço; não são fundidos com os dados em uso nem os substituem. O AppPorts deixa de limpar automaticamente e de avisar sobre anomalias; pode ainda abrir a cópia aqui ou tentar limpar novamente."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Все оставшиеся старые файлы остаются на месте и продолжают занимать место; они не объединяются с используемыми данными и не перезаписывают их. AppPorts прекращает автоматическую очистку и оповещения об аномалиях; вы по-прежнему можете открыть копию здесь или повторить очистку."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ไฟล์เก่าที่เหลือทั้งหมดจะยังอยู่ที่เดิมและยังใช้พื้นที่อยู่ จะไม่ถูกผสานหรือเขียนทับข้อมูลที่ใช้งานอยู่ AppPorts จะหยุดการล้างข้อมูลอัตโนมัติและการแจ้งเตือนความผิดปกติ คุณยังเปิดสำเนาที่นี่หรือลองล้างข้อมูลอีกครั้งได้"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kalan tüm eski dosyalar bulundukları yerde kalır ve yer kaplamaya devam eder; kullanımdaki verilerle birleştirilmez veya üzerlerine yazılmaz. AppPorts otomatik temizliği ve anormallik uyarılarını durdurur; kopyayı buradan açmaya veya temizliği yeniden denemeye devam edebilirsiniz."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mọi tệp cũ còn lại vẫn ở nguyên vị trí và tiếp tục chiếm dung lượng; chúng không bị gộp vào hay ghi đè lên dữ liệu đang dùng. AppPorts sẽ dừng tự động dọn dẹp và nhắc nhở bất thường; bạn vẫn có thể mở bản sao tại đây hoặc thử dọn dẹp lại."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所有剩余旧文件会保留在原位置，继续占用空间，不会合并或覆盖正在使用的数据。软件将停止自动清理和异常提醒，你仍可在这里打开副本或重新尝试清理。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所有剩餘舊檔案會保留在原位置，繼續佔用空間，不會合併或覆寫正在使用的資料。AppPorts 將停止自動清理和異常提醒，仍可在這裡打開副本或重新嘗試清理。"
-          }
-        },
-        "zh-martian" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "所有剩余舊攵件會葆畱╪厵位寘，繼續占詠空間，⑧會合並或覆盖正╪使詠の數據。软件將停止自動淸理啝异常提醒，你仍岢╪這裏打開副夲或重噺嘗試淸理。"
-          }
-        }
-      }
-    },
     "所有卷已卸载，设备仍连接。请拔下设备后重新插入。" : {
       "comment" : "Approved 2026-10-23: Chinese and English only; other locales explicitly fall back to English.",
       "extractionState" : "manual",
@@ -196326,143 +196189,6 @@
         }
       }
     },
-    "符号链接轻量但同一份数据会有两个路径；卷挂载在外置盘上创建不限容量的 APFS 卷，路径保持唯一。" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الارتباط الرمزي خفيف لكنه يمنح البيانات نفسها مسارين؛ تحميل وحدة التخزين ينشئ وحدة APFS بسعة غير محدودة على القرص الخارجي ويحافظ على مسار واحد."
-          }
-        },
-        "br" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⠠⠁ ⠎⠽⠍⠃⠕⠇⠊⠉ ⠇⠊⠝⠅ ⠊⠎ ⠇⠊⠛⠓⠞⠺⠑⠊⠛⠓⠞ ⠃⠥⠞ ⠛⠊⠦⠑⠎ ⠞⠓⠑ ⠎⠁⠍⠑ ⠙⠁⠞⠁ ⠞⠺⠕ ⠏⠁⠞⠓⠎⠆ ⠁ ⠦⠕⠇⠥⠍⠑ ⠍⠕⠥⠝⠞ ⠉⠗⠑⠁⠞⠑⠎ ⠁⠝ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠦⠕⠇⠥⠍⠑ ⠕⠋ ⠥⠝⠇⠊⠍⠊⠞⠑⠙ ⠉⠁⠏⠁⠉⠊⠞⠽ ⠕⠝ ⠞⠓⠑ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠊⠎⠅ ⠁⠝⠙ ⠅⠑⠑⠏⠎ ⠁ ⠎⠊⠝⠛⠇⠑ ⠏⠁⠞⠓⠲"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein symbolischer Link ist leichtgewichtig, gibt denselben Daten aber zwei Pfade; die Volume-Einbindung erstellt ein APFS-Volume ohne Kapazitätsbegrenzung auf dem externen Laufwerk und behält einen Pfad."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A symbolic link is lightweight but gives the same data two paths; a volume mount creates an APFS volume of unlimited capacity on the external disk and keeps a single path."
-          }
-        },
-        "eo" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Simbola ligilo estas malpeza sed donas al la samaj datumoj du vojojn; volum-muntado kreas APFS-volumon sen kapacita limo sur la ekstera disko kaj konservas unikan vojon."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El enlace simbólico es ligero pero da dos rutas a los mismos datos; el montaje de volumen crea un volumen APFS de capacidad ilimitada en el disco externo y mantiene una ruta única."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le lien symbolique est léger mais donne deux chemins aux mêmes données ; le montage de volume crée un volume APFS sans limite de capacité sur le disque externe et conserve un chemin unique."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "सांकेतिक लिंक हल्का है पर एक ही डेटा के दो पथ बना देता है; वॉल्यूम माउंट बाहरी डिस्क पर असीमित क्षमता का APFS वॉल्यूम बनाकर पथ एक ही रखता है।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tautan simbolik ringan tetapi membuat data yang sama punya dua jalur; pemasangan volume membuat volume APFS tanpa batas kapasitas di disk eksternal dan menjaga satu jalur."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il collegamento simbolico è leggero ma dà due percorsi agli stessi dati; il montaggio del volume crea un volume APFS senza limiti di capacità sul disco esterno e mantiene un percorso unico."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "シンボリックリンクは軽量ですが同じデータに 2 つのパスができます。ボリュームマウントは外付けディスクに容量制限のない APFS ボリュームを作成し、パスを一意に保ちます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "심볼릭 링크는 가볍지만 같은 데이터에 두 개의 경로가 생깁니다. 볼륨 마운트는 외장 디스크에 용량 제한이 없는 APFS 볼륨을 생성하고 경로를 하나로 유지합니다."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Een symbolische koppeling is licht maar geeft dezelfde gegevens twee paden; volume koppelen maakt een APFS-volume zonder capaciteitslimiet op de externe schijf en houdt één pad."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dowiązanie symboliczne jest lekkie, ale te same dane mają dwie ścieżki; montowanie woluminu tworzy wolumin APFS bez limitu pojemności na dysku zewnętrznym i zachowuje jedną ścieżkę."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O link simbólico é leve, mas dá dois caminhos aos mesmos dados; a montagem de volume cria um volume APFS de capacidade ilimitada no disco externo e mantém um caminho único."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Символическая ссылка легка, но даёт одним данным два пути; монтирование тома создаёт том APFS без ограничения ёмкости на внешнем диске и сохраняет единственный путь."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ลิงก์เชิงสัญลักษณ์เบา แต่ทำให้ข้อมูลเดียวกันมีสองเส้นทาง การต่อเชื่อมโวลุ่มสร้างโวลุ่ม APFS ที่ไม่จำกัดความจุบนดิสก์ภายนอกและคงเส้นทางเดียว"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sembolik bağlantı hafiftir ama aynı verinin iki yolu olur; birim bağlama harici diskte kapasite sınırı olmayan bir APFS birimi oluşturur ve yolu tek tutar."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Liên kết tượng trưng nhẹ nhưng khiến cùng một dữ liệu có hai đường dẫn; gắn kết ổ tạo ổ APFS không giới hạn dung lượng trên đĩa ngoài và giữ đường dẫn duy nhất."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "符号链接轻量但同一份数据会有两个路径；卷挂载在外置盘上创建不限容量的 APFS 卷，路径保持唯一。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "符號連結輕量但同一份資料會有兩個路徑；卷宗掛載在外接磁碟上建立不限容量的 APFS 卷宗，路徑保持唯一。"
-          }
-        },
-        "zh-martian" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "符号链接轻量但同一份数据会有两个路径；卷挂载在外置盘上创建不限容量的 APFS 卷，路径保持唯一。"
-          }
-        }
-      }
-    },
     "结束所选并继续" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -201375,142 +201101,6 @@
         }
       }
     },
-    "仅适用于 NAS（SMB 共享）或 exFAT / NTFS 等非 APFS 外置硬盘。如果移动硬盘本身已是 APFS 格式，直接选择文件夹即可，无需创建映像。" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "مطلوب فقط لأجهزة NAS (مشاركات SMB) أو الأقراص الخارجية غير APFS مثل exFAT وNTFS. إذا كان القرص الخارجي بتنسيق APFS بالفعل، فاختر مجلدًا مباشرة دون إنشاء صورة."
-          }
-        },
-        "br" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⠠⠕⠝⠇⠽ ⠝⠑⠑⠙⠑⠙ ⠋⠕⠗ ⠠⠝⠠⠁⠠⠎ ⠐⠣⠠⠎⠠⠍⠠⠃ ⠎⠓⠁⠗⠑⠎⠐⠜ ⠕⠗ ⠝⠕⠝⠤⠠⠁⠠⠏⠠⠋⠠⠎ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑⠎ ⠎⠥⠉⠓ ⠁⠎ ⠑⠭⠠⠋⠠⠁⠠⠞ ⠁⠝⠙ ⠠⠝⠠⠞⠠⠋⠠⠎⠲ ⠠⠊⠋ ⠽⠕⠥⠗ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑ ⠁⠇⠗⠑⠁⠙⠽ ⠥⠎⠑⠎ ⠠⠁⠠⠏⠠⠋⠠⠎⠂ ⠉⠓⠕⠕⠎⠑ ⠁ ⠋⠕⠇⠙⠑⠗ ⠙⠊⠗⠑⠉⠞⠇⠽ ⠊⠝⠎⠞⠑⠁⠙ ⠕⠋ ⠉⠗⠑⠁⠞⠊⠝⠛ ⠁⠝ ⠊⠍⠁⠛⠑⠲"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nur erforderlich für NAS (SMB-Freigaben) oder externe Nicht-APFS-Laufwerke wie exFAT und NTFS. Wenn Ihr Laufwerk bereits APFS verwendet, wählen Sie einfach direkt einen Ordner."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only needed for NAS (SMB shares) or non-APFS external drives such as exFAT and NTFS. If your external drive already uses APFS, choose a folder directly instead of creating an image."
-          }
-        },
-        "eo" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bezonata nur por NAS (SMB-dividoj) aŭ ne-APFS eksteraj diskoj kiel exFAT kaj NTFS. Se via ekstera disko jam uzas APFS, elektu dosierujon rekte anstataŭ krei bildon."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Solo es necesaria para NAS (recursos SMB) o discos externos que no sean APFS como exFAT o NTFS. Si tu disco externo ya usa APFS, elige una carpeta directamente en lugar de crear una imagen."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utile uniquement pour un NAS (partages SMB) ou un disque externe non APFS comme exFAT ou NTFS. Si votre disque externe est déjà en APFS, choisissez directement un dossier sans créer d'image."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "केवल NAS (SMB शेयर) या exFAT / NTFS जैसी गैर-APFS एक्सटर्नल ड्राइव के लिए आवश्यक है। यदि आपकी एक्सटर्नल ड्राइव पहले से APFS है, तो इमेज बनाए बिना सीधे फ़ोल्डर चुनें।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hanya diperlukan untuk NAS (berbagi SMB) atau drive eksternal non-APFS seperti exFAT dan NTFS. Jika drive eksternal Anda sudah berformat APFS, pilih folder langsung tanpa membuat citra."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Necessaria solo per NAS (condivisioni SMB) o unità esterne non APFS come exFAT e NTFS. Se l'unità esterna è già in APFS, scegli direttamente una cartella senza creare un'immagine."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NAS（SMB 共有）や exFAT / NTFS など非 APFS の外付けドライブ向けです。外付けドライブがすでに APFS 形式の場合は、イメージを作成せず直接フォルダを選択してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "NAS(SMB 공유)나 exFAT / NTFS 같은 비 APFS 외장 드라이브에만 필요합니다. 외장 드라이브가 이미 APFS 형식이면 이미지를 만들지 말고 폴더를 바로 선택하세요."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alleen nodig voor NAS (SMB-shares) of niet-APFS-schijven zoals exFAT en NTFS. Als je externe schijf al APFS gebruikt, kies dan direct een map in plaats van een schijfkopie te maken."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Potrzebny tylko dla NAS (udziałów SMB) lub dysków zewnętrznych innych niż APFS, takich jak exFAT i NTFS. Jeśli dysk zewnętrzny ma już format APFS, po prostu wybierz folder zamiast tworzyć obraz."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Necessária apenas para NAS (compartilhamentos SMB) ou discos externos não APFS, como exFAT e NTFS. Se o disco externo já estiver em APFS, escolha uma pasta diretamente sem criar uma imagem."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Нужен только для NAS (SMB-ресурсов) или внешних дисков не-APFS, таких как exFAT и NTFS. Если внешний диск уже в формате APFS, просто выберите папку без создания образа."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "จำเป็นเฉพาะสำหรับ NAS (แชร์ SMB) หรือไดรฟ์ภายนอกที่ไม่ใช่ APFS เช่น exFAT และ NTFS หากไดรฟ์ภายนอกเป็น APFS อยู่แล้ว ให้เลือกโฟลเดอร์โดยตรงโดยไม่ต้องสร้างอิมเมจ"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yalnızca NAS (SMB paylaşımları) veya exFAT / NTFS gibi APFS olmayan harici diskler için gereklidir. Harici diskiniz zaten APFS ise görüntü oluşturmak yerine doğrudan bir klasör seçin."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Chỉ cần cho NAS (chia sẻ SMB) hoặc ổ cứng ngoài không phải APFS như exFAT và NTFS. Nếu ổ ngoài đã là APFS, hãy chọn trực tiếp thư mục mà không cần tạo ảnh đĩa."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "仅适用于 NAS（SMB 共享）或 exFAT / NTFS 等非 APFS 外置硬盘。如果移动硬盘本身已是 APFS 格式，直接选择文件夹即可，无需创建映像。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "僅適用於 NAS（SMB 共享）或 exFAT / NTFS 等非 APFS 外接硬碟。如果行動硬碟本身已是 APFS 格式，直接選擇資料夾即可，無需建立映像。"
-          }
-        },
-        "zh-martian" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "僅適詠於 NAS（SMB 共享）或 exFAT / NTFS 等婓 APFS 外置硬盤。洳果移動硬盤本身巳昰 APFS 格弌，直接選擇呅件夾即岢，無需創建映像。"
-          }
-        }
-      }
-    },
     "所选位置已经是 APFS 移动硬盘，直接设为目标存储即可，无需额外创建磁盘映像（可直接使用整盘空间，也无需额外挂载步骤）。" : {
       "localizations" : {
         "ar" : {
@@ -201779,142 +201369,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "直接設為目標存儲"
-          }
-        }
-      }
-    },
-    "映像按实际写入占用空间，可存放在已挂载的 SMB 共享或非 APFS 外置盘中。创建后会切换为当前「目标存储」，后续迁移的应用和应用数据默认都会存入该映像（总占用受最大容量限制）。同一映像请只在一台 Mac 上写入。" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "تستهلك الصورة المساحة بحسب البيانات المكتوبة فعليًا ويمكن حفظها على مشاركة SMB متصلة أو قرص خارجي غير APFS. بعد إنشائها تصبح المخزن المستهدف الحالي، فتُحفظ التطبيقات وبياناتها المنقولة بداخلها افتراضيًا (ضمن السعة القصوى). اكتب على الصورة من جهاز Mac واحد فقط في الوقت نفسه."
-          }
-        },
-        "br" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⠠⠞⠓⠑ ⠊⠍⠁⠛⠑ ⠥⠎⠑⠎ ⠎⠏⠁⠉⠑ ⠁⠎ ⠙⠁⠞⠁ ⠊⠎ ⠺⠗⠊⠞⠞⠑⠝ ⠁⠝⠙ ⠉⠁⠝ ⠃⠑ ⠎⠞⠕⠗⠑⠙ ⠕⠝ ⠁ ⠍⠕⠥⠝⠞⠑⠙ ⠠⠎⠠⠍⠠⠃ ⠎⠓⠁⠗⠑ ⠕⠗ ⠝⠕⠝⠤⠠⠁⠠⠏⠠⠋⠠⠎ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑⠲ ⠠⠕⠝⠉⠑ ⠉⠗⠑⠁⠞⠑⠙⠂ ⠊⠞ ⠃⠑⠉⠕⠍⠑⠎ ⠞⠓⠑ ⠁⠉⠞⠊⠧⠑ ⠠⠞⠁⠗⠛⠑⠞ ⠠⠎⠞⠕⠗⠁⠛⠑⠂ ⠎⠕ ⠍⠊⠛⠗⠁⠞⠑⠙ ⠁⠏⠏⠎ ⠁⠝⠙ ⠁⠏⠏ ⠙⠁⠞⠁ ⠺⠊⠇⠇ ⠃⠑ ⠎⠞⠕⠗⠑⠙ ⠊⠝⠎⠊⠙⠑ ⠊⠞ ⠃⠽ ⠙⠑⠋⠁⠥⠇⠞ ⠐⠣⠥⠏ ⠞⠕ ⠞⠓⠑ ⠍⠁⠭⠊⠍⠥⠍ ⠉⠁⠏⠁⠉⠊⠞⠽⠐⠜⠲ ⠠⠺⠗⠊⠞⠑ ⠞⠕ ⠁⠝ ⠊⠍⠁⠛⠑ ⠋⠗⠕⠍ ⠕⠝⠇⠽ ⠕⠝⠑ ⠠⠍⠁⠉ ⠁⠞ ⠁ ⠞⠊⠍⠑⠲"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Das Image belegt nur den tatsächlich geschriebenen Speicherplatz und kann auf einer eingebundenen SMB-Freigabe oder einem Nicht-APFS-Laufwerk liegen. Nach dem Erstellen wird es zum aktiven Zielspeicher, sodass migrierte Apps und App-Daten standardmäßig darin gespeichert werden (bis zur maximalen Kapazität). Schreiben Sie immer nur von einem Mac gleichzeitig auf dasselbe Image."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The image uses space as data is written and can be stored on a mounted SMB share or non-APFS external drive. Once created, it becomes the active Target Storage, so migrated apps and app data will be stored inside it by default (up to the maximum capacity). Write to an image from only one Mac at a time."
-          }
-        },
-        "eo" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La bildo okupas spacon laŭ skribitaj datumoj kaj povas esti konservita sur muntita SMB-divido aŭ ne-APFS ekstera disko. Post kreado ĝi fariĝas la aktiva cela konservejo, do migritaj aplikaĵoj kaj datumoj defaŭlte konserviĝos en ĝi (ĝis la maksimuma kapacito). Skribu al unu sama bildo nur de unu Mac samtempe."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La imagen ocupa espacio según los datos escritos y puede guardarse en un recurso SMB montado o en un disco externo no APFS. Al crearla pasará a ser el almacenamiento de destino actual, por lo que las apps y sus datos migrados se guardarán dentro por omisión (hasta la capacidad máxima). Escribe en una misma imagen desde un solo Mac a la vez."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'image n'occupe d'espace qu'au fur et à mesure des écritures et peut être stockée sur un partage SMB monté ou un disque externe non APFS. Une fois créée, elle devient le stockage cible actif : les apps et données migrées y seront enregistrées par défaut (dans la limite de sa capacité maximale). N'écrivez sur une même image que depuis un seul Mac à la fois."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "इमेज केवल लिखे गए डेटा के अनुसार स्थान घेरती है और इसे माउंट किए गए SMB शेयर या गैर-APFS एक्सटर्नल ड्राइव पर रखा जा सकता है। बनने के बाद यह वर्तमान लक्ष्य संग्रहण बन जाती है, इसलिए माइग्रेट किए गए ऐप और ऐप डेटा डिफ़ॉल्ट रूप से इसी में सहेजे जाएंगे (अधिकतम क्षमता की सीमा तक)। एक समय में केवल एक Mac से ही इस इमेज में लिखें।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Citra hanya menggunakan ruang sesuai data yang ditulis dan dapat disimpan di berbagi SMB yang terpasang atau drive eksternal non-APFS. Setelah dibuat, citra ini menjadi Penyimpanan Target aktif sehingga aplikasi dan data aplikasi yang dimigrasikan akan disimpan di dalamnya secara default (hingga batas kapasitas maksimum). Tulis ke satu citra hanya dari satu Mac pada satu waktu."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L'immagine occupa spazio man mano che i dati vengono scritti e può essere salvata su una condivisione SMB montata o su un'unità esterna non APFS. Una volta creata diventa l'archiviazione di destinazione attiva, quindi app e dati migrati vi verranno salvati per impostazione predefinita (fino alla capacità massima). Scrivi su una stessa immagine da un solo Mac alla volta."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "イメージは実際に書き込まれた分だけ容量を使用し、マウント済みの SMB 共有や非 APFS の外付けドライブに保存できます。作成すると現在の「対象ストレージ」に切り替わり、以降に移行するアプリとアプリデータは既定でこのイメージ内に保存されます（上限は最大容量まで）。同一イメージへの書き込みは一度に 1 台の Mac から行ってください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "이미지는 실제 기록된 만큼만 공간을 사용하며 마운트된 SMB 공유나 비 APFS 외장 드라이브에 저장할 수 있습니다. 생성 후 현재 '대상 저장소'로 전환되어 이후 마이그레이션하는 앱과 앱 데이터가 기본적으로 이 이미지 안에 저장됩니다(최대 용량 한도 적용). 같은 이미지는 한 번에 한 대의 Mac에서만 기록하세요."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "De schijfkopie gebruikt alleen ruimte naarmate er gegevens worden geschreven en kan op een gekoppelde SMB-share of een niet-APFS-schijf staan. Na het aanmaken wordt dit de actieve doelopslag, zodat gemigreerde apps en app-gegevens standaard hierin worden opgeslagen (tot de maximale capaciteit). Schrijf steeds vanaf slechts één Mac tegelijk naar dezelfde schijfkopie."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Obraz zajmuje miejsce w miarę zapisywania danych i może być przechowywany w zamontowanym udziale SMB lub na dysku zewnętrznym innym niż APFS. Po utworzeniu staje się aktywną pamięcią docelową, więc przenoszone aplikacje i ich dane będą domyślnie zapisywane w tym obrazie (do limitu maksymalnej pojemności). Zapisuj na jednym obrazie tylko z jednego Maca naraz."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "A imagem ocupa espaço conforme os dados são gravados e pode ficar em um compartilhamento SMB montado ou em um disco externo não APFS. Após criada, ela passa a ser o armazenamento de destino atual, e os apps e dados migrados serão salvos nela por padrão (até a capacidade máxima). Grave em uma mesma imagem a partir de apenas um Mac por vez."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Образ занимает место по мере записи данных и может храниться на подключённом ресурсе SMB или внешнем диске не-APFS. После создания он станет текущим целевым хранилищем, и переносимые приложения с их данными по умолчанию будут сохраняться внутри него (в пределах максимальной ёмкости). Записывайте один и тот же образ только с одного Mac одновременно."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "อิมเมจจะใช้พื้นที่ตามข้อมูลที่เขียนจริง และเก็บไว้บนแชร์ SMB ที่เมานต์แล้วหรือไดรฟ์ภายนอกที่ไม่ใช่ APFS ได้ เมื่อสร้างแล้วจะสลับเป็นที่เก็บปลายทางปัจจุบัน ทำให้แอปและข้อมูลแอปที่ย้ายหลังจากนี้ถูกเก็บไว้ในอิมเมจนี้โดยค่าเริ่มต้น (ไม่เกินความจุสูงสุด) โปรดเขียนลงอิมเมจเดียวกันจาก Mac เพียงเครื่องเดียวในแต่ละครั้ง"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Görüntü yalnızca yazılan veri kadar alan kullanır ve bağlı bir SMB paylaşımında ya da APFS olmayan harici diskte saklanabilir. Oluşturulduğunda geçerli Hedef Depolama olur; bundan sonra taşınan uygulamalar ve uygulama verileri varsayılan olarak bu görüntünün içinde saklanır (en fazla kapasite sınırına kadar). Aynı görüntüye aynı anda yalnızca tek bir Mac'ten yazın."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ảnh đĩa chỉ chiếm dung lượng theo dữ liệu thực ghi và có thể lưu trên thư mục chia sẻ SMB đã gắn kết hoặc ổ ngoài không phải APFS. Sau khi tạo, nó sẽ trở thành Lưu trữ đích hiện tại nên ứng dụng và dữ liệu ứng dụng di chuyển về sau mặc định sẽ lưu trong ảnh đĩa này (giới hạn bởi dung lượng tối đa). Chỉ ghi vào cùng một ảnh đĩa từ một máy Mac tại một thời điểm."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "映像按实际写入占用空间，可存放在已挂载的 SMB 共享或非 APFS 外置盘中。创建后会切换为当前「目标存储」，后续迁移的应用和应用数据默认都会存入该映像（总占用受最大容量限制）。同一映像请只在一台 Mac 上写入。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "映像依實際寫入量佔用空間，可存放於已掛載的 SMB 共享資料夾或非 APFS 外接硬碟。建立後會切換為目前的「目標儲存」，後續遷移的應用程式與應用資料預設都會存入該映像（總佔用受最大容量限制）。同一映像請僅由一台 Mac 寫入。"
-          }
-        },
-        "zh-martian" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "映像按實際寫入占詠空間，岢邨放╪巳掛載の SMB 共享或婓 APFS 外置盤㊥。創建後會切換為當前「目標存儲」，後續遷移の應詠與應詠數據默認都會邨入該映像（總占詠受最大容糧限制）。茼一映像請只╪一台 Mac 上寫入。"
           }
         }
       }
@@ -203962,143 +203416,6 @@
         }
       }
     },
-    "粘贴诊断包里的代号（如 <item_3f8a>）或整行脱敏路径，即可对照本机记录还原真实路径。本机对照表不会包含在导出的诊断包中。" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "الصق رمزاً من حزمة التشخيص (مثل <item_3f8a>) أو سطراً كاملاً لمسار مُخفى لاستعادة المسار الحقيقي من السجل المحلي. لا يتم تضمين جدول المطابقة المحلي في حزمة التشخيص المُصدَّرة."
-          }
-        },
-        "br" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⠠⠏⠁⠎⠞⠑ ⠁ ⠞⠕⠅⠑⠝ ⠋⠗⠕⠍ ⠁ ⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠏⠁⠉⠅⠁⠛⠑ ⠐⠣⠎⠥⠉⠓ ⠁⠎ ⠈⠣⠊⠞⠑⠍⠨⠤⠼⠉⠰⠋⠼⠓⠰⠁⠈⠜⠐⠜ ⠕⠗ ⠁⠝ ⠑⠝⠞⠊⠗⠑ ⠗⠑⠙⠁⠉⠞⠑⠙ ⠏⠁⠞⠓ ⠇⠊⠝⠑ ⠞⠕ ⠗⠑⠎⠞⠕⠗⠑ ⠞⠓⠑ ⠗⠑⠁⠇ ⠏⠁⠞⠓ ⠋⠗⠕⠍ ⠇⠕⠉⠁⠇ ⠗⠑⠉⠕⠗⠙⠎⠲ ⠠⠞⠓⠑ ⠇⠕⠉⠁⠇ ⠍⠁⠏⠏⠊⠝⠛ ⠊⠎ ⠝⠑⠧⠑⠗ ⠊⠝⠉⠇⠥⠙⠑⠙ ⠊⠝ ⠑⠭⠏⠕⠗⠞⠑⠙ ⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠏⠁⠉⠅⠁⠛⠑⠎⠲"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fügen Sie eine Kennung aus dem Diagnosepaket (z. B. <item_3f8a>) oder eine ganze anonymisierte Pfadzeile ein, um den echten Pfad anhand lokaler Einträge wiederherzustellen. Die lokale Zuordnung wird nie in exportierte Pakete aufgenommen."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paste a token from a diagnostic package (such as <item_3f8a>) or an entire redacted path line to restore the real path from local records. The local mapping is never included in exported diagnostic packages."
-          }
-        },
-        "eo" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Algluu kodon el diagnoza pakaĵo (ekz. <item_3f8a>) aŭ tutan kaŝitan vojan linion por restarigi la veran vojon el lokaj registroj. La loka mapado neniam inkluziviĝas en eksportitaj diagnozaj pakaĵoj."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pega un código del paquete de diagnóstico (como <item_3f8a>) o una línea completa con ruta anonimizada para restaurar la ruta real desde los registros locales. La tabla local nunca se incluye en los paquetes exportados."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Collez un code issu d’un paquet de diagnostic (par exemple <item_3f8a>) ou une ligne entière de chemin anonymisé pour retrouver le chemin réel à partir des enregistrements locaux. La table locale n’est jamais incluse dans les paquets exportés."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "स्थानीय रिकॉर्ड से वास्तविक पथ पुनर्स्थापित करने के लिए डायग्नोस्टिक पैकेज से कोई टोकन (जैसे <item_3f8a>) या पूरी संपादित पथ पंक्ति पेस्ट करें। स्थानीय मैपिंग कभी भी निर्यात किए गए डायग्नोस्टिक पैकेज में शामिल नहीं होती।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tempel kode dari paket diagnostik (seperti <item_3f8a>) atau satu baris jalur tersembunyi untuk memulihkan jalur asli dari catatan lokal. Tabel pemetaan lokal tidak pernah disertakan dalam paket diagnostik yang diekspor."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Incolla un codice dal pacchetto diagnostico (come <item_3f8a>) o un’intera riga di percorso oscurato per ripristinare il percorso reale dai registri locali. La tabella locale non viene mai inclusa nei pacchetti esportati."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "診断パッケージ内のコード（例：<item_3f8a>）または伏せ字パス行全体を貼り付けると、ローカル記録から元のパスを復元できます。ローカルの対応表が診断パッケージに含まれることはありません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "진단 패키지의 코드(예: <item_3f8a>)나 가려진 전체 경로 줄을 붙여 넣으면 로컬 기록과 대조해 실제 경로를 복원합니다. 로컬 대조표는 내보낸 진단 패키지에 포함되지 않습니다."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plak een code uit een diagnostisch pakket (zoals <item_3f8a>) of een volledige geanonimiseerde padregel om het echte pad uit lokale gegevens te herstellen. De lokale koppeltabel wordt nooit in geëxporteerde pakketten opgenomen."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wklej kod z pakietu diagnostycznego (np. <item_3f8a>) lub cały wiersz zanonimizowanej ścieżki, aby odtworzyć rzeczywistą ścieżkę na podstawie lokalnego zapisu. Lokalna tabela nigdy nie trafia do eksportowanych pakietów."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cole um código do pacote de diagnóstico (como <item_3f8a>) ou uma linha inteira de caminho ocultado para restaurar o caminho real pelos registros locais. O mapa local nunca é incluído nos pacotes exportados."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Вставьте код из диагностического пакета (например, <item_3f8a>) или всю строку скрытого пути, чтобы восстановить исходный путь по локальной таблице. Локальная таблица никогда не попадает в экспортируемые пакеты."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "วางรหัสจากแพ็กเกจวินิจฉัย (เช่น <item_3f8a>) หรือทั้งบรรทัดของเส้นทางที่ปกปิดไว้เพื่อกู้คืนเส้นทางจริงจากบันทึกในเครื่อง ตารางเทียบในเครื่องจะไม่ถูกรวมไว้ในแพ็กเกจวินิจฉัยที่ส่งออก"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yerel kayıtlardan gerçek yolu geri yüklemek için tanılama paketindeki bir kodu (ör. <item_3f8a>) veya gizlenmiş yol satırının tamamını yapıştırın. Yerel eşleme tablosu dışa aktarılan tanılama paketlerine asla dahil edilmez."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dán mã trong gói chẩn đoán (như <item_3f8a>) hoặc cả dòng đường dẫn đã ẩn để khôi phục đường dẫn thật từ bản ghi cục bộ. Bảng đối chiếu cục bộ không bao giờ nằm trong gói chẩn đoán xuất ra."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "粘贴诊断包里的代号（如 <item_3f8a>）或整行脱敏路径，即可对照本机记录还原真实路径。本机对照表不会包含在导出的诊断包中。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "貼上診斷包裡的代號（如 <item_3f8a>）或整行脫敏路徑，即可對照本機記錄還原真實路徑。本機對照表不會包含在匯出的診斷包中。"
-          }
-        },
-        "zh-martian" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "粘貼诊断包裏哋代號（如 <item_3f8a>）或整荇脫敏路徑，即可對照夲机記錄還原眞實路徑。夲机對照表⑧會包含茬導絀哋诊断包中。"
-          }
-        }
-      }
-    },
     "导出批次" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -205606,143 +204923,6 @@
         }
       }
     },
-    "清除后将无法通过本机查找历史诊断包中的脱敏代号，不影响已导出的诊断包和本地日志文件。" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "بعد المسح لن تتمكن من البحث محلياً عن الرموز المُخفاة في حزم التشخيص السابقة، ولن يتأثر ذلك بالحزم المُصدَّرة أو ملفات السجل المحلية."
-          }
-        },
-        "br" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⠠⠁⠋⠞⠑⠗ ⠉⠇⠑⠁⠗⠊⠝⠛⠂ ⠽⠕⠥ ⠺⠊⠇⠇ ⠝⠕ ⠇⠕⠝⠛⠑⠗ ⠃⠑ ⠁⠃⠇⠑ ⠞⠕ ⠇⠕⠕⠅ ⠥⠏ ⠗⠑⠙⠁⠉⠞⠑⠙ ⠞⠕⠅⠑⠝⠎ ⠋⠗⠕⠍ ⠏⠁⠎⠞ ⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠏⠁⠉⠅⠁⠛⠑⠎ ⠕⠝ ⠞⠓⠊⠎ ⠠⠍⠁⠉⠲ ⠠⠑⠭⠏⠕⠗⠞⠑⠙ ⠏⠁⠉⠅⠁⠛⠑⠎ ⠁⠝⠙ ⠇⠕⠉⠁⠇ ⠇⠕⠛ ⠋⠊⠇⠑⠎ ⠁⠗⠑ ⠝⠕⠞ ⠁⠋⠋⠑⠉⠞⠑⠙⠲"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nach dem Löschen lassen sich Kennungen aus früheren Diagnosepaketen lokal nicht mehr nachschlagen; bereits exportierte Pakete und lokale Protokolldateien bleiben unberührt."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "After clearing, you will no longer be able to look up redacted tokens from past diagnostic packages on this Mac. Exported packages and local log files are not affected."
-          }
-        },
-        "eo" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Post forigo vi ne plu povos serĉi kaŝitajn kodojn el pasintaj diagnozaj pakaĵoj sur ĉi tiu Mac; eksportitaj pakaĵoj kaj lokaj protokoloj ne estos tuŝitaj."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tras borrarlos, ya no podrás consultar localmente códigos de paquetes de diagnóstico anteriores. Los paquetes ya exportados y los archivos de registro locales no se verán afectados."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Une fois effacées, les codes anonymisés des anciens paquets de diagnostic ne pourront plus être retrouvés localement ; les paquets déjà exportés et les journaux locaux ne sont pas affectés."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "साफ़ करने के बाद आप इस Mac पर पिछले डायग्नोस्टिक पैकेज के संपादित टोकन नहीं खोज पाएंगे। निर्यात किए गए पैकेज और स्थानीय लॉग फ़ाइलें प्रभावित नहीं होंगी।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Setelah dihapus, Anda tidak lagi dapat mencari kode dari paket diagnostik sebelumnya di Mac ini. Paket yang sudah diekspor dan file log lokal tidak terpengaruh."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Dopo la cancellazione non potrai più cercare localmente i codici dei pacchetti diagnostici precedenti; i pacchetti già esportati e i file di log locali non vengono modificati."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "消去すると過去の診断パッケージの伏せ字コードをローカル検索できなくなります。エクスポート済みの診断パッケージやローカルログファイルには影響しません。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "지우고 나면 이전 진단 패키지의 가려진 코드를 이 Mac에서 다시 찾을 수 없습니다. 이미 내보낸 진단 패키지나 로컬 로그 파일에는 영향을 주지 않습니다."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Na het wissen kun je codes uit eerdere diagnostische pakketten niet meer lokaal opzoeken. Reeds geëxporteerde pakketten en lokale logbestanden blijven ongewijzigd."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Po wyczyszczeniu nie będzie już można lokalnie sprawdzać kodów ze starszych pakietów diagnostycznych. Wyeksportowane pakiety i lokalne pliki dzienników pozostaną nietknięte."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Após limpar, não será mais possível consultar localmente códigos de pacotes de diagnóstico anteriores. Pacotes já exportados e arquivos de registro locais não são afetados."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "После очистки вы больше не сможете локально находить скрытые коды из прежних диагностических пакетов. Уже экспортированные пакеты и локальные файлы журналов не будут затронуты."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "หลังจากล้างแล้ว คุณจะไม่สามารถค้นหารหัสที่ปกปิดไว้จากแพ็กเกจวินิจฉัยก่อนหน้าบนเครื่องนี้ได้ โดยไม่มีผลต่อแพ็กเกจที่ส่งออกไปแล้วหรือไฟล์บันทึกในเครื่อง"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Temizledikten sonra önceki tanılama paketlerindeki gizlenmiş kodları bu Mac’te arayamazsınız. Dışa aktarılan paketler ve yerel günlük dosyaları etkilenmez."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sau khi xóa, bạn sẽ không thể tra cứu cục bộ các mã đã ẩn từ các gói chẩn đoán trước đó. Các gói đã xuất và tệp nhật ký cục bộ không bị ảnh hưởng."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清除后将无法通过本机查找历史诊断包中的脱敏代号，不影响已导出的诊断包和本地日志文件。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清除後將無法透過本機查詢歷史診斷包中的脫敏代號，不影響已匯出的診斷包和本機日誌檔案。"
-          }
-        },
-        "zh-martian" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "清除後將無法通過夲机查找歷史诊断包中哋脫敏代號，⑧影響巳導絀哋诊断包啝夲地曰志文件。"
-          }
-        }
-      }
-    },
     "对外反馈问题请使用「导出诊断包」（默认自动脱敏），避免直接发送本地原始日志。" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -206972,6 +206152,3294 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "對外分享前仍建議快速瀏覽確認內容符合你的隱私預期"
+          }
+        }
+      }
+    },
+    "为选中的目录选择迁移承载方式。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر طريقة الترحيل للمجلدات المحددة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠓⠕⠕⠎⠑ ⠓⠕⠺ ⠞⠕ ⠍⠊⠛⠗⠁⠞⠑ ⠞⠓⠑ ⠎⠑⠇⠑⠉⠞⠑⠙ ⠋⠕⠇⠙⠑⠗⠎⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wählen Sie die Migrationsmethode für die ausgewählten Ordner."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose how to migrate the selected folders."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elektu kiel migri la elektitajn dosierujojn."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige cómo migrar las carpetas seleccionadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez le mode de migration pour les dossiers sélectionnés."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चयनित फ़ोल्डरों को माइग्रेट करने का तरीका चुनें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih cara memindahkan folder yang dipilih."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli come migrare le cartelle selezionate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したフォルダの移行方式を選択します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 폴더의 마이그레이션 방식을 선택하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies hoe je de geselecteerde mappen wilt verplaatsen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz sposób migracji zaznaczonych folderów."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha como migrar as pastas selecionadas."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите способ переноса выбранных папок."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกวิธีโยกย้ายโฟลเดอร์ที่เลือก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçilen klasörlerin nasıl taşınacağını seçin."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn cách di chuyển các thư mục đã chọn."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为选中的目录选择迁移承载方式。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為選取的目錄選擇遷移承載方式。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為選取的目錄選擇遷移承載方式。"
+          }
+        }
+      }
+    },
+    "符号链接：轻量且无卷数限制，但同一份数据会有两个路径" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرابط الرمزي: خفيف وبلا حد لعدد وحدات التخزين، لكن البيانات نفسها تكون لها مساران"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠎⠽⠍⠇⠊⠝⠅⠒ ⠇⠊⠛⠓⠞⠺⠑⠊⠛⠓⠞ ⠺⠊⠞⠓ ⠝⠕ ⠧⠕⠇⠥⠍⠑ ⠇⠊⠍⠊⠞⠂ ⠞⠓⠕⠥⠛⠓ ⠞⠓⠑ ⠎⠁⠍⠑ ⠙⠁⠞⠁ ⠁⠏⠏⠑⠁⠗⠎ ⠁⠞ ⠞⠺⠕ ⠏⠁⠞⠓⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symbolischer Link: leichtgewichtig und ohne Volume-Limit, aber dieselben Daten haben zwei Pfade"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symlink: lightweight with no volume limit, though the same data appears at two paths"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Simbola ligilo: malpeza sen limo de volumoj, kvankam la samaj datumoj havas du vojojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enlace simbólico: ligero y sin límite de volúmenes, aunque los mismos datos tienen dos rutas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lien symbolique : léger et sans limite de volumes, mais les mêmes données ont deux chemins"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सिम्लिंक: हल्का और बिना वॉल्यूम सीमा के, हालांकि एक ही डेटा के दो पथ दिखाई देते हैं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symlink: ringan tanpa batas volume, namun data yang sama memiliki dua jalur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link simbolico: leggero e senza limiti di volumi, ma gli stessi dati hanno due percorsi"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シンボリックリンク：軽量でボリューム数の制限はありませんが、同じデータに 2 つのパスができます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "심볼릭 링크: 가볍고 볼륨 수 제한이 없지만 동일한 데이터에 두 개의 경로가 생깁니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Symlink: licht en zonder volumelimiet, al heeft dezelfde data twee paden"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dowiązanie symboliczne: lekkie i bez limitu woluminów, choć te same dane mają dwie ścieżki"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Link simbólico: leve e sem limite de volumes, mas os mesmos dados têm dois caminhos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Символическая ссылка: лёгкая и без ограничения по числу томов, но у одних и тех же данных два пути"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ซิมลิงก์: เบาและไม่จำกัดจำนวนโวลุม แต่ข้อมูลชุดเดียวกันจะมีสองพาธ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sembolik bağ: hafif ve birim sınırı yok, ancak aynı verinin iki yolu olur"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liên kết tượng trưng: nhẹ và không giới hạn ổ đĩa, nhưng cùng dữ liệu sẽ có hai đường dẫn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "符号链接：轻量且无卷数限制，但同一份数据会有两个路径"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "符號連結：輕量且無卷數限制，但同一份資料會有兩個路徑"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "符號連結：輕量且無卷數限制，但同一份資料會有兩個路徑"
+          }
+        }
+      }
+    },
+    "卷挂载：在外置盘上创建按需扩容的 APFS 卷，路径保持唯一" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تثبيت وحدة التخزين: إنشاء وحدة APFS تنمو حسب الحاجة على القرص الخارجي مع بقاء المسار وحيدًا"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠧⠕⠇⠥⠍⠑ ⠍⠕⠥⠝⠞⠒ ⠉⠗⠑⠁⠞⠑⠎ ⠁⠝ ⠁⠥⠞⠕⠤⠎⠊⠵⠊⠝⠛ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠧⠕⠇⠥⠍⠑ ⠕⠝ ⠞⠓⠑ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑ ⠺⠓⠊⠇⠑ ⠅⠑⠑⠏⠊⠝⠛ ⠕⠝⠑ ⠏⠁⠞⠓"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume-Mount: Erstellt ein mitwachsendes APFS-Volume auf dem externen Laufwerk bei eindeutigem Pfad"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume mount: creates an auto-sizing APFS volume on the external drive while keeping one path"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voluma muntado: kreas laŭbezonaĵan APFS-volumon sur ekstera disko kun unika vojo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montaje de volumen: crea un volumen APFS autoajustable en el disco externo manteniendo una ruta única"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montage de volume : crée un volume APFS à taille dynamique sur le disque externe tout en gardant un chemin unique"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "वॉल्यूम माउंट: बाहरी ड्राइव पर आवश्यकतानुसार बढ़ने वाला APFS वॉल्यूम बनाता है और एक ही पथ बनाए रखता है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mount volume: membuat volume APFS dinamis di drive eksternal sambil mempertahankan satu jalur"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montaggio volume: crea un volume APFS a crescita dinamica sul disco esterno mantenendo un percorso unico"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボリュームマウント：外付けドライブに動的に拡張する APFS ボリュームを作成し、パスを 1 つに保ちます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "볼륨 마운트: 외장 드라이브에 필요에 따라 커지는 APFS 볼륨을 생성하고 경로를 하나로 유지합니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volumekoppeling: maakt een meegroeiend APFS-volume op de externe schijf met één uniek pad"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montowanie woluminu: tworzy dynamiczny wolumin APFS na dysku zewnętrznym przy jednej ścieżce"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montagem de volume: cria um volume APFS sob demanda no disco externo mantendo um único caminho"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Монтирование тома: создаёт динамический том APFS на внешнем диске, сохраняя единый путь"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การเมาท์โวลุม: สร้างโวลุม APFS ที่ขยายตามการใช้งานบนไดรฟ์ภายนอกโดยคงพาธเดียวไว้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Birim bağlama: harici diskte dinamik büyüyen bir APFS birimi oluşturur ve tek yolu korur"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gắn ổ đĩa: tạo ổ APFS tự mở rộng trên ổ ngoài mà vẫn giữ một đường dẫn duy nhất"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卷挂载：在外置盘上创建按需扩容的 APFS 卷，路径保持唯一"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卷掛載：在外接磁碟上建立按需擴容的 APFS 卷，路徑保持唯一"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卷掛載：在外寘盤上建立按需擴容的 APFS 卷，路徑保持唯一"
+          }
+        }
+      }
+    },
+    "卷挂载仅支持 APFS 格式外部存储，可在事后随时卸载还原" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يدعم التثبيت وحدات التخزين الخارجية بتنسيق APFS فقط، ويمكن إلغاء تثبيته واستعادته في أي وقت"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠧⠕⠇⠥⠍⠑ ⠍⠕⠥⠝⠞ ⠎⠥⠏⠏⠕⠗⠞⠎ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑⠎ ⠕⠝⠇⠽ ⠁⠝⠙ ⠉⠁⠝ ⠃⠑ ⠥⠝⠍⠕⠥⠝⠞⠑⠙ ⠕⠗ ⠗⠑⠎⠞⠕⠗⠑⠙ ⠁⠝⠽⠞⠊⠍⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume-Mounts unterstützen nur APFS-formatierte externe Laufwerke und lassen sich jederzeit aushängen und zurückführen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume mount supports APFS external drives only and can be unmounted or restored anytime"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voluma muntado subtenas nur eksterajn diskojn APFS kaj povas esti malmuntita aŭ restarigita iam ajn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El montaje de volumen solo admite discos externos APFS y puede desmontarse o restaurarse en cualquier momento"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le montage de volume prend en charge uniquement les disques externes APFS et peut être démonté ou restauré à tout moment"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "वॉल्यूम माउंट केवल APFS बाहरी ड्राइव का समर्थन करता है और कभी भी अनमाउंट या पुनर्स्थापित किया जा सकता है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mount volume hanya mendukung drive eksternal APFS dan dapat dilepas atau dipulihkan kapan saja"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il montaggio volume supporta solo unità esterne APFS e può essere smontato o ripristinato in qualsiasi momento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ボリュームマウントは APFS 形式の外付けストレージのみ対応し、いつでもマウント解除・復元できます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "볼륨 마운트는 APFS 포맷 외장 저장장치만 지원하며 언제든 마운트 해제 및 복원할 수 있습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volumekoppeling ondersteunt alleen APFS-externe schijven en kan altijd worden ontkoppeld of hersteld"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montowanie woluminu obsługuje tylko dyski zewnętrzne APFS i można je w każdej chwili odmontować lub przywrócić"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A montagem de volume aceita apenas discos externos APFS e pode ser desmontada ou restaurada a qualquer momento"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Монтирование тома работает только с внешними дисками APFS; его можно в любой момент размонтировать или вернуть обратно"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การเมาท์โวลุมรองรับเฉพาะไดรฟ์ภายนอกแบบ APFS และสามารถเลิกเมาท์หรือคืนค่าได้ทุกเมื่อ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Birim bağlama yalnızca APFS biçimli harici diskleri destekler ve istendiğinde çıkarılıp geri yüklenebilir"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gắn ổ đĩa chỉ hỗ trợ ổ ngoài định dạng APFS và có thể tháo gắn hoặc khôi phục bất cứ lúc nào"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卷挂载仅支持 APFS 格式外部存储，可在事后随时卸载还原"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卷掛載僅支援 APFS 格式外部儲存，可在事後隨時卸載還原"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卷掛載僅支援 APFS 格式外部儲存，可在事後隨時卸載還原"
+          }
+        }
+      }
+    },
+    "确认将保留旧文件并结束当前自动清理与提醒：" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيؤدي التأكيد إلى الاحتفاظ بالملفات القديمة وإيقاف التنظيف التلقائي والتنبيهات الحالية:"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠕⠝⠋⠊⠗⠍⠊⠝⠛ ⠅⠑⠑⠏⠎ ⠞⠓⠑ ⠕⠇⠙ ⠋⠊⠇⠑⠎ ⠁⠝⠙ ⠎⠞⠕⠏⠎ ⠁⠥⠞⠕⠍⠁⠞⠊⠉ ⠉⠇⠑⠁⠝⠥⠏ ⠁⠝⠙ ⠗⠑⠍⠊⠝⠙⠑⠗⠎⠒"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durch die Bestätigung werden alte Dateien behalten und automatische Bereinigung sowie Hinweise beendet:"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirming keeps the old files and stops automatic cleanup and reminders:"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konfirmo konservos la malnovajn dosierojn kaj ĉesigos aŭtomatan purigon kaj memorigojn:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al confirmar se conservarán los archivos antiguos y finalizarán la limpieza automática y los avisos:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En confirmant, les anciens fichiers sont conservés et le nettoyage automatique ainsi que les alertes s’arrêtent :"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पुष्टि करने पर पुरानी फ़ाइलें बनी रहेंगी और वर्तमान स्वचालित सफ़ाई व अलर्ट बंद हो जाएँगे:"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konfirmasi akan menyimpan file lama dan menghentikan pembersihan otomatis serta pengingat:"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confermando verranno mantenuti i vecchi file e terminati pulizia automatica e avvisi:"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確定すると古いファイルを残したまま、自動クリーンアップと通知を終了します："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인하면 이전 파일을 유지하고 현재 자동 정리 및 알림을 종료합니다:"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bevestigen behoudt de oude bestanden en stopt automatisch opschonen en meldingen:"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Potwierdzenie zachowa stare pliki i zakończy bieżące automatyczne czyszczenie oraz przypomnienia:"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Confirmar manterá os arquivos antigos e encerrará a limpeza automática e os alertas atuais:"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подтверждение сохранит старые файлы и прекратит автоматическую очистку и напоминания:"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การยืนยันจะเก็บไฟล์เก่าไว้และหยุดการล้างข้อมูลอัตโนมัติและการแจ้งเตือนปัจจุบัน:"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onaylandığında eski dosyalar korunur ve otomatik temizleme ile uyarılar sonlandırılır:"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xác nhận sẽ giữ lại các tệp cũ và dừng dọn dẹp tự động cùng thông báo hiện tại:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "确认将保留旧文件并结束当前自动清理与提醒："
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認將保留舊檔案並結束目前自動清理與提醒："
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認將保留舊檔案並結束目前自動清理與提醒："
+          }
+        }
+      }
+    },
+    "所有剩余旧文件会保留在原位置，继续占用磁盘空间" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ستبقى جميع الملفات القديمة المتبقية في مكانها الأصلي وتستمر في استهلاك مساحة القرص"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠇⠇ ⠗⠑⠍⠁⠊⠝⠊⠝⠛ ⠕⠇⠙ ⠋⠊⠇⠑⠎ ⠎⠞⠁⠽ ⠁⠞ ⠞⠓⠑⠊⠗ ⠕⠗⠊⠛⠊⠝⠁⠇ ⠏⠁⠞⠓ ⠁⠝⠙ ⠉⠕⠝⠞⠊⠝⠥⠑ ⠥⠎⠊⠝⠛ ⠙⠊⠎⠅ ⠎⠏⠁⠉⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle verbleibenden alten Dateien bleiben am ursprünglichen Ort und belegen weiterhin Speicherplatz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All remaining old files stay at their original path and continue using disk space"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĉiuj restantaj malnovaj dosieroj restos en sia originala loko kaj daŭre okupos diskspacon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los archivos antiguos restantes permanecerán en su ruta original y seguirán ocupando espacio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les anciens fichiers restants demeurent à leur emplacement d’origine et continuent d’occuper de l’espace"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "शेष सभी पुरानी फ़ाइलें अपने मूल स्थान पर रहेंगी और डिस्क स्थान घेरती रहेंगी"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Semua file lama yang tersisa tetap di lokasi asalnya dan terus memakan ruang disk"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutti i vecchi file rimanenti restano nella posizione originale e continuano a occupare spazio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残っている古いファイルは元の場所にそのまま残り、引き続きディスク容量を占有します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "남은 모든 이전 파일은 원래 위치에 유지되며 계속 디스크 공간을 차지합니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle resterende oude bestanden blijven op hun oorspronkelijke plek en blijven schijfruimte innemen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wszystkie pozostałe stare pliki zostają w oryginalnym miejscu i nadal zajmują przestrzeń dyskową"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os arquivos antigos restantes ficam no local original e continuam ocupando espaço em disco"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Все оставшиеся старые файлы сохранятся на прежнем месте и продолжат занимать место на диске"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไฟล์เก่าที่เหลือทั้งหมดจะยังคงอยู่ในตำแหน่งเดิมและใช้พื้นที่ดิสก์ต่อไป"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalan tüm eski dosyalar özgün konumlarında kalır ve disk alanı kullanmaya devam eder"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tất cả tệp cũ còn lại sẽ giữ nguyên ở vị trí ban đầu và tiếp tục chiếm dung lượng đĩa"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有剩余旧文件会保留在原位置，继续占用磁盘空间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有剩餘舊檔案會保留在原位置，繼續佔用磁碟空間"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所有剩餘舊檔案會保留在原位寘，繼續佔詠磁碟空間"
+          }
+        }
+      }
+    },
+    "不会合并或覆盖当前正在使用的数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لن يتم دمج أو استبدال البيانات المستخدمة حاليًا"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠑⠽ ⠺⠊⠇⠇ ⠝⠕⠞ ⠃⠑ ⠍⠑⠗⠛⠑⠙ ⠺⠊⠞⠓ ⠕⠗ ⠕⠧⠑⠗⠺⠗⠊⠞⠑ ⠙⠁⠞⠁ ⠉⠥⠗⠗⠑⠝⠞⠇⠽ ⠊⠝ ⠥⠎⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktuell verwendete Daten werden weder zusammengeführt noch überschrieben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "They will not be merged with or overwrite data currently in use"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ili ne estos kunfanditaj aŭ anstataŭigos datumojn nun uzatajn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se combinarán ni sobrescribirán los datos actualmente en uso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ils ne seront ni fusionnés avec les données en cours d’utilisation ni ne les écraseront"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ये वर्तमान में उपयोग हो रहे डेटा के साथ मर्ज नहीं होंगे और न ही उसे ओवरराइट करेंगे"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File tersebut tidak akan digabungkan atau menimpa data yang sedang digunakan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non verranno uniti né sovrascriveranno i dati attualmente in uso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在使用中のデータと統合されたり上書きされたりすることはありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "현재 사용 중인 데이터와 병합되거나 덮어쓰지 않습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ze worden niet samengevoegd met en overschrijven geen gegevens die nu in gebruik zijn"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie zostaną scalone ani nie nadpiszą danych będących obecnie w użyciu"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eles não serão mesclados nem sobrescreverão os dados atualmente em uso"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Они не будут объединены с используемыми сейчас данными и не перезапишут их"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไฟล์เหล่านี้จะไม่ถูกรวมหรือเขียนทับข้อมูลที่กำลังใช้งานอยู่ในปัจจุบัน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şu anda kullanılan verilerle birleştirilmez veya üzerine yazılmaz"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chúng sẽ không bị hợp nhất hay ghi đè lên dữ liệu đang được sử dụng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不会合并或覆盖当前正在使用的数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不會合併或覆寫目前正在使用的資料"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⑧會合併或覆寫目前正在使詠的資料"
+          }
+        }
+      }
+    },
+    "软件将停止自动清理与异常提醒，但你仍可随时在此打开副本或重新尝试清理" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيتوقف التطبيق عن التنظيف التلقائي والتنبيهات، لكن يمكنك فتح النسخ أو إعادة محاولة التنظيف من هنا في أي وقت"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠥⠞⠕⠍⠁⠞⠊⠉ ⠉⠇⠑⠁⠝⠥⠏ ⠁⠝⠙ ⠁⠇⠑⠗⠞⠎ ⠎⠞⠕⠏⠂ ⠞⠓⠕⠥⠛⠓ ⠽⠕⠥ ⠉⠁⠝ ⠎⠞⠊⠇⠇ ⠕⠏⠑⠝ ⠉⠕⠏⠊⠑⠎ ⠕⠗ ⠗⠑⠞⠗⠽ ⠉⠇⠑⠁⠝⠥⠏ ⠓⠑⠗⠑ ⠁⠝⠽⠞⠊⠍⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die automatische Bereinigung und Hinweise enden, Sie können Kopien aber jederzeit hier öffnen oder erneut bereinigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic cleanup and alerts stop, though you can still open copies or retry cleanup here anytime"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aŭtomata purigo kaj avertoj ĉesos, sed vi povas ĉiam malfermi kopiojn aŭ reprovi purigon ĉi tie"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se detendrán la limpieza automática y las alertas, aunque podrás abrir copias o reintentar la limpieza aquí cuando quieras"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le nettoyage automatique et les alertes s’arrêtent, mais vous pourrez toujours ouvrir les copies ou réessayer ici"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्वचालित सफ़ाई और अलर्ट बंद हो जाएँगे, लेकिन आप कभी भी यहाँ से कॉपी खोल सकते हैं या सफ़ाई पुनः प्रयास कर सकते हैं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pembersihan otomatis dan peringatan berhenti, namun Anda tetap bisa membuka salinan atau mencoba lagi di sini"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulizia automatica e avvisi si interrompono, ma puoi sempre aprire le copie o riprovare qui"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動クリーンアップと警告通知は停止しますが、ここからいつでもコピーを開いたり再試行したりできます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동 정리 및 오류 알림이 중지되지만 언제든 여기서 복사본을 열거나 정리를 다시 시도할 수 있습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisch opschonen en meldingen stoppen, maar je kunt kopieën hier altijd openen of opnieuw opschonen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatyczne czyszczenie i przypomnienia zostaną zatrzymane, ale w każdej chwili możesz otworzyć kopie lub ponowić próbę"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A limpeza automática e os alertas param, mas você ainda pode abrir cópias ou tentar limpar novamente aqui"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Автоочистка и уведомления прекратятся, но вы всегда сможете открыть копии или повторить очистку здесь"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การล้างอัตโนมัติและการแจ้งเตือนจะหยุดลง แต่คุณยังเปิดสำเนาหรือลองล้างใหม่ที่นี่ได้ทุกเมื่อ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik temizleme ve uyarılar durur, ancak istediğiniz zaman kopyaları açabilir veya yeniden temizlemeyi deneyebilirsiniz"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Việc dọn dẹp tự động và cảnh báo sẽ dừng, nhưng bạn vẫn có thể mở bản sao hoặc thử dọn lại tại đây bất cứ lúc nào"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "软件将停止自动清理与异常提醒，但你仍可随时在此打开副本或重新尝试清理"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "軟體將停止自動清理與異常提醒，但你仍可隨時在此開啟副本或重新嘗試清理"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "軟體將停止自動清理與異常提醒，但你仍可隨時在此開啟副本或重新嘗試清理"
+          }
+        }
+      }
+    },
+    "macOS 要求在受信任的“应用程序”目录中运行，才能正常迁移应用、挂载卷与同步后台代理" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتطلب macOS التشغيل من مجلد التطبيقات الموثوق لترحيل التطبيقات وتثبيت وحدات التخزين ومزامنة وكلاء الخلفية"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠍⠁⠉⠠⠕⠠⠎ ⠗⠑⠟⠥⠊⠗⠑⠎ ⠗⠥⠝⠝⠊⠝⠛ ⠋⠗⠕⠍ ⠞⠓⠑ ⠞⠗⠥⠎⠞⠑⠙ ⠠⠁⠏⠏⠇⠊⠉⠁⠞⠊⠕⠝⠎ ⠋⠕⠇⠙⠑⠗ ⠞⠕ ⠍⠊⠛⠗⠁⠞⠑ ⠁⠏⠏⠎⠂ ⠍⠕⠥⠝⠞ ⠧⠕⠇⠥⠍⠑⠎⠂ ⠁⠝⠙ ⠎⠽⠝⠉ ⠃⠁⠉⠅⠛⠗⠕⠥⠝⠙ ⠁⠛⠑⠝⠞⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS erfordert den Start aus dem vertrauenswürdigen Programme-Ordner zum Migrieren, Mounten und Synchronisieren der Hintergrunddienste"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS requires running from the trusted Applications folder to migrate apps, mount volumes, and sync background agents"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS postulas rulon el la fidinda dosierujo Aplikaĵoj por migri, munti volumojn kaj sinkronigi fonajn agentojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS exige ejecutarse desde la carpeta Aplicaciones de confianza para migrar apps, montar volúmenes y sincronizar agentes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS exige l’exécution depuis le dossier Applications de confiance pour migrer, monter des volumes et synchroniser les agents"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ऐप्स माइग्रेट करने, वॉल्यूम माउंट करने और बैकग्राउंड एजेंट सिंक करने के लिए macOS विश्वसनीय Applications फ़ोल्डर से चलाना आवश्यक मानता है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS mewajibkan aplikasi berjalan dari folder Aplikasi tepercaya untuk memigrasi app, memasang volume, dan menyinkronkan agen latar"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS richiede l’esecuzione dalla cartella Applicazioni attendibile per migrare app, montare volumi e sincronizzare gli agenti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS でアプリ移行・ボリュームマウント・バックグラウンド設定同期を行うには、信頼された「アプリケーション」フォルダからの起動が必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱 마이그레이션, 볼륨 마운트 및 백그라운드 에이전트 동기화를 위해 macOS는 신뢰할 수 있는 응용 프로그램 폴더에서의 실행을 요구합니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS vereist uitvoering vanuit de vertrouwde map Programma’s om apps te verplaatsen, volumes te koppelen en agents te synchroniseren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS wymaga uruchamiania z zaufanego folderu Aplikacje do migracji, montowania woluminów i synchronizacji agentów w tle"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O macOS exige execução a partir da pasta Aplicativos confiável para migrar apps, montar volumes e sincronizar agentes em segundo plano"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS требует запуска из доверенной папки «Программы» для переноса приложений, монтирования томов и синхронизации фоновых агентов"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS กำหนดให้รันจากโฟลเดอร์ Applications ที่เชื่อถือได้เพื่อย้ายแอป เมาท์โวลุม และซิงก์ตัวแทนเบื้องหลัง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS, uygulamaları taşımak, birimleri bağlamak ve arka plan aracılarını eşitlemek için güvenilen Uygulamalar klasöründen çalıştırmayı gerektirir"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS yêu cầu chạy từ thư mục Ứng dụng tin cậy để di chuyển ứng dụng, gắn ổ đĩa và đồng bộ tác nhân nền"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 要求在受信任的“应用程序”目录中运行，才能正常迁移应用、挂载卷与同步后台代理"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 要求在受信任的「應用程式」目錄中執行，才能正常遷移應用、掛載卷與同步背景代理"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 要求在受信任的「應詠程式」目录中執荇，才能正常遷移應詠、掛載卷與同步背景代理"
+          }
+        }
+      }
+    },
+    "仅浏览列表、扫描应用和将已有数据迁回本机不受此限制" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يخضع استعراض القوائم أو فحص التطبيقات أو استعادة البيانات الحالية إلى هذا الجهاز لهذا القيد"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠃⠗⠕⠺⠎⠊⠝⠛ ⠇⠊⠎⠞⠎⠂ ⠎⠉⠁⠝⠝⠊⠝⠛ ⠁⠏⠏⠎⠂ ⠁⠝⠙ ⠗⠑⠎⠞⠕⠗⠊⠝⠛ ⠑⠭⠊⠎⠞⠊⠝⠛ ⠙⠁⠞⠁ ⠃⠁⠉⠅ ⠞⠕ ⠞⠓⠊⠎ ⠠⠍⠁⠉ ⠁⠗⠑ ⠝⠕⠞ ⠗⠑⠎⠞⠗⠊⠉⠞⠑⠙"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Durchsuchen von Listen, Scannen von Apps und Zurückholen vorhandener Daten auf diesen Mac ist davon nicht betroffen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Browsing lists, scanning apps, and restoring existing data back to this Mac are not restricted"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foliumi listojn, skani aplikaĵojn kaj restarigi ekzistantajn datumojn al ĉi tiu Mac ne havas ĉi tiun limon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explorar listas, analizar apps y restaurar datos existentes al Mac no está sujeto a esta restricción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Parcourir les listes, analyser les apps et restaurer des données existantes sur ce Mac restent possibles sans restriction"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सूचियाँ देखना, ऐप्स स्कैन करना और मौजूदा डेटा को Mac पर वापस पुनर्स्थापित करना इस प्रतिबंध से मुक्त है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menjelajahi daftar, memindai app, dan memulihkan data yang sudah ada ke Mac ini tidak dibatasi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esplorare gli elenchi, analizzare le app e ripristinare i dati esistenti su questo Mac non è limitato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一覧の閲覧、アプリのスキャン、既存データを Mac に戻す操作にはこの制限はかかりません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "목록 탐색, 앱 스캔 및 기존 데이터를 Mac으로 복원하는 작업은 이 제한을 받지 않습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lijsten bekijken, apps scannen en bestaande gegevens terugzetten naar deze Mac worden niet beperkt"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przeglądanie list, skanowanie aplikacji i przywracanie istniejących danych na Maca nie podlega temu ograniczeniu"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Navegar nas listas, escanear apps e restaurar dados existentes para este Mac não sofrem essa restrição"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Просмотр списков, сканирование приложений и возврат уже перенесённых данных на Mac работают без этого ограничения"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การดูรายการ สแกนแอป และการกู้ข้อมูลเดิมกลับมายัง Mac เครื่องนี้ไม่ได้รับผลกระทบจากข้อจำกัดนี้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Listelere göz atma, uygulamaları tarama ve mevcut verileri bu Mac’e geri yükleme bu kısıtlamaya tabi değildir"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xem danh sách, quét ứng dụng và khôi phục dữ liệu hiện có về máy Mac không chịu giới hạn này"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "仅浏览列表、扫描应用和将已有数据迁回本机不受此限制"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅瀏覽列表、掃描應用和將已有資料遷回本機不受此限制"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "僅瀏覽列表、掃描應詠啝將已侑資料遷回夲机⑧受此限制"
+          }
+        }
+      }
+    },
+    "移动 AppPorts 本身不会影响已迁移的应用或外部存储数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل AppPorts نفسه لن يؤثر على التطبيقات المرحلة أو البيانات الموجودة على وحدة التخزين الخارجية"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠍⠕⠧⠊⠝⠛ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠊⠞⠎⠑⠇⠋ ⠙⠕⠑⠎ ⠝⠕⠞ ⠁⠋⠋⠑⠉⠞ ⠁⠇⠗⠑⠁⠙⠽ ⠍⠊⠛⠗⠁⠞⠑⠙ ⠁⠏⠏⠎ ⠕⠗ ⠙⠁⠞⠁ ⠕⠝ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠎⠞⠕⠗⠁⠛⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Verschieben von AppPorts selbst beeinträchtigt weder bereits migrierte Apps noch externe Speicherdaten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Moving AppPorts itself does not affect already migrated apps or data on external storage"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movi AppPorts mem ne influas jam migritajn aplikaĵojn aŭ datumojn sur ekstera disko"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover AppPorts no afecta a las apps ya migradas ni a los datos del almacenamiento externo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacer AppPorts lui-même n’affecte ni les apps déjà migrées ni les données sur le stockage externe"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts को स्थानांतरित करने से पहले से माइग्रेट किए गए ऐप्स या बाहरी संग्रहण डेटा पर कोई प्रभाव नहीं पड़ता"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memindahkan AppPorts sendiri tidak memengaruhi app yang sudah dimigrasikan atau data di penyimpanan eksternal"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spostare AppPorts non influisce sulle app già migrate né sui dati presenti sull’unità esterna"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts 本体を移動しても、すでに移行済みのアプリや外付けストレージ上のデータには影響しません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts 자체를 이동해도 이미 마이그레이션된 앱이나 외장 저장장치의 데이터에는 영향을 주지 않습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het verplaatsen van AppPorts zelf heeft geen invloed op reeds verplaatste apps of externe opslaggegevens"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przeniesienie samego AppPorts nie wpływa na zmigrowane już aplikacje ani dane na dysku zewnętrznym"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover o próprio AppPorts não afeta apps já migrados nem dados no armazenamento externo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перемещение самого AppPorts не затрагивает уже перенесённые приложения и данные на внешнем накопителе"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การย้ายตัวแอป AppPorts จะไม่ส่งผลต่อแอปที่ย้ายไปแล้วหรือข้อมูลบนอุปกรณ์จัดเก็บภายนอก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts’u taşımak, önceden taşınmış uygulamaları veya harici diskteki verileri etkilemez"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Di chuyển chính AppPorts không ảnh hưởng đến các ứng dụng đã di chuyển hay dữ liệu trên ổ ngoài"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移动 AppPorts 本身不会影响已迁移的应用或外部存储数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移動 AppPorts 本身不會影響已遷移的應用或外部儲存資料"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移動 AppPorts 夲身⑧會影響已遷移的應詠或外部儲存資料"
+          }
+        }
+      }
+    },
+    "为不支持 APFS 的外部存储创建一个按需扩容的虚拟 APFS 应用库映像。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أنشئ صورة مكتبة تطبيقات APFS افتراضية تنمو حسب الحاجة لوحدات التخزين الخارجية التي لا تدعم APFS."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠗⠑⠁⠞⠑ ⠁⠝ ⠁⠥⠞⠕⠤⠎⠊⠵⠊⠝⠛ ⠧⠊⠗⠞⠥⠁⠇ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠁⠏⠏ ⠇⠊⠃⠗⠁⠗⠽ ⠊⠍⠁⠛⠑ ⠋⠕⠗ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠎⠞⠕⠗⠁⠛⠑ ⠞⠓⠁⠞ ⠙⠕⠑⠎ ⠝⠕⠞ ⠎⠥⠏⠏⠕⠗⠞ ⠠⠁⠠⠏⠠⠋⠠⠎⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellt ein mitwachsendes virtuelles APFS-App-Bibliotheksimage für externe Speicher ohne APFS-Unterstützung."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create an auto-sizing virtual APFS app library image for external storage that does not support APFS."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kreu laŭbezone kreskantan virtualan APFS-apbibliotekan bildon por ekstera disko sen APFS-subteno."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea una imagen virtual APFS autoajustable para la biblioteca de apps en almacenamiento externo sin soporte APFS."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crée une image virtuelle APFS à taille dynamique pour la bibliothèque d’apps sur un stockage externe sans APFS."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS का समर्थन न करने वाले बाहरी स्टोरेज के लिए आवश्यकतानुसार बढ़ने वाली वर्चुअल APFS ऐप लाइब्रेरी छवि बनाएँ।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buat image pustaka app APFS virtual dinamis untuk penyimpanan eksternal yang tidak mendukung APFS."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea un’immagine libreria app APFS virtuale a crescita dinamica per unità esterne che non supportano APFS."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS 非対応の外付けストレージ向けに、容量可変の仮想 APFS アプリライブラリイメージを作成します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS를 지원하지 않는 외장 저장장치를 위해 필요에 따라 커지는 가상 APFS 앱 라이브러리 이미지를 만듭니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Maak een meegroeiende virtuele APFS-appbibliotheekimage voor externe opslag zonder APFS-ondersteuning."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tworzy dynamiczny wirtualny obraz biblioteki aplikacji APFS dla pamięci zewnętrznych bez obsługi APFS."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crie uma imagem virtual APFS expansível da biblioteca de apps para armazenamentos externos sem suporte a APFS."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создаёт расширяемый по мере заполнения виртуальный образ библиотеки приложений APFS для дисков без поддержки APFS."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สร้างอิมเมจคลังแอป APFS เสมือนที่ขยายขนาดตามการใช้งานสำหรับอุปกรณ์จัดเก็บภายนอกที่ไม่รองรับ APFS"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS desteklemeyen harici depolama birimleri için dinamik büyüyen sanal bir APFS uygulama kitaplığı görüntüsü oluşturun."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tạo tệp ảnh thư viện ứng dụng APFS ảo tự mở rộng cho ổ lưu trữ ngoài không hỗ trợ APFS."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "为不支持 APFS 的外部存储创建一个按需扩容的虚拟 APFS 应用库映像。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為不支援 APFS 的外部儲存建立一個按需擴容的虛擬 APFS 應用庫映像。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "為⑧支援 APFS 的外部儲存建立一個按需擴容的虛擬 APFS 應詠庫映像。"
+          }
+        }
+      }
+    },
+    "适用于 NAS（SMB 共享）或 exFAT / NTFS 等非 APFS 外置硬盘" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مناسب لمشاركات الشبكة NAS (SMB) أو الأقراص الخارجية غير APFS مثل exFAT / NTFS"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠊⠙⠑⠁⠇ ⠋⠕⠗ ⠠⠝⠠⠁⠠⠎ ⠐⠣⠠⠎⠠⠍⠠⠃ ⠎⠓⠁⠗⠑⠎⠐⠜ ⠕⠗ ⠝⠕⠝⠤⠠⠁⠠⠏⠠⠋⠠⠎ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑⠎ ⠎⠥⠉⠓ ⠁⠎ ⠑⠭⠠⠋⠠⠁⠠⠞ ⠁⠝⠙ ⠠⠝⠠⠞⠠⠋⠠⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geeignet für NAS (SMB-Freigaben) oder Nicht-APFS-Laufwerke wie exFAT / NTFS"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideal for NAS (SMB shares) or non-APFS external drives such as exFAT and NTFS"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taŭga por NAS (SMB-kunhavigoj) aŭ ne-APFS eksteraj diskoj kiel exFAT / NTFS"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideal para NAS (recursos SMB) o discos externos sin APFS como exFAT o NTFS"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convient aux NAS (partages SMB) ou aux disques externes non APFS tels que exFAT et NTFS"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAS (SMB शेयर) या exFAT / NTFS जैसी गैर-APFS बाहरी ड्राइव के लिए उपयुक्त"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cocok untuk NAS (berbagi SMB) atau drive eksternal non-APFS seperti exFAT dan NTFS"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideale per NAS (condivisioni SMB) o dischi esterni non APFS come exFAT e NTFS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAS（SMB 共有）や exFAT / NTFS など APFS 以外の外付けドライブに適しています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAS(SMB 공유) 또는 exFAT / NTFS 같은 비 APFS 외장 드라이브에 적합합니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geschikt voor NAS (SMB-shares) of niet-APFS externe schijven zoals exFAT en NTFS"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przeznaczony do dysków NAS (udziały SMB) lub zewnętrznych dysków innych niż APFS, takich jak exFAT i NTFS"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ideal para NAS (compartilhamentos SMB) ou discos externos não APFS como exFAT e NTFS"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подходит для NAS (SMB-ресурсов) и внешних дисков не в формате APFS, таких как exFAT и NTFS"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เหมาะสำหรับ NAS (แชร์ SMB) หรือฮาร์ดดิสก์ภายนอกที่ไม่ใช่ APFS เช่น exFAT / NTFS"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "NAS (SMB paylaşımları) veya exFAT / NTFS gibi APFS olmayan harici diskler için uygundur"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phù hợp cho NAS (chia sẻ SMB) hoặc ổ ngoài không phải APFS như exFAT và NTFS"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "适用于 NAS（SMB 共享）或 exFAT / NTFS 等非 APFS 外置硬盘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "適用於 NAS（SMB 共享）或 exFAT / NTFS 等非 APFS 外接硬碟"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "適詠於 NAS（SMB 共享）或 exFAT / NTFS 等非 APFS 外寘硬碟"
+          }
+        }
+      }
+    },
+    "如果移动硬盘本身已是 APFS 格式，直接选择文件夹即可，无需创建映像" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إذا كان القرص الخارجي مهيأً بنظام APFS بالفعل، فاختر المجلد مباشرة دون إنشاء صورة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠊⠋ ⠞⠓⠑ ⠙⠗⠊⠧⠑ ⠊⠎ ⠁⠇⠗⠑⠁⠙⠽ ⠠⠁⠠⠏⠠⠋⠠⠎⠤⠋⠕⠗⠍⠁⠞⠞⠑⠙⠂ ⠎⠊⠍⠏⠇⠽ ⠉⠓⠕⠕⠎⠑ ⠁ ⠋⠕⠇⠙⠑⠗ ⠙⠊⠗⠑⠉⠞⠇⠽⠤⠝⠕ ⠊⠍⠁⠛⠑ ⠝⠑⠑⠙⠑⠙"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ist das externe Laufwerk bereits APFS-formatiert, wählen Sie einfach einen Ordner ohne Image"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If the drive is already APFS-formatted, simply choose a folder directly—no image needed"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se la ekstera disko jam uzas APFS, simple elektu dosierujon rekte sen krei bildon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si el disco externo ya tiene formato APFS, elige una carpeta directamente sin crear imagen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si le disque externe est déjà en APFS, choisissez directement un dossier sans créer d’image"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यदि ड्राइव पहले से ही APFS फ़ॉर्मेट में है, तो बिना छवि बनाए सीधे एक फ़ोल्डर चुनें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jika drive sudah berformat APFS, cukup pilih folder secara langsung tanpa membuat image"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se l’unità è già formattata in APFS, scegli direttamente una cartella senza creare immagini"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外付けドライブがすでに APFS 形式の場合は、イメージを作成せずフォルダを直接選択してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "외장 드라이브가 이미 APFS 포맷이라면 이미지를 만들지 말고 폴더를 바로 선택하세요"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Als de schijf al APFS-geformatteerd is, kies dan direct een map zonder een image te maken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeśli dysk ma już format APFS, po prostu wybierz folder bezpośrednio bez tworzenia obrazu"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se o disco já estiver formatado em APFS, basta escolher uma pasta diretamente sem criar imagem"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Если внешний диск уже отформатирован в APFS, просто выберите папку без создания образа"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หากฮาร์ดดิสก์ภายนอกเป็นรูปแบบ APFS อยู่แล้ว ให้เลือกโฟลเดอร์โดยตรงโดยไม่ต้องสร้างอิมเมจ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harici disk zaten APFS biçimindeyse görüntü oluşturmadan doğrudan bir klasör seçin"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nếu ổ cứng ngoài đã định dạng APFS, chỉ cần chọn thẳng thư mục mà không cần tạo tệp ảnh"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果移动硬盘本身已是 APFS 格式，直接选择文件夹即可，无需创建映像"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果外接硬碟本身已是 APFS 格式，直接選擇資料夾即可，無需建立映像"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果外寘硬碟夲身已是 APFS 格式，直接選擇資料夾即可，無需建立映像"
+          }
+        }
+      }
+    },
+    "映像按实际写入占用空间（受最大容量限制），同一映像请只在一台 Mac 上写入" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تستهلك الصورة مساحة حسب البيانات المكتوبة فعليًا (ضمن الحد الأقصى للسعة)؛ اكتب في الصورة نفسها من Mac واحد فقط"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠥⠎⠑⠎ ⠎⠏⠁⠉⠑ ⠕⠝⠇⠽ ⠁⠎ ⠙⠁⠞⠁ ⠊⠎ ⠺⠗⠊⠞⠞⠑⠝ ⠐⠣⠥⠏ ⠞⠕ ⠞⠓⠑ ⠍⠁⠭ ⠉⠁⠏⠁⠉⠊⠞⠽⠐⠜⠆ ⠺⠗⠊⠞⠑ ⠞⠕ ⠕⠝⠑ ⠊⠍⠁⠛⠑ ⠋⠗⠕⠍ ⠕⠝⠑ ⠠⠍⠁⠉ ⠁⠞ ⠁ ⠞⠊⠍⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Image belegt nur den tatsächlich geschriebenen Platz (bis zur Maximalkapazität); jeweils nur an einem Mac beschreiben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uses space only as data is written (up to the max capacity); write to one image from one Mac at a time"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La bildo okupas spacon nur laŭ skribitaj datumoj (ĝis la maksimuma kapablo); skribu al ĝi nur el unu Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La imagen ocupa solo el espacio realmente escrito (hasta la capacidad máxima); escríbela desde un solo Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’image n’occupe que l’espace réellement écrit (dans la limite maximale) ; écrivez dessus depuis un seul Mac"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "छवि केवल लिखे गए डेटा जितना स्थान लेती है (अधिकतम क्षमता तक); एक समय में केवल एक Mac से ही इसमें लिखें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image hanya memakai ruang sesuai data yang ditulis (hingga batas kapasitas); tulis dari satu Mac saja"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’immagine occupa solo lo spazio effettivamente scritto (entro la capacità massima); scrivila da un solo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "イメージは実際に書き込んだ分だけ容量を使用します（上限あり）。同じイメージへの書き込みは 1 台の Mac に限ってください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미지는 실제 기록한 만큼만 공간을 사용하며(최대 용량 제한), 같은 이미지는 한 대의 Mac에서만 쓰기 해야 합니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De image gebruikt alleen de werkelijk geschreven ruimte (tot de maximale capaciteit); schrijf vanaf één Mac tegelijk"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Obraz zajmuje tylko faktycznie zapisane miejsce (do limitu); zapisuj ten sam obraz wyłącznie na jednym Macu"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A imagem ocupa apenas o espaço gravado (até a capacidade máxima); grave na mesma imagem a partir de um único Mac"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Образ занимает место только по мере записи данных (в пределах лимита); записывайте в один образ только с одного Mac"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "อิมเมจใช้พื้นที่ตามข้อมูลที่เขียนจริง (ไม่เกินความจุสูงสุด) และควรเขียนอิมเมจเดียวกันจาก Mac เพียงเครื่องเดียว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görüntü yalnızca yazılan veri kadar yer kaplar (azami kapasiteye kadar); aynı görüntüye yalnızca tek bir Mac’ten yazın"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp ảnh chỉ chiếm dung lượng thực tế đã ghi (giới hạn bởi dung lượng tối đa); chỉ ghi cùng một tệp ảnh trên một máy Mac"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像按实际写入占用空间（受最大容量限制），同一映像请只在一台 Mac 上写入"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像按實際寫入佔用空間（受最大容量限制），同一映像請只在一部 Mac 上寫入"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像按實際寫入佔詠空間（受最大容量限制），同一映像請只在一部 Mac 上寫入"
+          }
+        }
+      }
+    },
+    "创建后会切换为当前「目标存储」，后续迁移的应用与数据默认存入该映像" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُعيَّن بعد الإنشاء كـ«وجهة التخزين» الحالية لتخزين التطبيقات والبيانات المرحلة فيه افتراضيًا"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠎⠑⠇⠑⠉⠞⠑⠙ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽ ⠁⠎ ⠞⠓⠑ ⠁⠉⠞⠊⠧⠑ ⠙⠑⠎⠞⠊⠝⠁⠞⠊⠕⠝ ⠎⠞⠕⠗⠁⠛⠑ ⠁⠋⠞⠑⠗ ⠉⠗⠑⠁⠞⠊⠕⠝ ⠋⠕⠗ ⠋⠥⠞⠥⠗⠑ ⠁⠏⠏ ⠁⠝⠙ ⠙⠁⠞⠁ ⠍⠕⠧⠑⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird nach dem Erstellen als aktueller Zielspeicher ausgewählt, sodass künftige Migrationen darin landen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selected automatically as the active destination storage after creation for future app and data moves"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post kreo ĝi fariĝas la aktiva cel-stokado por estontaj migradoj de aplikaĵoj kaj datumoj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras crearse pasa a ser el almacenamiento de destino actual para futuras migraciones de apps y datos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Devient le stockage cible actif après création pour accueillir par défaut les migrations d’apps et de données"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बनाने के बाद यह सक्रिय गंतव्य संग्रहण बन जाता है और आगे के माइग्रेशन डिफ़ॉल्ट रूप से इसी में सहेजे जाते हैं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setelah dibuat, langsung dipilih sebagai penyimpanan tujuan aktif untuk migrasi app dan data berikutnya"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopo la creazione diventa l’archiviazione di destinazione attiva per le future migrazioni di app e dati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "作成後は自動的に現在の「保存先ストレージ」へ切り替わり、以後の移行先として使われます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "생성 후 현재 대상 저장소로 전환되며 이후 마이그레이션되는 앱과 데이터가 기본적으로 저장됩니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wordt na aanmaken ingesteld als actieve doelopslag voor toekomstige verplaatsingen van apps en data"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po utworzeniu staje się aktywną pamięcią docelową dla kolejnych migracji aplikacji i danych"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Após criado, passa a ser o destino ativo para as próximas migrações de apps e dados"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "После создания становится текущим целевым хранилищем для последующих переносов приложений и данных"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หลังสร้างจะถูกตั้งเป็นตำแหน่งจัดเก็บปลายทางปัจจุบันโดยอัตโนมัติสำหรับการย้ายแอปและข้อมูลถัดไป"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oluşturulduktan sonra etkin hedef depolama seçilir ve sonraki taşımalar varsayılan olarak bu görüntüye kaydedilir"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sau khi tạo sẽ tự động chọn làm bộ nhớ đích hiện tại cho các lần di chuyển ứng dụng và dữ liệu tiếp theo"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "创建后会切换为当前「目标存储」，后续迁移的应用与数据默认存入该映像"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立後會切換為目前「目標儲存」，後續遷移的應用與資料預設存入該映像"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "建立後會切換為目前「目標儲存」，後續遷移的應詠與資料預設存入該映像"
+          }
+        }
+      }
+    },
+    "粘贴诊断包里的代号（如 <item_3f8a>）或整行脱敏路径，对照本机记录还原真实路径。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ألصق رمزًا من حزمة التشخيص (مثل <item_3f8a>) أو سطر مسار مُخفى كاملًا لاستعادة المسار الحقيقي محليًا."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠏⠁⠎⠞⠑ ⠁ ⠞⠕⠅⠑⠝ ⠋⠗⠕⠍ ⠁ ⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠏⠁⠉⠅⠁⠛⠑ ⠐⠣⠎⠥⠉⠓ ⠁⠎ ⠊⠞⠑⠍ ⠞⠕⠅⠑⠝⠐⠜ ⠕⠗ ⠁ ⠋⠥⠇⠇ ⠗⠑⠙⠁⠉⠞⠑⠙ ⠇⠊⠝⠑ ⠞⠕ ⠗⠑⠎⠞⠕⠗⠑ ⠞⠓⠑ ⠗⠑⠁⠇ ⠇⠕⠉⠁⠇ ⠏⠁⠞⠓⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fügen Sie ein Kürzel aus dem Diagnosepaket (z. B. <item_3f8a>) oder eine ganze anonymisierte Zeile ein, um den echten Pfad wiederherzustellen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paste a token from a diagnostic package (such as <item_3f8a>) or a full redacted line to restore the real local path."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algluu ĵetonon el diagnoza pakaĵo (kiel <item_3f8a>) aŭ plenan anonimigitan linion por restarigi la veran lokan vojon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pega un código del paquete de diagnóstico (como <item_3f8a>) o una línea completa para restaurar la ruta real local."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collez un jeton du paquet de diagnostic (comme <item_3f8a>) ou une ligne complète pour retrouver le chemin réel."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डायग्नोस्टिक पैकेज से टोकन (जैसे <item_3f8a>) या पूरी गोपनीय पंक्ति पेस्ट करके वास्तविक स्थानीय पथ पुनर्स्थापित करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tempel token dari paket diagnostik (seperti <item_3f8a>) atau satu baris lengkap untuk memulihkan jalur asli lokal."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Incolla un token del pacchetto diagnostico (come <item_3f8a>) o un’intera riga oscurata per ripristinare il percorso reale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "診断パッケージ内のコード（例：<item_3f8a>）または匿名化された行を貼り付けると、ローカル記録と照合して元のパスを復元します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "진단 패키지의 토큰(예: <item_3f8a>) 또는 전체 익명화 경로를 붙여넣어 로컬 기록과 대조해 실제 경로를 복원합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plak een code uit het diagnosepakket (zoals <item_3f8a>) of een hele geanonimiseerde regel om het echte pad te herstellen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wklej identyfikator z pakietu diagnostycznego (np. <item_3f8a>) lub cały zanonimizowany wiersz, aby odtworzyć prawdziwą ścieżkę."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cole um código do pacote de diagnóstico (como <item_3f8a>) ou uma linha inteira para restaurar o caminho real no Mac."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вставьте токен из пакета диагностики (например, <item_3f8a>) или всю строку, чтобы восстановить исходный локальный путь."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "วางโทเค็นจากแพ็กเกจวินิจฉัย (เช่น <item_3f8a>) หรือข้อความที่ปิดบังทั้งบรรทัดเพื่อกู้ดูพาธจริงบนเครื่อง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerçek yerel yolu geri yüklemek için tanılama paketindeki bir kodu (ör. <item_3f8a>) veya tam anonimleştirilmiş satırı yapıştırın."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dán mã từ gói chẩn đoán (như <item_3f8a>) hoặc cả dòng ẩn danh để khôi phục đường dẫn thật trên máy."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "粘贴诊断包里的代号（如 <item_3f8a>）或整行脱敏路径，对照本机记录还原真实路径。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "貼上診斷包裡的代號（如 <item_3f8a>）或整行脫敏路徑，對照本機記錄還原真實路徑。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "貼上診斷包裡的代號（如 <item_3f8a>）或整荇脫敏路徑，對照夲机記錄還原真實路徑。"
+          }
+        }
+      }
+    },
+    "对照表仅以私有权限保存在本机，绝不包含在导出的诊断包中" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تُحفظ خريطة الرموز محليًا بأذونات خاصة فقط ولا تُضمَّن أبدًا في حزم التشخيص المصدَّرة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠇⠕⠕⠅⠥⠏ ⠍⠁⠏⠎ ⠎⠞⠁⠽ ⠕⠝ ⠞⠓⠊⠎ ⠠⠍⠁⠉ ⠺⠊⠞⠓ ⠏⠗⠊⠧⠁⠞⠑ ⠋⠊⠇⠑ ⠏⠑⠗⠍⠊⠎⠎⠊⠕⠝⠎ ⠁⠝⠙ ⠁⠗⠑ ⠝⠑⠧⠑⠗ ⠊⠝⠉⠇⠥⠙⠑⠙ ⠊⠝ ⠑⠭⠏⠕⠗⠞⠑⠙ ⠏⠁⠉⠅⠁⠛⠑⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Zuordnung wird nur privat lokal gespeichert und niemals in exportierte Diagnosepakete aufgenommen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lookup maps stay on this Mac with private file permissions and are never included in exported packages"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mapoj restas loke kun privataj permesoj kaj neniam estas inkluzivitaj en eksportitaj pakaĵoj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las tablas de correspondencia se guardan localmente con permisos privados y nunca se incluyen en los paquetes exportados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La table de correspondance reste en local avec des droits privés et n’est jamais incluse dans les paquets exportés"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मिलान तालिका केवल निजी अनुमतियों के साथ इस Mac पर रहती है और निर्यात किए गए पैकेज में कभी शामिल नहीं होती"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabel pemetaan hanya tersimpan secara lokal dengan izin privat dan tidak pernah masuk ke paket yang diekspor"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mappa resta solo su questo Mac con permessi privati e non viene mai inclusa nei pacchetti esportati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対応表はプライベート権限でこの Mac 内にのみ保存され、エクスポートされる診断パッケージには一切含まれません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "매핑 표는 비공개 권한으로 이 Mac에만 저장되며 내보낸 진단 패키지에는 절대 포함되지 않습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koppeltabellen blijven met privé-rechten lokaal bewaard en worden nooit meegeëxporteerd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabele powiązań pozostają prywatnie na tym Macu i nigdy nie trafiają do eksportowanych pakietów"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os mapas ficam apenas neste Mac com permissões privadas e nunca entram nos pacotes exportados"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Таблицы сопоставления хранятся только локально с приватными правами доступа и никогда не попадают в архив"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตารางจับคู่ถูกเก็บไว้เฉพาะในเครื่องด้วยสิทธิ์ส่วนตัว และจะไม่ถูกรวมไว้ในแพ็กเกจที่ส่งออกเด็ดขาด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eşleme tabloları yalnızca özel izinlerle bu Mac’te saklanır ve dışa aktarılan paketlere asla eklenmez"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bảng đối chiếu chỉ lưu cục bộ với quyền riêng tư và không bao giờ nằm trong gói chẩn đoán xuất ra"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对照表仅以私有权限保存在本机，绝不包含在导出的诊断包中"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對照表僅以私有權限儲存在本機，絕不包含在匯出的診斷包中"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "對照表僅以私侑權限儲存在夲机，絕⑧包含在匯絀的診斷包中"
+          }
+        }
+      }
+    },
+    "默认优先匹配最新导出批次，本机最多保留最近 10 份默认脱敏记录" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يطابق أحدث دفعة تصدير أولًا افتراضيًا، مع الاحتفاظ بآخر 10 سجلات مُخفاة محليًا كحد أقصى"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠍⠁⠞⠉⠓⠑⠎ ⠞⠓⠑ ⠝⠑⠺⠑⠎⠞ ⠑⠭⠏⠕⠗⠞ ⠋⠊⠗⠎⠞ ⠃⠽ ⠙⠑⠋⠁⠥⠇⠞ ⠁⠝⠙ ⠗⠑⠞⠁⠊⠝⠎ ⠥⠏ ⠞⠕ ⠞⠓⠑ ⠼⠁⠚ ⠍⠕⠎⠞ ⠗⠑⠉⠑⠝⠞ ⠙⠑⠋⠁⠥⠇⠞⠤⠗⠑⠙⠁⠉⠞⠑⠙ ⠍⠁⠏⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Durchsucht standardmäßig den neuesten Export zuerst und bewahrt maximal die letzten 10 anonymisierten Einträge auf"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Matches the newest export first by default and retains up to the 10 most recent default-redacted maps"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unue kontrolas la plej novan eksporton defaŭlte kaj konservas ĝis 10 lastajn anonimigitajn mapojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprueba primero la exportación más reciente y conserva hasta los 10 registros anonimizados más recientes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche d’abord dans le dernier export par défaut et conserve jusqu’aux 10 tables les plus récentes"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डिफ़ॉल्ट रूप से नवीनतम निर्यात को पहले खोजता है और अधिकतम हाल की 10 गोपनीय तालिकाएँ सहेजता है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mencocokkan ekspor terbaru terlebih dahulu secara default dan menyimpan hingga 10 catatan anonim terbaru"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlla per impostazione predefinita prima l’esportazione più recente e conserva fino alle ultime 10 mappe"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "既定では最新バッチから優先的に照合し、直近 10 件の匿名化記録をローカルに保持します"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기본적으로 최신 내보내기부터 우선 조회하며 최대 최근 10개의 익명화 기록을 로컬에 보관합니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doorzoekt standaard eerst de nieuwste export en bewaart maximaal de 10 recentste anonimiseringstabellen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Domyślnie dopasowuje najpierw najnowszy eksport i przechowuje maksymalnie 10 ostatnich tabel lokalnych"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica primeiro a exportação mais recente e mantém até os 10 registros anonimizados mais recentes no Mac"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По умолчанию сначала ищет в последнем экспорте и хранит до 10 недавних таблиц обезличивания"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "จับคู่กับชุดส่งออกล่าสุดก่อนตามค่าเริ่มต้น และเก็บประวัติการปิดบังข้อมูลไว้สูงสุด 10 ชุดล่าสุดบนเครื่อง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Varsayılan olarak önce en son dışa aktarımla eşleştirir ve en fazla son 10 anonimleştirilmiş kaydı tutar"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mặc định ưu tiên khớp với bản xuất mới nhất và lưu tối đa 10 bản đối chiếu gần đây trên máy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "默认优先匹配最新导出批次，本机最多保留最近 10 份默认脱敏记录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預設優先比對最新匯出批次，本機最多保留最近 10 份預設脫敏記錄"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "預設優先比對最新匯絀批次，夲机最多保留最近 10 份預設脫敏記錄"
+          }
+        }
+      }
+    },
+    "本机脱敏对照记录清除后无法恢复：" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد مسح سجلات المطابقة المحلية لا يمكن استعادتها:"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠕⠝⠉⠑ ⠉⠇⠑⠁⠗⠑⠙⠂ ⠇⠕⠉⠁⠇ ⠞⠕⠅⠑⠝ ⠇⠕⠕⠅⠥⠏ ⠗⠑⠉⠕⠗⠙⠎ ⠉⠁⠝⠝⠕⠞ ⠃⠑ ⠗⠑⠉⠕⠧⠑⠗⠑⠙⠒"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einmal gelöschte lokale Zuordnungseinträge können nicht wiederhergestellt werden:"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once cleared, local token lookup records cannot be recovered:"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post forigo, lokaj mapaj registroj ne povas esti restarigitaj:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una vez borrados, los registros locales de correspondencia no se pueden recuperar:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois effacées, les tables de correspondance locales ne peuvent pas être récupérées :"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हटाने के बाद स्थानीय गोपनीय मिलान रिकॉर्ड पुनर्स्थापित नहीं किए जा सकते:"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setelah dihapus, catatan pemetaan lokal tidak dapat dipulihkan:"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una volta cancellati, i registri locali di corrispondenza non possono essere recuperati:"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカルの匿名化対応記録を消去すると元に戻せません："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로컬 익명화 매핑 기록을 삭제하면 복구할 수 없습니다:"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eenmaal gewist kunnen lokale koppelingstabellen niet worden hersteld:"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po wyczyszczeniu lokalnych tabel powiązań nie można ich przywrócić:"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depois de limpos, os registros locais de correspondência não podem ser recuperados:"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "После очистки локальные таблицы соответствий восстановить невозможно:"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เมื่อล้างแล้ว จะไม่สามารถกู้คืนบันทึกการจับคู่โทเค็นบนเครื่องได้อีก:"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temizlendikten sonra yerel anonimleştirme eşleme kayıtları kurtarılamaz:"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sau khi xóa, các bản đối chiếu cục bộ sẽ không thể khôi phục:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本机脱敏对照记录清除后无法恢复："
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機脫敏對照記錄清除後無法恢復："
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "夲机脫敏對照記錄清除後無法恢復："
+          }
+        }
+      }
+    },
+    "清除后将无法通过本机查找历史诊断包中的脱敏代号" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد المسح لن تتمكن من البحث عن الرموز المُخفاة في حزم التشخيص السابقة على هذا الجهاز"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠽⠕⠥ ⠺⠊⠇⠇ ⠝⠕ ⠇⠕⠝⠛⠑⠗ ⠃⠑ ⠁⠃⠇⠑ ⠞⠕ ⠗⠑⠎⠕⠇⠧⠑ ⠗⠑⠙⠁⠉⠞⠑⠙ ⠞⠕⠅⠑⠝⠎ ⠋⠗⠕⠍ ⠏⠁⠎⠞ ⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠏⠁⠉⠅⠁⠛⠑⠎ ⠕⠝ ⠞⠓⠊⠎ ⠠⠍⠁⠉"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem Löschen lassen sich Kürzel aus früheren Diagnosepaketen hier nicht mehr nachschlagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You will no longer be able to resolve redacted tokens from past diagnostic packages on this Mac"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post forigo vi ne plu povos trovi anonimigitajn ĵetonojn el pasintaj diagnozaj pakaĵoj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Después de borrar, ya no podrás buscar códigos anonimizados de paquetes anteriores en este Mac"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Après suppression, vous ne pourrez plus retrouver localement les jetons des anciens paquets de diagnostic"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हटाने के बाद आप इस Mac पर पुराने डायग्नोस्टिक पैकेजों के गोपनीय टोकन नहीं खोज पाएँगे"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setelah dihapus, Anda tidak lagi bisa melacak token tersembunyi dari paket diagnostik sebelumnya"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopo la cancellazione non potrai più risalire ai token dei pacchetti diagnostici precedenti su questo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "消去後は、過去の診断パッケージに含まれる匿名コードをこの Mac で照合できなくなります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "삭제 후에는 이전 진단 패키지의 익명화 토큰을 이 Mac에서 조회할 수 없게 됩니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na wissen kun je geanonimiseerde codes uit eerdere diagnosepakketten niet meer lokaal opzoeken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po wyczyszczeniu nie odnajdziesz już zanonimizowanych identyfikatorów ze starszych pakietów diagnostycznych"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Após limpar, não será mais possível consultar códigos anonimizados de pacotes anteriores neste Mac"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "После очистки вы не сможете расшифровывать обезличенные токены из прошлых диагностических архивов"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หลังล้างแล้ว จะไม่สามารถค้นหาโทเค็นที่ปิดบังไว้ในแพ็กเกจวินิจฉัยย้อนหลังบนเครื่องนี้ได้อีก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temizledikten sonra geçmiş tanılama paketlerindeki anonim kodları bu Mac’te bulamayacaksınız"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sau khi xóa, bạn sẽ không thể tra cứu mã ẩn danh từ các gói chẩn đoán trước đây trên máy này nữa"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除后将无法通过本机查找历史诊断包中的脱敏代号"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除後將無法透過本機查詢歷史診斷包中的脫敏代號"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清除後將無法透過夲机查詢歷史診斷包中的脫敏代號"
+          }
+        }
+      }
+    },
+    "不会影响已导出的诊断包，也不会删除本地日志文件" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لن تتأثر حزم التشخيص المصدَّرة ولن تُحذف ملفات السجل المحلية"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠇⠗⠑⠁⠙⠽ ⠑⠭⠏⠕⠗⠞⠑⠙ ⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠏⠁⠉⠅⠁⠛⠑⠎ ⠁⠝⠙ ⠇⠕⠉⠁⠇ ⠇⠕⠛ ⠋⠊⠇⠑⠎ ⠗⠑⠍⠁⠊⠝ ⠥⠝⠞⠕⠥⠉⠓⠑⠙"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereits exportierte Diagnosepakete und lokale Protokolldateien bleiben unberührt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already exported diagnostic packages and local log files remain untouched"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jam eksportitaj diagnozaj pakaĵoj kaj lokaj protokoloj ne estas tuŝataj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No afecta a los paquetes de diagnóstico ya exportados ni elimina los archivos de registro locales"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "N’affecte pas les paquets de diagnostic déjà exportés et ne supprime pas les journaux locaux"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पहले से निर्यात किए गए डायग्नोस्टिक पैकेज प्रभावित नहीं होंगे और स्थानीय लॉग फ़ाइलें नहीं हटाई जाएँगी"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paket diagnostik yang sudah diekspor tidak terpengaruh dan file log lokal tidak dihapus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I pacchetti diagnostici già esportati e i file di log locali non verranno eliminati né modificati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すでにエクスポート済みの診断パッケージやローカルのログファイルには影響しません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이미 내보낸 진단 패키지에는 영향을 주지 않으며 로컬 로그 파일도 삭제되지 않습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reeds geëxporteerde diagnosepakketten en lokale logbestanden blijven onaangetast"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyeksportowane wcześniej pakiety diagnostyczne i lokalne pliki dzienników pozostają nienaruszone"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os pacotes de diagnóstico já exportados não são afetados e os arquivos de registro locais permanecem intactos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не затрагивает уже экспортированные архивы диагностики и не удаляет локальные файлы журналов"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่ส่งผลต่อแพ็กเกจวินิจฉัยที่ส่งออกไปแล้ว และไม่ลบไฟล์บันทึกในเครื่อง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceden dışa aktarılan tanılama paketlerini etkilemez ve yerel günlük dosyalarını silmez"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không ảnh hưởng đến các gói chẩn đoán đã xuất và không xóa các tệp nhật ký cục bộ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不会影响已导出的诊断包，也不会删除本地日志文件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不會影響已匯出的診斷包，也不會刪除本機日誌檔案"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⑧會影響已匯絀的診斷包，也⑧會刪除夲机曰誌檔案"
+          }
+        }
+      }
+    },
+    "将清空主日志、追踪日志、滚动备份与近期操作摘要缓存。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيتم مسح السجل الرئيسي وسجل التتبع والنسخ الاحتياطية الدوارة وذاكرة ملخصات العمليات الأخيرة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠇⠑⠁⠗⠎ ⠞⠓⠑ ⠍⠁⠊⠝ ⠇⠕⠛⠂ ⠞⠗⠁⠉⠑ ⠇⠕⠛⠂ ⠗⠕⠇⠇⠕⠧⠑⠗ ⠁⠗⠉⠓⠊⠧⠑⠎⠂ ⠁⠝⠙ ⠉⠁⠉⠓⠑⠙ ⠗⠑⠉⠑⠝⠞ ⠕⠏⠑⠗⠁⠞⠊⠕⠝ ⠎⠥⠍⠍⠁⠗⠊⠑⠎⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leert Hauptprotokoll, Trace-Protokoll, Rollover-Sicherungen und den Zwischenspeicher der letzten Vorgänge."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clears the main log, trace log, rollover archives, and cached recent operation summaries."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forigos la ĉefan protokolon, spuran protokolon, rulajn arkivojn kaj kaŝmemoron de lastaj operacioj."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vaciará el registro principal, el registro de seguimiento, las copias rotadas y la caché de operaciones recientes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Efface le journal principal, le journal de trace, les archives de rotation et le cache des opérations récentes."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मुख्य लॉग, ट्रेस लॉग, रोलओवर बैकअप और हाल के संचालन सारांश कैश को साफ़ करेगा।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Akan mengosongkan log utama, log pelacakan, cadangan rotasi, dan cache ringkasan operasi terbaru."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancellerà il registro principale, il registro di traccia, i volumi ruotati e la cache delle operazioni recenti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "メインログ、トレースログ、ローテーション済みログ、および最近の操作サマリーキャッシュを消去します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기본 로그, 추적 로그, 롤오버 백업 및 최근 작업 요약 캐시를 모두 비웁니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wist het hoofdlogboek, tracelogboek, reservekopieën en de cache met recente bewerkingen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyczyści główny dziennik, dziennik śledzenia, kopie rotacyjne i pamięć podręczną ostatnich operacji."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpará o registro principal, o registro de rastreamento, os backups rotativos e o cache de operações recentes."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистит основной журнал, журнал трассировки, архивы ротации и кэш недавних операций."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "จะล้างบันทึกหลัก บันทึกติดตาม สำเนาย้อนหลัง และแคชสรุปการทำงานล่าสุด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ana günlüğü, izleme günlüğünü, döndürülen yedekleri ve son işlem özet önbelleğini temizler."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sẽ xóa nhật ký chính, nhật ký theo dõi, bản lưu xoay vòng và bộ nhớ đệm tóm tắt thao tác gần đây."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将清空主日志、追踪日志、滚动备份与近期操作摘要缓存。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將清空主日誌、追蹤日誌、滾動備份與近期操作摘要快取。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將清空主曰誌、追蹤曰誌、滾動備份與近期操莋摘要快取。"
+          }
+        }
+      }
+    },
+    "同时会清除本机保存的脱敏代号对照表，旧诊断包将无法再在本机反查" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيتم أيضًا مسح خريطة الرموز المُخفاة المحفوظة محليًا، ولن يمكن البحث في حزم التشخيص القديمة على هذا الجهاز"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠇⠎⠕ ⠗⠑⠍⠕⠧⠑⠎ ⠇⠕⠉⠁⠇⠇⠽ ⠎⠁⠧⠑⠙ ⠗⠑⠙⠁⠉⠞⠊⠕⠝ ⠍⠁⠏⠎⠂ ⠎⠕ ⠞⠕⠅⠑⠝⠎ ⠋⠗⠕⠍ ⠕⠇⠙⠑⠗ ⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠏⠁⠉⠅⠁⠛⠑⠎ ⠉⠁⠝ ⠝⠕ ⠇⠕⠝⠛⠑⠗ ⠃⠑ ⠗⠑⠎⠕⠇⠧⠑⠙"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Löscht gleichzeitig die lokal gespeicherten Zuordnungstabellen; ältere Diagnosepakete lassen sich nicht mehr nachschlagen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Also removes locally saved redaction maps, so tokens from older diagnostic packages can no longer be resolved"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ankaŭ forigos loke konservitajn anonimigajn mapojn, do malnovaj ĵetonoj ne plu estos serĉeblaj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También borrará las tablas de anonimización guardadas localmente y los paquetes antiguos ya no podrán consultarse"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprime également les tables d’anonymisation locales ; les anciens paquets ne pourront plus être résolus"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्थानीय रूप से सहेजी गई गोपनीय तालिकाएँ भी हट जाएँगी, जिससे पुराने पैकेज अब इस Mac पर खोजे नहीं जा सकेंगे"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Juga menghapus tabel anonim lokal sehingga paket diagnostik lama tidak lagi bisa dilacak di Mac ini"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuove anche le mappe di oscuramento locali: i vecchi pacchetti diagnostici non saranno più risolvibili su questo Mac"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカル保存された匿名化対応表も同時に消去されるため、過去の診断パッケージは照合できなくなります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로컬에 저장된 익명화 매핑 표도 함께 삭제되어 이전 진단 패키지의 토큰을 더 이상 조회할 수 없게 됩니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwijdert ook lokaal opgeslagen anonimiseringstabellen, zodat oude pakketten niet meer opgezocht kunnen worden"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuwa też lokalne tabele anonimizacji, więc starszych pakietów diagnostycznych nie będzie już można rozszyfrować"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Também remove os mapas de anonimização locais; pacotes antigos não poderão mais ser consultados neste Mac"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Также удалит локальные таблицы обезличивания, поэтому токены из старых архивов больше нельзя будет расшифровать"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "จะลบตารางจับคู่โทเค็นบนเครื่องไปพร้อมกัน ทำให้ไม่สามารถค้นหาข้อมูลจากแพ็กเกจวินิจฉัยเก่าได้อีก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerel olarak saklanan anonimleştirme tablolarını da siler; eski tanılama paketleri artık bu Mac’te çözülemez"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đồng thời xóa bảng đối chiếu ẩn danh lưu trên máy, nên các gói chẩn đoán cũ sẽ không thể tra cứu lại nữa"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同时会清除本机保存的脱敏代号对照表，旧诊断包将无法再在本机反查"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同時會清除本機儲存的脫敏代號對照表，舊診斷包將無法再在本機反查"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同時會清除夲机儲存的脫敏代號對照表，舊診斷包將無法再在夲机反查"
           }
         }
       }

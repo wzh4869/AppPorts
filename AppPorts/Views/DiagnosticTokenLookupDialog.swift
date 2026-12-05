@@ -1,5 +1,6 @@
 import AppKit
 import Darwin
+import SwiftUI
 
 @MainActor
 enum DiagnosticTokenLookupDialog {
@@ -88,342 +89,305 @@ enum DiagnosticTokenLookupDialog {
         )
     }
 
-    static func run(mapStore: DiagnosticRedactionMapStore) {
-        let layoutDirection: NSUserInterfaceLayoutDirection =
-            LanguageManager.shared.layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight
-        let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 540, height: 380),
-            styleMask: [.titled, .closable],
-            backing: .buffered,
-            defer: false
+    static func makeClearRecordsRequest(onConfirm: @escaping () -> Void) -> WarningSheetRequest {
+        WarningSheetRequest(
+            title: "确定要清除所有本机脱敏对照记录吗？".localized,
+            icon: "trash.fill",
+            tint: .red,
+            intro: "本机脱敏对照记录清除后无法恢复：".localized,
+            bullets: [
+                WarningBullet("magnifyingglass", "清除后将无法通过本机查找历史诊断包中的脱敏代号".localized),
+                WarningBullet("doc.text", "不会影响已导出的诊断包，也不会删除本地日志文件".localized)
+            ],
+            actions: [
+                WarningAction("清除本机对照记录".localized, style: .destructive, isDefault: false, handler: onConfirm)
+            ]
         )
-        panel.title = "查找脱敏代号".localized
-        panel.isReleasedWhenClosed = false
-        let contentView = DiagnosticTokenLookupView(mapStore: mapStore)
-        contentView.userInterfaceLayoutDirection = layoutDirection
-        panel.contentView = contentView
-        panel.delegate = contentView
-        contentView.layoutSubtreeIfNeeded()
-        panel.setContentSize(NSSize(width: 540, height: max(360, contentView.fittingSize.height)))
-        panel.center()
-        defer { panel.orderOut(nil) }
-        _ = NSApp.runModal(for: panel)
+    }
+
+    static func run(mapStore: DiagnosticRedactionMapStore) {
+        AppModalPanel.run(
+            title: "查找脱敏代号".localized,
+            width: 540,
+            minHeight: 220,
+            closeResponse: .OK
+        ) { stopModal in
+            DiagnosticTokenLookupSheetView(mapStore: mapStore) {
+                stopModal(.OK)
+            }
+        }
     }
 }
 
+/// 「查找脱敏代号」弹窗主视图，复用与导出诊断包、WarningSheet 一致的图标标题 + 要点 + 文档链接排版。
 @MainActor
-private final class DiagnosticTokenLookupView: NSView, NSWindowDelegate, NSTextFieldDelegate {
-    private let mapStore: DiagnosticRedactionMapStore
-    private var records: [DiagnosticRedactionMapRecord] = []
-    private var currentResult: DiagnosticTokenLookupResult?
-    private var primaryDisplayText: String = ""
-    private var primaryExistingPath: String?
+struct DiagnosticTokenLookupSheetView: View {
+    let mapStore: DiagnosticRedactionMapStore
+    let onClose: () -> Void
 
-    private let batchPopup = NSPopUpButton(frame: .zero, pullsDown: false)
-    private let queryField = NSTextField(frame: .zero)
-    private let statusLabel = NSTextField(wrappingLabelWithString: "")
-    private let restoredTextLabel = NSTextField(wrappingLabelWithString: "")
-    private let tokenDetailsLabel = NSTextField(wrappingLabelWithString: "")
-    private let missingPathLabel = NSTextField(wrappingLabelWithString: "该路径当前不存在，文件可能已被移动或删除。".localized)
-    private let revealButton = NSButton(title: "在 Finder 中显示".localized, target: nil, action: nil)
-    private let copyButton = NSButton(title: "复制".localized, target: nil, action: nil)
-    private let clearButton = NSButton(title: "清除本机对照记录".localized, target: nil, action: nil)
-    private let closeButton = NSButton(title: "关闭".localized, target: nil, action: nil)
+    @State private var records: [DiagnosticRedactionMapRecord] = []
+    @State private var selectedExportID: String? = nil
+    @State private var query = ""
+    @State private var clearRecordsRequest: WarningSheetRequest?
+    @ObservedObject private var languageManager = LanguageManager.shared
 
-    init(mapStore: DiagnosticRedactionMapStore) {
+    private let sheetWidth: CGFloat = 540
+
+    init(
+        mapStore: DiagnosticRedactionMapStore,
+        initialQuery: String = "",
+        onClose: @escaping () -> Void = {}
+    ) {
         self.mapStore = mapStore
-        super.init(frame: NSRect(x: 0, y: 0, width: 540, height: 380))
-        setupUI()
-        reloadRecords()
+        self._query = State(initialValue: initialQuery)
+        self._records = State(initialValue: mapStore.listRecords())
+        self.onClose = onClose
     }
 
-    required init?(coder: NSCoder) { return nil }
-
-    private func setupUI() {
-        let introLabel = NSTextField(
-            wrappingLabelWithString: "粘贴诊断包里的代号（如 <item_3f8a>）或整行脱敏路径，即可对照本机记录还原真实路径。本机对照表不会包含在导出的诊断包中。".localized
-        )
-        introLabel.font = .systemFont(ofSize: NSFont.systemFontSize)
-        introLabel.preferredMaxLayoutWidth = 500
-
-        let batchLabel = NSTextField(labelWithString: "导出批次".localized)
-        batchLabel.setContentHuggingPriority(.required, for: .horizontal)
-        batchLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-
-        batchPopup.target = self
-        batchPopup.action = #selector(batchSelectionChanged)
-        batchPopup.setAccessibilityLabel("导出批次".localized)
-
-        let queryLabel = NSTextField(labelWithString: "脱敏代号或路径".localized)
-        queryLabel.setContentHuggingPriority(.required, for: .horizontal)
-        queryLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
-
-        queryField.placeholderString = "粘贴代号或整行脱敏路径…".localized
-        queryField.delegate = self
-        queryField.lineBreakMode = .byTruncatingHead
-        queryField.setAccessibilityLabel("脱敏代号或路径".localized)
-
-        let resultCard = NSBox()
-        resultCard.titlePosition = .noTitle
-        resultCard.boxType = .custom
-        resultCard.borderType = .lineBorder
-        resultCard.borderWidth = 1
-        resultCard.cornerRadius = 8
-        resultCard.borderColor = .separatorColor
-        resultCard.fillColor = .controlBackgroundColor
-        resultCard.contentViewMargins = NSSize(width: 12, height: 12)
-
-        let resultTitle = NSTextField(labelWithString: "还原结果".localized)
-        resultTitle.font = .systemFont(ofSize: NSFont.smallSystemFontSize, weight: .semibold)
-        resultTitle.textColor = .secondaryLabelColor
-
-        statusLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        statusLabel.textColor = .secondaryLabelColor
-        statusLabel.preferredMaxLayoutWidth = 472
-
-        restoredTextLabel.font = .monospacedSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
-        restoredTextLabel.textColor = .labelColor
-        restoredTextLabel.isSelectable = true
-        restoredTextLabel.preferredMaxLayoutWidth = 472
-
-        tokenDetailsLabel.font = .monospacedSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
-        tokenDetailsLabel.textColor = .secondaryLabelColor
-        tokenDetailsLabel.isSelectable = true
-        tokenDetailsLabel.preferredMaxLayoutWidth = 472
-
-        missingPathLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-        missingPathLabel.textColor = .systemOrange
-        missingPathLabel.preferredMaxLayoutWidth = 472
-        missingPathLabel.isHidden = true
-
-        revealButton.bezelStyle = .rounded
-        revealButton.target = self
-        revealButton.action = #selector(revealInFinder)
-        revealButton.isEnabled = false
-
-        copyButton.bezelStyle = .rounded
-        copyButton.target = self
-        copyButton.action = #selector(copyRestoredResult)
-        copyButton.isEnabled = false
-
-        let cardStack = NSStackView(views: [
-            resultTitle,
-            statusLabel,
-            restoredTextLabel,
-            tokenDetailsLabel,
-            missingPathLabel
-        ])
-        cardStack.orientation = .vertical
-        cardStack.alignment = .leading
-        cardStack.spacing = 6
-        cardStack.translatesAutoresizingMaskIntoConstraints = false
-
-        let cardActionRow = NSStackView(views: [revealButton, copyButton])
-        cardActionRow.orientation = .horizontal
-        cardActionRow.spacing = 8
-        cardActionRow.translatesAutoresizingMaskIntoConstraints = false
-
-        if let cardContent = resultCard.contentView {
-            cardContent.addSubview(cardStack)
-            cardContent.addSubview(cardActionRow)
-            NSLayoutConstraint.activate([
-                cardStack.topAnchor.constraint(equalTo: cardContent.topAnchor),
-                cardStack.leadingAnchor.constraint(equalTo: cardContent.leadingAnchor),
-                cardStack.trailingAnchor.constraint(equalTo: cardContent.trailingAnchor),
-                cardActionRow.topAnchor.constraint(equalTo: cardStack.bottomAnchor, constant: 10),
-                cardActionRow.leadingAnchor.constraint(equalTo: cardContent.leadingAnchor),
-                cardActionRow.bottomAnchor.constraint(equalTo: cardContent.bottomAnchor)
-            ])
-        }
-
-        clearButton.bezelStyle = .rounded
-        clearButton.target = self
-        clearButton.action = #selector(confirmClearRecords)
-
-        closeButton.bezelStyle = .rounded
-        closeButton.target = self
-        closeButton.action = #selector(closePanel)
-        closeButton.keyEquivalent = "\u{1b}"
-
-        let views: [NSView] = [
-            introLabel, batchLabel, batchPopup, queryLabel, queryField,
-            resultCard, clearButton, closeButton
-        ]
-        for view in views {
-            view.translatesAutoresizingMaskIntoConstraints = false
-            addSubview(view)
-        }
-
-        NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: 540),
-
-            introLabel.topAnchor.constraint(equalTo: topAnchor, constant: 20),
-            introLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 20),
-            introLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -20),
-
-            batchLabel.topAnchor.constraint(equalTo: introLabel.bottomAnchor, constant: 16),
-            batchLabel.leadingAnchor.constraint(equalTo: introLabel.leadingAnchor),
-            batchPopup.centerYAnchor.constraint(equalTo: batchLabel.centerYAnchor),
-            batchPopup.leadingAnchor.constraint(equalTo: queryField.leadingAnchor),
-            batchPopup.trailingAnchor.constraint(equalTo: introLabel.trailingAnchor),
-
-            queryLabel.topAnchor.constraint(equalTo: batchPopup.bottomAnchor, constant: 12),
-            queryLabel.leadingAnchor.constraint(equalTo: introLabel.leadingAnchor),
-            queryField.centerYAnchor.constraint(equalTo: queryLabel.centerYAnchor),
-            queryField.leadingAnchor.constraint(equalTo: queryLabel.trailingAnchor, constant: 12),
-            queryField.trailingAnchor.constraint(equalTo: introLabel.trailingAnchor),
-
-            resultCard.topAnchor.constraint(equalTo: queryField.bottomAnchor, constant: 16),
-            resultCard.leadingAnchor.constraint(equalTo: introLabel.leadingAnchor),
-            resultCard.trailingAnchor.constraint(equalTo: introLabel.trailingAnchor),
-
-            clearButton.topAnchor.constraint(equalTo: resultCard.bottomAnchor, constant: 16),
-            clearButton.leadingAnchor.constraint(equalTo: introLabel.leadingAnchor),
-            clearButton.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -20),
-
-            closeButton.centerYAnchor.constraint(equalTo: clearButton.centerYAnchor),
-            closeButton.trailingAnchor.constraint(equalTo: introLabel.trailingAnchor),
-            closeButton.widthAnchor.constraint(greaterThanOrEqualToConstant: 80)
-        ])
-    }
-
-    private func reloadRecords() {
-        records = mapStore.listRecords()
-        batchPopup.removeAllItems()
-        batchPopup.addItem(withTitle: "全部本机记录（优先匹配最新）".localized)
-        for record in records {
-            batchPopup.addItem(withTitle: "\(record.exportID) (\(record.createdAt))")
-        }
-        let hasRecords = !records.isEmpty
-        batchPopup.isEnabled = hasRecords
-        queryField.isEnabled = hasRecords
-        clearButton.isEnabled = hasRecords
-        performLookup()
-    }
-
-    private func selectedExportID() -> String? {
-        let index = batchPopup.indexOfSelectedItem
-        guard index > 0, index - 1 < records.count else { return nil }
-        return records[index - 1].exportID
-    }
-
-    private func performLookup() {
-        currentResult = nil
-        primaryDisplayText = ""
-        primaryExistingPath = nil
-        missingPathLabel.isHidden = true
-
+    private var lookupOutcome: (
+        status: String,
+        selection: DiagnosticTokenLookupDialog.DisplaySelection?,
+        matchedTokens: [DiagnosticTokenLookupResult.MatchedToken],
+        isErrorStatus: Bool
+    ) {
         guard !records.isEmpty else {
-            statusLabel.stringValue = "尚未找到本机脱敏对照记录。请先导出一次默认脱敏诊断包。".localized
-            restoredTextLabel.stringValue = ""
-            tokenDetailsLabel.stringValue = ""
-            revealButton.isEnabled = false
-            copyButton.isEnabled = false
-            resizeHostingPanelIfNeeded()
-            return
+            return (
+                "尚未找到本机脱敏对照记录。请先导出一次默认脱敏诊断包。".localized,
+                nil,
+                [],
+                false
+            )
         }
-
-        let query = queryField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else {
-            statusLabel.stringValue = "请输入诊断包中的代号或整行脱敏路径。".localized
-            restoredTextLabel.stringValue = ""
-            tokenDetailsLabel.stringValue = ""
-            revealButton.isEnabled = false
-            copyButton.isEnabled = false
-            resizeHostingPanelIfNeeded()
-            return
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            return (
+                "请输入诊断包中的代号或整行脱敏路径。".localized,
+                nil,
+                [],
+                false
+            )
         }
-
-        guard let result = mapStore.lookup(query: query, preferredExportID: selectedExportID()) else {
-            statusLabel.stringValue = "未在本机对照记录中找到匹配的代号。请确认该诊断包是在当前设备导出的。".localized
-            restoredTextLabel.stringValue = ""
-            tokenDetailsLabel.stringValue = ""
-            revealButton.isEnabled = false
-            copyButton.isEnabled = false
-            resizeHostingPanelIfNeeded()
-            return
+        guard let result = mapStore.lookup(query: trimmed, preferredExportID: selectedExportID) else {
+            return (
+                "未在本机对照记录中找到匹配的代号。请确认该诊断包是在当前设备导出的。".localized,
+                nil,
+                [],
+                true
+            )
         }
-
-        currentResult = result
-        statusLabel.stringValue = String(format: "匹配记录：%@（%@）".localized, result.exportID, result.createdAt)
         let selection = DiagnosticTokenLookupDialog.resolveDisplaySelection(result: result)
-        primaryDisplayText = selection.primaryPath
-        primaryExistingPath = selection.revealPath
-        restoredTextLabel.stringValue = selection.primaryPath
+        return (
+            String(format: "匹配记录：%@（%@）".localized, result.exportID, result.createdAt),
+            selection,
+            result.matchedTokens,
+            false
+        )
+    }
 
-        var detailLines: [String] = []
-        if !result.matchedTokens.isEmpty {
-            detailLines.append(contentsOf: result.matchedTokens.map { "\($0.token) -> \($0.originalValue)" })
+    var body: some View {
+        let docsURL = DocumentationLink.url(page: "principles/logging", anchor: "token-lookup")
+        let outcome = lookupOutcome
+
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass.circle.fill")
+                    .font(.title2)
+                    .foregroundColor(.accentColor)
+                Text("查找脱敏代号".localized)
+                    .font(AppDialogTypography.title)
+                Spacer(minLength: 0)
+            }
+            .padding(.bottom, 14)
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 14) {
+                Text("粘贴诊断包里的代号（如 <item_3f8a>）或整行脱敏路径，对照本机记录还原真实路径。".localized)
+                    .font(AppDialogTypography.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    bulletRow(
+                        icon: "lock.shield",
+                        text: "对照表仅以私有权限保存在本机，绝不包含在导出的诊断包中".localized
+                    )
+                    bulletRow(
+                        icon: "clock.arrow.circlepath",
+                        text: "默认优先匹配最新导出批次，本机最多保留最近 10 份默认脱敏记录".localized
+                    )
+                }
+
+                Link(destination: docsURL) {
+                    HStack(spacing: 4) {
+                        Text("详情请参阅文档".localized)
+                        Image(systemName: "arrow.up.right.square")
+                    }
+                    .font(AppDialogTypography.body)
+                }
+                .help(docsURL.absoluteString)
+
+                Divider()
+                    .padding(.vertical, 2)
+
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .center, spacing: 10) {
+                        Text("导出批次".localized)
+                            .font(AppDialogTypography.body)
+                            .frame(width: 96, alignment: .leading)
+
+                        Picker("导出批次".localized, selection: $selectedExportID) {
+                            Text("全部本机记录（优先匹配最新）".localized).tag(String?.none)
+                            ForEach(records, id: \.exportID) { record in
+                                Text(verbatim: "\(record.exportID) (\(record.createdAt))")
+                                    .tag(Optional(record.exportID))
+                            }
+                        }
+                        .labelsHidden()
+                        .disabled(records.isEmpty)
+                    }
+
+                    HStack(alignment: .center, spacing: 10) {
+                        Text("脱敏代号或路径".localized)
+                            .font(AppDialogTypography.body)
+                            .frame(width: 96, alignment: .leading)
+
+                        TextField("粘贴代号或整行脱敏路径…".localized, text: $query)
+                            .textFieldStyle(.roundedBorder)
+                            .disabled(records.isEmpty)
+                    }
+                }
+
+                resultCard(outcome: outcome)
+            }
+            .padding(.vertical, 16)
+
+            Divider()
+
+            HStack(spacing: 12) {
+                Button("清除本机对照记录".localized) {
+                    clearRecordsRequest = DiagnosticTokenLookupDialog.makeClearRecordsRequest {
+                        mapStore.clearAll()
+                        query = ""
+                        selectedExportID = nil
+                        records = mapStore.listRecords()
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(records.isEmpty)
+
+                Spacer(minLength: 0)
+
+                Button("关闭".localized, action: onClose)
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.cancelAction)
+            }
+            .padding(.top, 14)
         }
-        if !selection.additionalPaths.isEmpty {
-            detailLines.append(contentsOf: selection.additionalPaths)
+        .padding(24)
+        .appDialogTypography()
+        .frame(width: sheetWidth)
+        .environment(\.layoutDirection, languageManager.layoutDirection)
+        .warningSheet($clearRecordsRequest)
+    }
+
+    private func bulletRow(icon: String, text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: icon)
+                .frame(width: 16)
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        tokenDetailsLabel.stringValue = detailLines.joined(separator: "\n")
-
-        revealButton.isEnabled = selection.revealPath != nil
-        missingPathLabel.isHidden = !selection.showsMissingPathWarning
-        copyButton.isEnabled = !selection.primaryPath.isEmpty
-        resizeHostingPanelIfNeeded()
+        .font(AppDialogTypography.body)
+        .foregroundColor(.secondary)
     }
 
-    private func resizeHostingPanelIfNeeded() {
-        guard let panel = window else { return }
-        layoutSubtreeIfNeeded()
-        let targetHeight = max(360, min(620, fittingSize.height))
-        var frame = panel.frame
-        let contentHeight = panel.contentRect(forFrameRect: frame).height
-        let delta = targetHeight - contentHeight
-        guard abs(delta) > 2 else { return }
-        frame.origin.y -= delta
-        frame.size.height += delta
-        panel.setFrame(frame, display: true)
-    }
+    @ViewBuilder
+    private func resultCard(
+        outcome: (
+            status: String,
+            selection: DiagnosticTokenLookupDialog.DisplaySelection?,
+            matchedTokens: [DiagnosticTokenLookupResult.MatchedToken],
+            isErrorStatus: Bool
+        )
+    ) -> some View {
+        let selection = outcome.selection
+        let primaryPath = selection?.primaryPath ?? ""
+        let revealPath = selection?.revealPath
+        let detailLines: [String] = {
+            var lines: [String] = []
+            if !outcome.matchedTokens.isEmpty {
+                lines.append(contentsOf: outcome.matchedTokens.map { "\($0.token) -> \($0.originalValue)" })
+            }
+            if let extra = selection?.additionalPaths, !extra.isEmpty {
+                lines.append(contentsOf: extra)
+            }
+            return lines
+        }()
 
-    func controlTextDidChange(_ obj: Notification) {
-        performLookup()
-    }
+        VStack(alignment: .leading, spacing: 8) {
+            Text("还原结果".localized)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundColor(.secondary)
 
-    @objc private func batchSelectionChanged() {
-        performLookup()
-    }
+            Text(outcome.status)
+                .font(.system(size: 11.5))
+                .foregroundColor(outcome.isErrorStatus ? .orange : .secondary)
+                .fixedSize(horizontal: false, vertical: true)
 
-    @objc private func revealInFinder() {
-        guard let path = primaryExistingPath else { return }
-        NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
-    }
+            if !primaryPath.isEmpty {
+                Text(verbatim: primaryPath)
+                    .font(.system(size: 12.5, design: .monospaced))
+                    .foregroundColor(.primary)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
-    @objc private func copyRestoredResult() {
-        guard !primaryDisplayText.isEmpty else { return }
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(primaryDisplayText, forType: .string)
-    }
+            if !detailLines.isEmpty {
+                Text(verbatim: detailLines.joined(separator: "\n"))
+                    .font(.system(size: 11, design: .monospaced))
+                    .foregroundColor(.secondary)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
-    @objc private func confirmClearRecords() {
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = "确定要清除所有本机脱敏对照记录吗？".localized
-        alert.informativeText = "清除后将无法通过本机查找历史诊断包中的脱敏代号，不影响已导出的诊断包和本地日志文件。".localized
-        if LanguageManager.shared.layoutDirection == .rightToLeft {
-            alert.window.contentView?.userInterfaceLayoutDirection = .rightToLeft
+            if selection?.showsMissingPathWarning == true {
+                Text("该路径当前不存在，文件可能已被移动或删除。".localized)
+                    .font(.system(size: 11.5))
+                    .foregroundColor(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 8) {
+                Button("在 Finder 中显示".localized) {
+                    guard let revealPath else { return }
+                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: revealPath)])
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(revealPath == nil)
+
+                Button("复制".localized) {
+                    guard !primaryPath.isEmpty else { return }
+                    let pasteboard = NSPasteboard.general
+                    pasteboard.clearContents()
+                    pasteboard.setString(primaryPath, forType: .string)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(primaryPath.isEmpty)
+            }
+            .padding(.top, 2)
         }
-        let confirmButton = alert.addButton(withTitle: "清除本机对照记录".localized)
-        confirmButton.hasDestructiveAction = true
-        confirmButton.keyEquivalent = ""
-        let cancelButton = alert.addButton(withTitle: "取消".localized)
-        cancelButton.keyEquivalent = "\r"
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        mapStore.clearAll()
-        queryField.stringValue = ""
-        reloadRecords()
-    }
-
-    @objc private func closePanel() {
-        NSApp.stopModal(withCode: .OK)
-    }
-
-    func windowShouldClose(_ sender: NSWindow) -> Bool {
-        NSApp.stopModal(withCode: .OK)
-        return true
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.primary.opacity(0.035))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+        )
     }
 }

@@ -244,73 +244,142 @@ struct AppLibraryImageCreationSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text("创建 APFS 映像".localized).font(AppDialogTypography.title)
-                    Spacer()
-                }
-                Text("仅适用于 NAS（SMB 共享）或 exFAT / NTFS 等非 APFS 外置硬盘。如果移动硬盘本身已是 APFS 格式，直接选择文件夹即可，无需创建映像。".localized)
+        let docsURL = DocumentationLink.url(page: "storage-guide", anchor: "app-library-image")
+
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                Image(systemName: "externaldrive.badge.plus")
+                    .font(.title2)
+                    .foregroundColor(.accentColor)
+                Text("创建 APFS 映像".localized)
+                    .font(AppDialogTypography.title)
+                Spacer(minLength: 0)
+            }
+            .padding(.bottom, 14)
+
+            Divider()
+
+            VStack(alignment: .leading, spacing: 14) {
+                Text("为不支持 APFS 的外部存储创建一个按需扩容的虚拟 APFS 应用库映像。".localized)
                     .font(AppDialogTypography.body)
-                    .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-            }
-            HStack {
-                Text("存放位置".localized)
-                Text(directory?.path ?? "未选择".localized)
-                    .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                Spacer()
-                Button("选择文件夹".localized) { chooseDirectory() }
-            }
-            if recommendsDirectDirectory, let directory {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "info.circle")
-                        .foregroundStyle(.secondary)
-                        .padding(.top, 2)
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("所选位置已经是 APFS 移动硬盘，直接设为目标存储即可，无需额外创建磁盘映像（可直接使用整盘空间，也无需额外挂载步骤）。".localized)
-                            .font(AppDialogTypography.body)
-                            .foregroundStyle(.primary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Button("直接设为目标存储".localized) {
-                            onUseDirectory(directory)
-                        }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                VStack(alignment: .leading, spacing: 8) {
+                    bulletRow(
+                        icon: "network",
+                        text: "适用于 NAS（SMB 共享）或 exFAT / NTFS 等非 APFS 外置硬盘".localized
+                    )
+                    bulletRow(
+                        icon: "internaldrive",
+                        text: "如果移动硬盘本身已是 APFS 格式，直接选择文件夹即可，无需创建映像".localized
+                    )
+                    bulletRow(
+                        icon: "chart.pie",
+                        text: "映像按实际写入占用空间（受最大容量限制），同一映像请只在一台 Mac 上写入".localized
+                    )
+                    bulletRow(
+                        icon: "checkmark.circle",
+                        text: "创建后会切换为当前「目标存储」，后续迁移的应用与数据默认存入该映像".localized
+                    )
+                }
+
+                Link(destination: docsURL) {
+                    HStack(spacing: 4) {
+                        Text("详情请参阅文档".localized)
+                        Image(systemName: "arrow.up.right.square")
+                    }
+                    .font(AppDialogTypography.body)
+                }
+                .help(docsURL.absoluteString)
+
+                Divider()
+                    .padding(.vertical, 2)
+
+                HStack(alignment: .center, spacing: 10) {
+                    Text("存放位置".localized)
+                        .font(AppDialogTypography.body)
+                        .fixedSize()
+                    Text(directory?.path ?? "未选择".localized)
+                        .font(AppDialogTypography.body)
+                        .foregroundColor(directory == nil ? .secondary : .primary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(Color.primary.opacity(0.035))
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                        )
+                    Button("选择文件夹".localized) { chooseDirectory() }
                         .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .fixedSize()
+                }
+
+                if recommendsDirectDirectory, let directory {
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "info.circle")
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 2)
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("所选位置已经是 APFS 移动硬盘，直接设为目标存储即可，无需额外创建磁盘映像（可直接使用整盘空间，也无需额外挂载步骤）。".localized)
+                                .font(AppDialogTypography.body)
+                                .foregroundStyle(.primary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Button("直接设为目标存储".localized) {
+                                onUseDirectory(directory)
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color.primary.opacity(0.04))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                    )
+                }
+
+                HStack(spacing: 12) {
+                    HStack(spacing: 8) {
+                        Text("磁盘名称".localized)
+                            .font(AppDialogTypography.body)
+                            .fixedSize()
+                        TextField("磁盘名称".localized, text: $name)
+                    }
+                    HStack(spacing: 8) {
+                        Text("最大容量（GiB）".localized)
+                            .font(AppDialogTypography.body)
+                            .fixedSize()
+                        TextField("最大容量（GiB）".localized, text: $capacity)
+                            .frame(width: 90)
                     }
                 }
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(Color.primary.opacity(0.04))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
-                )
+
+                if let errorMessage {
+                    Text(errorMessage)
+                        .foregroundStyle(.red)
+                        .font(AppDialogTypography.body)
+                }
             }
-            TextField("磁盘名称".localized, text: $name)
-            HStack {
-                Text("最大容量（GiB）".localized)
-                TextField("最大容量（GiB）".localized, text: $capacity)
-                    .frame(width: 100)
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                Text("映像按实际写入占用空间，可存放在已挂载的 SMB 共享或非 APFS 外置盘中。创建后会切换为当前「目标存储」，后续迁移的应用和应用数据默认都会存入该映像（总占用受最大容量限制）。同一映像请只在一台 Mac 上写入。".localized)
-                    .font(AppDialogTypography.body)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Link(
-                    "查看完整说明".localized,
-                    destination: DocumentationLink.url(page: "storage-guide", anchor: "app-library-image")
-                )
-                .font(AppDialogTypography.body)
-            }
-            if let errorMessage { Text(errorMessage).foregroundStyle(.red).font(AppDialogTypography.body) }
-            HStack {
-                Button("取消".localized) { dismiss() }.keyboardShortcut(.cancelAction)
-                Spacer()
+            .padding(.vertical, 16)
+
+            Divider()
+
+            HStack(spacing: 12) {
+                Spacer(minLength: 0)
+                Button("取消".localized) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 Button("创建并使用".localized) {
                     guard let directory else { return }
                     do {
@@ -319,14 +388,27 @@ struct AppLibraryImageCreationSheet: View {
                         onCreate(directory, name, size)
                     } catch { errorMessage = error.localizedDescription }
                 }
+                .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
                 .disabled(directory == nil || name.isEmpty || capacity.isEmpty)
             }
+            .padding(.top, 14)
         }
         .textFieldStyle(.roundedBorder)
         .padding(24)
         .appDialogTypography()
         .frame(width: 520)
+    }
+
+    private func bulletRow(icon: String, text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: icon)
+                .frame(width: 16)
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(AppDialogTypography.body)
+        .foregroundColor(.secondary)
     }
 
     private func chooseDirectory() {

@@ -10,6 +10,7 @@
 //  - 不可逆操作可以要求先勾选「我已了解以上风险」才解锁。
 //
 
+import AppKit
 import SwiftUI
 
 /// 警示弹窗里的一个要点
@@ -291,5 +292,118 @@ extension WarningSheet {
             actions: request.actions,
             onResolve: onResolve
         )
+    }
+
+    /// 在非 SwiftUI 视图上下文中以模态面板形式展示 `WarningSheet`。
+    @MainActor
+    static func runModal(_ request: WarningSheetRequest) {
+        AppModalPanel.run(title: request.title, width: 520, minHeight: 220) { stopModal in
+            WarningSheet(request) {
+                stopModal(.OK)
+            }
+        }
+    }
+}
+
+/// 统一的模态面板宿主，消除 `.titled` 标题栏容器强制注入的顶部安全区留白，同时保留键盘焦点、阴影与 `Esc` 关闭。
+@MainActor
+enum AppModalPanel {
+    @discardableResult
+    static func run<Content: View>(
+        title: String,
+        width: CGFloat,
+        minHeight: CGFloat = 220,
+        closeResponse: NSApplication.ModalResponse = .cancel,
+        @ViewBuilder content: (_ stopModal: @escaping (NSApplication.ModalResponse) -> Void) -> Content
+    ) -> NSApplication.ModalResponse {
+        let layoutDirection: NSUserInterfaceLayoutDirection =
+            LanguageManager.shared.layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight
+        let stopModal: (NSApplication.ModalResponse) -> Void = { response in
+            NSApp.stopModal(withCode: response)
+        }
+        let panel = makePanel(title: title, width: width, minHeight: minHeight) {
+            stopModal(closeResponse)
+        }
+        let delegate = ModalCloseDelegate(response: closeResponse)
+        let hostingView = makeHostingView(
+            rootView: content(stopModal),
+            layoutDirection: layoutDirection
+        )
+        panel.contentView = hostingView
+        panel.delegate = delegate
+        hostingView.layoutSubtreeIfNeeded()
+        let fitting = hostingView.fittingSize
+        panel.setContentSize(NSSize(width: width, height: max(minHeight, fitting.height)))
+        panel.center()
+        panel.makeKeyAndOrderFront(nil)
+        defer { panel.orderOut(nil) }
+        return withExtendedLifetime(delegate) {
+            NSApp.runModal(for: panel)
+        }
+    }
+
+    static func makePanel(
+        title: String,
+        width: CGFloat,
+        minHeight: CGFloat,
+        onEscape: @escaping () -> Void = {}
+    ) -> NSPanel {
+        let panel = KeyableModalPanel(
+            contentRect: NSRect(x: 0, y: 0, width: width, height: minHeight),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        panel.onEscape = onEscape
+        panel.title = title
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.isMovableByWindowBackground = true
+        panel.isReleasedWhenClosed = false
+        return panel
+    }
+
+    static func makeHostingView<Content: View>(
+        rootView: Content,
+        layoutDirection: NSUserInterfaceLayoutDirection = .leftToRight
+    ) -> NSHostingView<AnyView> {
+        let cardSurface = rootView
+            .background(Color(nsColor: .windowBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
+            )
+        let hostingView = NSHostingView(rootView: AnyView(cardSurface))
+        hostingView.userInterfaceLayoutDirection = layoutDirection
+        if #available(macOS 13.3, *) {
+            hostingView.safeAreaRegions = []
+        }
+        return hostingView
+    }
+
+    private final class KeyableModalPanel: NSPanel {
+        var onEscape: (() -> Void)?
+
+        override var canBecomeKey: Bool { true }
+        override var canBecomeMain: Bool { true }
+
+        override func cancelOperation(_ sender: Any?) {
+            onEscape?()
+        }
+    }
+
+    private final class ModalCloseDelegate: NSObject, NSWindowDelegate {
+        let response: NSApplication.ModalResponse
+
+        init(response: NSApplication.ModalResponse) {
+            self.response = response
+        }
+
+        func windowShouldClose(_ sender: NSWindow) -> Bool {
+            NSApp.stopModal(withCode: response)
+            return true
+        }
     }
 }
