@@ -63,6 +63,11 @@
           "slug": "principles/macos-27",
           "name": "macOS 27 与迁移方式的变化",
           "icon": "ShieldCheck"
+        },
+        {
+          "slug": "principles/logging",
+          "name": "日志、诊断包与隐私保护",
+          "icon": "ScrollText"
         }
       ]
     },

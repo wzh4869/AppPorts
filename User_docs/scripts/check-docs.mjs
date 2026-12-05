@@ -18,8 +18,8 @@ async function html(file) {
   return cache.get(file);
 }
 const expected = [...navigation.main.flatMap(entry => entry.children ?? [entry]).map(entry => entry.slug), ...navigation.auxiliary].sort();
-assert.equal(expected.length, 30);
-assert.equal(pages.length, 90);
+assert.equal(expected.length, 31);
+assert.equal(pages.length, 93);
 for (const locale of locales) {
   assert.deepEqual(pages.filter(page => page.locale === locale).map(page => page.slug).sort(), expected);
   for (const group of ['text', 'provider', 'descriptions']) {
@@ -108,7 +108,7 @@ assert.equal(navigation.main[0].slug, 'AppPorts');
 assert.equal(navigation.main[1].slug, 'consensus');
 assert.equal(navigation.main.at(-1).slug, 'glossary');
 assert.equal(navigation.main.at(-1).name, '名词解释');
-assert.equal(navigation.main.flatMap(entry => entry.children ?? [entry]).length, 30);
+assert.equal(navigation.main.flatMap(entry => entry.children ?? [entry]).length, 31);
 assert.deepEqual(navigation.auxiliary, []);
 assert.equal(navigation.main[navigation.main.findIndex(entry => entry.slug === 'sponsor') + 1].slug, 'contributing');
 assert.deepEqual(navigation.main.filter(entry => entry.children).map(entry => entry.name), ['原理', '博客', '帮助与支持', '历史功能归档']);

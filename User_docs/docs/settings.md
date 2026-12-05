@@ -117,13 +117,13 @@ AppPorts 会保留仍有恢复价值的原包。在确认应用已经恢复官�
 
 主日志（`AppPorts_Log.txt`）与高频追踪日志（`AppPorts_Trace.txt`）按 `6:4` 比例各自独立滚动（每路各含 `.1.txt` 上一卷备份），总大小不超过所选上限；选为“不限”时不再轮转或截断本地日志。设置页同时显示当前日志总大小和日志存放路径，可通过“更换位置”或“恢复默认”修改存放目录（菜单栏日志菜单也提供“恢复默认”与“不限”档位）。
 
-点击“在 Finder 中查看”可打开当前日志目录；点击“清空日志”会弹出二次确认框，确认后将日志文件移入废纸篓（不支持废纸篓的路径才会直接删除），避免误删历史记录；点击“导出诊断包”（菜单栏“日志 → 导出诊断包”同样可用）会默认预填桌面保存路径，合并导出脱敏后的 `AppPorts_Log.share-safe.txt` 与 `AppPorts_Trace.share-safe.txt`，并跨重启保留最近 100 条操作摘要，同时对用户名、外置盘名称及 `smb://` / `afp://` 等网络共享地址脱敏。导出不会自动发送。
+点击“在 Finder 中查看”可打开当前日志目录；点击“清空日志”会弹出二次确认框，确认后将日志文件移入废纸篓（不支持废纸篓的路径才会直接删除），并同步清除本机保存的脱敏代号对照表，避免误删历史记录；点击“导出诊断包”（菜单栏“日志 → 导出诊断包”同样可用）会默认预填桌面保存路径，合并导出脱敏后的 `AppPorts_Log.share-safe.txt`、`AppPorts_Trace.share-safe.txt` 与近期操作摘要，并默认隐藏系统用户名、外置盘名称、自定义 `AppPorts-*` 卷名、社交账号目录、个人目录与文件名、`smb://` / `afp://` 等网络共享地址及主机名（仅保留 `.app` 名称、容器 ID 与扩展名等排障线索）。如确需完整路径或应用列表，可在弹窗按需勾选；导出不会自动发送。收到维护者指出的 `<item_xxxx>` 等代号后，可通过菜单栏「日志 → 查找脱敏代号…」在本机还原并定位文件。
 
 [![诊断包导出窗口。默认不勾选「允许包含本机应用列表」，保存位置由你选择。](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-diagnostics-zh-hans-3642bfd368e295ab.png?sign=3btk3NkmpVvvFpUOzeDTgATr2yBpS2IywUYGaiToDuY%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-diagnostics-zh-hans-3642bfd368e295ab.png?sign=3btk3NkmpVvvFpUOzeDTgATr2yBpS2IywUYGaiToDuY%3D%3A0)
 
 *诊断包导出窗口。默认不勾选「允许包含本机应用列表」，保存位置由你选择。*
 
-提交前检查内容，说明系统版本、AppPorts 版本、发生的操作和界面提示。见[反馈问题](/docs/faq#feedback)与[隐私政策](/docs/privacy)。
+对外反馈请使用「导出诊断包」，避免直接发送本地原始日志。提交前检查内容，说明系统版本、AppPorts 版本、发生的操作和界面提示。详见[日志、诊断包与隐私保护](/docs/principles/logging)、[反馈问题](/docs/faq#feedback)与[隐私政策](/docs/privacy)。
 
 ## 迁移结果系统通知 {#notifications}
 

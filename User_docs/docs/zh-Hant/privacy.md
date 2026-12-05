@@ -96,8 +96,9 @@ AppPorts（以下稱“本軟體”）是一款執行於 macOS 平臺的應用�
 “匯出診斷包”功能僅在您主動點選後執行，並且：
 
 - 匯出視窗預設預填桌面儲存路徑，最終儲存位置仍由您在系統儲存面板中自行選擇；
-- 匯出前，本軟體會合併產生脫敏後的主日誌（`AppPorts_Log.share-safe.txt`）、追蹤日誌（`AppPorts_Trace.share-safe.txt`）與近期操作摘要（僅在您主動勾選「允許包含本機應用程式列表」時才會附帶脫敏後的 `app-inventory.json`），並將日誌中的使用者名稱替換為 ~，將 /Users/＜使用者名稱＞ 替換為 /Users/＜redacted-user＞，對您的外部儲存介質名稱以及 `smb://`、`afp://`、`cifs://`、`nfs://` 等網路共享位址作脫敏處理；
-- 本軟體不會自動上傳該檔案，亦不會將其提供給任何第三方。是否將其提供給我們，完全由您自行決定。
+- 匯出前，本軟體會合併產生脫敏後的主日誌（`AppPorts_Log.share-safe.txt`）、追蹤日誌（`AppPorts_Trace.share-safe.txt`）與近期操作/失敗摘要（僅在您主動勾選「允許包含本機應用程式列表」時才會附帶脫敏後的 `app-inventory.json`）。預設模式下會將 `/Users/<使用者名稱>` 替換為 `/Users/<redacted-user>`，並對外部儲存介質名稱、自訂 `AppPorts-*` 卷名中的個人名稱、社群帳號目錄（映射為 `<account_xxxx>`）、個人子目錄與檔案名稱（映射為 `<item_xxxx>`，保留應用名稱、容器 ID 與副檔名）、`smb://` / `afp://` / `cifs://` / `nfs://` 等網路共享位址以及本機主機名稱作脫敏處理；僅當您主動勾選「允許包含完整檔案名稱與子目錄路徑」時才放開具體子目錄與檔案名稱，其餘隱私欄位仍保持隱藏；
+- 每次預設脫敏匯出會在本機私有目錄 `~/Library/Application Support/AppPorts/DiagnosticMaps/`（檔案權限 `0600`，最多保留最近 10 份）留存單向反查所需的代號對照表，供「日誌 → 查詢脫敏代號…」在本機還原，該對照表絕不會寫入匯出目標目錄或 `.zip` 診斷包，且會在清空日誌時一併清除；
+- 本軟體不會自動上傳該檔案，亦不會將其提供給任何第三方。是否將其提供給我們，完全由您自行決定。脫敏規則、打包清單與邊界詳見[日誌、診斷包與隱私保護](/docs/principles/logging)。
 
 [![診斷套件匯出視窗。「允許包含本機應用程式列表」預設未勾選，儲存位置由你選擇。](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-diagnostics-zh-hant-d7fd49f9e2edd480.png?sign=eEyRHO9j7fYJVQpO4Cr0k-D5We0xG7OvPDweQHDFVoI%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-diagnostics-zh-hant-d7fd49f9e2edd480.png?sign=eEyRHO9j7fYJVQpO4Cr0k-D5We0xG7OvPDweQHDFVoI%3D%3A0)
 

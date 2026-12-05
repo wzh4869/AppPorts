@@ -117,13 +117,13 @@ AppPorts 會保留仍有恢復價值的原包。在確認應用已經恢復官�
 
 主日誌（`AppPorts_Log.txt`）與高頻追蹤日誌（`AppPorts_Trace.txt`）按 `6:4` 比例各自獨立滾動（每路各含 `.1.txt` 上一卷備份），總大小不超過所選上限；選為「不限」時不再輪轉或截斷本機日誌。設定頁同時顯示目前日誌總大小與日誌存放路徑，可透過「更改地點」或「恢復預設」變更存放目錄（選單欄日誌選單亦提供「恢復預設」與「不限」檔位）。
 
-點選「在 Finder 中檢視」可開啟目前日誌目錄；點選「清空日誌」會跳出二次確認框，確認後將日誌檔案移入廢紙簍（不支援廢紙簍的路徑才會直接刪除），避免誤刪歷史記錄；點選「匯出診斷包」（選單欄「日誌 → 匯出診斷包」同樣可用）會預設預填桌面儲存路徑，合併匯出脫敏後的 `AppPorts_Log.share-safe.txt` 與 `AppPorts_Trace.share-safe.txt`，並跨重啟保留最近 100 筆操作摘要，同時對使用者名稱、外接磁碟名稱及 `smb://` / `afp://` 等網路共享位址脫敏。匯出不會自動傳送。
+點選「在 Finder 中檢視」可開啟目前日誌目錄；點選「清空日誌」會跳出二次確認框，確認後將日誌檔案移入廢紙簍（不支援廢紙簍的路徑才會直接刪除），並同步清除本機儲存的脫敏代號對照表，避免誤刪歷史記錄；點選「匯出診斷包」（選單欄「日誌 → 匯出診斷包」同樣可用）會預設預填桌面儲存路徑，合併匯出脫敏後的 `AppPorts_Log.share-safe.txt`、`AppPorts_Trace.share-safe.txt` 與近期操作摘要，並預設隱藏系統使用者名稱、外接磁碟名稱、自訂 `AppPorts-*` 卷名、社群帳號目錄、個人目錄與檔案名稱、`smb://` / `afp://` 等網路共享位址及主機名稱（僅保留 `.app` 名稱、容器 ID 與副檔名等排障線索）。如確需完整路徑或應用程式列表，可在視窗按需勾選；匯出不會自動傳送。收到維護者指出的 `<item_xxxx>` 等代號後，可透過選單列「日誌 → 查詢脫敏代號…」在本機還原並定位檔案。
 
 [![診斷套件匯出視窗。「允許包含本機應用程式列表」預設未勾選，儲存位置由你選擇。](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-diagnostics-zh-hant-d7fd49f9e2edd480.png?sign=eEyRHO9j7fYJVQpO4Cr0k-D5We0xG7OvPDweQHDFVoI%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-diagnostics-zh-hant-d7fd49f9e2edd480.png?sign=eEyRHO9j7fYJVQpO4Cr0k-D5We0xG7OvPDweQHDFVoI%3D%3A0)
 
 *診斷套件匯出視窗。「允許包含本機應用程式列表」預設未勾選，儲存位置由你選擇。*
 
-提交前檢查內容，說明系統版本、AppPorts 版本、發生的操作和介面提示。見[反饋問題](/docs/faq#feedback)與[隱私政策](/docs/privacy)。
+對外回饋請使用「匯出診斷包」，避免直接傳送本機原始日誌。提交前檢查內容，說明系統版本、AppPorts 版本、發生的操作和介面提示。詳見[日誌、診斷包與隱私保護](/docs/principles/logging)、[反饋問題](/docs/faq#feedback)與[隱私政策](/docs/privacy)。
 
 ## 遷移結果系統通知 {#notifications}
 
