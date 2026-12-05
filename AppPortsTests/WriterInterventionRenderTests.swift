@@ -61,6 +61,121 @@ final class WriterInterventionRenderTests: XCTestCase {
     }
 
     @MainActor
+    func testRenderUpdatedFiveDialogs() async throws {
+        guard let path = ProcessInfo.processInfo.environment["APPPORTS_RENDER_UI_OUTPUT"], path.hasPrefix("/") else {
+            throw XCTSkip("Set APPPORTS_RENDER_UI_OUTPUT")
+        }
+        let output = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+
+        let originalLang = LanguageManager.shared.language
+        LanguageManager.shared.language = "zh-Hans"
+        defer { LanguageManager.shared.language = originalLang }
+
+        // 1. 自选目录「选择迁移方式」（改造后 WarningSheet）
+        let carrierSheet = WarningSheet(
+            CustomDirsView.makeCarrierChoiceRequest(onLink: {}, onVolume: {}, onCancel: {})
+        )
+        try await renderSheetCard(carrierSheet, name: "updated-1-carrier-choice", dark: false, to: output)
+
+        // 2.「保留副本并结束清理？」（改造后 WarningSheet）
+        let keepSheet = WarningSheet(
+            DataCleanupResolutionSheet.makeKeepConfirmationRequest {}
+        )
+        try await renderSheetCard(keepSheet, name: "updated-2-keep-cleanup", dark: false, to: output)
+
+        // 3.「请先将 AppPorts 放入“应用程序”文件夹」（改造后 WarningSheet）
+        let installSheet = WarningSheet(
+            AppInstallationLocation.makeGuidanceRequest {}
+        )
+        try await renderSheetCard(installSheet, name: "updated-3-install-location", dark: false, to: output)
+
+        // 4.「创建 APFS 映像」（改造后 AppLibraryImageCreationSheet）
+        let imageSheet = AppLibraryImageCreationSheet(
+            initialDirectory: nil,
+            onCreate: { _, _, _ in },
+            onUseDirectory: { _ in }
+        )
+        try await renderSheetCard(imageSheet, name: "updated-4-create-apfs-image", dark: false, to: output)
+
+        // 5a.「查找脱敏代号」（改造后 DiagnosticTokenLookupSheetView，附带一条真实示例映射以便看清结果卡片）
+        let tempMapDir = FileManager.default.temporaryDirectory.appendingPathComponent("RenderTokenMap-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempMapDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempMapDir) }
+        let mapStore = DiagnosticRedactionMapStore(directoryURL: tempMapDir)
+        try mapStore.save(
+            DiagnosticRedactionMapRecord(
+                exportID: "20261205-155000-3f8a",
+                createdAt: "2026-12-05 15:50:00",
+                tokens: ["<item_9c12>": "2026-review"],
+                paths: [.init(redactedPath: "~/Documents/<item_9c12>.xlsx", originalPath: "/Users/alex/Documents/2026-review.xlsx")]
+            )
+        )
+        let lookupSheet = DiagnosticTokenLookupSheetView(
+            mapStore: mapStore,
+            initialQuery: "~/Documents/<item_9c12>.xlsx"
+        )
+        try await renderSheetCard(lookupSheet, name: "updated-5a-token-lookup", dark: false, to: output)
+
+        // 5b.「确定要清空日志吗？」（改造后 WarningSheet）
+        let clearLogsSheet = WarningSheet(
+            AppLogger.makeClearLogConfirmationRequest {}
+        )
+        try await renderSheetCard(clearLogsSheet, name: "updated-5b-clear-logs", dark: false, to: output)
+
+        // 5c.「确定要清除所有本机脱敏对照记录吗？」（改造后 WarningSheet）
+        let clearRecordsSheet = WarningSheet(
+            DiagnosticTokenLookupDialog.makeClearRecordsRequest {}
+        )
+        try await renderSheetCard(clearRecordsSheet, name: "updated-5c-clear-token-records", dark: false, to: output)
+    }
+
+    @MainActor
+    func testModalPanelHasNoTopSafeAreaForehead() async throws {
+        let suite = "AppPortsPanelAudit-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let tempMapDir = FileManager.default.temporaryDirectory.appendingPathComponent("PanelAudit-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempMapDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempMapDir) }
+        let mapStore = DiagnosticRedactionMapStore(directoryURL: tempMapDir)
+
+        let baselineView = DiagnosticTokenLookupSheetView(mapStore: mapStore)
+            .defaultAppStorage(defaults)
+        let baselineHost = NSHostingView(rootView: baselineView)
+        baselineHost.layoutSubtreeIfNeeded()
+        let baselineHeight = baselineHost.fittingSize.height
+
+        let panel = AppModalPanel.makePanel(title: "查找脱敏代号".localized, width: 540, minHeight: 220)
+        let hostingView = AppModalPanel.makeHostingView(
+            rootView: DiagnosticTokenLookupSheetView(mapStore: mapStore)
+                .defaultAppStorage(defaults)
+        )
+        panel.contentView = hostingView
+        hostingView.layoutSubtreeIfNeeded()
+        let panelHeight = hostingView.fittingSize.height
+        panel.setContentSize(NSSize(width: 540, height: max(220, panelHeight)))
+        panel.setFrameOrigin(NSPoint(x: -10_000, y: 0))
+        panel.orderFront(nil)
+        defer { panel.close() }
+        hostingView.layoutSubtreeIfNeeded()
+        try await Task.sleep(nanoseconds: 150_000_000)
+        hostingView.layoutSubtreeIfNeeded()
+
+        XCTAssertEqual(hostingView.safeAreaInsets.top, 0, accuracy: 0.5)
+        XCTAssertEqual(panel.contentView?.frame.height ?? 0, baselineHeight, accuracy: 2.0)
+
+        if let outputPath = ProcessInfo.processInfo.environment["APPPORTS_RENDER_UI_OUTPUT"], !outputPath.isEmpty {
+            let dir = URL(fileURLWithPath: outputPath, isDirectory: true)
+            let bitmap = try XCTUnwrap(hostingView.bitmapImageRepForCachingDisplay(in: hostingView.bounds))
+            hostingView.cacheDisplay(in: hostingView.bounds, to: bitmap)
+            try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                .write(to: dir.appendingPathComponent("updated-5a-live-panel.png"))
+        }
+    }
+
+    @MainActor
     private func renderSheetCard<V: View>(_ view: V, name: String, dark: Bool, to dir: URL) async throws {
         let suite = "AppPortsRender-\(UUID().uuidString)"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
