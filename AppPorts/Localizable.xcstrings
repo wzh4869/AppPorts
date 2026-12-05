@@ -199879,138 +199879,138 @@
         }
       }
     },
-    "全新液态玻璃图标与四款图标切换" : {
+    "应用图标焕新，四款风格随时切换" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "أيقونة الزجاج السائل الجديدة والتبديل بين 4 أيقونات"
+            "value" : "أيقونة تطبيق متجددة، بدّل بين أربعة أنماط في أي وقت"
           }
         },
         "br" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "⠠⠝⠑⠺ ⠠⠇⠊⠟⠥⠊⠙ ⠠⠛⠇⠁⠎⠎ ⠠⠊⠉⠕⠝ ⠁⠝⠙ ⠠⠋⠕⠥⠗ ⠠⠎⠺⠊⠞⠉⠓⠁⠃⠇⠑ ⠠⠎⠞⠽⠇⠑⠎"
+            "value" : "⠠⠗⠑⠋⠗⠑⠎⠓⠑⠙ ⠠⠁⠏⠏ ⠠⠊⠉⠕⠝⠂ ⠠⠋⠕⠥⠗ ⠠⠎⠞⠽⠇⠑⠎ ⠠⠁⠝⠽⠞⠊⠍⠑"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neues Liquid-Glass-Symbol und vier Symbolstile"
+            "value" : "Neues App-Symbol, jederzeit zwischen vier Stilen wechseln"
           }
         },
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "New Liquid Glass Icon and Four Switchable Styles"
+            "value" : "Refreshed App Icon, Four Styles Anytime"
           }
         },
         "eo" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nova likvovitra ikono kaj kvar ŝanĝeblaj stiloj"
+            "value" : "Renovigita ap-ikono, ŝanĝu inter kvar stiloj iam ajn"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nuevo icono Liquid Glass y cuatro estilos intercambiables"
+            "value" : "Icono de app renovado, cambia entre cuatro estilos cuando quieras"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nouvelle icône Verre liquide et quatre styles au choix"
+            "value" : "Icône d’app renouvelée, quatre styles au choix à tout moment"
           }
         },
         "hi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "नया लिक्विड ग्लास आइकन और चार आइकन विकल्प"
+            "value" : "नया ऐप आइकन, कभी भी चार शैलियों में बदलें"
           }
         },
         "id" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ikon Liquid Glass Baru dan Empat Pilihan Gaya"
+            "value" : "Ikon Aplikasi Baru, Ganti Empat Gaya Kapan Saja"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nuova icona Liquid Glass e quattro stili selezionabili"
+            "value" : "Icona dell’app rinnovata, cambia tra quattro stili in qualsiasi momento"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新しいリキッドグラスアイコンと 4 種類のアイコン切替"
+            "value" : "アプリアイコンを刷新、4つのスタイルをいつでも切替"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "새로운 리퀴드 글래스 아이콘 및 4가지 아이콘 전환"
+            "value" : "새로워진 앱 아이콘, 4가지 스타일 언제든 전환"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nieuw Liquid Glass-icoon en vier wisselbare stijlen"
+            "value" : "Vernieuwd app-icoon, wissel op elk moment tussen vier stijlen"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nowa ikona Liquid Glass i cztery style do wyboru"
+            "value" : "Odświeżona ikona aplikacji, cztery style do wyboru w każdej chwili"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Novo ícone Liquid Glass e quatro estilos alternáveis"
+            "value" : "Ícone do app renovado, alterne entre quatro estilos quando quiser"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Новый значок Liquid Glass и четыре стиля на выбор"
+            "value" : "Обновлённый значок приложения — четыре стиля в любой момент"
           }
         },
         "th" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ไอคอน Liquid Glass ใหม่พร้อมตัวเลือก 4 สไตล์"
+            "value" : "ไอคอนแอปโฉมใหม่ สลับได้ 4 สไตล์ทุกเมื่อ"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yeni Sıvı Cam Simgesi ve Dört Simge Seçeneği"
+            "value" : "Yenilenen Uygulama Simgesi, Dört Stil Arasında İstediğiniz Zaman Geçiş Yapın"
           }
         },
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Biểu tượng Liquid Glass mới và bốn phong cách chuyển đổi"
+            "value" : "Biểu tượng ứng dụng mới mẻ, chuyển đổi bốn phong cách bất cứ lúc nào"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "全新液态玻璃图标与四款图标切换"
+            "value" : "应用图标焕新，四款风格随时切换"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "全新液態玻璃圖示與四款圖示切換"
+            "value" : "應用圖示煥新，四款風格隨時切換"
           }
         },
         "zh-martian" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "全新液態玻璃圖標與四款圖標切換"
+            "value" : "應用圖標煥新，四款風格隨時切換"
           }
         }
       }
@@ -206150,6 +206150,280 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "匹配記錄：%@（%@）"
+          }
+        }
+      }
+    },
+    "诊断包默认脱敏，日志隐私保护进阶" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حزم التشخيص تُخفى هويتها افتراضيًا، مع حماية متقدمة لخصوصية السجلات"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠠⠏⠁⠉⠅⠁⠛⠑⠎ ⠠⠗⠑⠙⠁⠉⠞⠑⠙ ⠃⠽ ⠠⠙⠑⠋⠁⠥⠇⠞⠂ ⠺⠊⠞⠓ ⠠⠁⠙⠧⠁⠝⠉⠑⠙ ⠠⠇⠕⠛ ⠠⠏⠗⠊⠧⠁⠉⠽"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnosepakete standardmäßig anonymisiert, mit erweitertem Protokolldatenschutz"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnostic Packages Redacted by Default, with Advanced Log Privacy"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnozaj pakaĵoj anonimitaj defaŭlte, kun altnivela protokola privateco"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquetes de diagnóstico anonimizados por defecto, con privacidad avanzada del registro"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquets de diagnostic anonymisés par défaut, avec une confidentialité avancée des journaux"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डायग्नोस्टिक पैकेज डिफ़ॉल्ट रूप से गोपनीय, उन्नत लॉग गोपनीयता सुरक्षा के साथ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paket diagnostik dianonimkan secara bawaan, dengan privasi log tingkat lanjut"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacchetti diagnostici anonimizzati per impostazione predefinita, con privacy avanzata dei log"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "診断パッケージを既定で匿名化、ログのプライバシー保護が進化"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "진단 패키지 기본 익명화, 로그 개인정보 보호 강화"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diagnosepakketten standaard geanonimiseerd, met geavanceerde logprivacy"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pakiety diagnostyczne domyślnie anonimizowane, z zaawansowaną ochroną prywatności dzienników"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacotes de diagnóstico anonimizados por padrão, com privacidade avançada de registos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пакеты диагностики по умолчанию анонимизируются, расширенная защита приватности журналов"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แพ็กเกจวินิจฉัยปิดบังข้อมูลตามค่าเริ่มต้น พร้อมการปกป้องความเป็นส่วนตัวของบันทึกขั้นสูง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanılama paketleri varsayılan olarak anonimleştirilir, gelişmiş günlük gizliliğiyle"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gói chẩn đoán được ẩn danh theo mặc định, kèm bảo vệ quyền riêng tư nhật ký nâng cao"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "诊断包默认脱敏，日志隐私保护进阶"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "診斷包預設脫敏，日誌隱私保護進階"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "診斷包預設脫敏，曰志隱私保護進階"
+          }
+        }
+      }
+    },
+    "导出的诊断包默认隐藏用户名、外置盘名、个人目录与文件名、社交账号、网络共享与主机名，只保留应用名与扩展名等排障线索；同一份包内使用一致代号，跨次导出无法关联。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تخفي حزم التشخيص المصدَّرة افتراضيًا أسماء المستخدمين وأسماء الأقراص الخارجية وأسماء المجلدات والملفات الشخصية والحسابات الاجتماعية ومشاركات الشبكة وأسماء المضيفين، ولا تحتفظ إلا بقرائن التشخيص مثل أسماء التطبيقات وامتدادات الملفات. وتظل الرموز متسقة داخل الحزمة الواحدة ولا يمكن ربطها بين عمليات تصدير مختلفة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠑⠭⠏⠕⠗⠞⠑⠙ ⠙⠊⠁⠛⠝⠕⠎⠞⠊⠉ ⠏⠁⠉⠅⠁⠛⠑⠎ ⠓⠊⠙⠑ ⠥⠎⠑⠗⠝⠁⠍⠑⠎⠂ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑ ⠝⠁⠍⠑⠎⠂ ⠏⠑⠗⠎⠕⠝⠁⠇ ⠋⠕⠇⠙⠑⠗ ⠁⠝⠙ ⠋⠊⠇⠑ ⠝⠁⠍⠑⠎⠂ ⠎⠕⠉⠊⠁⠇ ⠁⠉⠉⠕⠥⠝⠞ ⠠⠊⠠⠙⠎⠂ ⠝⠑⠞⠺⠕⠗⠅ ⠎⠓⠁⠗⠑⠎⠂ ⠁⠝⠙ ⠓⠕⠎⠞ ⠝⠁⠍⠑⠎ ⠃⠽ ⠙⠑⠋⠁⠥⠇⠞⠂ ⠅⠑⠑⠏⠊⠝⠛ ⠕⠝⠇⠽ ⠞⠗⠕⠥⠃⠇⠑⠎⠓⠕⠕⠞⠊⠝⠛ ⠉⠇⠥⠑⠎ ⠎⠥⠉⠓ ⠁⠎ ⠁⠏⠏ ⠝⠁⠍⠑⠎ ⠁⠝⠙ ⠋⠊⠇⠑ ⠑⠭⠞⠑⠝⠎⠊⠕⠝⠎⠲ ⠠⠞⠕⠅⠑⠝⠎ ⠎⠞⠁⠽ ⠉⠕⠝⠎⠊⠎⠞⠑⠝⠞ ⠺⠊⠞⠓⠊⠝ ⠕⠝⠑ ⠏⠁⠉⠅⠁⠛⠑ ⠁⠝⠙ ⠉⠁⠝⠝⠕⠞ ⠃⠑ ⠇⠊⠝⠅⠑⠙ ⠁⠉⠗⠕⠎⠎ ⠑⠭⠏⠕⠗⠞⠎⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportierte Diagnosepakete verbergen standardmäßig Benutzernamen, Namen externer Laufwerke, Namen persönlicher Ordner und Dateien, Social-Media-Konten, Netzwerkfreigaben und Hostnamen und behalten nur Diagnosehinweise wie App-Namen und Dateiendungen. Die Codes bleiben innerhalb eines Pakets konsistent und lassen sich nicht über Exporte hinweg verknüpfen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exported diagnostic packages hide usernames, external drive names, personal folder and file names, social account IDs, network shares, and host names by default, keeping only troubleshooting clues such as app names and file extensions. Tokens stay consistent within one package and cannot be linked across exports."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eksportitaj diagnozaj pakaĵoj defaŭlte kaŝas uzantnomojn, nomojn de eksteraj diskoj, nomojn de personaj dosierujoj kaj dosieroj, sociajn kontojn, retajn kunhavigojn kaj gastigajn nomojn, kaj konservas nur diagnozajn indicojn kiel aplikaĵnomojn kaj dosieretendaĵojn. La kodoj restas konsekvencaj ene de unu pakaĵo kaj ne povas esti ligitaj inter eksportoj."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los paquetes de diagnóstico exportados ocultan por defecto los nombres de usuario, de discos externos, de carpetas y archivos personales, las cuentas sociales, los recursos compartidos de red y los nombres de host, y solo conservan pistas de diagnóstico como los nombres de las apps y las extensiones. Los códigos son coherentes dentro de un mismo paquete y no se pueden vincular entre exportaciones."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les paquets de diagnostic exportés masquent par défaut les noms d’utilisateur, les noms de disques externes, les noms de dossiers et de fichiers personnels, les comptes sociaux, les partages réseau et les noms d’hôte, et ne conservent que des indices de dépannage comme les noms d’applications et les extensions. Les codes restent cohérents dans un même paquet et ne peuvent pas être reliés entre deux exports."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "निर्यात किए गए डायग्नोस्टिक पैकेज डिफ़ॉल्ट रूप से उपयोगकर्ता नाम, बाहरी ड्राइव के नाम, व्यक्तिगत फ़ोल्डर और फ़ाइल नाम, सोशल खाते, नेटवर्क शेयर और होस्ट नाम छिपाते हैं, और केवल ऐप नाम व फ़ाइल एक्सटेंशन जैसे निदान संकेत रखते हैं। एक ही पैकेज में कोड एकसमान रहते हैं और अलग-अलग निर्यातों के बीच उन्हें जोड़ा नहीं जा सकता।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paket diagnostik yang diekspor secara bawaan menyembunyikan nama pengguna, nama drive eksternal, nama folder dan berkas pribadi, akun sosial, berbagi jaringan, dan nama host, serta hanya menyimpan petunjuk diagnostik seperti nama aplikasi dan ekstensi berkas. Kode konsisten dalam satu paket dan tidak dapat ditautkan antar-ekspor."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I pacchetti diagnostici esportati nascondono per impostazione predefinita nomi utente, nomi dei dischi esterni, nomi di cartelle e file personali, account social, condivisioni di rete e nomi host, conservando solo indizi utili alla diagnosi come i nomi delle app e le estensioni. I codici restano coerenti nello stesso pacchetto e non possono essere collegati tra esportazioni diverse."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "書き出した診断パッケージは既定でユーザー名、外付けドライブ名、個人のフォルダ名とファイル名、SNSアカウント、ネットワーク共有、ホスト名を隠し、アプリ名と拡張子など調査の手がかりだけを残します。同一パッケージ内では同じコードが使われ、書き出しをまたいで関連付けることはできません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내보낸 진단 패키지는 기본적으로 사용자 이름, 외장 드라이브 이름, 개인 폴더 및 파일 이름, 소셜 계정, 네트워크 공유, 호스트 이름을 숨기고 앱 이름과 확장자 등 문제 해결 단서만 남깁니다. 같은 패키지 안에서는 동일한 코드가 사용되며, 내보내기 간에는 연결할 수 없습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geëxporteerde diagnosepakketten verbergen standaard gebruikersnamen, namen van externe schijven, namen van persoonlijke mappen en bestanden, sociale accounts, netwerkshares en hostnamen, en behouden alleen diagnosetips zoals appnamen en bestandsextensies. Codes blijven consistent binnen één pakket en kunnen niet tussen exports worden gekoppeld."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eksportowane pakiety diagnostyczne domyślnie ukrywają nazwy użytkowników, nazwy dysków zewnętrznych, nazwy prywatnych folderów i plików, konta społecznościowe, udostępnienia sieciowe i nazwy hostów, pozostawiając tylko wskazówki diagnostyczne, takie jak nazwy aplikacji i rozszerzenia plików. Kody są spójne w obrębie jednego pakietu i nie da się ich powiązać między eksportami."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os pacotes de diagnóstico exportados ocultam por padrão nomes de utilizador, nomes de discos externos, nomes de pastas e ficheiros pessoais, contas sociais, partilhas de rede e nomes de anfitrião, mantendo apenas pistas de diagnóstico como nomes de aplicações e extensões. Os códigos são consistentes dentro do mesmo pacote e não podem ser relacionados entre exportações."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Экспортируемые пакеты диагностики по умолчанию скрывают имена пользователей, названия внешних дисков, имена личных папок и файлов, учётные записи соцсетей, сетевые ресурсы и имена хостов, оставляя только подсказки для диагностики — названия приложений и расширения файлов. Коды единообразны внутри одного пакета и не позволяют связать разные экспорты."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แพ็กเกจวินิจฉัยที่ส่งออกจะซ่อนชื่อผู้ใช้ ชื่อไดรฟ์ภายนอก ชื่อโฟลเดอร์และไฟล์ส่วนตัว บัญชีโซเชียล การแชร์เครือข่าย และชื่อโฮสต์ตามค่าเริ่มต้น โดยเก็บไว้เฉพาะเบาะแสการวินิจฉัย เช่น ชื่อแอปและนามสกุลไฟล์ รหัสจะสอดคล้องกันภายในแพ็กเกจเดียว และไม่สามารถเชื่อมโยงระหว่างการส่งออกแต่ละครั้งได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dışa aktarılan tanılama paketleri varsayılan olarak kullanıcı adlarını, harici sürücü adlarını, kişisel klasör ve dosya adlarını, sosyal hesapları, ağ paylaşımlarını ve ana makine adlarını gizler; yalnızca uygulama adları ve dosya uzantıları gibi tanılama ipuçlarını bırakır. Kodlar aynı paket içinde tutarlıdır ve farklı dışa aktarımlar arasında ilişkilendirilemez."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gói chẩn đoán đã xuất mặc định ẩn tên người dùng, tên ổ đĩa ngoài, tên thư mục và tệp cá nhân, tài khoản mạng xã hội, chia sẻ mạng và tên máy chủ, chỉ giữ lại gợi ý chẩn đoán như tên ứng dụng và phần mở rộng tệp. Mã nhất quán trong cùng một gói và không thể liên kết giữa các lần xuất."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导出的诊断包默认隐藏用户名、外置盘名、个人目录与文件名、社交账号、网络共享与主机名，只保留应用名与扩展名等排障线索；同一份包内使用一致代号，跨次导出无法关联。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯出的診斷包預設隱藏使用者名稱、外置磁碟名稱、個人目錄與檔案名稱、社交帳號、網路共用與主機名稱，只保留應用程式名稱與副檔名等排障線索；同一份套件內使用一致代號，跨次匯出無法關聯。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "匯絀的診斷包預設隱藏詠户洺稱、外寘盤洺稱、個亽目录與文件洺稱、社交账號、網路共用與主機洺稱，只保留應詠洺稱與擴展洺等排障線索；同一份套件內使詠一致代號，跨次匯絀無法關聯。"
           }
         }
       }
