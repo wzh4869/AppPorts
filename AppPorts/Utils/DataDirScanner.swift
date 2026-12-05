@@ -18,18 +18,21 @@ private struct KnownDotFolder {
     let description: String
     let isMigratable: Bool
     let nonMigratableReason: String?
+    let checksEscapingRelativeSymlinks: Bool
 
     init(name: String, relativePath: String,
          priority: DataDirPriority = .recommended,
          description: String,
          isMigratable: Bool = true,
-         nonMigratableReason: String? = nil) {
+         nonMigratableReason: String? = nil,
+         checksEscapingRelativeSymlinks: Bool = false) {
         self.name = name
         self.relativePath = relativePath
         self.priority = priority
         self.description = description
         self.isMigratable = isMigratable
         self.nonMigratableReason = nonMigratableReason
+        self.checksEscapingRelativeSymlinks = checksEscapingRelativeSymlinks
     }
 }
 
@@ -793,7 +796,8 @@ actor DataDirScanner {
             name: "用户命令行工具",
             relativePath: ".local/bin",
             priority: .recommended,
-            description: "pipx 等安装的用户级命令行工具"
+            description: "pipx 等安装的用户级命令行工具",
+            checksEscapingRelativeSymlinks: true
         ),
         KnownDotFolder(
             name: "pipx 环境",
@@ -829,7 +833,7 @@ actor DataDirScanner {
             priority: .optional,
             description: ".local 下的库与共享数据",
             isMigratable: false,
-            nonMigratableReason: "该目录与工具运行的运行时环境耦合，整体迁移可能导致命令行工具失效"
+            nonMigratableReason: "该目录与工具运行环境耦合，整体迁移可能导致命令行工具失效"
         ),
         KnownDotFolder(
             name: ".config（工具配置）",
@@ -888,6 +892,12 @@ actor DataDirScanner {
             if directoryExistsOrIsSymlink(at: fullPath) {
                 let inspection = inspectItem(at: fullPath, type: .dotFolder)
                 applyInspectionResult(to: &item, inspection: inspection, externalRootURL: externalRootURL)
+                if known.checksEscapingRelativeSymlinks,
+                   item.isMigratable,
+                   item.status == DataDirStatus.local,
+                   Self.hasEscapingRelativeSymlink(in: fullPath) {
+                    item.symlinkMigrationBlockedReason = "该目录包含指向相邻目录的相对链接，仅支持挂载迁移".localized
+                }
                 results.append(item)
                 continue
             }
@@ -920,6 +930,66 @@ actor DataDirScanner {
             level: "TRACE"
         )
         return sortedResults
+    }
+
+    /// 检查目录内是否存在指向目录外部的相对符号链接（例如 `.local/bin/tool -> ../share/...`）。
+    ///
+    /// 这类目录若通过「符号链接迁移」搬到外置槽位，相对路径会在迁移前后指向不同目标而被 `TreeCopySession` 拦截；
+    /// 保留原路径的「挂载迁移」不受影响。只检查实际目录、不跟随符号链接深入子目录。
+    static func hasEscapingRelativeSymlink(in root: URL) -> Bool {
+        let canonicalRootURL = root.deletingLastPathComponent()
+            .resolvingSymlinksInPath()
+            .appendingPathComponent(root.lastPathComponent)
+            .standardizedFileURL
+        let canonicalRootPath = canonicalRootURL.path
+
+        var rootStat = stat()
+        guard lstat(canonicalRootPath, &rootStat) == 0,
+              (rootStat.st_mode & S_IFMT) == S_IFDIR else {
+            return false
+        }
+
+        let fm = FileManager.default
+        guard let enumerator = fm.enumerator(
+            at: canonicalRootURL,
+            includingPropertiesForKeys: [.isSymbolicLinkKey],
+            options: [],
+            errorHandler: { _, _ in true }
+        ) else {
+            return false
+        }
+
+        for case let entryURL as URL in enumerator {
+            let entryStandardized = entryURL.standardizedFileURL
+            if entryStandardized.deletingLastPathComponent().path == canonicalRootPath,
+               entryStandardized.lastPathComponent == ".appports-link-metadata.plist" {
+                continue
+            }
+
+            var entryStat = stat()
+            guard lstat(entryStandardized.path, &entryStat) == 0,
+                  (entryStat.st_mode & S_IFMT) == S_IFLNK else {
+                continue
+            }
+            enumerator.skipDescendants()
+
+            guard let rawTarget = try? fm.destinationOfSymbolicLink(atPath: entryStandardized.path),
+                  !rawTarget.isEmpty,
+                  !rawTarget.hasPrefix("/") else {
+                continue
+            }
+
+            let resolvedTarget = URL(
+                fileURLWithPath: rawTarget,
+                relativeTo: entryStandardized.deletingLastPathComponent()
+            ).standardizedFileURL.path
+
+            if resolvedTarget != canonicalRootPath && !resolvedTarget.hasPrefix(canonicalRootPath + "/") {
+                return true
+            }
+        }
+
+        return false
     }
 
     struct AppDataMeasurementTarget: Sendable {

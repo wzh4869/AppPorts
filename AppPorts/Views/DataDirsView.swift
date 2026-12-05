@@ -1968,6 +1968,10 @@ struct DataDirsView: View {
             askMountMigrate(item)
             return
         }
+        if item.symlinkMigrationBlockedReason != nil {
+            askMountMigrate(item)
+            return
+        }
 
         guard let dest = externalDriveURL else {
             AppLogger.shared.logError(

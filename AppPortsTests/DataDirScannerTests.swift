@@ -2477,4 +2477,103 @@ final class DataDirScannerTests: XCTestCase {
         XCTAssertEqual(androidItem.linkedDestination?.standardizedFileURL, legacyAndroidExternal.standardizedFileURL)
     }
 
+    func testLocalBinWithSiblingRelativeSymlinkBlocksOnlySymlinkMigration() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let localBin = workspace.homeURL.appendingPathComponent(".local/bin")
+        let siblingBin = workspace.homeURL.appendingPathComponent(".local/share/tool/bin")
+        try fileManager.createDirectory(at: localBin, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: siblingBin, withIntermediateDirectories: true)
+        let targetBinary = siblingBin.appendingPathComponent("tool")
+        try Data("bin".utf8).write(to: targetBinary)
+        try fileManager.createSymbolicLink(
+            atPath: localBin.appendingPathComponent("tool").path,
+            withDestinationPath: "../share/tool/bin/tool"
+        )
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("scanner-records.plist"))
+        )
+        let items = await scanner.scanKnownDotFolders()
+        let binItem = try XCTUnwrap(items.first { $0.path.standardizedFileURL == localBin.standardizedFileURL })
+
+        XCTAssertEqual(binItem.status, DataDirStatus.local)
+        XCTAssertTrue(binItem.isMigratable)
+        XCTAssertFalse(binItem.requiresMountMigration)
+        XCTAssertNotNil(binItem.symlinkMigrationBlockedReason)
+    }
+
+    func testLocalBinWithNestedEscapingRelativeSymlinkBlocksOnlySymlinkMigration() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let localBin = workspace.homeURL.appendingPathComponent(".local/bin")
+        let nestedDir = localBin.appendingPathComponent("sub")
+        let siblingBin = workspace.homeURL.appendingPathComponent(".local/share/tool/bin")
+        try fileManager.createDirectory(at: nestedDir, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: siblingBin, withIntermediateDirectories: true)
+        try Data("bin".utf8).write(to: siblingBin.appendingPathComponent("tool"))
+        try fileManager.createSymbolicLink(
+            atPath: nestedDir.appendingPathComponent("tool").path,
+            withDestinationPath: "../../share/tool/bin/tool"
+        )
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("scanner-records.plist"))
+        )
+        let items = await scanner.scanKnownDotFolders()
+        let binItem = try XCTUnwrap(items.first { $0.path.standardizedFileURL == localBin.standardizedFileURL })
+
+        XCTAssertEqual(binItem.status, DataDirStatus.local)
+        XCTAssertTrue(binItem.isMigratable)
+        XCTAssertFalse(binItem.requiresMountMigration)
+        XCTAssertNotNil(binItem.symlinkMigrationBlockedReason)
+    }
+
+    func testLocalBinWithInternalAndAbsoluteSymlinksAllowsSymlinkMigration() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let localBin = workspace.homeURL.appendingPathComponent(".local/bin")
+        let nestedDir = localBin.appendingPathComponent("sub")
+        try fileManager.createDirectory(at: nestedDir, withIntermediateDirectories: true)
+        let realTool = localBin.appendingPathComponent("real")
+        try Data("bin".utf8).write(to: realTool)
+        try fileManager.createSymbolicLink(
+            atPath: localBin.appendingPathComponent("alias").path,
+            withDestinationPath: "./real"
+        )
+        try fileManager.createSymbolicLink(
+            atPath: nestedDir.appendingPathComponent("alias").path,
+            withDestinationPath: "../real"
+        )
+        try fileManager.createSymbolicLink(
+            atPath: localBin.appendingPathComponent("env-link").path,
+            withDestinationPath: "/usr/bin/env"
+        )
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("scanner-records.plist"))
+        )
+        let items = await scanner.scanKnownDotFolders()
+        let binItem = try XCTUnwrap(items.first { $0.path.standardizedFileURL == localBin.standardizedFileURL })
+
+        XCTAssertEqual(binItem.status, DataDirStatus.local)
+        XCTAssertTrue(binItem.isMigratable)
+        XCTAssertFalse(binItem.requiresMountMigration)
+        XCTAssertNil(binItem.symlinkMigrationBlockedReason)
+    }
+
+    func testRelativeLinkChangesTargetErrorGuidesUserToMountMigration() throws {
+        let relativeDesc = try XCTUnwrap(TreeCopyError.relativeLinkChangesTarget("/tmp/bin/tool").errorDescription)
+        let genericDesc = try XCTUnwrap(TreeCopyError.unsafeLayout("/tmp/bin/tool").errorDescription)
+        XCTAssertFalse(relativeDesc.isEmpty)
+        XCTAssertNotEqual(relativeDesc, genericDesc)
+        XCTAssertTrue(relativeDesc.contains("挂载迁移".localized))
+    }
+
 }

@@ -214101,6 +214101,417 @@
           }
         }
       }
+    },
+    "该目录与工具运行环境耦合，整体迁移可能导致命令行工具失效" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يرتبط هذا الدليل ببيئة تشغيل الأدوات، وقد يؤدي ترحيله بالكامل إلى تعطّل أدوات سطر الأوامر"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠊⠎ ⠙⠊⠗⠑⠉⠞⠕⠗⠽ ⠊⠎ ⠉⠕⠥⠏⠇⠑⠙ ⠺⠊⠞⠓ ⠞⠓⠑ ⠞⠕⠕⠇⠎⠄ ⠗⠥⠝⠞⠊⠍⠑ ⠑⠝⠧⠊⠗⠕⠝⠍⠑⠝⠞⠆ ⠍⠊⠛⠗⠁⠞⠊⠝⠛ ⠊⠞ ⠁⠎ ⠁ ⠺⠓⠕⠇⠑ ⠍⠁⠽ ⠉⠁⠥⠎⠑ ⠠⠉⠠⠇⠠⠊ ⠞⠕⠕⠇⠎ ⠞⠕ ⠋⠁⠊⠇"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Ordner ist an die Laufzeitumgebung der Werkzeuge gekoppelt. Eine vollständige Migration kann Kommandozeilenwerkzeuge unbrauchbar machen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This directory is coupled with the tools' runtime environment; migrating it as a whole may cause CLI tools to fail"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĉi tiu dosierujo estas ligita al la rulmedio de la iloj; tuta migrado povas misfunkciigi komandliniajn ilojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta carpeta está acoplada al entorno de ejecución de las herramientas; migrarla por completo puede hacer que fallen las herramientas de línea de comandos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce dossier est couplé à l’environnement d’exécution des outils ; une migration complète peut rendre les outils en ligne de commande inopérants"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह फ़ोल्डर टूल के रनटाइम वातावरण से जुड़ा है; इसे पूरा माइग्रेट करने पर कमांड-लाइन टूल काम करना बंद कर सकते हैं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder ini terikat dengan lingkungan runtime alat; memigrasikan seluruhnya dapat membuat alat baris perintah tidak berfungsi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa cartella è accoppiata all’ambiente di runtime degli strumenti; migrarla per intero può rendere inutilizzabili gli strumenti da riga di comando"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このディレクトリはツールの実行環境に依存しているため、一括で移行するとCLIツールが動作しなくなる可能性があります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 디렉터리는 도구의 실행 환경과 결합되어 있어 전체를 마이그레이션하면 명령줄 도구가 작동하지 않을 수 있습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze map is gekoppeld aan de runtime-omgeving van de tools; alles migreren kan opdrachtregelprogramma’s onbruikbaar maken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten katalog jest powiązany ze środowiskiem uruchomieniowym narzędzi; przeniesienie całości może unieruchomić narzędzia wiersza poleceń"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta pasta está acoplada ao ambiente de execução das ferramentas; migrá-la por completo pode fazer as ferramentas de linha de comando falharem"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот каталог связан со средой выполнения инструментов; полный перенос может нарушить работу инструментов командной строки"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "โฟลเดอร์นี้ผูกกับสภาพแวดล้อมรันไทม์ของเครื่องมือ การย้ายทั้งหมดอาจทำให้เครื่องมือบรรทัดคำสั่งใช้งานไม่ได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu klasör araçların çalışma zamanı ortamına bağlıdır; tümünü taşımak komut satırı araçlarını bozabilir"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư mục này gắn với môi trường chạy của công cụ; di chuyển toàn bộ có thể khiến công cụ dòng lệnh ngừng hoạt động"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该目录与工具运行环境耦合，整体迁移可能导致命令行工具失效"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "該目錄與工具執行環境耦合，整體遷移可能導致命令列工具失效"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "該目錄與工具運荇環境耦合，整体遷迻岢螚導致命令荇工具夨效"
+          }
+        }
+      }
+    },
+    "该目录包含指向相邻目录的相对链接，仅支持挂载迁移" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتوي هذا الدليل على روابط نسبية تشير إلى أدلة مجاورة، ولا يدعم سوى الترحيل عبر الضم"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠊⠎ ⠙⠊⠗⠑⠉⠞⠕⠗⠽ ⠉⠕⠝⠞⠁⠊⠝⠎ ⠗⠑⠇⠁⠞⠊⠧⠑ ⠎⠽⠍⠇⠊⠝⠅⠎ ⠏⠕⠊⠝⠞⠊⠝⠛ ⠞⠕ ⠎⠊⠃⠇⠊⠝⠛ ⠙⠊⠗⠑⠉⠞⠕⠗⠊⠑⠎ ⠁⠝⠙ ⠕⠝⠇⠽ ⠎⠥⠏⠏⠕⠗⠞⠎ ⠍⠕⠥⠝⠞ ⠍⠊⠛⠗⠁⠞⠊⠕⠝"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Ordner enthält relative Links zu benachbarten Verzeichnissen und unterstützt nur die Mount-Migration"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This directory contains relative symlinks pointing to sibling directories and only supports mount migration"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĉi tiu dosierujo enhavas relativajn ligilojn al najbaraj dosierujoj kaj subtenas nur muntomigradon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta carpeta contiene enlaces relativos que apuntan a directorios hermanos y solo admite la migración por montaje"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce dossier contient des liens relatifs pointant vers des dossiers voisins et ne prend en charge que la migration par montage"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस फ़ोल्डर में निकटवर्ती निर्देशिकाओं की ओर इशारा करने वाले सापेक्ष लिंक हैं और यह केवल माउंट माइग्रेशन का समर्थन करता है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder ini berisi tautan relatif yang mengarah ke direktori sejajar dan hanya mendukung migrasi kait"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa cartella contiene collegamenti relativi che puntano a directory adiacenti e supporta solo la migrazione tramite montaggio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このディレクトリには隣接ディレクトリを指す相対リンクが含まれているため、マウント移行のみに対応しています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 디렉터리에는 인접 디렉터리를 가리키는 상대 링크가 포함되어 있어 마운트 마이그레이션만 지원됩니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze map bevat relatieve koppelingen naar naastliggende mappen en ondersteunt alleen aankoppelmigratie"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten katalog zawiera dowiązania względne wskazujące sąsiednie katalogi i obsługuje wyłącznie migrację przez montowanie"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta pasta contém links relativos apontando para diretórios irmãos e só oferece suporte à migração por montagem"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот каталог содержит относительные ссылки на соседние каталоги и поддерживает только перенос монтированием"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "โฟลเดอร์นี้มีลิงก์สัมพัทธ์ที่ชี้ไปยังโฟลเดอร์ข้างเคียง จึงรองรับเฉพาะการย้ายแบบเมาท์เท่านั้น"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu klasör komşu dizinlere işaret eden göreli bağlantılar içeriyor ve yalnızca bağlama taşımasını destekliyor"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư mục này chứa liên kết tương đối trỏ tới thư mục lân cận nên chỉ hỗ trợ di chuyển bằng cách gắn kết"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该目录包含指向相邻目录的相对链接，仅支持挂载迁移"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "該目錄包含指向相鄰目錄的相對連結，僅支援掛載遷移"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "該目錄包含指姠相鄰目錄啲相対鏈接，僅支持掛載遷迻"
+          }
+        }
+      }
+    },
+    "目录内包含指向外部的相对链接，符号链接迁移会导致其失效，已停止并保留原件（请改用挂载迁移）：%@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتوي الدليل على روابط نسبية تشير إلى الخارج، وسيؤدي الترحيل بالروابط الرمزية إلى تعطيلها. أُوقفت العملية وحُفظت النسخ الأصلية (يُرجى استخدام الترحيل عبر الضم بدلاً من ذلك): %@"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠑ ⠙⠊⠗⠑⠉⠞⠕⠗⠽ ⠉⠕⠝⠞⠁⠊⠝⠎ ⠗⠑⠇⠁⠞⠊⠧⠑ ⠇⠊⠝⠅⠎ ⠏⠕⠊⠝⠞⠊⠝⠛ ⠕⠥⠞⠎⠊⠙⠑ ⠊⠞⠂ ⠺⠓⠊⠉⠓ ⠎⠽⠍⠇⠊⠝⠅ ⠍⠊⠛⠗⠁⠞⠊⠕⠝ ⠺⠕⠥⠇⠙ ⠃⠗⠑⠁⠅⠲ ⠠⠎⠞⠕⠏⠏⠑⠙ ⠁⠝⠙ ⠏⠗⠑⠎⠑⠗⠧⠑⠙ ⠕⠗⠊⠛⠊⠝⠁⠇⠎ ⠐⠣⠏⠇⠑⠁⠎⠑ ⠥⠎⠑ ⠍⠕⠥⠝⠞ ⠍⠊⠛⠗⠁⠞⠊⠕⠝ ⠊⠝⠎⠞⠑⠁⠙⠐⠜⠒ %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Ordner enthält relative Links nach außen, die bei einer Symlink-Migration ungültig würden. Der Vorgang wurde gestoppt und die Originale bleiben erhalten (bitte Mount-Migration verwenden): %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The directory contains relative links pointing outside it, which symlink migration would break. Stopped and preserved originals (please use mount migration instead): %@"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dosierujo enhavas relativajn ligilojn eksteren, kiujn simbolliga migrado rompus. Haltis kaj konservis originalojn (bonvolu uzi muntomigradon anstataŭe): %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta contiene enlaces relativos hacia el exterior que la migración con enlaces simbólicos rompería. Se detuvo y se conservaron los originales (usa migración por montaje en su lugar): %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier contient des liens relatifs pointant vers l’extérieur, qu’une migration par lien symbolique casserait. Opération arrêtée et originaux conservés (utilisez plutôt la migration par montage) : %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "फ़ोल्डर में बाहर की ओर इशारा करने वाले सापेक्ष लिंक हैं, जो सिमलिंक माइग्रेशन से टूट जाएंगे। कार्रवाई रोक दी गई और मूल सुरक्षित हैं (कृपया इसके बजाय माउंट माइग्रेशन उपयोग करें): %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder berisi tautan relatif yang mengarah ke luar, yang akan rusak oleh migrasi tautan simbolik. Dihentikan dan asli dipertahankan (gunakan migrasi kait sebagai gantinya): %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella contiene collegamenti relativi verso l’esterno che la migrazione tramite link simbolico interromperebbe. Operazione fermata e originali conservati (usa la migrazione tramite montaggio): %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "フォルダ内に外部を指す相対リンクが含まれており、シンボリックリンク移行ではリンクが切れるため停止し元データを保持しました（マウント移行をご利用ください）：%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "폴더 안에 외부를 가리키는 상대 링크가 있어 심볼릭 링크 마이그레이션 시 깨집니다. 작업을 중단하고 원본을 보존했습니다(대신 마운트 마이그레이션을 사용해 주세요): %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De map bevat relatieve koppelingen naar buiten die bij symlink-migratie breken. Gestopt en originelen bewaard (gebruik in plaats daarvan aankoppelmigratie): %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katalog zawiera dowiązania względne wskazujące na zewnątrz, które migracja przez dowiązanie symboliczne by przerwała. Zatrzymano i zachowano oryginały (użyj migracji przez montowanie): %@"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta contém links relativos apontando para fora, que a migração por link simbólico quebraria. Operação interrompida e originais preservados (use migração por montagem): %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каталог содержит относительные ссылки наружу, которые сломаются при переносе символьной ссылкой. Операция остановлена, оригиналы сохранены (используйте перенос монтированием): %@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "โฟลเดอร์มีลิงก์สัมพัทธ์ที่ชี้ไปยังภายนอก ซึ่งการย้ายด้วยซิมลิงก์จะทำให้ลิงก์เสีย หยุดการทำงานและเก็บต้นฉบับไว้แล้ว (โปรดใช้การย้ายแบบเมาท์แทน): %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klasör dışarıya işaret eden göreli bağlantılar içeriyor ve sembolik bağlantı taşıması bunları bozacaktır. Durduruldu ve asıllar korundu (lütfen bunun yerine bağlama taşımasını kullanın): %@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư mục chứa liên kết tương đối trỏ ra ngoài, sẽ bị hỏng nếu di chuyển bằng liên kết tượng trưng. Đã dừng và giữ lại bản gốc (vui lòng dùng di chuyển gắn kết thay thế): %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目录内包含指向外部的相对链接，符号链接迁移会导致其失效，已停止并保留原件（请改用挂载迁移）：%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目錄內包含指向外部的相對連結，符號連結遷移會導致其失效，已停止並保留原件（請改用掛載遷移）：%@"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目錄內包含指姠外部啲相対鏈接，符号鏈接遷迻會導致其夨效，已停止並葆畱厵件（請改詠掛載遷迻）：%@"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
