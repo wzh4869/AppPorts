@@ -142,6 +142,7 @@ enum DataDirStatus {
     static let existingSymlink = "现有软链"
     static let pendingRelink = "待接回"
     static let missing = "未找到"
+    static let parentRestricted = "不可迁移"
     static let pendingCompletion = "待完成"
     static let restored = "已还原到本地"
     /// 挂载迁移：外置卷已挂载在原目录上
@@ -175,6 +176,8 @@ enum DataDirStatus {
             return "待接回".localized
         case missing:
             return "未找到".localized
+        case parentRestricted:
+            return "不可迁移".localized
         case pendingCompletion:
             return "待完成".localized
         case restored:
@@ -312,6 +315,11 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     /// 已迁移或需要恢复的目录不能再次迁移，但不属于“不支持迁移”。
     var isMigrationUnsupported: Bool {
         !isMigratable && !canRestore && !hasMountTransferRecord && recoveryOperationID == nil
+    }
+
+    func matchesToolDirectoryVisibility(showZeroByteDirectories: Bool, showNonMigratableDirectories: Bool) -> Bool {
+        status == DataDirStatus.parentRestricted
+            || ((showNonMigratableDirectories || !isMigrationUnsupported) && (showZeroByteDirectories || !isEmptyLocalDirectory))
     }
 
     /// Protected structural paths inside `Data/` that macOS owns as real directories,

@@ -590,6 +590,29 @@ final class MigrationSafetyRenderTests: XCTestCase {
     }
 
     @MainActor
+    func testRenderToolDirectoryParentRestriction() async throws {
+        guard let path = ProcessInfo.processInfo.environment["APPPORTS_RENDER_UI_OUTPUT"], path.hasPrefix("/") else {
+            throw XCTSkip("Set APPPORTS_RENDER_UI_OUTPUT to render the restricted tool row")
+        }
+        let output = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let relativePath = "~/.cache"
+        var item = DataDirItem(name: "Hugging Face", path: URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(".cache/huggingface"),
+            type: .dotFolder, priority: .recommended, description: "", status: DataDirStatus.parentRestricted, isMigratable: false,
+            nonMigratableReason: "上级目录 %@ 是符号链接，无法单独迁移此目录。".localizedFormat(relativePath))
+        item.applySize(DirectorySizeResult(bytes: 128 * 1024 * 1024))
+        let row = DataDirRowView(item: item, isSelected: false,
+            onMigrate: { _ in XCTFail("A restricted item cannot migrate") }, onRestore: { _ in },
+            onManageExistingLink: { _ in XCTFail("A restricted item cannot be adopted") }, onNormalizeManagedLink: { _ in },
+            onRelinkExternalData: { _ in XCTFail("A restricted item cannot be relinked") },
+            onMountMigrate: { _ in XCTFail("A restricted item cannot mount-migrate") })
+        for scheme in [ColorScheme.light, .dark] {
+            try await render(row.padding(8).frame(width: 580, height: 92), size: NSSize(width: 580, height: 92),
+                to: output.appendingPathComponent("tool-directory-parent-restriction-\(scheme).png"), colorScheme: scheme)
+        }
+    }
+
+    @MainActor
     func testSymlinkBlockedToolDirectoryShowsOnlyMountMigrationButton() async throws {
         let path = URL(fileURLWithPath: "/AppPortsSyntheticHome/.local/bin")
         let blockedReason = "该目录包含指向相邻目录的相对链接，仅支持挂载迁移".localized

@@ -13,10 +13,10 @@ final class MigrationTaskControl: @unchecked Sendable {
         var pauseRequested = false
         var paused = false
         var cancelled = false
+        var criticalSection = false
     }
     private let condition = NSCondition()
     private var state = State()
-    private var criticalSection = false
     private var accumulatedPausedDuration: TimeInterval = 0
     private var pausedSinceUptime: TimeInterval?
 
@@ -71,7 +71,7 @@ final class MigrationTaskControl: @unchecked Sendable {
     func checkpoint() throws {
         condition.lock()
         defer { condition.unlock() }
-        while state.pauseRequested && !state.cancelled && !criticalSection && !Thread.isMainThread {
+        while state.pauseRequested && !state.cancelled && !state.criticalSection && !Thread.isMainThread {
             setPausedLocked(true)
             condition.wait()
         }
@@ -89,7 +89,7 @@ final class MigrationTaskControl: @unchecked Sendable {
 
     private func shouldWaitForPause() -> Bool {
         condition.lock(); defer { condition.unlock() }
-        if !state.pauseRequested || state.cancelled || criticalSection {
+        if !state.pauseRequested || state.cancelled || state.criticalSection {
             setPausedLocked(false)
             return false
         }
@@ -99,7 +99,7 @@ final class MigrationTaskControl: @unchecked Sendable {
 
     func setCriticalSection(_ value: Bool) {
         condition.lock(); defer { condition.unlock() }
-        criticalSection = value
+        state.criticalSection = value
         if value {
             setPausedLocked(false)
             condition.broadcast()

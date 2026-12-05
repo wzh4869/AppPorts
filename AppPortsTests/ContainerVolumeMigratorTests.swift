@@ -433,6 +433,71 @@ final class FakeDiskCommandRunner: ShellCommandRunning, @unchecked Sendable {
 
 @Suite("Container volume migration", .serialized)
 struct ContainerVolumeMigratorTests {
+    @Test("Tool mount migration refuses linked and mounted parents before a disk command", arguments: [false, true])
+    func toolMountMigrationRejectsRedirectedParent(mountedParent: Bool) async throws {
+        let workspace = try Workspace()
+        defer { workspace.cleanup() }
+        let parent = workspace.rootURL.appendingPathComponent("Home/.cache")
+        let source = parent.appendingPathComponent("huggingface")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        let payload = source.appendingPathComponent("payload")
+        try Data("original".utf8).write(to: payload)
+        let runner = FakeDiskCommandRunner()
+        if mountedParent {
+            runner.markVolumeMounted("FIXTURE-ANCESTOR-VOLUME", at: parent.path)
+        } else {
+            let backing = workspace.rootURL.appendingPathComponent("RelocatedCache")
+            try FileManager.default.moveItem(at: parent, to: backing)
+            try FileManager.default.createSymbolicLink(at: parent, withDestinationURL: backing)
+        }
+        let original = try DataPathIdentity.capture(source)
+        let item = DataDirItem(name: "Fixture", path: source, type: .dotFolder, priority: .recommended, description: "")
+
+        do {
+            _ = try await workspace.makeMigrator(runner: runner).migrateAndComplete(item: item, externalRootURL: workspace.externalRootURL,
+                appName: item.name, bundleIdentifier: nil, progressHandler: nil)
+            Issue.record("Expected the tool parent check to reject the mount migration")
+        } catch DataOperationSafety.Failure.toolDirectoryParent { }
+
+        #expect(runner.calls.isEmpty)
+        #expect(try workspace.store.transfers().isEmpty)
+        #expect(try DataPathIdentity.capture(source) == original)
+        #expect(try Data(contentsOf: payload) == Data("original".utf8))
+    }
+
+    @Test("Tool mount migration rechecks the parent after copying and before renaming the original")
+    func toolMountMigrationRechecksParentBeforeSwitching() async throws {
+        let workspace = try Workspace()
+        defer { workspace.cleanup() }
+        let parent = workspace.rootURL.appendingPathComponent("Home/.cache")
+        let backing = workspace.rootURL.appendingPathComponent("RelocatedCache")
+        let source = parent.appendingPathComponent("huggingface")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        let payload = source.appendingPathComponent("payload")
+        try Data("original".utf8).write(to: payload)
+        let original = try DataPathIdentity.capture(source)
+        let runner = FakeDiskCommandRunner()
+        let item = DataDirItem(name: "Fixture", path: source, type: .dotFolder, priority: .recommended, description: "")
+
+        do {
+            _ = try await workspace.makeMigrator(runner: runner).migrate(item: item, externalRootURL: workspace.externalRootURL,
+                appName: item.name, bundleIdentifier: nil) { progress in
+                guard progress.currentFile == "正在切换本地入口...".localized else { return }
+                try? FileManager.default.moveItem(at: parent, to: backing)
+                try? FileManager.default.createSymbolicLink(at: parent, withDestinationURL: backing)
+            }
+            Issue.record("Expected the second tool parent check to reject the switch")
+        } catch DataOperationSafety.Failure.toolDirectoryParent { }
+
+        #expect(!runner.isMounted(source))
+        #expect(try DataPathIdentity.capture(source) == original)
+        #expect(try Data(contentsOf: payload) == Data("original".utf8))
+        let pending = try #require(try workspace.store.transfers().first)
+        #expect(pending.phase == .needsRecovery)
+        #expect(pending.candidateActivationAttempted == false)
+        #expect(pending.backupIdentity == nil)
+    }
+
     @Test("Cold remount upgrades legacy guards while paused or offline, including retained migrations",
           arguments: [false, true], [false, true])
     func upgradeLegacyOfflineGuard(paused: Bool, retainedMigration: Bool) async throws {

@@ -889,9 +889,33 @@ actor DataDirScanner {
                 nonMigratableReason: known.nonMigratableReason?.localized
             )
 
-            if directoryExistsOrIsSymlink(at: fullPath) {
+            let entryExists = directoryExistsOrIsSymlink(at: fullPath)
+            if entryExists || mountRecord(for: fullPath) != nil {
                 let inspection = inspectItem(at: fullPath, type: .dotFolder)
                 applyInspectionResult(to: &item, inspection: inspection, externalRootURL: externalRootURL)
+                if item.canRestore {
+                    results.append(item)
+                    continue
+                }
+            }
+
+            if let parent = DataOperationSafety.redirectedAncestor(of: fullPath, below: homeDir, isMountPoint: isMountPoint) {
+                // An indexed copy can still require recovery when the local entry is missing.
+                let indexedLink = recoveryInspection.flatMap { inspection in
+                    inspection.validationError == nil ? inspection.managedLinks.first { $0.originalPath == item.id } : nil
+                }
+                if entryExists || indexedLink != nil {
+                    item.status = DataDirStatus.parentRestricted
+                    item.isMigratable = false
+                    item.nonMigratableReason = parent.localizedReason(relativeTo: homeDir)
+                    item.hasManagedLinkRecord = indexedLink != nil
+                    item.linkedDestination = indexedLink.map { URL(fileURLWithPath: $0.destinationPath) }
+                    results.append(item)
+                }
+                continue
+            }
+
+            if entryExists {
                 if known.checksEscapingRelativeSymlinks,
                    item.isMigratable,
                    item.status == DataDirStatus.local,

@@ -1597,6 +1597,8 @@ actor ContainerVolumeMigrator {
         let source = item.path.standardizedFileURL
         let restored = try completedRestoreLineage(at: source)
         let isRecordedRetry = reusingOperationID != nil
+        let sourceType: DataDirType? = isRecordedRetry ? nil : item.type
+        try safety.requireToolDirectoryParent(at: source, sourceType: sourceType, isMountPoint: isMountPoint)
         let isConfiguredWeChat = safety.partialWeChatMigrationEnabled
             && bundleIdentifier == safety.weChatContainerIdentifier
         let separatesExternalFileHardlinks = (isConfiguredWeChat || isRecordedRetry)
@@ -1709,6 +1711,7 @@ actor ContainerVolumeMigrator {
             transfer.phase = .switching
             try store.updateTransfer(transfer)
             try TreeCopySession.verifyUnchanged(at: source, against: baseline)
+            try safety.requireToolDirectoryParent(at: source, sourceType: sourceType, isMountPoint: isMountPoint)
             DataTransferSession.progress?.observeEntrySwitch()
             try moveTree(source, to: backup)
             try DurableFileIO.syncDirectory(at: source.deletingLastPathComponent())

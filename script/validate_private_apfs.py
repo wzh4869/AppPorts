@@ -26,6 +26,7 @@ import uuid
 
 SELECTOR = "AppPortsTests/AppPortsRealMountValidationTests/testPrivateAPFSMountMigrationAndRestore"
 WECHAT_RESTORE_SELECTOR = "AppPortsTests/AppPortsRealMountValidationTests/testPrivateAPFSRetiredWeChatSplitRestore"
+TOOL_DIRECTORY_SELECTOR = "AppPortsTests/AppPortsRealMountValidationTests/testPrivateAPFSToolDirectoryParentGuardAndRoundTrip"
 
 
 def identity(path):
@@ -182,6 +183,8 @@ class Coordinator:
                     "permissionLossAfterCopyPreservesLatestData"]
         if selector == WECHAT_RESTORE_SELECTOR:
             required = ["retiredWeChatSplitRestoreVerified"]
+        if selector == TOOL_DIRECTORY_SELECTOR:
+            required = ["mountedParentRejected", "toolDirectoryRoundTripVerified"]
         if result.get("status") != "passed" or result.get("nonce") != self.fixture["nonce"] \
                 or any(result.get(key) is not True for key in required):
             raise RuntimeError("The native test did not produce a complete passing result")
@@ -201,13 +204,19 @@ def main():
     parser.add_argument("--run", action="store_true")
     parser.add_argument("--derived-data", type=Path, default=Path("build/APFSRestorePermissions"))
     parser.add_argument("--timeout", type=float, default=900)
-    parser.add_argument("--wechat-restore", action="store_true", help="Run the retired WeChat split restore on a private APFS image")
+    scenarios = parser.add_mutually_exclusive_group()
+    scenarios.add_argument("--wechat-restore", action="store_true", help="Run the retired WeChat split restore on a private APFS image")
+    scenarios.add_argument("--tool-parent", action="store_true", help="Check a mounted tool parent and a normal tool directory round trip")
     args = parser.parse_args()
     repository = Path(__file__).resolve().parents[1]
     if not (repository / "AppPorts.xcodeproj").is_dir() or args.timeout <= 0:
         parser.error("Keep this coordinator in script and use a positive timeout")
     derived_data = args.derived_data.expanduser().resolve()
-    selector = WECHAT_RESTORE_SELECTOR if args.wechat_restore else SELECTOR
+    selector = SELECTOR
+    if args.wechat_restore:
+        selector = WECHAT_RESTORE_SELECTOR
+    elif args.tool_parent:
+        selector = TOOL_DIRECTORY_SELECTOR
     if not args.run:
         print(json.dumps({"mode": "plan only", "selector": selector, "derivedData": str(derived_data),
             "fixture": "Fresh AppPortsRealMount-UUID under DARWIN_USER_TEMP_DIR; 1 GiB sparse APFS image; owners off",

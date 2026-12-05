@@ -28,6 +28,7 @@ enum PrivilegedDataCleanup {
     // The command-line entry requires root; tests use this same remover on isolated files.
     static func perform(_ request: Request) throws {
         let context = try validatedContext(request)
+        DataTransferSession.progress?.begin(.cleaning, currentFile: context.retained.lastPathComponent, title: "remove")
         try TreeCopySession.removeVerifiedCopy(at: context.retained, against: context.baseline,
             allowPartialRemoval: true, expectedVolumeUUID: request.transfer.backupIdentity?.volumeUUID,
             removalID: request.transfer.operationID, requireSourceIdentity: true, willRemove: {

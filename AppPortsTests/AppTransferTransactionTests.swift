@@ -3298,6 +3298,70 @@ final class AppTransferTransactionTests: XCTestCase {
             for: permDenied, at: iosApp, allowsAdministratorPrompt: true), "app_store_bundle")
     }
 
+    func testCriticalSectionExposedDuringSwitchingAndClearedOnCompletion() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let source = w.local.appendingPathComponent("App.app")
+        let destination = w.external.appendingPathComponent("App.app")
+        try makeApp(source)
+        let control = MigrationTaskControl()
+        let progress = DataTransferProgress()
+        var criticalDuringAuth = false
+
+        let result = try await MigrationExecution.$control.withValue(control) {
+            try await progress.track { handler in
+                try await w.service(exchange: { a, _ in
+                    throw NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES), userInfo: [NSFilePathErrorKey: a.path])
+                }, administratorOperation: { request in
+                    criticalDuringAuth = control.snapshot().criticalSection
+                    // Pause requests during the critical switching section must not stall checkpoints.
+                    control.pause()
+                    try MigrationExecution.checkpoint()
+                    XCTAssertFalse(control.snapshot().paused)
+                    control.resume()
+                    try PrivilegedAppTransfer.perform(request)
+                }).moveAndLink(appToMove: self.item(source), destinationURL: destination,
+                               isRunning: false, progressHandler: handler)
+            }
+        }
+        XCTAssertTrue(result.isComplete, result.pendingMessage ?? "")
+        XCTAssertTrue(criticalDuringAuth)
+        XCTAssertFalse(control.snapshot().criticalSection)
+    }
+
+    func testFingerprintReportsActivityAndExternalProgressUpdatesWithoutResettingStageTimer() throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let app = w.local.appendingPathComponent("Big.app")
+        try makeApp(app)
+        let payload = app.appendingPathComponent("Contents/Resources/blob.bin")
+        try FileManager.default.createDirectory(at: payload.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(repeating: 0x5A, count: 4096).write(to: payload)
+
+        let progress = DataTransferProgress()
+        progress.begin(.switching, detail: "init", title: "正在准备管理员操作校验".localized)
+        let initialStageStartedAt = progress.snapshot().stageStartedAt
+
+        try DataTransferSession.$progress.withValue(progress) {
+            _ = try SignatureSnapshot.fingerprint(of: app)
+        }
+        let afterFingerprint = progress.snapshot()
+        XCTAssertGreaterThan(afterFingerprint.readBytes, 0)
+        XCTAssertGreaterThan(afterFingerprint.completedItems, 0)
+
+        progress.updateExternalActivity(
+            title: "正在检查应用签名".localized,
+            detail: "已通过管理员验证，正在确认应用签名完整有效；大型应用可能需要几分钟。".localized,
+            currentFile: "Big.app",
+            completedItems: 5,
+            readBytes: 8192
+        )
+        let afterExternal = progress.snapshot()
+        XCTAssertEqual(afterExternal.stepTitle, "正在检查应用签名".localized)
+        XCTAssertEqual(afterExternal.currentFile, "Big.app")
+        XCTAssertEqual(afterExternal.completedItems, 5)
+        XCTAssertEqual(afterExternal.readBytes, 8192)
+        XCTAssertEqual(afterExternal.stageStartedAt, initialStageStartedAt)
+    }
+
     private func assertNoStages(_ workspace: Workspace, file: StaticString = #filePath, line: UInt = #line) throws {
         for directory in [workspace.local, workspace.external] {
             let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)

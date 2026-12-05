@@ -131,6 +131,8 @@ actor DataDirMover {
         await progressHandler?(.working(.preparing))
         let source = item.path.standardizedFileURL
         let destination = externalBaseURL.appendingPathComponent(source.lastPathComponent).standardizedFileURL
+        let sourceType: DataDirType? = reusingOperationID == nil ? item.type : nil
+        try safety.requireToolDirectoryParent(at: source, sourceType: sourceType)
         try requirePolicy(source)
         guard !isSymbolicLink(at: source) else { throw DataDirError.destinationExists(source) }
         guard !DiskUtility.isMountPoint(source) else { throw DataOperationSafety.Failure.conflict(source.path) }
@@ -174,6 +176,7 @@ actor DataDirMover {
             try requireMarker(at: source, for: source, type: item.type, allowOwned: false)
             try TreeCopySession.verifyUnchanged(at: source, against: baseline)
             try TreeCopySession.verifyCopy(at: candidate, against: baseline, purpose: .beforeSwitch)
+            try safety.requireToolDirectoryParent(at: source, sourceType: sourceType)
             transfer.baseline = try PropertyListEncoder().encode(baseline)
             transfer.phase = .verified
             try store.updateTransfer(transfer)
@@ -347,9 +350,11 @@ actor DataDirMover {
     }
 
     /// Attach existing data without replacing a different entry. The source index is durable intent.
-    func createLink(localPath: URL, externalPath: URL, bundleIdentifier: String? = nil, appName: String? = nil) async throws {
+    func createLink(localPath: URL, externalPath: URL, bundleIdentifier: String? = nil,
+                    appName: String? = nil, sourceType: DataDirType? = nil) async throws {
         let local = localPath.standardizedFileURL
         let external = externalPath.standardizedFileURL
+        try safety.requireToolDirectoryParent(at: local, sourceType: sourceType)
         if DataDirItem.isSandboxHomeEntryLink(source: local, target: external) {
             throw DataDirError.sandboxSystemLink(local)
         }
@@ -383,6 +388,7 @@ actor DataDirMover {
         let baseline = try TreeCopySession.snapshot(at: external, excludingRootEntries: [managedLinkMarkerFileName])
         let index = old ?? ManagedDataLinkRecord(operationID: UUID(), originalPath: local.path, destinationPath: external.path,
             destinationIdentity: externalIdentity, appName: appName ?? local.lastPathComponent, bundleIdentifier: bundleIdentifier ?? inferredBundleIdentifier(local), dataDirType: type.rawValue)
+        try safety.requireToolDirectoryParent(at: local, sourceType: sourceType)
         try store.upsertManagedLink(index)
         try fileManager.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
         try installMarker(source: local, destination: external, type: type, baseline: baseline, ownershipRole: .source)
@@ -481,14 +487,14 @@ actor DataDirMover {
     }
 
     func normalizeManagedLinkAndComplete(localPath: URL, currentExternalPath: URL, normalizedExternalPath: URL,
-                                         expectedRoot: URL? = nil,
+                                         expectedRoot: URL? = nil, sourceType: DataDirType? = nil,
                                          progressHandler: FileCopier.ProgressHandler? = nil) async throws -> CompletionResult {
         let path = localPath.standardizedFileURL.path
         guard completingPaths.insert(path).inserted else { throw DataOperationSafety.Failure.occupied(path) }
         defer { completingPaths.remove(path) }
         guard let operationID = try await normalizeRetainingOriginal(localPath: localPath,
             currentExternalPath: currentExternalPath, normalizedExternalPath: normalizedExternalPath,
-            expectedRoot: expectedRoot,
+            expectedRoot: expectedRoot, sourceType: sourceType,
             progressHandler: progressHandler) else { return CompletionResult(cleanupWarning: nil) }
         return await completeSuccessfulTransfer(operationID: operationID, direction: .migrate, progressHandler: progressHandler)
     }
@@ -500,18 +506,19 @@ actor DataDirMover {
     }
 
     private func normalizeRetainingOriginal(localPath: URL, currentExternalPath: URL, normalizedExternalPath: URL,
-                                            expectedRoot: URL? = nil,
+                                            expectedRoot: URL? = nil, sourceType: DataDirType? = nil,
                                             progressHandler: FileCopier.ProgressHandler?, reusingOperationID: UUID? = nil) async throws -> UUID? {
         let local = localPath.standardizedFileURL
         let source = currentExternalPath.standardizedFileURL
         let destination = normalizedExternalPath.standardizedFileURL
         DataTransferSession.progress?.setDirectory(local)
         DataTransferSession.progress?.observeDirectoryWorkflow()
+        try safety.requireToolDirectoryParent(at: local, sourceType: sourceType)
         try requirePolicy(local)
         guard existingDirectory(at: source), !isSymbolicLink(at: source) else { throw DataDirError.externalNotFound(source) }
         guard isSymbolicLink(at: local), DataPathTopology.relationship(local.path, source.path) == .same else { throw DataDirError.invalidSymlink(local) }
         if DataPathTopology.relationship(source.path, destination.path) == .same {
-            try await createLink(localPath: local, externalPath: source)
+            try await createLink(localPath: local, externalPath: source, sourceType: sourceType)
             return nil
         }
         guard try !entryExists(destination) else { throw DataDirError.destinationExists(destination) }
@@ -542,6 +549,7 @@ actor DataDirMover {
         transfer.stagingParentIdentity = try DataPathIdentity.capture(staging.deletingLastPathComponent())
         try requireCategoryWithinRoot(destination.deletingLastPathComponent(), expectedRoot: expectedRoot)
         transfer.destinationVolumeUUID = try preflightWritePermission(at: destination.deletingLastPathComponent())
+        try safety.requireToolDirectoryParent(at: local, sourceType: sourceType)
         try store.beginTransfer(transfer)
         runningMigrations.insert(id)
         defer { runningMigrations.remove(id) }
@@ -555,6 +563,7 @@ actor DataDirMover {
             try store.updateTransfer(transfer)
             let baseline = try await copy(from: source, to: candidate, final: destination, operationID: id, progress: progressHandler)
             transfer = try store.transfer(operationID: id) ?? transfer
+            try safety.requireToolDirectoryParent(at: local, sourceType: sourceType)
             transfer.baseline = try PropertyListEncoder().encode(baseline)
             transfer.phase = .verified
             try store.updateTransfer(transfer)
@@ -565,6 +574,7 @@ actor DataDirMover {
             try await safety.requireNoKnownWriters(at: source, bundleIdentifier: transfer.bundleIdentifier)
             try requireIdentity(source, sourceIdentity)
             try TreeCopySession.verifyUnchanged(at: source, against: baseline)
+            try safety.requireToolDirectoryParent(at: local, sourceType: sourceType)
             let newLink = staging.appendingPathComponent("new-link")
             try createSymbolicLink(at: newLink, withDestinationURL: destination)
             transfer.phase = .switching

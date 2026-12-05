@@ -88,10 +88,12 @@ struct DataDirRowView: View {
                     .truncationMode(.middle)
 
                 // 说明文字
-                Text(item.description)
+                let parentRestriction = item.status == DataDirStatus.parentRestricted ? item.nonMigratableReason : nil
+                Text(parentRestriction ?? item.description)
                     .font(.system(size: 11))
-                    .foregroundColor(.secondary.opacity(0.7))
+                    .foregroundColor(.secondary.opacity(parentRestriction == nil ? 0.7 : 1))
                     .lineLimit(1)
+                    .help(parentRestriction ?? "")
             }
 
             Spacer()
@@ -273,6 +275,8 @@ struct DataDirOperationButtons: View {
             mountRestoreButton(action: onMountRestore, compact: inline)
         } else if item.canRestore && (!item.isMigratable || item.status != DataDirStatus.needsNormalization) {
             restoreButton()
+        } else if item.status == DataDirStatus.parentRestricted {
+            EmptyView()
         } else if item.status == "现有软链" && !item.isUserDirectoryLink {
             if item.linkedDestination != nil {
                 Button(action: { onManageExistingLink(item) }) {
@@ -654,6 +658,7 @@ struct DataDirStatusBadge: View {
         case "现有软链": return "questionmark.circle"
         case "用户目录入口": return "link"
         case "待接回": return "arrow.triangle.branch"
+        case DataDirStatus.parentRestricted: return "lock"
         case "本地", DataDirStatus.restored: return "internaldrive"
         case "已挂载": return "externaldrive.fill.badge.checkmark"
         case "待挂载": return "externaldrive.badge.plus"

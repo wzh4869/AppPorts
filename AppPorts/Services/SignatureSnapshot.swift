@@ -236,6 +236,7 @@ enum SignatureSnapshot {
         for (url, itemStat) in try itemsWithInfo(in: root) {
             try MigrationExecution.checkpoint()
             try updateFingerprintHash(&hash, rootPathCount: root.path.count, url: url, info: itemStat)
+            DataTransferSession.progress?.activity(file: url.lastPathComponent, completedItem: true)
         }
         return hash.finalize().map { String(format: "%02x", $0) }.joined()
     }
@@ -273,6 +274,7 @@ enum SignatureSnapshot {
                         return false
                     }
                     contents.update(data: data)
+                    DataTransferSession.progress?.activity(file: url.lastPathComponent, bytesRead: Int64(data.count))
                     return true
                 }
                 if !hasData { break }

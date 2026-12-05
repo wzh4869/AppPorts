@@ -206,6 +206,124 @@ final class AdministratorAuthorizationTests: XCTestCase {
         }
     }
 
+    func testFailClosedCancellationWhenRequestFileDisappearsOrChangesInode() throws {
+        let dir = try tempDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let cancelMarker = dir.appendingPathComponent("cancelled")
+        let requestURL = dir.appendingPathComponent("request.plist")
+        try Data("req".utf8).write(to: requestURL)
+        var info = stat()
+        XCTAssertEqual(lstat(requestURL.path, &info), 0)
+        let owner = getuid()
+
+        XCTAssertFalse(
+            PrivilegedAppTransfer.isCancellationMarked(
+                at: cancelMarker,
+                owner: owner,
+                requestURL: requestURL,
+                expectedRequestDevice: info.st_dev,
+                expectedRequestInode: info.st_ino
+            )
+        )
+
+        // Replacing request.plist with a different inode must fail closed.
+        let replacementURL = dir.appendingPathComponent("request-new.plist")
+        try Data("req2".utf8).write(to: replacementURL)
+        try FileManager.default.removeItem(at: requestURL)
+        try FileManager.default.moveItem(at: replacementURL, to: requestURL)
+        XCTAssertTrue(
+            PrivilegedAppTransfer.isCancellationMarked(
+                at: cancelMarker,
+                owner: owner,
+                requestURL: requestURL,
+                expectedRequestDevice: info.st_dev,
+                expectedRequestInode: info.st_ino
+            )
+        )
+
+        // Deleting request.plist altogether must also fail closed.
+        try FileManager.default.removeItem(at: requestURL)
+        XCTAssertTrue(
+            PrivilegedAppTransfer.isCancellationMarked(
+                at: cancelMarker,
+                owner: owner,
+                requestURL: requestURL,
+                expectedRequestDevice: info.st_dev,
+                expectedRequestInode: info.st_ino
+            )
+        )
+    }
+
+    func testProgressFileUpdatesInvokeOnProgressCallback() throws {
+        let dir = try tempDir(); defer { try? FileManager.default.removeItem(at: dir) }
+        let readyMarker = dir.appendingPathComponent("authorized")
+        let progressURL = dir.appendingPathComponent("progress.json")
+        let tempProgressURL = dir.appendingPathComponent("progress.tmp")
+        let auth = shellAuthorizer()
+        let lock = NSLock()
+        var updates: [PrivilegedAppTransfer.ProgressUpdate] = []
+
+        let payload1 = try JSONEncoder().encode(
+            PrivilegedAppTransfer.ProgressUpdate(
+                step: "fingerprint",
+                currentFile: "Xcode",
+                completedItems: 12,
+                readBytes: 4096
+            )
+        )
+        let payload2 = try JSONEncoder().encode(
+            PrivilegedAppTransfer.ProgressUpdate(
+                step: "verify_signature",
+                currentFile: "Xcode.app",
+                completedItems: 24,
+                readBytes: 8192
+            )
+        )
+        let p1 = tempProgressURL.path + ".1"
+        let p2 = tempProgressURL.path + ".2"
+        try payload1.write(to: URL(fileURLWithPath: p1))
+        try payload2.write(to: URL(fileURLWithPath: p2))
+
+        let script = """
+        touch '\(readyMarker.path)'
+        mv '\(p1)' '\(progressURL.path)'
+        sleep 0.25
+        mv '\(p2)' '\(progressURL.path)'
+        sleep 0.25
+        """
+        let result = try auth.run(
+            command: script,
+            options: .init(
+                passwordWaitTimeout: 5,
+                readyMarkerURL: readyMarker,
+                progressURL: progressURL,
+                onProgress: { data in
+                    guard let update = try? JSONDecoder().decode(PrivilegedAppTransfer.ProgressUpdate.self, from: data) else {
+                        return
+                    }
+                    lock.lock()
+                    updates.append(update)
+                    lock.unlock()
+                },
+                requestsUserAttention: false
+            )
+        )
+
+        XCTAssertEqual(result.status, 0)
+        lock.lock()
+        let captured = updates
+        lock.unlock()
+        XCTAssertTrue(captured.contains(where: { $0.step == "fingerprint" && $0.currentFile == "Xcode" }))
+        XCTAssertTrue(captured.contains(where: { $0.step == "verify_signature" && $0.currentFile == "Xcode.app" }))
+    }
+
+    func testFormattedTimeoutMessageDistinguishesAppTransferAndDataCleanup() {
+        let appMsg = PrivilegedAppTransfer.formattedTimeoutMessage(for: PrivilegedAppTransfer.argument)
+        XCTAssertTrue(appMsg.contains("已复制的应用文件已保留".localized) || appMsg.contains("Copied app files"))
+
+        let dataMsg = PrivilegedAppTransfer.formattedTimeoutMessage(for: PrivilegedDataCleanup.argument)
+        XCTAssertTrue(dataMsg.contains("当前使用的数据未受影响".localized) || dataMsg.contains("Active data"))
+    }
+
     private final class AsyncBox: @unchecked Sendable {
         private let lock = NSLock()
         private var marked = false

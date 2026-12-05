@@ -1116,7 +1116,7 @@ private struct AddCustomDirSheet: View {
         // 加密盘不能选：这条流程不收密码，选中只会在迁移中途失败。
         let selectable = volumeCandidates.count > 1 && !candidate.isEncrypted
         let hovered = selectable && hoveredDeviceID == candidate.deviceIdentifier
-        return Button {
+        Button {
             guard selectable else { return }
             selectedVolumeUUID = candidate.deviceIdentifier
         } label: {

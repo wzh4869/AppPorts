@@ -7,6 +7,53 @@ import XCTest
 /// All disk commands are real, but their mutation authority is restricted to
 /// freshly created volumes in that exact private image's APFS container.
 final class AppPortsRealMountValidationTests: XCTestCase {
+    func testPrivateAPFSToolDirectoryParentGuardAndRoundTrip() async throws {
+        let fixture = try RealMountFixture()
+        let runner = PrivateImageDiskRunner(fixture: fixture)
+        let store = ContainerMountStore(fileURL: fixture.root.appendingPathComponent("data-records.plist"))
+        let disk = DiskUtility(runner: runner, commandTimeout: 90, administratorRunner: nil)
+        let migrator = ContainerVolumeMigrator(disk: disk, store: store,
+            stagingMountRootURL: fixture.privateMounts, synchronizeAgent: { _ in }, homeDirectory: fixture.root)
+        let original = Data("isolated tool data".utf8)
+        let mountedChild = fixture.external.appendingPathComponent("MountedChild")
+        let mountedPayload = mountedChild.appendingPathComponent("payload")
+        try requireRealMount(DiskUtility.isMountPoint(fixture.external), "The parent must be a real APFS mount point")
+        try FileManager.default.createDirectory(at: mountedChild, withIntermediateDirectories: false)
+        try original.write(to: mountedPayload)
+        let item = DataDirItem(name: "Tool Fixture", path: mountedChild, type: .dotFolder, priority: .recommended, description: "")
+        do {
+            _ = try await migrator.migrateAndComplete(item: item, externalRootURL: fixture.external,
+                appName: item.name, bundleIdentifier: nil, progressHandler: nil)
+            XCTFail("Expected the new migration to reject the mounted parent")
+        } catch DataOperationSafety.Failure.toolDirectoryParent { }
+        XCTAssertTrue(try store.transfers().isEmpty)
+        XCTAssertEqual(try Data(contentsOf: mountedPayload), original)
+        let afterRejection = try await runner.inventory()
+        XCTAssertEqual(Set(afterRejection.volumes.map(\.uuid)), [fixture.record.initialVolumeUUID.uppercased()])
+
+        var ordinary = item
+        ordinary.path = fixture.home.appendingPathComponent(".cache/huggingface")
+        let payload = ordinary.path.appendingPathComponent("payload")
+        try FileManager.default.createDirectory(at: ordinary.path, withIntermediateDirectories: true)
+        try original.write(to: payload)
+        let migrated = try await migrator.migrateAndComplete(item: ordinary, externalRootURL: fixture.external,
+            appName: ordinary.name, bundleIdentifier: nil, progressHandler: nil)
+        XCTAssertNil(migrated.cleanupWarning)
+        XCTAssertTrue(DiskUtility.isMountPoint(ordinary.path))
+        XCTAssertEqual(try Data(contentsOf: payload), original)
+        let warning = try await migrator.restoreAndComplete(record: migrated.record, estimatedTotalBytes: Int64(original.count), progressHandler: nil)
+        XCTAssertNil(warning)
+        XCTAssertFalse(DiskUtility.isMountPoint(ordinary.path))
+        XCTAssertEqual(try Data(contentsOf: payload), original)
+        XCTAssertTrue(try store.recordsStrict().isEmpty)
+        let afterRestore = try await runner.inventory()
+        XCTAssertEqual(Set(afterRestore.volumes.map(\.uuid)), [fixture.record.initialVolumeUUID.uppercased()])
+        let result: [String: Any] = ["status": "passed", "nonce": fixture.record.nonce,
+            "mountedParentRejected": true, "toolDirectoryRoundTripVerified": true]
+        try DurableFileIO.write(try JSONSerialization.data(withJSONObject: result),
+                                to: fixture.root.appendingPathComponent("real-mount-result.json"))
+    }
+
     func testPrivateAPFSMountMigrationAndRestore() async throws {
         let fixture = try RealMountFixture()
         let runner = PrivateImageDiskRunner(fixture: fixture)
@@ -609,7 +656,8 @@ actor PrivateImageDiskRunner: ShellCommandRunning {
         if !readOnly {
             let current = try await inventory()
             if executable == "/usr/sbin/diskutil", arguments.count == 6, Array(arguments.prefix(2)) == ["apfs", "addVolume"] {
-                let allowedNames = ["AppPorts-org.appports.synthetic.mount-Business-", "AppPorts-org.appports.synthetic.wechat-file-"]
+                let allowedNames = ["AppPorts-org.appports.synthetic.mount-Business-", "AppPorts-org.appports.synthetic.wechat-file-",
+                                    "AppPorts-Tool_Fixture-huggingface-"]
                 try requireRealMount(arguments[2] == fixture.record.containerReference && arguments[3] == "APFS"
                     && allowedNames.contains(where: { arguments[4].hasPrefix($0) }) && arguments[5] == "-nomount"
                     && current.volumes.count == 1, "Refusing legacy volume creation outside the private image")

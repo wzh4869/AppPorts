@@ -1339,9 +1339,10 @@ final class AppTransferTransaction {
         try store.recheckWriterAdmission()
         let stage: DataTransferStage = request.action == .exchange ? .switching : .cleaning
         let progress = DataTransferSession.progress
-        progress?.begin(stage,
-            detail: "请在系统弹窗中输入管理员密码以完成操作；如果未看到弹窗，请检查是否被其他窗口遮挡。".localized,
-            title: "正在等待管理员授权".localized)
+        let preparingDetail = request.action == .exchange
+            ? "正在生成应用校验指纹，准备发起管理员授权；大型应用可能需要几分钟。".localized
+            : "正在生成旧副本校验指纹，准备发起管理员授权；大型应用可能需要几分钟。".localized
+        progress?.begin(stage, detail: preparingDetail, title: "正在准备管理员操作校验".localized)
         AppLogger.shared.logContext("应用位置操作需要管理员授权", details: [
             ("operation_id", request.record.operationID.uuidString),
             ("action", request.action.rawValue),
@@ -1349,15 +1350,72 @@ final class AppTransferTransaction {
             ("app_management_permission", String(describing: AppManagementPermission.state()))
         ])
         let prepared = try request.preparedForAuthorization()
+        try MigrationExecution.checkpoint()
+        progress?.begin(stage,
+            detail: "请在系统弹窗中输入管理员密码以完成操作；如果未看到弹窗，请检查是否被其他窗口遮挡。".localized,
+            title: "正在等待管理员授权".localized)
         if let override = hooks.administratorOperation {
             try override(prepared)
         } else {
             let executingDetail = request.action == .exchange
                 ? "已通过管理员验证，正在核验并切换应用位置；大型应用可能需要几分钟。".localized
                 : "已通过管理员验证，正在核验并清理旧副本；大型应用可能需要几分钟。".localized
-            try PrivilegedAppTransfer.authorize(prepared, onAuthorized: {
-                progress?.begin(stage, detail: executingDetail, title: "正在执行管理员操作".localized)
-            })
+            try PrivilegedAppTransfer.authorize(
+                prepared,
+                onAuthorized: {
+                    progress?.begin(stage, detail: executingDetail, title: "正在执行管理员操作".localized)
+                },
+                onProgress: { update in
+                    let mapped = Self.privilegedProgressPresentation(for: update.step, action: request.action)
+                    progress?.updateExternalActivity(
+                        title: mapped.title,
+                        detail: mapped.detail,
+                        currentFile: update.currentFile,
+                        completedItems: update.completedItems,
+                        readBytes: update.readBytes
+                    )
+                }
+            )
+        }
+    }
+
+    private static func privilegedProgressPresentation(
+        for step: String,
+        action: PrivilegedAppTransfer.Request.Action
+    ) -> (title: String, detail: String) {
+        switch step {
+        case "fingerprint":
+            return (
+                "正在核验管理员操作指纹".localized,
+                "已通过管理员验证，正在核验文件指纹以确认数据一致；大型应用可能需要几分钟。".localized
+            )
+        case "verify_tree":
+            return (
+                "正在复核应用文件结构".localized,
+                "已通过管理员验证，正在复核应用目录结构，确认切换前未被改动。".localized
+            )
+        case "verify_signature":
+            return (
+                "正在检查应用签名".localized,
+                "已通过管理员验证，正在确认应用签名完整有效；大型应用可能需要几分钟。".localized
+            )
+        case "exchange":
+            return (
+                "正在切换应用位置".localized,
+                "已通过管理员验证，正在完成本地入口与应用位置的切换。".localized
+            )
+        case "remove":
+            return (
+                "正在清理旧副本".localized,
+                "已通过管理员验证，正在安全清理已切换的旧副本。".localized
+            )
+        default:
+            return (
+                "正在执行管理员操作".localized,
+                action == .exchange
+                    ? "已通过管理员验证，正在核验并切换应用位置；大型应用可能需要几分钟。".localized
+                    : "已通过管理员验证，正在核验并清理旧副本；大型应用可能需要几分钟。".localized
+            )
         }
     }
 

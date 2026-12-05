@@ -23,8 +23,27 @@ struct WriterProcess: Identifiable, Sendable, Equatable {
 }
 
 struct DataOperationSafety: Sendable {
+    struct RedirectedAncestor {
+        enum Kind { case symbolicLink, mountPoint }
+
+        let url: URL
+        let kind: Kind
+
+        func localizedReason(relativeTo home: URL) -> String {
+            let relativePath = url.pathComponents.dropFirst(home.standardizedFileURL.pathComponents.count)
+            let displayPath = "~/" + relativePath.joined(separator: "/")
+            switch kind {
+            case .symbolicLink:
+                return "上级目录 %@ 是符号链接，无法单独迁移此目录。".localizedFormat(displayPath)
+            case .mountPoint:
+                return "上级目录 %@ 是卷挂载点，无法单独迁移此目录。".localizedFormat(displayPath)
+            }
+        }
+    }
+
     enum Failure: LocalizedError {
         case protectedPath(String, DataPathPolicy.Reason? = nil)
+        case toolDirectoryParent(String)
         case conflict(String), occupied(String), inspection(String)
         case inspectionTimedOut(String)
         case writers(String, [WriterProcess])
@@ -39,6 +58,8 @@ struct DataOperationSafety: Sendable {
                     )
                 }
                 return String(format: "此目录受迁移策略保护，请选择允许的子目录：%@".localized, path)
+            case .toolDirectoryParent(let reason):
+                return reason
             case .conflict(let path):
                 return String(format: "此目录与已有迁移或保留副本重叠，请先处理原迁移：%@".localized, path)
             case .occupied(let path):
@@ -604,6 +625,36 @@ struct DataOperationSafety: Sendable {
         }
     }
 
+    /// A home alias and the tool directory's own entry have separate policies.
+    /// Walk the literal parents from home outward to find the first redirection.
+    static func redirectedAncestor(of url: URL, below home: URL,
+                                   isMountPoint: (URL) -> Bool) -> RedirectedAncestor? {
+        var parent = home.standardizedFileURL
+        let homeComponents = parent.pathComponents
+        let parentComponents = url.standardizedFileURL.deletingLastPathComponent().pathComponents
+        guard parentComponents.starts(with: homeComponents) else { return nil }
+
+        for component in parentComponents.dropFirst(homeComponents.count) {
+            parent.appendPathComponent(component, isDirectory: true)
+            if let kind = redirectionKind(at: parent, isMountPoint: isMountPoint) {
+                return RedirectedAncestor(url: parent, kind: kind)
+            }
+        }
+        return nil
+    }
+
+    func requireToolDirectoryParent(at url: URL, sourceType: DataDirType?,
+                                    isMountPoint: (URL) -> Bool = { DiskUtility.isMountPoint($0) }) throws {
+        guard sourceType == .dotFolder,
+              let ancestor = Self.redirectedAncestor(of: url, below: homeDirectory, isMountPoint: isMountPoint) else { return }
+        throw Failure.toolDirectoryParent(ancestor.localizedReason(relativeTo: homeDirectory))
+    }
+
+    private static func redirectionKind(at url: URL, isMountPoint: (URL) -> Bool) -> RedirectedAncestor.Kind? {
+        if (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) != nil { return .symbolicLink }
+        return isMountPoint(url) ? .mountPoint : nil
+    }
+
     /// Restore copies must land on local storage, never through a migrated parent.
     /// Check again before switching because a parent may change while copying.
     func requireLocalRestoreParent(at url: URL,
@@ -618,7 +669,7 @@ struct DataOperationSafety: Sendable {
         }
         var parent = url.deletingLastPathComponent()
         while parent.path != "/", parent.path != homeDirectory.standardizedFileURL.path {
-            if (try? fileManager.destinationOfSymbolicLink(atPath: parent.path)) != nil || isMountPoint(parent) {
+            if Self.redirectionKind(at: parent, isMountPoint: isMountPoint) != nil {
                 throw Failure.conflict(parent.path)
             }
             parent.deleteLastPathComponent()

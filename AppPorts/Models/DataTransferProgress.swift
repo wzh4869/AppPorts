@@ -313,6 +313,32 @@ final class DataTransferProgress: @unchecked Sendable {
         state.lastActivityAt = clock()
     }
 
+    func updateExternalActivity(
+        title: String? = nil,
+        detail: String? = nil,
+        currentFile: String = "",
+        completedItems: Int = 0,
+        readBytes: Int64 = 0
+    ) {
+        lock.lock(); defer { lock.unlock() }
+        let titleChanged = title.map { !$0.isEmpty && $0 != state.stepTitle } ?? false
+        let detailChanged = detail.map { !$0.isEmpty && $0 != state.detail } ?? false
+        let fileChanged = !currentFile.isEmpty && currentFile != state.currentFile
+        let safeCompleted = max(0, completedItems)
+        let safeRead = max(0, readBytes)
+        let countersChanged = safeCompleted != state.completedItems || safeRead != state.readBytes
+
+        if let title, !title.isEmpty { state.stepTitle = title }
+        if let detail, !detail.isEmpty { state.detail = detail }
+        if !currentFile.isEmpty { state.currentFile = currentFile }
+        state.completedItems = safeCompleted
+        state.readBytes = safeRead
+
+        if titleChanged || detailChanged || fileChanged || countersChanged {
+            state.lastActivityAt = clock()
+        }
+    }
+
     private func transition(to stage: DataTransferStage, detail: String, title: String = "", at now: TimeInterval) {
         guard stage != state.stage || detail != state.detail || title != state.stepTitle else { return }
         state.stage = stage

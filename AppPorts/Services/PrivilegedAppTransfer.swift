@@ -38,8 +38,16 @@ enum PrivilegedAppTransfer {
         }
     }
 
+    struct ProgressUpdate: Codable, Equatable, Sendable {
+        var step: String
+        var currentFile: String
+        var completedItems: Int
+        var readBytes: Int64
+    }
+
     private static let readyMarkerName = "authorized"
     private static let cancelMarkerName = "cancelled"
+    private static let progressFileName = "progress.json"
 
     private final class AtomicFlag: @unchecked Sendable {
         private let lock = NSLock()
@@ -49,14 +57,19 @@ enum PrivilegedAppTransfer {
         func set() { lock.lock(); value = true; lock.unlock() }
     }
 
-    static func authorize(_ request: Request, onAuthorized: (@Sendable () -> Void)? = nil) throws {
-        try authorize(request, argument: argument, onAuthorized: onAuthorized)
+    static func authorize(
+        _ request: Request,
+        onAuthorized: (@Sendable () -> Void)? = nil,
+        onProgress: (@Sendable (ProgressUpdate) -> Void)? = nil
+    ) throws {
+        try authorize(request, argument: argument, onAuthorized: onAuthorized, onProgress: onProgress)
     }
 
     static func authorize<T: Encodable>(
         _ request: T,
         argument: String,
-        onAuthorized: (@Sendable () -> Void)? = nil
+        onAuthorized: (@Sendable () -> Void)? = nil,
+        onProgress: (@Sendable (ProgressUpdate) -> Void)? = nil
     ) throws {
         guard let executable = Bundle.main.executableURL else { throw CocoaError(.executableNotLoadable) }
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("AppPorts-authorization-" + UUID().uuidString)
@@ -66,6 +79,7 @@ enum PrivilegedAppTransfer {
         let url = directory.appendingPathComponent("request.plist")
         let readyMarkerURL = directory.appendingPathComponent(readyMarkerName)
         let cancelMarkerURL = directory.appendingPathComponent(cancelMarkerName)
+        let progressURL = directory.appendingPathComponent(progressFileName)
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
         let data = try encoder.encode(request)
@@ -84,6 +98,13 @@ enum PrivilegedAppTransfer {
                     ("app_management_permission", String(describing: AppManagementPermission.state()))
                 ])
                 onAuthorized?()
+            },
+            progressURL: progressURL,
+            onProgress: onProgress.map { callback -> (@Sendable (Data) -> Void) in
+                { data in
+                    guard let update = try? JSONDecoder().decode(ProgressUpdate.self, from: data) else { return }
+                    callback(update)
+                }
             }
         )
 
@@ -117,7 +138,7 @@ enum PrivilegedAppTransfer {
                 ("app_management_permission", String(describing: AppManagementPermission.state()))
             ], level: "WARN")
             throw NSError(domain: "AppPorts.AdministratorTransfer", code: Int(ETIMEDOUT), userInfo: [
-                NSLocalizedDescriptionKey: "等待管理员授权超时。请确认系统密码弹窗是否被其他窗口遮挡后重试。".localized
+                NSLocalizedDescriptionKey: Self.formattedTimeoutMessage(for: argument)
             ])
         }
 
@@ -141,6 +162,13 @@ enum PrivilegedAppTransfer {
             ("argument", argument),
             ("authorized_started", String(started.isSet))
         ])
+    }
+
+    static func formattedTimeoutMessage(for argument: String) -> String {
+        if argument == Self.argument {
+            return "等待管理员授权超时。已复制的应用文件已保留，无需重新复制；请前往任务列表点击「处理异常 → 重试处理」后输入密码完成最后一步。如未看到系统密码弹窗，请检查是否被其他窗口遮挡。".localized
+        }
+        return "等待管理员授权超时。当前使用的数据未受影响；请确认系统密码弹窗未被其他窗口遮挡后重试。".localized
     }
 
     static func formattedAuthorizationFailure(rawError: String, appManagementState: AppManagementPermission.State) -> String {
@@ -172,11 +200,49 @@ enum PrivilegedAppTransfer {
         let validated = try readValidatedRequest(type, arguments: arguments)
         markAuthorized(in: validated.directory)
         let cancelURL = validated.directory.appendingPathComponent(cancelMarkerName)
+        let progressURL = validated.directory.appendingPathComponent(progressFileName)
         let owner = validated.owner
+        let requestURL = validated.requestURL
+        let expectedRequestDevice = validated.requestDevice
+        let expectedRequestInode = validated.requestInode
+
+        let childProgress = DataTransferProgress()
+        let queue = DispatchQueue(label: "com.shimoko.AppPorts.privileged-progress")
+        let timerStopped = DispatchGroup()
+        timerStopped.enter()
+        let timer = DispatchSource.makeTimerSource(queue: queue)
+        timer.schedule(deadline: .now() + 0.1, repeating: 0.2)
+        timer.setEventHandler {
+            let snapshot = childProgress.snapshot()
+            let update = ProgressUpdate(
+                step: snapshot.stepTitle,
+                currentFile: snapshot.currentFile,
+                completedItems: snapshot.completedItems,
+                readBytes: snapshot.readBytes
+            )
+            writeProgress(update, to: progressURL, owner: owner)
+        }
+        timer.setCancelHandler {
+            timerStopped.leave()
+        }
+        timer.resume()
+        defer {
+            timer.cancel()
+            timerStopped.wait()
+        }
+
         try MigrationExecution.$externalCancellationCheck.withValue({
-            isCancellationMarked(at: cancelURL, owner: owner)
+            isCancellationMarked(
+                at: cancelURL,
+                owner: owner,
+                requestURL: requestURL,
+                expectedRequestDevice: expectedRequestDevice,
+                expectedRequestInode: expectedRequestInode
+            )
         }) {
-            try body(validated.request)
+            try DataTransferSession.$progress.withValue(childProgress) {
+                try body(validated.request)
+            }
         }
     }
 
@@ -184,7 +250,16 @@ enum PrivilegedAppTransfer {
         try readValidatedRequest(type, arguments: arguments).request
     }
 
-    private static func readValidatedRequest<T: Decodable>(_ type: T.Type, arguments: [String]) throws -> (request: T, owner: uid_t, directory: URL) {
+    private struct ValidatedRequest<T: Decodable> {
+        let request: T
+        let owner: uid_t
+        let directory: URL
+        let requestURL: URL
+        let requestDevice: dev_t
+        let requestInode: ino_t
+    }
+
+    private static func readValidatedRequest<T: Decodable>(_ type: T.Type, arguments: [String]) throws -> ValidatedRequest<T> {
         guard geteuid() == 0, arguments.count == 4, let owner = uid_t(arguments[3]), owner != 0 else {
             throw POSIXError(.EPERM)
         }
@@ -198,7 +273,15 @@ enum PrivilegedAppTransfer {
               info.st_uid == owner, info.st_mode & 0o777 == 0o600, info.st_nlink == 1,
               info.st_size > 0, info.st_size <= 256 * 1024 * 1024 else { throw POSIXError(.EPERM) }
         let request = try PropertyListDecoder().decode(type, from: handle.readToEnd() ?? Data())
-        return (request, owner, URL(fileURLWithPath: requestPath).deletingLastPathComponent())
+        let requestURL = URL(fileURLWithPath: requestPath)
+        return ValidatedRequest(
+            request: request,
+            owner: owner,
+            directory: requestURL.deletingLastPathComponent(),
+            requestURL: requestURL,
+            requestDevice: info.st_dev,
+            requestInode: info.st_ino
+        )
     }
 
     private static func markAuthorized(in directory: URL) {
@@ -207,10 +290,68 @@ enum PrivilegedAppTransfer {
         if fd >= 0 { close(fd) }
     }
 
-    static func isCancellationMarked(at url: URL, owner: uid_t) -> Bool {
+    private static func writeProgress(_ update: ProgressUpdate, to url: URL, owner: uid_t) {
+        guard let data = try? JSONEncoder().encode(update), !data.isEmpty else { return }
+        let tempURL = url.deletingLastPathComponent()
+            .appendingPathComponent(".progress-" + UUID().uuidString + ".tmp")
+        let fd = open(tempURL.path, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        guard fd >= 0 else { return }
+        var wroteAll = false
+        defer {
+            close(fd)
+            if !wroteAll {
+                _ = unlink(tempURL.path)
+            }
+        }
+        let written = data.withUnsafeBytes { rawBuffer -> Int in
+            guard let base = rawBuffer.baseAddress, !rawBuffer.isEmpty else { return 0 }
+            var total = 0
+            while total < rawBuffer.count {
+                let count = Darwin.write(fd, base.advanced(by: total), rawBuffer.count - total)
+                if count > 0 {
+                    total += count
+                } else if count < 0 && errno == EINTR {
+                    continue
+                } else {
+                    return -1
+                }
+            }
+            return total
+        }
+        guard written == data.count else { return }
+        _ = fchown(fd, owner, gid_t(bitPattern: -1))
+        guard rename(tempURL.path, url.path) == 0 else { return }
+        wroteAll = true
+    }
+
+    static func isCancellationMarked(
+        at url: URL,
+        owner: uid_t,
+        requestURL: URL? = nil,
+        expectedRequestDevice: dev_t? = nil,
+        expectedRequestInode: ino_t? = nil
+    ) -> Bool {
         var info = stat()
-        guard lstat(url.path, &info) == 0 else { return false }
-        return info.st_uid == owner && (info.st_mode & S_IFMT) == S_IFREG
+        if lstat(url.path, &info) == 0,
+           info.st_uid == owner,
+           (info.st_mode & S_IFMT) == S_IFREG {
+            return true
+        }
+        if let requestURL {
+            var reqInfo = stat()
+            guard lstat(requestURL.path, &reqInfo) == 0,
+                  (reqInfo.st_mode & S_IFMT) == S_IFREG,
+                  reqInfo.st_uid == owner else {
+                return true
+            }
+            if let expectedRequestDevice, reqInfo.st_dev != expectedRequestDevice {
+                return true
+            }
+            if let expectedRequestInode, reqInfo.st_ino != expectedRequestInode {
+                return true
+            }
+        }
+        return false
     }
 
     /// Internal for isolated fixtures. The command-line entry above always requires root.
@@ -243,8 +384,10 @@ enum PrivilegedAppTransfer {
         guard Set(request.contentFingerprints.keys) == Set(roots.map(\.path)) else {
             throw CocoaError(.fileReadCorruptFile)
         }
+        DataTransferSession.progress?.begin(.verifying, currentFile: source.lastPathComponent, title: "fingerprint")
         for root in roots {
             try MigrationExecution.checkpoint()
+            DataTransferSession.progress?.activity(file: root.lastPathComponent)
             guard try SignatureSnapshot.fingerprint(of: root) == request.contentFingerprints[root.path] else {
                 throw TreeCopyError.sourceChanged(root.path)
             }
@@ -256,9 +399,15 @@ enum PrivilegedAppTransfer {
             try MigrationExecution.checkpoint()
             try require(record.sourceIdentity, at: source)
             try require(portalIdentity, at: portal)
+            DataTransferSession.progress?.begin(.verifying, currentFile: source.lastPathComponent, title: "verify_tree")
             try verify(request.sourceBaseline, at: source)
+            try MigrationExecution.checkpoint()
+            DataTransferSession.progress?.activity(file: destination.lastPathComponent)
             try verify(candidate, at: destination)
+            try MigrationExecution.checkpoint()
+            DataTransferSession.progress?.activity(file: portal.lastPathComponent)
             try verify(portalBaseline, at: portal)
+            DataTransferSession.progress?.begin(.verifying, currentFile: source.lastPathComponent, title: "verify_signature")
             for (relative, wasValid) in record.signatureChecks where wasValid {
                 try MigrationExecution.checkpoint()
                 guard relative.isEmpty || relative.split(separator: "/").allSatisfy({ $0 != "." && $0 != ".." }) else {
@@ -267,6 +416,7 @@ enum PrivilegedAppTransfer {
                 for root in [source, destination] {
                     try MigrationExecution.checkpoint()
                     let app = relative.isEmpty ? root : root.appendingPathComponent(relative)
+                    DataTransferSession.progress?.activity(file: app.lastPathComponent)
                     guard try AppTransferTransaction.signatureIsValid(at: app) else {
                         throw TreeCopyError.verificationFailed(app.path)
                     }
@@ -280,6 +430,7 @@ enum PrivilegedAppTransfer {
             try require(record.sourceParentIdentity, at: parent)
             try require(stageIdentity, at: stage)
             try MigrationExecution.checkpoint()
+            DataTransferSession.progress?.begin(.switching, currentFile: source.lastPathComponent, title: "exchange")
             // Keep parent directories open without following a substituted stage
             // symlink. Administrator privileges must not turn a path race into
             // an exchange in an unrelated directory.
@@ -310,15 +461,20 @@ enum PrivilegedAppTransfer {
                   item.identity.matchesFilesystemObject(record.sourceIdentity), item.deletionStarted,
                   record.cleanupItems.contains(where: { $0.id == item.id && $0.path == item.path && $0.deletionStarted }),
                   let tree = request.sourceBaseline.tree else { throw CocoaError(.fileReadCorruptFile) }
+            try MigrationExecution.checkpoint()
             try require(portalIdentity, at: source)
             try require(item.parentIdentity, at: stage)
             guard let retained = try TreeCopySession.retainedRemovalURL(at: portal, removalID: item.id) else { return }
+            try MigrationExecution.checkpoint()
             try require(item.identity, at: retained)
             try requireNotRunning(record, roots: [source, retained])
+            try MigrationExecution.checkpoint()
+            DataTransferSession.progress?.begin(.cleaning, currentFile: retained.lastPathComponent, title: "remove")
             // Reuse the exact checkpointed, identity-checked remover, including partial deletions.
             try TreeCopySession.removeVerifiedCopy(at: portal, against: tree, allowPartialRemoval: true,
                 expectedVolumeUUID: item.identity.volumeUUID, removalID: item.id, requireSourceIdentity: true,
                 profile: .appBundle, willRemove: {
+                    try MigrationExecution.checkpoint()
                     try require(candidateIdentity, at: destination)
                     try require(portalIdentity, at: source)
                     try require(record.sourceParentIdentity, at: parent)

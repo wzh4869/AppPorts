@@ -84,6 +84,97 @@ final class DataDirMoverTests: XCTestCase {
         XCTAssertTrue(fileManager.fileExists(atPath: externalDataURL.path))
     }
 
+    func testNewToolSymlinkMigrationRefusesLinkedParentBeforeCopying() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+        let parent = workspace.homeURL.appendingPathComponent(".cache")
+        let backing = workspace.rootURL.appendingPathComponent("RelocatedCache")
+        try createDirectoryWithPayload(at: backing.appendingPathComponent("huggingface"), payload: "keep")
+        try fileManager.createSymbolicLink(at: parent, withDestinationURL: backing)
+        let local = parent.appendingPathComponent("huggingface")
+        let store = ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("data-transfers.plist"))
+        let mover = DataDirMover(homeDir: workspace.homeURL, store: store, runner: NoFixtureWriters())
+        let item = DataDirItem(name: "Fixture", path: local, type: .dotFolder, priority: .recommended, description: "")
+
+        do {
+            _ = try await mover.migrateAndComplete(item: item, to: workspace.externalRootURL, progressHandler: nil)
+            XCTFail("Expected the tool parent check to reject the migration")
+        } catch DataOperationSafety.Failure.toolDirectoryParent { }
+
+        XCTAssertTrue(try store.transfers().isEmpty)
+        XCTAssertTrue(try fileManager.contentsOfDirectory(atPath: workspace.externalRootURL.path).isEmpty)
+        XCTAssertEqual(try String(contentsOf: local.appendingPathComponent("payload.txt"), encoding: .utf8), "keep")
+        try assertRealDirectory(local)
+    }
+
+    func testToolRelinkAndAdoptionRefuseLinkedParentBeforeWriting() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+        let parent = workspace.homeURL.appendingPathComponent("go")
+        let backing = workspace.rootURL.appendingPathComponent("RelocatedGo")
+        let local = parent.appendingPathComponent("pkg/mod")
+        let external = workspace.externalRootURL.appendingPathComponent("mod")
+        try createDirectoryWithPayload(at: external, payload: "keep")
+        try fileManager.createDirectory(at: backing.appendingPathComponent("pkg"), withIntermediateDirectories: true)
+        try fileManager.createSymbolicLink(at: parent, withDestinationURL: backing)
+        let store = ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("data-transfers.plist"))
+        let mover = DataDirMover(homeDir: workspace.homeURL, store: store, runner: NoFixtureWriters())
+
+        do {
+            try await mover.createLink(localPath: local, externalPath: external, sourceType: .dotFolder)
+            XCTFail("Expected relink to refuse this parent")
+        } catch DataOperationSafety.Failure.toolDirectoryParent { }
+        XCTAssertFalse(fileManager.fileExists(atPath: local.path))
+
+        try fileManager.createSymbolicLink(at: local, withDestinationURL: external)
+        let normalized = workspace.externalRootURL.appendingPathComponent("normalized")
+        for destination in [external, normalized] {
+            do {
+                _ = try await mover.normalizeManagedLinkAndComplete(localPath: local, currentExternalPath: external,
+                    normalizedExternalPath: destination, sourceType: .dotFolder)
+                XCTFail("Expected adoption to refuse this parent")
+            } catch DataOperationSafety.Failure.toolDirectoryParent { }
+        }
+        XCTAssertTrue(try store.transfers().isEmpty)
+        XCTAssertTrue(try store.managedLinks().isEmpty)
+        XCTAssertFalse(fileManager.fileExists(atPath: markerURL(for: external).path))
+        XCTAssertFalse(fileManager.fileExists(atPath: normalized.path))
+        XCTAssertEqual(try String(contentsOf: external.appendingPathComponent("payload.txt"), encoding: .utf8), "keep")
+        try assertSymlink(local, pointsTo: external)
+    }
+
+    func testToolSymlinkMigrationRechecksParentBeforeSwitching() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+        let parent = workspace.homeURL.appendingPathComponent(".cache")
+        let backing = workspace.rootURL.appendingPathComponent("RelocatedCache")
+        let local = parent.appendingPathComponent("huggingface")
+        try createDirectoryWithPayload(at: local, payload: "original")
+        let originalIdentity = try DataPathIdentity.capture(local)
+        let store = ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("data-transfers.plist"))
+        let mover = DataDirMover(homeDir: workspace.homeURL, store: store, runner: NoFixtureWriters())
+        let item = DataDirItem(name: "Fixture", path: local, type: .dotFolder, priority: .recommended, description: "")
+
+        do {
+            _ = try await mover.migrateAndComplete(item: item, to: workspace.externalRootURL) { progress in
+                guard progress.currentFile == "正在切换本地入口...".localized else { return }
+                try? FileManager.default.moveItem(at: parent, to: backing)
+                try? FileManager.default.createSymbolicLink(at: parent, withDestinationURL: backing)
+            }
+            XCTFail("Expected the second tool parent check to reject the switch")
+        } catch DataOperationSafety.Failure.toolDirectoryParent { }
+
+        try assertSymlink(parent, pointsTo: backing)
+        try assertRealDirectory(local)
+        XCTAssertEqual(try DataPathIdentity.capture(local), originalIdentity)
+        XCTAssertEqual(try String(contentsOf: local.appendingPathComponent("payload.txt"), encoding: .utf8), "original")
+        XCTAssertFalse(fileManager.fileExists(atPath: workspace.externalRootURL.appendingPathComponent("huggingface").path))
+        let pending = try XCTUnwrap(try store.transfers().first)
+        XCTAssertEqual(pending.phase, .needsRecovery)
+        XCTAssertNil(pending.baseline)
+        XCTAssertNil(pending.backupIdentity)
+    }
+
     func testMigrateRollsBackWhenSymlinkCreationFails() async throws {
         let workspace = try makeWorkspace()
         defer { cleanupWorkspace(workspace.rootURL) }

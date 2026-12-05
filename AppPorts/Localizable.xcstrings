@@ -201373,142 +201373,6 @@
         }
       }
     },
-    "等待管理员授权超时。请确认系统密码弹窗是否被其他窗口遮挡后重试。" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "انتهت مهلة انتظار تفويض المسؤول. تحقق مما إذا كانت نافذة كلمة مرور النظام مخفية خلف نوافذ أخرى ثم أعد المحاولة."
-          }
-        },
-        "br" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "⠠⠞⠊⠍⠑⠙ ⠕⠥⠞ ⠺⠁⠊⠞⠊⠝⠛ ⠋⠕⠗ ⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠁⠥⠞⠓⠕⠗⠊⠵⠁⠞⠊⠕⠝⠲ ⠠⠉⠓⠑⠉⠅ ⠺⠓⠑⠞⠓⠑⠗ ⠞⠓⠑ ⠎⠽⠎⠞⠑⠍ ⠏⠁⠎⠎⠺⠕⠗⠙ ⠏⠗⠕⠍⠏⠞ ⠊⠎ ⠓⠊⠙⠙⠑⠝ ⠃⠑⠓⠊⠝⠙ ⠕⠞⠓⠑⠗ ⠺⠊⠝⠙⠕⠺⠎⠂ ⠞⠓⠑⠝ ⠞⠗⠽ ⠁⠛⠁⠊⠝⠲"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zeitüberschreitung beim Warten auf die Administratorautorisierung. Prüfen Sie, ob das System-Passwortfenster von anderen Fenstern verdeckt wird, und versuchen Sie es erneut."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Timed out waiting for administrator authorization. Check whether the system password prompt is hidden behind other windows, then try again."
-          }
-        },
-        "eo" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tempolimo pasis atendante administrantan rajtigon. Kontrolu ĉu la sistema pasvorta fenestro estas kaŝita malantaŭ aliaj fenestroj kaj reprovu."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se agotó el tiempo de espera para la autorización de administrador. Comprueba si el cuadro de contraseña del sistema quedó oculto detrás de otras ventanas e inténtalo de nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Délai dépassé lors de l'attente de l'autorisation administrateur. Vérifiez si la fenêtre de mot de passe système est masquée derrière d'autres fenêtres, puis réessayez."
-          }
-        },
-        "hi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "व्यवस्थापक प्राधिकरण की प्रतीक्षा समय-सीमा समाप्त हो गई। जाँचें कि कहीं सिस्टम पासवर्ड विंडो अन्य विंडो के पीछे तो नहीं छिपी है, फिर पुनः प्रयास करें।"
-          }
-        },
-        "id" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Waktu tunggu otorisasi administrator habis. Periksa apakah jendela kata sandi sistem tertutup jendela lain, lalu coba lagi."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tempo scaduto in attesa dell'autorizzazione amministratore. Verifica se la finestra della password di sistema è nascosta dietro altre finestre, poi riprova."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "管理者認証の待機がタイムアウトしました。システムのパスワード入力ダイアログが他のウィンドウの背後に隠れていないか確認して再試行してください。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "관리자 인증 대기 시간이 초과되었습니다. 시스템 암호 창이 다른 창 뒤에 가려져 있는지 확인한 뒤 다시 시도하세요."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Time-out tijdens het wachten op beheerdersautorisatie. Controleer of het systeemwachtwoordvenster achter andere vensters schuilgaat en probeer het opnieuw."
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Przekroczono czas oczekiwania na autoryzację administratora. Sprawdź, czy okno hasła systemowego nie zostało zasłonięte przez inne okna, i spróbuj ponownie."
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tempo esgotado ao aguardar a autorização de administrador. Verifique se a janela de senha do sistema ficou atrás de outras janelas e tente novamente."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Истекло время ожидания авторизации администратора. Проверьте, не скрыто ли системное окно ввода пароля за другими окнами, и повторите попытку."
-          }
-        },
-        "th" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "หมดเวลารอการยืนยันสิทธิ์ผู้ดูแลระบบ โปรดตรวจสอบว่าหน้าต่างรหัสผ่านระบบถูกหน้าต่างอื่นบังอยู่หรือไม่ แล้วลองใหม่อีกครั้ง"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Yönetici yetkilendirmesi beklenirken zaman aşımına uğradı. Sistem parola penceresinin başka pencerelerin arkasında kalıp kalmadığını kontrol edip yeniden deneyin."
-          }
-        },
-        "vi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hết thời gian chờ xác thực quản trị viên. Hãy kiểm tra xem hộp thoại mật khẩu hệ thống có bị cửa sổ khác che khuất không rồi thử lại."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "等待管理员授权超时。请确认系统密码弹窗是否被其他窗口遮挡后重试。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "等待管理員授權逾時。請確認系統密碼彈窗是否被其他視窗遮擋後重試。"
-          }
-        },
-        "zh-martian" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "等待管理員授權逾時。請確認系統密碼彈窗是否被其他視窗遮擋後重試。"
-          }
-        }
-      }
-    },
     "请在「系统设置 → 隐私与安全性 → App 管理」中为 AppPorts 开启权限后重试。" : {
       "localizations" : {
         "ar" : {
@@ -214509,6 +214373,2471 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "目錄內包含指姠外部啲相対鏈接，符号鏈接遷迻會導致其夨效，已停止並葆畱厵件（請改詠掛載遷迻）：%@"
+          }
+        }
+      }
+    },
+    "已通过管理员验证，正在复核应用目录结构，确认切换前未被改动。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم منح تفويض المسؤول؛ جارٍ إعادة فحص بنية مجلد التطبيق للتأكد من عدم تغيّرها قبل التبديل."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠁⠥⠞⠓⠕⠗⠊⠵⠁⠞⠊⠕⠝ ⠛⠗⠁⠝⠞⠑⠙⠆ ⠗⠑⠉⠓⠑⠉⠅⠊⠝⠛ ⠞⠓⠑ ⠁⠏⠏ ⠙⠊⠗⠑⠉⠞⠕⠗⠽ ⠎⠞⠗⠥⠉⠞⠥⠗⠑ ⠞⠕ ⠑⠝⠎⠥⠗⠑ ⠝⠕⠞⠓⠊⠝⠛ ⠉⠓⠁⠝⠛⠑⠙ ⠃⠑⠋⠕⠗⠑ ⠎⠺⠊⠞⠉⠓⠊⠝⠛⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administratorautorisierung erteilt; die Verzeichnisstruktur der App wird erneut geprüft, um sicherzustellen, dass vor dem Umschalten nichts geändert wurde."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administrator authorization granted; rechecking the app directory structure to ensure nothing changed before switching."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administra rajtigo akceptita; rekontrolante la dosierujan strukturon de la aplikaĵo por certigi, ke nenio ŝanĝiĝis antaŭ la ŝanĝo."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorización de administrador concedida; revisando la estructura de directorios de la app para confirmar que no cambió antes de alternar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisation administrateur accordée ; revérification de l’arborescence de l’app pour confirmer qu’elle n’a pas changé avant le basculement."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "व्यवस्थापक प्रमाणीकरण स्वीकृत; स्विच करने से पहले कोई बदलाव न हुआ हो यह सुनिश्चित करने के लिए ऐप निर्देशिका संरचना की पुनः जांच हो रही है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otorisasi administrator diberikan; memeriksa ulang struktur direktori aplikasi untuk memastikan tidak ada perubahan sebelum pengalihan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorizzazione amministratore concessa; ricontrollo della struttura di directory dell'app per confermare che nulla sia cambiato prima dello scambio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者認証が完了しました。切り替え前に変更がないか、アプリディレクトリ構造を再確認しています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자 인증이 완료되었습니다. 전환 전에 변경된 내용이 없는지 앱 디렉터리 구조를 다시 확인하고 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beheerdersautorisatie verleend; de mappenstructuur van de app wordt opnieuw gecontroleerd om te bevestigen dat er niets is gewijzigd vóór het omschakelen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoryzacja administratora przyznana; trwa ponowne sprawdzanie struktury katalogów aplikacji, aby upewnić się, że nic się nie zmieniło przed przełączeniem."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorização de administrador concedida; reverificando a estrutura de pastas do app para garantir que nada mudou antes da troca."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Авторизация администратора выполнена; повторная проверка структуры каталогов приложения перед переключением."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ผ่านการยืนยันตัวตนผู้ดูแลระบบแล้ว กำลังตรวจสอบโครงสร้างโฟลเดอร์แอปอีกครั้งเพื่อให้แน่ใจว่าไม่มีการเปลี่ยนแปลงก่อนสลับ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönetici doğrulaması onaylandı; geçiş öncesinde değişiklik olmadığından emin olmak için uygulama dizin yapısı yeniden kontrol ediliyor."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã được quản trị viên xác thực; đang kiểm tra lại cấu trúc thư mục ứng dụng để đảm bảo không có thay đổi trước khi chuyển."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通过管理员验证，正在复核应用目录结构，确认切换前未被改动。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通過管理員驗證，正在複核應用程式目錄結構，確認切換前未被改動。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通過管理員驗證，正在複核應用程式目錄結構，確認切換前未被改動。"
+          }
+        }
+      }
+    },
+    "已通过管理员验证，正在安全清理已切换的旧副本。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم منح تفويض المسؤول؛ جارٍ تنظيف النسخة القديمة بأمان بعد التبديل."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠁⠥⠞⠓⠕⠗⠊⠵⠁⠞⠊⠕⠝ ⠛⠗⠁⠝⠞⠑⠙⠆ ⠎⠁⠋⠑⠇⠽ ⠉⠇⠑⠁⠝⠊⠝⠛ ⠥⠏ ⠞⠓⠑ ⠎⠺⠊⠞⠉⠓⠑⠙ ⠕⠇⠙ ⠉⠕⠏⠽⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administratorautorisierung erteilt; die umgeschaltete alte Kopie wird sicher bereinigt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administrator authorization granted; safely cleaning up the switched old copy."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administra rajtigo akceptita; sekure purigante la ŝanĝitan malnovan kopion."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorización de administrador concedida; limpiando de forma segura la copia anterior ya reemplazada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisation administrateur accordée ; nettoyage sécurisé de l’ancienne copie basculée."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "व्यवस्थापक प्रमाणीकरण स्वीकृत; स्विच की गई पुरानी प्रति को सुरक्षित रूप से साफ़ किया जा रहा है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otorisasi administrator diberikan; membersihkan salinan lama yang telah dialihkan dengan aman."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorizzazione amministratore concessa; rimozione sicura della vecchia copia già sostituita."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者認証が完了しました。切り替え済みの古いコピーを安全に削除しています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자 인증이 완료되었습니다. 전환이 완료된 이전 복사본을 안전하게 정리하고 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beheerdersautorisatie verleend; de omgeschakelde oude kopie wordt veilig opgeschoond."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoryzacja administratora przyznana; bezpieczne usuwanie starej kopii po przełączeniu."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorização de administrador concedida; limpando com segurança a cópia antiga já substituída."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Авторизация администратора выполнена; безопасная очистка старой копии после переключения."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ผ่านการยืนยันตัวตนผู้ดูแลระบบแล้ว กำลังลบสำเนาเดิมที่สลับแล้วอย่างปลอดภัย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönetici doğrulaması onaylandı; geçişi tamamlanan eski kopya güvenle temizleniyor."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã được quản trị viên xác thực; đang dọn dẹp an toàn bản sao cũ đã được chuyển đổi."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通过管理员验证，正在安全清理已切换的旧副本。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通過管理員驗證，正在安全清理已切換的舊副本。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通過管理員驗證，正在安全清理已切換的舊副本。"
+          }
+        }
+      }
+    },
+    "已通过管理员验证，正在完成本地入口与应用位置的切换。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم منح تفويض المسؤول؛ جارٍ إتمام تبديل المدخل المحلي وموقع التطبيق."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠁⠥⠞⠓⠕⠗⠊⠵⠁⠞⠊⠕⠝ ⠛⠗⠁⠝⠞⠑⠙⠆ ⠉⠕⠍⠏⠇⠑⠞⠊⠝⠛ ⠞⠓⠑ ⠇⠕⠉⠁⠇ ⠑⠝⠞⠗⠽ ⠁⠝⠙ ⠁⠏⠏ ⠇⠕⠉⠁⠞⠊⠕⠝ ⠎⠺⠊⠞⠉⠓⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administratorautorisierung erteilt; der Wechsel des lokalen Eintrags und des App-Speicherorts wird abgeschlossen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administrator authorization granted; completing the local entry and app location switch."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administra rajtigo akceptita; kompletigante la ŝanĝon de la loka eniro kaj aplikaĵa loko."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorización de administrador concedida; completando el cambio de la entrada local y la ubicación de la app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisation administrateur accordée ; finalisation du basculement de l’entrée locale et de l’emplacement de l’app."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "व्यवस्थापक प्रमाणीकरण स्वीकृत; स्थानीय प्रविष्टि और ऐप स्थान स्विच को पूरा किया जा रहा है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otorisasi administrator diberikan; menyelesaikan pengalihan entri lokal dan lokasi aplikasi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorizzazione amministratore concessa; completamento dello scambio tra accesso locale e posizione dell'app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者認証が完了しました。ローカルエントリとアプリ位置の切り替えを完了しています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자 인증이 완료되었습니다. 로컬 진입점과 앱 위치 전환을 마무리하고 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beheerdersautorisatie verleend; het wisselen van het lokale toegangspunt en de app-locatie wordt voltooid."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoryzacja administratora przyznana; kończenie przełączania lokalnego wpisu i lokalizacji aplikacji."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorização de administrador concedida; concluindo a troca da entrada local e da localização do app."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Авторизация администратора выполнена; завершение переключения локального входа и расположения приложения."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ผ่านการยืนยันตัวตนผู้ดูแลระบบแล้ว กำลังสลับทางเข้าบนเครื่องและตำแหน่งแอปให้เสร็จสมบูรณ์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönetici doğrulaması onaylandı; yerel giriş ve uygulama konumu geçişi tamamlanıyor."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã được quản trị viên xác thực; đang hoàn tất việc chuyển đổi lối vào cục bộ và vị trí ứng dụng."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通过管理员验证，正在完成本地入口与应用位置的切换。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通過管理員驗證，正在完成本地入口與應用程式位置的切換。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通過管理員驗證，正在完成本地入口與應用程式位置的切換。"
+          }
+        }
+      }
+    },
+    "已通过管理员验证，正在核验文件指纹以确认数据一致；大型应用可能需要几分钟。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم منح تفويض المسؤول؛ جارٍ التحقق من بصمات الملفات لتأكيد تطابق البيانات. قد تستغرق التطبيقات الكبيرة بضع دقائق."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠁⠥⠞⠓⠕⠗⠊⠵⠁⠞⠊⠕⠝ ⠛⠗⠁⠝⠞⠑⠙⠆ ⠧⠑⠗⠊⠋⠽⠊⠝⠛ ⠋⠊⠇⠑ ⠋⠊⠝⠛⠑⠗⠏⠗⠊⠝⠞⠎ ⠋⠕⠗ ⠙⠁⠞⠁ ⠉⠕⠝⠎⠊⠎⠞⠑⠝⠉⠽⠲ ⠠⠇⠁⠗⠛⠑ ⠁⠏⠏⠎ ⠍⠁⠽ ⠞⠁⠅⠑ ⠁ ⠋⠑⠺ ⠍⠊⠝⠥⠞⠑⠎⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administratorautorisierung erteilt; Dateifingerabdrücke werden zur Datenkonsistenz geprüft. Große Apps können einige Minuten dauern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administrator authorization granted; verifying file fingerprints for data consistency. Large apps may take a few minutes."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administra rajtigo akceptita; kontrolante dosierajn fingrospurojn por datuma kohereco. Grandaj aplikaĵoj povas daŭri kelkajn minutojn."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorización de administrador concedida; verificando huellas de archivos para confirmar la coherencia de los datos. Las apps grandes pueden tardar unos minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisation administrateur accordée ; vérification des empreintes de fichiers pour confirmer la cohérence des données. Les apps volumineuses peuvent prendre quelques minutes."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "व्यवस्थापक प्रमाणीकरण स्वीकृत; डेटा की एकरूपता सुनिश्चित करने के लिए फ़ाइल फ़िंगरप्रिंट की जांच की जा रही है। बड़े ऐप्स में कुछ मिनट लग सकते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otorisasi administrator diberikan; memverifikasi sidik jari file untuk memastikan konsistensi data. Aplikasi besar mungkin memerlukan beberapa menit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorizzazione amministratore concessa; verifica delle impronte dei file per confermare la coerenza dei dati. Le app grandi possono richiedere alcuni minuti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者認証が完了しました。データの一貫性を確認するためファイルのフィンガープリントを検証しています。サイズの大きいアプリでは数分かかる場合があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자 인증이 완료되었습니다. 데이터 일관성을 확인하기 위해 파일 지문을 검증하는 중입니다. 대용량 앱은 몇 분 걸릴 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beheerdersautorisatie verleend; bestandsfingerprints worden gecontroleerd op gegevensconsistentie. Grote apps kunnen enkele minuten duren."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoryzacja administratora przyznana; trwa weryfikacja odcisków plików w celu potwierdzenia spójności danych. Duże aplikacje mogą zająć kilka minut."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorização de administrador concedida; verificando impressões digitais dos arquivos para confirmar a consistência dos dados. Apps grandes podem levar alguns minutos."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Авторизация администратора выполнена; проверка контрольных отпечатков файлов для подтверждения целостности данных. Для крупных приложений это может занять несколько минут."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ผ่านการยืนยันตัวตนผู้ดูแลระบบแล้ว กำลังตรวจสอบลายนิ้วมือไฟล์เพื่อยืนยันความถูกต้องของข้อมูล แอปขนาดใหญ่อาจใช้เวลาหลายนาที"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönetici doğrulaması onaylandı; veri tutarlılığı için dosya parmak izleri doğrulanıyor. Büyük uygulamalar birkaç dakika sürebilir."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã được quản trị viên xác thực; đang kiểm tra dấu vân tay tệp để đảm bảo tính nhất quán dữ liệu. Ứng dụng lớn có thể mất vài phút."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通过管理员验证，正在核验文件指纹以确认数据一致；大型应用可能需要几分钟。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通過管理員驗證，正在核驗檔案指紋以確認資料一致；大型應用程式可能需要幾分鐘。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通過管理員驗證，正在核驗檔案指紋以確認資料一致；大型應用程式可能需要幾分鐘。"
+          }
+        }
+      }
+    },
+    "已通过管理员验证，正在确认应用签名完整有效；大型应用可能需要几分钟。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم منح تفويض المسؤول؛ جارٍ التحقق من صلاحية التوقيع البرمجي للتطبيق. قد تستغرق التطبيقات الكبيرة بضع دقائق."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠁⠥⠞⠓⠕⠗⠊⠵⠁⠞⠊⠕⠝ ⠛⠗⠁⠝⠞⠑⠙⠆ ⠧⠑⠗⠊⠋⠽⠊⠝⠛ ⠞⠓⠁⠞ ⠞⠓⠑ ⠁⠏⠏ ⠉⠕⠙⠑ ⠎⠊⠛⠝⠁⠞⠥⠗⠑ ⠗⠑⠍⠁⠊⠝⠎ ⠧⠁⠇⠊⠙⠲ ⠠⠇⠁⠗⠛⠑ ⠁⠏⠏⠎ ⠍⠁⠽ ⠞⠁⠅⠑ ⠁ ⠋⠑⠺ ⠍⠊⠝⠥⠞⠑⠎⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administratorautorisierung erteilt; es wird geprüft, ob die Codesignatur der App weiterhin gültig ist. Große Apps können einige Minuten dauern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administrator authorization granted; verifying that the app code signature remains valid. Large apps may take a few minutes."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administra rajtigo akceptita; kontrolante ke la koda subskribo de la aplikaĵo restas valida. Grandaj aplikaĵoj povas daŭri kelkajn minutojn."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorización de administrador concedida; comprobando que la firma de código de la app sigue siendo válida. Las apps grandes pueden tardar unos minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorisation administrateur accordée ; vérification que la signature de code de l’app reste valide. Les apps volumineuses peuvent prendre quelques minutes."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "व्यवस्थापक प्रमाणीकरण स्वीकृत; जांच की जा रही है कि ऐप का कोड हस्ताक्षर अभी भी मान्य है। बड़े ऐप्स में कुछ मिनट लग सकते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otorisasi administrator diberikan; memastikan tanda tangan kode aplikasi tetap valid. Aplikasi besar mungkin memerlukan beberapa menit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorizzazione amministratore concessa; verifica che la firma del codice dell'app sia ancora valida. Le app grandi possono richiedere alcuni minuti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者認証が完了しました。アプリのコード署名が有効なままであるか確認しています。サイズの大きいアプリでは数分かかる場合があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자 인증이 완료되었습니다. 앱 코드 서명이 여전히 유효한지 확인하는 중입니다. 대용량 앱은 몇 분 걸릴 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beheerdersautorisatie verleend; controle of de codehandtekening van de app geldig blijft. Grote apps kunnen enkele minuten duren."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autoryzacja administratora przyznana; sprawdzanie, czy podpis kodu aplikacji pozostaje ważny. Duże aplikacje mogą zająć kilka minut."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorização de administrador concedida; verificando se a assinatura de código do app continua válida. Apps grandes podem levar alguns minutos."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Авторизация администратора выполнена; проверка действительности подписи кода приложения. Для крупных приложений это может занять несколько минут."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ผ่านการยืนยันตัวตนผู้ดูแลระบบแล้ว กำลังตรวจสอบว่าลายเซ็นโค้ดของแอปยังคงสมบูรณ์และใช้งานได้ แอปขนาดใหญ่อาจใช้เวลาหลายนาที"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönetici doğrulaması onaylandı; uygulama kod imzasının geçerliliğini koruduğu doğrulanıyor. Büyük uygulamalar birkaç dakika sürebilir."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã được quản trị viên xác thực; đang xác nhận chữ ký mã của ứng dụng vẫn hợp lệ. Ứng dụng lớn có thể mất vài phút."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通过管理员验证，正在确认应用签名完整有效；大型应用可能需要几分钟。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通過管理員驗證，正在確認應用程式簽章完整有效；大型應用程式可能需要幾分鐘。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已通過管理員驗證，正在確認應用程式簽章完整有效；大型應用程式可能需要幾分鐘。"
+          }
+        }
+      }
+    },
+    "当前处于切换关键阶段，暂不支持暂停" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإيقاف المؤقت غير متاح أثناء مرحلة التبديل الحرجة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠏⠁⠥⠎⠑ ⠊⠎ ⠥⠝⠁⠧⠁⠊⠇⠁⠃⠇⠑ ⠙⠥⠗⠊⠝⠛ ⠞⠓⠑ ⠉⠗⠊⠞⠊⠉⠁⠇ ⠎⠺⠊⠞⠉⠓ ⠎⠞⠁⠛⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Während der kritischen Umschaltphase ist kein Pausieren möglich"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause is unavailable during the critical switch stage"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paŭzo ne disponeblas dum la kritika ŝanĝa fazo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pausa no está disponible durante la fase crítica de cambio"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mise en pause est indisponible pendant l’étape critique de basculement"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "महत्वपूर्ण स्विच चरण के दौरान विराम उपलब्ध नहीं है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeda tidak tersedia selama tahap pengalihan kritis"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pausa non è disponibile durante la fase critica di scambio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重要な切り替え段階のため一時停止できません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "중요 전환 단계 중에는 일시 정지할 수 없습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauzeren is niet beschikbaar tijdens de kritieke omschakelfase"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wstrzymanie jest niedostępne podczas krytycznego etapu przełączania"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pausa não está disponível durante a etapa crítica de troca"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приостановка недоступна на критическом этапе переключения"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่สามารถหยุดชั่วคราวได้ระหว่างขั้นตอนการสลับที่สำคัญ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kritik geçiş aşamasında duraklatma kullanılamaz"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tạm dừng trong giai đoạn chuyển đổi quan trọng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前处于切换关键阶段，暂不支持暂停"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前處於切換關鍵階段，暫不支援暫停"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前處於切換關鍵階段，暫不支援暫停"
+          }
+        }
+      }
+    },
+    "当前处于切换关键阶段，暂不支持暂停；如需中止请点击「取消任务」。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإيقاف المؤقت غير متاح أثناء مرحلة التبديل الحرجة؛ انقر على «إلغاء المهمة» للإلغاء."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠏⠁⠥⠎⠑ ⠊⠎ ⠥⠝⠁⠧⠁⠊⠇⠁⠃⠇⠑ ⠙⠥⠗⠊⠝⠛ ⠞⠓⠑ ⠉⠗⠊⠞⠊⠉⠁⠇ ⠎⠺⠊⠞⠉⠓ ⠎⠞⠁⠛⠑⠆ ⠉⠇⠊⠉⠅ ⠦⠠⠉⠁⠝⠉⠑⠇ ⠠⠞⠁⠎⠅⠦ ⠞⠕ ⠁⠃⠕⠗⠞⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Während der kritischen Umschaltphase ist kein Pausieren möglich; klicke zum Abbrechen auf „Aufgabe abbrechen“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause is unavailable during the critical switch stage; click \"Cancel Task\" to abort."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paŭzo ne disponeblas dum la kritika ŝanĝa fazo; alklaku \"Nuligi taskon\" por ĉesigi."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pausa no está disponible durante la fase crítica de cambio; haz clic en \"Cancelar tarea\" para detener."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La mise en pause est indisponible pendant l’étape critique de basculement ; cliquez sur « Annuler la tâche » pour interrompre."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "महत्वपूर्ण स्विच चरण के दौरान विराम उपलब्ध नहीं है; रोकने के लिए \"कार्य रद्द करें\" पर क्लिक करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeda tidak tersedia selama tahap pengalihan kritis; klik \"Batalkan Tugas\" untuk menghentikan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pausa non è disponibile durante la fase critica di scambio; fai clic su \"Annulla attività\" per interrompere."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重要な切り替え段階のため一時停止できません。中止するには「タスクをキャンセル」をクリックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "중요 전환 단계 중에는 일시 정지할 수 없습니다. 중단하려면 '작업 취소'를 클릭하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauzeren is niet beschikbaar tijdens de kritieke omschakelfase; klik op 'Taak annuleren' om af te breken."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wstrzymanie jest niedostępne podczas krytycznego etapu przełączania; kliknij „Anuluj zadanie”, aby przerwać."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pausa não está disponível durante a etapa crítica de troca; clique em \"Cancelar tarefa\" para abortar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приостановка недоступна на критическом этапе переключения; нажмите «Отменить задачу», чтобы прервать."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่สามารถหยุดชั่วคราวได้ระหว่างขั้นตอนการสลับที่สำคัญ หากต้องการยกเลิกให้คลิก \"ยกเลิกงาน\""
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kritik geçiş aşamasında duraklatma kullanılamaz; iptal etmek için \"Görevi İptal Et\"e tıklayın."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể tạm dừng trong giai đoạn chuyển đổi quan trọng; hãy nhấp \"Hủy tác vụ\" để dừng."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前处于切换关键阶段，暂不支持暂停；如需中止请点击「取消任务」。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前處於切換關鍵階段，暫不支援暫停；如需中止請點擊「取消任務」。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前處於切換關鍵階段，暫不支援暫停；如需中止請點擊「取消任務」。"
+          }
+        }
+      }
+    },
+    "正在准备管理员操作校验" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ تحضير التحقق من المسؤول"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠏⠗⠑⠏⠁⠗⠊⠝⠛ ⠠⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠠⠧⠑⠗⠊⠋⠊⠉⠁⠞⠊⠕⠝"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administratorprüfung wird vorbereitet"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing Administrator Verification"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparante administran kontrolon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando verificación de administrador"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Préparation de la vérification administrateur"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "व्यवस्थापक सत्यापन की तैयारी हो रही है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menyiapkan Verifikasi Administrator"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparazione della verifica amministratore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者操作の検証を準備中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자 작업 검증 준비 중"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beheerdersverificatie voorbereiden"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przygotowywanie weryfikacji administratora"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparando verificação de administrador"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подготовка проверки администратора"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังเตรียมการตรวจสอบสำหรับผู้ดูแลระบบ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönetici doğrulaması hazırlanıyor"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang chuẩn bị xác minh quản trị viên"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在准备管理员操作校验"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在準備管理員操作校驗"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在準備管理員操作校驗"
+          }
+        }
+      }
+    },
+    "正在复核应用文件结构" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ إعادة فحص بنية التطبيق"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠗⠑⠉⠓⠑⠉⠅⠊⠝⠛ ⠠⠁⠏⠏ ⠠⠎⠞⠗⠥⠉⠞⠥⠗⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-Struktur wird erneut geprüft"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechecking App Structure"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rekontrolante strukturon de la aplikaĵo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisando la estructura de la app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revérification de la structure de l’app"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ऐप फ़ाइल संरचना की पुनः जांच हो रही है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memeriksa Ulang Struktur Aplikasi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ricontrollo della struttura dell'app"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリ構造を再確認中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱 파일 구조 재확인 중"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-structuur opnieuw controleren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ponowne sprawdzanie struktury aplikacji"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reverificando a estrutura do app"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повторная проверка структуры приложения"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังตรวจสอบโครงสร้างไฟล์แอปอีกครั้ง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama dosya yapısı yeniden kontrol ediliyor"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang kiểm tra lại cấu trúc ứng dụng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在复核应用文件结构"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在複核應用程式檔案結構"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在複核應用程式檔案結構"
+          }
+        }
+      }
+    },
+    "正在核验管理员操作指纹" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ التحقق من بصمات عملية المسؤول"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠧⠑⠗⠊⠋⠽⠊⠝⠛ ⠠⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠠⠋⠊⠝⠛⠑⠗⠏⠗⠊⠝⠞⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüffingerabdrücke für Administratorvorgang werden verifiziert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifying Administrator Fingerprints"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrolante fingrospurojn de administra operacio"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificando huellas de operación de administrador"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification des empreintes de l’opération administrateur"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "व्यवस्थापक संचालन फ़िंगरप्रिंट की जांच हो रही है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memverifikasi Sidik Jari Operasi Administrator"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica delle impronte dell'operazione amministratore"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者操作のフィンガープリントを検証中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자 작업 지문 확인 중"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vingerafdrukken voor beheerdersbewerking verifiëren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weryfikowanie odcisków operacji administratora"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificando impressões digitais da operação de administrador"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверка отпечатков операции администратора"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังตรวจสอบลายนิ้วมือของการดำเนินการผู้ดูแลระบบ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönetici işlemi parmak izleri doğrulanıyor"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang xác minh dấu vân tay thao tác quản trị"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在核验管理员操作指纹"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在核驗管理員操作指紋"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在核驗管理員操作指紋"
+          }
+        }
+      }
+    },
+    "正在检查应用签名" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ فحص توقيع التطبيق"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠓⠑⠉⠅⠊⠝⠛ ⠠⠁⠏⠏ ⠠⠎⠊⠛⠝⠁⠞⠥⠗⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-Signatur wird geprüft"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking App Signature"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrolante subskribon de la aplikaĵo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando firma de la app"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification de la signature de l’app"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ऐप हस्ताक्षर की जांच हो रही है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memeriksa Tanda Tangan Aplikasi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controllo della firma dell'app"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリ署名を確認中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱 서명 확인 중"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-handtekening controleren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprawdzanie podpisu aplikacji"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificando assinatura do app"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверка подписи приложения"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังตรวจสอบลายเซ็นของแอป"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama imzası denetleniyor"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang kiểm tra chữ ký ứng dụng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在检查应用签名"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在檢查應用程式簽章"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在檢查應用程式簽章"
+          }
+        }
+      }
+    },
+    "正在清理旧副本" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ تنظيف النسخة القديمة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠇⠑⠁⠝⠊⠝⠛ ⠠⠥⠏ ⠠⠕⠇⠙ ⠠⠉⠕⠏⠽"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alte Kopie wird bereinigt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cleaning Up Old Copy"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purigante malnovan kopion"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpiando copia anterior"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nettoyage de l’ancienne copie"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पुरानी प्रति साफ़ की जा रही है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membersihkan Salinan Lama"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulizia della copia precedente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "古いコピーを削除中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이전 복사본 정리 중"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oude kopie opschonen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Czyszczenie starej kopii"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpando cópia antiga"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистка старой копии"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังลบสำเนาเดิม"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eski kopya temizleniyor"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang dọn dẹp bản sao cũ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在清理旧副本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在清理舊副本"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在清理舊副本"
+          }
+        }
+      }
+    },
+    "正在生成应用校验指纹，准备发起管理员授权；大型应用可能需要几分钟。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ إنشاء بصمات التحقق للتطبيق قبل طلب تفويض المسؤول؛ قد تستغرق التطبيقات الكبيرة بضع دقائق."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠛⠑⠝⠑⠗⠁⠞⠊⠝⠛ ⠁⠏⠏ ⠧⠑⠗⠊⠋⠊⠉⠁⠞⠊⠕⠝ ⠋⠊⠝⠛⠑⠗⠏⠗⠊⠝⠞⠎ ⠃⠑⠋⠕⠗⠑ ⠗⠑⠟⠥⠑⠎⠞⠊⠝⠛ ⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠁⠥⠞⠓⠕⠗⠊⠵⠁⠞⠊⠕⠝⠆ ⠇⠁⠗⠛⠑ ⠁⠏⠏⠎ ⠍⠁⠽ ⠞⠁⠅⠑ ⠁ ⠋⠑⠺ ⠍⠊⠝⠥⠞⠑⠎⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüffingerabdrücke der App werden vor der Administratorautorisierung erstellt; große Apps können einige Minuten dauern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generating app verification fingerprints before requesting administrator authorization; large apps may take a few minutes."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generante kontrolajn fingrospurojn de la aplikaĵo antaŭ ol peti administran rajtigon; grandaj aplikaĵoj povas daŭri kelkajn minutojn."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generando huellas de verificación de la app antes de solicitar autorización de administrador; las apps grandes pueden tardar unos minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Génération des empreintes de vérification de l’app avant la demande d’autorisation administrateur ; les apps volumineuses peuvent prendre quelques minutes."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "व्यवस्थापक प्रमाणीकरण का अनुरोध करने से पहले ऐप सत्यापन फ़िंगरप्रिंट बनाए जा रहे हैं; बड़े ऐप्स में कुछ मिनट लग सकते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membuat sidik jari verifikasi aplikasi sebelum meminta otorisasi administrator; aplikasi besar mungkin memerlukan beberapa menit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generazione delle impronte di verifica dell'app prima di richiedere l'autorizzazione amministratore; le app grandi possono richiedere alcuni minuti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者認証を要求する前にアプリの検証フィンガープリントを生成しています。サイズの大きいアプリでは数分かかる場合があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자 인증을 요청하기 전에 앱 검증 지문을 생성하고 있습니다. 대용량 앱은 몇 분 걸릴 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificatievingerafdrukken van de app genereren voordat beheerdersautorisatie wordt aangevraagd; grote apps kunnen enkele minuten duren."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generowanie odcisków weryfikacyjnych aplikacji przed żądaniem autoryzacji administratora; duże aplikacje mogą zająć kilka minut."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerando impressões digitais de verificação do app antes de solicitar autorização de administrador; apps grandes podem levar alguns minutos."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создание контрольных отпечатков приложения перед запросом авторизации администратора; для крупных приложений это может занять несколько минут."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังสร้างลายนิ้วมือตรวจสอบแอปก่อนขออนุญาตผู้ดูแลระบบ แอปขนาดใหญ่อาจใช้เวลาหลายนาที"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönetici yetkilendirmesi istenmeden önce uygulama doğrulama parmak izleri oluşturuluyor; büyük uygulamalar birkaç dakika sürebilir."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang tạo dấu vân tay xác minh ứng dụng trước khi yêu cầu cấp quyền quản trị viên; ứng dụng lớn có thể mất vài phút."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在生成应用校验指纹，准备发起管理员授权；大型应用可能需要几分钟。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在產生應用程式校驗指紋，準備發起管理員授權；大型應用程式可能需要幾分鐘。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在產生應用程式校驗指紋，準備發起管理員授權；大型應用程式可能需要幾分鐘。"
+          }
+        }
+      }
+    },
+    "正在生成旧副本校验指纹，准备发起管理员授权；大型应用可能需要几分钟。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ إنشاء بصمات التحقق للنسخة القديمة قبل طلب تفويض المسؤول؛ قد تستغرق التطبيقات الكبيرة بضع دقائق."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠛⠑⠝⠑⠗⠁⠞⠊⠝⠛ ⠧⠑⠗⠊⠋⠊⠉⠁⠞⠊⠕⠝ ⠋⠊⠝⠛⠑⠗⠏⠗⠊⠝⠞⠎ ⠋⠕⠗ ⠞⠓⠑ ⠕⠇⠙ ⠉⠕⠏⠽ ⠃⠑⠋⠕⠗⠑ ⠗⠑⠟⠥⠑⠎⠞⠊⠝⠛ ⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠁⠥⠞⠓⠕⠗⠊⠵⠁⠞⠊⠕⠝⠆ ⠇⠁⠗⠛⠑ ⠁⠏⠏⠎ ⠍⠁⠽ ⠞⠁⠅⠑ ⠁ ⠋⠑⠺ ⠍⠊⠝⠥⠞⠑⠎⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Prüffingerabdrücke der alten Kopie werden vor der Administratorautorisierung erstellt; große Apps können einige Minuten dauern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generating verification fingerprints for the old copy before requesting administrator authorization; large apps may take a few minutes."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generante kontrolajn fingrospurojn por la malnova kopio antaŭ ol peti administran rajtigon; grandaj aplikaĵoj povas daŭri kelkajn minutojn."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generando huellas de verificación de la copia anterior antes de solicitar autorización de administrador; las apps grandes pueden tardar unos minutos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Génération des empreintes de vérification de l’ancienne copie avant la demande d’autorisation administrateur ; les apps volumineuses peuvent prendre quelques minutes."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "व्यवस्थापक प्रमाणीकरण का अनुरोध करने से पहले पुरानी प्रति के लिए सत्यापन फ़िंगरप्रिंट बनाए जा रहे हैं; बड़े ऐप्स में कुछ मिनट लग सकते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Membuat sidik jari verifikasi untuk salinan lama sebelum meminta otorisasi administrator; aplikasi besar mungkin memerlukan beberapa menit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generazione delle impronte di verifica della copia precedente prima di richiedere l'autorizzazione amministratore; le app grandi possono richiedere alcuni minuti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者認証を要求する前に古いコピーの検証フィンガープリントを生成しています。サイズの大きいアプリでは数分かかる場合があります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자 인증을 요청하기 전에 이전 복사본의 검증 지문을 생성하고 있습니다. 대용량 앱은 몇 분 걸릴 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificatievingerafdrukken van de oude kopie genereren voordat beheerdersautorisatie wordt aangevraagd; grote apps kunnen enkele minuten duren."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generowanie odcisków weryfikacyjnych starej kopii przed żądaniem autoryzacji administratora; duże aplikacje mogą zająć kilka minut."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerando impressões digitais de verificação da cópia antiga antes de solicitar autorização de administrador; apps grandes podem levar alguns minutos."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создание контрольных отпечатков старой копии перед запросом авторизации администратора; для крупных приложений это может занять несколько минут."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังสร้างลายนิ้วมือตรวจสอบสำเนาเดิมก่อนขออนุญาตผู้ดูแลระบบ แอปขนาดใหญ่อาจใช้เวลาหลายนาที"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönetici yetkilendirmesi istenmeden önce eski kopya için doğrulama parmak izleri oluşturuluyor; büyük uygulamalar birkaç dakika sürebilir."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang tạo dấu vân tay xác minh cho bản sao cũ trước khi yêu cầu cấp quyền quản trị viên; ứng dụng lớn có thể mất vài phút."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在生成旧副本校验指纹，准备发起管理员授权；大型应用可能需要几分钟。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在產生舊副本校驗指紋，準備發起管理員授權；大型應用程式可能需要幾分鐘。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在產生舊副本校驗指紋，準備發起管理員授權；大型應用程式可能需要幾分鐘。"
+          }
+        }
+      }
+    },
+    "等待管理员授权超时。已复制的应用文件已保留，无需重新复制；请前往任务列表点击「处理异常 → 重试处理」后输入密码完成最后一步。如未看到系统密码弹窗，请检查是否被其他窗口遮挡。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهت مهلة تفويض المسؤول. تم الاحتفاظ بملفات التطبيق المنسوخة ولا يلزم إعادة النسخ؛ افتح قائمة المهام وانقر على «معالجة المشكلة -> إعادة المحاولة» ثم أدخل كلمة المرور لإكمال الخطوة الأخيرة. إذا لم تظهر نافذة كلمة المرور، فتحقق مما إذا كانت نافذة أخرى تحجبها."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠁⠥⠞⠓⠕⠗⠊⠵⠁⠞⠊⠕⠝ ⠞⠊⠍⠑⠙ ⠕⠥⠞⠲ ⠠⠉⠕⠏⠊⠑⠙ ⠁⠏⠏ ⠋⠊⠇⠑⠎ ⠓⠁⠧⠑ ⠃⠑⠑⠝ ⠅⠑⠏⠞ ⠎⠕ ⠝⠕ ⠗⠑⠤⠉⠕⠏⠽ ⠊⠎ ⠝⠑⠑⠙⠑⠙⠆ ⠕⠏⠑⠝ ⠞⠓⠑ ⠞⠁⠎⠅ ⠇⠊⠎⠞⠂ ⠉⠇⠊⠉⠅ ⠦⠠⠗⠑⠎⠕⠇⠧⠑ ⠠⠊⠎⠎⠥⠑ ⠤> ⠠⠗⠑⠞⠗⠽⠦⠂ ⠁⠝⠙ ⠑⠝⠞⠑⠗ ⠽⠕⠥⠗ ⠏⠁⠎⠎⠺⠕⠗⠙ ⠞⠕ ⠋⠊⠝⠊⠎⠓ ⠞⠓⠑ ⠋⠊⠝⠁⠇ ⠎⠞⠑⠏⠲ ⠠⠊⠋ ⠞⠓⠑ ⠏⠁⠎⠎⠺⠕⠗⠙ ⠏⠗⠕⠍⠏⠞ ⠺⠁⠎ ⠝⠕⠞ ⠧⠊⠎⠊⠃⠇⠑⠂ ⠉⠓⠑⠉⠅ ⠺⠓⠑⠞⠓⠑⠗ ⠁⠝⠕⠞⠓⠑⠗ ⠺⠊⠝⠙⠕⠺ ⠉⠕⠧⠑⠗⠑⠙ ⠊⠞⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitüberschreitung bei der Administratorautorisierung. Bereits kopierte App-Dateien wurden behalten und müssen nicht erneut kopiert werden; öffne die Aufgabenliste, klicke auf „Problem beheben -> Erneut versuchen“ und gib dein Passwort ein, um den letzten Schritt abzuschließen. Prüfe, ob ein anderes Fenster das Passwortfeld verdeckt hat."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administrator authorization timed out. Copied app files have been kept so no re-copy is needed; open the task list, click \"Resolve Issue -> Retry\", and enter your password to finish the final step. If the password prompt was not visible, check whether another window covered it."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La tempo por administra rajtigo elĉerpiĝis. Kopiitaj aplikaĵaj dosieroj estas konservitaj kaj ne bezonas rekodon; malfermu la taskoliston, alklaku \"Solvi problemon -> Reprovi\", kaj enigu pasvorton por fini la finan paŝon. Se la pasvorta fenestro ne videblis, kontrolu ĉu alia fenestro kovris ĝin."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se agotó el tiempo de espera de autorización de administrador. Los archivos copiados se conservaron y no hace falta volver a copiar; ve a la lista de tareas, haz clic en \"Resolver problema -> Reintentar\" e introduce tu contraseña para completar el último paso. Si no viste el aviso, comprueba si otra ventana lo cubría."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’autorisation administrateur a expiré. Les fichiers copiés sont conservés et n’ont pas besoin d’être recopiés ; ouvrez la liste des tâches, cliquez sur « Résoudre l’anomalie -> Réessayer », puis saisissez votre mot de passe pour terminer la dernière étape. Si l’invite était invisible, vérifiez qu’aucune fenêtre ne la masquait."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "व्यवस्थापक प्रमाणीकरण का समय समाप्त हो गया। कॉपी की गई ऐप फ़ाइलें सुरक्षित रखी गई हैं, इसलिए दोबारा कॉपी करने की आवश्यकता नहीं है; कार्य सूची खोलें, \"समस्या हल करें -> पुनः प्रयास करें\" पर क्लिक करें और अंतिम चरण पूरा करने के लिए पासवर्ड दर्ज करें। यदि पासवर्ड प्रॉम्प्ट नहीं दिखा, तो जांचें कि क्या वह किसी अन्य विंडो के पीछे छिपा है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waktu otorisasi administrator habis. File aplikasi yang sudah disalin tetap disimpan sehingga tidak perlu menyalin ulang; buka daftar tugas, klik \"Tangani Masalah -> Coba Lagi\", lalu masukkan kata sandi untuk menyelesaikan langkah terakhir. Jika dialog kata sandi tidak terlihat, periksa apakah tertutup jendela lain."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorizzazione amministratore scaduta. I file copiati dell'app sono stati conservati e non serve ricopiarli; apri l'elenco attività, fai clic su \"Risolvi problema -> Riprova\" e inserisci la password per completare l'ultimo passaggio. Se il prompt non era visibile, controlla se era coperto da un'altra finestra."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者認証がタイムアウトしました。コピー済みのアプリファイルは保持されているため再コピーは不要です。タスクリストから「問題を処理 → 再試行」をクリックし、パスワードを入力して最後のステップを完了してください。パスワードダイアログが見えない場合は、他のウィンドウに隠れていないか確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자 인증 시간이 초과되었습니다. 복사된 앱 파일은 유지되므로 다시 복사할 필요가 없습니다. 작업 목록에서 '문제 해결 → 다시 시도'를 클릭한 뒤 암호를 입력해 마지막 단계를 완료하세요. 암호 창이 보이지 않았다면 다른 창에 가려지지 않았는지 확인하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time-out bij beheerdersautorisatie. De gekopieerde app-bestanden zijn bewaard en hoeven niet opnieuw te worden gekopieerd; open de takenlijst, klik op 'Probleem oplossen -> Opnieuw proberen' en voer je wachtwoord in om de laatste stap te voltooien. Controleer of een ander venster het wachtwoordvenster bedekte."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upłynął limit czasu autoryzacji administratora. Skopiowane pliki aplikacji zostały zachowane i nie trzeba ich kopiować ponownie; otwórz listę zadań, kliknij „Rozwiąż problem -> Ponów” i wpisz hasło, aby dokończyć ostatni krok. Jeśli okno hasła nie było widoczne, sprawdź, czy nie zasłaniało go inne okno."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A autorização de administrador expirou. Os arquivos copiados do app foram preservados e não precisam ser copiados novamente; abra a lista de tarefas, clique em \"Resolver problema -> Tentar novamente\" e digite sua senha para concluir a etapa final. Se o aviso não apareceu, verifique se outra janela o cobriu."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Время ожидания авторизации администратора истекло. Скопированные файлы приложения сохранены, повторное копирование не требуется; откройте список задач, нажмите «Устранить проблему -> Повторить» и введите пароль для завершения последнего шага. Если окно пароля не было видно, проверьте, не перекрыто ли оно другими окнами."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หมดเวลารอการอนุญาตจากผู้ดูแลระบบ ระบบได้เก็บไฟล์แอปที่คัดลอกไว้แล้วจึงไม่ต้องคัดลอกใหม่ ให้ไปที่รายการงาน คลิก \"แก้ไขปัญหา -> ลองอีกครั้ง\" แล้วกรอกรหัสผ่านเพื่อทำขั้นตอนสุดท้ายให้เสร็จ หากไม่เห็นหน้าต่างรหัสผ่าน โปรดตรวจสอบว่ามีหน้าต่างอื่นบังอยู่หรือไม่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönetici yetkilendirmesi zaman aşımına uğradı. Kopyalanan uygulama dosyaları korundu, yeniden kopyalama gerekmez; görev listesini açıp \"Sorunu Çöz -> Yeniden Dene\"yi tıklayın ve son adımı tamamlamak için parolanızı girin. Parola penceresi görünmediyse başka bir pencerenin arkasında kalıp kalmadığını kontrol edin."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hết thời gian chờ cấp quyền quản trị viên. Các tệp ứng dụng đã sao chép vẫn được giữ lại và không cần sao chép lại; hãy mở danh sách tác vụ, nhấp \"Xử lý sự cố -> Thử lại\" rồi nhập mật khẩu để hoàn tất bước cuối. Nếu không thấy hộp thoại mật khẩu, hãy kiểm tra xem có cửa sổ khác che khuất không."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待管理员授权超时。已复制的应用文件已保留，无需重新复制；请前往任务列表点击「处理异常 → 重试处理」后输入密码完成最后一步。如未看到系统密码弹窗，请检查是否被其他窗口遮挡。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待管理員授權逾時。已複製的應用程式檔案已保留，無需重新複製；請前往任務列表點擊「處理異常 → 重試處理」後輸入密碼完成最後一步。如未看到系統密碼彈窗，請檢查是否被其他視窗遮擋。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待管理員授權逾時。已複製的應用程式檔案已保留，無需重新複製；請前往任務列表點擊「處理異常 → 重試處理」後輸入密碼完成最後一步。如未看到系統密碼彈窗，請檢查是否被其他視窗遮擋。"
+          }
+        }
+      }
+    },
+    "等待管理员授权超时。当前使用的数据未受影响；请确认系统密码弹窗未被其他窗口遮挡后重试。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انتهت مهلة تفويض المسؤول. لم تتأثر البيانات قيد الاستخدام؛ تأكد من عدم حجب نافذة كلمة مرور النظام بواسطة نافذة أخرى ثم أعد المحاولة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠙⠍⠊⠝⠊⠎⠞⠗⠁⠞⠕⠗ ⠁⠥⠞⠓⠕⠗⠊⠵⠁⠞⠊⠕⠝ ⠞⠊⠍⠑⠙ ⠕⠥⠞⠲ ⠠⠁⠉⠞⠊⠧⠑ ⠙⠁⠞⠁ ⠺⠁⠎ ⠝⠕⠞ ⠁⠋⠋⠑⠉⠞⠑⠙⠆ ⠍⠁⠅⠑ ⠎⠥⠗⠑ ⠞⠓⠑ ⠎⠽⠎⠞⠑⠍ ⠏⠁⠎⠎⠺⠕⠗⠙ ⠏⠗⠕⠍⠏⠞ ⠊⠎ ⠝⠕⠞ ⠉⠕⠧⠑⠗⠑⠙ ⠃⠽ ⠁⠝⠕⠞⠓⠑⠗ ⠺⠊⠝⠙⠕⠺ ⠁⠝⠙ ⠞⠗⠽ ⠁⠛⠁⠊⠝⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeitüberschreitung bei der Administratorautorisierung. Aktiv genutzte Daten sind unberührt geblieben; prüfe, ob das Passwortfenster von einem anderen Fenster verdeckt wird, und versuche es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administrator authorization timed out. Active data was not affected; make sure the system password prompt is not covered by another window and try again."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La tempo por administra rajtigo elĉerpiĝis. Aktivaj datumoj ne estis tuŝitaj; certigu, ke la sistema pasvorta fenestro ne estas kovrita de alia fenestro, kaj reprovu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se agotó el tiempo de espera de autorización de administrador. Los datos activos no se vieron afectados; asegúrate de que otra ventana no cubra el aviso de contraseña y vuelve a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’autorisation administrateur a expiré. Les données actives n’ont pas été affectées ; vérifiez que l’invite de mot de passe n’est pas masquée par une autre fenêtre puis réessayez."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "व्यवस्थापक प्रमाणीकरण का समय समाप्त हो गया। वर्तमान में उपयोग किया जा रहा डेटा प्रभावित नहीं हुआ है; सुनिश्चित करें कि सिस्टम पासवर्ड प्रॉम्प्ट किसी अन्य विंडो से ढका नहीं है और पुनः प्रयास करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waktu otorisasi administrator habis. Data yang sedang digunakan tidak terpengaruh; pastikan dialog kata sandi sistem tidak tertutup jendela lain lalu coba lagi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autorizzazione amministratore scaduta. I dati attivi non hanno subito modifiche; assicurati che il prompt della password di sistema non sia coperto da un'altra finestra e riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理者認証がタイムアウトしました。現在使用中のデータに影響はありません。システムのパスワードダイアログが他のウィンドウに隠れていないか確認してから再試行してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "관리자 인증 시간이 초과되었습니다. 현재 사용 중인 데이터는 영향을 받지 않았습니다. 시스템 암호 창이 다른 창에 가려지지 않았는지 확인한 후 다시 시도하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Time-out bij beheerdersautorisatie. Actieve gegevens zijn niet aangetast; controleer of het systeemwachtwoordvenster niet door een ander venster wordt bedekt en probeer het opnieuw."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upłynął limit czasu autoryzacji administratora. Aktywne dane nie zostały naruszone; upewnij się, że okno hasła systemowego nie jest zasłonięte przez inne okno, i spróbuj ponownie."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A autorização de administrador expirou. Os dados em uso não foram afetados; certifique-se de que o aviso de senha do sistema não esteja coberto por outra janela e tente novamente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Время ожидания авторизации администратора истекло. Используемые данные не затронуты; убедитесь, что окно системного пароля не перекрыто другим окном, и повторите попытку."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หมดเวลารอการอนุญาตจากผู้ดูแลระบบ ข้อมูลที่ใช้งานอยู่ไม่ได้รับผลกระทบ โปรดตรวจสอบว่าหน้าต่างรหัสผ่านของระบบไม่ถูกหน้าต่างอื่นบังแล้วลองอีกครั้ง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yönetici yetkilendirmesi zaman aşımına uğradı. Etkin veriler etkilenmedi; sistem parola penceresinin başka bir pencere tarafından kapatılmadığından emin olup yeniden deneyin."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hết thời gian chờ cấp quyền quản trị viên. Dữ liệu đang sử dụng không bị ảnh hưởng; hãy đảm bảo hộp thoại mật khẩu hệ thống không bị cửa sổ khác che khuất rồi thử lại."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待管理员授权超时。当前使用的数据未受影响；请确认系统密码弹窗未被其他窗口遮挡后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待管理員授權逾時。目前使用的資料未受影響；請確認系統密碼彈窗未被其他視窗遮擋後重試。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待管理員授權逾時。目前使用的資料未受影響；請確認系統密碼彈窗未被其他視窗遮擋後重試。"
+          }
+        }
+      }
+    },
+    "上级目录 %@ 是符号链接，无法单独迁移此目录。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المجلد الأصل %@ رابط رمزي. لا يمكن ترحيل هذا المجلد بشكل مستقل."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠑ ⠏⠁⠗⠑⠝⠞ ⠋⠕⠇⠙⠑⠗ %@ ⠊⠎ ⠁ ⠎⠽⠍⠃⠕⠇⠊⠉ ⠇⠊⠝⠅⠲ ⠠⠞⠓⠊⠎ ⠋⠕⠇⠙⠑⠗ ⠉⠁⠝⠝⠕⠞ ⠃⠑ ⠍⠊⠛⠗⠁⠞⠑⠙ ⠎⠑⠏⠁⠗⠁⠞⠑⠇⠽⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der übergeordnete Ordner %@ ist ein symbolischer Link. Dieser Ordner kann nicht separat migriert werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The parent folder %@ is a symbolic link. This folder cannot be migrated separately."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La gepatra dosierujo %@ estas simbola ligilo. Ĉi tiu dosierujo ne povas esti migrigita aparte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta superior %@ es un enlace simbólico. Esta carpeta no se puede migrar por separado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier parent %@ est un lien symbolique. Ce dossier ne peut pas être migré séparément."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मूल फ़ोल्डर %@ एक प्रतीकात्मक लिंक है। इस फ़ोल्डर को अलग से स्थानांतरित नहीं किया जा सकता।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder induk %@ adalah tautan simbolis. Folder ini tidak dapat dimigrasikan secara terpisah."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella superiore %@ è un collegamento simbolico. Questa cartella non può essere migrata separatamente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "親フォルダ %@ はシンボリックリンクです。このフォルダを個別に移行することはできません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "상위 폴더 %@은(는) 심볼릭 링크입니다. 이 폴더는 따로 마이그레이션할 수 없습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De bovenliggende map %@ is een symbolische koppeling. Deze map kan niet afzonderlijk worden gemigreerd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder nadrzędny %@ jest dowiązaniem symbolicznym. Tego folderu nie można przenieść osobno."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta superior %@ é um link simbólico. Esta pasta não pode ser migrada separadamente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Родительская папка %@ является символической ссылкой. Эту папку нельзя перенести отдельно."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "โฟลเดอร์ระดับบน %@ เป็นลิงก์สัญลักษณ์ จึงไม่สามารถย้ายโฟลเดอร์นี้แยกต่างหากได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Üst klasör %@ bir sembolik bağlantıdır. Bu klasör ayrı olarak taşınamaz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư mục cha %@ là một liên kết tượng trưng. Không thể di chuyển riêng thư mục này."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上级目录 %@ 是符号链接，无法单独迁移此目录。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上層目錄 %@ 是符號連結，無法單獨遷移此目錄。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "丄級目錄 %@ 昰苻號鏈接，無琺單獨遷迻此目錄。"
+          }
+        }
+      }
+    },
+    "上级目录 %@ 是卷挂载点，无法单独迁移此目录。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "المجلد الأصل %@ نقطة وصل وحدة تخزين. لا يمكن ترحيل هذا المجلد بشكل مستقل."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠑ ⠏⠁⠗⠑⠝⠞ ⠋⠕⠇⠙⠑⠗ %@ ⠊⠎ ⠁ ⠧⠕⠇⠥⠍⠑ ⠍⠕⠥⠝⠞ ⠏⠕⠊⠝⠞⠲ ⠠⠞⠓⠊⠎ ⠋⠕⠇⠙⠑⠗ ⠉⠁⠝⠝⠕⠞ ⠃⠑ ⠍⠊⠛⠗⠁⠞⠑⠙ ⠎⠑⠏⠁⠗⠁⠞⠑⠇⠽⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der übergeordnete Ordner %@ ist ein Volume-Einhängepunkt. Dieser Ordner kann nicht separat migriert werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The parent folder %@ is a volume mount point. This folder cannot be migrated separately."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La gepatra dosierujo %@ estas surmetpunkto de volumo. Ĉi tiu dosierujo ne povas esti migrigita aparte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La carpeta superior %@ es un punto de montaje de volumen. Esta carpeta no se puede migrar por separado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dossier parent %@ est un point de montage de volume. Ce dossier ne peut pas être migré séparément."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मूल फ़ोल्डर %@ एक वॉल्यूम माउंट बिंदु है। इस फ़ोल्डर को अलग से स्थानांतरित नहीं किया जा सकता।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder induk %@ adalah titik pemasangan volume. Folder ini tidak dapat dimigrasikan secara terpisah."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La cartella superiore %@ è un punto di montaggio di un volume. Questa cartella non può essere migrata separatamente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "親フォルダ %@ はボリュームのマウントポイントです。このフォルダを個別に移行することはできません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "상위 폴더 %@은(는) 볼륨 마운트 지점입니다. 이 폴더는 따로 마이그레이션할 수 없습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De bovenliggende map %@ is een koppelpunt voor een volume. Deze map kan niet afzonderlijk worden gemigreerd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder nadrzędny %@ jest punktem montowania woluminu. Tego folderu nie można przenieść osobno."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A pasta superior %@ é um ponto de montagem de volume. Esta pasta não pode ser migrada separadamente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Родительская папка %@ является точкой монтирования тома. Эту папку нельзя перенести отдельно."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "โฟลเดอร์ระดับบน %@ เป็นจุดเมานต์โวลุ่ม จึงไม่สามารถย้ายโฟลเดอร์นี้แยกต่างหากได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Üst klasör %@ bir birim bağlama noktasıdır. Bu klasör ayrı olarak taşınamaz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư mục cha %@ là điểm gắn ổ đĩa. Không thể di chuyển riêng thư mục này."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上级目录 %@ 是卷挂载点，无法单独迁移此目录。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上層目錄 %@ 是卷宗掛載點，無法單獨遷移此目錄。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "丄級目錄 %@ 昰卷掛載點，無琺單獨遷迻此目錄。"
           }
         }
       }

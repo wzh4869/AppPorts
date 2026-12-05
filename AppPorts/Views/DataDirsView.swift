@@ -1265,8 +1265,8 @@ struct DataDirsView: View {
     private var filteredDotFolderItems: [DataDirItem] {
         let query = toolDirsSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
         return dotFolderItems.filter {
-            (showNonMigratableToolDirectories || !$0.isMigrationUnsupported)
-                && (showZeroByteDirectories || !$0.isEmptyLocalDirectory)
+            $0.matchesToolDirectoryVisibility(showZeroByteDirectories: showZeroByteDirectories,
+                                               showNonMigratableDirectories: showNonMigratableToolDirectories)
                 && (query.isEmpty
                     || $0.name.localizedCaseInsensitiveContains(query)
                     || $0.path.path.localizedCaseInsensitiveContains(query)
@@ -2433,7 +2433,7 @@ struct DataDirsView: View {
                        destinations: [target, normalizedTarget]) { progress in
             let result = try await DataDirMover().normalizeManagedLinkAndComplete(
                 localPath: item.path, currentExternalPath: target, normalizedExternalPath: normalizedTarget,
-                expectedRoot: expectedRoot,
+                expectedRoot: expectedRoot, sourceType: item.type,
                 progressHandler: { progress.update($0) })
             return result.cleanupWarning
         }
@@ -2442,7 +2442,7 @@ struct DataDirsView: View {
     private func performRelinkExternalData(_ item: DataDirItem, target: URL) {
         submitDataTask(item, title: "接回外部数据".localized, destinations: [target]) { _ in
             try await DataDirMover().createLink(localPath: item.path, externalPath: target,
-                bundleIdentifier: item.associatedBundleIdentifier, appName: item.associatedAppName)
+                bundleIdentifier: item.associatedBundleIdentifier, appName: item.associatedAppName, sourceType: item.type)
             return nil
         }
     }

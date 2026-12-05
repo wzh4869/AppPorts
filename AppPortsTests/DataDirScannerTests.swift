@@ -2477,6 +2477,79 @@ final class DataDirScannerTests: XCTestCase {
         XCTAssertEqual(androidItem.linkedDestination?.standardizedFileURL, legacyAndroidExternal.standardizedFileURL)
     }
 
+    func testToolUnderLinkedParentShowsTheRestrictionInDefaultList() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+        let relocated = workspace.rootURL.appendingPathComponent("RelocatedLocal")
+        try createDirectoryWithPayload(at: relocated.appendingPathComponent("share/opencode/storage"))
+        let parent = workspace.homeURL.appendingPathComponent(".local")
+        try fileManager.createSymbolicLink(at: parent, withDestinationURL: relocated)
+        let store = ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("scanner-records.plist"))
+        let scanner = DataDirScanner(homeDir: workspace.homeURL, mountStore: store)
+
+        let items = await scanner.scanKnownDotFolders()
+        let local = parent.appendingPathComponent("share/opencode/storage")
+        var item = try XCTUnwrap(items.first { $0.id == local.standardizedFileURL.path })
+        item.applySize(DirectorySizeResult(bytes: 512))
+        XCTAssertEqual(item.displayedStatus, DataDirStatus.parentRestricted)
+        XCTAssertFalse(item.isMigratable)
+        XCTAssertTrue(item.matchesToolDirectoryVisibility(showZeroByteDirectories: false, showNonMigratableDirectories: false))
+        XCTAssertEqual(item.nonMigratableReason, "上级目录 %@ 是符号链接，无法单独迁移此目录。".localizedFormat("~/.local"))
+        XCTAssertEqual(DataDirSpaceSummary(items: [item], allItems: [item]).reclaimableBytes, 0)
+        XCTAssertNil(item.linkedDestination)
+    }
+
+    func testToolScanDoesNotOfferRelinkThroughMissingChildOfLinkedParent() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+        let target = workspace.rootURL.appendingPathComponent("RelocatedCache")
+        let parent = workspace.homeURL.appendingPathComponent(".cache")
+        let local = parent.appendingPathComponent("huggingface")
+        let external = workspace.externalRootURL.appendingPathComponent("工具目录/huggingface")
+        try fileManager.createSymbolicLink(at: parent, withDestinationURL: target)
+        try createDirectoryWithPayload(at: external)
+        let store = ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("scanner-records.plist"))
+        let scanner = DataDirScanner(homeDir: workspace.homeURL, mountStore: store)
+
+        for parentIsOnline in [false, true] {
+            if parentIsOnline { try fileManager.createDirectory(at: target, withIntermediateDirectories: false) }
+            let items = await scanner.scanKnownDotFolders(externalRootURL: workspace.externalRootURL)
+            XCTAssertFalse(items.contains { $0.id == local.path })
+        }
+
+        try store.upsertManagedLink(ManagedDataLinkRecord(operationID: UUID(), originalPath: local.path,
+            destinationPath: external.path, destinationIdentity: DataPathIdentity.capture(external),
+            appName: "Fixture", bundleIdentifier: nil, dataDirType: DataDirType.dotFolder.rawValue))
+        let indexedItems = await scanner.scanKnownDotFolders(externalRootURL: workspace.externalRootURL)
+        let indexedItem = try XCTUnwrap(indexedItems.first { $0.id == local.path })
+        XCTAssertEqual(indexedItem.status, DataDirStatus.parentRestricted)
+        XCTAssertTrue(indexedItem.canRestore)
+        XCTAssertEqual(indexedItem.linkedDestination?.path, external.path)
+    }
+
+    func testToolUnderMountedParentPreservesItsOwnManagedMountState() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+        let parent = workspace.homeURL.appendingPathComponent(".cache")
+        let local = parent.appendingPathComponent("huggingface")
+        try createDirectoryWithPayload(at: local)
+        let store = ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("scanner-records.plist"))
+        let scanner = DataDirScanner(homeDir: workspace.homeURL, mountStore: store, isMountPoint: { $0.path == parent.path })
+        let items = await scanner.scanKnownDotFolders()
+        let blocked = try XCTUnwrap(items.first { $0.id == local.path })
+        XCTAssertEqual(blocked.status, DataDirStatus.parentRestricted)
+        XCTAssertEqual(blocked.nonMigratableReason, "上级目录 %@ 是卷挂载点，无法单独迁移此目录。".localizedFormat("~/.cache"))
+
+        try store.upsert(ContainerMountRecord(appName: "Fixture", bundleIdentifier: nil, dataDirType: DataDirType.dotFolder.rawValue,
+            mountPointPath: local.path, volumeUUID: UUID().uuidString, volumeName: "Fixture", externalRootPath: workspace.externalRootURL.path))
+        let managedScanner = DataDirScanner(homeDir: workspace.homeURL, mountStore: store, isMountPoint: { $0.path == parent.path },
+                                            isVolumeOnline: { _ in true })
+        let managedItems = await managedScanner.scanKnownDotFolders()
+        let managed = try XCTUnwrap(managedItems.first { $0.id == local.path })
+        XCTAssertEqual(managed.status, DataDirStatus.pendingMount)
+        XCTAssertTrue(managed.canRestore)
+    }
+
     func testLocalBinWithSiblingRelativeSymlinkBlocksOnlySymlinkMigration() async throws {
         let workspace = try makeWorkspace()
         defer { cleanupWorkspace(workspace.rootURL) }

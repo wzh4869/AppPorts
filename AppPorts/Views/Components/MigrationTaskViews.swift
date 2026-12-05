@@ -176,12 +176,18 @@ struct MigrationTaskList: View {
             .background(AppSurfaceColors.content)
             Divider()
             HStack(spacing: 8) {
+                let selectedControllable = center.jobs.filter {
+                    selection.contains($0.id) && $0.supportsExecutionControls && !$0.status.isFinished
+                }
+                let canPauseOrResume = selectedControllable.contains { !$0.control.snapshot().criticalSection }
                 HStack(spacing: 8) {
                     Button("暂停".localized) { center.pause(selection) }
+                        .disabled(!canPauseOrResume)
                     Button("继续".localized) { center.resume(selection) }
+                        .disabled(!canPauseOrResume)
                     Button("取消任务".localized) { center.cancel(selection) }
+                        .disabled(selectedControllable.isEmpty)
                 }
-                .disabled(!center.jobs.contains { selection.contains($0.id) && $0.supportsExecutionControls && !$0.status.isFinished })
                 Spacer(minLength: 0)
             }
             .padding(10)
@@ -320,13 +326,16 @@ private struct MigrationTaskRow: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel("查看任务详情".localized)
                     if !job.status.isFinished && job.supportsExecutionControls {
-                        let paused = job.control.snapshot().pauseRequested
+                        let controlState = job.control.snapshot()
+                        let paused = controlState.pauseRequested
                         Button {
                             if paused { center.resume([job.id]) } else { center.pause([job.id]) }
                         } label: {
                             Image(systemName: paused ? "play.fill" : "pause.fill").frame(width: 24, height: 24)
                         }
                         .buttonStyle(.plain)
+                        .disabled(controlState.cancelled || controlState.criticalSection)
+                        .help(controlState.criticalSection ? "当前处于切换关键阶段，暂不支持暂停".localized : "")
                         .accessibilityLabel(paused ? "继续".localized : "暂停".localized)
                     } else if job.status.isFinished {
                         Button {
@@ -483,18 +492,25 @@ struct MigrationTaskDetail: View {
     }
 
     private var actions: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if job.control.snapshot().pauseRequested || job.control.snapshot().cancelled {
+        let controlState = job.control.snapshot()
+        return VStack(alignment: .leading, spacing: 10) {
+            if controlState.pauseRequested || controlState.cancelled {
                 Text(verbatim: job.stateTitle).font(.caption).foregroundStyle(.secondary)
+            } else if controlState.criticalSection {
+                Text("当前处于切换关键阶段，暂不支持暂停；如需中止请点击「取消任务」。".localized)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             HStack {
                 Button("取消任务".localized) { center.cancel([job.id]) }
-                    .disabled(job.control.snapshot().cancelled)
-                let paused = job.control.snapshot().pauseRequested
+                    .disabled(controlState.cancelled)
+                let paused = controlState.pauseRequested
                 Button(paused ? "继续".localized : "暂停".localized) {
                     if paused { center.resume([job.id]) } else { center.pause([job.id]) }
                 }
-                .disabled(job.control.snapshot().cancelled)
+                .disabled(controlState.cancelled || controlState.criticalSection)
+                .help(controlState.criticalSection ? "当前处于切换关键阶段，暂不支持暂停".localized : "")
                 Spacer()
                 Button("加入后台".localized) { center.detailID = nil }
                     .keyboardShortcut(.cancelAction)

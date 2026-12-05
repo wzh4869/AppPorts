@@ -26,6 +26,10 @@ final class AdministratorAuthorization: @unchecked Sendable {
         var cancelMarkerURL: URL? = nil
         /// Called at most once when `readyMarkerURL` appears.
         var onAuthorized: (@Sendable () -> Void)? = nil
+        /// Optional progress file updated atomically by the privileged child.
+        var progressURL: URL? = nil
+        /// Called when `progressURL` changes on disk.
+        var onProgress: (@Sendable (Data) -> Void)? = nil
         /// Requests a non-intrusive Dock bounce when the app is inactive.
         var requestsUserAttention: Bool = true
     }
@@ -101,6 +105,9 @@ final class AdministratorAuthorization: @unchecked Sendable {
         var cancelSignaledAt: TimeInterval?
         var stoppingAt: TimeInterval?
         var timedOut = false
+        var lastProgressCheckAt: TimeInterval = 0
+        var lastProgressStat: (dev: dev_t, ino: ino_t, sec: Int, nsec: Int, size: off_t)?
+        var lastProgressData: Data?
 
         func observeReadyMarker() {
             guard !authorized, let marker = options.readyMarkerURL else { return }
@@ -109,6 +116,41 @@ final class AdministratorAuthorization: @unchecked Sendable {
             authorized = true
             passwordDeadline = nil
             options.onAuthorized?()
+        }
+
+        func observeProgressFile(force: Bool = false) {
+            guard let progressURL = options.progressURL, let onProgress = options.onProgress else { return }
+            let now = ProcessInfo.processInfo.systemUptime
+            guard force || now - lastProgressCheckAt >= 0.15 else { return }
+            lastProgressCheckAt = now
+            var info = stat()
+            guard lstat(progressURL.path, &info) == 0, (info.st_mode & S_IFMT) == S_IFREG, info.st_size > 0 else {
+                return
+            }
+            let currentStat = (
+                dev: info.st_dev,
+                ino: info.st_ino,
+                sec: info.st_mtimespec.tv_sec,
+                nsec: info.st_mtimespec.tv_nsec,
+                size: info.st_size
+            )
+            if let last = lastProgressStat,
+               last.dev == currentStat.dev,
+               last.ino == currentStat.ino,
+               last.sec == currentStat.sec,
+               last.nsec == currentStat.nsec,
+               last.size == currentStat.size {
+                return
+            }
+            let fd = open(progressURL.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            guard fd >= 0 else { return }
+            defer { close(fd) }
+            let data = FileHandle(fileDescriptor: fd, closeOnDealloc: false).readData(ofLength: 16_384)
+            guard !data.isEmpty else { return }
+            lastProgressStat = currentStat
+            guard data != lastProgressData else { return }
+            lastProgressData = data
+            onProgress(data)
         }
 
         func drainPipes() {
@@ -131,7 +173,9 @@ final class AdministratorAuthorization: @unchecked Sendable {
 
         while true {
             drainPipes()
+            let wasAuthorized = authorized
             observeReadyMarker()
+            observeProgressFile(force: !wasAuthorized && authorized)
 
             let now = ProcessInfo.processInfo.systemUptime
             if !cancellationTriggered, isCancelled() {
@@ -176,6 +220,7 @@ final class AdministratorAuthorization: @unchecked Sendable {
 
         drainPipes()
         observeReadyMarker()
+        observeProgressFile(force: true)
 
         if !process.isRunning, process.terminationStatus == 0 {
             return ShellCommandResult(
