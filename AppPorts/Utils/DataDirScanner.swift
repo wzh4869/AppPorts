@@ -654,6 +654,30 @@ actor DataDirScanner {
             priority: .optional,
             description: "ClawdBOT AI 工具数据"
         ),
+        KnownDotFolder(
+            name: "Antigravity 数据",
+            relativePath: ".gemini/antigravity",
+            priority: .optional,
+            description: "Antigravity 会话、产物与插件运行数据"
+        ),
+        KnownDotFolder(
+            name: "Antigravity IDE 数据",
+            relativePath: ".gemini/antigravity-ide",
+            priority: .optional,
+            description: "Antigravity IDE 历史会话与浏览器录制数据"
+        ),
+        KnownDotFolder(
+            name: "WorkBuddy 运行时",
+            relativePath: ".workbuddy/binaries",
+            priority: .optional,
+            description: "WorkBuddy 内置 Node.js 与 Python 运行时"
+        ),
+        KnownDotFolder(
+            name: "WorkBuddy 插件",
+            relativePath: ".workbuddy/plugins",
+            priority: .optional,
+            description: "WorkBuddy 已安装的插件与扩展数据"
+        ),
 
         // ── 浏览器 / 测试自动化 ───────────────────────────────────
         KnownDotFolder(

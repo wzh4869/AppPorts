@@ -2617,9 +2617,11 @@ struct DataDirsView: View {
             showError = true
             return
         }
-        submitDataTask(item, title: "卸载「%@」".localizedFormat(item.name), mount: true) { _ in
-            try await ContainerVolumeMigrator().unmount(record: record)
-            return nil
+        guardNoWriters(at: item.path) {
+            submitDataTask(item, title: "卸载「%@」".localizedFormat(item.name), mount: true) { _ in
+                try await ContainerVolumeMigrator().unmount(record: record)
+                return nil
+            }
         }
     }
 

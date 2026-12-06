@@ -15,6 +15,8 @@ struct WriterProcess: Identifiable, Sendable, Equatable {
     var parentPID: Int32? = nil
     /// 父进程可读名；父进程是 `.app` 时取其应用名。
     var parentName: String? = nil
+    /// 父进程是否位于 `.app` 应用包内（可安全通过正常退出应用来释放子进程）。
+    var parentIsApplication: Bool = false
 
     var id: Int32 { pid }
     var displayName: String { name.isEmpty ? "PID \(pid)" : "\(name) (\(pid))" }
@@ -23,6 +25,13 @@ struct WriterProcess: Identifiable, Sendable, Equatable {
 }
 
 struct DataOperationSafety: Sendable {
+    enum ProcessInspectionMode: Sendable, Equatable {
+        /// 仅检测写入或未知权限句柄（普通本地迁移与软链还原）。
+        case writersOnly
+        /// 检测任意占用卷的打开句柄（含只读 `r`、`cwd`/`rtd`、`txt` 可执行文件/动态库），用于即将卸载 APFS 卷的场景。
+        case anyVolumeReference
+    }
+
     struct RedirectedAncestor {
         enum Kind { case symbolicLink, mountPoint }
 
@@ -47,6 +56,7 @@ struct DataOperationSafety: Sendable {
         case conflict(String), occupied(String), inspection(String)
         case inspectionTimedOut(String)
         case writers(String, [WriterProcess])
+        case volumeHolders(String, [WriterProcess])
         case accessDenied(String)
         var errorDescription: String? {
             switch self {
@@ -70,6 +80,9 @@ struct DataOperationSafety: Sendable {
                 return String(format: "数据安全检查超时，已停止操作并保留数据：%@".localized, path)
             case .writers(let path, let processes):
                 return String(format: "以下进程正在写入数据，请退出后继续：%@\n%@".localized,
+                    processes.map(\.displayName).localizedListJoined, path)
+            case .volumeHolders(let path, let processes):
+                return String(format: "以下进程正在使用该卷上的文件，请退出后继续：%@\n%@".localized,
                     processes.map(\.displayName).localizedListJoined, path)
             case .accessDenied(let path):
                 return "AppPorts 暂时无法访问这个位置，请在系统设置中检查访问权限，然后继续：".localized + path
@@ -197,7 +210,8 @@ struct DataOperationSafety: Sendable {
         return try await detectWriterProcesses(
             at: url,
             preferWholeVolumeInspection: isMountPoint,
-            excludingRootEntries: isMountPoint ? ContainerVolumeMigrator.volumeSystemArtifacts : []
+            excludingRootEntries: isMountPoint ? ContainerVolumeMigrator.volumeSystemArtifacts : [],
+            mode: isMountPoint ? .anyVolumeReference : .writersOnly
         )
     }
 
@@ -228,18 +242,22 @@ struct DataOperationSafety: Sendable {
     /// 与 `requireNoKnownWriters` 的区别：这里带 `n` 字段取回打开的文件路径，
     /// 而且只做观察——杀掉进程后必须重新探测，不能假设目录已经空闲。
     func detectWriterProcesses(at url: URL, preferWholeVolumeInspection: Bool = false,
-                               excludingRootEntries: Set<String> = []) async throws -> [WriterProcess] {
+                               excludingRootEntries: Set<String> = [],
+                               mode: ProcessInspectionMode = .writersOnly) async throws -> [WriterProcess] {
         guard let target = try resolveInspectedTarget(at: url) else { return [] }
         let inspected = target.url
         let directory = target.isDirectory
+        let wholeVolumeMountPoint: String?
         let selection: [String]
         let timeout: TimeInterval
         if preferWholeVolumeInspection, directory,
            let mountPoint = DiskUtility.mountedVolumePath(containing: inspected),
            DiskUtility.pathsMatch(mountPoint, inspected.path) {
+            wholeVolumeMountPoint = mountPoint
             selection = ["+f", "--", mountPoint]
             timeout = 30
         } else {
+            wholeVolumeMountPoint = nil
             selection = directory ? ["+D", inspected.path] : ["--", inspected.path]
             timeout = directory ? 1800 : 30
         }
@@ -261,9 +279,12 @@ struct DataOperationSafety: Sendable {
         guard [0, 1].contains(result.status), unexplained.isEmpty else {
             throw Failure.inspection(inspected.path)
         }
+        // `lsof +f -- <mountPoint>` 已经按整个目标文件系统筛选，去掉路径前缀过滤以与
+        // `requireNoKnownWriters` 保持一致（避免 `/tmp` ↔ `/private/tmp` 或已 unlink 句柄漏判）。
         let writers = Self.writerProcesses(in: result.stdoutText,
                                           ownPID: ProcessInfo.processInfo.processIdentifier,
-                                          under: inspected.path)
+                                          under: wholeVolumeMountPoint == nil ? inspected.path : nil,
+                                          mode: mode)
         return await Self.addingParentInfo(to: writers, runner: runner)
     }
 
@@ -293,12 +314,43 @@ struct DataOperationSafety: Sendable {
             var updated = process
             // ppid 一律记录，调用方据此判断是否受其他进程管理；
             // launchd（1）不是「父应用」，不参与名称查询。
-            updated.parentPID = row.ppid
-            updated.parentName = row.ppid == 1
-                ? nil
-                : table[row.ppid].map { Self.friendlyExecutableName($0.comm) }
+            if row.ppid == 1 {
+                updated.parentPID = 1
+                updated.parentName = nil
+                return updated
+            }
+            var topPID = row.ppid
+            let topCommand = table[row.ppid]?.comm
+            if let topCommand, let bundlePath = Self.outermostAppBundlePath(in: topCommand) {
+                // Electron 等多进程应用可能经过 Helper 子进程再拉起运行时；
+                // 一直回溯到同一 .app 最顶层进程，避免只结束 Helper 后被主进程立刻重启。
+                var visited: Set<Int32> = [process.pid, topPID]
+                var currentCommand = topCommand
+                while let currentRow = table[topPID],
+                      currentRow.ppid != 1,
+                      visited.insert(currentRow.ppid).inserted,
+                      let ancestor = table[currentRow.ppid],
+                      Self.outermostAppBundlePath(in: ancestor.comm) == bundlePath {
+                    topPID = currentRow.ppid
+                    currentCommand = ancestor.comm
+                }
+                updated.parentPID = topPID
+                updated.parentName = Self.friendlyExecutableName(currentCommand)
+                updated.parentIsApplication = true
+            } else {
+                updated.parentPID = topPID
+                updated.parentName = topCommand.map { Self.friendlyExecutableName($0) }
+                updated.parentIsApplication = false
+            }
             return updated
         }
+    }
+
+    /// `/Applications/WorkBuddy.app/Contents/MacOS/Electron` → `/Applications/WorkBuddy.app`；
+    /// `/Applications/App.app/Contents/Frameworks/Helper.app/Contents/MacOS/Helper` → `/Applications/App.app`。
+    private static func outermostAppBundlePath(in command: String) -> String? {
+        guard let range = command.range(of: ".app/Contents/") else { return nil }
+        return String(command[command.startIndex..<range.lowerBound]) + ".app"
     }
 
     /// `/Applications/OpenCode.app/Contents/MacOS/OpenCode` → `OpenCode`。
@@ -375,7 +427,8 @@ struct DataOperationSafety: Sendable {
     /// before switching/cleanup; verified originals remain retained afterwards.
     func requireNoKnownWriters(at url: URL, bundleIdentifier: String? = nil,
                                preferWholeVolumeInspection: Bool = false,
-                               excludingRootEntries: Set<String> = []) async throws {
+                               excludingRootEntries: Set<String> = [],
+                               mode: ProcessInspectionMode = .writersOnly) async throws {
         try requireApplicationStopped(at: url, bundleIdentifier: bundleIdentifier)
         var info = stat()
         guard lstat(url.path, &info) == 0 else {
@@ -442,8 +495,17 @@ struct DataOperationSafety: Sendable {
             ], level: "WARN")
             throw Failure.inspection(url.path)
         }
-        let writers = Self.writerProcesses(in: result.stdoutText, ownPID: ProcessInfo.processInfo.processIdentifier)
-        guard writers.isEmpty else { throw Failure.writers(url.path, writers) }
+        let writers = Self.writerProcesses(in: result.stdoutText,
+                                           ownPID: ProcessInfo.processInfo.processIdentifier,
+                                           mode: mode)
+        guard writers.isEmpty else {
+            switch mode {
+            case .writersOnly:
+                throw Failure.writers(url.path, writers)
+            case .anyVolumeReference:
+                throw Failure.volumeHolders(url.path, writers)
+            }
+        }
     }
 
     static func unexplainedLsofDiagnostics(in stderr: String, root: URL,
@@ -557,8 +619,9 @@ struct DataOperationSafety: Sendable {
     /// 否则目标路径的条目可能落在 `pathLimit` 之外被丢掉。
     static func writerProcesses(in output: String, ownPID: Int32,
                                 under rootPath: String? = nil,
-                                pathLimit: Int = 3) -> [WriterProcess] {
-        let root = rootPath.map { URL(fileURLWithPath: $0).standardizedFileURL.path }
+                                pathLimit: Int = 3,
+                                mode: ProcessInspectionMode = .writersOnly) -> [WriterProcess] {
+        let roots = rootPath.map(Self.equivalentFilterRoots(for:))
         var pid: Int32?, name: String?
         var descriptor: String?, access: String?
         var descriptorPaths: [String] = []
@@ -567,19 +630,26 @@ struct DataOperationSafety: Sendable {
         var result: [WriterProcess] = []
 
         func pathMatches(_ value: String) -> Bool {
-            guard let root else { return true }
-            return value == root || value.hasPrefix(root + "/")
+            guard let roots else { return true }
+            return roots.contains { root in
+                root == "/" ? value.hasPrefix("/") : (value == root || value.hasPrefix(root + "/"))
+            }
         }
         func finishDescriptor() {
             defer { descriptorPaths = [] }
             guard let descriptor else { return }
-            // 只读句柄不算侵占；cwd/rtd/txt 是进程自身的引用，不代表写入。
-            let writable = !(access == "r")
-            guard writable else { return }
-            let relevant = root == nil || descriptorPaths.contains(where: pathMatches)
+            let relevant = roots == nil || descriptorPaths.contains(where: pathMatches)
             guard relevant else { return }
-            if access == "w" || access == "u" { writes = true; return }
-            if !["cwd", "rtd", "txt"].contains(descriptor) { writes = true }
+            switch mode {
+            case .anyVolumeReference:
+                writes = true
+            case .writersOnly:
+                // 只读句柄不算侵占；cwd/rtd/txt 是进程自身的引用，不代表写入。
+                let writable = !(access == "r")
+                guard writable else { return }
+                if access == "w" || access == "u" { writes = true; return }
+                if !["cwd", "rtd", "txt"].contains(descriptor) { writes = true }
+            }
         }
         func finishProcess() {
             finishDescriptor()
@@ -609,6 +679,37 @@ struct DataOperationSafety: Sendable {
         }
         finishProcess()
         return result
+    }
+
+    /// `lsof` 输出 POSIX 真实路径（如 `/private/tmp/...`），而 `URL.standardizedFileURL`
+    /// 会把 `/private/tmp` 归一化成 `/tmp`。过滤目标路径时同时保留全部等价前缀。
+    private static func equivalentFilterRoots(for rootPath: String) -> [String] {
+        let url = URL(fileURLWithPath: rootPath)
+        var roots: [String] = []
+        func append(_ candidate: String) {
+            var trimmed = candidate
+            while trimmed.count > 1 && trimmed.hasSuffix("/") {
+                trimmed.removeLast()
+            }
+            if !trimmed.isEmpty, !roots.contains(trimmed) {
+                roots.append(trimmed)
+            }
+        }
+        append(rootPath)
+        for path in DiskUtility.equivalentPaths(for: url) {
+            append(path)
+        }
+        for prefix in ["/tmp", "/var", "/etc"] {
+            let snapshot = roots
+            for path in snapshot {
+                if path == prefix || path.hasPrefix(prefix + "/") {
+                    append("/private" + path)
+                } else if path == "/private" + prefix || path.hasPrefix("/private" + prefix + "/") {
+                    append(String(path.dropFirst("/private".count)))
+                }
+            }
+        }
+        return roots
     }
 
     /// Legacy symlinks predate the index. A managed ancestor still blocks child

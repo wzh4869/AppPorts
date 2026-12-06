@@ -502,6 +502,145 @@ struct DataOperationSafetyTests {
         #expect(try Data(contentsOf: file) == Data("unchanged".utf8))
     }
 
+    @Test("Volume reference mode detects executable, cwd, rtd, and read-only handles while writersOnly skips them")
+    func volumeReferenceModeDetectsReadOnlyAndExecutionHandles() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("VolumeHolders-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let lsofOutput = [
+            "p89233", "cnode", "ftxt", "a ", "n\(root.path)/node/bin/node",
+            "p89234", "cshell", "fcwd", "a ", "n\(root.path)",
+            "p89235", "cchrooted", "frtd", "a ", "n\(root.path)",
+            "p89236", "creader", "f3", "ar", "n\(root.path)/data.sqlite",
+        ].joined(separator: "\n")
+
+        #expect(DataOperationSafety.writerProcesses(in: lsofOutput, ownPID: 1, under: root.path, mode: .writersOnly).isEmpty)
+        let holders = DataOperationSafety.writerProcesses(in: lsofOutput, ownPID: 1, under: root.path, mode: .anyVolumeReference)
+        #expect(holders.map(\.pid) == [89233, 89234, 89235, 89236])
+
+        let safety = DataOperationSafety(runner: WriterProbeRunner(expectedPath: root.path, output: lsofOutput))
+        let detected = try await safety.detectWriterProcesses(at: root, mode: .anyVolumeReference)
+        #expect(detected.map(\.pid) == [89233, 89234, 89235, 89236])
+
+        struct SimpleLsofRunner: ShellCommandRunning {
+            let stdout: String
+            func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+                ShellCommandResult(status: 0, standardOutput: Data(stdout.utf8), standardError: Data(), timedOut: false)
+            }
+        }
+        let strictSafety = DataOperationSafety(runner: SimpleLsofRunner(stdout: lsofOutput))
+        try await strictSafety.requireNoKnownWriters(at: root, mode: .writersOnly)
+        do {
+            try await strictSafety.requireNoKnownWriters(at: root, mode: .anyVolumeReference)
+            Issue.record("anyVolumeReference must reject txt/cwd/rtd/read-only holders")
+        } catch DataOperationSafety.Failure.volumeHolders(let path, let processes) {
+            #expect(path == root.path)
+            #expect(processes.map(\.pid) == [89233, 89234, 89235, 89236])
+        }
+    }
+
+    @Test("Real child holding a read-only file is allowed for writersOnly and blocked for anyVolumeReference")
+    @MainActor
+    func realHeldReadOnlyFileBlockedOnlyForVolumeReference() async throws {
+        let fixture = try Fixture()
+        defer { fixture.cleanup() }
+        let source = fixture.home.appendingPathComponent("MountedData")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        let file = source.appendingPathComponent("readonly.bin")
+        try Data("readonly".utf8).write(to: file)
+
+        let child = Process()
+        let input = Pipe(), output = Pipe()
+        child.executableURL = URL(fileURLWithPath: "/bin/sh")
+        child.arguments = ["-c", "exec 8< \"$1\"; printf READY; read response", "reader", file.path]
+        child.standardInput = input
+        child.standardOutput = output
+        child.standardError = FileHandle.nullDevice
+        try child.run()
+        defer {
+            try? input.fileHandleForWriting.write(contentsOf: Data("done\n".utf8))
+            try? input.fileHandleForWriting.close()
+            if child.isRunning { child.terminate() }
+            child.waitUntilExit()
+        }
+        #expect(output.fileHandleForReading.readData(ofLength: 5) == Data("READY".utf8))
+
+        let safety = DataOperationSafety(homeDirectory: fixture.home, store: fixture.store)
+        try await safety.requireNoKnownWriters(at: source, mode: .writersOnly)
+        do {
+            try await safety.requireNoKnownWriters(at: source, mode: .anyVolumeReference)
+            Issue.record("Read-only descriptor must still block volume unmount/restore")
+        } catch DataOperationSafety.Failure.volumeHolders(let path, let processes) {
+            #expect(path == source.path)
+            #expect(processes.contains(where: { $0.pid == child.processIdentifier }))
+        }
+    }
+
+    @Test("Multi-process app parent info walks up to the outermost .app main process")
+    func parentInfoWalksUpOutermostAppBundle() async {
+        let table = """
+            89033     1 /Volumes/hano/appdisks/AppPorts.noindex/WorkBuddy.app/Contents/MacOS/Electron
+            89115 89033 /Volumes/hano/appdisks/AppPorts.noindex/WorkBuddy.app/Contents/MacOS/Electron
+            89233 89115 /Users/wangheng/.workbuddy/binaries/node/versions/22.22.2-6/bin/node
+            90001     1 /Applications/Antigravity.app/Contents/MacOS/Antigravity
+            90010 90001 /Applications/Antigravity.app/Contents/Frameworks/Antigravity Helper.app/Contents/MacOS/Antigravity Helper
+            90020 90010 /Applications/Antigravity.app/Contents/Resources/bin/language_server
+            91000     1 /bin/zsh
+            91010 91000 /usr/bin/python3
+            """
+        let processes = await DataOperationSafety.addingParentInfo(
+            to: [
+                WriterProcess(pid: 89233, name: "node", paths: []),
+                WriterProcess(pid: 90020, name: "language_server", paths: []),
+                WriterProcess(pid: 91010, name: "python3", paths: []),
+            ],
+            runner: ProcessTableRunner(output: table)
+        )
+        #expect(processes.count == 3)
+        #expect(processes[0].parentPID == 89033)
+        #expect(processes[0].parentName == "WorkBuddy")
+        #expect(processes[0].parentIsApplication)
+        #expect(processes[1].parentPID == 90001)
+        #expect(processes[1].parentName == "Antigravity")
+        #expect(processes[1].parentIsApplication)
+        #expect(processes[2].parentPID == 91000)
+        #expect(processes[2].parentName == "zsh")
+        #expect(!processes[2].parentIsApplication)
+    }
+
+    @Test("writerProcesses matches macOS /tmp and /private/tmp aliases without leaking unrelated directories")
+    func writerProcessesMatchesPrivatePrefixAliases() {
+        let lsofOutput = [
+            "p25011", "cbash", "f8", "ar", "n/private/tmp/appports-alias-fixture/sample.bin",
+            "p25012", "cother", "f8", "ar", "n/private/tmp/appports-other-fixture/sample.bin",
+        ].joined(separator: "\n")
+
+        let fromAlias = DataOperationSafety.writerProcesses(
+            in: lsofOutput, ownPID: 1, under: "/tmp/appports-alias-fixture", mode: .anyVolumeReference
+        )
+        let fromPrivate = DataOperationSafety.writerProcesses(
+            in: lsofOutput, ownPID: 1, under: "/private/tmp/appports-alias-fixture", mode: .anyVolumeReference
+        )
+        #expect(fromAlias.map(\.pid) == [25011])
+        #expect(fromPrivate.map(\.pid) == [25011])
+    }
+
+    @Test("WriterResolutionSheet exposes graceful quit for managed .app parents on first presentation")
+    func writerSheetQuitCandidatesExposeAppParentsImmediately() {
+        let processes = [
+            WriterProcess(pid: 89233, name: "node", paths: [], parentPID: 89033, parentName: "WorkBuddy", parentIsApplication: true),
+            WriterProcess(pid: 89234, name: "node", paths: [], parentPID: 89033, parentName: "WorkBuddy", parentIsApplication: true),
+            WriterProcess(pid: 91010, name: "python3", paths: [], parentPID: 91000, parentName: "zsh", parentIsApplication: false),
+            WriterProcess(pid: 92000, name: "daemon", paths: [], parentPID: 1, parentName: nil, parentIsApplication: false),
+        ]
+
+        #expect(WriterResolutionSheet.quitCandidateParents(in: processes, includeNonApplicationParents: false) == ["WorkBuddy"])
+        #expect(WriterResolutionSheet.quitCandidateParents(in: processes, includeNonApplicationParents: true) == ["WorkBuddy", "zsh"])
+        #expect(WriterResolutionSheet.parentPIDsToQuit(named: "WorkBuddy", in: processes) == [89033])
+        #expect(WriterResolutionSheet.parentPIDsToQuit(named: "zsh", in: processes) == [91000])
+    }
+
     private struct NoWriters: ShellCommandRunning {
         func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
             #expect(executable == "/usr/sbin/lsof")

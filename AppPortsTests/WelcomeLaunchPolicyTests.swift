@@ -231,4 +231,16 @@ struct WelcomeLaunchPolicyTests {
         let links = rendered.runs.compactMap(\.link)
         #expect(links == [issuesURL])
     }
+
+    @Test("2.6.0 当前新版本说明包含 6 页原生舞台且末页为工具目录扩充与 ~/.local 细分")
+    func currentWhatsNewCatalogContainsSixPagesIncludingToolDirsCatalog() throws {
+        let release = WhatsNewCatalog.current
+        #expect(release.revision == 1)
+        #expect(release.version == "2.6.0")
+        #expect(release.pages.count == 6)
+        let lastPage = try #require(release.pages.last)
+        #expect(lastPage.id == "dev-tool-dirs-catalog")
+        #expect(lastPage.stage == .liveDemo(.toolDirsCatalog))
+        #expect(lastPage.control == .none)
+    }
 }

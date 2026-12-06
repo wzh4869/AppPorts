@@ -216841,6 +216841,1513 @@
           }
         }
       }
+    },
+    "Antigravity 数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بيانات Antigravity"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠝⠞⠊⠛⠗⠁⠧⠊⠞⠽ ⠠⠙⠁⠞⠁"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity-Daten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity Data"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datumoj de Antigravity"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datos de Antigravity"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Données Antigravity"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity डेटा"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data Antigravity"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dati di Antigravity"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity データ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 데이터"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity-gegevens"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dane Antigravity"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dados do Antigravity"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Данные Antigravity"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ข้อมูล Antigravity"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity Verileri"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu Antigravity"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 資料"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 數據"
+          }
+        }
+      }
+    },
+    "Antigravity 会话、产物与插件运行数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جلسات Antigravity والمخرجات وبيانات تشغيل الإضافات"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠝⠞⠊⠛⠗⠁⠧⠊⠞⠽ ⠎⠑⠎⠎⠊⠕⠝⠎⠂ ⠁⠗⠞⠊⠋⠁⠉⠞⠎⠂ ⠁⠝⠙ ⠏⠇⠥⠛⠊⠝ ⠗⠥⠝⠞⠊⠍⠑ ⠙⠁⠞⠁"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity-Sitzungen, Artefakte und Plugin-Laufzeitdaten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity sessions, artifacts, and plugin runtime data"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seancoj, artefaktoj kaj kromprogramaj datumoj de Antigravity"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesiones, artefactos y datos de ejecución de complementos de Antigravity"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessions, artefacts et données d’exécution des extensions Antigravity"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity सत्र, आर्टिफैक्ट और प्लगइन रनटाइम डेटा"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesi, artefak, dan data runtime plugin Antigravity"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessioni, artefatti e dati di esecuzione dei plugin di Antigravity"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity のセッション、成果物、プラグイン実行データ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 세션, 아티팩트 및 플러그인 런타임 데이터"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity-sessies, artefacten en plug-in-runtimegegevens"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sesje, artefakty i dane uruchomieniowe wtyczek Antigravity"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessões, artefatos e dados de execução de plugins do Antigravity"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сеансы, артефакты и данные среды выполнения плагинов Antigravity"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เซสชัน อาร์ติแฟกต์ และข้อมูลรันไทม์ปลั๊กอินของ Antigravity"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity oturumları, yapıtları ve eklenti çalışma zamanı verileri"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phiên, tạo phẩm và dữ liệu thời gian chạy plugin của Antigravity"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 会话、产物与插件运行数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 工作階段、產物與外掛程式執行資料"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity 會話、產物與插件運行數據"
+          }
+        }
+      }
+    },
+    "Antigravity IDE 数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بيانات Antigravity IDE"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠝⠞⠊⠛⠗⠁⠧⠊⠞⠽ ⠠⠊⠠⠙⠠⠑ ⠠⠙⠁⠞⠁"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity-IDE-Daten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity IDE Data"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datumoj de Antigravity IDE"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datos de Antigravity IDE"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Données Antigravity IDE"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity IDE डेटा"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data Antigravity IDE"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dati di Antigravity IDE"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity IDE データ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity IDE 데이터"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity IDE-gegevens"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dane Antigravity IDE"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dados do Antigravity IDE"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Данные Antigravity IDE"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ข้อมูล Antigravity IDE"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity IDE Verileri"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu Antigravity IDE"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity IDE 数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity IDE 資料"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity IDE 數據"
+          }
+        }
+      }
+    },
+    "Antigravity IDE 历史会话与浏览器录制数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جلسات Antigravity IDE السابقة وتسجيلات المتصفح"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠝⠞⠊⠛⠗⠁⠧⠊⠞⠽ ⠠⠊⠠⠙⠠⠑ ⠎⠑⠎⠎⠊⠕⠝ ⠓⠊⠎⠞⠕⠗⠽ ⠁⠝⠙ ⠃⠗⠕⠺⠎⠑⠗ ⠗⠑⠉⠕⠗⠙⠊⠝⠛⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verlaufssitzungen und Browseraufzeichnungen von Antigravity IDE"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity IDE session history and browser recordings"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historio de seancoj kaj retumilaj registraĵoj de Antigravity IDE"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historial de sesiones y grabaciones del navegador de Antigravity IDE"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historique des sessions et enregistrements du navigateur d’Antigravity IDE"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity IDE सत्र इतिहास और ब्राउज़र रिकॉर्डिंग"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riwayat sesi dan rekaman peramban Antigravity IDE"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cronologia delle sessioni e registrazioni del browser di Antigravity IDE"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity IDE のセッション履歴とブラウザ録画データ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity IDE 세션 기록 및 브라우저 녹화 데이터"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sessiegeschiedenis en browseropnames van Antigravity IDE"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historia sesji i nagrania przeglądarki Antigravity IDE"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Histórico de sessões e gravações do navegador do Antigravity IDE"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "История сеансов и записи браузера Antigravity IDE"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ประวัติเซสชันและบันทึกเบราว์เซอร์ของ Antigravity IDE"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity IDE oturum geçmişi ve tarayıcı kayıtları"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lịch sử phiên và bản ghi trình duyệt của Antigravity IDE"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity IDE 历史会话与浏览器录制数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity IDE 歷史工作階段與瀏覽器錄製資料"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antigravity IDE 歷史會話與瀏覽器錄製數據"
+          }
+        }
+      }
+    },
+    "WorkBuddy 运行时" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بيئات تشغيل WorkBuddy"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠺⠕⠗⠅⠠⠃⠥⠙⠙⠽ ⠠⠗⠥⠝⠞⠊⠍⠑⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy-Laufzeitumgebungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy Runtimes"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rultempaj medioj de WorkBuddy"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entornos de ejecución de WorkBuddy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Environnements d’exécution WorkBuddy"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy रनटाइम"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runtime WorkBuddy"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambienti di esecuzione WorkBuddy"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy ランタイム"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 런타임"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy-runtimes"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Środowiska uruchomieniowe WorkBuddy"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambientes de execução do WorkBuddy"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Среды выполнения WorkBuddy"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รันไทม์ของ WorkBuddy"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy Çalışma Zamanları"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Môi trường thực thi WorkBuddy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 运行时"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 執行階段"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 運行時"
+          }
+        }
+      }
+    },
+    "WorkBuddy 内置 Node.js 与 Python 运行时" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بيئتا تشغيل Node.js وPython المدمجتان في WorkBuddy"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠺⠕⠗⠅⠠⠃⠥⠙⠙⠽ ⠃⠥⠊⠇⠞⠤⠊⠝ ⠠⠝⠕⠙⠑⠲⠚⠎ ⠁⠝⠙ ⠠⠏⠽⠞⠓⠕⠝ ⠗⠥⠝⠞⠊⠍⠑⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Integrierte Node.js- und Python-Laufzeiten von WorkBuddy"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy built-in Node.js and Python runtimes"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enkonstruitaj rultempoj Node.js kaj Python de WorkBuddy"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entornos Node.js y Python integrados de WorkBuddy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Environnements Node.js et Python intégrés à WorkBuddy"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy के अंतर्निहित Node.js और Python रनटाइम"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runtime Node.js dan Python bawaan WorkBuddy"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambienti di esecuzione Node.js e Python integrati in WorkBuddy"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 内蔵の Node.js と Python ランタイム"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 내장 Node.js 및 Python 런타임"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ingebouwde Node.js- en Python-runtimes van WorkBuddy"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wbudowane środowiska Node.js i Python w WorkBuddy"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runtimes Node.js e Python integrados do WorkBuddy"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Встроенные среды выполнения Node.js и Python для WorkBuddy"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รันไทม์ Node.js และ Python ในตัวของ WorkBuddy"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy yerleşik Node.js ve Python çalışma zamanları"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Môi trường Node.js và Python tích hợp sẵn của WorkBuddy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 内置 Node.js 与 Python 运行时"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 內建 Node.js 與 Python 執行階段"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 內置 Node.js 與 Python 運行時"
+          }
+        }
+      }
+    },
+    "WorkBuddy 插件" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إضافات WorkBuddy"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠺⠕⠗⠅⠠⠃⠥⠙⠙⠽ ⠠⠏⠇⠥⠛⠊⠝⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy-Plugins"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy Plugins"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kromprogramoj de WorkBuddy"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Complementos de WorkBuddy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensions WorkBuddy"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy प्लगइन"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugin WorkBuddy"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugin di WorkBuddy"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy プラグイン"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 플러그인"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy-plug-ins"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wtyczki WorkBuddy"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugins do WorkBuddy"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Плагины WorkBuddy"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ปลั๊กอิน WorkBuddy"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy Eklentileri"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugin của WorkBuddy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 插件"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 外掛程式"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 插件"
+          }
+        }
+      }
+    },
+    "WorkBuddy 已安装的插件与扩展数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الإضافات المثبتة وبيانات الملحقات في WorkBuddy"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠺⠕⠗⠅⠠⠃⠥⠙⠙⠽ ⠊⠝⠎⠞⠁⠇⠇⠑⠙ ⠏⠇⠥⠛⠊⠝⠎ ⠁⠝⠙ ⠑⠭⠞⠑⠝⠎⠊⠕⠝ ⠙⠁⠞⠁"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installierte Plugins und Erweiterungsdaten von WorkBuddy"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy installed plugins and extension data"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalitaj kromprogramoj kaj etendaĵaj datumoj de WorkBuddy"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Complementos instalados y datos de extensiones de WorkBuddy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensions installées et données associées de WorkBuddy"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy के इंस्टॉल किए गए प्लगइन और एक्सटेंशन डेटा"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugin terpasang dan data ekstensi WorkBuddy"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugin installati e dati delle estensioni di WorkBuddy"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy にインストール済みのプラグインと拡張機能データ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy에 설치된 플러그인 및 확장 프로그램 데이터"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geïnstalleerde plug-ins en extensiegegevens van WorkBuddy"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zainstalowane wtyczki i dane rozszerzeń WorkBuddy"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plugins instalados e dados de extensões do WorkBuddy"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Установленные плагины и данные расширений WorkBuddy"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ปลั๊กอินที่ติดตั้งและข้อมูลส่วนขยายของ WorkBuddy"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy yüklü eklentileri ve uzantı verileri"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các plugin đã cài đặt và dữ liệu tiện ích mở rộng của WorkBuddy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 已安装的插件与扩展数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 已安裝的外掛程式與擴充功能資料"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 已安裝の插件與擴展數據"
+          }
+        }
+      }
+    },
+    "以下进程正在使用该卷上的文件，请退出后继续：%@\n%@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تستخدم هذه العمليات ملفات على وحدة التخزين. قم بإنهائها للمتابعة: %@\n%@"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠑⠎⠑ ⠏⠗⠕⠉⠑⠎⠎⠑⠎ ⠁⠗⠑ ⠥⠎⠊⠝⠛ ⠋⠊⠇⠑⠎ ⠕⠝ ⠞⠓⠊⠎ ⠧⠕⠇⠥⠍⠑⠲ ⠠⠟⠥⠊⠞ ⠞⠓⠑⠍ ⠞⠕ ⠉⠕⠝⠞⠊⠝⠥⠑⠒ %@\n%@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Prozesse verwenden Dateien auf dem Volume. Beenden Sie sie, um fortzufahren: %@\n%@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These processes are using files on this volume. Quit them to continue: %@\n%@"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiuj procezoj uzas dosierojn sur ĉi tiu volumo. Forlasu ilin por daŭrigi: %@\n%@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estos procesos están usando archivos en este volumen. Salga de ellos para continuar: %@\n%@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ces processus utilisent des fichiers sur ce volume. Quittez-les pour continuer : %@\n%@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ये प्रक्रियाएँ इस वॉल्यूम पर फ़ाइलों का उपयोग कर रही हैं। जारी रखने के लिए उन्हें बंद करें: %@\n%@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Proses ini sedang menggunakan file di volume ini. Keluar dari mereka untuk melanjutkan: %@\n%@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questi processi stanno utilizzando file su questo volume. Esci per continuare: %@\n%@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以下のプロセスがこのボリューム上のファイルを使用しています。続行するには終了してください: %@\n%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 프로세스가 이 볼륨의 파일을 사용 중입니다. 계속하려면 종료하세요: %@\n%@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze processen gebruiken bestanden op dit volume. Sluit ze af om door te gaan: %@\n%@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te procesy używają plików na tym woluminie. Zakończ je, aby kontynuować: %@\n%@"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esses processos estão usando arquivos neste volume. Saia deles para continuar: %@\n%@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эти процессы используют файлы на этом томе. Закройте их, чтобы продолжить: %@\n%@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กระบวนการเหล่านี้กำลังใช้ไฟล์บนโวลุ่มนี้ ปิดการทำงานเพื่อดำเนินการต่อ: %@\n%@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu işlemler bu birimdeki dosyaları kullanıyor. Devam etmek için onlardan çıkın: %@\n%@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các tiến trình này đang sử dụng tệp trên ổ đĩa này. Thoát chúng để tiếp tục: %@\n%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以下进程正在使用该卷上的文件，请退出后继续：%@\n%@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以下程序正在使用此卷宗上的檔案，請結束後繼續：%@\n%@"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以下進程正╪使用該卷宗上の檔案，請退絀後繼續：%@\n%@"
+          }
+        }
+      }
+    },
+    "工具目录扩充至 53 项，细分 ~/.local 可搬目录" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "توسيع مجلدات الأدوات إلى 53 مجلدًا وتقسيم ~/.local إلى مجلدات قابلة للنقل"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠕⠕⠇ ⠙⠊⠗⠑⠉⠞⠕⠗⠊⠑⠎ ⠑⠭⠏⠁⠝⠙⠑⠙ ⠞⠕ ⠼⠑⠉⠂ ⠺⠊⠞⠓ ⠈⠔⠌⠲⠇⠕⠉⠁⠇ ⠎⠏⠇⠊⠞ ⠋⠕⠗ ⠎⠁⠋⠑ ⠍⠊⠛⠗⠁⠞⠊⠕⠝"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werkzeugordner auf 53 Einträge erweitert und ~/.local gezielt aufgeteilt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tool directories expanded to 53, with ~/.local split for safe migration"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ilo-dosierujoj vastigitaj al 53, kaj ~/.local dividita en sekure migreblajn subdosierujojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Directorios de herramientas ampliados a 53 y ~/.local dividido para migración segura"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossiers d’outils étendus à 53 entrées et ~/.local découpé pour une migration sûre"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "टूल डायरेक्टरी 53 तक विस्तारित, सुरक्षित माइग्रेशन के लिए ~/.local विभाजित"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direktori alat diperluas menjadi 53, dengan ~/.local dipecah agar aman dipindahkan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartelle strumenti estese a 53 voci e ~/.local suddivisa per una migrazione sicura"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ツールディレクトリを53項目に拡充し、~/.localを移行可能な単位に細分化"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "도구 디렉터리를 53개로 확장하고 ~/.local을 안전하게 이전할 수 있도록 세분화"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toolmappen uitgebreid naar 53 en ~/.local opgesplitst voor veilig verplaatsen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katalogi narzędzi rozszerzone do 53, z podziałem ~/.local do bezpiecznej migracji"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diretórios de ferramentas ampliados para 53, com ~/.local dividido para migração segura"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каталог инструментов расширен до 53 папок, а ~/.local разделён для безопасного переноса"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ขยายรายการโฟลเดอร์เครื่องมือเป็น 53 รายการ และแยกย่อย ~/.local ให้ย้ายได้อย่างปลอดภัย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Araç dizinleri 53 öğeye genişletildi ve ~/.local güvenli taşıma için alt dizinlere ayrıldı"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở rộng thư mục công cụ lên 53 mục, tách nhỏ ~/.local để di chuyển an toàn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工具目录扩充至 53 项，细分 ~/.local 可搬目录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工具目錄擴充至 53 項，細分 ~/.local 可搬目錄"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "工具目錄擴充至 53 項，細分 ~/.local 可搬目錄"
+          }
+        }
+      }
+    },
+    "内置工具目录清单由 33 项扩充至 53 项，新增 Rust、Go、uv、Hugging Face、ModelScope、fnm 以及 Antigravity、WorkBuddy 等常见大体积目录；原整体受限的 ~/.local 也已拆分为可安全迁移的子目录，仅保留耦合的 ~/.local/lib 不可迁移。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "توسعت قائمة مجلدات الأدوات المدمجة من 33 إلى 53 مجلدًا، لتشمل مجلدات كبيرة شائعة مثل Rust وGo وuv وHugging Face وModelScope وfnm بالإضافة إلى Antigravity وWorkBuddy؛ كما تم تقسيم ~/.local الذي كان محظورًا بالكامل إلى مجلدات فرعية آمنة للنقل، مع إبقاء ~/.local/lib المرتبط بالنظام فقط غير قابل للنقل."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠑ ⠃⠥⠊⠇⠞⠤⠊⠝ ⠞⠕⠕⠇ ⠙⠊⠗⠑⠉⠞⠕⠗⠽ ⠉⠁⠞⠁⠇⠕⠛ ⠛⠗⠑⠺ ⠋⠗⠕⠍ ⠼⠉⠉ ⠞⠕ ⠼⠑⠉ ⠑⠝⠞⠗⠊⠑⠎⠂ ⠉⠕⠧⠑⠗⠊⠝⠛ ⠇⠁⠗⠛⠑ ⠋⠕⠇⠙⠑⠗⠎ ⠇⠊⠅⠑ ⠠⠗⠥⠎⠞⠂ ⠠⠛⠕⠂ ⠥⠧⠂ ⠠⠓⠥⠛⠛⠊⠝⠛ ⠠⠋⠁⠉⠑⠂ ⠠⠍⠕⠙⠑⠇⠠⠎⠉⠕⠏⠑⠂ ⠋⠝⠍⠂ ⠠⠁⠝⠞⠊⠛⠗⠁⠧⠊⠞⠽⠂ ⠁⠝⠙ ⠠⠺⠕⠗⠅⠠⠃⠥⠙⠙⠽⠲ ⠠⠏⠗⠑⠧⠊⠕⠥⠎⠇⠽ ⠃⠇⠕⠉⠅⠑⠙ ⠁⠎ ⠁ ⠺⠓⠕⠇⠑⠂ ⠈⠔⠌⠲⠇⠕⠉⠁⠇ ⠊⠎ ⠝⠕⠺ ⠎⠏⠇⠊⠞ ⠊⠝⠞⠕ ⠎⠁⠋⠑⠇⠽ ⠍⠊⠛⠗⠁⠞⠁⠃⠇⠑ ⠎⠥⠃⠋⠕⠇⠙⠑⠗⠎⠂ ⠇⠑⠁⠧⠊⠝⠛ ⠕⠝⠇⠽ ⠞⠊⠛⠓⠞⠇⠽ ⠉⠕⠥⠏⠇⠑⠙ ⠈⠔⠌⠲⠇⠕⠉⠁⠇⠌⠇⠊⠃ ⠝⠕⠝⠤⠍⠊⠛⠗⠁⠞⠁⠃⠇⠑⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die integrierte Liste der Werkzeugordner wurde von 33 auf 53 Einträge erweitert und deckt nun große Verzeichnisse wie Rust, Go, uv, Hugging Face, ModelScope, fnm sowie Antigravity und WorkBuddy ab. Das zuvor komplett gesperrte ~/.local ist jetzt in sicher migrierbare Unterordner aufgeteilt – nur das eng gekoppelte ~/.local/lib bleibt von der Migration ausgeschlossen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The built-in tool directory catalog grew from 33 to 53 entries, covering large folders like Rust, Go, uv, Hugging Face, ModelScope, fnm, Antigravity, and WorkBuddy. Previously blocked as a whole, ~/.local is now split into safely migratable subfolders, leaving only tightly coupled ~/.local/lib non-migratable."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La enkonstruita listo de ilo-dosierujoj kreskis de 33 al 53 eroj, kovrante grandajn dosierujojn kiel Rust, Go, uv, Hugging Face, ModelScope, fnm, Antigravity kaj WorkBuddy. Antaŭe tute blokita, ~/.local nun estas dividita en sekure migreblajn subdosierujojn, lasante nur la strikte ligitan ~/.local/lib nemigrebla."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El catálogo integrado de directorios de herramientas pasó de 33 a 53 entradas, añadiendo carpetas grandes como Rust, Go, uv, Hugging Face, ModelScope, fnm, Antigravity y WorkBuddy. ~/.local, antes bloqueado por completo, ahora se divide en subcarpetas migrables de forma segura, dejando solo ~/.local/lib sin migrar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le catalogue intégré des dossiers d’outils passe de 33 à 53 entrées, incluant de gros répertoires comme Rust, Go, uv, Hugging Face, ModelScope, fnm, Antigravity et WorkBuddy. Auparavant bloqué en bloc, ~/.local est désormais découpé en sous-dossiers migrables en toute sécurité, seul ~/.local/lib restant non migratable."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बिल्ट-इन टूल डायरेक्टरी सूची 33 से बढ़ाकर 53 कर दी गई है, जिसमें Rust, Go, uv, Hugging Face, ModelScope, fnm, Antigravity और WorkBuddy जैसे बड़े फ़ोल्डर शामिल हैं। पहले पूरी तरह प्रतिबंधित ~/.local को अब सुरक्षित रूप से माइग्रेट होने वाले उप-फ़ोल्डरों में बाँटा गया है, केवल ~/.local/lib को माइग्रेशन से बाहर रखा गया है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daftar direktori alat bawaan diperluas dari 33 menjadi 53 entri, mencakup folder besar seperti Rust, Go, uv, Hugging Face, ModelScope, fnm, Antigravity, dan WorkBuddy. ~/.local yang sebelumnya dibatasi secara keseluruhan kini dipecah menjadi subfolder yang aman dipindahkan, hanya menyisakan ~/.local/lib yang tidak dapat dipindahkan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il catalogo integrato delle cartelle strumenti passa da 33 a 53 voci, includendo cartelle voluminose come Rust, Go, uv, Hugging Face, ModelScope, fnm, Antigravity e WorkBuddy. ~/.local, prima bloccata per intero, è ora suddivisa in sottocartelle migrabili in sicurezza, lasciando non migrabile solo ~/.local/lib."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "組み込みのツールディレクトリ一覧を33項目から53項目へ拡充し、Rust、Go、uv、Hugging Face、ModelScope、fnm、Antigravity、WorkBuddyなどの大容量ディレクトリに対応しました。従来は全体が移行不可だった ~/.local も安全に移行できるサブディレクトリへ分割され、依存関係の強い ~/.local/lib のみを移行不可として保護します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기본 제공 도구 디렉터리 목록이 33개에서 53개로 늘어나 Rust, Go, uv, Hugging Face, ModelScope, fnm, Antigravity, WorkBuddy 등 대용량 폴더를 지원합니다. 기존에 전체가 제한되었던 ~/.local도 안전하게 이전할 수 있는 하위 폴더로 세분화되어, 결합도가 높은 ~/.local/lib만 이전 불가로 남습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De ingebouwde lijst met toolmappen is uitgebreid van 33 naar 53 items, waaronder grote mappen zoals Rust, Go, uv, Hugging Face, ModelScope, fnm, Antigravity en WorkBuddy. ~/.local, voorheen als geheel geblokkeerd, is nu opgesplitst in veilig verplaatsbare submappen; alleen het sterk gekoppelde ~/.local/lib blijft niet-verplaatsbaar."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wbudowana lista katalogów narzędzi wzrosła z 33 do 53 pozycji, obejmując duże katalogi takie jak Rust, Go, uv, Hugging Face, ModelScope, fnm, Antigravity i WorkBuddy. Wcześniej całkowicie zablokowany katalog ~/.local został podzielony na bezpieczne do migracji podkatalogi, a niemożliwy do migracji pozostaje tylko powiązany ze środowiskiem ~/.local/lib."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O catálogo integrado de diretórios de ferramentas cresceu de 33 para 53 entradas, incluindo pastas grandes como Rust, Go, uv, Hugging Face, ModelScope, fnm, Antigravity e WorkBuddy. Antes bloqueado por inteiro, ~/.local agora é dividido em subpastas migradas com segurança, mantendo apenas ~/.local/lib como não migrável."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Встроенный каталог папок инструментов расширен с 33 до 53 пунктов и теперь охватывает крупные каталоги Rust, Go, uv, Hugging Face, ModelScope, fnm, Antigravity и WorkBuddy. Ранее полностью недоступный ~/.local разделён на безопасно переносимые подпапки, а непереносимой осталась только тесно связанная ~/.local/lib."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รายการโฟลเดอร์เครื่องมือในตัวขยายจาก 33 เป็น 53 รายการ ครอบคลุมโฟลเดอร์ขนาดใหญ่อย่าง Rust, Go, uv, Hugging Face, ModelScope, fnm รวมถึง Antigravity และ WorkBuddy ส่วน ~/.local ที่เคยจำกัดทั้งโฟลเดอร์ได้ถูกแยกเป็นโฟลเดอร์ย่อยที่ย้ายได้อย่างปลอดภัย เหลือเพียง ~/.local/lib เท่านั้นที่ห้ามย้าย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerleşik araç dizinleri listesi 33'ten 53 öğeye çıkarılarak Rust, Go, uv, Hugging Face, ModelScope, fnm, Antigravity ve WorkBuddy gibi büyük dizinleri kapsar hale geldi. Daha önce bütünüyle kısıtlanan ~/.local artık güvenle taşınabilen alt dizinlere ayrıldı; yalnızca sıkı bağlı ~/.local/lib taşınamaz olarak bırakıldı."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Danh mục thư mục công cụ tích hợp tăng từ 33 lên 53 mục, bổ sung các thư mục dung lượng lớn như Rust, Go, uv, Hugging Face, ModelScope, fnm cùng Antigravity và WorkBuddy. Thư mục ~/.local vốn bị hạn chế toàn bộ nay đã được tách thành các thư mục con có thể di chuyển an toàn, chỉ giữ lại ~/.local/lib không di chuyển."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内置工具目录清单由 33 项扩充至 53 项，新增 Rust、Go、uv、Hugging Face、ModelScope、fnm 以及 Antigravity、WorkBuddy 等常见大体积目录；原整体受限的 ~/.local 也已拆分为可安全迁移的子目录，仅保留耦合的 ~/.local/lib 不可迁移。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "內建工具目錄清單由 33 項擴充至 53 項，新增 Rust、Go、uv、Hugging Face、ModelScope、fnm 以及 Antigravity、WorkBuddy 等常見大體積目錄；原整體受限的 ~/.local 也已拆分為可安全遷移的子目錄，僅保留耦合的 ~/.local/lib 不可遷移。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "內建工具目錄清單由 33 項擴充至 53 項，新增 Rust、Go、uv、Hugging Face、ModelScope、fnm 以及 Antigravity、WorkBuddy 等常見大體積目錄；原整體受限の ~/.local 也已拆分為可安全遷移の子目錄，僅保留耦合の ~/.local/lib 不可遷移。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

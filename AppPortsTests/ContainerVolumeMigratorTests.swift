@@ -3544,6 +3544,103 @@ struct ContainerVolumeMigratorTests {
         #expect(runner.isMounted(source) == (direction == .restore))
     }
 
+    @Test("Online restore and unmount block executable txt holders before copying or unmounting")
+    func restoreAndUnmountBlockExecutableVolumeHoldersBeforeCopy() async throws {
+        let workspace = try Workspace()
+        defer { workspace.cleanup() }
+        let source = try workspace.makeContainerDirectory(named: "ExecutableHolder")
+        let record = workspace.record(mountPoint: source)
+        try workspace.store.upsert(record)
+        let runner = FakeDiskCommandRunner(onlineVolumes: [record.volumeUUID])
+        runner.markVolumeMounted(record.volumeUUID, at: source.path)
+
+        let lsofOutput = [
+            "p89233", "cnode", "ftxt", "a ", "n\(source.path)/node/bin/node",
+        ].joined(separator: "\n")
+        struct ExecutableHolderProbe: ShellCommandRunning {
+            let stdout: String
+            func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+                ShellCommandResult(status: 0, standardOutput: Data(stdout.utf8), standardError: Data(), timedOut: false)
+            }
+        }
+        let migrator = workspace.makeMigrator(runner: runner, safetyRunner: ExecutableHolderProbe(stdout: lsofOutput))
+
+        var copiedAnyStage = false
+        do {
+            _ = try await migrator.restore(record: record, estimatedTotalBytes: 0) { progress in
+                if progress.stage == .copying || progress.stage == .switching {
+                    copiedAnyStage = true
+                }
+            }
+            Issue.record("Online restore must block executable txt holders before copying")
+        } catch DataOperationSafety.Failure.volumeHolders(let path, let processes) {
+            #expect(path == source.path)
+            #expect(processes.map(\.pid) == [89233])
+        }
+        #expect(!copiedAnyStage)
+        #expect(runner.isMounted(source))
+        #expect(try workspace.store.transfers().isEmpty)
+
+        do {
+            try await migrator.unmount(record: record)
+            Issue.record("Unmount must block executable txt holders before calling diskutil unmount")
+        } catch DataOperationSafety.Failure.volumeHolders(let path, let processes) {
+            #expect(path == source.path)
+            #expect(processes.map(\.pid) == [89233])
+        }
+        #expect(runner.isMounted(source))
+    }
+
+    @Test("Resuming a verified mount restore blocks executable txt holders before unmounting")
+    func resumingVerifiedMountRestoreBlocksExecutableVolumeHolders() async throws {
+        let workspace = try Workspace()
+        defer { workspace.cleanup() }
+        let source = try workspace.makeContainerDirectory(named: "ResumeExecutableHolder")
+        try Data("binary".utf8).write(to: source.appendingPathComponent("payload.bin"))
+        let record = workspace.record(mountPoint: source)
+        try workspace.store.upsert(record)
+        let runner = FakeDiskCommandRunner(onlineVolumes: [record.volumeUUID])
+        runner.markVolumeMounted(record.volumeUUID, at: source.path)
+        runner.failWhen(prefix: ["unmount"])
+
+        let initialMigrator = workspace.makeMigrator(runner: runner)
+        await #expect(throws: (any Error).self) {
+            _ = try await initialMigrator.restore(record: record, estimatedTotalBytes: 0, progressHandler: nil)
+        }
+        let pending = try #require(try workspace.store.transfers().first)
+        #expect(pending.isVerifiedSwitchRecoverable)
+        #expect(runner.isMounted(source))
+
+        runner.clearFailure()
+        let unmountsBefore = runner.commands(prefix: ["unmount"]).count
+        let lsofOutput = [
+            "p89233", "cnode", "ftxt", "a ", "n\(source.path)/node/bin/node",
+        ].joined(separator: "\n")
+        struct ExecutableHolderProbe: ShellCommandRunning {
+            let stdout: String
+            func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+                ShellCommandResult(status: 0, standardOutput: Data(stdout.utf8), standardError: Data(), timedOut: false)
+            }
+        }
+        let resumeMigrator = workspace.makeMigrator(runner: runner, safetyRunner: ExecutableHolderProbe(stdout: lsofOutput))
+        do {
+            _ = try await resumeMigrator.restoreAndComplete(record: record, estimatedTotalBytes: 0, progressHandler: nil)
+            Issue.record("Verified restore resume must block executable txt holders before unmounting")
+        } catch ContainerVolumeMigrator.AutomaticRecoveryError.restored(operation: let operation, retainedDetails: _) {
+            guard case DataOperationSafety.Failure.volumeHolders(let path, let processes) = operation else {
+                Issue.record("Expected volumeHolders underlying error, got \(operation)")
+                return
+            }
+            #expect(path == source.path)
+            #expect(processes.map(\.pid) == [89233])
+        } catch DataOperationSafety.Failure.volumeHolders(let path, let processes) {
+            #expect(path == source.path)
+            #expect(processes.map(\.pid) == [89233])
+        }
+        #expect(runner.commands(prefix: ["unmount"]).count == unmountsBefore)
+        #expect(runner.isMounted(source))
+    }
+
     private final class Workspace {
         let rootURL: URL
         let externalRootURL: URL

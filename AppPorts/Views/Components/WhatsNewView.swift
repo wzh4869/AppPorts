@@ -40,6 +40,7 @@ struct WhatsNewPage: Identifiable, Equatable {
         case processOccupationGuard
         case migrationNotification
         case diagnosticRedaction
+        case toolDirsCatalog
     }
 
     /// 可选的当页实时设置控件，让用户在浏览新功能的同时直接完成开关或偏好选择。
@@ -109,6 +110,13 @@ enum WhatsNewCatalog {
                     title: "诊断包默认脱敏，日志隐私保护进阶".localized,
                     detail: "导出的诊断包默认隐藏用户名、外置盘名、个人目录与文件名、社交账号、网络共享与主机名，只保留应用名与扩展名等排障线索；同一份包内使用一致代号，跨次导出无法关联。".localized,
                     stage: .liveDemo(.diagnosticRedaction),
+                    control: .none
+                ),
+                WhatsNewPage(
+                    id: "dev-tool-dirs-catalog",
+                    title: "工具目录扩充至 53 项，细分 ~/.local 可搬目录".localized,
+                    detail: "内置工具目录清单由 33 项扩充至 53 项，新增 Rust、Go、uv、Hugging Face、ModelScope、fnm 以及 Antigravity、WorkBuddy 等常见大体积目录；原整体受限的 ~/.local 也已拆分为可安全迁移的子目录，仅保留耦合的 ~/.local/lib 不可迁移。".localized,
+                    stage: .liveDemo(.toolDirsCatalog),
                     control: .none
                 )
             ]
@@ -290,6 +298,8 @@ struct WhatsNewPageView: View {
                 MigrationNotificationStage()
             case .diagnosticRedaction:
                 DiagnosticRedactionStage()
+            case .toolDirsCatalog:
+                ToolDirsCatalogStage()
             }
 
         case let .bundledImage(baseName, subdirectory, fallbackSymbol, color):
@@ -1485,6 +1495,531 @@ private struct DiagnosticRedactionStage: View {
         }
         .padding(.horizontal, horizontalInset)
         .padding(.bottom, 10)
+    }
+}
+
+// MARK: - 舞台 6：工具目录扩充至 53 项与 ~/.local 细分
+
+@MainActor
+private struct ToolDirsCatalogStage: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// 是否已完成 `~/.local` 从整体不可迁移拆分为细分目录。
+    @State private var isLocalSplit = false
+    /// 拆分后当前已插入展示的目录行数（从 4 逐条快速插入到 20，对应顶部计数 37 → 53）。
+    @State private var insertedCount = 0
+    @State private var contentVisible = true
+
+    private static let rowHeight: CGFloat = 44
+    private static let rowSpacing: CGFloat = 6
+    private static let rowStride: CGFloat = rowHeight + rowSpacing
+    private static let visibleWindowRows = 4
+    private static let viewportHeight: CGFloat =
+        CGFloat(visibleWindowRows) * rowHeight + CGFloat(visibleWindowRows - 1) * rowSpacing
+
+    private enum BadgeKind {
+        case none
+        case recommended
+        case optional
+    }
+
+    private enum StatusKind {
+        case nonMigratable
+        case mountAction
+        case local
+    }
+
+    private struct DemoToolRow: Identifiable {
+        let id: String
+        let name: String
+        let path: String
+        let size: String
+        let badge: BadgeKind
+        let status: StatusKind
+        let iconColor: Color
+    }
+
+    private static var legacyLocalRow: DemoToolRow {
+        DemoToolRow(
+            id: "legacy-local",
+            name: "~/.local",
+            path: "~/.local",
+            size: "26.8 GB",
+            badge: .none,
+            status: .nonMigratable,
+            iconColor: .secondary
+        )
+    }
+
+    /// `~/.local` 拆分后的 4 行起始条目，随后快速边滚边插入的 16 条新增开发/AI 工具目录（共 20 行，对应 33 → 53）。
+    private static var expandedStreamRows: [DemoToolRow] {
+        [
+            // 第 1 组：~/.local 精细拆分（4 行，对应 33 → 37）
+            DemoToolRow(
+                id: "opencode-storage",
+                name: "OpenCode 会话数据".localized,
+                path: "~/.local/share/opencode/storage",
+                size: "20.1 GB",
+                badge: .recommended,
+                status: .mountAction,
+                iconColor: .orange
+            ),
+            DemoToolRow(
+                id: "fnm-node",
+                name: "fnm Node 版本".localized,
+                path: "~/.local/share/fnm",
+                size: "4.9 GB",
+                badge: .recommended,
+                status: .mountAction,
+                iconColor: .orange
+            ),
+            DemoToolRow(
+                id: "local-bin",
+                name: "用户命令行工具".localized,
+                path: "~/.local/bin",
+                size: "792 MB",
+                badge: .recommended,
+                status: .mountAction,
+                iconColor: .orange
+            ),
+            DemoToolRow(
+                id: "local-lib",
+                name: ".local（其余）".localized,
+                path: "~/.local/lib",
+                size: "1.8 GB",
+                badge: .optional,
+                status: .nonMigratable,
+                iconColor: .secondary
+            ),
+            // 第 2 组：快速边滚边插入的新增开发与 AI 工具目录（16 行，计数 38 → 53）
+            DemoToolRow(
+                id: "cargo-registry",
+                name: "Rust Cargo 缓存".localized,
+                path: "~/.cargo/registry",
+                size: "2.8 GB",
+                badge: .recommended,
+                status: .local,
+                iconColor: .orange
+            ),
+            DemoToolRow(
+                id: "go-mod",
+                name: "Go 模块缓存".localized,
+                path: "~/go/pkg/mod",
+                size: "6.4 GB",
+                badge: .recommended,
+                status: .local,
+                iconColor: .orange
+            ),
+            DemoToolRow(
+                id: "uv-cache",
+                name: "uv 包缓存".localized,
+                path: "~/.cache/uv",
+                size: "3.9 GB",
+                badge: .recommended,
+                status: .local,
+                iconColor: .orange
+            ),
+            DemoToolRow(
+                id: "pip-cache",
+                name: "pip 下载缓存".localized,
+                path: "~/Library/Caches/pip",
+                size: "1.6 GB",
+                badge: .optional,
+                status: .local,
+                iconColor: BoundaryConsensusStyle.mutedSlateBlue
+            ),
+            DemoToolRow(
+                id: "homebrew-cache",
+                name: "Homebrew 下载缓存".localized,
+                path: "~/Library/Caches/Homebrew",
+                size: "4.2 GB",
+                badge: .optional,
+                status: .local,
+                iconColor: BoundaryConsensusStyle.mutedSlateBlue
+            ),
+            DemoToolRow(
+                id: "yarn-cache",
+                name: "Yarn 缓存".localized,
+                path: "~/Library/Caches/Yarn",
+                size: "2.1 GB",
+                badge: .optional,
+                status: .local,
+                iconColor: BoundaryConsensusStyle.mutedSlateBlue
+            ),
+            DemoToolRow(
+                id: "puppeteer",
+                name: "Puppeteer 浏览器".localized,
+                path: "~/.cache/puppeteer",
+                size: "860 MB",
+                badge: .optional,
+                status: .local,
+                iconColor: BoundaryConsensusStyle.mutedSlateBlue
+            ),
+            DemoToolRow(
+                id: "modelscope",
+                name: "ModelScope 模型".localized,
+                path: "~/.cache/modelscope",
+                size: "9.4 GB",
+                badge: .recommended,
+                status: .local,
+                iconColor: .orange
+            ),
+            DemoToolRow(
+                id: "lmstudio",
+                name: "LM Studio 模型".localized,
+                path: "~/.lmstudio/models",
+                size: "14.1 GB",
+                badge: .optional,
+                status: .local,
+                iconColor: BoundaryConsensusStyle.mutedSlateBlue
+            ),
+            DemoToolRow(
+                id: "pipx",
+                name: "pipx 环境".localized,
+                path: "~/.local/pipx",
+                size: "520 MB",
+                badge: .optional,
+                status: .local,
+                iconColor: BoundaryConsensusStyle.mutedSlateBlue
+            ),
+            DemoToolRow(
+                id: "opencode-snapshot",
+                name: "OpenCode 快照".localized,
+                path: "~/.local/share/opencode/snapshot",
+                size: "3.4 GB",
+                badge: .recommended,
+                status: .local,
+                iconColor: .orange
+            ),
+            DemoToolRow(
+                id: "antigravity-ide",
+                name: "Antigravity IDE 数据".localized,
+                path: "~/.gemini/antigravity-ide",
+                size: "1.9 GB",
+                badge: .optional,
+                status: .local,
+                iconColor: BoundaryConsensusStyle.mutedSlateBlue
+            ),
+            // 最终停驻展示的 4 条代表性大体积目录
+            DemoToolRow(
+                id: "rustup",
+                name: "Rust 工具链".localized,
+                path: "~/.rustup",
+                size: "11.2 GB",
+                badge: .recommended,
+                status: .local,
+                iconColor: .orange
+            ),
+            DemoToolRow(
+                id: "huggingface",
+                name: "Hugging Face 模型".localized,
+                path: "~/.cache/huggingface",
+                size: "18.6 GB",
+                badge: .recommended,
+                status: .local,
+                iconColor: .orange
+            ),
+            DemoToolRow(
+                id: "antigravity",
+                name: "Antigravity 数据".localized,
+                path: "~/.gemini/antigravity",
+                size: "3.2 GB",
+                badge: .optional,
+                status: .local,
+                iconColor: BoundaryConsensusStyle.mutedSlateBlue
+            ),
+            DemoToolRow(
+                id: "workbuddy-binaries",
+                name: "WorkBuddy 运行时".localized,
+                path: "~/.workbuddy/binaries",
+                size: "1.4 GB",
+                badge: .optional,
+                status: .local,
+                iconColor: BoundaryConsensusStyle.mutedSlateBlue
+            )
+        ]
+    }
+
+    private var catalogCount: Int {
+        if reduceMotion { return 53 }
+        guard isLocalSplit else { return 33 }
+        return min(53, 33 + insertedCount)
+    }
+
+    private var currentRows: [DemoToolRow] {
+        if reduceMotion {
+            return [
+                DemoToolRow(
+                    id: "rm-rustup",
+                    name: "Rust 工具链".localized,
+                    path: "~/.rustup",
+                    size: "11.2 GB",
+                    badge: .recommended,
+                    status: .local,
+                    iconColor: .orange
+                ),
+                DemoToolRow(
+                    id: "rm-huggingface",
+                    name: "Hugging Face 模型".localized,
+                    path: "~/.cache/huggingface",
+                    size: "18.6 GB",
+                    badge: .recommended,
+                    status: .local,
+                    iconColor: .orange
+                ),
+                DemoToolRow(
+                    id: "rm-opencode",
+                    name: "OpenCode 会话数据".localized,
+                    path: "~/.local/share/opencode/storage",
+                    size: "20.1 GB",
+                    badge: .recommended,
+                    status: .mountAction,
+                    iconColor: .orange
+                ),
+                DemoToolRow(
+                    id: "rm-local-lib",
+                    name: ".local（其余）".localized,
+                    path: "~/.local/lib",
+                    size: "1.8 GB",
+                    badge: .optional,
+                    status: .nonMigratable,
+                    iconColor: .secondary
+                )
+            ]
+        }
+        guard isLocalSplit else { return [Self.legacyLocalRow] }
+        let stream = Self.expandedStreamRows
+        return Array(stream.prefix(min(insertedCount, stream.count)))
+    }
+
+    private var scrollOffset: CGFloat {
+        guard !reduceMotion else { return 0 }
+        let overflow = max(0, currentRows.count - Self.visibleWindowRows)
+        return CGFloat(overflow) * Self.rowStride
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            titleBar
+            Divider().opacity(0.7)
+
+            Spacer(minLength: 0)
+
+            ZStack(alignment: .top) {
+                VStack(spacing: Self.rowSpacing) {
+                    ForEach(currentRows) { row in
+                        toolRowView(row)
+                            .frame(height: Self.rowHeight)
+                            .transition(
+                                .asymmetric(
+                                    insertion: .move(edge: .bottom).combined(with: .opacity),
+                                    removal: .opacity
+                                )
+                            )
+                    }
+                }
+                .offset(y: -scrollOffset)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: Self.viewportHeight, alignment: .top)
+            .clipped()
+            .padding(.horizontal, 18)
+            .opacity(reduceMotion ? 1 : (contentVisible ? 1 : 0))
+
+            Spacer(minLength: 0)
+        }
+        .accessibilityHidden(true)
+        .task {
+            guard !reduceMotion else { return }
+            let totalRows = Self.expandedStreamRows.count
+            while !Task.isCancelled {
+                isLocalSplit = false
+                insertedCount = 0
+                contentVisible = true
+                try? await Task.sleep(nanoseconds: 650_000_000)
+                guard !Task.isCancelled else { break }
+
+                // 第 1 步：~/.local 拆分为 4 行细分目录（33 → 37）
+                withAnimation(.spring(response: 0.30, dampingFraction: 0.85)) {
+                    isLocalSplit = true
+                    insertedCount = 4
+                }
+                try? await Task.sleep(nanoseconds: 900_000_000)
+                guard !Task.isCancelled else { break }
+
+                // 第 2 步：快速边往下滚动边逐条插入其余 16 项新增工具目录（38 → 53）
+                for count in 5...totalRows {
+                    withAnimation(.spring(response: 0.22, dampingFraction: 0.88)) {
+                        insertedCount = count
+                    }
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                    guard !Task.isCancelled else { return }
+                }
+
+                // 抵达 53 项后短暂定格，再柔和淡出复位循环
+                try? await Task.sleep(nanoseconds: 1_450_000_000)
+                guard !Task.isCancelled else { break }
+
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    contentVisible = false
+                }
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                guard !Task.isCancelled else { break }
+            }
+        }
+    }
+
+    private var titleBar: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "terminal")
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(.secondary)
+
+            Text("工具目录".localized)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.primary)
+
+            Spacer(minLength: 0)
+
+            Text(verbatim: "\(catalogCount)")
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundStyle(catalogCount == 53 ? Color.accentColor : Color.secondary)
+                .monospacedDigit()
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: catalogCount)
+        }
+        .padding(.horizontal, 18)
+        .frame(height: 28)
+    }
+
+    private func toolRowView(_ row: DemoToolRow) -> some View {
+        HStack(spacing: 10) {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(row.iconColor.opacity(0.12))
+                .frame(width: 28, height: 28)
+                .overlay {
+                    Image(systemName: row.status == .nonMigratable ? "lock.fill" : "folder.fill")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(row.iconColor)
+                }
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(row.name)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(row.status == .nonMigratable ? .secondary : .primary)
+                        .lineLimit(1)
+                        .layoutPriority(1)
+
+                    priorityPill(row.badge)
+                }
+
+                Text(verbatim: row.path)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+
+            Spacer(minLength: 8)
+
+            HStack(spacing: 8) {
+                Text(verbatim: row.size)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+
+                statusBadge(row.status)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 6)
+        .background(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(BoundaryConsensusStyle.cardFill)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(BoundaryConsensusStyle.cardBorder, lineWidth: 1)
+        )
+    }
+
+    @ViewBuilder
+    private func priorityPill(_ badge: BadgeKind) -> some View {
+        switch badge {
+        case .none:
+            EmptyView()
+        case .recommended:
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(Color.orange)
+                    .frame(width: 5, height: 5)
+                Text("推荐".localized)
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(Color.orange)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(Color.orange.opacity(0.11)))
+            .fixedSize(horizontal: true, vertical: false)
+        case .optional:
+            HStack(spacing: 4) {
+                Circle()
+                    .fill(BoundaryConsensusStyle.mutedSlateBlue)
+                    .frame(width: 5, height: 5)
+                Text("可选".localized)
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(BoundaryConsensusStyle.mutedSlateBlue)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Capsule().fill(BoundaryConsensusStyle.mutedSlateBlue.opacity(0.11)))
+            .fixedSize(horizontal: true, vertical: false)
+        }
+    }
+
+    @ViewBuilder
+    private func statusBadge(_ status: StatusKind) -> some View {
+        switch status {
+        case .nonMigratable:
+            HStack(spacing: 4) {
+                Image(systemName: "lock.fill")
+                    .font(.system(size: 8.5))
+                Text("不可迁移".localized)
+                    .font(.system(size: 10, weight: .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(Color.primary.opacity(0.06)))
+        case .mountAction:
+            HStack(spacing: 4) {
+                Image(systemName: "externaldrive.fill.badge.plus")
+                    .font(.system(size: 9.5))
+                Text("挂载迁移".localized)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3.5)
+            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.accentColor))
+        case .local:
+            HStack(spacing: 4) {
+                Image(systemName: "internaldrive")
+                    .font(.system(size: 8.5))
+                Text("本地".localized)
+                    .font(.system(size: 10, weight: .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(Color.primary.opacity(0.06)))
+        }
     }
 }
 

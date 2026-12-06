@@ -29,6 +29,41 @@ struct WriterResolutionSheet: View {
 
     private var all: [WriterProcess] { remaining.isEmpty ? processes : remaining }
 
+    /// 首次弹窗即可直接正常退出的顶层 `.app` 应用，或在子进程被重启后可退出的父进程。
+    private var manageableParentApps: [String] {
+        Self.quitCandidateParents(in: all, includeNonApplicationParents: restarted)
+    }
+
+    /// 当全部占用进程都归属同一个顶层 `.app` 应用（或刚被该父进程重启）时，
+    /// 优先将正常退出主应用设为默认操作，避免先对子进程走强制结束流程。
+    private var prefersQuittingSingleParentApp: Bool {
+        manageableParentApps.count == 1
+            && (restarted || all.allSatisfy { $0.isManagedByAnotherProcess && $0.parentIsApplication })
+    }
+
+    static func quitCandidateParents(in processes: [WriterProcess],
+                                     includeNonApplicationParents: Bool) -> [String] {
+        var seen: Set<String> = []
+        var names: [String] = []
+        for process in processes where process.isManagedByAnotherProcess {
+            guard process.parentIsApplication || includeNonApplicationParents,
+                  let name = process.parentName, !name.isEmpty,
+                  seen.insert(name).inserted else { continue }
+            names.append(name)
+        }
+        return names
+    }
+
+    static func parentPIDsToQuit(named parentName: String, in processes: [WriterProcess]) -> [Int32] {
+        var seen: Set<Int32> = []
+        var pids: [Int32] = []
+        for process in processes where process.isManagedByAnotherProcess && process.parentName == parentName {
+            guard let pid = process.parentPID, pid != 1, seen.insert(pid).inserted else { continue }
+            pids.append(pid)
+        }
+        return pids
+    }
+
     /// 有父进程说明的行走两行半，比普通行高一些。
     private var listHeight: CGFloat {
         let rowHeight: CGFloat = all.contains { $0.isManagedByAnotherProcess } ? 58 : 42
@@ -69,21 +104,24 @@ struct WriterResolutionSheet: View {
                 .frame(height: listHeight)
             }
 
-            if restarted, let parent = remaining.compactMap(\.parentName).first(where: { $0.isEmpty == false }) {
+            if restarted, let parent = manageableParentApps.first {
                 Text(String(format: "进程被重新启动，请退出 %@ 后重试。".localized, parent))
                     .font(AppDialogTypography.body)
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
-                Button(String(format: "退出 %@ 并继续".localized, parent)) {
-                    Task { await quitParentAndRetry(named: parent) }
-                }
-                .disabled(busy)
             } else if !remaining.isEmpty {
                 // 不带占位符：格式键要求 22 种语言全部补齐，这里的数量并非必要信息。
                 Text("仍有进程在占用，可能刚刚重启或已被新进程接手。".localized)
                     .font(AppDialogTypography.body)
                     .foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if !manageableParentApps.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(manageableParentApps, id: \.self) { parent in
+                        quitParentButton(named: parent, isDefault: prefersQuittingSingleParentApp)
+                    }
+                }
             }
             if let errorMessage {
                 Text(verbatim: errorMessage)
@@ -98,11 +136,7 @@ struct WriterResolutionSheet: View {
                 Spacer()
                 Button("取消".localized) { onFinished(false) }
                     .keyboardShortcut(.cancelAction)
-                Button(busy ? "正在结束…".localized : "结束所选并继续".localized) {
-                    Task { await terminateSelected() }
-                }
-                .keyboardShortcut(.defaultAction)
-                .disabled(busy || selection.isEmpty)
+                terminateSelectedButton
             }
         }
         .padding(20)
@@ -138,12 +172,37 @@ struct WriterResolutionSheet: View {
         .padding(.vertical, 6)
     }
 
+    @ViewBuilder
+    private func quitParentButton(named parent: String, isDefault: Bool) -> some View {
+        let button = Button(String(format: "退出 %@ 并继续".localized, parent)) {
+            Task { await quitParentAndRetry(named: parent) }
+        }
+        .disabled(busy)
+        if isDefault {
+            button.keyboardShortcut(.defaultAction)
+        } else {
+            button
+        }
+    }
+
+    @ViewBuilder
+    private var terminateSelectedButton: some View {
+        let button = Button(busy ? "正在结束…".localized : "结束所选并继续".localized) {
+            Task { await terminateSelected() }
+        }
+        .disabled(busy || selection.isEmpty)
+        if prefersQuittingSingleParentApp {
+            button
+        } else {
+            button.keyboardShortcut(.defaultAction)
+        }
+    }
+
     /// 退出父应用后再复检。只结束父进程本身，不再顺手杀它拉起的子进程。
     private func quitParentAndRetry(named parentName: String) async {
         busy = true
         errorMessage = nil
-        let targets = remaining.filter { $0.parentName == parentName }.compactMap(\.parentPID)
-        let unique = Array(Set(targets))
+        let unique = Self.parentPIDsToQuit(named: parentName, in: all)
         for pid in unique where pid != 1 {
             // 先按 PID 拿到应用并请求正常退出：GUI 应用会走自己的「保存并退出」流程。
             // 直接发信号会跳过未保存文档确认，用户选「退出父应用」反而丢掉编辑内容。
@@ -186,6 +245,7 @@ struct WriterResolutionSheet: View {
     private func terminateSelected() async {
         busy = true
         errorMessage = nil
+        let previousPIDs = Set(all.map(\.pid))
         let targets = all.filter { selection.contains($0.pid) }
         let survivors = await DataOperationSafety.terminate(processes: targets)
         if !survivors.isEmpty {
@@ -209,7 +269,7 @@ struct WriterResolutionSheet: View {
             selection = Set(still.map(\.pid))
             // 只看 pid 差集：出现原来没有的 pid 才是被重新拉起。
             // 「有父进程」不是重启证据——原来的进程本来就可能由应用启动。
-            let restartedNow = !Set(still.map(\.pid)).isSubset(of: Set(processes.map(\.pid)))
+            let restartedNow = !Set(still.map(\.pid)).isSubset(of: previousPIDs)
             restarted = restartedNow
             errorMessage = restartedNow ? nil : "仍有进程占用目录，请确认它们已经退出后再试。".localized
             return

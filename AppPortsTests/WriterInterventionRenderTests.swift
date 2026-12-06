@@ -20,7 +20,7 @@ final class WriterInterventionRenderTests: XCTestCase {
         let managed = [
             WriterProcess(pid: 29142, name: "opencode-cli",
                           paths: ["/Users/me/.local/share/opencode/opencode.db"],
-                          parentPID: 28829, parentName: "OpenCode"),
+                          parentPID: 28829, parentName: "OpenCode", parentIsApplication: true),
             WriterProcess(pid: 40211, name: "codebuddy",
                           paths: ["/Users/me/.local/share/opencode/log/opencode.log"])
         ]

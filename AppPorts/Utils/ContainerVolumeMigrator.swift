@@ -261,11 +261,13 @@ actor ContainerVolumeMigrator {
     /// non-readable POSIX modes (`0311`/`0111`). Exclude only those known root
     /// entries when inspecting an active mount point.
     func requireNoKnownWriters(at url: URL, bundleIdentifier: String? = nil,
-                               preferWholeVolumeInspection: Bool = false) async throws {
+                               preferWholeVolumeInspection: Bool = false,
+                               mode: DataOperationSafety.ProcessInspectionMode = .writersOnly) async throws {
         let excluded = isMountPoint(url) ? Self.volumeSystemArtifacts : []
         try await safety.requireNoKnownWriters(at: url, bundleIdentifier: bundleIdentifier,
                                                preferWholeVolumeInspection: preferWholeVolumeInspection,
-                                               excludingRootEntries: excluded)
+                                               excludingRootEntries: excluded,
+                                               mode: mode)
     }
 
     // MARK: - 迁移
@@ -714,7 +716,9 @@ actor ContainerVolumeMigrator {
                     }
                     try requireVolumeMarker(at: automatic, record: record)
                     try await requireExpectedVolume(uuid, at: automatic)
-                    try await requireNoKnownWriters(at: automatic, bundleIdentifier: transfer.bundleIdentifier)
+                    try await requireNoKnownWriters(at: automatic, bundleIdentifier: transfer.bundleIdentifier,
+                                                    preferWholeVolumeInspection: isMountPoint(automatic),
+                                                    mode: .anyVolumeReference)
                 }
                 try safety.requireApplicationStopped(at: local, bundleIdentifier: transfer.bundleIdentifier)
                 let ignoresOwnership: Bool
@@ -765,7 +769,9 @@ actor ContainerVolumeMigrator {
             throw DataOperationSafety.Failure.inspection(source.path)
         }
         guard flags & UInt32(MNT_IGNORE_OWNERSHIP) != 0 else { return try await operation() }
-        try await requireNoKnownWriters(at: source, bundleIdentifier: transfer.bundleIdentifier)
+        try await requireNoKnownWriters(at: source, bundleIdentifier: transfer.bundleIdentifier,
+                                        preferWholeVolumeInspection: isMountPoint(source),
+                                        mode: .anyVolumeReference)
         _ = try await mountPreparationSource(transfer, verifyContents: false)
         guard mountFlags(source) == flags else { throw DataOperationSafety.Failure.conflict(source.path) }
         let result: Result
@@ -1274,7 +1280,9 @@ actor ContainerVolumeMigrator {
             }
             let current = try await verifiedResumeVolume(uuid, allowedAt: [staging], state: state)
             if let current {
-                try await requireNoKnownWriters(at: current, bundleIdentifier: transfer.bundleIdentifier)
+                try await requireNoKnownWriters(at: current, bundleIdentifier: transfer.bundleIdentifier,
+                                                preferWholeVolumeInspection: isMountPoint(current),
+                                                mode: .anyVolumeReference)
                 try requireVolumeMarker(at: current, record: record)
                 guard try DataPathIdentity.capture(current, volumeUUID: uuid).matchesFilesystemObject(destinationIdentity) else {
                     throw DataOperationSafety.Failure.conflict(current.path)
@@ -1338,7 +1346,9 @@ actor ContainerVolumeMigrator {
         if volumeRoot == local, !hasBackup { throw DataOperationSafety.Failure.conflict(local.path) }
         if isMountPoint(local), volumeRoot != local { throw DataOperationSafety.Failure.conflict(local.path) }
         if let automatic = volumeRoot, automatic != local, automatic != staging {
-            try await requireNoKnownWriters(at: automatic, bundleIdentifier: transfer.bundleIdentifier)
+            try await requireNoKnownWriters(at: automatic, bundleIdentifier: transfer.bundleIdentifier,
+                                            preferWholeVolumeInspection: isMountPoint(automatic),
+                                            mode: .anyVolumeReference)
             try await requireExpectedVolume(uuid, at: automatic)
             try requireVerifiedResumeLedger(state)
             guard verifiedResumeAutomaticPath(uuid, state: state) == automatic else {
@@ -1373,7 +1383,9 @@ actor ContainerVolumeMigrator {
         }
         guard let copied = volumeRoot else { throw DataOperationSafety.Failure.inspection(staging.path) }
         try await requireExpectedVolume(uuid, at: copied)
-        try await requireNoKnownWriters(at: copied, bundleIdentifier: transfer.bundleIdentifier)
+        try await requireNoKnownWriters(at: copied, bundleIdentifier: transfer.bundleIdentifier,
+                                        preferWholeVolumeInspection: isMountPoint(copied),
+                                        mode: .anyVolumeReference)
         try await requireExpectedVolume(uuid, at: copied)
         try requireVerifiedResumeLedger(state)
         if requiresOwnership { try requireOwners(at: copied) }
@@ -1514,7 +1526,9 @@ actor ContainerVolumeMigrator {
         var ownershipUpdate: (path: URL, flags: UInt32)?
         do {
             try await requireExpectedVolume(uuid, at: source)
-            try await requireNoKnownWriters(at: source, bundleIdentifier: transfer.bundleIdentifier)
+            try await requireNoKnownWriters(at: source, bundleIdentifier: transfer.bundleIdentifier,
+                                            preferWholeVolumeInspection: isMountPoint(source),
+                                            mode: .anyVolumeReference)
             try await requireExpectedVolume(uuid, at: source)
             try requireVerifiedResumeLedger(state)
             guard let flags = mountFlags(source) else { throw DataOperationSafety.Failure.inspection(source.path) }
@@ -1906,7 +1920,8 @@ actor ContainerVolumeMigrator {
         }
         let operationID = AppLogger.shared.makeOperationID(prefix: "container-unmount")
         try await requireExpectedVolume(record.volumeUUID, at: mountPoint)
-        try await requireNoKnownWriters(at: mountPoint, bundleIdentifier: record.bundleIdentifier)
+        try await requireNoKnownWriters(at: mountPoint, bundleIdentifier: record.bundleIdentifier,
+                                        preferWholeVolumeInspection: true, mode: .anyVolumeReference)
         do {
             try await unmountVolume(mountPoint: mountPoint, force: force)
         } catch {
@@ -2078,7 +2093,8 @@ actor ContainerVolumeMigrator {
         var originalFlags: UInt32?
         if originallyOnline {
             try await requireExpectedVolume(record.volumeUUID, at: mountPoint)
-            try await requireNoKnownWriters(at: mountPoint, bundleIdentifier: record.bundleIdentifier)
+            try await requireNoKnownWriters(at: mountPoint, bundleIdentifier: record.bundleIdentifier,
+                                            preferWholeVolumeInspection: true, mode: .anyVolumeReference)
             guard let flags = mountFlags(mountPoint) else { throw DataOperationSafety.Failure.inspection(mountPoint.path) }
             originalFlags = flags
         }
@@ -2129,7 +2145,8 @@ actor ContainerVolumeMigrator {
                 try await requireExpectedVolume(record.volumeUUID, at: mountPoint)
                 if requiresOwnership, let flags = originalFlags, flags & UInt32(MNT_IGNORE_OWNERSHIP) != 0 {
                     // Do not overwrite mount options changed since the initial preflight.
-                    try await requireNoKnownWriters(at: mountPoint, bundleIdentifier: record.bundleIdentifier)
+                    try await requireNoKnownWriters(at: mountPoint, bundleIdentifier: record.bundleIdentifier,
+                                                    preferWholeVolumeInspection: true, mode: .anyVolumeReference)
                     try await requireExpectedVolume(record.volumeUUID, at: mountPoint)
                     guard mountFlags(mountPoint) == flags else { throw DataOperationSafety.Failure.conflict(mountPoint.path) }
                     ownershipUpdateFlags = flags
@@ -2141,7 +2158,9 @@ actor ContainerVolumeMigrator {
                 // Recovery never reintroduces a forbidden mount at Data/tmp or a container root.
                 let hint = try await knownMountPoint(for: record, operationID: operationID)
                 if case .mounted(let current) = hint {
-                    try await requireNoKnownWriters(at: current, bundleIdentifier: record.bundleIdentifier)
+                    try await requireNoKnownWriters(at: current, bundleIdentifier: record.bundleIdentifier,
+                                                    preferWholeVolumeInspection: isMountPoint(current),
+                                                    mode: .anyVolumeReference)
                 }
                 try fileManager.createDirectory(at: recovery.deletingLastPathComponent(), withIntermediateDirectories: true)
                 if transfer.recoveryMountPointIdentity == nil {
@@ -2157,7 +2176,8 @@ actor ContainerVolumeMigrator {
                     // A prior attempt may have mounted successfully before its postcheck failed.
                     // Inspect the retained volume directly; a new lease would inspect its payload.
                     try await requireExpectedVolume(record.volumeUUID, at: recovery)
-                    try await requireNoKnownWriters(at: recovery, bundleIdentifier: record.bundleIdentifier)
+                    try await requireNoKnownWriters(at: recovery, bundleIdentifier: record.bundleIdentifier,
+                                                    preferWholeVolumeInspection: true, mode: .anyVolumeReference)
                 } else {
                     try await mountVolume(record.volumeUUID, at: recovery, operationID: operationID, knownMountPoint: hint,
                                           requireOwnership: requiresOwnership)
@@ -2180,7 +2200,9 @@ actor ContainerVolumeMigrator {
             }
             transfer.sourceIdentity = try DataPathIdentity.capture(source, volumeUUID: record.volumeUUID)
             try store.updateTransfer(transfer)
-            try await requireNoKnownWriters(at: source, bundleIdentifier: record.bundleIdentifier)
+            try await requireNoKnownWriters(at: source, bundleIdentifier: record.bundleIdentifier,
+                                            preferWholeVolumeInspection: isMountPoint(source),
+                                            mode: .anyVolumeReference)
             transfer.phase = .copying
             try store.updateTransfer(transfer)
             let baseline = try await copyPreparation(transfer, source: source, destination: staging,
@@ -2189,7 +2211,9 @@ actor ContainerVolumeMigrator {
             await progressHandler?(FileCopier.Progress(copiedBytes: baseline.logicalBytes,
                 totalBytes: baseline.logicalBytes, currentFile: "正在切换本地入口...".localized, showsByteProgress: false, stage: .switching))
             try safety.requireLocalRestoreParent(at: mountPoint, isMountPoint: isMountPoint)
-            try await requireNoKnownWriters(at: source, bundleIdentifier: record.bundleIdentifier)
+            try await requireNoKnownWriters(at: source, bundleIdentifier: record.bundleIdentifier,
+                                            preferWholeVolumeInspection: isMountPoint(source),
+                                            mode: .anyVolumeReference)
             try TreeCopySession.verifyUnchanged(at: source, against: baseline)
             try TreeCopySession.verifyCopy(at: staging, against: baseline, purpose: .beforeSwitch)
             transfer.baseline = try PropertyListEncoder().encode(baseline)
@@ -2470,7 +2494,7 @@ actor ContainerVolumeMigrator {
                         try requireVolumeMarker(at: automatic, record: record)
                         try await requireExpectedVolume(uuid, at: automatic)
                         try await requireNoKnownWriters(at: automatic, bundleIdentifier: transfer.bundleIdentifier,
-                            preferWholeVolumeInspection: true)
+                            preferWholeVolumeInspection: true, mode: .anyVolumeReference)
                         guard try store.transfer(operationID: operationID) == transfer else {
                             throw DataOperationSafety.Failure.conflict(current)
                         }
@@ -2487,7 +2511,7 @@ actor ContainerVolumeMigrator {
                     throw DataOperationSafety.Failure.conflict(backup.path)
                 }
                 try await requireNoKnownWriters(at: backup, bundleIdentifier: transfer.bundleIdentifier,
-                    preferWholeVolumeInspection: true)
+                    preferWholeVolumeInspection: true, mode: .anyVolumeReference)
                 let container = try await disk.apfsContainerUUID(containingVolume: uuid)
                 try await requireExpectedVolume(uuid, at: backup)
                 try await requireActiveData(for: transfer, matching: location)
@@ -3065,7 +3089,9 @@ actor ContainerVolumeMigrator {
             throw DataOperationSafety.Failure.conflict(mountPoint.path)
         }
         let identity = try DataPathIdentity.capture(mountPoint, volumeUUID: volumeUUID)
-        try await requireNoKnownWriters(at: mountPoint, bundleIdentifier: nil)
+        try await requireNoKnownWriters(at: mountPoint, bundleIdentifier: nil,
+                                        preferWholeVolumeInspection: isMountPoint(mountPoint),
+                                        mode: .anyVolumeReference)
         try await requireExpectedVolume(volumeUUID, at: mountPoint)
         guard mountFlags(mountPoint) == current,
               try DataPathIdentity.capture(mountPoint, volumeUUID: volumeUUID).matchesFilesystemObject(identity) else {

@@ -2646,7 +2646,45 @@ final class DataDirScannerTests: XCTestCase {
         let genericDesc = try XCTUnwrap(TreeCopyError.unsafeLayout("/tmp/bin/tool").errorDescription)
         XCTAssertFalse(relativeDesc.isEmpty)
         XCTAssertNotEqual(relativeDesc, genericDesc)
-        XCTAssertTrue(relativeDesc.contains("挂载迁移".localized))
+        XCTAssertTrue(relativeDesc.localizedCaseInsensitiveContains("挂载迁移".localized))
+    }
+
+    func testKnownDotFoldersIncludeVerifiedAIToolDirectories() async throws {
+        let expectedPaths = [
+            ".gemini/antigravity",
+            ".gemini/antigravity-ide",
+            ".workbuddy/binaries",
+            ".workbuddy/plugins",
+        ]
+        let registered = Set(DataDirScanner.knownDotFolderRelativePaths)
+        for path in expectedPaths {
+            XCTAssertTrue(registered.contains(path), "内置清单缺少目录：\(path)")
+        }
+
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+        for path in expectedPaths {
+            try fileManager.createDirectory(
+                at: workspace.homeURL.appendingPathComponent(path),
+                withIntermediateDirectories: true
+            )
+        }
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("scanner-records.plist"))
+        )
+        let items = await scanner.scanKnownDotFolders()
+        let itemsByPath = Dictionary(uniqueKeysWithValues: items.map { ($0.path.standardizedFileURL.path, $0) })
+
+        for path in expectedPaths {
+            let fullPath = workspace.homeURL.appendingPathComponent(path).standardizedFileURL.path
+            let item = try XCTUnwrap(itemsByPath[fullPath], "扫描结果缺少：\(path)")
+            XCTAssertEqual(item.status, DataDirStatus.local)
+            XCTAssertTrue(item.isMigratable)
+            XCTAssertFalse(item.requiresMountMigration)
+            XCTAssertNil(item.symlinkMigrationBlockedReason)
+        }
     }
 
 }
