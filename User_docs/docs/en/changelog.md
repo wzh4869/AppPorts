@@ -2,6 +2,12 @@
 
 These entries describe changes at the time of each release. **Historical features may have been retired and should not be treated as current instructions.** Current guides describe the latest interface and behavior. Older behavior, versions, and alternatives remain in the [historical feature archive](/docs/archive/overview).
 
+## v2.6.1 {#v2-6-1}
+
+- Urgent hotfix immediately following v2.6.0: unify standalone modal dialogs onto asynchronous post-action presentation to fix an issue where opening **Export Diagnostics Package** from **Settings** or other views left buttons and `Esc` unresponsive and prevented the window from closing, while also eliminating the same modal-hang risk in the **Clear Log** confirmation dialog, the non-Applications folder launch warning, and the **Look Up Redacted Token…** panel.
+
+[View v2.6.1](https://github.com/wzh4869/AppPorts/releases/tag/2.6.1) · Guides: [Logging and privacy](/docs/principles/logging) · [Settings and permissions](/docs/settings)
+
 ## v2.6.0 {#v2-6-0}
 
 - Upgrade the default app icon to a layered native Liquid Glass design and add instant runtime switching across four styles (**Liquid Glass**, **Azure**, **Frost**, **Classic**) during onboarding step 2, **What’s New**, and **Settings → General & Readiness → App Icon** (without modifying the `.app` bundle or code signature); introduce a reusable paged **What’s New** animated walkthrough for upgrading users, revisit anytime under **Settings → Logs & About → What’s New**.
