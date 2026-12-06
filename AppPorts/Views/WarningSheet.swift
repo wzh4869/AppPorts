@@ -294,51 +294,100 @@ extension WarningSheet {
         )
     }
 
-    /// 在非 SwiftUI 视图上下文中以模态面板形式展示 `WarningSheet`。
+    /// 在非 SwiftUI 视图上下文中异步以模态面板形式展示 `WarningSheet`。
+    /// 统一走 `AppModalPanel.present`，避免在 SwiftUI 按钮手势回调栈内同步重入 `NSApp.runModal`。
     @MainActor
-    static func runModal(_ request: WarningSheetRequest) {
-        AppModalPanel.run(title: request.title, width: 520, minHeight: 220) { stopModal in
-            WarningSheet(request) {
-                stopModal(.OK)
-            }
-        }
+    static func presentModal(
+        _ request: WarningSheetRequest,
+        completion: @escaping @MainActor (NSApplication.ModalResponse) -> Void = { _ in }
+    ) {
+        AppModalPanel.present(
+            title: request.title,
+            width: 520,
+            minHeight: 220,
+            content: { stopModal in
+                WarningSheet(request) {
+                    stopModal(.OK)
+                }
+            },
+            completion: completion
+        )
     }
 }
 
 /// 统一的模态面板宿主，消除 `.titled` 标题栏容器强制注入的顶部安全区留白，同时保留键盘焦点、阴影与 `Esc` 关闭。
+///
+/// 禁止在 SwiftUI 视图手势/按钮回调栈内同步调用 `NSApp.runModal`：
+/// 在 macOS 27+ 上，`SwiftUICore.UpdateGroup.dispatchActions()` 未返回时进入嵌套模态循环，
+/// 会导致弹窗内 SwiftUI 按钮与 `.keyboardShortcut(.cancelAction)` 全部无法派发，主窗口同时被锁死。
+/// 因此统一只暴露异步入口 `present`，先退回主线程顶层 RunLoop 再运行模态面板，并用单实例状态防止连点重入。
 @MainActor
 enum AppModalPanel {
-    @discardableResult
-    static func run<Content: View>(
+    typealias Scheduler = (@escaping @MainActor () -> Void) -> Void
+    typealias ModalRunner = (NSPanel) -> NSApplication.ModalResponse
+
+    private static var isPresenting = false
+
+    static func present<Content: View>(
         title: String,
         width: CGFloat,
         minHeight: CGFloat = 220,
         closeResponse: NSApplication.ModalResponse = .cancel,
-        @ViewBuilder content: (_ stopModal: @escaping (NSApplication.ModalResponse) -> Void) -> Content
-    ) -> NSApplication.ModalResponse {
-        let layoutDirection: NSUserInterfaceLayoutDirection =
-            LanguageManager.shared.layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight
-        let stopModal: (NSApplication.ModalResponse) -> Void = { response in
-            NSApp.stopModal(withCode: response)
+        schedule: Scheduler = { work in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated(work)
+            }
+        },
+        runModal: @escaping ModalRunner = { panel in
+            panel.center()
+            panel.makeKeyAndOrderFront(nil)
+            return NSApp.runModal(for: panel)
+        },
+        hasActiveModal: @escaping () -> Bool = { NSApp.modalWindow != nil },
+        @ViewBuilder content: @escaping (_ stopModal: @escaping (NSApplication.ModalResponse) -> Void) -> Content,
+        completion: @escaping @MainActor (NSApplication.ModalResponse) -> Void = { _ in }
+    ) {
+        guard !isPresenting, !hasActiveModal() else {
+            completion(.abort)
+            return
         }
-        let panel = makePanel(title: title, width: width, minHeight: minHeight) {
-            stopModal(closeResponse)
-        }
-        let delegate = ModalCloseDelegate(response: closeResponse)
-        let hostingView = makeHostingView(
-            rootView: content(stopModal),
-            layoutDirection: layoutDirection
-        )
-        panel.contentView = hostingView
-        panel.delegate = delegate
-        hostingView.layoutSubtreeIfNeeded()
-        let fitting = hostingView.fittingSize
-        panel.setContentSize(NSSize(width: width, height: max(minHeight, fitting.height)))
-        panel.center()
-        panel.makeKeyAndOrderFront(nil)
-        defer { panel.orderOut(nil) }
-        return withExtendedLifetime(delegate) {
-            NSApp.runModal(for: panel)
+        isPresenting = true
+
+        schedule {
+            guard !hasActiveModal() else {
+                isPresenting = false
+                completion(.abort)
+                return
+            }
+
+            let layoutDirection: NSUserInterfaceLayoutDirection =
+                LanguageManager.shared.layoutDirection == .rightToLeft ? .rightToLeft : .leftToRight
+            let stopModal: (NSApplication.ModalResponse) -> Void = { response in
+                NSApp.stopModal(withCode: response)
+            }
+            let panel = makePanel(title: title, width: width, minHeight: minHeight) {
+                stopModal(closeResponse)
+            }
+            let delegate = ModalCloseDelegate(response: closeResponse)
+            let hostingView = makeHostingView(
+                rootView: content(stopModal),
+                layoutDirection: layoutDirection
+            )
+            panel.contentView = hostingView
+            panel.delegate = delegate
+            hostingView.layoutSubtreeIfNeeded()
+            let fitting = hostingView.fittingSize
+            panel.setContentSize(NSSize(width: width, height: max(minHeight, fitting.height)))
+
+            let response: NSApplication.ModalResponse = withExtendedLifetime(delegate) {
+                defer {
+                    panel.orderOut(nil)
+                    panel.delegate = nil
+                    isPresenting = false
+                }
+                return runModal(panel)
+            }
+            completion(response)
         }
     }
 

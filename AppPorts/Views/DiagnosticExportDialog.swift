@@ -10,32 +10,41 @@ enum DiagnosticExportDialog {
         let includeFullFileNames: Bool
     }
 
-    static func run(defaultFileName: String) -> Options? {
+    static func present(
+        defaultFileName: String,
+        completion: @escaping @MainActor (Options?) -> Void
+    ) {
         var selectedOptions: Options?
         let initialURL = defaultDestinationURL(fileName: defaultFileName)
-        let response = AppModalPanel.run(
+        AppModalPanel.present(
             title: "导出诊断包".localized,
             width: 520,
-            minHeight: 220
-        ) { stopModal in
-            DiagnosticExportSheetView(
-                defaultFileName: defaultFileName,
-                initialDestinationURL: initialURL,
-                onCancel: {
-                    stopModal(.cancel)
-                },
-                onConfirm: { url, includeAppInventory, includeFullFileNames in
-                    selectedOptions = Options(
-                        destinationURL: url,
-                        includeAppInventory: includeAppInventory,
-                        includeFullFileNames: includeFullFileNames
-                    )
-                    stopModal(.OK)
+            minHeight: 220,
+            content: { stopModal in
+                DiagnosticExportSheetView(
+                    defaultFileName: defaultFileName,
+                    initialDestinationURL: initialURL,
+                    onCancel: {
+                        stopModal(.cancel)
+                    },
+                    onConfirm: { url, includeAppInventory, includeFullFileNames in
+                        selectedOptions = Options(
+                            destinationURL: url,
+                            includeAppInventory: includeAppInventory,
+                            includeFullFileNames: includeFullFileNames
+                        )
+                        stopModal(.OK)
+                    }
+                )
+            },
+            completion: { response in
+                guard response == .OK else {
+                    completion(nil)
+                    return
                 }
-            )
-        }
-        guard response == .OK else { return nil }
-        return selectedOptions
+                completion(selectedOptions)
+            }
+        )
     }
 
     static func defaultDestinationURL(fileName: String) -> URL? {

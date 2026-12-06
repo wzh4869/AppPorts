@@ -105,8 +105,8 @@ enum DiagnosticTokenLookupDialog {
         )
     }
 
-    static func run(mapStore: DiagnosticRedactionMapStore) {
-        AppModalPanel.run(
+    static func present(mapStore: DiagnosticRedactionMapStore) {
+        AppModalPanel.present(
             title: "查找脱敏代号".localized,
             width: 540,
             minHeight: 220,

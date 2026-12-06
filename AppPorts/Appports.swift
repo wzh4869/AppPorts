@@ -231,7 +231,7 @@ struct AppMoverApp: App {
                 }
 
                 Button("查找脱敏代号（菜单）".localized) {
-                    DiagnosticTokenLookupDialog.run(mapStore: AppLogger.shared.diagnosticRedactionMapStore)
+                    DiagnosticTokenLookupDialog.present(mapStore: AppLogger.shared.diagnosticRedactionMapStore)
                 }
                 
                 Button("设置日志位置...".localized) {
@@ -279,7 +279,7 @@ struct AppMoverApp: App {
                     .font(.caption)
                 
                 Button("清空日志".localized) {
-                    if AppLogger.shared.confirmAndClearLog() {
+                    AppLogger.shared.confirmAndClearLog {
                         logMenuState.refresh()
                     }
                 }

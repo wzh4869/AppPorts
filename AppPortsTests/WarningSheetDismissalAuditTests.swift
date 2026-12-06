@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import AppPorts
 
@@ -90,6 +91,151 @@ final class WarningSheetDismissalAuditTests: XCTestCase {
             "makeStorageLimitationRequest 的「仍要迁移」回调在关闭弹窗（storageLimitationRequest = nil）后"
                 + "调用 proceedWithMigration 时必须传入 skipStorageLimitationCheck: true，否则会再次触发存储能力弹窗死循环"
         )
+    }
+
+    func testNoDirectNSAppRunModalOutsideAppModalPanel() throws {
+        let sourceFiles = try swiftSourceFiles(
+            in: try repositoryRootURL().appendingPathComponent("AppPorts")
+        )
+        let directModalPattern = try NSRegularExpression(
+            pattern: #"\b(?:NSApp|NSApplication\.shared)\.runModal\s*\("#
+        )
+        var findings: [String] = []
+
+        for fileURL in sourceFiles.sorted(by: { $0.path < $1.path }) {
+            let relativePath = try relativeSourcePath(for: fileURL)
+            guard relativePath != "Views/WarningSheet.swift" else { continue }
+            let content = try String(contentsOf: fileURL, encoding: .utf8)
+            for (index, rawLine) in content.components(separatedBy: .newlines).enumerated() {
+                let codeLine = rawLine.components(separatedBy: "//")[0]
+                let range = NSRange(codeLine.startIndex..<codeLine.endIndex, in: codeLine)
+                if directModalPattern.firstMatch(in: codeLine, range: range) != nil {
+                    findings.append(
+                        "\(relativePath):\(index + 1) 直接调用了 NSApp.runModal，可能从 SwiftUI 回调栈同步重入并锁死弹窗；改走 AppModalPanel.present。"
+                    )
+                }
+            }
+        }
+
+        XCTAssertTrue(findings.isEmpty, findings.joined(separator: "\n"))
+    }
+
+    @MainActor
+    func testAppModalPanelPresentDefersExecutionAndRejectsReentrancy() {
+        var scheduledWork: [() -> Void] = []
+        var modalRunCount = 0
+        var firstResponses: [NSApplication.ModalResponse] = []
+        var secondResponses: [NSApplication.ModalResponse] = []
+        var thirdResponses: [NSApplication.ModalResponse] = []
+
+        AppModalPanel.present(
+            title: "First",
+            width: 320,
+            minHeight: 160,
+            schedule: { work in scheduledWork.append(work) },
+            runModal: { _ in
+                modalRunCount += 1
+                return .OK
+            },
+            hasActiveModal: { false },
+            content: { _ in Text(verbatim: "First") },
+            completion: { firstResponses.append($0) }
+        )
+
+        // 必须异步推迟到调用方返回后再进入模态循环。
+        XCTAssertEqual(modalRunCount, 0)
+        XCTAssertEqual(scheduledWork.count, 1)
+        XCTAssertTrue(firstResponses.isEmpty)
+
+        // 第一个弹窗尚未结束前，连点触发的第二次请求必须被拒绝，防止叠加或嵌套。
+        AppModalPanel.present(
+            title: "Second",
+            width: 320,
+            minHeight: 160,
+            schedule: { work in scheduledWork.append(work) },
+            runModal: { _ in
+                modalRunCount += 1
+                return .OK
+            },
+            hasActiveModal: { false },
+            content: { _ in Text(verbatim: "Second") },
+            completion: { secondResponses.append($0) }
+        )
+
+        XCTAssertEqual(modalRunCount, 0)
+        XCTAssertEqual(scheduledWork.count, 1)
+        XCTAssertEqual(secondResponses, [.abort])
+
+        // 放行第一次调度后，面板运行完成并释放状态。
+        scheduledWork.removeFirst()()
+        XCTAssertEqual(modalRunCount, 1)
+        XCTAssertEqual(firstResponses, [.OK])
+
+        // 结束后可以再次正常弹出。
+        AppModalPanel.present(
+            title: "Third",
+            width: 320,
+            minHeight: 160,
+            schedule: { work in scheduledWork.append(work) },
+            runModal: { _ in
+                modalRunCount += 1
+                return .cancel
+            },
+            hasActiveModal: { false },
+            content: { _ in Text(verbatim: "Third") },
+            completion: { thirdResponses.append($0) }
+        )
+        XCTAssertEqual(scheduledWork.count, 1)
+        scheduledWork.removeFirst()()
+        XCTAssertEqual(modalRunCount, 2)
+        XCTAssertEqual(thirdResponses, [.cancel])
+    }
+
+    @MainActor
+    func testAppModalPanelPresentAbortsCleanlyWhenSystemModalAppearsBeforeRun() {
+        var scheduledWork: [() -> Void] = []
+        var activeModal = false
+        var modalRunCount = 0
+        var responses: [NSApplication.ModalResponse] = []
+
+        AppModalPanel.present(
+            title: "Deferred",
+            width: 320,
+            minHeight: 160,
+            schedule: { work in scheduledWork.append(work) },
+            runModal: { _ in
+                modalRunCount += 1
+                return .OK
+            },
+            hasActiveModal: { activeModal },
+            content: { _ in Text(verbatim: "Deferred") },
+            completion: { responses.append($0) }
+        )
+
+        // 在异步派发尚未执行前，系统已弹出其他模态窗口。
+        activeModal = true
+        scheduledWork.removeFirst()()
+        XCTAssertEqual(modalRunCount, 0)
+        XCTAssertEqual(responses, [.abort])
+
+        // 状态已释放，系统模态结束后可以重新正常展示。
+        activeModal = false
+        AppModalPanel.present(
+            title: "Recovered",
+            width: 320,
+            minHeight: 160,
+            schedule: { work in scheduledWork.append(work) },
+            runModal: { _ in
+                modalRunCount += 1
+                return .OK
+            },
+            hasActiveModal: { activeModal },
+            content: { _ in Text(verbatim: "Recovered") },
+            completion: { responses.append($0) }
+        )
+        scheduledWork.removeFirst()()
+        XCTAssertEqual(modalRunCount, 1)
+        XCTAssertEqual(responses, [.abort, .OK])
     }
 
     private func hasNonNilAssignment(to name: String, in source: String) throws -> Bool {

@@ -53,6 +53,6 @@ enum AppInstallationLocation {
 
     @MainActor
     private static func presentGuidance() {
-        WarningSheet.runModal(makeGuidanceRequest())
+        WarningSheet.presentModal(makeGuidanceRequest())
     }
 }

@@ -375,15 +375,15 @@ final class AppLogger: @unchecked Sendable {
         )
     }
 
-    /// 弹出二次确认框后再清空日志；默认按回车不触发破坏性按钮，避免误点。
+    /// 异步弹出二次确认框后再清空日志；默认按回车不触发破坏性按钮，避免误点。
     @MainActor
-    @discardableResult
-    func confirmAndClearLog() -> Bool {
+    func confirmAndClearLog(onCleared: @escaping @MainActor () -> Void = {}) {
         var confirmed = false
-        WarningSheet.runModal(Self.makeClearLogConfirmationRequest { confirmed = true })
-        guard confirmed else { return false }
-        clearLog()
-        return true
+        WarningSheet.presentModal(Self.makeClearLogConfirmationRequest { confirmed = true }) { _ in
+            guard confirmed else { return }
+            self.clearLog()
+            onCleared()
+        }
     }
 
     /// 清空全部主日志、追踪日志、滚动卷及操作摘要缓存（日志文件优先移至废纸篓以便误操作恢复）
@@ -441,30 +441,32 @@ final class AppLogger: @unchecked Sendable {
     func exportDiagnosticPackageInteractively() {
         guard !diagnosticExportInProgress else { return }
         diagnosticExportInProgress = true
-        guard let options = DiagnosticExportDialog.run(defaultFileName: defaultDiagnosticArchiveName()) else {
-            diagnosticExportInProgress = false
-            return
-        }
-        let destinationURL = options.destinationURL
-        let includeAppInventory = options.includeAppInventory
-        let includeFullFileNames = options.includeFullFileNames
-        Task { @MainActor in
-            defer { diagnosticExportInProgress = false }
-            do {
-                try await Task.detached(priority: .utility) { [self] in
-                    try exportDiagnosticArchive(
-                        to: destinationURL,
-                        includeAppInventory: includeAppInventory,
-                        includeFullFileNames: includeFullFileNames
-                    )
-                }.value
-                NSWorkspace.shared.activateFileViewerSelecting([destinationURL])
-            } catch {
-                let alert = NSAlert()
-                alert.messageText = "导出诊断包失败".localized
-                alert.informativeText = error.localizedDescription
-                alert.addButton(withTitle: "好的".localized)
-                alert.runModal()
+        DiagnosticExportDialog.present(defaultFileName: defaultDiagnosticArchiveName()) { [self] options in
+            guard let options else {
+                diagnosticExportInProgress = false
+                return
+            }
+            let destinationURL = options.destinationURL
+            let includeAppInventory = options.includeAppInventory
+            let includeFullFileNames = options.includeFullFileNames
+            Task { @MainActor in
+                defer { diagnosticExportInProgress = false }
+                do {
+                    try await Task.detached(priority: .utility) { [self] in
+                        try exportDiagnosticArchive(
+                            to: destinationURL,
+                            includeAppInventory: includeAppInventory,
+                            includeFullFileNames: includeFullFileNames
+                        )
+                    }.value
+                    NSWorkspace.shared.activateFileViewerSelecting([destinationURL])
+                } catch {
+                    let alert = NSAlert()
+                    alert.messageText = "导出诊断包失败".localized
+                    alert.informativeText = error.localizedDescription
+                    alert.addButton(withTitle: "好的".localized)
+                    alert.runModal()
+                }
             }
         }
     }

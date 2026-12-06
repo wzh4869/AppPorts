@@ -502,7 +502,7 @@ struct AppStoreSettingsView: View {
                 .fixedSize(horizontal: true, vertical: false)
             Spacer(minLength: 8)
             Button("清空日志".localized, role: .destructive) {
-                if AppLogger.shared.confirmAndClearLog() {
+                AppLogger.shared.confirmAndClearLog {
                     refreshLogSettingsState()
                 }
             }
@@ -517,7 +517,7 @@ struct AppStoreSettingsView: View {
                         Button("导出诊断包".localized) { AppLogger.shared.exportDiagnosticPackageInteractively() }
                     }
                     Button("清空日志".localized, role: .destructive) {
-                        if AppLogger.shared.confirmAndClearLog() {
+                        AppLogger.shared.confirmAndClearLog {
                             refreshLogSettingsState()
                         }
                     }
