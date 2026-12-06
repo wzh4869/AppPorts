@@ -16,7 +16,7 @@ AppPorts 完全免費、開源、無廣告，也沒有接入任何商業推廣�
 
 ## 掃碼贊助 {#section-2}
 
-![贊助二維碼](https://pic.cdn.shimoko.com/thanks.png)
+![贊助二維碼](/thanks.jpg)
 
 使用微信掃碼即可贊助。**沒有最低金額要求**，多少隨意，量力而行就好。
 

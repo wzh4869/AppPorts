@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="assets/appports-banner.png" alt="AppPorts — macOS App & Data Migration" width="100%">
+<img src="assets/appports-icon.png" alt="AppPorts" width="116" />
+
+<h1>AppPorts</h1>
 
 **大应用，搬出去。好空间，留给你。**
 
@@ -29,7 +31,13 @@
 
 </div>
 
+> **Notice：** AppPorts 2.6.0 起默认采用全新 **液态玻璃** 图标；如果你更习惯旧版样式，可在应用内 **设置 → 常规与准备 → 应用图标** 中随时切换为 **经典 / 素白 / 湛蓝**（运行时切换，不修改 `.app` 包与签名）。
+
 ---
+
+<div align="center">
+  <img src="assets/screenshots/appports-showcase.png" alt="AppPorts" width="100%" />
+</div>
 
 ## ✨ 简介
 
@@ -38,16 +46,6 @@ Mac 的内置空间，留给正在做的事。**AppPorts** 是一款免费开源
 迁移应用后，完整应用住进外部库，本机保留一个轻量的 **Stub Portal（启动器壳）**——图标没有快捷方式角标，连接外置盘后，您可以继续从 Finder、Dock 或系统应用入口打开应用。
 
 占空间的不止应用本身。微信的聊天记录、图片视频、接收文件，以及其他应用的容器数据，也可以通过 **APFS 挂载迁移**放到外置盘：应用继续从原路径读取，原始签名保持不变。普通数据目录、开发工具目录和自定义文件夹则按适用条件使用符号链接迁移。
-
-## 📸 截图
-
-| 准备情况 | 主界面 |
-|:---:|:---:|
-| ![AppPorts 准备情况](assets/screenshots/cn/appports-readiness.png) | ![AppPorts 应用迁移主界面](assets/screenshots/cn/appports-main.png) |
-
-| 应用数据 | 语言切换（English） |
-|:---:|:---:|
-| ![AppPorts 应用数据目录](assets/screenshots/cn/appports-app-data.png) | ![AppPorts 英文界面](assets/screenshots/cn/appports-english.png) |
 
 ## 🚀 核心功能
 
@@ -83,6 +81,24 @@ Mac 的内置空间，留给正在做的事。**AppPorts** 是一款免费开源
 | **孤立链接检测** | 自动标记异常状态 | 需要自行检查目标路径 |
 
 不同应用的后台组件、权限和更新方式可能影响兼容性，详见[使用限制](https://docs-appports.shimoko.com/docs/faq#compatibility)。
+
+## 🔍 定睛细看
+
+### 应用迁移
+
+![AppPorts 应用迁移](assets/screenshots/appports-showcase.png)
+
+### 应用数据
+
+![AppPorts 应用数据](assets/screenshots/appports-app-data-showcase.png)
+
+### 工具目录
+
+![AppPorts 工具目录](assets/screenshots/appports-tool-dirs-showcase.png)
+
+### 目录迁移
+
+![AppPorts 目录迁移](assets/screenshots/appports-dir-migration-showcase.png)
 
 ## 🛠️ 安装与运行
 
@@ -154,7 +170,7 @@ git clone https://github.com/wzh4869/AppPorts.git
 
 AppPorts 完全免费、开源、无广告，项目由个人在业余时间维护，没有任何商业收入。如果它帮你省下了几十 GB 的本地空间，欢迎扫码请作者喝杯咖啡 —— **金额不限，一分也是心意**。
 
-<img src="https://pic.cdn.shimoko.com/thanks.png" alt="赞助二维码" width="220" />
+<img src="assets/thanks.jpg" alt="赞助二维码" width="220" />
 
 - 赞助时请在留言（备注）中留下你的**昵称**，也可以提供**个人链接**（GitHub 主页、博客、社交账号等），它们会展示在 AppPorts 的「关于 AppPorts」页面以及[网站赞助页](https://docs-appports.shimoko.com/docs/sponsor)。
 - 赞助**没有最低金额要求**，多少随意，量力而行就好；赞助者按**金额从高到低**排序，金额相同时按**赞助时间从早到晚**排序，金额仅在[网站赞助页](https://docs-appports.shimoko.com/docs/sponsor)展示。

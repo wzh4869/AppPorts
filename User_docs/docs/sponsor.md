@@ -16,7 +16,7 @@ AppPorts 完全免费、开源、无广告，也没有接入任何商业推广�
 
 ## 扫码赞助 {#section-2}
 
-![赞助二维码](https://pic.cdn.shimoko.com/thanks.png)
+![赞助二维码](/thanks.jpg)
 
 使用微信扫码即可赞助。**没有最低金额要求**，多少随意，量力而行就好。
 

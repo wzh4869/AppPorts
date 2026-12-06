@@ -12,7 +12,7 @@ Named sponsors in this list also appear in “About AppPorts” in the app. Entr
 
 ## Scan to donate {#section-2}
 
-![Donation QR code](https://pic.cdn.shimoko.com/thanks.png)
+![Donation QR code](/thanks.jpg)
 
 Scan with WeChat to donate. **There is no minimum amount.** Give only what is comfortable for you.
 

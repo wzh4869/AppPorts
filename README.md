@@ -1,6 +1,8 @@
 <div align="center">
 
-<img src="assets/appports-banner-en.png" alt="AppPorts — macOS App & Data Migration" width="100%">
+<img src="assets/appports-icon.png" alt="AppPorts" width="116" />
+
+<h1>AppPorts</h1>
 
 **Move big apps out. Make room for what matters.**
 
@@ -29,7 +31,13 @@ Move apps and data to an external drive. Open them as usual.
 
 </div>
 
+> **Notice:** Starting with AppPorts 2.6.0, the default icon has been refreshed to **Liquid Glass**. If you prefer the previous style, you can switch anytime between **Liquid Glass / Azure / Frost / Classic** in **Settings → General & Readiness → App Icon** (applied at runtime without modifying the `.app` bundle or code signature).
+
 ---
+
+<div align="center">
+  <img src="assets/screenshots/appports-showcase.png" alt="AppPorts" width="100%" />
+</div>
 
 ## ✨ Introduction
 
@@ -38,16 +46,6 @@ Keep your Mac's internal storage free for what you are working on. **AppPorts** 
 After migration, the full application lives on the external drive while a lightweight **Stub Portal** stays on your Mac—preserving the familiar icon without a shortcut arrow. With the drive connected, you can keep opening apps from Finder, the Dock, or Launchpad as usual.
 
 Apps are only part of the picture. WeChat chat history, photos, videos, and other app container data can move through **APFS mount migration**: the app continues reading from its original path while keeping its original code signature intact. Ordinary data folders, developer tool directories, and custom folders use symbolic links where suitable.
-
-## 📸 Screenshots
-
-| Readiness Check | Main Interface |
-|:---:|:---:|
-| ![AppPorts readiness check](assets/screenshots/en/appports-readiness.png) | ![AppPorts English interface](assets/screenshots/en/appports-main.png) |
-
-| App Data | Language Switching (Chinese UI) |
-|:---:|:---:|
-| ![AppPorts app data directories](assets/screenshots/en/appports-app-data.png) | ![AppPorts Chinese interface](assets/screenshots/en/appports-chinese.png) |
 
 ## 🚀 Key Features
 
@@ -83,6 +81,24 @@ Apps are only part of the picture. WeChat chat history, photos, videos, and othe
 | **Orphaned Link Detection** | Automatically flags unavailable targets | Requires manual path checks |
 
 Background components, permissions, and update mechanisms can affect compatibility. See [limitations](https://docs-appports.shimoko.com/en/docs/faq#compatibility).
+
+## 🔍 Closer Look
+
+### App Migration
+
+![AppPorts App Migration](assets/screenshots/appports-showcase.png)
+
+### App Data
+
+![AppPorts App Data](assets/screenshots/appports-app-data-showcase.png)
+
+### Tool Directories
+
+![AppPorts Tool Directories](assets/screenshots/appports-tool-dirs-showcase.png)
+
+### Directory Migration
+
+![AppPorts Directory Migration](assets/screenshots/appports-dir-migration-showcase.png)
 
 ## 🛠️ Installation
 
@@ -154,7 +170,7 @@ We welcome Issues and Pull Requests! Before submitting changes, please review [C
 
 AppPorts is completely free, open source, and free of ads. It is maintained by a single developer in his spare time and generates no revenue. If it has freed up tens of gigabytes on your disk, you are welcome to scan the QR code and buy the author a coffee — **any amount is welcome, and even the smallest one means a lot**.
 
-<img src="https://pic.cdn.shimoko.com/thanks.png" alt="Sponsor QR code" width="220" />
+<img src="assets/thanks.jpg" alt="Sponsor QR code" width="220" />
 
 - When sponsoring, please leave your **nickname** and, optionally, a **link** (GitHub profile, blog, social account, etc.) in the message. They will be shown on the **About AppPorts** page in the app and on the [sponsor page](https://docs-appports.shimoko.com/en/docs/sponsor) of the documentation site.
 - There is **no minimum amount** — give whatever feels right. Sponsors are ordered by amount (highest first) and, for equal amounts, by sponsorship date (earliest first); the amount is only shown on the [sponsor page](https://docs-appports.shimoko.com/en/docs/sponsor).
