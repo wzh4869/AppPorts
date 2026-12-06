@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/appports-icon.png" alt="AppPorts" width="116" />
+<img src="assets/appports-icon.webp" alt="AppPorts" width="116" />
 
 <h1>AppPorts</h1>
 
@@ -36,7 +36,7 @@
 ---
 
 <div align="center">
-  <img src="assets/screenshots/appports-showcase.png" alt="AppPorts" width="100%" />
+  <img src="assets/screenshots/appports-showcase.webp" alt="AppPorts" width="100%" />
 </div>
 
 ## ✨ 简介
@@ -86,19 +86,19 @@ Mac 的内置空间，留给正在做的事。**AppPorts** 是一款免费开源
 
 ### 应用迁移
 
-![AppPorts 应用迁移](assets/screenshots/appports-showcase.png)
+![AppPorts 应用迁移](assets/screenshots/appports-showcase.webp)
 
 ### 应用数据
 
-![AppPorts 应用数据](assets/screenshots/appports-app-data-showcase.png)
+![AppPorts 应用数据](assets/screenshots/appports-app-data-showcase.webp)
 
 ### 工具目录
 
-![AppPorts 工具目录](assets/screenshots/appports-tool-dirs-showcase.png)
+![AppPorts 工具目录](assets/screenshots/appports-tool-dirs-showcase.webp)
 
 ### 目录迁移
 
-![AppPorts 目录迁移](assets/screenshots/appports-dir-migration-showcase.png)
+![AppPorts 目录迁移](assets/screenshots/appports-dir-migration-showcase.webp)
 
 ## 🛠️ 安装与运行
 
@@ -170,7 +170,7 @@ git clone https://github.com/wzh4869/AppPorts.git
 
 AppPorts 完全免费、开源、无广告，项目由个人在业余时间维护，没有任何商业收入。如果它帮你省下了几十 GB 的本地空间，欢迎扫码请作者喝杯咖啡 —— **金额不限，一分也是心意**。
 
-<img src="assets/thanks.jpg" alt="赞助二维码" width="220" />
+<img src="assets/thanks.webp" alt="赞助二维码" width="220" />
 
 - 赞助时请在留言（备注）中留下你的**昵称**，也可以提供**个人链接**（GitHub 主页、博客、社交账号等），它们会展示在 AppPorts 的「关于 AppPorts」页面以及[网站赞助页](https://docs-appports.shimoko.com/docs/sponsor)。
 - 赞助**没有最低金额要求**，多少随意，量力而行就好；赞助者按**金额从高到低**排序，金额相同时按**赞助时间从早到晚**排序，金额仅在[网站赞助页](https://docs-appports.shimoko.com/docs/sponsor)展示。

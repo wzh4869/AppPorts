@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="assets/appports-icon.png" alt="AppPorts" width="116" />
+<img src="assets/appports-icon.webp" alt="AppPorts" width="116" />
 
 <h1>AppPorts</h1>
 
@@ -36,7 +36,7 @@ Move apps and data to an external drive. Open them as usual.
 ---
 
 <div align="center">
-  <img src="assets/screenshots/appports-showcase.png" alt="AppPorts" width="100%" />
+  <img src="assets/screenshots/appports-showcase.webp" alt="AppPorts" width="100%" />
 </div>
 
 ## ✨ Introduction
@@ -86,19 +86,19 @@ Background components, permissions, and update mechanisms can affect compatibili
 
 ### App Migration
 
-![AppPorts App Migration](assets/screenshots/appports-showcase.png)
+![AppPorts App Migration](assets/screenshots/appports-showcase.webp)
 
 ### App Data
 
-![AppPorts App Data](assets/screenshots/appports-app-data-showcase.png)
+![AppPorts App Data](assets/screenshots/appports-app-data-showcase.webp)
 
 ### Tool Directories
 
-![AppPorts Tool Directories](assets/screenshots/appports-tool-dirs-showcase.png)
+![AppPorts Tool Directories](assets/screenshots/appports-tool-dirs-showcase.webp)
 
 ### Directory Migration
 
-![AppPorts Directory Migration](assets/screenshots/appports-dir-migration-showcase.png)
+![AppPorts Directory Migration](assets/screenshots/appports-dir-migration-showcase.webp)
 
 ## 🛠️ Installation
 
@@ -170,7 +170,7 @@ We welcome Issues and Pull Requests! Before submitting changes, please review [C
 
 AppPorts is completely free, open source, and free of ads. It is maintained by a single developer in his spare time and generates no revenue. If it has freed up tens of gigabytes on your disk, you are welcome to scan the QR code and buy the author a coffee — **any amount is welcome, and even the smallest one means a lot**.
 
-<img src="assets/thanks.jpg" alt="Sponsor QR code" width="220" />
+<img src="assets/thanks.webp" alt="Sponsor QR code" width="220" />
 
 - When sponsoring, please leave your **nickname** and, optionally, a **link** (GitHub profile, blog, social account, etc.) in the message. They will be shown on the **About AppPorts** page in the app and on the [sponsor page](https://docs-appports.shimoko.com/en/docs/sponsor) of the documentation site.
 - There is **no minimum amount** — give whatever feels right. Sponsors are ordered by amount (highest first) and, for equal amounts, by sponsorship date (earliest first); the amount is only shown on the [sponsor page](https://docs-appports.shimoko.com/en/docs/sponsor).
