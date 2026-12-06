@@ -1,11 +1,11 @@
 # 贡献指南 | Contributing Guide
 
-[简体中文](#简体中文) | [English](#english)   
-# THANKS💗  
+[简体中文](#简体中文) | [English](#english)
+
+<p><strong>THANKS 💗</strong></p>
 <a href="https://github.com/wzh4869/AppPorts/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=wzh4869/AppPorts" />
 </a>
-
 
 ---
 
@@ -84,7 +84,7 @@ xcodebuild test \
 
 CI 会在独立的 macOS runner 上自动运行完整 `AppPortsTests`（含应用回归、独立计时检查与本地化审计）。PR 中这些测试为 Advisory，不阻塞合并，但请查看 `Tests (Advisory)` 步骤摘要与诊断产物（日志和 `.xcresult` 保存 5 天；绿色任务不代表所有 Advisory 用例都通过，新提交会取消同一 PR 的旧检查）。合并到 `main` 后，应用回归与计时测试必须通过，本地化审计保持 Advisory，随后构建并校验未签名 Release 包。
 
-CI 的完整命令编排以[共用脚本](.github/scripts/run-xcode-check.sh)为唯一来源。修改共享复制、扫描或传输基础逻辑后，推进 `main` 前仍须按 `CLAUDE.md` 完成隔离 runner 的完整验证。
+CI 的完整命令编排以[共用脚本](.github/scripts/run-xcode-check.sh)为唯一来源。修改共享复制、扫描或传输基础逻辑后，推进 `main` 前仍须按 `CLAUDE.md` 完成隔离 runner 的完整验证。仅改动 Markdown、文档站（`User_docs/`）、决策笔记或图片资源时，CI 会跳过 macOS Xcode 编译与测试（保持检查状态为已跳过），改为在 Ubuntu runner 上运行文档站点、决策笔记与同步校验（`.github/workflows/docs-check.yml`）。
 
 ### 🌐 本地化要求
 
@@ -202,7 +202,7 @@ xcodebuild test \
 
 CI automatically runs the full `AppPortsTests` target on a disposable macOS runner (app regression, isolated timing checks, and localization audit). On PRs these checks are advisory and do not block merging; still read the `Tests (Advisory)` step summary and diagnostic artifacts (logs and `.xcresult` bundles are kept for five days; a green advisory job does not mean every test passed, and new commits cancel older checks for the same PR). After merging to `main`, app regression and timing tests must pass, localization remains advisory, and CI then builds and validates the unsigned Release app.
 
-The [shared CI script](.github/scripts/run-xcode-check.sh) is the single source of truth for full CI commands. Before advancing `main` after changes to shared copy, scan, or transfer primitives, complete the full isolated-runner validation required by `CLAUDE.md`.
+The [shared CI script](.github/scripts/run-xcode-check.sh) is the single source of truth for full CI commands. Before advancing `main` after changes to shared copy, scan, or transfer primitives, complete the full isolated-runner validation required by `CLAUDE.md`. When a change only touches Markdown files, the documentation site (`User_docs/`), decision notes, or image assets, CI skips macOS Xcode builds and tests (reporting those checks as skipped) and runs documentation, decision-note, and sync checks on an Ubuntu runner (`.github/workflows/docs-check.yml`).
 
 ### 🌐 Localization Requirements
 

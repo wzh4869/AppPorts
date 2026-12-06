@@ -16,8 +16,35 @@ env:
   DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
 
 jobs:
+  changes:
+    name: Detect App Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run_app: ${{ steps.filter.outputs.run_app }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Classify Changed Files
+        id: filter
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "run_app=true" >> "$GITHUB_OUTPUT"
+          else
+            bash .github/scripts/detect-app-changes.sh push \
+              "${{ github.event.before }}" \
+              "${{ github.sha }}" >> "$GITHUB_OUTPUT"
+          fi
+
   tests:
     name: Post-merge Tests
+    needs: changes
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.run_app == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 45
 
@@ -87,6 +114,8 @@ jobs:
 
   release:
     name: Post-merge Release Build
+    needs: changes
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.run_app == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 45
 
@@ -171,8 +200,8 @@ jobs:
 
   post-merge-validation:
     name: Post-merge Validation
-    needs: [tests, release]
-    if: ${{ !cancelled() }}
+    needs: [changes, tests, release]
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.run_app == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
 

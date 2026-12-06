@@ -20,8 +20,35 @@ env:
   DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
 
 jobs:
+  changes:
+    name: Detect App Changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run_app: ${{ steps.filter.outputs.run_app }}
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Classify Changed Files
+        id: filter
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "run_app=true" >> "$GITHUB_OUTPUT"
+          else
+            bash .github/scripts/detect-app-changes.sh pr \
+              "${{ github.event.pull_request.base.sha }}" \
+              "${{ github.event.pull_request.head.sha }}" >> "$GITHUB_OUTPUT"
+          fi
+
   pr-smoke:
     name: PR Smoke Check
+    needs: changes
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.run_app == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 30
 
@@ -73,6 +100,8 @@ jobs:
 
   tests-advisory:
     name: Tests (Advisory)
+    needs: changes
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.changes.outputs.run_app == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 45
 

@@ -4,18 +4,18 @@
 
 ---
 
-# 安全政策
+## 安全政策
 
-## 支持的版本
+### 支持的版本
 
 目前仅对最新的主要版本系列提供安全修复与更新支持，建议始终升级到最新版本（可在 AppPorts 的「设置 → 检查更新」或 [GitHub Releases](https://github.com/wzh4869/AppPorts/releases) 获取）。
 
 | 版本 | 支持状态 |
 | --- | --- |
-| 2.4.x（当前最新） | ✅ 支持安全更新 |
-| 2.3.x 及更早版本 | ❌ 不再维护 |
+| 2.6.x（当前最新） | ✅ 支持安全更新 |
+| 2.5.x 及更早版本 | ❌ 不再维护 |
 
-## 如何报告安全漏洞
+### 如何报告安全漏洞
 
 **请勿在公开的 GitHub Issue、Pull Request 或 Discussions 中直接披露尚未修复的安全漏洞或利用方式。**
 
@@ -32,25 +32,25 @@
 
 AppPorts 由个人在业余时间维护，收到报告后我们会尽快确认并评估修复方案。在修复版本发布之前，请配合暂不公开披露漏洞细节；发布后如有需要，我们很乐意在更新说明中向报告者致谢。
 
-## 反馈范围区分
+### 反馈范围区分
 
 - **安全漏洞与隐私泄露风险**：请使用上方的私密渠道。
 - **普通功能缺陷、应用更新兼容或使用问题**：请通过 [GitHub Issues](https://github.com/wzh4869/AppPorts/issues) 提交。
 
 ---
 
-# Security Policy
+## Security Policy
 
-## Supported Versions
+### Supported Versions
 
 Security fixes are only provided for the latest release series. We recommend always keeping AppPorts up to date via **Settings → Check for Updates** or [GitHub Releases](https://github.com/wzh4869/AppPorts/releases).
 
 | Version | Supported |
 | --- | --- |
-| 2.4.x (current) | ✅ Yes |
-| 2.3.x and earlier | ❌ No |
+| 2.6.x (current) | ✅ Yes |
+| 2.5.x and earlier | ❌ No |
 
-## Reporting a Vulnerability
+### Reporting a Vulnerability
 
 **Please do not disclose unpatched security vulnerabilities or exploit details in public GitHub Issues, Pull Requests, or Discussions.**
 
@@ -67,7 +67,7 @@ To help us reproduce and assess the issue efficiently, please include:
 
 AppPorts is maintained by an individual in spare time; we will review reports as promptly as possible and coordinate a fix before public disclosure. With your permission, we are happy to credit you in the release notes once a fix is published.
 
-## Scope
+### Scope
 
 - **Security vulnerabilities and privacy exposure**: Use the private channels above.
 - **General bugs, app-update compatibility, or usage questions**: Please use [GitHub Issues](https://github.com/wzh4869/AppPorts/issues).

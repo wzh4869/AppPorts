@@ -1,0 +1,83 @@
+name: Docs & Sync Checks
+
+on:
+  pull_request:
+    branches: [ "main" ]
+    paths:
+      - '**.md'
+      - 'User_docs/**'
+      - '.agents/notes/**'
+      - '.claude/skills/write-notes-like-deepseek/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/PULL_REQUEST_TEMPLATE.md'
+      - '.github/scripts/check-markdown-sync.mjs'
+      - '.github/workflows/docs-check.yml'
+      - 'assets/**'
+      - 'sponsors.json'
+  push:
+    branches: [ "main" ]
+    paths:
+      - '**.md'
+      - 'User_docs/**'
+      - '.agents/notes/**'
+      - '.claude/skills/write-notes-like-deepseek/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/PULL_REQUEST_TEMPLATE.md'
+      - '.github/scripts/check-markdown-sync.mjs'
+      - '.github/workflows/docs-check.yml'
+      - 'assets/**'
+      - 'sponsors.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  docs-check:
+    name: Docs, Notes & Sync Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: User_docs/package-lock.json
+
+      - name: Verify Agent Notes
+        env:
+          AGENT_NOTE_ARCHIVE_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          node .claude/skills/write-notes-like-deepseek/scripts/verify-agent-note-tree.ts
+          node .claude/skills/write-notes-like-deepseek/scripts/verify-agent-note-format.ts
+          node .claude/skills/write-notes-like-deepseek/scripts/verify-archived-agent-notes.ts
+
+      - name: Verify Cross-File Markdown Sync
+        run: node .github/scripts/check-markdown-sync.mjs
+
+      - name: Install User_docs Dependencies
+        working-directory: User_docs
+        run: npm ci
+
+      - name: Build, Typecheck & Verify User_docs
+        working-directory: User_docs
+        run: |
+          npm run docs:build
+          npm run docs:typecheck
+          npm run docs:check
