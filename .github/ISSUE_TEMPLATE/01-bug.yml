@@ -209,6 +209,7 @@ body:
       description: |
         **强烈推荐提交诊断日志包**，能大幅加快问题定位：<br>
         点击 AppPorts 窗口左下角设置图标（⚙️）→「日志与关于」→「日志设置」→「导出诊断包」，将 `.zip` 拖入下方；若不方便公开上传，可发送至 **a@shimoko.com** 并注明 Issue 链接或编号。<br>
-        **Strongly recommended** — click the Settings icon (⚙️) in the bottom-left → Logs & About → Log Settings → Export Diagnostic Package, and drop the `.zip` below (or email **a@shimoko.com** with the Issue link/number).
+        AppPorts 导出诊断包**默认自动脱敏**（隐藏用户名、外置盘名、个人路径与文件名等），脱敏机制与边界请参考 [日志、诊断包与隐私保护](https://docs-appports.shimoko.com/docs/principles/logging)，亦可查阅 [隐私政策](https://docs-appports.shimoko.com/docs/privacy)。<br>
+        **Strongly recommended** — click Settings (⚙️) in the bottom-left → Logs & About → Log Settings → Export Diagnostic Package, and drop the `.zip` below (or email **a@shimoko.com** with the Issue link/number). Diagnostic packages are **redacted by default**; see [Logging, Diagnostics & Privacy](https://docs-appports.shimoko.com/en/docs/principles/logging) for the mechanism and boundaries, and our [Privacy Policy](https://docs-appports.shimoko.com/en/docs/privacy).
     validations:
       required: false
