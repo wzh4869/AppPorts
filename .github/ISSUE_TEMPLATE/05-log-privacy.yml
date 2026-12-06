@@ -1,0 +1,134 @@
+name: "🔒 日志隐私脱敏反馈 / Log Privacy & Redaction"
+description: "反馈诊断包漏脱敏、过度脱敏，或建议新增隐私保护规则 / Report missed or over-redaction in diagnostic logs, or suggest new privacy rules"
+title: "[PRIVACY] "
+labels: ["log-privacy"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **请勿在公开 Issue 中直接粘贴包含真实个人信息的原始日志或完整诊断包！**
+        > 请先将真实用户名、磁盘名、个人目录/文件名、账号 ID、主机名等替换为假数据（如 `alice`、`MyDisk`、`wxid_example`）后再提交；若不方便手动清理，可直接将样本发送至 **[a@shimoko.com](mailto:a@shimoko.com)**。
+        > 正文不限语言，无需双语；**建议标题使用英文或中文**（例如：`APFS volume name leaks in diskutil output` 或 `微信容器外路径中的账号 ID 未脱敏`）。脱敏机制与边界见 [日志、诊断包与隐私保护](https://docs-appports.shimoko.com/docs/principles/logging) 与 [隐私政策](https://docs-appports.shimoko.com/docs/privacy)。
+        >
+        > **Do not paste raw logs or diagnostic packages containing real personal information publicly!**
+        > Replace real usernames, volume names, personal paths/filenames, account IDs, or hostnames with fake placeholders (e.g. `alice`, `MyDisk`, `wxid_example`), or email **[a@shimoko.com](mailto:a@shimoko.com)** directly. Any language is welcome in the body; an **English or Chinese title** is recommended. See [Logging, Diagnostics & Privacy](https://docs-appports.shimoko.com/en/docs/principles/logging) and our [Privacy Policy](https://docs-appports.shimoko.com/en/docs/privacy).
+
+  - type: dropdown
+    id: feedback_type
+    attributes:
+      label: "反馈类型 / Feedback type"
+      options:
+        - "漏脱敏：导出的诊断包中仍包含个人隐私信息 / Missed redaction: personal data remained in exported diagnostics"
+        - "过度脱敏：关键排查信息被误脱敏，影响定位问题 / Over-redaction: diagnostic info was masked unnecessarily"
+        - "新增脱敏规则建议：覆盖更多应用、路径或账号格式 / New redaction rule suggestion: cover more apps, paths, or account formats"
+        - "其他日志隐私问题 / Other log privacy issue"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: export_mode
+    attributes:
+      label: "导出模式 / Export mode"
+      description: |
+        在「设置 → 日志与关于 → 日志设置 → 导出诊断包」时选择的脱敏模式。<br>
+        The redaction mode used under Settings → Logs & About → Log Settings → Export Diagnostic Package.
+      options:
+        - "默认严格脱敏（未勾选“保留完整文件名”） / Default strict redaction (redactedPaths)"
+        - "保留完整文件名模式（仍应脱敏用户名、卷名、主机名等） / Full filenames mode (fullPaths)"
+        - "仅本地原始日志（未导出诊断包） / Local raw log only (not exported)"
+        - "不清楚 / Not sure"
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: data_types
+    attributes:
+      label: "涉及的隐私数据类型（选填） / Privacy data types involved (optional)"
+      options:
+        - label: "用户名或主目录路径 / Username or home directory path"
+        - label: "外置卷名、APFS 自定义卷名或挂载点 / External volume name, APFS volume name, or mount point"
+        - label: "个人目录名或文件名 / Personal folder or file name"
+        - label: "第三方应用账号 ID（如微信、QQ、企微、邮箱等） / Third-party app account ID (e.g. WeChat, QQ, WeCom, email)"
+        - label: "设备名、局域网主机名（.local）或网络共享地址 / Device name, local hostname (.local), or network share URL"
+        - label: "其他敏感信息（Token、序列号、自定义路径等） / Other sensitive data (token, serial number, custom path, etc.)"
+
+  - type: dropdown
+    id: location
+    attributes:
+      label: "出现位置（选填） / Where it appeared (optional)"
+      description: |
+        该内容出现在诊断包的哪类文件或日志区域。<br>
+        Which file or log section in the diagnostic package contained this entry.
+      options:
+        - "主日志或追踪日志（AppPorts_Log.txt / AppPorts_Trace.txt） / Main or trace log"
+        - "结构化 JSON 快照（metadata.json / operations.json 等） / Structured JSON snapshot"
+        - "系统命令输出或 plist 片段（diskutil / system_profiler 等） / Command output or plist snippet"
+        - "其他文件或不确定 / Other file or not sure"
+    validations:
+      required: false
+
+  - type: textarea
+    id: sanitized_example
+    attributes:
+      label: "脱敏后的复现样例（请替换真实隐私为假数据） / Sanitized example (replace real info with fake data)"
+      description: |
+        请给出**脱敏后的结构样例**，方便我们复现并编写单元测试。<br>
+        Provide a **sanitized structural example** so we can reproduce the pattern and add regression tests.
+      placeholder: |
+        出现的文件与字段名（如有）：
+        原始格式样例（请用 alice、MyDisk、secret_file 等假数据替换真实信息）：
+        当前脱敏结果：
+        期望脱敏结果：
+
+        File & field/key (if any) / Sanitized sample / Current output / Expected output:
+    validations:
+      required: true
+
+  - type: dropdown
+    id: app_version
+    attributes:
+      label: "AppPorts 版本 / AppPorts version"
+      description: |
+        在“关于 AppPorts”查看，其他版本可在下方补充。<br>
+        Check About AppPorts; add unlisted versions below.
+      options:
+        - "2.6.0"
+        - "2.5.0"
+        - "2.4.1"
+        - "2.4.0"
+        - "2.3.0"
+        - "2.2.0"
+        - "2.1.0"
+        - "2.0.0"
+        - "1.9.3 或更早 / 1.9.3 or earlier"
+        - "其他版本或自行编译 / Other version or self-built"
+        - "不清楚 / Not sure"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os_version
+    attributes:
+      label: "macOS 版本（选填） / macOS version (optional)"
+      description: |
+        苹果菜单 → 关于本机。<br>
+        Apple menu → About This Mac.
+      options:
+        - "macOS 27"
+        - "macOS 26"
+        - "macOS 15"
+        - "macOS 14"
+        - "macOS 13"
+        - "macOS 12"
+        - "其他版本 / Other version"
+        - "不清楚 / Not sure"
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: privacy_confirmation
+    attributes:
+      label: "隐私确认 / Privacy confirmation"
+      options:
+        - label: "我已确认上方内容不包含真实个人隐私信息（已替换为假数据） / I confirm the content above contains no real personal information (replaced with fake placeholders)"
+          required: true
