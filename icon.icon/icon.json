@@ -20,13 +20,18 @@
           "position": {
             "scale": 1.06,
             "translation-in-points": [
-              78,
-              -78
+              60,
+              -60
             ]
           }
         }
       ],
       "lighting": "individual",
+      "refractivity": {
+        "depth": 0.08,
+        "enabled": true,
+        "strength": -1.0
+      },
       "shadow": {
         "kind": "neutral",
         "opacity": 0.5
@@ -53,8 +58,8 @@
           "position": {
             "scale": 1.06,
             "translation-in-points": [
-              -42,
-              42
+              -60,
+              60
             ]
           }
         }

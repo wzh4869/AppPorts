@@ -31,7 +31,7 @@ Move apps and data to an external drive. Open them as usual.
 
 </div>
 
-> **Notice:** Starting with AppPorts 2.6.0, the default icon has been refreshed to **Liquid Glass**. If you prefer the previous style, you can switch anytime between **Liquid Glass / Azure / Frost / Classic** in **Settings → General & Readiness → App Icon** (applied at runtime without modifying the `.app` bundle or code signature).
+> **Notice:** Starting with AppPorts 2.6.0, the default icon has been refreshed to **Liquid Glass**. If you prefer another style, you can switch globally anytime between **Liquid Glass / Azure / Frost / Classic** in **Settings → General & Readiness → App Icon** (applied across Finder, the Dock, and in-app views, and preserved after quitting or updating).
 
 ---
 

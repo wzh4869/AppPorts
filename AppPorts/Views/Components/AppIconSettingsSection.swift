@@ -55,7 +55,7 @@ struct AppIconPickerView: View {
                 }
             }
 
-            if showsFootnote {
+            if showsFootnote, appIconManager.bundleIconPersistenceDegraded {
                 Text("仅在应用运行时生效；退出后，访达中仍显示默认图标。".localized)
                     .font(AppSettingsStyle.secondaryFont)
                     .foregroundStyle(.secondary)
