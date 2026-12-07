@@ -1,8 +1,8 @@
 # AppPorts Privacy Policy
 
-Updated: November 27, 2026
+Updated: December 8, 2026
 
-Effective: November 27, 2026
+Effective: December 8, 2026
 
 Applies to: AppPorts 1.8.1 and later
 
@@ -34,7 +34,7 @@ We do not design features at the expense of privacy. Core functionality runs ent
 
 ## Article 4. Personal information we collect and use {#section-4}
 
-We do not collect, use, or disclose your personal information, or retain data about you on our servers. Specifically:
+We do not collect, use, or disclose your personal information, or retain personally identifiable data about you on our servers (see Articles 6 and 10 for anonymous aggregate statistics on version-check requests). Specifically:
 
 - The Software has no account registration or login and does not collect phone numbers, email addresses, names, or similar identity information.
 - It includes no analytics, behavioral tracking, A/B testing, or crash-collection SDKs.
@@ -66,6 +66,8 @@ The Software makes network requests only in these circumstances. Request content
 - Information display: opening “About AppPorts” requests GitHub contributors and the documentation site's sponsor list at `docs-appports.shimoko.com/sponsors.json`.
 
 These requests use a fixed User-Agent: `AppPorts`, `AppPorts-UpdateChecker`, or `AppPorts-Updater`. HTTP inherently allows recipient servers to see your IP address and request time. Recipients include GitHub and the servers of this project's official website, download mirror, and documentation site; their information processing follows their respective privacy policies.
+
+For version-check requests made by the Software to `docs-appports.shimoko.com/latest.json`, the documentation site's edge node asynchronously reports an anonymous aggregate count to our self-hosted Umami instance while returning the release metadata, solely to understand daily active scale, cumulative reach, and approximate country/region distribution. This reporting is not shared with third-party analytics or advertising platforms, does not store your raw IP address (your IP is used only in memory at request time to infer country/region and deduplicate visits), sets no cookies, and contains no device identifiers or personal file data. If you prefer not to send this request, you may block `docs-appports.shimoko.com/latest.json` via a local firewall or network filter without affecting core local migration features.
 
 Opening the website, documentation, repository, sponsor page, or other external links, or manually downloading releases through web links, is handled by your default browser rather than performed independently by the Software.
 
@@ -126,6 +128,8 @@ The documentation site uses Umami Cloud to count page views and improve its cont
 - Raw IP addresses are not stored. They are used at request time only to infer an approximate region and deduplicate visits.
 - Recorded aggregate information includes page views, referring sites, browser and OS types, and approximate regions.
 - You may block the script with a content-blocking extension or network filter without affecting normal reading or access.
+
+Server-side anonymous aggregate statistics for version-check requests to `docs-appports.shimoko.com/latest.json` are processed by our self-hosted Umami instance under the same rules: no cookies, no raw IP storage, and aggregate counts only.
 
 Where local law treats IP addresses or similar identifiers as personal information, we apply the same standard to them.
 
