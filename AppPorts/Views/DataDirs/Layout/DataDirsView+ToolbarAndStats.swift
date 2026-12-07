@@ -67,13 +67,18 @@ extension DataDirsView {
     }
 
     var appDataSortMenu: some View {
+        sortMenu(selection: selectedAppDataSortMode) { selectedAppDataSortMode = $0 }
+    }
+
+    private func sortMenu(selection: DataDirSortMode,
+                          onSelect: @escaping (DataDirSortMode) -> Void) -> some View {
         Menu {
-            ForEach(AppDataSortMode.allCases, id: \.self) { mode in
-                Button(action: { selectedAppDataSortMode = mode }) {
+            ForEach(DataDirSortMode.allCases, id: \.self) { mode in
+                Button(action: { onSelect(mode) }) {
                     HStack {
                         Text(mode.localizedTitle)
                         Spacer()
-                        if selectedAppDataSortMode == mode {
+                        if selection == mode {
                             Image(systemName: "checkmark")
                         }
                     }
@@ -83,7 +88,7 @@ extension DataDirsView {
             HStack(spacing: 5) {
                 Image(systemName: "arrow.up.arrow.down")
                     .font(.system(size: 11, weight: .medium))
-                Text(selectedAppDataSortMode.localizedTitle)
+                Text(selection.localizedTitle)
                     .font(.system(size: 12, weight: .medium))
             }
         }
@@ -197,10 +202,13 @@ extension DataDirsView {
             VisibilityStatsAccessoryRow {
                 statsSummary(items: items, allItems: dotFolderItems, readIssues: dotFolderReadIssues)
             } trailing: {
-                ToolDirectoryVisibilityChips(
-                    showZeroByteDirectories: $showZeroByteDirectories,
-                    showNonMigratableDirectories: $showNonMigratableToolDirectories
-                )
+                HStack(spacing: 8) {
+                    sortMenu(selection: toolDirectorySortMode) { toolDirectorySortMode = $0 }
+                    ToolDirectoryVisibilityChips(
+                        showZeroByteDirectories: $showZeroByteDirectories,
+                        showNonMigratableDirectories: $showNonMigratableToolDirectories
+                    )
+                }
             }
             .frame(minHeight: 24, alignment: .leading)
             if !dotFolderReadFailures.isEmpty {

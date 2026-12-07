@@ -133,11 +133,12 @@ struct DataDirsView: View {
     @AppStorage("showLockedAppDataDirectoryStructure") var showLockedDirectoryStructure = false
     @AppStorage("showNonMigratableAppDataDirectories") var showNonMigratableDirectories = false
     @AppStorage("showNonMigratableToolDirectories") var showNonMigratableToolDirectories = false
+    @AppStorage("toolDirectorySortMode") var toolDirectorySortMode = DataDirSortMode.size
 
     @State var selectedPriorityFilters: Set<DataDirPriority> = []
     @State var selectedStatusFilters: Set<String> = []
     @State var selectedTypeFilters: Set<DataDirType> = []
-    @State var selectedAppDataSortMode: AppDataSortMode = .defaultOrder
+    @State var selectedAppDataSortMode: DataDirSortMode = .defaultOrder
     @AppStorage("appDataAppListSortMode") var appListSortModeRaw = AppDataAppListSortMode.size.rawValue
     var appListSortMode: AppDataAppListSortMode {
         AppDataAppListSortMode(rawValue: appListSortModeRaw) ?? .size
@@ -232,23 +233,6 @@ struct DataDirsView: View {
     enum DataTab: String, CaseIterable {
         case toolDirs  = "工具目录"
         case appDirs   = "应用数据"
-    }
-
-    enum AppDataSortMode: String, CaseIterable {
-        case defaultOrder = "默认"
-        case size = "按大小"
-        case alphabetical = "按首字母"
-
-        var localizedTitle: String {
-            switch self {
-            case .defaultOrder:
-                return "默认".localized
-            case .size:
-                return "按大小".localized
-            case .alphabetical:
-                return "按首字母".localized
-            }
-        }
     }
 
     let appDataStatusOrder = ["本地", DataDirStatus.restored, "已链接", "已挂载", "待挂载", "等待解锁", "卷丢失", "待规范", "现有软链", "用户目录入口", "待接回", "待完成", "未找到"]

@@ -197,7 +197,7 @@ extension DataDirsView {
 
     var filteredDotFolderItems: [DataDirItem] {
         let query = toolDirsSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return dotFolderItems.filter {
+        let visible = dotFolderItems.filter {
             $0.matchesToolDirectoryVisibility(showZeroByteDirectories: showZeroByteDirectories,
                                                showNonMigratableDirectories: showNonMigratableToolDirectories)
                 && (query.isEmpty
@@ -205,42 +205,18 @@ extension DataDirsView {
                     || $0.path.path.localizedCaseInsensitiveContains(query)
                     || $0.description.localizedCaseInsensitiveContains(query))
         }
+        return DataDirItemSorter.ordered(visible, mode: toolDirectorySortMode, statusPriority: statusPriority)
     }
 
     /// 链接状态优先级：已链接、挂载迁移、待规范、现有软链优先展示
     var statusPriority: [String] { ["已链接", "已挂载", "待挂载", "等待解锁", "卷丢失", "待完成", "待规范", "现有软链", "用户目录入口", "待接回", DataDirStatus.restored, "本地", "未找到"] }
-
-    func statusSortKey(_ status: String) -> Int {
-        statusPriority.firstIndex(of: status) ?? statusPriority.count
-    }
 
     var sortedFilteredLibraryItems: [DataDirItem] {
         sortedLibraryItems.filter { matchesAppDataFilters($0) && (summaryFilter?.matches($0) ?? true) }
     }
 
     var sortedLibraryItems: [DataDirItem] {
-        switch selectedAppDataSortMode {
-        case .defaultOrder:
-            // 已迁移路径在前，然后按大小降序
-            return libraryItems.sorted { lhs, rhs in
-                let lhsKey = statusSortKey(lhs.displayedStatus)
-                let rhsKey = statusSortKey(rhs.displayedStatus)
-                if lhsKey != rhsKey { return lhsKey < rhsKey }
-                if lhs.sizeBytes != rhs.sizeBytes { return lhs.sizeBytes > rhs.sizeBytes }
-                return lhs.path.lastPathComponent.localizedStandardCompare(rhs.path.lastPathComponent) == .orderedAscending
-            }
-        case .size:
-            return libraryItems.sorted { lhs, rhs in
-                if lhs.sizeBytes != rhs.sizeBytes {
-                    return lhs.sizeBytes > rhs.sizeBytes
-                }
-                return lhs.path.lastPathComponent.localizedStandardCompare(rhs.path.lastPathComponent) == .orderedAscending
-            }
-        case .alphabetical:
-            return libraryItems.sorted { lhs, rhs in
-                lhs.path.lastPathComponent.localizedStandardCompare(rhs.path.lastPathComponent) == .orderedAscending
-            }
-        }
+        DataDirItemSorter.ordered(libraryItems, mode: selectedAppDataSortMode, statusPriority: statusPriority)
     }
 
     var groupedLibraryItems: [DataDirGroup] {
