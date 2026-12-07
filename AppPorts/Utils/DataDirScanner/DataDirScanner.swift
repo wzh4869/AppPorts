@@ -24,8 +24,15 @@ actor DataDirScanner {
     let isVolumeLockedOverride: (@Sendable (String) -> Bool)?
     let isSandboxedApplication: @Sendable (URL) -> Bool
     let applicationGroupsProvider: @Sendable (URL) -> [String]
+    enum MountRecordScope {
+        case allPaths
+        case application(bundleID: String?)
+    }
+
     /// 本轮扫描开始时读取一次的挂载记录，避免逐路径重复读文件。
     var mountRecordsByPath: [String: ContainerMountRecord] = [:]
+    /// 仅当前应用已核验归属的挂载记录（`bundleID == nil` 时为空，避免离线应用串入其他应用的挂载目录）。
+    var ownedMountRecords: [ContainerMountRecord] = []
     var volumeStateCache: [String: DiskUtility.VolumePresenceAndLockState] = [:]
     var recoveryInspection: ContainerMountStore.Inspection?
     var readIssues: [DataDirReadIssue] = []
@@ -124,7 +131,7 @@ actor DataDirScanner {
             ],
             level: "TRACE"
         )
-        refreshMountRecords(for: nil)
+        refreshMountRecords(scope: .allPaths)
         volumeStateCache.removeAll(keepingCapacity: true)
         var results: [DataDirItem] = []
 

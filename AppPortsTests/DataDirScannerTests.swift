@@ -2869,4 +2869,155 @@ final class DataDirScannerTests: XCTestCase {
         XCTAssertFalse(wordDetailGroups.contains(msOtherGroup.standardizedFileURL.path))
     }
 
+    func testStableChromeDoesNotClaimBetaCacheByBundleIdentifierPrefix() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let chromeURL = try createAppBundle(named: "Google Chrome.app", bundleID: "com.google.Chrome", in: workspace.appsURL)
+        let betaURL = try createAppBundle(named: "Google Chrome Beta.app", bundleID: "com.google.Chrome.beta", in: workspace.appsURL)
+        let chrome = AppItem(name: "Google Chrome.app", path: chromeURL, status: AppStatus.local)
+        let beta = AppItem(name: "Google Chrome Beta.app", path: betaURL, status: AppStatus.local)
+
+        let caches = workspace.homeURL.appendingPathComponent("Library/Caches")
+        let stableCache = caches.appendingPathComponent("com.google.Chrome")
+        let betaCache = caches.appendingPathComponent("com.google.Chrome.beta")
+        let stableUpdater = caches.appendingPathComponent("com.google.Chrome.ShipIt")
+        let betaNamedCache = caches.appendingPathComponent("Google Chrome Beta")
+        let support = workspace.homeURL.appendingPathComponent("Library/Application Support")
+        let stableProfile = support.appendingPathComponent("Google/Chrome")
+        let stableProfileCache = support.appendingPathComponent("Google/ChromeCache")
+        let betaProfile = support.appendingPathComponent("Google/Chrome Beta")
+        let devProfile = support.appendingPathComponent("Google/Chrome Dev")
+        let groupBase = workspace.homeURL.appendingPathComponent("Library/Group Containers")
+        let stableGroup = groupBase.appendingPathComponent("EQHXZ8M8AV.group.com.google.Chrome")
+        let betaGroup = groupBase.appendingPathComponent("EQHXZ8M8AV.group.com.google.Chrome.beta")
+        for path in [
+            stableCache, betaCache, stableUpdater, betaNamedCache,
+            stableProfile, stableProfileCache, betaProfile, devProfile,
+            stableGroup, betaGroup
+        ] {
+            try createDirectoryWithPayload(at: path)
+        }
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("mounts.plist")),
+            isSandboxedApplication: { _ in false },
+            applicationGroups: { _ in [] }
+        )
+
+        let expectedStable: Set<URL> = [
+            stableCache.standardizedFileURL,
+            stableUpdater.standardizedFileURL,
+            stableProfile.standardizedFileURL,
+            stableProfileCache.standardizedFileURL,
+            stableGroup.standardizedFileURL
+        ]
+        let expectedBeta: Set<URL> = [
+            betaCache.standardizedFileURL,
+            betaNamedCache.standardizedFileURL,
+            betaProfile.standardizedFileURL,
+            betaGroup.standardizedFileURL
+        ]
+
+        let stableResult = await scanner.scanLibraryDirsWithDiagnostics(for: chrome)
+        XCTAssertEqual(Set(stableResult.items.map { $0.path.standardizedFileURL }), expectedStable)
+        let betaResult = await scanner.scanLibraryDirsWithDiagnostics(for: beta)
+        XCTAssertEqual(Set(betaResult.items.map { $0.path.standardizedFileURL }), expectedBeta)
+
+        let plan = await scanner.buildAppDataBatchPlan(for: [chrome, beta], externalRootURL: nil)
+        XCTAssertEqual(
+            Set((plan.targetsByAppID[chrome.id] ?? []).map { $0.item.path.standardizedFileURL }),
+            expectedStable
+        )
+        XCTAssertEqual(
+            Set((plan.targetsByAppID[beta.id] ?? []).map { $0.item.path.standardizedFileURL }),
+            expectedBeta
+        )
+
+        let forgedBetaForStable = DataDirItem(
+            name: "Chrome Beta",
+            path: betaProfile,
+            type: .applicationSupport,
+            priority: .critical,
+            description: "",
+            isMigratable: true
+        )
+        XCTAssertThrowsError(try AppDataMigrationPreparation.refreshedItem(forgedBetaForStable, result: stableResult) { _ in
+            DirectorySizeResult(bytes: 1024)
+        })
+        let forgedStableForBeta = DataDirItem(
+            name: "Chrome",
+            path: stableProfile,
+            type: .applicationSupport,
+            priority: .critical,
+            description: "",
+            isMigratable: true
+        )
+        XCTAssertThrowsError(try AppDataMigrationPreparation.refreshedItem(forgedStableForBeta, result: betaResult) { _ in
+            DirectorySizeResult(bytes: 1024)
+        })
+    }
+
+    func testLegacyManagedSymlinkUnderMatchedParentRetainsRestoreEntry() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let vscodeURL = try createAppBundle(
+            named: "Visual Studio Code.app",
+            bundleID: "com.microsoft.VSCode",
+            in: workspace.appsURL
+        )
+        let vscode = AppItem(name: "Visual Studio Code.app", path: vscodeURL, status: AppStatus.local)
+
+        let codeDir = workspace.homeURL.appendingPathComponent("Library/Application Support/Code")
+        let localCodeCache = codeDir.appendingPathComponent("Code Cache")
+        let externalCodeCache = workspace.externalRootURL.appendingPathComponent("Application Support/Code/Code Cache")
+        try createDirectoryWithPayload(at: codeDir)
+        try createDirectoryWithPayload(at: externalCodeCache)
+        try writeManagedLinkMetadata(
+            sourcePath: localCodeCache,
+            destinationPath: externalCodeCache,
+            dataDirType: DataDirType.applicationSupport.rawValue
+        )
+        try fileManager.createSymbolicLink(at: localCodeCache, withDestinationURL: externalCodeCache)
+
+        // 无关父目录 CherryStudio 下的受管软链仍不得串入 VS Code
+        let cherryDir = workspace.homeURL.appendingPathComponent("Library/Application Support/CherryStudio")
+        let foreignCodeCache = cherryDir.appendingPathComponent("Code Cache")
+        let externalForeignCache = workspace.externalRootURL.appendingPathComponent("Application Support/CherryStudio/Code Cache")
+        try createDirectoryWithPayload(at: cherryDir)
+        try createDirectoryWithPayload(at: externalForeignCache)
+        try writeManagedLinkMetadata(
+            sourcePath: foreignCodeCache,
+            destinationPath: externalForeignCache,
+            dataDirType: DataDirType.applicationSupport.rawValue
+        )
+        try fileManager.createSymbolicLink(at: foreignCodeCache, withDestinationURL: externalForeignCache)
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("mounts.plist")),
+            isSandboxedApplication: { _ in false },
+            applicationGroups: { _ in [] }
+        )
+
+        let detailItems = await scanner.scanLibraryDirs(for: vscode, externalRootURL: workspace.externalRootURL)
+        let detailByPath = Dictionary(uniqueKeysWithValues: detailItems.map { ($0.path.standardizedFileURL, $0) })
+        let detailChild = try XCTUnwrap(detailByPath[localCodeCache.standardizedFileURL], "已命中父目录下的旧受管软链应保留迁回入口")
+        XCTAssertEqual(detailChild.status, DataDirStatus.linked)
+        XCTAssertTrue(detailChild.canRestore)
+        XCTAssertEqual(detailChild.linkedDestination?.standardizedFileURL, externalCodeCache.standardizedFileURL)
+        XCTAssertNil(detailByPath[foreignCodeCache.standardizedFileURL], "无关应用父目录下的旧受管软链不得串入 VS Code")
+
+        let plan = await scanner.buildAppDataBatchPlan(for: [vscode], externalRootURL: workspace.externalRootURL)
+        let batchByPath = Dictionary(uniqueKeysWithValues: (plan.targetsByAppID[vscode.id] ?? []).map {
+            ($0.item.path.standardizedFileURL, $0.item)
+        })
+        let batchChild = try XCTUnwrap(batchByPath[localCodeCache.standardizedFileURL], "左侧批量应保留旧受管软链")
+        XCTAssertEqual(batchChild.status, DataDirStatus.linked)
+        XCTAssertTrue(batchChild.canRestore)
+        XCTAssertNil(batchByPath[foreignCodeCache.standardizedFileURL])
+    }
+
 }

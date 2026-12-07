@@ -102,7 +102,7 @@ extension DataDirScanner {
             identityIssue = issue
         }
         let bundleID = identity?.bundleIdentifier
-        refreshMountRecords(for: bundleID)
+        refreshMountRecords(scope: .application(bundleID: bundleID))
         volumeStateCache.removeAll(keepingCapacity: true)
         let appName = app.displayName.replacingOccurrences(of: ".app", with: "")
         let entitledGroups = applicationGroupsProvider(app.displayURL)
@@ -146,7 +146,12 @@ extension DataDirScanner {
                     entitledGroups: matchProfile.entitledGroupContainers
                 )
             default:
-                localCandidates = findMatchingDirs(in: config.localBaseURL, matchProfile: matchProfile)
+                localCandidates = findMatchingDirs(
+                    in: config.localBaseURL,
+                    type: config.type,
+                    matchProfile: matchProfile,
+                    isExternalMirror: false
+                )
             }
 
             for candidateURL in localCandidates {
@@ -179,7 +184,12 @@ extension DataDirScanner {
             if config.type == .containers { continue }
             for externalBaseURL in externalBaseURLs(for: config.localBaseURL, externalRootURL: externalRootURL) {
                 guard !Task.isCancelled else { return DataDirScanResult(items: [], readIssues: []) }
-                let externalCandidates = findMatchingDirs(in: externalBaseURL, matchProfile: matchProfile)
+                let externalCandidates = findMatchingDirs(
+                    in: externalBaseURL,
+                    type: config.type,
+                    matchProfile: matchProfile,
+                    isExternalMirror: true
+                )
 
                 for externalCandidate in externalCandidates {
                     guard let localURL = mapExternalCandidate(
@@ -216,9 +226,9 @@ extension DataDirScanner {
             resultsByPath[item.path.standardizedFileURL.path] = item
         }
 
-        // Persistent records remain visible even when the mount point is absent, deeply nested,
-        // or outside the current discovery whitelist. Ownership was checked before caching them.
-        for record in mountRecordsByPath.values {
+        // Only mount records whose ownership has been verified for this application are backfilled;
+        // when bundleID is unavailable, ownedMountRecords is empty.
+        for record in ownedMountRecords {
             guard let type = DataDirType(rawValue: record.dataDirType) else { continue }
             let url = record.mountPointURL.standardizedFileURL
             if resultsByPath[url.path] != nil { continue }

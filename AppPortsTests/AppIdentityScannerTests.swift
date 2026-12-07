@@ -200,6 +200,63 @@ final class AppIdentityScannerTests: XCTestCase {
         XCTAssertNil(result.identityIssue)
     }
 
+    func testOfflineAppMountLookupPreservesOwnMountStatusWithoutBackfillingOtherAppsMounts() async throws {
+        let f = try IdentityFixture()
+        defer { f.cleanup() }
+        let app = try f.directory("Apps/Example.app") // missing Info.plist -> bundleID == nil
+        let ownSupport = try f.directory("Home/Library/Application Support/Example")
+        let foreignContainer = try f.directory("Home/Library/Containers/com.other.app/Data/Documents")
+        let foreignSupport = try f.directory("Home/Library/Application Support/OtherMounted")
+
+        let store = ContainerMountStore(fileURL: f.root.appendingPathComponent("mounts.plist"))
+        try store.upsert(ContainerMountRecord(
+            appName: "Example",
+            bundleIdentifier: "com.example.app",
+            dataDirType: DataDirType.applicationSupport.rawValue,
+            mountPointPath: ownSupport.path,
+            volumeUUID: "VOL-OWN-OFFLINE",
+            volumeName: "OwnOffline",
+            externalRootPath: f.root.appendingPathComponent("External").path
+        ))
+        try store.upsert(ContainerMountRecord(
+            appName: "Other",
+            bundleIdentifier: "com.other.app",
+            dataDirType: DataDirType.containers.rawValue,
+            mountPointPath: foreignContainer.path,
+            volumeUUID: "VOL-OTHER-1",
+            volumeName: "OtherVol",
+            externalRootPath: f.root.appendingPathComponent("External").path
+        ))
+        try store.upsert(ContainerMountRecord(
+            appName: "Other",
+            bundleIdentifier: "com.other.app",
+            dataDirType: DataDirType.applicationSupport.rawValue,
+            mountPointPath: foreignSupport.path,
+            volumeUUID: "VOL-OTHER-2",
+            volumeName: "OtherVol2",
+            externalRootPath: f.root.appendingPathComponent("External").path
+        ))
+
+        let scanner = DataDirScanner(
+            homeDir: f.home,
+            mountStore: store,
+            isMountPoint: { _ in false },
+            isVolumeOnline: { _ in false },
+            isSandboxedApplication: { _ in false }
+        )
+        let appItem = f.app(app)
+        let detail = await scanner.scanLibraryDirsWithDiagnostics(for: appItem)
+        XCTAssertEqual(detail.identityIssue?.reason, .missingInfoPlist)
+        XCTAssertEqual(detail.items.map { $0.path.standardizedFileURL.path }, [ownSupport.standardizedFileURL.path])
+        XCTAssertEqual(detail.items.first?.status, DataDirStatus.volumeMissing)
+        XCTAssertTrue(detail.pausedMountDirectories.contains(ownSupport.standardizedFileURL))
+
+        let plan = await scanner.buildAppDataBatchPlan(for: [appItem], externalRootURL: nil)
+        let batchPaths = (plan.targetsByAppID[appItem.id] ?? []).map { $0.item.path.standardizedFileURL.path }
+        XCTAssertEqual(batchPaths, [ownSupport.standardizedFileURL.path])
+        XCTAssertEqual(plan.targetsByAppID[appItem.id]?.first?.item.status, DataDirStatus.volumeMissing)
+    }
+
     func testIOSContainerChildrenKeepMountMigrationRequirement() async throws {
         let f = try IdentityFixture()
         defer { f.cleanup() }

@@ -20,7 +20,9 @@ extension DataDirScanner {
         let url: URL
         let name: String
         let depth: Int
+        let parentPath: String?
         let parentName: String?
+        let isSymlink: Bool
     }
 
     struct IndexedExternalRoot {
@@ -239,12 +241,33 @@ extension DataDirScanner {
                 }
 
                 if let entries = indexedLocalByType[config.type] {
-                    for entry in entries where matchesCandidateDirectory(
-                        name: entry.name,
-                        depth: entry.depth,
-                        parentName: entry.parentName,
-                        profile: matchProfile
-                    ) {
+                    var matchedParents = Set<String>()
+                    for entry in entries {
+                        let isMatch: Bool
+                        if entry.depth == 1 {
+                            isMatch = matchesCandidateDirectory(
+                                name: entry.name,
+                                depth: entry.depth,
+                                parentName: entry.parentName,
+                                profile: matchProfile
+                            )
+                            if isMatch {
+                                matchedParents.insert(entry.url.path)
+                            }
+                        } else if entry.isSymlink,
+                                  let parentPath = entry.parentPath,
+                                  matchedParents.contains(parentPath),
+                                  isManagedLegacySymlink(at: entry.url, type: config.type) {
+                            isMatch = true
+                        } else {
+                            isMatch = matchesCandidateDirectory(
+                                name: entry.name,
+                                depth: entry.depth,
+                                parentName: entry.parentName,
+                                profile: matchProfile
+                            )
+                        }
+                        guard isMatch else { continue }
                         let itemInspection = cachedInspectItem(at: entry.url, type: config.type)
                         var item = makeAppDataItem(
                             name: entry.name,
