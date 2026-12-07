@@ -10,12 +10,14 @@ import Foundation
 /// 程序坞常驻图标插件（`NSDockTilePlugIn`）。
 ///
 /// 由 `Dock.app` 在应用运行期及退出后加载，确保用户选择的非默认图标在退出 AppPorts 后
-/// 仍在程序坞保持显示；当选择默认「液态玻璃」时将 `contentView` 置回 `nil`，保留系统原生动态材质。
+/// 仍在程序坞保持显示；当选择默认「液态玻璃」时，仅在当次从自定义图标主动切回后短暂用
+/// 内嵌 PNG 覆盖 `Dock.app` 过期的静态缓存，下次冷启动即置回 `nil` 交还原生动态材质。
 @objc(AppPortsDockTilePlugin)
 public final class AppPortsDockTilePlugin: NSObject, NSDockTilePlugIn {
     private static let appDomain = "com.shimoko.AppPorts" as CFString
     private static let defaultsKey = "appIconChoice" as CFString
     private static let iconDidChangeNotification = Notification.Name("com.shimoko.AppPorts.iconDidChange")
+    private static let transientRestoreKey = "transientRestore"
 
     private var currentDockTile: NSDockTile?
     private var notificationObserver: NSObjectProtocol?
@@ -30,7 +32,7 @@ public final class AppPortsDockTilePlugin: NSObject, NSDockTilePlugIn {
 
         guard let dockTile else { return }
 
-        applyChoice(Self.readStoredChoice(), to: dockTile)
+        applyChoice(Self.readStoredChoice(), transientRestore: false, to: dockTile)
 
         notificationObserver = DistributedNotificationCenter.default().addObserver(
             forName: Self.iconDidChangeNotification,
@@ -39,7 +41,8 @@ public final class AppPortsDockTilePlugin: NSObject, NSDockTilePlugIn {
         ) { [weak self] notification in
             guard let self, let tile = self.currentDockTile else { return }
             let rawChoice = (notification.userInfo?["choice"] as? String) ?? Self.readStoredChoice()
-            self.applyChoice(rawChoice, to: tile)
+            let transientRestore = (notification.userInfo?[Self.transientRestoreKey] as? NSNumber)?.boolValue ?? false
+            self.applyChoice(rawChoice, transientRestore: transientRestore, to: tile)
         }
     }
 
@@ -71,6 +74,14 @@ public final class AppPortsDockTilePlugin: NSObject, NSDockTilePlugIn {
         guard let resourceName = customResourceName(for: rawChoice) else {
             return nil
         }
+        return resolveBundledPNG(named: resourceName, pluginBundleURL: pluginBundleURL)
+    }
+
+    static func resolveTransientDefaultIcon(pluginBundleURL: URL) -> NSImage? {
+        resolveBundledPNG(named: "app_icon_liquid_glass", pluginBundleURL: pluginBundleURL)
+    }
+
+    private static func resolveBundledPNG(named resourceName: String, pluginBundleURL: URL) -> NSImage? {
         // DockTilePlugin.plugin 位于 AppPorts.app/Contents/PlugIns/DockTilePlugin.plugin
         let contentsDirectory = pluginBundleURL
             .deletingLastPathComponent()
@@ -87,9 +98,18 @@ public final class AppPortsDockTilePlugin: NSObject, NSDockTilePlugIn {
         return nil
     }
 
-    private func applyChoice(_ rawChoice: String?, to dockTile: NSDockTile) {
+    private func applyChoice(_ rawChoice: String?, transientRestore: Bool, to dockTile: NSDockTile) {
         let pluginURL = Bundle(for: Self.self).bundleURL
-        guard let image = Self.resolveIconImage(for: rawChoice, pluginBundleURL: pluginURL) else {
+        let image: NSImage?
+        if let customImage = Self.resolveIconImage(for: rawChoice, pluginBundleURL: pluginURL) {
+            image = customImage
+        } else if transientRestore, (rawChoice == nil || rawChoice == "liquidGlass") {
+            image = Self.resolveTransientDefaultIcon(pluginBundleURL: pluginURL)
+        } else {
+            image = nil
+        }
+
+        guard let image else {
             dockTile.contentView = nil
             dockTile.display()
             return

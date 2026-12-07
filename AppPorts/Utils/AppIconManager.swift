@@ -5,6 +5,7 @@
 
 import AppKit
 import Combine
+import CoreServices
 import Darwin
 import Foundation
 
@@ -77,6 +78,7 @@ final class AppIconManager: ObservableObject {
     static let persistedBundleMarkerKey = "appIconPersistedBundleMarker"
     static let appBundleIdentifier = "com.shimoko.AppPorts"
     static let dockIconDidChangeNotification = Notification.Name("com.shimoko.AppPorts.iconDidChange")
+    static let dockTransientRestoreUserInfoKey = "transientRestore"
     static let shared = AppIconManager()
 
     @Published private(set) var selectedChoice: AppIconChoice
@@ -87,9 +89,10 @@ final class AppIconManager: ObservableObject {
     private let bundle: Bundle
     private let appliesToApplication: Bool
     private let defaultIconProvider: () -> NSImage
+    private let restoredRuntimeDefaultIconProvider: () -> NSImage?
     private let applyImage: (NSImage?) -> Void
     private let persistBundleIcon: (NSImage?, URL) -> Bool
-    private let notifyDockPlugin: (AppIconChoice) -> Void
+    private let notifyDockPlugin: (AppIconChoice, Bool) -> Void
     private var imageCache: [AppIconChoice: NSImage] = [:]
 
     static var isRunningTests: Bool {
@@ -105,15 +108,19 @@ final class AppIconManager: ObservableObject {
         bundle: Bundle = .main,
         appliesInTests: Bool = false,
         defaultIconProvider: (() -> NSImage)? = nil,
+        restoredRuntimeDefaultIconProvider: (() -> NSImage?)? = nil,
         applyImage: ((NSImage?) -> Void)? = nil,
         persistBundleIcon: ((NSImage?, URL) -> Bool)? = nil,
-        notifyDockPlugin: ((AppIconChoice) -> Void)? = nil
+        notifyDockPlugin: ((AppIconChoice, Bool) -> Void)? = nil
     ) {
         let resolvedDefaultProvider = defaultIconProvider ?? { Self.nativeBundleIcon(for: bundle) }
         self.defaults = defaults
         self.bundle = bundle
         self.appliesToApplication = appliesInTests || !Self.isRunningTests
         self.defaultIconProvider = resolvedDefaultProvider
+        self.restoredRuntimeDefaultIconProvider = restoredRuntimeDefaultIconProvider ?? {
+            Self.liveRestoredDefaultIcon(for: bundle)
+        }
         self.applyImage = applyImage ?? { image in
             NSApplication.shared.applicationIconImage = image
             NSApplication.shared.dockTile.display()
@@ -128,7 +135,7 @@ final class AppIconManager: ObservableObject {
         if let notifyDockPlugin {
             self.notifyDockPlugin = notifyDockPlugin
         } else if Self.isRunningTests {
-            self.notifyDockPlugin = { _ in }
+            self.notifyDockPlugin = { _, _ in }
         } else {
             self.notifyDockPlugin = Self.postDockIconDidChangeNotification
         }
@@ -182,6 +189,13 @@ final class AppIconManager: ObservableObject {
         return NSImage(named: NSImage.applicationIconName) ?? NSApplication.shared.applicationIconImage
     }
 
+    static func liveRestoredDefaultIcon(for bundle: Bundle) -> NSImage? {
+        guard isAppBundle(bundle.bundleURL), !hasCustomFinderIcon(at: bundle.bundleURL) else {
+            return nil
+        }
+        return NSWorkspace.shared.icon(forFile: bundle.bundlePath)
+    }
+
     static func hasCustomFinderIcon(at bundleURL: URL) -> Bool {
         let iconFile = bundleURL.appendingPathComponent("Icon\r")
         var info = stat()
@@ -192,16 +206,24 @@ final class AppIconManager: ObservableObject {
         guard isAppBundle(bundleURL) else { return true }
         let applied = NSWorkspace.shared.setIcon(image, forFile: bundleURL.path, options: [])
         if applied {
+            // Update outer .app bundle mtime (outside Contents/ code-seal) and re-register with LaunchServices
+            // so Dock/IconServices invalidate cached static bundle icons when Icon\r is written or removed.
+            try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: bundleURL.path)
             NSWorkspace.shared.noteFileSystemChanged(bundleURL.path)
+            _ = LSRegisterURL(bundleURL as CFURL, true)
         }
         return applied
     }
 
-    private static func postDockIconDidChangeNotification(_ choice: AppIconChoice) {
+    private static func postDockIconDidChangeNotification(_ choice: AppIconChoice, transientRestore: Bool) {
+        var userInfo: [AnyHashable: Any] = ["choice": choice.rawValue]
+        if transientRestore {
+            userInfo[dockTransientRestoreUserInfoKey] = true
+        }
         DistributedNotificationCenter.default().postNotificationName(
             dockIconDidChangeNotification,
             object: appBundleIdentifier,
-            userInfo: ["choice": choice.rawValue],
+            userInfo: userInfo,
             deliverImmediately: true
         )
     }
@@ -235,7 +257,7 @@ final class AppIconManager: ObservableObject {
         // otherwise AppKit reloads the stale custom `Icon\r` from disk onto the Dock tile.
         syncPersistentBundleIcon(for: choice, overrideImage: overrideImage, force: false)
         applyImage(overrideImage)
-        notifyDockPlugin(choice)
+        notifyDockPlugin(choice, false)
     }
 
     func select(_ choice: AppIconChoice) {
@@ -246,12 +268,25 @@ final class AppIconManager: ObservableObject {
 
         if appliesToApplication {
             let overrideImage = applicationIconOverride(for: choice)
-            // Clear/write `.app/Icon\r` before updating `NSApplication.applicationIconImage`
-            // so resetting to `nil` reads the restored native bundle icon instead of stale `Icon\r`.
+            let hadCustomBundleIcon = Self.hasCustomFinderIcon(at: bundle.bundleURL)
+            // Clear/write `.app/Icon\r` and refresh LaunchServices before updating `NSApplication.applicationIconImage`.
+            // When actively switching back from a custom icon to `.liquidGlass`, apply the freshly restored
+            // system-rendered workspace icon for both the running session and a transient DockTilePlugin cover
+            // so the first quit does not flash Dock.app's stale static bundle cache; the next cold launch calls
+            // `applyStoredIconIfNeeded()` with `transientRestore = false` to relinquish control back to native dynamic glass.
             syncPersistentBundleIcon(for: choice, overrideImage: overrideImage, force: true)
-            applyImage(overrideImage)
+            let restoredDefaultFromCustom = choice == .liquidGlass
+                && (previousChoice != .liquidGlass || hadCustomBundleIcon)
+                && !bundleIconPersistenceDegraded
+                && !Self.hasCustomFinderIcon(at: bundle.bundleURL)
+            let runtimeImage: NSImage? = if restoredDefaultFromCustom {
+                restoredRuntimeDefaultIconProvider()
+            } else {
+                overrideImage
+            }
+            applyImage(runtimeImage)
             _ = CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
-            notifyDockPlugin(choice)
+            notifyDockPlugin(choice, restoredDefaultFromCustom)
         }
 
         if previousChoice != choice {
