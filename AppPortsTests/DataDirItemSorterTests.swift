@@ -47,7 +47,9 @@ final class DataDirItemSorterTests: XCTestCase {
     }
 
     func testAlphabeticalModeIgnoresSize() {
-        let items = [makeItem("zebra", bytes: 1), makeItem("alpha", bytes: 9_000)]
+        // 字节数刻意与名称顺序相反：若实现退回按大小排序，结果会变成
+        // ["zebra", "alpha"] 而失败。两者顺序一致时这个用例是假绿灯。
+        let items = [makeItem("zebra", bytes: 9_000), makeItem("alpha", bytes: 1)]
         let ordered = DataDirItemSorter.ordered(items, mode: .alphabetical, statusPriority: [])
         XCTAssertEqual(ordered.map(\.name), ["alpha", "zebra"])
     }
