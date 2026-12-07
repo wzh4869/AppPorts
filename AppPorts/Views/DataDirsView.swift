@@ -133,11 +133,13 @@ struct DataDirsView: View {
     @AppStorage("showLockedAppDataDirectoryStructure") private var showLockedDirectoryStructure = false
     @AppStorage("showNonMigratableAppDataDirectories") private var showNonMigratableDirectories = false
     @AppStorage("showNonMigratableToolDirectories") private var showNonMigratableToolDirectories = false
+    /// 工具目录排序方式。默认按大小降序——用户关心的是「哪些目录占空间」。
+    @AppStorage("toolDirectorySortMode") private var toolDirectorySortMode = DataDirSortMode.size
 
     @State private var selectedPriorityFilters: Set<DataDirPriority> = []
     @State private var selectedStatusFilters: Set<String> = []
     @State private var selectedTypeFilters: Set<DataDirType> = []
-    @State private var selectedAppDataSortMode: AppDataSortMode = .defaultOrder
+    @State private var selectedAppDataSortMode: DataDirSortMode = .defaultOrder
     @AppStorage("appDataAppListSortMode") private var appListSortModeRaw = AppDataAppListSortMode.size.rawValue
     private var appListSortMode: AppDataAppListSortMode {
         AppDataAppListSortMode(rawValue: appListSortModeRaw) ?? .size
@@ -211,23 +213,6 @@ struct DataDirsView: View {
     enum DataTab: String, CaseIterable {
         case toolDirs  = "工具目录"
         case appDirs   = "应用数据"
-    }
-
-    enum AppDataSortMode: String, CaseIterable {
-        case defaultOrder = "默认"
-        case size = "按大小"
-        case alphabetical = "按首字母"
-
-        var localizedTitle: String {
-            switch self {
-            case .defaultOrder:
-                return "默认".localized
-            case .size:
-                return "按大小".localized
-            case .alphabetical:
-                return "按首字母".localized
-            }
-        }
     }
 
     private let appDataStatusOrder = ["本地", DataDirStatus.restored, "已链接", "已挂载", "待挂载", "等待解锁", "卷丢失", "待规范", "现有软链", "用户目录入口", "待接回", "待完成", "未找到"]
@@ -830,13 +815,19 @@ struct DataDirsView: View {
     }
 
     private var appDataSortMenu: some View {
+        sortMenu(selection: selectedAppDataSortMode) { selectedAppDataSortMode = $0 }
+    }
+
+    /// 排序菜单。应用数据与工具目录共用，只差绑定的排序状态。
+    private func sortMenu(selection: DataDirSortMode,
+                          onSelect: @escaping (DataDirSortMode) -> Void) -> some View {
         Menu {
-            ForEach(AppDataSortMode.allCases, id: \.self) { mode in
-                Button(action: { selectedAppDataSortMode = mode }) {
+            ForEach(DataDirSortMode.allCases, id: \.self) { mode in
+                Button(action: { onSelect(mode) }) {
                     HStack {
                         Text(mode.localizedTitle)
                         Spacer()
-                        if selectedAppDataSortMode == mode {
+                        if selection == mode {
                             Image(systemName: "checkmark")
                         }
                     }
@@ -846,7 +837,7 @@ struct DataDirsView: View {
             HStack(spacing: 5) {
                 Image(systemName: "arrow.up.arrow.down")
                     .font(.system(size: 11, weight: .medium))
-                Text(selectedAppDataSortMode.localizedTitle)
+                Text(selection.localizedTitle)
                     .font(.system(size: 12, weight: .medium))
             }
         }
@@ -960,10 +951,13 @@ struct DataDirsView: View {
             VisibilityStatsAccessoryRow {
                 statsSummary(items: items, allItems: dotFolderItems, readIssues: dotFolderReadIssues)
             } trailing: {
-                ToolDirectoryVisibilityChips(
-                    showZeroByteDirectories: $showZeroByteDirectories,
-                    showNonMigratableDirectories: $showNonMigratableToolDirectories
-                )
+                HStack(spacing: 8) {
+                    sortMenu(selection: toolDirectorySortMode) { toolDirectorySortMode = $0 }
+                    ToolDirectoryVisibilityChips(
+                        showZeroByteDirectories: $showZeroByteDirectories,
+                        showNonMigratableDirectories: $showNonMigratableToolDirectories
+                    )
+                }
             }
             .frame(minHeight: 24, alignment: .leading)
             if !dotFolderReadFailures.isEmpty {
@@ -1264,7 +1258,7 @@ struct DataDirsView: View {
 
     private var filteredDotFolderItems: [DataDirItem] {
         let query = toolDirsSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        return dotFolderItems.filter {
+        let visible = dotFolderItems.filter {
             $0.matchesToolDirectoryVisibility(showZeroByteDirectories: showZeroByteDirectories,
                                                showNonMigratableDirectories: showNonMigratableToolDirectories)
                 && (query.isEmpty
@@ -1272,6 +1266,8 @@ struct DataDirsView: View {
                     || $0.path.path.localizedCaseInsensitiveContains(query)
                     || $0.description.localizedCaseInsensitiveContains(query))
         }
+        // 与「应用数据」共用同一个排序器。
+        return DataDirItemSorter.ordered(visible, mode: toolDirectorySortMode, statusPriority: statusPriority)
     }
 
     /// 链接状态优先级：已链接、挂载迁移、待规范、现有软链优先展示
@@ -1286,28 +1282,8 @@ struct DataDirsView: View {
     }
 
     private var sortedLibraryItems: [DataDirItem] {
-        switch selectedAppDataSortMode {
-        case .defaultOrder:
-            // 已迁移路径在前，然后按大小降序
-            return libraryItems.sorted { lhs, rhs in
-                let lhsKey = statusSortKey(lhs.displayedStatus)
-                let rhsKey = statusSortKey(rhs.displayedStatus)
-                if lhsKey != rhsKey { return lhsKey < rhsKey }
-                if lhs.sizeBytes != rhs.sizeBytes { return lhs.sizeBytes > rhs.sizeBytes }
-                return lhs.path.lastPathComponent.localizedStandardCompare(rhs.path.lastPathComponent) == .orderedAscending
-            }
-        case .size:
-            return libraryItems.sorted { lhs, rhs in
-                if lhs.sizeBytes != rhs.sizeBytes {
-                    return lhs.sizeBytes > rhs.sizeBytes
-                }
-                return lhs.path.lastPathComponent.localizedStandardCompare(rhs.path.lastPathComponent) == .orderedAscending
-            }
-        case .alphabetical:
-            return libraryItems.sorted { lhs, rhs in
-                lhs.path.lastPathComponent.localizedStandardCompare(rhs.path.lastPathComponent) == .orderedAscending
-            }
-        }
+        // 与工具目录共用同一个排序器，避免两处各写一份大小/名称比较。
+        DataDirItemSorter.ordered(libraryItems, mode: selectedAppDataSortMode, statusPriority: statusPriority)
     }
 
     private var groupedLibraryItems: [DataDirGroup] {
