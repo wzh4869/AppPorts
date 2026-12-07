@@ -8,7 +8,7 @@
 
 **更新日期：** 2026 年 12 月 8 日
 **生效日期：** 2026 年 12 月 8 日
-**适用版本：** AppPorts 1.8.1 及后续版本
+**适用版本：** AppPorts 2.6.2 及后续版本
 
 AppPorts（以下称“本软件”）是一款运行于 macOS 平台的应用程序迁移工具。本隐私政策（以下称“本政策”）阐释我们如何收集、使用、共享与保护您的个人信息，以及您就此享有的权利。
 
@@ -196,7 +196,7 @@ AppPorts（以下称“本软件”）是一款运行于 macOS 平台的应用�
 
 **Last updated:** December 8, 2026
 **Effective date:** December 8, 2026
-**Applies to:** AppPorts 1.8.1 and later
+**Applies to:** AppPorts 2.6.2 and later
 
 AppPorts (the "Software") is an application migration tool for macOS. This Privacy Policy (the "Policy") explains how we collect, use, share, and protect your personal information, and the rights you have in that regard.
 
