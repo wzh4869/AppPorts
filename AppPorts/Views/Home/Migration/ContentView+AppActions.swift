@@ -1,0 +1,300 @@
+import SwiftUI
+import AppKit
+
+extension ContentView {
+    func prepareAppTransfers(_ apps: [AppItem], destination: URL, wholeSymlink: Bool = false) {
+        func proceed(_ selected: [AppItem], _ accepted: Set<URL>) {
+            confirmUpdateProtection(for: selected) { lockExternal in
+                confirmUnrecognizedAppReplacements(apps: selected, destination: destination) { choices in
+                    for (index, app) in selected.enumerated() {
+                        enqueueAppTransfer(app, destination: AppSearchExclusionService.destination(for: app, in: destination),
+                            wholeSymlink: wholeSymlink, lockExternal: lockExternal, acceptedRiskBundles: accepted,
+                            replacementChoice: choices[app.id], presentDetails: index == 0)
+                    }
+                    if !wholeSymlink { selectedLocalApps.removeAll() }
+                }
+            }
+        }
+        if let request = Self.migrationRiskRequest(for: apps, service: AppMigrationService(), onChoice: { selected, accepted in
+            DispatchQueue.main.async { proceed(selected, accepted) }
+        }) {
+            appMigrationRiskRequest = request
+        } else {
+            proceed(apps, [])
+        }
+    }
+
+    static func migrationRiskRequest(for apps: [AppItem], service: AppMigrationService,
+                                     onChoice: @escaping ([AppItem], Set<URL>) -> Void) -> WarningSheetRequest? {
+        var restricted: [URL] = []
+        var ordinary: [AppItem] = []
+        for app in apps {
+            let bundles = service.migrationRiskBundles(for: app)
+            if bundles.isEmpty { ordinary.append(app) }
+            else { restricted.append(contentsOf: bundles) }
+        }
+        guard !restricted.isEmpty else { return nil }
+        let names = restricted.map(\.lastPathComponent).sorted().joined(separator: "\n")
+        var actions = [WarningAction("无视风险迁移".localized) { onChoice(apps, Set(restricted)) }]
+        if !ordinary.isEmpty {
+            actions.append(WarningAction("仅迁移其他应用".localized, style: .preferred, isDefault: true) {
+                onChoice(ordinary, [])
+            })
+        }
+        return WarningSheetRequest(title: "应用本体迁移需要确认".localized, tint: .orange,
+            intro: String(format: "以下应用默认保留在本机。迁出后，应用或依赖它的工具可能无法正常工作。\n\n%@".localized, names),
+            actions: actions)
+    }
+
+    func performLinkIn() {
+        // 获取所有选中且可链接的应用
+        let validApps = selectedExternalApps.compactMap { id in
+            externalApps.first { $0.id == id }
+        }.filter { ($0.status == AppStatus.unlinked || $0.status == AppStatus.external || $0.status == AppStatus.partialLinked) && activeJob(for: $0) == nil }
+
+        guard !validApps.isEmpty else { return }
+
+        confirmUpdateProtection(for: validApps) { lockExternal in
+            executeBatchLinkIn(apps: validApps, lockExternal: lockExternal)
+        }
+    }
+
+    func executeBatchLinkIn(apps: [AppItem], lockExternal: Bool) {
+        for (index, app) in apps.enumerated() {
+            let destination = localAppsURL.appendingPathComponent(app.path.lastPathComponent)
+            MigrationTaskCenter.shared.submit(title: "链接回本地".localized + " · " + app.displayName,
+                category: .apps,
+                resources: MigrationResources.application(paths: [app.path, app.displayURL, destination], appURL: app.displayURL),
+                presentDetails: index == 0, operation: { progress in
+                    progress.setDirectory(app.path)
+                    try await MigrationExecution.control?.checkpointAsync()
+                    let service = AppMigrationService()
+                    try await service.linkAppWhenReady(appToLink: app, destinationURL: destination)
+                    if lockExternal && service.needsUpdateProtection(app) { service.lockExternalApp(at: app.path) }
+                    await MainActor.run { recordCompletedTransfer(.linkedIn(app, localDestination: destination)) }
+                    return nil
+                }, completion: { scanBothApps() })
+        }
+        selectedExternalApps.removeAll()
+    }
+    
+    func performDeleteLink(app: AppItem) {
+        if let job = activeJob(for: app) { migrationTasks.openJobDetail(job); return }
+        guard let activityToken = operationState.begin() else { return }
+        defer { operationState.finish(activityToken) }
+        AppLogger.shared.logContext(
+            "用户请求删除本地入口",
+            details: [("app_name", app.displayName), ("path", app.path.path), ("status", app.status)]
+        )
+        do {
+            try deleteLink(app: app)
+            scanLocalApps(); scanExternalApps()
+        } catch {
+            AppLogger.shared.logError(
+                "删除本地入口失败",
+                error: error,
+                context: [("app_name", app.displayName)],
+                relatedURLs: [("path", app.path)]
+            )
+            showError(title: "错误".localized, message: error.localizedDescription)
+        }
+    }
+
+    func performRepairDockShortcuts(app: AppItem) {
+        guard let activityToken = operationState.begin() else { return }
+        progressTitle = "修复 Dock 图标".localized
+        progressAppName = app.displayName
+        progressCurrent = 1
+        progressTotal = 1
+        showProgress = true
+
+        operationState.startTask(for: activityToken) { @MainActor in
+            defer {
+                showProgress = false
+                operationState.finish(activityToken)
+            }
+            do {
+                let repair = Task.detached(priority: .userInitiated) {
+                    try Task.checkCancellation()
+                    return try AppMigrationService().repairDockShortcuts(for: app)
+                }
+                let updatedCount = try await withTaskCancellationHandler(operation: { try await repair.value },
+                    onCancel: { repair.cancel() })
+                AppLogger.shared.logContext(
+                    "用户修复 Dock 固定项完成",
+                    details: [("app_name", app.displayName), ("updated_count", String(updatedCount))]
+                )
+                alertTitle = updatedCount > 0 ? "Dock 图标已修复".localized : "Dock 图标无需修复".localized
+                alertMessage = updatedCount > 0
+                    ? "已更新现有 Dock 固定项，位置保持不变。Dock 将短暂刷新；从 Dock 打开此应用需要连接外部存储。".localized
+                    : "没有需要更新的 Dock 固定项。如果还未固定此应用，请打开应用后选择“在程序坞中保留”。".localized
+                showAlert = true
+            } catch is CancellationError {
+                // The service checks cancellation before changing Dock items.
+            } catch {
+                AppLogger.shared.logError(
+                    "修复 Dock 固定项失败", error: error, errorCode: "APP-DOCK-REPAIR-FAILED",
+                    context: [("app_name", app.displayName)], relatedURLs: [("local", app.path)]
+                )
+                showError(
+                    title: "Dock 图标修复失败".localized,
+                    message: "无法更新 Dock 固定项。请确认外部存储已连接后重试；也可以移除旧图标，再将运行中的应用保留在程序坞中。".localized
+                )
+            }
+        }
+    }
+
+    func localDestinationForMoveBack(app: AppItem) -> URL {
+        AppMigrationService().localDestinationForRestore(
+            of: app,
+            defaultDirectory: localAppsURL,
+            additionalDirectories: customLocalScanPaths.map { URL(fileURLWithPath: $0) }
+        )
+    }
+
+    func performMoveBack(app: AppItem) {
+        if let job = activeJob(for: app) { migrationTasks.openJobDetail(job); return }
+        // 已链接的应用：传进来的可能是本地入口记录，不是本体。直接用它会变成「入口还原到入口自己」，
+        // 入口检查认不出，于是报「本地已存在同名真实文件，无法覆盖」。先换成外部本体记录。
+        let target = AppMigrationService().externalCounterpart(of: app, in: externalApps) ?? app
+        // 还原读取的是外部副本。如果那块盘本来就存不住 ACL/硬链接/资源叉/权限位，
+        // 这份副本在迁出时就已经缺了这些信息，还原补不回来。先说明再动手。
+        if degradedRestoreRequest == nil,
+           let capabilities = StorageCapabilityProbe.probe(destination: target.path),
+           capabilities.mayHoldDegradedBundle {
+            pendingDegradedRestoreApps = [target]
+            degradedRestoreRequest = makeDegradedRestoreRequest(apps: [target], source: target.path,
+                                                                capabilities: capabilities)
+            return
+        }
+        executeMoveBack(app: target)
+    }
+
+    func executeMoveBack(app target: AppItem) {
+        enqueueAppTransfer(target, destination: localDestinationForMoveBack(app: target), restoring: true)
+    }
+
+    /// 批量迁移回本地
+    func performBatchMoveBack() {
+        // 获取所有选中的外部应用
+        let selected = selectedExternalApps.compactMap { id in
+            externalApps.first { $0.id == id }
+        }
+        let validApps = selected.filter { !$0.isRunning && activeJob(for: $0) == nil }
+        if validApps.isEmpty {
+            if let job = selected.compactMap({ activeJob(for: $0) }).first {
+                migrationTasks.openJobDetail(job)
+            }
+            return
+        }
+        // 还原读取的是外部副本；外部盘存不住的能力，在迁出时就已丢失。
+        // 只要其中任意一个来自降级的卷，先统一说明一次再动手。
+        var degradedTarget: (app: AppItem, capabilities: StorageCapabilities)?
+        if degradedRestoreRequest == nil {
+            for app in validApps {
+                if let capabilities = StorageCapabilityProbe.probe(destination: app.path),
+                   capabilities.mayHoldDegradedBundle {
+                    degradedTarget = (app, capabilities)
+                    break
+                }
+            }
+        }
+        if let degraded = degradedTarget {
+            pendingDegradedRestoreApps = validApps
+            degradedRestoreRequest = makeDegradedRestoreRequest(apps: validApps, source: degraded.app.path,
+                                                                capabilities: degraded.capabilities)
+            return
+        }
+        executeBatchMoveBack(validApps: validApps)
+    }
+
+    func executeBatchMoveBack(validApps: [AppItem]) {
+        for (index, app) in validApps.enumerated() {
+            enqueueAppTransfer(app, destination: localDestinationForMoveBack(app: app),
+                               restoring: true, presentDetails: index == 0)
+        }
+        selectedExternalApps.removeAll()
+    }
+
+    func getMoveBackButtonTitle() -> String {
+        let selected = selectedExternalApps.compactMap { id in
+            externalApps.first { $0.id == id }
+        }
+        let validCount = selected.filter { !$0.isRunning && activeJob(for: $0) == nil }.count
+        if !selected.isEmpty && validCount == 0 {
+            if selected.contains(where: { activeJob(for: $0) != nil }) { return "查看进度".localized }
+            if selected.contains(where: { $0.isRunning }) { return "含运行中应用".localized }
+        }
+        if validCount <= 1 {
+            return "迁移回本地".localized
+        }
+        return "迁移 %lld 个应用".localizedFormat(Int64(validCount))
+    }
+    
+    // MARK: - 独立签名与官方修复
+
+    func performSingleResign(
+        app: AppItem,
+        approvedTarget: DataMigrationWorkflow.SigningTarget? = nil
+    ) {
+        if let job = activeJob(for: app) { migrationTasks.openJobDetail(job); return }
+        guard !isAppRunning(url: app.displayURL) else {
+            showError(title: "签名失败".localized, message: AppMoverError.appIsRunning.localizedDescription)
+            return
+        }
+        guard let activityToken = operationState.begin() else { return }
+        progressTitle = approvedTarget == nil ? "正在检查应用…".localized : "重签名此应用".localized
+        progressAppName = app.displayName
+        progressCurrent = 1
+        progressTotal = 1
+        showProgress = true
+        let task = Task { @MainActor in
+            defer {
+                showProgress = false
+                operationState.finish(activityToken)
+            }
+            do {
+                let target: DataMigrationWorkflow.SigningTarget
+                if let approvedTarget {
+                    target = approvedTarget
+                } else {
+                    let inspection = Task.detached(priority: .userInitiated) {
+                        try DataMigrationWorkflow.signingTarget(at: app.displayURL)
+                    }
+                    target = try await withTaskCancellationHandler(operation: { try await inspection.value },
+                        onCancel: { inspection.cancel() })
+                }
+                try Task.checkCancellation()
+                guard approvedTarget != nil else {
+                    pendingManualResignApp = app
+                    pendingManualResignTarget = target
+                    manualResignRequest = WarningSheetRequest(
+                        title: "手动重签名".localized,
+                        intro: manualResignConfirmMessage,
+                        onCancel: {
+                            pendingManualResignApp = nil
+                            pendingManualResignTarget = nil
+                        },
+                        actions: [WarningAction("重签名".localized, style: .destructive) { confirmManualResign() }]
+                    )
+                    return
+                }
+                guard try resolveRealAppURL(for: app) == target.url else {
+                    throw CodeSigner.SigningError.applicationChanged
+                }
+                // The service checks the selected object and content again under
+                // its operation lock before it creates or commits a candidate.
+                try await performResign(target: target, allowSandboxed: target.isSandboxed)
+            } catch is CancellationError {
+                // A committed result is returned by the service, not reported as cancellation.
+            } catch {
+                AppLogger.shared.logOperationFailure(category: "manual_sign",
+                    operationID: AppLogger.shared.makeOperationID(prefix: "manual-sign"), error: error,
+                    details: [("application_path", app.displayURL.path)], relatedURLs: [("target_app", app.displayURL)])
+                showError(title: "签名失败".localized, message: error.localizedDescription)
+            }
+        }
+        operationState.registerCancellation(for: activityToken) { task.cancel() }
+    }
+
+}

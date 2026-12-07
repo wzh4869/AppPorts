@@ -2687,4 +2687,186 @@ final class DataDirScannerTests: XCTestCase {
         }
     }
 
+    func testStrictAppDataMatchingRejectsCrossAppFalsePositivesAndKeepsVendorPaths() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let todeskURL = try createAppBundle(named: "ToDesk.app", bundleID: "com.youqu.todesk.mac", in: workspace.appsURL)
+        let vscodeURL = try createAppBundle(named: "Visual Studio Code.app", bundleID: "com.microsoft.VSCode", in: workspace.appsURL)
+        let wordURL = try createAppBundle(named: "Microsoft Word.app", bundleID: "com.microsoft.Word", in: workspace.appsURL)
+        let obsURL = try createAppBundle(named: "OBS.app", bundleID: "com.obsproject.obs-studio", in: workspace.appsURL)
+        let qqURL = try createAppBundle(named: "QQ.app", bundleID: "com.tencent.qq", in: workspace.appsURL)
+        let sparkURL = try createAppBundle(named: "Spark.app", bundleID: "com.readdle.smartemail-Mac", in: workspace.appsURL)
+
+        let todesk = AppItem(name: "ToDesk.app", path: todeskURL, status: AppStatus.local)
+        let vscode = AppItem(name: "Visual Studio Code.app", path: vscodeURL, status: AppStatus.local)
+        let word = AppItem(name: "Microsoft Word.app", path: wordURL, status: AppStatus.local)
+        let obs = AppItem(name: "OBS.app", path: obsURL, status: AppStatus.local)
+        let qq = AppItem(name: "QQ.app", path: qqURL, status: AppStatus.local)
+        let spark = AppItem(name: "Spark.app", path: sparkURL, status: AppStatus.local)
+
+        let library = workspace.homeURL.appendingPathComponent("Library")
+        let todeskSupport = library.appendingPathComponent("Application Support/ToDesk")
+        let todeskPrefs = library.appendingPathComponent("Preferences/com.youqu.todesk.mac")
+        let todeskCaches = library.appendingPathComponent("Caches/com.youqu.todesk")
+        let autodeskSupport = library.appendingPathComponent("Application Support/Autodesk")
+        let autodeskMas = library.appendingPathComponent("Application Support/com.autodesk.mas")
+        let todesktopSupport = library.appendingPathComponent("Application Support/com.todesktop.230313mzl4w4u92")
+
+        let vscodeSupport = library.appendingPathComponent("Application Support/Code")
+        let vscodeCache = library.appendingPathComponent("Caches/com.microsoft.VSCode")
+        let vscodeShipIt = library.appendingPathComponent("Caches/com.microsoft.VSCode.ShipIt")
+        let xcodeCache = library.appendingPathComponent("Caches/com.apple.dt.Xcode")
+        let codeBuddy = library.appendingPathComponent("Application Support/CodeBuddy")
+        let marsCode = library.appendingPathComponent("Application Support/MarsCode")
+        let obsStudioSupport = library.appendingPathComponent("Application Support/OBS Studio")
+        let discordCodeCache = library.appendingPathComponent("Application Support/Discord/Code Cache")
+
+        let wordContainerPayload = library.appendingPathComponent("Containers/com.microsoft.Word/Data/Documents/Payload")
+        let microsoftWordSupport = library.appendingPathComponent("Application Support/Microsoft/Word")
+        let onePasswordSupport = library.appendingPathComponent("Application Support/1Password")
+        let microsoftEdgeNested = library.appendingPathComponent("Application Support/Microsoft/Edge")
+        let microsoftEdgeFlat = library.appendingPathComponent("Application Support/Microsoft Edge")
+
+        let obsSupport = library.appendingPathComponent("Application Support/obs-studio")
+        let obsidianSupport = library.appendingPathComponent("Application Support/obsidian")
+        let qqSupport = library.appendingPathComponent("Application Support/QQ")
+        let qqMusicSupport = library.appendingPathComponent("Application Support/QQMusic")
+        let qqMusicCache = library.appendingPathComponent("Caches/com.tencent.QQMusicMac")
+        let foreignSparkle = library.appendingPathComponent("Caches/com.other.app/Sparkle")
+        let foreignOrgSparkle = library.appendingPathComponent("Caches/com.other.app/org.sparkle-project.Sparkle")
+
+        for dir in [
+            todeskSupport, todeskPrefs, todeskCaches, autodeskSupport, autodeskMas, todesktopSupport,
+            vscodeSupport, vscodeCache, vscodeShipIt, xcodeCache, codeBuddy, marsCode, obsStudioSupport, discordCodeCache,
+            wordContainerPayload, microsoftWordSupport, onePasswordSupport, microsoftEdgeNested, microsoftEdgeFlat,
+            obsSupport, obsidianSupport, qqSupport, qqMusicSupport, qqMusicCache, foreignSparkle, foreignOrgSparkle
+        ] {
+            try createDirectoryWithPayload(at: dir)
+        }
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("strict-records.plist")),
+            isSandboxedApplication: { _ in false },
+            applicationGroups: { _ in [] }
+        )
+
+        let apps = [todesk, vscode, word, obs, qq, spark]
+        let plan = await scanner.buildAppDataBatchPlan(for: apps, externalRootURL: nil)
+
+        func verify(
+            _ app: AppItem,
+            expectedIncluded: [URL],
+            expectedExcluded: [URL],
+            line: UInt = #line
+        ) async {
+            let detailPaths = Set(await scanner.scanLibraryDirs(for: app).map { $0.path.standardizedFileURL.path })
+            let batchPaths = Set((plan.targetsByAppID[app.id] ?? []).map { $0.item.path.standardizedFileURL.path })
+
+            for url in expectedIncluded {
+                let path = url.standardizedFileURL.path
+                XCTAssertTrue(detailPaths.contains(path), "\(app.name) detail scan missing \(path)", line: line)
+                XCTAssertTrue(batchPaths.contains(path), "\(app.name) batch plan missing \(path)", line: line)
+            }
+            for url in expectedExcluded {
+                let path = url.standardizedFileURL.path
+                XCTAssertFalse(detailPaths.contains(path), "\(app.name) detail scan unexpectedly matched \(path)", line: line)
+                XCTAssertFalse(batchPaths.contains(path), "\(app.name) batch plan unexpectedly matched \(path)", line: line)
+            }
+        }
+
+        await verify(
+            todesk,
+            expectedIncluded: [todeskSupport, todeskPrefs, todeskCaches],
+            expectedExcluded: [autodeskSupport, autodeskMas, todesktopSupport]
+        )
+        await verify(
+            vscode,
+            expectedIncluded: [vscodeSupport, vscodeCache, vscodeShipIt],
+            expectedExcluded: [xcodeCache, codeBuddy, marsCode, obsStudioSupport, discordCodeCache]
+        )
+        let wordContainerRoot = library.appendingPathComponent("Containers/com.microsoft.Word")
+        let wordDetailPaths = Set(await scanner.scanLibraryDirs(for: word).map { $0.path.standardizedFileURL.path })
+        let wordBatchPaths = Set((plan.targetsByAppID[word.id] ?? []).map { $0.item.path.standardizedFileURL.path })
+        XCTAssertTrue(wordDetailPaths.contains(wordContainerPayload.standardizedFileURL.path))
+        XCTAssertTrue(wordBatchPaths.contains(wordContainerRoot.standardizedFileURL.path))
+        for expected in [microsoftWordSupport] {
+            XCTAssertTrue(wordDetailPaths.contains(expected.standardizedFileURL.path))
+            XCTAssertTrue(wordBatchPaths.contains(expected.standardizedFileURL.path))
+        }
+        for excluded in [onePasswordSupport, microsoftEdgeNested, microsoftEdgeFlat] {
+            XCTAssertFalse(wordDetailPaths.contains(excluded.standardizedFileURL.path))
+            XCTAssertFalse(wordBatchPaths.contains(excluded.standardizedFileURL.path))
+        }
+        await verify(
+            obs,
+            expectedIncluded: [obsSupport],
+            expectedExcluded: [obsidianSupport]
+        )
+        await verify(
+            qq,
+            expectedIncluded: [qqSupport],
+            expectedExcluded: [qqMusicSupport, qqMusicCache]
+        )
+        await verify(
+            spark,
+            expectedIncluded: [],
+            expectedExcluded: [foreignSparkle, foreignOrgSparkle]
+        )
+    }
+
+    func testGroupContainerDiscoveryUsesEntitlementsAndExactBundleIdentity() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let wechatURL = try createAppBundle(named: "WeChat.app", bundleID: "com.tencent.xinWeChat", in: workspace.appsURL)
+        let todeskURL = try createAppBundle(named: "ToDesk.app", bundleID: "com.youqu.todesk.mac", in: workspace.appsURL)
+        let wordURL = try createAppBundle(named: "Microsoft Word.app", bundleID: "com.microsoft.Word", in: workspace.appsURL)
+
+        let wechat = AppItem(name: "WeChat.app", path: wechatURL, status: AppStatus.local)
+        let todesk = AppItem(name: "ToDesk.app", path: todeskURL, status: AppStatus.local)
+        let word = AppItem(name: "Microsoft Word.app", path: wordURL, status: AppStatus.local)
+
+        let groupBase = workspace.homeURL.appendingPathComponent("Library/Group Containers")
+        let wechatTeamGroup = groupBase.appendingPathComponent("5A4RE8SF68.com.tencent.xinWeChat")
+        let wechatAppleGroup = groupBase.appendingPathComponent("group.com.tencent.xinWeChat")
+        let autodeskGroup = groupBase.appendingPathComponent("UBF8T346G9.com.autodesk.shared")
+        let unrelatedToPrefixGroup = groupBase.appendingPathComponent("TO12345678.com.other.unrelated")
+        let msSharedGroup = groupBase.appendingPathComponent("UBF8T346G9.ms")
+        let msOtherGroup = groupBase.appendingPathComponent("UBF8T346G9.other")
+
+        for dir in [wechatTeamGroup, wechatAppleGroup, autodeskGroup, unrelatedToPrefixGroup, msSharedGroup, msOtherGroup] {
+            try createDirectoryWithPayload(at: dir)
+        }
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("group-records.plist")),
+            isSandboxedApplication: { _ in false },
+            applicationGroups: { url in
+                url.standardizedFileURL == wordURL.standardizedFileURL ? ["UBF8T346G9.ms"] : []
+            }
+        )
+
+        let apps = [wechat, todesk, word]
+        let plan = await scanner.buildAppDataBatchPlan(for: apps, externalRootURL: nil)
+
+        let wechatDetailGroups = Set(await scanner.scanLibraryDirs(for: wechat).filter { $0.type == .groupContainers }.map { $0.path.standardizedFileURL.path })
+        let wechatBatchGroups = Set((plan.targetsByAppID[wechat.id] ?? []).filter { $0.item.type == .groupContainers }.map { $0.item.path.standardizedFileURL.path })
+        XCTAssertEqual(wechatDetailGroups, Set([wechatTeamGroup.standardizedFileURL.path, wechatAppleGroup.standardizedFileURL.path]))
+        XCTAssertEqual(wechatBatchGroups, Set([wechatTeamGroup.standardizedFileURL.path, wechatAppleGroup.standardizedFileURL.path]))
+
+        let todeskDetailGroups = await scanner.scanLibraryDirs(for: todesk).filter { $0.type == .groupContainers }
+        let todeskBatchGroups = (plan.targetsByAppID[todesk.id] ?? []).filter { $0.item.type == .groupContainers }
+        XCTAssertTrue(todeskDetailGroups.isEmpty)
+        XCTAssertTrue(todeskBatchGroups.isEmpty)
+
+        let wordDetailGroups = Set(await scanner.scanLibraryDirs(for: word).filter { $0.type == .groupContainers }.map { $0.path.standardizedFileURL.path })
+        let wordBatchGroups = Set((plan.targetsByAppID[word.id] ?? []).filter { $0.item.type == .groupContainers }.map { $0.item.path.standardizedFileURL.path })
+        XCTAssertEqual(wordDetailGroups, Set([msSharedGroup.standardizedFileURL.path]))
+        XCTAssertEqual(wordBatchGroups, Set([msSharedGroup.standardizedFileURL.path]))
+        XCTAssertFalse(wordDetailGroups.contains(msOtherGroup.standardizedFileURL.path))
+    }
+
 }

@@ -150,6 +150,7 @@ final class ToolDirectorySizeCacheStore: @unchecked Sendable {
     static let appDataDirectories = ToolDirectorySizeCacheStore(fileName: "app-data-directory-sizes.json")
     private let queue = DispatchQueue(label: "com.shimoko.AppPorts.tool-size-cache", qos: .utility)
     private let fileURL: URL
+    private var cachedSnapshot: Snapshot?
     private var epoch: UInt64 = 0
     private var clearedEpoch: UInt64 = 0
     private var invalidatedEpochByPath: [String: UInt64] = [:]
@@ -207,7 +208,8 @@ final class ToolDirectorySizeCacheStore: @unchecked Sendable {
             epoch &+= 1
             clearedEpoch = epoch
             invalidatedEpochByPath.removeAll()
-            write(Snapshot())
+            cachedSnapshot = Snapshot()
+            try? FileManager.default.removeItem(at: fileURL)
         }
     }
 
@@ -246,17 +248,27 @@ final class ToolDirectorySizeCacheStore: @unchecked Sendable {
     }
 
     private func read() -> Snapshot {
-        guard FileManager.default.fileExists(atPath: fileURL.path) else { return Snapshot() }
+        if let cachedSnapshot { return cachedSnapshot }
+        guard FileManager.default.fileExists(atPath: fileURL.path) else {
+            let empty = Snapshot()
+            cachedSnapshot = empty
+            return empty
+        }
         do {
             let snapshot = try JSONDecoder().decode(Snapshot.self, from: Data(contentsOf: fileURL))
-            return snapshot.version == 1 ? snapshot : Snapshot()
+            let valid = snapshot.version == 1 ? snapshot : Snapshot()
+            cachedSnapshot = valid
+            return valid
         } catch {
             AppLogger.shared.logError("读取工具目录大小缓存失败，将重新统计", error: error)
-            return Snapshot()
+            let empty = Snapshot()
+            cachedSnapshot = empty
+            return empty
         }
     }
 
     private func write(_ snapshot: Snapshot) {
+        cachedSnapshot = snapshot
         do {
             try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             try JSONEncoder().encode(snapshot).write(to: fileURL, options: .atomic)

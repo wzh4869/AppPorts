@@ -37,25 +37,41 @@ final class WarningSheetDismissalAuditTests: XCTestCase {
     }
 
     func testEveryWarningRequestStateHasANonNilAssignmentInItsFile() throws {
-        // 静态检查仅证明本文件有非 nil 赋值表达式，不证明运行时一定触发弹窗。
-        let sourceFiles = try swiftSourceFiles(
-            in: try repositoryRootURL().appendingPathComponent("AppPorts")
-        )
+        // 静态检查仅证明所属视图源码范围内有非 nil 赋值表达式，不证明运行时一定触发弹窗。
+        let appPortsRoot = try repositoryRootURL().appendingPathComponent("AppPorts")
+        let sourceFiles = try swiftSourceFiles(in: appPortsRoot)
 
         var findings: [String] = []
         let declarationPattern = try NSRegularExpression(
-            pattern: #"@State private var (\w+): WarningSheetRequest\?"#
+            pattern: #"@State\s+(?:private\s+)?var\s+(\w+):\s*WarningSheetRequest\?"#
         )
         let contents = try sourceFiles.map { (url: $0, content: try String(contentsOf: $0, encoding: .utf8)) }
+        let contentViewCorpus = try combinedSwiftSources(in: [
+            appPortsRoot.appendingPathComponent("ContentView.swift"),
+            appPortsRoot.appendingPathComponent("Views/Home")
+        ])
+        let dataDirsViewCorpus = try combinedSwiftSources(in: [
+            appPortsRoot.appendingPathComponent("Views/DataDirsView.swift"),
+            appPortsRoot.appendingPathComponent("Views/DataDirs")
+        ])
 
         for (fileURL, content) in contents {
             let relativePath = try relativeSourcePath(for: fileURL)
+            let searchCorpus: String
+            if relativePath == "ContentView.swift" || relativePath.hasPrefix("Views/Home/") {
+                searchCorpus = contentViewCorpus
+            } else if relativePath == "Views/DataDirsView.swift" || relativePath.hasPrefix("Views/DataDirs/") {
+                searchCorpus = dataDirsViewCorpus
+            } else {
+                searchCorpus = content
+            }
+
             let range = NSRange(content.startIndex..<content.endIndex, in: content)
             for match in declarationPattern.matches(in: content, range: range) {
                 guard let nameRange = Range(match.range(at: 1), in: content) else { continue }
                 let name = String(content[nameRange])
-                if try !hasNonNilAssignment(to: name, in: content) {
-                    findings.append("\(relativePath): \(name) 在声明所在文件没有非 nil 赋值表达式")
+                if try !hasNonNilAssignment(to: name, in: searchCorpus) {
+                    findings.append("\(relativePath): \(name) 在所属视图文件中没有非 nil 赋值表达式")
                 }
             }
         }
@@ -75,16 +91,29 @@ final class WarningSheetDismissalAuditTests: XCTestCase {
     }
 
     func testStorageLimitationConfirmationSkipsCapabilityRecheck() throws {
-        let contentViewURL = try repositoryRootURL()
-            .appendingPathComponent("AppPorts/ContentView.swift")
-        let content = try String(contentsOf: contentViewURL, encoding: .utf8)
+        let appPortsRoot = try repositoryRootURL().appendingPathComponent("AppPorts")
+        let content = try combinedSwiftSources(in: [
+            appPortsRoot.appendingPathComponent("ContentView.swift"),
+            appPortsRoot.appendingPathComponent("Views/Home")
+        ])
 
-        guard let methodRange = content.range(of: "private func makeStorageLimitationRequest(") else {
+        let declarationRegex = try NSRegularExpression(pattern: #"(?m)^\s*(?:private\s+)?func\s+makeStorageLimitationRequest\("#)
+        let fullRange = NSRange(content.startIndex..<content.endIndex, in: content)
+        guard let match = declarationRegex.firstMatch(in: content, range: fullRange),
+              let matchRange = Range(match.range, in: content) else {
             XCTFail("未找到 ContentView.makeStorageLimitationRequest")
             return
         }
-        let tail = String(content[methodRange.lowerBound...])
-        let methodBody = tail.components(separatedBy: "\n    private func ").first ?? tail
+        let afterHeader = content[matchRange.upperBound...]
+        let nextFuncRegex = try NSRegularExpression(pattern: #"\n    (?:private\s+)?func\s+"#)
+        let tailRange = NSRange(afterHeader.startIndex..<afterHeader.endIndex, in: afterHeader)
+        let methodBody: String
+        if let nextMatch = nextFuncRegex.firstMatch(in: String(afterHeader), range: tailRange),
+           let nextRange = Range(nextMatch.range, in: String(afterHeader)) {
+            methodBody = String(String(afterHeader)[..<nextRange.lowerBound])
+        } else {
+            methodBody = String(afterHeader)
+        }
 
         XCTAssertTrue(
             methodBody.contains("skipStorageLimitationCheck: true"),
@@ -320,5 +349,18 @@ final class WarningSheetDismissalAuditTests: XCTestCase {
             result.append(item)
         }
         return result
+    }
+
+    private func combinedSwiftSources(in targets: [URL]) throws -> String {
+        var chunks: [String] = []
+        for target in targets {
+            var isDir: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: target.path, isDirectory: &isDir) else { continue }
+            let files = isDir.boolValue ? try swiftSourceFiles(in: target).sorted(by: { $0.path < $1.path }) : [target]
+            for file in files {
+                chunks.append(try String(contentsOf: file, encoding: .utf8))
+            }
+        }
+        return chunks.joined(separator: "\n")
     }
 }
