@@ -114,7 +114,10 @@ final class AppIconManager: ObservableObject {
         self.bundle = bundle
         self.appliesToApplication = appliesInTests || !Self.isRunningTests
         self.defaultIconProvider = resolvedDefaultProvider
-        self.applyImage = applyImage ?? { NSApplication.shared.applicationIconImage = $0 }
+        self.applyImage = applyImage ?? { image in
+            NSApplication.shared.applicationIconImage = image
+            NSApplication.shared.dockTile.display()
+        }
         if let persistBundleIcon {
             self.persistBundleIcon = persistBundleIcon
         } else if Self.isRunningTests {
@@ -228,8 +231,10 @@ final class AppIconManager: ObservableObject {
         currentIconImage = previewImage(for: choice)
         guard appliesToApplication else { return }
         let overrideImage = applicationIconOverride(for: choice)
-        applyImage(overrideImage)
+        // Must sync/clear `.app/Icon\r` before setting `applicationIconImage = nil`,
+        // otherwise AppKit reloads the stale custom `Icon\r` from disk onto the Dock tile.
         syncPersistentBundleIcon(for: choice, overrideImage: overrideImage, force: false)
+        applyImage(overrideImage)
         notifyDockPlugin(choice)
     }
 
@@ -241,8 +246,10 @@ final class AppIconManager: ObservableObject {
 
         if appliesToApplication {
             let overrideImage = applicationIconOverride(for: choice)
-            applyImage(overrideImage)
+            // Clear/write `.app/Icon\r` before updating `NSApplication.applicationIconImage`
+            // so resetting to `nil` reads the restored native bundle icon instead of stale `Icon\r`.
             syncPersistentBundleIcon(for: choice, overrideImage: overrideImage, force: true)
+            applyImage(overrideImage)
             _ = CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
             notifyDockPlugin(choice)
         }

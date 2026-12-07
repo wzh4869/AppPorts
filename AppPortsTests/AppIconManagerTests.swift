@@ -269,4 +269,69 @@ final class AppIconManagerTests: XCTestCase {
         XCTAssertEqual(defaults.string(forKey: AppIconManager.defaultsKey), "azure")
         XCTAssertEqual(appliedCount, 0)
     }
+
+    func testSwitchingBackToLiquidGlassClearsBundleIconBeforeResettingApplicationIconImage() throws {
+        let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("AppPortsIconOrder-\(UUID().uuidString)")
+        let fakeAppURL = tempRoot.appendingPathComponent("AppPorts.app")
+        try FileManager.default.createDirectory(
+            at: fakeAppURL.appendingPathComponent("Contents/Resources/AppIcons"),
+            withIntermediateDirectories: true
+        )
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        for choice in AppIconChoice.allCases {
+            let src = try XCTUnwrap(AppIconManager.previewResourceURL(for: choice, in: .main))
+            try FileManager.default.copyItem(
+                at: src,
+                to: fakeAppURL.appendingPathComponent("Contents/Resources/AppIcons/\(src.lastPathComponent)")
+            )
+        }
+        let fakeBundle = try XCTUnwrap(Bundle(url: fakeAppURL))
+
+        var events: [String] = []
+        var customIconPresentWhenApplyNilCalled: Bool?
+        let manager = AppIconManager(
+            defaults: defaults,
+            bundle: fakeBundle,
+            appliesInTests: true,
+            defaultIconProvider: { NSImage(size: NSSize(width: 64, height: 64)) },
+            applyImage: { image in
+                if image == nil {
+                    customIconPresentWhenApplyNilCalled = AppIconManager.hasCustomFinderIcon(at: fakeAppURL)
+                    events.append("applyImage:nil")
+                } else {
+                    events.append("applyImage:custom")
+                }
+            },
+            persistBundleIcon: { image, url in
+                let marker = url.appendingPathComponent("Icon\r")
+                if image != nil {
+                    FileManager.default.createFile(atPath: marker.path, contents: Data())
+                    events.append("persist:custom")
+                } else {
+                    try? FileManager.default.removeItem(at: marker)
+                    events.append("persist:nil")
+                }
+                return true
+            },
+            notifyDockPlugin: { events.append("notify:\($0.rawValue)") }
+        )
+
+        manager.select(.frost)
+        events.removeAll()
+
+        manager.select(.liquidGlass)
+        XCTAssertEqual(customIconPresentWhenApplyNilCalled, false)
+        XCTAssertEqual(events, ["persist:nil", "applyImage:nil", "notify:liquidGlass"])
+
+        // Also verify startup recovery clears stale Icon\r before resetting applicationIconImage.
+        FileManager.default.createFile(atPath: fakeAppURL.appendingPathComponent("Icon\r").path, contents: Data())
+        defaults.set("stale-marker", forKey: AppIconManager.persistedBundleMarkerKey)
+        events.removeAll()
+        customIconPresentWhenApplyNilCalled = nil
+
+        manager.applyStoredIconIfNeeded()
+        XCTAssertEqual(customIconPresentWhenApplyNilCalled, false)
+        XCTAssertEqual(events, ["persist:nil", "applyImage:nil", "notify:liquidGlass"])
+    }
 }
