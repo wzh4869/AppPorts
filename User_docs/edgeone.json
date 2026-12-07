@@ -1,8 +1,0 @@
-{
-  "rewrites": [
-    {
-      "source": "/latest.json",
-      "destination": "/api/latest"
-    }
-  ]
-}

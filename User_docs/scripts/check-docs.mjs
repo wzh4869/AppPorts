@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, access, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { convert } from './prepare-fumadocs.mjs';
-import { onRequest as latestEdgeHandler } from '../edge-functions/api/latest.js';
+import { onRequest as latestEdgeHandler } from '../edge-functions/latest.json.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.join(root, 'out');
@@ -121,8 +121,6 @@ assert.deepEqual(JSON.parse(await readFile(path.join(out, 'sponsors.json'))), JS
 for (const asset of ['latest.json', 'logo.png']) assert.deepEqual(await readFile(path.join(out, asset)), await readFile(path.join(root, 'docs/public', asset)));
 const latestRaw = await readFile(path.join(root, 'docs/public/latest.json'), 'utf8');
 assert.equal(await readFile(path.join(out, 'latest-feed.json'), 'utf8'), latestRaw);
-const edgeoneConfig = JSON.parse(await readFile(path.join(root, 'edgeone.json'), 'utf8'));
-assert.ok(edgeoneConfig.rewrites.some(rule => rule.source === '/latest.json' && rule.destination === '/api/latest'), 'Missing /latest.json rewrite in edgeone.json');
 {
   const env = {
     UMAMI_INGEST_URL: 'https://umami-ingest.shimoko.com/api/send',
