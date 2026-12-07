@@ -268,17 +268,25 @@ final class OperationLockTests: XCTestCase {
             XCTFail("没有找到代理拿锁或挂载的调用点，审计失效")
         }
 
-        let dataDirsViewSource = try String(
-            contentsOf: root.appendingPathComponent("AppPorts/Views/DataDirsView.swift"),
-            encoding: .utf8
-        )
+        let appPortsRoot = root.appendingPathComponent("AppPorts")
+        let dataDirsViewSource = try combinedSwiftSources(in: [
+            appPortsRoot.appendingPathComponent("Views/DataDirsView.swift"),
+            appPortsRoot.appendingPathComponent("Views/DataDirs")
+        ])
         XCTAssertFalse(dataDirsViewSource.contains("OperationLock.shared"))
         XCTAssertFalse(agentSource.contains("OperationLock.shared"))
         let operations = ["migrateAndComplete", "restoreAndComplete", "normalizeManagedLinkAndComplete",
                           "createLink", "mount", "unmount", "resumeVerifiedTransfer", "cancelUnstartedRestore",
                           "cancelUnstartedMigration", "cancelPreparation", "cleanupRetainedTransfer", "retryCleanup", "discardCleanupRecord"]
         var audited = 0
-        for function in dataDirsViewSource.components(separatedBy: "\n    private func ").dropFirst() {
+        let functionDelimiter = "\n__OP_LOCK_FUNC_BOUNDARY__"
+        let normalizedFunctions = dataDirsViewSource.replacingOccurrences(
+            of: #"(?m)^\s{4}(?:private\s+)?func\s+"#,
+            with: "\(functionDelimiter)func ",
+            options: .regularExpression
+        )
+        for rawFunction in normalizedFunctions.components(separatedBy: functionDelimiter).dropFirst() {
+            let function = String(rawFunction.dropFirst("func ".count))
             guard let mutation = operations.compactMap({ function.range(of: ".\($0)(") })
                 .min(by: { $0.lowerBound < $1.lowerBound }) else { continue }
             let name = String(function.prefix { $0 != "(" })
@@ -298,10 +306,10 @@ final class OperationLockTests: XCTestCase {
         XCTAssertTrue(beforeExecution.contains("defer { lock.release() }"))
         XCTAssertTrue(scheduler.contains("MigrationExecution.$managed.withValue(true)"))
 
-        let contentViewSource = try String(
-            contentsOf: root.appendingPathComponent("AppPorts/ContentView.swift"),
-            encoding: .utf8
-        )
+        let contentViewSource = try combinedSwiftSources(in: [
+            appPortsRoot.appendingPathComponent("ContentView.swift"),
+            appPortsRoot.appendingPathComponent("Views/Home")
+        ])
         XCTAssertNotNil(contentViewSource.range(of: #"await\s+OperationMaintenance\.shared\.run\s*\("#, options: .regularExpression))
         XCTAssertFalse(contentViewSource.contains("OperationLock.shared"))
         let maintenanceSource = try String(
@@ -331,6 +339,35 @@ final class OperationLockTests: XCTestCase {
         URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
+    }
+
+    private func combinedSwiftSources(in targets: [URL]) throws -> String {
+        var chunks: [String] = []
+        for target in targets {
+            var isDir: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: target.path, isDirectory: &isDir) else { continue }
+            let files: [URL]
+            if isDir.boolValue {
+                let enumerator = FileManager.default.enumerator(
+                    at: target,
+                    includingPropertiesForKeys: [.isRegularFileKey],
+                    options: [.skipsHiddenFiles]
+                )
+                var collected: [URL] = []
+                while let item = enumerator?.nextObject() as? URL {
+                    if item.pathExtension == "swift" {
+                        collected.append(item)
+                    }
+                }
+                files = collected.sorted { $0.path < $1.path }
+            } else {
+                files = [target]
+            }
+            for file in files {
+                chunks.append(try String(contentsOf: file, encoding: .utf8))
+            }
+        }
+        return chunks.joined(separator: "\n")
     }
 }
 

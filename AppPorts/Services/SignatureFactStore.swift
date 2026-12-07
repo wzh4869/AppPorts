@@ -266,9 +266,12 @@ struct SignatureFactStore: Sendable {
     }
 
     func currentFact(at app: URL, inspection: SignatureInspection? = nil, verifyContent: Bool = false) throws -> SignatureFact? {
+        try currentFact(at: app, inventory: try inventory(), inspection: inspection, verifyContent: verifyContent)
+    }
+
+    func currentFact(at app: URL, inventory: Inventory, inspection: SignatureInspection? = nil, verifyContent: Bool = false) throws -> SignatureFact? {
         let app = try CodeSigner.resolveAppURL(at: app)
         let identity = try DataPathIdentity.capture(app)
-        let inventory = try inventory()
         guard !inventory.unreadableRecords.contains(where: { $0.concerns(app, identity: identity) }) else {
             throw CodeSigner.SigningError.snapshotInvalid
         }

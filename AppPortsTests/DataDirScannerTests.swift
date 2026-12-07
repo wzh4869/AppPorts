@@ -2687,4 +2687,337 @@ final class DataDirScannerTests: XCTestCase {
         }
     }
 
+    func testStrictAppDataMatchingRejectsCrossAppFalsePositivesAndKeepsVendorPaths() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let todeskURL = try createAppBundle(named: "ToDesk.app", bundleID: "com.youqu.todesk.mac", in: workspace.appsURL)
+        let vscodeURL = try createAppBundle(named: "Visual Studio Code.app", bundleID: "com.microsoft.VSCode", in: workspace.appsURL)
+        let wordURL = try createAppBundle(named: "Microsoft Word.app", bundleID: "com.microsoft.Word", in: workspace.appsURL)
+        let obsURL = try createAppBundle(named: "OBS.app", bundleID: "com.obsproject.obs-studio", in: workspace.appsURL)
+        let qqURL = try createAppBundle(named: "QQ.app", bundleID: "com.tencent.qq", in: workspace.appsURL)
+        let sparkURL = try createAppBundle(named: "Spark.app", bundleID: "com.readdle.smartemail-Mac", in: workspace.appsURL)
+
+        let todesk = AppItem(name: "ToDesk.app", path: todeskURL, status: AppStatus.local)
+        let vscode = AppItem(name: "Visual Studio Code.app", path: vscodeURL, status: AppStatus.local)
+        let word = AppItem(name: "Microsoft Word.app", path: wordURL, status: AppStatus.local)
+        let obs = AppItem(name: "OBS.app", path: obsURL, status: AppStatus.local)
+        let qq = AppItem(name: "QQ.app", path: qqURL, status: AppStatus.local)
+        let spark = AppItem(name: "Spark.app", path: sparkURL, status: AppStatus.local)
+
+        let library = workspace.homeURL.appendingPathComponent("Library")
+        let todeskSupport = library.appendingPathComponent("Application Support/ToDesk")
+        let todeskPrefs = library.appendingPathComponent("Preferences/com.youqu.todesk.mac")
+        let todeskCaches = library.appendingPathComponent("Caches/com.youqu.todesk")
+        let autodeskSupport = library.appendingPathComponent("Application Support/Autodesk")
+        let autodeskMas = library.appendingPathComponent("Application Support/com.autodesk.mas")
+        let todesktopSupport = library.appendingPathComponent("Application Support/com.todesktop.230313mzl4w4u92")
+
+        let vscodeSupport = library.appendingPathComponent("Application Support/Code")
+        let vscodeCache = library.appendingPathComponent("Caches/com.microsoft.VSCode")
+        let vscodeShipIt = library.appendingPathComponent("Caches/com.microsoft.VSCode.ShipIt")
+        let xcodeCache = library.appendingPathComponent("Caches/com.apple.dt.Xcode")
+        let codeBuddy = library.appendingPathComponent("Application Support/CodeBuddy")
+        let marsCode = library.appendingPathComponent("Application Support/MarsCode")
+        let obsStudioSupport = library.appendingPathComponent("Application Support/OBS Studio")
+        let discordCodeCache = library.appendingPathComponent("Application Support/Discord/Code Cache")
+
+        let wordContainerPayload = library.appendingPathComponent("Containers/com.microsoft.Word/Data/Documents/Payload")
+        let microsoftWordSupport = library.appendingPathComponent("Application Support/Microsoft/Word")
+        let onePasswordSupport = library.appendingPathComponent("Application Support/1Password")
+        let microsoftEdgeNested = library.appendingPathComponent("Application Support/Microsoft/Edge")
+        let microsoftEdgeFlat = library.appendingPathComponent("Application Support/Microsoft Edge")
+
+        let obsSupport = library.appendingPathComponent("Application Support/obs-studio")
+        let obsidianSupport = library.appendingPathComponent("Application Support/obsidian")
+        let qqSupport = library.appendingPathComponent("Application Support/QQ")
+        let qqMusicSupport = library.appendingPathComponent("Application Support/QQMusic")
+        let qqMusicCache = library.appendingPathComponent("Caches/com.tencent.QQMusicMac")
+        let foreignSparkle = library.appendingPathComponent("Caches/com.other.app/Sparkle")
+        let foreignOrgSparkle = library.appendingPathComponent("Caches/com.other.app/org.sparkle-project.Sparkle")
+
+        for dir in [
+            todeskSupport, todeskPrefs, todeskCaches, autodeskSupport, autodeskMas, todesktopSupport,
+            vscodeSupport, vscodeCache, vscodeShipIt, xcodeCache, codeBuddy, marsCode, obsStudioSupport, discordCodeCache,
+            wordContainerPayload, microsoftWordSupport, onePasswordSupport, microsoftEdgeNested, microsoftEdgeFlat,
+            obsSupport, obsidianSupport, qqSupport, qqMusicSupport, qqMusicCache, foreignSparkle, foreignOrgSparkle
+        ] {
+            try createDirectoryWithPayload(at: dir)
+        }
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("strict-records.plist")),
+            isSandboxedApplication: { _ in false },
+            applicationGroups: { _ in [] }
+        )
+
+        let apps = [todesk, vscode, word, obs, qq, spark]
+        let plan = await scanner.buildAppDataBatchPlan(for: apps, externalRootURL: nil)
+
+        func verify(
+            _ app: AppItem,
+            expectedIncluded: [URL],
+            expectedExcluded: [URL],
+            line: UInt = #line
+        ) async {
+            let detailPaths = Set(await scanner.scanLibraryDirs(for: app).map { $0.path.standardizedFileURL.path })
+            let batchPaths = Set((plan.targetsByAppID[app.id] ?? []).map { $0.item.path.standardizedFileURL.path })
+
+            for url in expectedIncluded {
+                let path = url.standardizedFileURL.path
+                XCTAssertTrue(detailPaths.contains(path), "\(app.name) detail scan missing \(path)", line: line)
+                XCTAssertTrue(batchPaths.contains(path), "\(app.name) batch plan missing \(path)", line: line)
+            }
+            for url in expectedExcluded {
+                let path = url.standardizedFileURL.path
+                XCTAssertFalse(detailPaths.contains(path), "\(app.name) detail scan unexpectedly matched \(path)", line: line)
+                XCTAssertFalse(batchPaths.contains(path), "\(app.name) batch plan unexpectedly matched \(path)", line: line)
+            }
+        }
+
+        await verify(
+            todesk,
+            expectedIncluded: [todeskSupport, todeskPrefs, todeskCaches],
+            expectedExcluded: [autodeskSupport, autodeskMas, todesktopSupport]
+        )
+        await verify(
+            vscode,
+            expectedIncluded: [vscodeSupport, vscodeCache, vscodeShipIt],
+            expectedExcluded: [xcodeCache, codeBuddy, marsCode, obsStudioSupport, discordCodeCache]
+        )
+        let wordContainerRoot = library.appendingPathComponent("Containers/com.microsoft.Word")
+        let wordDetailPaths = Set(await scanner.scanLibraryDirs(for: word).map { $0.path.standardizedFileURL.path })
+        let wordBatchPaths = Set((plan.targetsByAppID[word.id] ?? []).map { $0.item.path.standardizedFileURL.path })
+        XCTAssertTrue(wordDetailPaths.contains(wordContainerPayload.standardizedFileURL.path))
+        XCTAssertTrue(wordBatchPaths.contains(wordContainerRoot.standardizedFileURL.path))
+        for expected in [microsoftWordSupport] {
+            XCTAssertTrue(wordDetailPaths.contains(expected.standardizedFileURL.path))
+            XCTAssertTrue(wordBatchPaths.contains(expected.standardizedFileURL.path))
+        }
+        for excluded in [onePasswordSupport, microsoftEdgeNested, microsoftEdgeFlat] {
+            XCTAssertFalse(wordDetailPaths.contains(excluded.standardizedFileURL.path))
+            XCTAssertFalse(wordBatchPaths.contains(excluded.standardizedFileURL.path))
+        }
+        await verify(
+            obs,
+            expectedIncluded: [obsSupport],
+            expectedExcluded: [obsidianSupport]
+        )
+        await verify(
+            qq,
+            expectedIncluded: [qqSupport],
+            expectedExcluded: [qqMusicSupport, qqMusicCache]
+        )
+        await verify(
+            spark,
+            expectedIncluded: [],
+            expectedExcluded: [foreignSparkle, foreignOrgSparkle]
+        )
+    }
+
+    func testGroupContainerDiscoveryUsesEntitlementsAndExactBundleIdentity() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let wechatURL = try createAppBundle(named: "WeChat.app", bundleID: "com.tencent.xinWeChat", in: workspace.appsURL)
+        let todeskURL = try createAppBundle(named: "ToDesk.app", bundleID: "com.youqu.todesk.mac", in: workspace.appsURL)
+        let wordURL = try createAppBundle(named: "Microsoft Word.app", bundleID: "com.microsoft.Word", in: workspace.appsURL)
+
+        let wechat = AppItem(name: "WeChat.app", path: wechatURL, status: AppStatus.local)
+        let todesk = AppItem(name: "ToDesk.app", path: todeskURL, status: AppStatus.local)
+        let word = AppItem(name: "Microsoft Word.app", path: wordURL, status: AppStatus.local)
+
+        let groupBase = workspace.homeURL.appendingPathComponent("Library/Group Containers")
+        let wechatTeamGroup = groupBase.appendingPathComponent("5A4RE8SF68.com.tencent.xinWeChat")
+        let wechatAppleGroup = groupBase.appendingPathComponent("group.com.tencent.xinWeChat")
+        let autodeskGroup = groupBase.appendingPathComponent("UBF8T346G9.com.autodesk.shared")
+        let unrelatedToPrefixGroup = groupBase.appendingPathComponent("TO12345678.com.other.unrelated")
+        let msSharedGroup = groupBase.appendingPathComponent("UBF8T346G9.ms")
+        let msOtherGroup = groupBase.appendingPathComponent("UBF8T346G9.other")
+
+        for dir in [wechatTeamGroup, wechatAppleGroup, autodeskGroup, unrelatedToPrefixGroup, msSharedGroup, msOtherGroup] {
+            try createDirectoryWithPayload(at: dir)
+        }
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("group-records.plist")),
+            isSandboxedApplication: { _ in false },
+            applicationGroups: { url in
+                url.standardizedFileURL == wordURL.standardizedFileURL ? ["UBF8T346G9.ms"] : []
+            }
+        )
+
+        let apps = [wechat, todesk, word]
+        let plan = await scanner.buildAppDataBatchPlan(for: apps, externalRootURL: nil)
+
+        let wechatDetailGroups = Set(await scanner.scanLibraryDirs(for: wechat).filter { $0.type == .groupContainers }.map { $0.path.standardizedFileURL.path })
+        let wechatBatchGroups = Set((plan.targetsByAppID[wechat.id] ?? []).filter { $0.item.type == .groupContainers }.map { $0.item.path.standardizedFileURL.path })
+        XCTAssertEqual(wechatDetailGroups, Set([wechatTeamGroup.standardizedFileURL.path, wechatAppleGroup.standardizedFileURL.path]))
+        XCTAssertEqual(wechatBatchGroups, Set([wechatTeamGroup.standardizedFileURL.path, wechatAppleGroup.standardizedFileURL.path]))
+
+        let todeskDetailGroups = await scanner.scanLibraryDirs(for: todesk).filter { $0.type == .groupContainers }
+        let todeskBatchGroups = (plan.targetsByAppID[todesk.id] ?? []).filter { $0.item.type == .groupContainers }
+        XCTAssertTrue(todeskDetailGroups.isEmpty)
+        XCTAssertTrue(todeskBatchGroups.isEmpty)
+
+        let wordDetailGroups = Set(await scanner.scanLibraryDirs(for: word).filter { $0.type == .groupContainers }.map { $0.path.standardizedFileURL.path })
+        let wordBatchGroups = Set((plan.targetsByAppID[word.id] ?? []).filter { $0.item.type == .groupContainers }.map { $0.item.path.standardizedFileURL.path })
+        XCTAssertEqual(wordDetailGroups, Set([msSharedGroup.standardizedFileURL.path]))
+        XCTAssertEqual(wordBatchGroups, Set([msSharedGroup.standardizedFileURL.path]))
+        XCTAssertFalse(wordDetailGroups.contains(msOtherGroup.standardizedFileURL.path))
+    }
+
+    func testStableChromeDoesNotClaimBetaCacheByBundleIdentifierPrefix() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let chromeURL = try createAppBundle(named: "Google Chrome.app", bundleID: "com.google.Chrome", in: workspace.appsURL)
+        let betaURL = try createAppBundle(named: "Google Chrome Beta.app", bundleID: "com.google.Chrome.beta", in: workspace.appsURL)
+        let chrome = AppItem(name: "Google Chrome.app", path: chromeURL, status: AppStatus.local)
+        let beta = AppItem(name: "Google Chrome Beta.app", path: betaURL, status: AppStatus.local)
+
+        let caches = workspace.homeURL.appendingPathComponent("Library/Caches")
+        let stableCache = caches.appendingPathComponent("com.google.Chrome")
+        let betaCache = caches.appendingPathComponent("com.google.Chrome.beta")
+        let stableUpdater = caches.appendingPathComponent("com.google.Chrome.ShipIt")
+        let betaNamedCache = caches.appendingPathComponent("Google Chrome Beta")
+        let support = workspace.homeURL.appendingPathComponent("Library/Application Support")
+        let stableProfile = support.appendingPathComponent("Google/Chrome")
+        let stableProfileCache = support.appendingPathComponent("Google/ChromeCache")
+        let betaProfile = support.appendingPathComponent("Google/Chrome Beta")
+        let devProfile = support.appendingPathComponent("Google/Chrome Dev")
+        let groupBase = workspace.homeURL.appendingPathComponent("Library/Group Containers")
+        let stableGroup = groupBase.appendingPathComponent("EQHXZ8M8AV.group.com.google.Chrome")
+        let betaGroup = groupBase.appendingPathComponent("EQHXZ8M8AV.group.com.google.Chrome.beta")
+        for path in [
+            stableCache, betaCache, stableUpdater, betaNamedCache,
+            stableProfile, stableProfileCache, betaProfile, devProfile,
+            stableGroup, betaGroup
+        ] {
+            try createDirectoryWithPayload(at: path)
+        }
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("mounts.plist")),
+            isSandboxedApplication: { _ in false },
+            applicationGroups: { _ in [] }
+        )
+
+        let expectedStable: Set<URL> = [
+            stableCache.standardizedFileURL,
+            stableUpdater.standardizedFileURL,
+            stableProfile.standardizedFileURL,
+            stableProfileCache.standardizedFileURL,
+            stableGroup.standardizedFileURL
+        ]
+        let expectedBeta: Set<URL> = [
+            betaCache.standardizedFileURL,
+            betaNamedCache.standardizedFileURL,
+            betaProfile.standardizedFileURL,
+            betaGroup.standardizedFileURL
+        ]
+
+        let stableResult = await scanner.scanLibraryDirsWithDiagnostics(for: chrome)
+        XCTAssertEqual(Set(stableResult.items.map { $0.path.standardizedFileURL }), expectedStable)
+        let betaResult = await scanner.scanLibraryDirsWithDiagnostics(for: beta)
+        XCTAssertEqual(Set(betaResult.items.map { $0.path.standardizedFileURL }), expectedBeta)
+
+        let plan = await scanner.buildAppDataBatchPlan(for: [chrome, beta], externalRootURL: nil)
+        XCTAssertEqual(
+            Set((plan.targetsByAppID[chrome.id] ?? []).map { $0.item.path.standardizedFileURL }),
+            expectedStable
+        )
+        XCTAssertEqual(
+            Set((plan.targetsByAppID[beta.id] ?? []).map { $0.item.path.standardizedFileURL }),
+            expectedBeta
+        )
+
+        let forgedBetaForStable = DataDirItem(
+            name: "Chrome Beta",
+            path: betaProfile,
+            type: .applicationSupport,
+            priority: .critical,
+            description: "",
+            isMigratable: true
+        )
+        XCTAssertThrowsError(try AppDataMigrationPreparation.refreshedItem(forgedBetaForStable, result: stableResult) { _ in
+            DirectorySizeResult(bytes: 1024)
+        })
+        let forgedStableForBeta = DataDirItem(
+            name: "Chrome",
+            path: stableProfile,
+            type: .applicationSupport,
+            priority: .critical,
+            description: "",
+            isMigratable: true
+        )
+        XCTAssertThrowsError(try AppDataMigrationPreparation.refreshedItem(forgedStableForBeta, result: betaResult) { _ in
+            DirectorySizeResult(bytes: 1024)
+        })
+    }
+
+    func testLegacyManagedSymlinkUnderMatchedParentRetainsRestoreEntry() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let vscodeURL = try createAppBundle(
+            named: "Visual Studio Code.app",
+            bundleID: "com.microsoft.VSCode",
+            in: workspace.appsURL
+        )
+        let vscode = AppItem(name: "Visual Studio Code.app", path: vscodeURL, status: AppStatus.local)
+
+        let codeDir = workspace.homeURL.appendingPathComponent("Library/Application Support/Code")
+        let localCodeCache = codeDir.appendingPathComponent("Code Cache")
+        let externalCodeCache = workspace.externalRootURL.appendingPathComponent("Application Support/Code/Code Cache")
+        try createDirectoryWithPayload(at: codeDir)
+        try createDirectoryWithPayload(at: externalCodeCache)
+        try writeManagedLinkMetadata(
+            sourcePath: localCodeCache,
+            destinationPath: externalCodeCache,
+            dataDirType: DataDirType.applicationSupport.rawValue
+        )
+        try fileManager.createSymbolicLink(at: localCodeCache, withDestinationURL: externalCodeCache)
+
+        // 无关父目录 CherryStudio 下的受管软链仍不得串入 VS Code
+        let cherryDir = workspace.homeURL.appendingPathComponent("Library/Application Support/CherryStudio")
+        let foreignCodeCache = cherryDir.appendingPathComponent("Code Cache")
+        let externalForeignCache = workspace.externalRootURL.appendingPathComponent("Application Support/CherryStudio/Code Cache")
+        try createDirectoryWithPayload(at: cherryDir)
+        try createDirectoryWithPayload(at: externalForeignCache)
+        try writeManagedLinkMetadata(
+            sourcePath: foreignCodeCache,
+            destinationPath: externalForeignCache,
+            dataDirType: DataDirType.applicationSupport.rawValue
+        )
+        try fileManager.createSymbolicLink(at: foreignCodeCache, withDestinationURL: externalForeignCache)
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("mounts.plist")),
+            isSandboxedApplication: { _ in false },
+            applicationGroups: { _ in [] }
+        )
+
+        let detailItems = await scanner.scanLibraryDirs(for: vscode, externalRootURL: workspace.externalRootURL)
+        let detailByPath = Dictionary(uniqueKeysWithValues: detailItems.map { ($0.path.standardizedFileURL, $0) })
+        let detailChild = try XCTUnwrap(detailByPath[localCodeCache.standardizedFileURL], "已命中父目录下的旧受管软链应保留迁回入口")
+        XCTAssertEqual(detailChild.status, DataDirStatus.linked)
+        XCTAssertTrue(detailChild.canRestore)
+        XCTAssertEqual(detailChild.linkedDestination?.standardizedFileURL, externalCodeCache.standardizedFileURL)
+        XCTAssertNil(detailByPath[foreignCodeCache.standardizedFileURL], "无关应用父目录下的旧受管软链不得串入 VS Code")
+
+        let plan = await scanner.buildAppDataBatchPlan(for: [vscode], externalRootURL: workspace.externalRootURL)
+        let batchByPath = Dictionary(uniqueKeysWithValues: (plan.targetsByAppID[vscode.id] ?? []).map {
+            ($0.item.path.standardizedFileURL, $0.item)
+        })
+        let batchChild = try XCTUnwrap(batchByPath[localCodeCache.standardizedFileURL], "左侧批量应保留旧受管软链")
+        XCTAssertEqual(batchChild.status, DataDirStatus.linked)
+        XCTAssertTrue(batchChild.canRestore)
+        XCTAssertNil(batchByPath[foreignCodeCache.standardizedFileURL])
+    }
+
 }

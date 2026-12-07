@@ -38,9 +38,9 @@ If **App Management** or **Full Disk Access** is already enabled in System Setti
 
 ## App Icon {#app-icon}
 
-The “App Icon” card in the **General & Readiness** tab switches between four icons: **Liquid Glass** (default), **Azure**, **Frost** and **Classic**. The Dock and in-app icon change immediately after you click; restarting AppPorts is not required.
+The “App Icon” card in the **General & Readiness** tab switches between four icons: **Liquid Glass** (default), **Azure**, **Frost** and **Classic**. Clicking an option updates the Dock, Finder and in-app icon globally right away; restarting AppPorts is not required.
 
-This setting applies only while the app is running. After you quit, Finder still shows the default icon. Switching does not modify the `.app` bundle and does not affect the app signature or updates.
+Your selection persists in both the Dock and Finder after quitting or updating AppPorts, and choosing **Liquid Glass** restores the native dynamic bundle icon. When AppPorts runs from a read-only disk image or non-writable folder, it falls back to a runtime-only switch.
 
 ## App Store and non-native apps {#app-store}
 

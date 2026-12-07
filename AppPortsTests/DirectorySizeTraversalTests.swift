@@ -274,6 +274,65 @@ final class DirectorySizeTraversalTests: XCTestCase {
         XCTAssertTrue(local.readIssues.contains { $0.isPermissionDenied })
     }
 
+    func testAppBundleBytesSkipsHiddenTreesCountsSymlinksAndEnforcesLimit() throws {
+        let root = try workspace()
+        defer { try? manager.removeItem(at: root) }
+
+        let dotDir = root.appendingPathComponent(".dot")
+        let hiddenDir = root.appendingPathComponent("hidden")
+        let visibleDir = root.appendingPathComponent("visible")
+        for dir in [dotDir, hiddenDir, visibleDir] {
+            try manager.createDirectory(at: dir, withIntermediateDirectories: false)
+            try Data(repeating: 1, count: 19).write(to: dir.appendingPathComponent("file"))
+        }
+        try Data(repeating: 2, count: 11).write(to: visibleDir.appendingPathComponent(".hidden-file"))
+        let hiddenFile = visibleDir.appendingPathComponent("finder-hidden")
+        try Data(repeating: 3, count: 13).write(to: hiddenFile)
+        XCTAssertEqual(chflags(hiddenDir.path, UInt32(UF_HIDDEN)), 0)
+        XCTAssertEqual(chflags(hiddenFile.path, UInt32(UF_HIDDEN)), 0)
+        try manager.createSymbolicLink(atPath: root.appendingPathComponent("link").path, withDestinationPath: "visible")
+        try manager.createSymbolicLink(atPath: root.appendingPathComponent("dangling").path, withDestinationPath: "absent")
+
+        let logical = DirectorySizeTraversal.measureAppBundleBytes(at: root, countsSymlinks: false)
+        XCTAssertFalse(logical.truncated)
+        XCTAssertEqual(logical.bytes, 19)
+
+        let portal = DirectorySizeTraversal.measureAppBundleBytes(at: root, countsSymlinks: true)
+        XCTAssertFalse(portal.truncated)
+        XCTAssertEqual(portal.bytes, 19 + 7 + 6)
+
+        let capped = DirectorySizeTraversal.measureAppBundleBytes(at: root, countsSymlinks: false, maxEntries: 2)
+        XCTAssertTrue(capped.truncated)
+    }
+
+    func testDiskScanSchedulerPropagatesCancellationOnBackgroundQueue() async throws {
+        let root = try workspace()
+        defer { try? manager.removeItem(at: root) }
+
+        let started = expectation(description: "operation started")
+        let cancelledObserved = expectation(description: "cancellation observed")
+
+        let task = Task {
+            await DiskScanScheduler.run(at: root) { isCancelled in
+                started.fulfill()
+                let deadline = Date().addingTimeInterval(2.0)
+                while !isCancelled() && Date() < deadline {
+                    usleep(1_000)
+                }
+                if isCancelled() {
+                    cancelledObserved.fulfill()
+                }
+                return isCancelled()
+            }
+        }
+
+        await fulfillment(of: [started], timeout: 2.0)
+        task.cancel()
+        await fulfillment(of: [cancelledObserved], timeout: 2.0)
+        let wasCancelled = await task.value
+        XCTAssertTrue(wasCancelled)
+    }
+
     private func workspace() throws -> URL {
         let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try manager.createDirectory(at: root, withIntermediateDirectories: true)

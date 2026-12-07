@@ -35,6 +35,17 @@ final class AppIconManagerTests: XCTestCase {
         XCTAssertNil(AppIconChoice.liquidGlass.resourceName)
         XCTAssertNil(AppIconManager.resourceURL(for: .liquidGlass, in: .main))
 
+        for choice in AppIconChoice.allCases {
+            let previewURL = try XCTUnwrap(
+                AppIconManager.previewResourceURL(for: choice, in: .main),
+                "缺少内嵌预览图标资源: \(choice.rawValue)"
+            )
+            XCTAssertTrue(FileManager.default.fileExists(atPath: previewURL.path))
+            let previewImage = try XCTUnwrap(NSImage(contentsOf: previewURL))
+            XCTAssertGreaterThan(previewImage.size.width, 0)
+            XCTAssertGreaterThan(previewImage.size.height, 0)
+        }
+
         for choice in [AppIconChoice.azure, .frost, .classic] {
             let url = try XCTUnwrap(
                 AppIconManager.resourceURL(for: choice, in: .main),
@@ -51,63 +62,194 @@ final class AppIconManagerTests: XCTestCase {
         }
     }
 
-    func testSelectingEachChoicePersistsPreferenceAndAppliesExpectedOverride() {
+    func testSelectingEachChoicePersistsPreferenceAndAppliesExpectedOverride() throws {
+        let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("AppPortsIconTest-\(UUID().uuidString)")
+        let fakeAppURL = tempRoot.appendingPathComponent("AppPorts.app")
+        try FileManager.default.createDirectory(
+            at: fakeAppURL.appendingPathComponent("Contents/Resources/AppIcons"),
+            withIntermediateDirectories: true
+        )
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        for choice in AppIconChoice.allCases {
+            let src = try XCTUnwrap(AppIconManager.previewResourceURL(for: choice, in: .main))
+            try FileManager.default.copyItem(
+                at: src,
+                to: fakeAppURL.appendingPathComponent("Contents/Resources/AppIcons/\(src.lastPathComponent)")
+            )
+        }
+        let fakeBundle = try XCTUnwrap(Bundle(url: fakeAppURL))
+
         var appliedImages: [NSImage?] = []
+        var persistedCalls: [(hasImage: Bool, url: URL)] = []
+        var dockNotifications: [AppIconChoice] = []
+        var simulatedCustomIconOnDisk = false
         let fallbackIcon = NSImage(size: NSSize(width: 64, height: 64))
+
         let manager = AppIconManager(
             defaults: defaults,
-            bundle: .main,
+            bundle: fakeBundle,
             appliesInTests: true,
             defaultIconProvider: { fallbackIcon },
-            applyImage: { appliedImages.append($0) }
+            applyImage: { appliedImages.append($0) },
+            persistBundleIcon: { image, url in
+                persistedCalls.append((image != nil, url))
+                let marker = url.appendingPathComponent("Icon\r")
+                if image != nil {
+                    FileManager.default.createFile(atPath: marker.path, contents: Data())
+                    simulatedCustomIconOnDisk = true
+                } else {
+                    try? FileManager.default.removeItem(at: marker)
+                    simulatedCustomIconOnDisk = false
+                }
+                return true
+            },
+            notifyDockPlugin: { dockNotifications.append($0) }
         )
 
         XCTAssertEqual(manager.selectedChoice, .liquidGlass)
+        XCTAssertFalse(manager.bundleIconPersistenceDegraded)
 
         manager.select(.azure)
         XCTAssertEqual(defaults.string(forKey: AppIconManager.defaultsKey), "azure")
         XCTAssertEqual(manager.selectedChoice, .azure)
         XCTAssertNotNil(appliedImages.last ?? nil)
-        XCTAssertEqual(manager.currentIconImage.size, appliedImages.last??.size)
+        XCTAssertTrue(simulatedCustomIconOnDisk)
+        XCTAssertEqual(dockNotifications.last, .azure)
+        XCTAssertNotNil(defaults.string(forKey: AppIconManager.persistedBundleMarkerKey))
 
         manager.select(.frost)
         XCTAssertEqual(defaults.string(forKey: AppIconManager.defaultsKey), "frost")
         XCTAssertEqual(manager.selectedChoice, .frost)
         XCTAssertNotNil(appliedImages.last ?? nil)
+        XCTAssertEqual(dockNotifications.last, .frost)
 
         manager.select(.classic)
         XCTAssertEqual(defaults.string(forKey: AppIconManager.defaultsKey), "classic")
         XCTAssertEqual(manager.selectedChoice, .classic)
         XCTAssertNotNil(appliedImages.last ?? nil)
+        XCTAssertEqual(dockNotifications.last, .classic)
 
         manager.select(.liquidGlass)
         XCTAssertEqual(defaults.string(forKey: AppIconManager.defaultsKey), "liquidGlass")
         XCTAssertEqual(manager.selectedChoice, .liquidGlass)
         XCTAssertEqual(appliedImages.count, 4)
         XCTAssertNil(appliedImages[3])
-        XCTAssertTrue(manager.currentIconImage === fallbackIcon)
+        XCTAssertFalse(simulatedCustomIconOnDisk)
+        XCTAssertEqual(persistedCalls.last?.hasImage, false)
+        XCTAssertNil(defaults.string(forKey: AppIconManager.persistedBundleMarkerKey))
+        XCTAssertEqual(dockNotifications, [.azure, .frost, .classic, .liquidGlass])
+        XCTAssertGreaterThan(manager.currentIconImage.size.width, fallbackIcon.size.width)
     }
 
-    func testApplyStoredIconIfNeededRestoresPersistedCustomChoice() {
+    func testApplyStoredIconIfNeededRestoresPersistedCustomChoiceAndRepairsMissingBundleIcon() throws {
+        let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("AppPortsIconRestore-\(UUID().uuidString)")
+        let fakeAppURL = tempRoot.appendingPathComponent("AppPorts.app")
+        try FileManager.default.createDirectory(
+            at: fakeAppURL.appendingPathComponent("Contents/Resources/AppIcons"),
+            withIntermediateDirectories: true
+        )
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let classicSrc = try XCTUnwrap(AppIconManager.resourceURL(for: .classic, in: .main))
+        try FileManager.default.copyItem(
+            at: classicSrc,
+            to: fakeAppURL.appendingPathComponent("Contents/Resources/AppIcons/\(classicSrc.lastPathComponent)")
+        )
+        let fakeBundle = try XCTUnwrap(Bundle(url: fakeAppURL))
+
         defaults.set(AppIconChoice.classic.rawValue, forKey: AppIconManager.defaultsKey)
 
         var appliedCount = 0
+        var persistedCount = 0
         var lastApplied: NSImage?
+        var lastNotified: AppIconChoice?
         let manager = AppIconManager(
             defaults: defaults,
-            bundle: .main,
+            bundle: fakeBundle,
             appliesInTests: true,
             defaultIconProvider: { NSImage(size: NSSize(width: 64, height: 64)) },
             applyImage: { image in
                 appliedCount += 1
                 lastApplied = image
-            }
+            },
+            persistBundleIcon: { image, url in
+                persistedCount += 1
+                if image != nil {
+                    FileManager.default.createFile(atPath: url.appendingPathComponent("Icon\r").path, contents: Data())
+                }
+                return true
+            },
+            notifyDockPlugin: { lastNotified = $0 }
         )
 
         manager.applyStoredIconIfNeeded()
         XCTAssertEqual(manager.selectedChoice, .classic)
         XCTAssertEqual(appliedCount, 1)
+        XCTAssertEqual(persistedCount, 1)
         XCTAssertNotNil(lastApplied)
+        XCTAssertEqual(lastNotified, .classic)
+
+        // Second launch with unchanged bundle and existing Icon\r skips redundant disk rewrite.
+        manager.applyStoredIconIfNeeded()
+        XCTAssertEqual(persistedCount, 1)
+    }
+
+    func testReadOnlyBundleMarksDegradedStateWhileKeepingRuntimeSwitch() throws {
+        let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("AppPortsIconReadOnly-\(UUID().uuidString)")
+        let fakeAppURL = tempRoot.appendingPathComponent("AppPorts.app")
+        try FileManager.default.createDirectory(
+            at: fakeAppURL.appendingPathComponent("Contents/Resources/AppIcons"),
+            withIntermediateDirectories: true
+        )
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let azureSrc = try XCTUnwrap(AppIconManager.resourceURL(for: .azure, in: .main))
+        try FileManager.default.copyItem(
+            at: azureSrc,
+            to: fakeAppURL.appendingPathComponent("Contents/Resources/AppIcons/\(azureSrc.lastPathComponent)")
+        )
+        let fakeBundle = try XCTUnwrap(Bundle(url: fakeAppURL))
+
+        var runtimeApplied: NSImage?
+        let manager = AppIconManager(
+            defaults: defaults,
+            bundle: fakeBundle,
+            appliesInTests: true,
+            defaultIconProvider: { NSImage(size: NSSize(width: 64, height: 64)) },
+            applyImage: { runtimeApplied = $0 },
+            persistBundleIcon: { _, _ in false },
+            notifyDockPlugin: { _ in }
+        )
+
+        manager.select(.azure)
+        XCTAssertEqual(manager.selectedChoice, .azure)
+        XCTAssertNotNil(runtimeApplied)
+        XCTAssertTrue(manager.bundleIconPersistenceDegraded)
+    }
+
+    func testBundledDockTilePluginExistsAndConformsToProtocol() throws {
+        XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "NSDockTilePlugIn") as? String, "DockTilePlugin.plugin")
+        let pluginURL = try XCTUnwrap(Bundle.main.builtInPlugInsURL?.appendingPathComponent("DockTilePlugin.plugin"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: pluginURL.path))
+        let pluginBundle = try XCTUnwrap(Bundle(url: pluginURL))
+        let principalClass: AnyClass = try XCTUnwrap(pluginBundle.principalClass)
+        XCTAssertTrue(principalClass.conforms(to: NSDockTilePlugIn.self))
+    }
+
+    func testApplyWorkspaceBundleIconWritesAndClearsCustomFinderIconOnTemporaryApp() throws {
+        let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("AppPortsWorkspaceIcon-\(UUID().uuidString)")
+        let tempApp = tempRoot.appendingPathComponent("Synthetic.app")
+        try FileManager.default.createDirectory(at: tempApp.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        XCTAssertFalse(AppIconManager.hasCustomFinderIcon(at: tempApp))
+        let icon = try XCTUnwrap(AppIconManager.bundledImage(for: .azure, in: .main))
+        XCTAssertTrue(AppIconManager.applyWorkspaceBundleIcon(icon, to: tempApp))
+        XCTAssertTrue(AppIconManager.hasCustomFinderIcon(at: tempApp))
+
+        XCTAssertTrue(AppIconManager.applyWorkspaceBundleIcon(nil, to: tempApp))
+        XCTAssertFalse(AppIconManager.hasCustomFinderIcon(at: tempApp))
     }
 
     func testDefaultTestHostGuardSkipsApplyingToApplication() {
