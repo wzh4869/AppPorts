@@ -7,30 +7,46 @@
 
 import Foundation
 
+private final class CustomDirectoryFileManager: @unchecked Sendable {
+    let value: FileManager
+
+    init(_ value: FileManager) {
+        self.value = value
+    }
+}
+
 actor CustomDirScanner {
+    typealias SizeTraversal = @Sendable (URL, @Sendable () -> Bool) -> DirectorySizeResult
+
     private let fileManager: FileManager
     private let mountStore: ContainerMountStore
     private let isMountPoint: @Sendable (URL) -> Bool
     private let volumeStateProvider: @Sendable (String) -> DiskUtility.VolumePresenceAndLockState
+    private let sizeTraversal: SizeTraversal
+    private let sizeCache: ToolDirectorySizeCacheStore
 
     init(fileManager: FileManager = .default,
          mountStore: ContainerMountStore = .shared,
          isMountPoint: @escaping @Sendable (URL) -> Bool = { DiskUtility.isMountPoint($0) },
          volumeState: @escaping @Sendable (String) -> DiskUtility.VolumePresenceAndLockState = {
              DiskUtility.volumePresenceAndLockState($0)
-         }) {
+         },
+         sizeTraversal: SizeTraversal? = nil,
+         sizeCache: ToolDirectorySizeCacheStore = .customDirectories) {
         self.fileManager = fileManager
         self.mountStore = mountStore
         self.isMountPoint = isMountPoint
         self.volumeStateProvider = volumeState
+        self.sizeCache = sizeCache
+        let fileManagerBox = CustomDirectoryFileManager(fileManager)
+        self.sizeTraversal = sizeTraversal ?? { url, shouldCancel in
+            measureDirectorySize(at: url, fileManager: fileManagerBox.value, useCache: false,
+                                 isMountPoint: isMountPoint, shouldCancel: shouldCancel)
+        }
     }
 
     /// 单次扫描内的卷存活状态缓存，避免同一块盘被反复查询。
     private var volumeStateCache: [String: DiskUtility.VolumePresenceAndLockState] = [:]
-
-    private func mountRecord(for url: URL) -> ContainerMountRecord? {
-        mountStore.record(forMountPoint: url)
-    }
 
     private func volumeState(for volumeUUID: String) -> DiskUtility.VolumePresenceAndLockState {
         let key = volumeUUID.uppercased()
@@ -42,56 +58,152 @@ actor CustomDirScanner {
 
     private(set) var sizeCacheUpdatedAt: Date?
 
-    func scan(configs: [CustomDirConfig], calculateSizes: Bool = false,
-              forceSizeRefresh: Bool = false) -> [CustomDirPair] {
-        let cache = ToolDirectorySizeCacheStore.customDirectories
-        var snapshot = calculateSizes ? cache.load() : .init()
-        let originalEntries = snapshot.entries
+    func scan(configs: [CustomDirConfig], mountRecords suppliedMountRecords: [ContainerMountRecord]? = nil,
+              calculateSizes: Bool = false, forceSizeRefresh: Bool = false) async -> [CustomDirPair] {
+        let mountRecords = suppliedMountRecords ?? mountStore.records()
         var result: [CustomDirPair] = []
         for config in configs {
             guard !Task.isCancelled else { return [] }
-            var pair = scan(config: config, calculateSizes: false)
-            if calculateSizes {
-                applyCachedSize(to: &pair.local, snapshot: &snapshot, forceRefresh: forceSizeRefresh)
-                applyCachedSize(to: &pair.external, snapshot: &snapshot, forceRefresh: forceSizeRefresh)
-            }
-            result.append(pair)
+            result.append(scan(config: config, mountRecords: mountRecords))
         }
-        guard !Task.isCancelled else { return [] }
         if calculateSizes {
-            let keys = Set(result.flatMap { [$0.local.id, $0.external.id] })
-            snapshot.entries = snapshot.entries.filter { keys.contains($0.key) }
-            if snapshot.entries != originalEntries { cache.save(snapshot) }
-            sizeCacheUpdatedAt = snapshot.updatedAt
+            return await measureSizes(for: result, forceRefresh: forceSizeRefresh)
         }
         return result
     }
 
-    private func applyCachedSize(to entry: inout CustomDirEntry,
-                                 snapshot: inout ToolDirectorySizeCacheStore.Snapshot,
-                                 forceRefresh: Bool) {
-        guard !Task.isCancelled, fileManager.fileExists(atPath: entry.url.path),
-              let identity = ToolDirectorySizeCacheStore.identity(for: entry.dataDirItem) else {
-            snapshot.entries.removeValue(forKey: entry.id)
-            return
+    func measureSizes(for pairs: [CustomDirPair], forceRefresh: Bool = false) async -> [CustomDirPair] {
+        let cache = sizeCache
+        var snapshot = cache.load()
+        let originalEntries = snapshot.entries
+        var result = pairs
+        var entriesByRoot: [String: [SizeMeasurementRequest]] = [:]
+        var cachedBytesByRoot: [String: Int64] = [:]
+        var rootsWithConflictingCachedSizes: Set<String> = []
+
+        for pairIndex in result.indices {
+            for kind in [CustomDirEntryKind.local, .external] {
+                guard !Task.isCancelled else { return pairs }
+                var entry = kind == .local ? result[pairIndex].local : result[pairIndex].external
+                guard fileManager.fileExists(atPath: entry.url.path),
+                      let identity = cacheIdentity(for: entry),
+                      let measurementURL = entry.dataDirItem.sizeMeasurementURL else {
+                    snapshot.entries.removeValue(forKey: entry.id)
+                    continue
+                }
+
+                let rootURL = measurementURL.resolvingSymlinksInPath().standardizedFileURL
+                let rootPath = rootURL.path
+                let request = SizeMeasurementRequest(pairIndex: pairIndex, kind: kind,
+                                                     identity: identity, rootURL: rootURL)
+                entriesByRoot[rootPath, default: []].append(request)
+                if !forceRefresh, let cached = snapshot.entries[entry.id], cached.identity == identity {
+                    entry.sizeBytes = cached.bytes
+                    entry.size = LocalizedByteCountFormatter.string(fromByteCount: cached.bytes)
+                    if let priorBytes = cachedBytesByRoot[rootPath], priorBytes != cached.bytes {
+                        rootsWithConflictingCachedSizes.insert(rootPath)
+                    } else {
+                        cachedBytesByRoot[rootPath] = cached.bytes
+                    }
+                } else {
+                    snapshot.entries.removeValue(forKey: entry.id)
+                    rootsWithConflictingCachedSizes.insert(rootPath)
+                }
+                set(entry, kind: kind, at: pairIndex, in: &result)
+            }
         }
-        if !forceRefresh, let cached = snapshot.entries[entry.id], cached.identity == identity {
-            entry.sizeBytes = cached.bytes
-            entry.size = LocalizedByteCountFormatter.string(fromByteCount: cached.bytes)
-            return
+
+        let rootsToMeasure = forceRefresh
+            ? entriesByRoot
+            : entriesByRoot.filter { rootsWithConflictingCachedSizes.contains($0.key) }
+        let reusableCachedBytes = forceRefresh
+            ? [:]
+            : cachedBytesByRoot.filter { !rootsWithConflictingCachedSizes.contains($0.key) }
+        let measuredRoots = await measureUncachedRoots(
+            rootsToMeasure,
+            cachedBytesByRoot: reusableCachedBytes
+        )
+        guard !Task.isCancelled else { return pairs }
+        for (rootPath, requests) in entriesByRoot {
+            guard let measured = measuredRoots[rootPath] else { continue }
+            for request in requests {
+                var entry = request.kind == .local
+                    ? result[request.pairIndex].local
+                    : result[request.pairIndex].external
+                entry.sizeBytes = measured.bytes
+                entry.size = LocalizedByteCountFormatter.string(fromByteCount: measured.bytes)
+                if !measured.readIssues.isEmpty { entry.size? += "（统计不完整）".localized }
+                set(entry, kind: request.kind, at: request.pairIndex, in: &result)
+
+                guard measured.isComplete,
+                      request.identity == cacheIdentity(for: entry) else { continue }
+                snapshot.entries[entry.id] = .init(
+                    identity: request.identity,
+                    sourcePath: entry.url.standardizedFileURL.path,
+                    targetPath: request.rootURL.path,
+                    bytes: measured.bytes,
+                    measuredAt: Date()
+                )
+            }
         }
-        snapshot.entries.removeValue(forKey: entry.id)
-        guard applySize(to: &entry), !Task.isCancelled,
-              identity == ToolDirectorySizeCacheStore.identity(for: entry.dataDirItem) else { return }
-        snapshot.entries[entry.id] = .init(identity: identity, sourcePath: entry.url.standardizedFileURL.path,
-            targetPath: entry.url.resolvingSymlinksInPath().standardizedFileURL.path,
-            bytes: entry.sizeBytes, measuredAt: Date())
+
+        guard !Task.isCancelled else { return pairs }
+        let keys = Set(result.flatMap { [$0.local.id, $0.external.id] })
+        snapshot.entries = snapshot.entries.filter { keys.contains($0.key) }
+        if snapshot.entries != originalEntries { cache.save(snapshot) }
+        sizeCacheUpdatedAt = snapshot.updatedAt
+        return result
     }
 
-    private func scan(config: CustomDirConfig, calculateSizes: Bool) -> CustomDirPair {
+    private func measureUncachedRoots(
+        _ requestsByRoot: [String: [SizeMeasurementRequest]],
+        cachedBytesByRoot: [String: Int64]
+    ) async -> [String: DirectorySizeResult] {
+        let sizeTraversal = self.sizeTraversal
+        return await withTaskGroup(of: (String, DirectorySizeResult).self) { group in
+            for (rootPath, requests) in requestsByRoot where cachedBytesByRoot[rootPath] == nil {
+                guard let rootURL = requests.first?.rootURL else { continue }
+                group.addTask {
+                    let measured = await DiskScanScheduler.run(at: rootURL) { isCancelled in
+                        sizeTraversal(rootURL, isCancelled)
+                    }
+                    return (rootPath, measured)
+                }
+            }
+
+            var results = cachedBytesByRoot.mapValues { DirectorySizeResult(bytes: $0) }
+            for await (rootPath, measured) in group {
+                results[rootPath] = measured
+            }
+            return results
+        }
+    }
+
+    private struct SizeMeasurementRequest {
+        let pairIndex: Int
+        let kind: CustomDirEntryKind
+        let identity: String
+        let rootURL: URL
+    }
+
+    private func set(_ entry: CustomDirEntry, kind: CustomDirEntryKind,
+                     at pairIndex: Int, in pairs: inout [CustomDirPair]) {
+        if kind == .local { pairs[pairIndex].local = entry }
+        else { pairs[pairIndex].external = entry }
+    }
+
+    private func cacheIdentity(for entry: CustomDirEntry) -> String? {
+        guard let identity = ToolDirectorySizeCacheStore.identity(for: entry.dataDirItem) else { return nil }
+        guard entry.kind == .local, entry.status == CustomDirStatus.linked else { return identity }
+        // Earlier versions measured the symlink node instead of its target.
+        return identity + "\ncustom-linked-target-size-v2"
+    }
+
+    private func scan(config: CustomDirConfig, mountRecords: [ContainerMountRecord]) -> CustomDirPair {
         let localURL = config.localURL
         let externalURL = config.externalDestinationURL
-        let localState = inspectLocal(localURL: localURL, expectedExternalURL: externalURL)
+        let localState = inspectLocal(localURL: localURL, expectedExternalURL: externalURL,
+                                      mountRecords: mountRecords)
         let externalExists = fileManager.fileExists(atPath: externalURL.path)
         let externalStatus: String
 
@@ -103,14 +215,14 @@ actor CustomDirScanner {
             externalStatus = CustomDirStatus.missing
         }
 
-        var localEntry = CustomDirEntry(
+        let localEntry = CustomDirEntry(
             config: config,
             kind: .local,
             url: localURL,
             status: localState.status,
             linkedDestination: localState.linkedDestination
         )
-        var externalEntry = CustomDirEntry(
+        let externalEntry = CustomDirEntry(
             config: config,
             kind: .external,
             url: externalURL,
@@ -118,18 +230,16 @@ actor CustomDirScanner {
             linkedDestination: localState.status == CustomDirStatus.linked ? localURL : nil
         )
 
-        if calculateSizes {
-            applySize(to: &localEntry)
-            applySize(to: &externalEntry)
-        }
-
         return CustomDirPair(config: config, local: localEntry, external: externalEntry)
     }
 
-    private func inspectLocal(localURL: URL, expectedExternalURL: URL) -> (status: String, linkedDestination: URL?) {
+    private func inspectLocal(localURL: URL, expectedExternalURL: URL,
+                              mountRecords: [ContainerMountRecord]) -> (status: String, linkedDestination: URL?) {
         // 卷挂载与容器数据共用同一份账本：按挂载点路径匹配，不区分目录类型。
         // 命中后不再按符号链接判定，否则已挂载的目录会被当成普通本地目录。
-        if let record = mountRecord(for: localURL) {
+        if let record = mountRecords.first(where: {
+            DataPathTopology.relationship($0.mountPointPath, localURL.path) == .same
+        }) {
             if isMountPoint(localURL) {
                 return (CustomDirStatus.mounted, nil)
             }
@@ -161,18 +271,6 @@ actor CustomDirScanner {
         }
 
         return (CustomDirStatus.missing, nil)
-    }
-
-    @discardableResult
-    private func applySize(to entry: inout CustomDirEntry) -> Bool {
-        guard fileManager.fileExists(atPath: entry.url.path) else { return false }
-        // Our persistent cache controls reuse. A manual refresh must bypass
-        // the shared in-memory directory-size cache as well.
-        let measured = measureDirectorySize(at: entry.url, fileManager: fileManager, useCache: false)
-        entry.sizeBytes = measured.bytes
-        entry.size = LocalizedByteCountFormatter.string(fromByteCount: measured.bytes)
-        if !measured.readIssues.isEmpty { entry.size? += "（统计不完整）".localized }
-        return measured.readIssues.isEmpty
     }
 
     private func isSymbolicLink(at url: URL) -> Bool {

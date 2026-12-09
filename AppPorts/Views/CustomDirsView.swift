@@ -50,9 +50,9 @@ struct CustomDirsView: View {
     @State private var selectedLocalIDs: Set<String> = []
     @State private var selectedExternalIDs: Set<String> = []
     @State private var isScanning = false
+    @State private var areMigrationRecordsReady = false
     @State private var refreshRequestID: UUID?
     @State private var directoryRefreshTask: Task<Void, Never>?
-    @State private var recordRefreshTask: Task<Void, Never>?
     @State private var isVisible = false
     @State private var showAddSheet = false
     @State private var showError = false
@@ -208,7 +208,7 @@ struct CustomDirsView: View {
                 .padding(.bottom, 10)
                 .padding(.top, 2)
             }
-            .disabled(operationState.blocksInteraction)
+            .disabled(operationState.blocksInteraction || !areMigrationRecordsReady)
 
 
         }
@@ -247,8 +247,14 @@ struct CustomDirsView: View {
             }) else { return }
             invalidateRefresh()
         }
-        .onChange(of: operationState.recordsRevision) { _ in refresh() }
-        .onChange(of: configStore.configs) { _ in refresh() }
+        .onChange(of: operationState.recordsRevision) { _ in
+            areMigrationRecordsReady = false
+            refresh()
+        }
+        .onChange(of: configStore.configs) { _ in
+            areMigrationRecordsReady = false
+            refresh()
+        }
         .onDisappear {
             isVisible = false
             invalidateRefresh()
@@ -496,70 +502,111 @@ struct CustomDirsView: View {
     private func refresh(forceSizeRefresh: Bool = false) {
         guard isVisible else { return }
         directoryRefreshTask?.cancel()
-        recordRefreshTask?.cancel()
+        areMigrationRecordsReady = false
         let requestID = UUID()
         let requestedConfigs = configs
         refreshRequestID = requestID
         isScanning = true
 
-        // Directory status/size must not wait for the shared migration journal.
+        guard !requestedConfigs.isEmpty else {
+            pairs = []
+            managedLinks = []
+            retainedTransfers = []
+            areMigrationRecordsReady = true
+            isScanning = false
+            return
+        }
+
         directoryRefreshTask = Task.detached(priority: .userInitiated) {
             let scanner = CustomDirScanner()
-            let result = await scanner.scan(configs: requestedConfigs, calculateSizes: true,
-                                            forceSizeRefresh: forceSizeRefresh)
+            let inspectionTask = Task.detached(priority: .utility) {
+                () -> (ContainerMountStore.Inspection?, String?) in
+                do {
+                    let loaded = try ContainerMountStore.shared.recordsForInspection()
+                    if let validationError = loaded.validationError { throw validationError }
+                    return (loaded, nil)
+                } catch {
+                    return (nil, error.localizedDescription)
+                }
+            }
+
+            let initialResult = await scanner.scan(configs: requestedConfigs, mountRecords: [])
+            guard !Task.isCancelled else {
+                inspectionTask.cancel()
+                return
+            }
+            await MainActor.run {
+                guard isVisible, refreshRequestID == requestID, configs == requestedConfigs else { return }
+                pairs = initialResult
+                selectedLocalIDs.formIntersection(Set(initialResult.map(\.local.id)))
+                selectedExternalIDs.formIntersection(
+                    Set(initialResult.map(\.external.id))
+                        .union(initialResult.filter { $0.config.isVolumeCarrier }.map(\.local.id))
+                )
+            }
+            let (inspection, inspectionError) = await withTaskCancellationHandler {
+                await inspectionTask.value
+            } onCancel: {
+                inspectionTask.cancel()
+            }
+            guard !Task.isCancelled else { return }
+            let links = inspection?.managedLinks.filter { link in
+                requestedConfigs.contains {
+                    DataPathTopology.relationship($0.localURL.path, link.originalPath) == .same
+                }
+            } ?? []
+            let transfers = inspection?.transfers.filter { transfer in
+                requestedConfigs.contains {
+                    DataPathTopology.relationship($0.localURL.path, transfer.originalPath) == .same
+                }
+            } ?? []
+            let relevantMountRecords = inspection?.mounts.filter { record in
+                requestedConfigs.contains {
+                    DataPathTopology.relationship(record.mountPointPath, $0.localURL.path) == .same
+                }
+            } ?? []
+            let statusResult: [CustomDirPair]
+            if relevantMountRecords.isEmpty {
+                statusResult = initialResult
+            } else {
+                statusResult = await scanner.scan(configs: requestedConfigs, mountRecords: relevantMountRecords)
+            }
             guard !Task.isCancelled else { return }
             await MainActor.run {
                 guard isVisible, refreshRequestID == requestID, configs == requestedConfigs else { return }
-                pairs = result
-                selectedLocalIDs.formIntersection(Set(result.map(\.local.id)))
+                pairs = statusResult
+                selectedLocalIDs.formIntersection(Set(statusResult.map(\.local.id)))
                 // 外部列对卷挂载展示的是本地条目（存 local.id），链接行存 external.id，
                 // 两个都要保留，否则每次刷新都会把卷行的选中清掉。
                 selectedExternalIDs.formIntersection(
-                    Set(result.map(\.external.id))
-                        .union(result.filter { $0.config.isVolumeCarrier }.map(\.local.id))
+                    Set(statusResult.map(\.external.id))
+                        .union(statusResult.filter { $0.config.isVolumeCarrier }.map(\.local.id))
                 )
-                isScanning = false
-            }
-        }
-        guard !requestedConfigs.isEmpty else {
-            managedLinks = []
-            retainedTransfers = []
-            return
-        }
-        recordRefreshTask = Task.detached(priority: .utility) {
-            do {
-                // Parse and validate once off the main thread. This document
-                // also contains large application-data verification manifests.
-                let inspection = try ContainerMountStore.shared.recordsForInspection()
-                if let error = inspection.validationError { throw error }
-                let links = inspection.managedLinks.filter { link in
-                    requestedConfigs.contains { DataPathTopology.relationship($0.localURL.path, link.originalPath) == .same }
-                }
-                let transfers = inspection.transfers.filter { transfer in
-                    requestedConfigs.contains { DataPathTopology.relationship($0.localURL.path, transfer.originalPath) == .same }
-                }
-                guard !Task.isCancelled else { return }
-                await MainActor.run {
-                    guard isVisible, refreshRequestID == requestID, configs == requestedConfigs else { return }
+                if inspection != nil {
                     managedLinks = links
                     retainedTransfers = transfers
-                }
-            } catch {
-                guard !Task.isCancelled else { return }
-                await MainActor.run {
-                    guard isVisible, refreshRequestID == requestID, configs == requestedConfigs else { return }
+                    areMigrationRecordsReady = true
+                } else {
                     managedLinks = []
                     retainedTransfers = []
-                    errorMessage = error.localizedDescription
+                    areMigrationRecordsReady = false
+                    errorMessage = inspectionError ?? "迁移记录无法读取，数据和记录已保留，未继续更改。".localized
                     showError = true
                 }
+            }
+
+            let sizedResult = await scanner.measureSizes(for: statusResult, forceRefresh: forceSizeRefresh)
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                guard isVisible, refreshRequestID == requestID, configs == requestedConfigs else { return }
+                pairs = sizedResult
+                isScanning = false
             }
         }
     }
 
     private func invalidateRefresh() {
         directoryRefreshTask?.cancel()
-        recordRefreshTask?.cancel()
         refreshRequestID = nil
         isScanning = false
     }
