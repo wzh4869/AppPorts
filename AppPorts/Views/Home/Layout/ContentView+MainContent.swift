@@ -135,7 +135,7 @@ extension ContentView {
             .clipped()
             .transaction { $0.animation = nil }
         }
-        .background(AppSurfaceColors.canvas)
+        .background(AppThemedCanvasBackground())
     }
 
     var appsPageRenderKey: AppsPageRenderKey {
@@ -226,7 +226,7 @@ extension ContentView {
         .padding(.trailing, AppMetrics.pageTrailingInset)
         .padding(.top, AppMetrics.toolbarTopPadding)
         .padding(.bottom, AppMetrics.toolbarBottomPadding)
-        .background(AppSurfaceColors.canvas)
+        .background(AppThemedCanvasBackground())
     }
 
     // MARK: - 侧边栏

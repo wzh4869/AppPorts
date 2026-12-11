@@ -295,9 +295,11 @@ private struct FilterBadgeChip: View {
     let action: () -> Void
 
     @State private var isHovered = false
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appGlassTheme) private var glassTheme
 
     private var foregroundColor: Color {
-        if isSelected { return .accentColor }
+        if isSelected { return glassTheme.accentColor(for: colorScheme) }
         if isHovered { return .primary }
         return count == 0 ? .secondary.opacity(0.6) : .secondary
     }

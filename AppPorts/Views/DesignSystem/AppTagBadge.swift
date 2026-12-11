@@ -12,17 +12,23 @@ struct AppTagBadge: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.appGlassTheme) private var glassTheme
+
+    private var themeAccent: Color { glassTheme.accentColor(for: colorScheme) }
 
     private var foregroundColor: Color {
-        isEmphasized ? .white : tone.foreground
+        if isEmphasized { return .white }
+        return tone == .accent ? themeAccent : tone.foreground
     }
 
     private var backgroundColor: Color {
-        isEmphasized ? Color.white.opacity(0.16) : tone.fill
+        if isEmphasized { return Color.white.opacity(0.16) }
+        return tone == .accent ? themeAccent.opacity(0.11) : tone.fill
     }
 
     private var borderColor: Color {
-        isEmphasized ? Color.white.opacity(0.28) : tone.border
+        if isEmphasized { return Color.white.opacity(0.28) }
+        return tone == .accent ? themeAccent.opacity(0.22) : tone.border
     }
 
     var body: some View {
@@ -89,6 +95,11 @@ struct AppLiquidGlassProgressBar: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.appGlassTheme) private var glassTheme
+
+    private var resolvedTint: Color {
+        tint == .accentColor ? glassTheme.swiftUITint(for: colorScheme) : tint
+    }
 
     private var clampedFraction: CGFloat {
         guard let fraction, fraction.isFinite else { return 0.38 }
@@ -108,7 +119,7 @@ struct AppLiquidGlassProgressBar: View {
                     .fill(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.085))
                 if fillWidth > 0 {
                     Capsule()
-                        .fill(tint)
+                        .fill(resolvedTint)
                         .frame(width: fillWidth)
                         .offset(x: fraction == nil ? max(0, (totalWidth - fillWidth) * 0.25) : 0)
                 }
@@ -130,9 +141,16 @@ struct AppVectorGlassCapsuleModifier: ViewModifier {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.appGlassTheme) private var glassTheme
+
+    private var resolvedTint: Color? {
+        guard let tint else { return nil }
+        return tint == .accentColor ? glassTheme.accentColor(for: colorScheme) : tint
+    }
 
     @ViewBuilder
     func body(content: Content) -> some View {
+        let tint = resolvedTint
         if reduceTransparency {
             content
                 .background(

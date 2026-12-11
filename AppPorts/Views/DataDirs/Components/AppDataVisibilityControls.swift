@@ -7,6 +7,8 @@ struct AppDataVisibilityButton: View {
     @Binding var showNonMigratableDirectories: Bool
 
     @Environment(\.layoutDirection) private var layoutDirection
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appGlassTheme) private var glassTheme
     @ObservedObject private var languageManager = LanguageManager.shared
 
     private var activeCount: Int {
@@ -25,7 +27,7 @@ struct AppDataVisibilityButton: View {
             HStack(spacing: 5) {
                 Image(systemName: "eye")
                     .font(AppIconMetrics.action)
-                    .foregroundColor(activeCount > 0 ? .accentColor : .secondary)
+                    .foregroundColor(activeCount > 0 ? glassTheme.accentColor(for: colorScheme) : .secondary)
                 Text("显示".localized)
             }
         } popoverContent: {
@@ -41,9 +43,9 @@ struct AppDataVisibilityButton: View {
                 Text("\(activeCount)")
                     .font(.system(size: 9, weight: .bold))
                     .monospacedDigit()
-                    .foregroundColor(.white)
+                    .foregroundColor(glassTheme.solidAccentForeground(for: colorScheme))
                     .frame(width: 14, height: 14)
-                    .background(Color.accentColor)
+                    .background(glassTheme.accentColor(for: colorScheme))
                     .clipShape(Circle())
                     .overlay(
                         Circle()
@@ -213,6 +215,8 @@ private struct DismissibleVisibilityPill: View {
     let onDismiss: () -> Void
 
     @State private var isHovered = false
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appGlassTheme) private var glassTheme
 
     var body: some View {
         Button(action: onDismiss) {
@@ -225,7 +229,7 @@ private struct DismissibleVisibilityPill: View {
                     .opacity(isHovered ? 0.95 : 0.65)
             }
             .font(AppTypography.badge)
-            .foregroundColor(.accentColor)
+            .foregroundColor(glassTheme.accentColor(for: colorScheme))
             .padding(.horizontal, 9)
             .padding(.vertical, 3)
             .appVectorGlassCapsule(tint: .accentColor, isHovered: isHovered)
@@ -274,6 +278,8 @@ struct DirectoryVisibilityChip: View {
     @Binding var isOn: Bool
 
     @State private var isHovered = false
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appGlassTheme) private var glassTheme
 
     var body: some View {
         Button {
@@ -288,7 +294,7 @@ struct DirectoryVisibilityChip: View {
                 Text(title)
                     .font(AppTypography.metaMedium)
             }
-            .foregroundColor(isOn ? .accentColor : (isHovered ? .primary : .secondary))
+            .foregroundColor(isOn ? glassTheme.accentColor(for: colorScheme) : (isHovered ? .primary : .secondary))
             .padding(.horizontal, 11)
             .frame(height: 27)
             .appLiquidGlassCapsule(

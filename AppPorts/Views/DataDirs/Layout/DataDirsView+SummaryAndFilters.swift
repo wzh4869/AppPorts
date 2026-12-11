@@ -35,7 +35,7 @@ extension DataDirsView {
                     Text("目录大小：".localized + visibleSize.sizeText)
                         .fontWeight(.medium)
                         .monospacedDigit()
-                        .foregroundColor(visibleSize.isIncomplete ? AppPalette.warning : .accentColor)
+                        .foregroundColor(visibleSize.isIncomplete ? AppPalette.warning : glassTheme.accentColor(for: colorScheme))
                 }
                 if linked > 0 {
                     statsDotSeparator()
@@ -98,7 +98,7 @@ extension DataDirsView {
                         Text(LocalizedByteCountFormatter.string(fromByteCount: summary.reclaimableBytes, allowedUnits: [.mb, .gb]) + " 可释放".localized)
                             .fontWeight(.medium)
                             .monospacedDigit()
-                            .foregroundColor(.accentColor)
+                            .foregroundColor(glassTheme.accentColor(for: colorScheme))
                             .help("原件仍保留，清理后才会释放空间。".localized)
                     }
                 }

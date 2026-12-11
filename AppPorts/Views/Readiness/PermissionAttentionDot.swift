@@ -20,7 +20,9 @@ struct PermissionSettingsButton: View {
     let action: () -> Void
 
     @State private var isHovered = false
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.appGlassTheme) private var glassTheme
 
     var body: some View {
         Button {
@@ -35,7 +37,7 @@ struct PermissionSettingsButton: View {
             Label("设置".localized, systemImage: "gearshape")
                 .labelStyle(.iconOnly)
                 .font(AppIconMetrics.sidebar)
-                .foregroundColor(isSelected ? .accentColor : (isHovered ? .primary : .secondary))
+                .foregroundColor(isSelected ? glassTheme.accentColor(for: colorScheme) : (isHovered ? .primary : .secondary))
                 .frame(width: 32, height: 30)
                 .background {
                     if isSelected {

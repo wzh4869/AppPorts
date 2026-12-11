@@ -9,6 +9,7 @@ struct SidebarSplitView<Sidebar: View, Content: View>: View {
     private let content: Content
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.appGlassTheme) private var glassTheme
     @State private var sidebarWidth: CGFloat = 212
     @State private var dragStartWidth: CGFloat?
 
@@ -38,6 +39,7 @@ struct SidebarSplitView<Sidebar: View, Content: View>: View {
                                         ? Color.black.opacity(0.10)
                                         : Color.white.opacity(0.12)
                                 )
+                                .overlay(glassTheme.sidebarAmbientTint(for: colorScheme))
                                 .clipShape(shape)
                             Color.clear
                                 .glassEffect(.clear, in: shape)
@@ -134,7 +136,7 @@ struct SidebarSplitView<Sidebar: View, Content: View>: View {
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(AppSurfaceColors.canvas)
+        .background(AppThemedCanvasBackground())
         .coordinateSpace(name: "sidebarSplit")
     }
 }

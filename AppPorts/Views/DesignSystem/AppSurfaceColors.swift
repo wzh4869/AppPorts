@@ -27,6 +27,23 @@ enum AppSurfaceColors {
     }
 }
 
+/// 随全局液态玻璃主题微调色温的工作区主画布（中性洁净基底 + 约 3% 极淡主题氛围层）。
+struct AppThemedCanvasBackground: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        ZStack {
+            colorScheme == .dark
+                ? Color(.sRGB, red: 24 / 255, green: 25 / 255, blue: 28 / 255)
+                : Color(.sRGB, white: 0.968)
+            glassTheme.canvasTintOverlay(for: colorScheme)
+        }
+        .animation(reduceMotion ? nil : AppMotion.interaction, value: glassTheme)
+    }
+}
+
 // MARK: - macOS 27 Liquid Glass 共享表层与折射高光体系
 
 /// 包装同一工具栏或控件组内的多个液态玻璃元素，在 macOS 26+ 启用原生批量合成通道。

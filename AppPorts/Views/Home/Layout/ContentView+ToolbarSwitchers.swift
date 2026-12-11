@@ -272,10 +272,12 @@ struct ToolbarGlassMenuCapsule<MenuItems: View, LabelContent: View>: View {
 
     @State private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appGlassTheme) private var glassTheme
 
     private var foregroundColor: Color {
         guard isEnabled else { return .secondary.opacity(0.48) }
-        if isHighlighted { return .accentColor }
+        if isHighlighted { return glassTheme.accentColor(for: colorScheme) }
         return isHovered ? .primary : .secondary
     }
 

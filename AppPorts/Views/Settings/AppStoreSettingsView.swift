@@ -129,7 +129,7 @@ struct AppStoreSettingsView: View {
         .controlSize(AppSettingsStyle.controlSize)
         .buttonStyle(.bordered)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AppSettingsStyle.canvasBackground)
+        .background(AppThemedCanvasBackground())
         .sheet(isPresented: $showClassicModeAcknowledgement) { classicModeAcknowledgementSheet }
         .modifier(AppUpdatePresentationDismissal {
             showClassicModeAcknowledgement = false

@@ -223,6 +223,8 @@ struct DataDirsView: View {
     @State var mountMigrationRequest: WarningSheetRequest?
     /// 挂载迁移前正在检查目标盘；检查期间忽略重复点击
     @State var isCheckingMountDestination = false
+    @Environment(\.colorScheme) var colorScheme
+    @Environment(\.appGlassTheme) var glassTheme
     /// 目标外部存储在线且为原生 APFS 时，非容器目录主按钮默认走「挂载迁移」。
     @State var externalDrivePrefersMountMigration = false
     @State var pendingCleanups: [ContainerCleanupRecord] = []

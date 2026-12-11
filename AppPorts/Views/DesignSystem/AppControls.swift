@@ -29,6 +29,7 @@ struct AppSegmentedPillPicker<Value: Hashable>: View {
     @Binding var selection: Value
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.appGlassTheme) private var glassTheme
     @State private var hoveredID: Value?
     @State private var segmentFrames: [Value: CGRect] = [:]
     @State private var dropletEnergy: CGFloat = 0
@@ -105,7 +106,7 @@ struct AppSegmentedPillPicker<Value: Hashable>: View {
                 if let icon = option.icon {
                     Image(systemName: icon)
                         .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
-                        .foregroundColor(isSelected ? .accentColor : (isHovered ? .primary : .secondary))
+                        .foregroundColor(isSelected ? glassTheme.accentColor(for: colorScheme) : (isHovered ? .primary : .secondary))
                 }
                 Text(option.title)
                     .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
@@ -232,12 +233,14 @@ struct AppSegmentedPillPicker<Value: Hashable>: View {
 struct AppToolbarCapsuleButtonStyle: ButtonStyle {
     var isAccent = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.appGlassTheme) private var glassTheme
     @State private var isHovered = false
 
     private var foregroundColor: Color {
         guard isEnabled else { return .secondary.opacity(0.48) }
-        if isAccent { return .accentColor }
+        if isAccent { return glassTheme.accentColor(for: colorScheme) }
         return isHovered ? .primary : .secondary
     }
 
@@ -287,7 +290,7 @@ struct AppRowActionButton: View {
         guard isEnabled else { return .secondary.opacity(0.5) }
         switch role {
         case .primary:
-            return isHovered ? glassTheme.solidAccentForeground(for: colorScheme) : .accentColor
+            return isHovered ? glassTheme.solidAccentForeground(for: colorScheme) : glassTheme.accentColor(for: colorScheme)
         case .secondary:
             return .primary
         }

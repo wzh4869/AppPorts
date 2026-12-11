@@ -79,7 +79,10 @@ struct MigrationTaskList: View {
         .controlSize(isEmbedded ? .regular : .small)
         .frame(width: isEmbedded ? nil : 420)
         .frame(maxWidth: isEmbedded ? .infinity : nil, maxHeight: isEmbedded ? .infinity : nil)
-        .background(isEmbedded ? AppSurfaceColors.canvas : AppSurfaceColors.content)
+        .background {
+            if isEmbedded { AppThemedCanvasBackground() }
+            else { AppSurfaceColors.content }
+        }
     }
 
     @ViewBuilder

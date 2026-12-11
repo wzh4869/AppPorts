@@ -22,11 +22,21 @@ enum AppIconChoice: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 
     var localizedTitle: String {
+        localizedTitle(for: .blue)
+    }
+
+    func localizedTitle(for theme: AppGlassTheme) -> String {
         switch self {
         case .liquidGlass:
             return "液态玻璃".localized
         case .azure:
-            return "湛蓝".localized
+            switch theme {
+            case .blue: return "湛蓝".localized
+            case .clear: return "雾银".localized
+            case .pink: return "樱粉".localized
+            case .green: return "翠绿".localized
+            case .purple: return "星紫".localized
+            }
         case .frost:
             return "素白".localized
         case .classic:
@@ -37,28 +47,20 @@ enum AppIconChoice: String, CaseIterable, Identifiable {
     /// 非默认方案用于覆盖应用图标的资源名；默认 `.liquidGlass` 返回 `nil` 表示使用原生 `Assets.car`。
     var resourceName: String? {
         switch self {
-        case .liquidGlass:
-            return nil
-        case .azure:
-            return "app_icon_azure"
-        case .frost:
-            return "app_icon_frost"
-        case .classic:
-            return "app_icon_classic"
+        case .liquidGlass: return nil
+        case .azure: return "app_icon_azure"
+        case .frost: return "app_icon_frost"
+        case .classic: return "app_icon_classic"
         }
     }
 
     /// 应用内预览与品牌图标组件固定读取的内嵌位图资源名，避免 `.app` 写入 `Icon\r` 后污染默认项预览。
     var previewResourceName: String {
         switch self {
-        case .liquidGlass:
-            return "app_icon_liquid_glass"
-        case .azure:
-            return "app_icon_azure"
-        case .frost:
-            return "app_icon_frost"
-        case .classic:
-            return "app_icon_classic"
+        case .liquidGlass: return "app_icon_liquid_glass"
+        case .azure: return "app_icon_azure"
+        case .frost: return "app_icon_frost"
+        case .classic: return "app_icon_classic"
         }
     }
 
@@ -80,8 +82,14 @@ final class AppIconManager: ObservableObject {
     static let shared = AppIconManager()
 
     @Published private(set) var selectedChoice: AppIconChoice
+    @Published private(set) var selectedTheme: AppGlassTheme
     @Published private(set) var currentIconImage: NSImage
     @Published private(set) var bundleIconPersistenceDegraded = false
+
+    private struct CacheKey: Hashable {
+        let choice: AppIconChoice
+        let theme: AppGlassTheme
+    }
 
     private let defaults: UserDefaults
     private let bundle: Bundle
@@ -90,7 +98,8 @@ final class AppIconManager: ObservableObject {
     private let applyImage: (NSImage?) -> Void
     private let persistBundleIcon: (NSImage?, URL) -> Bool
     private let notifyDockPlugin: (AppIconChoice) -> Void
-    private var imageCache: [AppIconChoice: NSImage] = [:]
+    private var baseImageCache: [AppIconChoice: NSImage] = [:]
+    private var themedImageCache: [CacheKey: NSImage] = [:]
 
     static var isRunningTests: Bool {
         let environment = ProcessInfo.processInfo.environment
@@ -131,9 +140,13 @@ final class AppIconManager: ObservableObject {
         }
 
         let initialChoice = AppIconChoice.resolved(from: defaults.string(forKey: Self.defaultsKey))
+        let initialTheme = AppGlassTheme(rawValue: defaults.string(forKey: AppGlassTheme.defaultsKey) ?? "") ?? .blue
         self.selectedChoice = initialChoice
-        let preview = Self.bundledPreviewImage(for: initialChoice, in: bundle, fallback: resolvedDefaultProvider)
-        self.imageCache[initialChoice] = preview
+        self.selectedTheme = initialTheme
+        let basePreview = Self.bundledPreviewImage(for: initialChoice, in: bundle, fallback: resolvedDefaultProvider)
+        let preview = Self.themedImage(basePreview, for: initialChoice, theme: initialTheme)
+        self.baseImageCache[initialChoice] = basePreview
+        self.themedImageCache[CacheKey(choice: initialChoice, theme: initialTheme)] = preview
         self.currentIconImage = preview
     }
 
@@ -195,10 +208,11 @@ final class AppIconManager: ObservableObject {
     }
 
     private static func postDockIconDidChangeNotification(_ choice: AppIconChoice) {
+        let themeRaw = UserDefaults.standard.string(forKey: AppGlassTheme.defaultsKey) ?? AppGlassTheme.blue.rawValue
         DistributedNotificationCenter.default().postNotificationName(
             dockIconDidChangeNotification,
             object: appBundleIdentifier,
-            userInfo: ["choice": choice.rawValue],
+            userInfo: ["choice": choice.rawValue, "theme": themeRaw],
             deliverImmediately: true
         )
     }
@@ -214,35 +228,63 @@ final class AppIconManager: ObservableObject {
     }
 
     func previewImage(for choice: AppIconChoice) -> NSImage {
-        if let cached = imageCache[choice] {
+        previewImage(for: choice, theme: selectedTheme)
+    }
+
+    func previewImage(for choice: AppIconChoice, theme: AppGlassTheme) -> NSImage {
+        let key = CacheKey(choice: choice, theme: theme)
+        if let cached = themedImageCache[key] {
             return cached
         }
-        let image = Self.bundledPreviewImage(for: choice, in: bundle, fallback: defaultIconProvider)
-        imageCache[choice] = image
-        return image
+        let base: NSImage
+        if let cachedBase = baseImageCache[choice] {
+            base = cachedBase
+        } else {
+            base = Self.bundledPreviewImage(for: choice, in: bundle, fallback: defaultIconProvider)
+            baseImageCache[choice] = base
+        }
+        let rendered = Self.themedImage(base, for: choice, theme: theme)
+        themedImageCache[key] = rendered
+        return rendered
     }
 
     func applyStoredIconIfNeeded() {
         let choice = AppIconChoice.resolved(from: defaults.string(forKey: Self.defaultsKey))
+        let theme = AppGlassTheme(rawValue: defaults.string(forKey: AppGlassTheme.defaultsKey) ?? "") ?? .blue
         selectedChoice = choice
-        currentIconImage = previewImage(for: choice)
+        selectedTheme = theme
+        currentIconImage = previewImage(for: choice, theme: theme)
         guard appliesToApplication else { return }
-        let overrideImage = applicationIconOverride(for: choice)
+        let overrideImage = applicationIconOverride(for: choice, theme: theme)
         applyImage(overrideImage)
-        syncPersistentBundleIcon(for: choice, overrideImage: overrideImage, force: false)
+        syncPersistentBundleIcon(for: choice, theme: theme, overrideImage: overrideImage, force: false)
         notifyDockPlugin(choice)
+    }
+
+    func applyGlassTheme(_ theme: AppGlassTheme) {
+        guard theme != selectedTheme else { return }
+        selectedTheme = theme
+        currentIconImage = previewImage(for: selectedChoice, theme: theme)
+        guard appliesToApplication, selectedChoice != .classic else { return }
+        let overrideImage = applicationIconOverride(for: selectedChoice, theme: theme)
+        applyImage(overrideImage)
+        syncPersistentBundleIcon(for: selectedChoice, theme: theme, overrideImage: overrideImage, force: true)
+        _ = CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
+        notifyDockPlugin(selectedChoice)
     }
 
     func select(_ choice: AppIconChoice) {
         let previousChoice = selectedChoice
+        let theme = AppGlassTheme(rawValue: defaults.string(forKey: AppGlassTheme.defaultsKey) ?? "") ?? selectedTheme
         defaults.set(choice.rawValue, forKey: Self.defaultsKey)
         selectedChoice = choice
-        currentIconImage = previewImage(for: choice)
+        selectedTheme = theme
+        currentIconImage = previewImage(for: choice, theme: theme)
 
         if appliesToApplication {
-            let overrideImage = applicationIconOverride(for: choice)
+            let overrideImage = applicationIconOverride(for: choice, theme: theme)
             applyImage(overrideImage)
-            syncPersistentBundleIcon(for: choice, overrideImage: overrideImage, force: true)
+            syncPersistentBundleIcon(for: choice, theme: theme, overrideImage: overrideImage, force: true)
             _ = CFPreferencesAppSynchronize(kCFPreferencesCurrentApplication)
             notifyDockPlugin(choice)
         }
@@ -251,12 +293,18 @@ final class AppIconManager: ObservableObject {
             AppLogger.shared.logContext("切换应用图标", details: [
                 ("from", previousChoice.rawValue),
                 ("to", choice.rawValue),
+                ("theme", theme.rawValue),
                 ("persisted", String(!bundleIconPersistenceDegraded))
             ])
         }
     }
 
-    private func syncPersistentBundleIcon(for choice: AppIconChoice, overrideImage: NSImage?, force: Bool) {
+    private func syncPersistentBundleIcon(
+        for choice: AppIconChoice,
+        theme: AppGlassTheme,
+        overrideImage: NSImage?,
+        force: Bool
+    ) {
         let targetURL = bundle.bundleURL
         guard Self.isAppBundle(targetURL) else {
             bundleIconPersistenceDegraded = false
@@ -266,8 +314,7 @@ final class AppIconManager: ObservableObject {
         let customIconExists = Self.hasCustomFinderIcon(at: targetURL)
         let recordedMarker = defaults.string(forKey: Self.persistedBundleMarkerKey)
 
-        if choice == .liquidGlass {
-            // Avoid touching .app on ordinary default launches or wiping user-pasted Finder icons.
+        if choice == .liquidGlass && theme == .blue {
             guard customIconExists, force || recordedMarker != nil else {
                 if !customIconExists, recordedMarker != nil {
                     defaults.removeObject(forKey: Self.persistedBundleMarkerKey)
@@ -289,7 +336,8 @@ final class AppIconManager: ObservableObject {
 
         guard let overrideImage else { return }
         let identity = Self.bundleFileIdentity(at: targetURL) ?? targetURL.standardizedFileURL.path
-        let expectedMarker = "\(identity):\(choice.rawValue)"
+        let themeSuffix = choice == .classic ? "classic" : theme.rawValue
+        let expectedMarker = "\(identity):\(choice.rawValue):\(themeSuffix)"
         guard force || !customIconExists || recordedMarker != expectedMarker else {
             bundleIconPersistenceDegraded = false
             return
@@ -302,21 +350,99 @@ final class AppIconManager: ObservableObject {
             bundleIconPersistenceDegraded = true
             AppLogger.shared.logContext("写入应用包全局图标失败，降级为运行期图标", details: [
                 ("choice", choice.rawValue),
+                ("theme", theme.rawValue),
                 ("bundle", targetURL.path)
             ], level: "WARN")
         }
     }
 
-    private func applicationIconOverride(for choice: AppIconChoice) -> NSImage? {
-        guard choice != .liquidGlass else { return nil }
-        if let cached = imageCache[choice] {
-            return cached
+    private func applicationIconOverride(for choice: AppIconChoice, theme: AppGlassTheme) -> NSImage? {
+        if choice == .liquidGlass && theme == .blue { return nil }
+        let key = CacheKey(choice: choice, theme: theme)
+        if let cached = themedImageCache[key] { return cached }
+        let base: NSImage?
+        if let cachedBase = baseImageCache[choice] {
+            base = cachedBase
+        } else if choice == .liquidGlass {
+            base = Self.previewResourceURL(for: .liquidGlass, in: bundle).flatMap { NSImage(contentsOf: $0) }
+        } else {
+            base = Self.bundledImage(for: choice, in: bundle)
         }
-        guard let image = Self.bundledImage(for: choice, in: bundle) else {
+        guard let base else {
             AppLogger.shared.log("应用图标资源缺失，回退为默认图标: \(choice.rawValue)", level: "WARN")
             return nil
         }
-        imageCache[choice] = image
-        return image
+        baseImageCache[choice] = base
+        let rendered = Self.themedImage(base, for: choice, theme: theme)
+        themedImageCache[key] = rendered
+        return rendered
+    }
+
+    private struct IconRGB {
+        let r: Double, g: Double, b: Double
+        static func lerp(_ a: IconRGB, _ b: IconRGB, _ t: Double) -> IconRGB {
+            let u = min(1.0, max(0.0, t))
+            return IconRGB(r: a.r + (b.r - a.r) * u, g: a.g + (b.g - a.g) * u, b: a.b + (b.b - a.b) * u)
+        }
+    }
+
+    private static func themeRampStops(for theme: AppGlassTheme) -> (IconRGB, IconRGB, IconRGB, IconRGB)? {
+        switch theme {
+        case .pink:
+            return (IconRGB(r: 0.46, g: 0.04, b: 0.27), IconRGB(r: 0.95, g: 0.18, b: 0.50),
+                    IconRGB(r: 1.00, g: 0.46, b: 0.72), IconRGB(r: 1.00, g: 0.88, b: 0.95))
+        case .green:
+            return (IconRGB(r: 0.02, g: 0.28, b: 0.16), IconRGB(r: 0.05, g: 0.67, b: 0.35),
+                    IconRGB(r: 0.20, g: 0.86, b: 0.50), IconRGB(r: 0.78, g: 0.99, b: 0.89))
+        case .purple:
+            return (IconRGB(r: 0.20, g: 0.06, b: 0.46), IconRGB(r: 0.48, g: 0.23, b: 0.94),
+                    IconRGB(r: 0.66, g: 0.46, b: 1.00), IconRGB(r: 0.91, g: 0.85, b: 1.00))
+        case .clear:
+            return (IconRGB(r: 0.29, g: 0.32, b: 0.37), IconRGB(r: 0.65, g: 0.68, b: 0.74),
+                    IconRGB(r: 0.84, g: 0.86, b: 0.90), IconRGB(r: 0.97, g: 0.98, b: 0.99))
+        case .blue:
+            return nil
+        }
+    }
+
+    /// 按四段式手工校准色带对蓝白系图标做感知亮度重映射，消除色相旋转带来的偏暗与蓝边溢色；经典图标保持原样。
+    static func themedImage(_ source: NSImage, for choice: AppIconChoice, theme: AppGlassTheme) -> NSImage {
+        guard choice != .classic, let stops = themeRampStops(for: theme),
+              let cgImage = source.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return source }
+        let width = cgImage.width, height = cgImage.height, bytesPerRow = width * 4
+        var pixels = [UInt8](repeating: 0, count: height * bytesPerRow)
+        guard let cs = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8,
+                                  bytesPerRow: bytesPerRow, space: cs,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return source }
+        ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+        let (s0, s1, s2, s3) = stops
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            let aByte = pixels[i + 3]
+            if aByte == 0 { continue }
+            let a = Double(aByte) / 255.0
+            let r = min(1.0, (Double(pixels[i]) / 255.0) / a)
+            let g = min(1.0, (Double(pixels[i + 1]) / 255.0) / a)
+            let b = min(1.0, (Double(pixels[i + 2]) / 255.0) / a)
+            let maxC = max(r, max(g, b)), minC = min(r, min(g, b)), chroma = maxC - minC
+            guard chroma > 0.004, b >= r else { continue }
+
+            let gray = 0.26 * r + 0.54 * g + 0.20 * b
+            let tone = min(1.0, max(0.0, (0.22 * r + 0.52 * g + 0.26 * b - 0.05) / 0.82))
+            let sampled: IconRGB = tone < 0.36
+                ? IconRGB.lerp(s0, s1, tone / 0.36)
+                : (tone < 0.66 ? IconRGB.lerp(s1, s2, (tone - 0.36) / 0.30) : IconRGB.lerp(s2, s3, (tone - 0.66) / 0.34))
+            let strength = min(1.0, max(0.0, (chroma / max(0.001, maxC) - 0.16) / 0.22))
+            let whiteMix = min(1.0, max(0.0, (minC - 0.64) / 0.32))
+            let outR = (gray * (1.0 - strength) + sampled.r * strength) * (1.0 - whiteMix) + maxC * whiteMix
+            let outG = (gray * (1.0 - strength) + sampled.g * strength) * (1.0 - whiteMix) + maxC * whiteMix
+            let outB = (gray * (1.0 - strength) + sampled.b * strength) * (1.0 - whiteMix) + maxC * whiteMix
+            pixels[i]     = UInt8(min(255.0, max(0.0, round(outR * a * 255.0))))
+            pixels[i + 1] = UInt8(min(255.0, max(0.0, round(outG * a * 255.0))))
+            pixels[i + 2] = UInt8(min(255.0, max(0.0, round(outB * a * 255.0))))
+        }
+        guard let outCG = ctx.makeImage() else { return source }
+        return NSImage(cgImage: outCG, size: source.size)
     }
 }

@@ -8,9 +8,10 @@ import SwiftUI
 /// 响应式展示当前生效的 AppPorts 应用图标。
 struct AppPortsBrandIconView: View {
     @ObservedObject private var appIconManager = AppIconManager.shared
+    @Environment(\.appGlassTheme) private var glassTheme
 
     var body: some View {
-        Image(nsImage: appIconManager.currentIconImage)
+        Image(nsImage: appIconManager.previewImage(for: appIconManager.selectedChoice, theme: glassTheme))
             .resizable()
             .aspectRatio(contentMode: .fit)
     }
@@ -39,6 +40,8 @@ struct AppIconSettingsSection: View {
 struct AppIconPickerView: View {
     @ObservedObject private var appIconManager: AppIconManager
     @ObservedObject private var languageManager = LanguageManager.shared
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appGlassTheme) private var glassTheme
     @State private var hoveredChoice: AppIconChoice?
     private let showsFootnote: Bool
 
@@ -72,13 +75,13 @@ struct AppIconPickerView: View {
             appIconManager.select(choice)
         } label: {
             VStack(spacing: 8) {
-                Image(nsImage: appIconManager.previewImage(for: choice))
+                Image(nsImage: appIconManager.previewImage(for: choice, theme: glassTheme))
                     .resizable()
                     .aspectRatio(contentMode: .fit)
                     .frame(width: 60, height: 60)
                     .accessibilityHidden(true)
 
-                Text(choice.localizedTitle)
+                Text(choice.localizedTitle(for: glassTheme))
                     .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
                     .foregroundStyle(isSelected ? Color.primary : Color.secondary)
                     .lineLimit(1)
@@ -96,7 +99,7 @@ struct AppIconPickerView: View {
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(glassTheme.accentColor(for: colorScheme))
                         .padding(7)
                         .accessibilityHidden(true)
                 }
@@ -107,7 +110,7 @@ struct AppIconPickerView: View {
         .onHover { hovering in
             hoveredChoice = hovering ? choice : (hoveredChoice == choice ? nil : hoveredChoice)
         }
-        .accessibilityLabel(choice.localizedTitle)
+        .accessibilityLabel(choice.localizedTitle(for: glassTheme))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
@@ -168,7 +171,7 @@ struct AppGlassThemeSettingsSection: View {
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(selectedTheme.accentColor(for: colorScheme))
                         .padding(6)
                         .accessibilityHidden(true)
                 }

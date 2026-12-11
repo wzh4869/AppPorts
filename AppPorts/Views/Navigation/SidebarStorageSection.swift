@@ -31,7 +31,9 @@ struct SidebarTargetSection: View {
     let onImageReady: (URL) -> Void
     var onUseDirectory: ((URL) -> Void)? = nil
     @ObservedObject private var images = AppLibraryImageController.shared
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.appGlassTheme) private var glassTheme
     @State private var isChooseHovered = false
     @State private var isCardHovered = false
 
@@ -55,7 +57,7 @@ struct SidebarTargetSection: View {
                     HStack(spacing: 5) {
                         Image(systemName: selectedImage != nil ? "opticaldiscdrive" : "server.rack")
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(Color.accentColor)
+                            .foregroundStyle(glassTheme.accentColor(for: colorScheme))
                         Text("目标存储".localized)
                             .fontWeight(.medium)
                             .lineLimit(1)
@@ -115,7 +117,7 @@ struct SidebarTargetSection: View {
                         .contentShape(Capsule())
                     }
                     .buttonStyle(AppPressButtonStyle())
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(glassTheme.accentColor(for: colorScheme))
                     .onHover { isChooseHovered = $0 }
                 }
             }

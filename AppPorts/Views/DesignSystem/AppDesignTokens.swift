@@ -294,6 +294,29 @@ enum AppGlassTheme: String, CaseIterable, Identifiable, Sendable {
     func solidAccentForeground(for scheme: ColorScheme) -> Color {
         (self == .clear && scheme == .dark) ? .black : .white
     }
+
+    /// 主工作区画布叠加的极淡主题氛围色（保持页面通透明亮且与液态玻璃色温统一）。
+    func canvasTintOverlay(for scheme: ColorScheme) -> Color {
+        let isDark = scheme == .dark
+        switch self {
+        case .clear:
+            return .clear
+        case .blue:
+            return surfaceGlassTint(for: scheme).opacity(isDark ? 0.045 : 0.032)
+        case .pink:
+            return surfaceGlassTint(for: scheme).opacity(isDark ? 0.045 : 0.035)
+        case .green:
+            return surfaceGlassTint(for: scheme).opacity(isDark ? 0.042 : 0.032)
+        case .purple:
+            return surfaceGlassTint(for: scheme).opacity(isDark ? 0.048 : 0.032)
+        }
+    }
+
+    /// 侧边栏浮层底板的极微弱同源氛围色。
+    func sidebarAmbientTint(for scheme: ColorScheme) -> Color {
+        guard self != .clear else { return .clear }
+        return surfaceGlassTint(for: scheme).opacity(scheme == .dark ? 0.035 : 0.025)
+    }
 }
 
 private struct AppGlassThemeKey: EnvironmentKey {
@@ -320,5 +343,12 @@ struct AppGlassThemeEnvironmentModifier: ViewModifier {
             .environment(\.appGlassTheme, theme)
             .tint(theme.swiftUITint(for: colorScheme))
             .accentColor(theme.accentColor(for: colorScheme))
+            .onChange(of: themeRaw) { newRaw in
+                let next = AppGlassTheme(rawValue: newRaw) ?? .blue
+                AppIconManager.shared.applyGlassTheme(next)
+            }
+            .onAppear {
+                AppIconManager.shared.applyGlassTheme(theme)
+            }
     }
 }

@@ -135,12 +135,14 @@ struct AppPopoverButton<Label: View, PopoverContent: View>: View {
     @StateObject private var controller = AppPopoverController()
     @State private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appGlassTheme) private var glassTheme
 
     private var isActive: Bool { controller.isShown || isHighlighted }
 
     private var foregroundColor: Color {
         guard isEnabled else { return .secondary.opacity(0.48) }
-        if isActive { return .accentColor }
+        if isActive { return glassTheme.accentColor(for: colorScheme) }
         return isHovered ? .primary : .secondary
     }
 
@@ -196,12 +198,14 @@ struct ToolbarGlassPopoverCapsule<Label: View, PopoverContent: View>: View {
     @StateObject private var controller = AppPopoverController()
     @State private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appGlassTheme) private var glassTheme
 
     private var isActive: Bool { controller.isShown || isHighlighted }
 
     private var foregroundColor: Color {
         guard isEnabled else { return .secondary.opacity(0.48) }
-        if isActive { return .accentColor }
+        if isActive { return glassTheme.accentColor(for: colorScheme) }
         return isHovered ? .primary : .secondary
     }
 

@@ -161,7 +161,7 @@ extension ContentView {
                     if let systemImage {
                         Image(systemName: systemImage)
                             .font(AppIconMetrics.sidebar)
-                            .foregroundColor(isSelected ? .accentColor : (isHovered ? .primary : .secondary))
+                            .foregroundColor(isSelected ? glassTheme.accentColor(for: colorScheme) : (isHovered ? .primary : .secondary))
                             .frame(width: 18)
                     }
                     Text(title)
@@ -183,7 +183,7 @@ extension ContentView {
                             .foregroundStyle(glassTheme.solidAccentForeground(for: colorScheme))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1.5)
-                            .background(Color.accentColor, in: Capsule())
+                            .background(glassTheme.accentColor(for: colorScheme), in: Capsule())
                     }
                 }
                 .padding(.horizontal, 9)
