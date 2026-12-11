@@ -408,12 +408,7 @@ enum AppModalPanel {
         layoutDirection: NSUserInterfaceLayoutDirection = .leftToRight
     ) -> NSHostingView<AnyView> {
         let cardSurface = rootView
-            .background(Color(nsColor: .windowBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
-            )
+            .appLiquidGlassFloatingPanel(cornerRadius: 16)
         let hostingView = NSHostingView(rootView: AnyView(cardSurface))
         hostingView.userInterfaceLayoutDirection = layoutDirection
         if #available(macOS 13.3, *) {

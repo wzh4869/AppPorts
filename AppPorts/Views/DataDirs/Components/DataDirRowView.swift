@@ -82,18 +82,13 @@ struct DataDirRowView: View {
 
     private var leadingNameColumn: some View {
         HStack(spacing: 12) {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(AppPalette.subtleFill)
-                .frame(width: 32, height: 32)
-                .overlay {
-                    Image(systemName: ToolDirectorySymbolCatalog.symbol(for: item))
-                        .font(AppIconMetrics.row)
-                        .foregroundColor(.secondary)
-                }
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(AppPalette.hairline, lineWidth: 1)
-                )
+            AppGlassIconTile(
+                systemName: ToolDirectorySymbolCatalog.symbol(for: item),
+                size: 32,
+                cornerRadius: 8,
+                iconFont: AppIconMetrics.row,
+                foreground: .secondary
+            )
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {

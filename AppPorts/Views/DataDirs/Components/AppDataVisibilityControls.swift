@@ -226,10 +226,9 @@ private struct DismissibleVisibilityPill: View {
             }
             .font(AppTypography.badge)
             .foregroundColor(.accentColor)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 2.5)
-            .background(Color.accentColor.opacity(isHovered ? 0.18 : 0.11))
-            .clipShape(Capsule())
+            .padding(.horizontal, 9)
+            .padding(.vertical, 3)
+            .appVectorGlassCapsule(tint: .accentColor, isHovered: isHovered)
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -248,49 +247,33 @@ struct ToolDirectoryVisibilityChips: View {
     @ObservedObject private var languageManager = LanguageManager.shared
 
     var body: some View {
-        HStack(spacing: 8) {
-            DirectoryVisibilityChip(
-                icon: "circle.dotted",
-                title: "空文件夹".localized,
-                tooltip: "显示空文件夹".localized,
-                isOn: $showZeroByteDirectories
-            )
-            DirectoryVisibilityChip(
-                icon: "nosign",
-                title: "不可迁移".localized,
-                tooltip: "显示不可迁移目录".localized,
-                isOn: $showNonMigratableDirectories
-            )
+        AppLiquidGlassGroup(spacing: 8) {
+            HStack(spacing: 8) {
+                DirectoryVisibilityChip(
+                    icon: "circle.dotted",
+                    title: "空文件夹".localized,
+                    tooltip: "显示空文件夹".localized,
+                    isOn: $showZeroByteDirectories
+                )
+                DirectoryVisibilityChip(
+                    icon: "nosign",
+                    title: "不可迁移".localized,
+                    tooltip: "显示不可迁移目录".localized,
+                    isOn: $showNonMigratableDirectories
+                )
+            }
         }
     }
 }
 
-/// Reusable toggleable filter chip capsule used in Tool Directories.
+/// Reusable toggleable Liquid Glass filter chip capsule used in Tool Directories.
 struct DirectoryVisibilityChip: View {
     let icon: String
     let title: String
     let tooltip: String
     @Binding var isOn: Bool
 
-    @Environment(\.colorScheme) private var colorScheme
     @State private var isHovered = false
-
-    private var chipBackground: Color {
-        if isOn {
-            return Color.accentColor.opacity(isHovered ? 0.18 : 0.12)
-        }
-        if colorScheme == .dark {
-            return Color.white.opacity(isHovered ? 0.10 : 0.06)
-        }
-        return Color.primary.opacity(isHovered ? 0.07 : 0.04)
-    }
-
-    private var chipBorder: Color {
-        if isOn {
-            return Color.accentColor.opacity(0.35)
-        }
-        return Color.primary.opacity(isHovered ? 0.20 : 0.12)
-    }
 
     var body: some View {
         Button {
@@ -305,18 +288,17 @@ struct DirectoryVisibilityChip: View {
                 Text(title)
                     .font(AppTypography.metaMedium)
             }
-            .foregroundColor(isOn ? .accentColor : .secondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4.5)
-            .background(chipBackground)
-            .overlay(
-                Capsule()
-                    .strokeBorder(chipBorder, lineWidth: 1)
+            .foregroundColor(isOn ? .accentColor : (isHovered ? .primary : .secondary))
+            .padding(.horizontal, 11)
+            .frame(height: 27)
+            .appLiquidGlassCapsule(
+                tint: isOn ? .accentColor : nil,
+                interactive: true,
+                isHovered: isHovered
             )
-            .clipShape(Capsule())
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AppPressButtonStyle())
         .fixedSize()
         .onHover { isHovered = $0 }
         .help(tooltip)

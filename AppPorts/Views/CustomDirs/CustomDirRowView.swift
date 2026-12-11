@@ -25,18 +25,13 @@ struct CustomDirRowView: View {
     var body: some View {
         AppListColumns {
             HStack(spacing: 11) {
-                RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous)
-                    .fill(AppPalette.subtleFill)
-                    .frame(width: AppIconMetrics.rowLeadingContainerSize, height: AppIconMetrics.rowLeadingContainerSize)
-                    .overlay {
-                        Image(systemName: entry.kind == .local ? "folder" : "server.rack")
-                            .font(AppIconMetrics.row)
-                            .foregroundColor(.secondary)
-                    }
-                    .overlay(
-                        RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous)
-                            .strokeBorder(AppPalette.hairline, lineWidth: 1)
-                    )
+                AppGlassIconTile(
+                    systemName: entry.kind == .local ? "folder" : "server.rack",
+                    size: AppIconMetrics.rowLeadingContainerSize,
+                    cornerRadius: AppMetrics.rowCornerRadius,
+                    iconFont: AppIconMetrics.row,
+                    foreground: .secondary
+                )
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(entry.name)

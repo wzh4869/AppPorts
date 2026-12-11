@@ -35,12 +35,7 @@ struct AppSettingsPanelStyle: ViewModifier {
             .buttonStyle(.bordered)
             .padding(AppSettingsStyle.panelInset)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AppSettingsStyle.background)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-            )
+            .appLiquidGlassCard(cornerRadius: 12)
     }
 }
 
@@ -59,12 +54,7 @@ struct AppSettingsCard<Content: View>: View {
         .controlSize(AppSettingsStyle.controlSize)
         .buttonStyle(.bordered)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppSettingsStyle.background)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
-        )
+        .appLiquidGlassCard(cornerRadius: 12)
     }
 }
 
@@ -141,14 +131,9 @@ struct AppSettingsRow<Control: View>: View {
                             .font(.system(size: 9.5, weight: .semibold))
                             .tracking(0.4)
                             .foregroundStyle(.secondary)
-                            .padding(.horizontal, 5.5)
-                            .padding(.vertical, 1.5)
-                            .background(Color.primary.opacity(0.065))
-                            .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 4.5, style: .continuous)
-                                    .stroke(Color.primary.opacity(0.12), lineWidth: 0.5)
-                            )
+                            .padding(.horizontal, 6.5)
+                            .padding(.vertical, 2)
+                            .appVectorGlassCapsule()
                     }
                 }
                 if !detail.isEmpty {

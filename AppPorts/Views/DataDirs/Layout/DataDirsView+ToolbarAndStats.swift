@@ -40,40 +40,7 @@ extension DataDirsView {
     }
 
     var appDataSortMenu: some View {
-        Menu {
-            ForEach(AppDataSortMode.allCases, id: \.self) { mode in
-                Button(action: { selectedAppDataSortMode = mode }) {
-                    HStack {
-                        Text(mode.localizedTitle)
-                        Spacer()
-                        if selectedAppDataSortMode == mode {
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                }
-            }
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "arrow.up.arrow.down")
-                    .font(.system(size: 11.5, weight: .medium))
-                Text(selectedAppDataSortMode.localizedTitle)
-                    .font(.system(size: 12.5, weight: .medium))
-            }
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .foregroundColor(.secondary)
-        .tint(.secondary)
-        .padding(.horizontal, 10)
-        .frame(height: 28)
-        .background(
-            RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
-                .fill(AppPalette.subtleFill)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
-                .strokeBorder(AppPalette.hairline, lineWidth: 1)
-        )
+        AppDataInlineGlassSortMenu(selectedMode: $selectedAppDataSortMode)
     }
 
     var appDataFilterSummary: some View {
@@ -99,10 +66,9 @@ extension DataDirsView {
                             Text(label)
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundColor(.secondary)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(Color.primary.opacity(0.06))
-                                .clipShape(Capsule())
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 3.5)
+                                .appVectorGlassCapsule()
                         }
                     }
                 }
@@ -275,8 +241,55 @@ extension DataDirsView {
             .fixedSize(horizontal: false, vertical: true)
         }
         .font(.system(size: 12))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .appLiquidGlassCard(cornerRadius: 9, tint: AppPalette.warning)
         .help(issue.url.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
         .accessibilityElement(children: .combine)
     }
 
+}
+
+private struct AppDataInlineGlassSortMenu: View {
+    @Binding var selectedMode: AppDataSortMode
+    @State private var isHovered = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        let fg: Color = isEnabled ? (isHovered ? .primary : .secondary) : .secondary.opacity(0.48)
+        Menu {
+            ForEach(AppDataSortMode.allCases, id: \.self) { mode in
+                Button(action: { selectedMode = mode }) {
+                    HStack {
+                        Text(mode.localizedTitle)
+                        Spacer()
+                        if selectedMode == mode {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "arrow.up.arrow.down")
+                    .font(.system(size: 11.5, weight: .medium))
+                Text(selectedMode.localizedTitle)
+                    .font(.system(size: 12.5, weight: .medium))
+            }
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .foregroundColor(fg)
+        .tint(fg)
+        .padding(.horizontal, 11)
+        .frame(height: 30)
+        .appLiquidGlassCapsule(
+            interactive: true,
+            isHovered: isHovered,
+            isEnabled: isEnabled
+        )
+        .contentShape(Capsule())
+        .onHover { isHovered = $0 }
+        .help(String(format: "排序：%@".localized, selectedMode.localizedTitle))
+    }
 }

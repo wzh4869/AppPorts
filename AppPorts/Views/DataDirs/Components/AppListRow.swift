@@ -122,8 +122,8 @@ struct AppListRow: View {
                 }
             }
         }
-        .padding(.vertical, 7)
         .padding(.horizontal, 10)
+        .frame(height: 52)
         .background(
             AppRowSelectionBackground(
                 isSelected: isSelected,
@@ -140,19 +140,9 @@ struct AppListRow: View {
 
     @ViewBuilder
     func breakdownView(migrated: String, local: String) -> some View {
-        let inlineText = Text(verbatim: migrated + " · " + local)
-        if #available(macOS 13.0, *) {
-            ViewThatFits(in: .horizontal) {
-                inlineText.fixedSize()
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: migrated)
-                    Text(verbatim: local)
-                }
-                .lineLimit(1)
-            }
-        } else {
-            inlineText.lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        Text(verbatim: migrated + " · " + local)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .minimumScaleFactor(0.85)
     }
 }

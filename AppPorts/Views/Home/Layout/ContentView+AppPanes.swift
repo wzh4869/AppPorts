@@ -166,8 +166,7 @@ extension ContentView {
                             Button("清除筛选".localized) {
                                 appFilterState.clearAll()
                             }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
+                            .buttonStyle(AppToolbarCapsuleButtonStyle())
                         }
                     } else {
                         AppEmptyStateView(icon: "doc.text.magnifyingglass", title: "未找到匹配应用".localized)
@@ -261,19 +260,21 @@ extension ContentView {
                         icon: "server.rack",
                         title: "请选择外部存储路径".localized
                     ) {
-                        HStack(spacing: 10) {
-                            Button("选择文件夹".localized) {
-                                _ = openPanelForExternalDrive()
-                            }
-                            .buttonStyle(.borderedProminent)
-                            .controlSize(.regular)
+                        AppLiquidGlassGroup(spacing: 10) {
+                            HStack(spacing: 10) {
+                                Button("选择文件夹".localized) {
+                                    _ = openPanelForExternalDrive()
+                                }
+                                .buttonStyle(AppToolbarCapsuleButtonStyle(isAccent: true))
 
-                            AppLibraryImageControls(
-                                onReady: { externalDriveURL = $0 },
-                                onUseDirectory: applyExternalDriveSelection
-                            )
-                            .buttonStyle(.bordered)
-                            .controlSize(.regular)
+                                AppLibraryImageControls(
+                                    onReady: { externalDriveURL = $0 },
+                                    onUseDirectory: applyExternalDriveSelection
+                                )
+                                .padding(.horizontal, 13)
+                                .frame(height: AppMetrics.toolbarControlHeight)
+                                .appLiquidGlassCapsule(interactive: true)
+                            }
                         }
                         .padding(.top, 4)
                     }
@@ -286,8 +287,7 @@ extension ContentView {
                                 Button("清除筛选".localized) {
                                     appFilterState.clearAll()
                                 }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
+                                .buttonStyle(AppToolbarCapsuleButtonStyle())
                             }
                         } else {
                             AppEmptyStateView(icon: "doc.text.magnifyingglass", title: "未找到匹配应用".localized)
@@ -380,13 +380,14 @@ extension ContentView {
             Text("只显示签名已被替换的应用".localized)
                 .font(AppTypography.secondary)
             Spacer()
-            Button("显示全部".localized) { localAppFilter = .all }
-                .buttonStyle(.link)
-                .font(AppTypography.secondary)
+            AppRowActionButton(title: "显示全部".localized, role: .secondary) {
+                localAppFilter = .all
+            }
         }
-        .padding(.horizontal, 16)
+        .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(AppPalette.danger.opacity(0.06))
-        .overlay(alignment: .bottom) { Divider().opacity(0.5) }
+        .appLiquidGlassCard(cornerRadius: 10, tint: AppPalette.danger)
+        .padding(.horizontal, 8)
+        .padding(.top, 4)
     }
 }

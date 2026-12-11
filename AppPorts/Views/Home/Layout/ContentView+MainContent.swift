@@ -35,20 +35,18 @@ extension ContentView {
                         .font(AppTypography.secondaryMedium)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("查看进度".localized) {
+                    AppRowActionButton(
+                        title: "查看进度".localized,
+                        icon: "clock.arrow.circlepath",
+                        role: .primary
+                    ) {
                         if let operationDataTab { selectedDataDirsTab = operationDataTab }
                         mainTab = operationTab
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: AppMetrics.cardCornerRadius, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: AppMetrics.cardCornerRadius, style: .continuous)
-                        .strokeBorder(Color.accentColor.opacity(0.20), lineWidth: 1)
-                )
+                .appLiquidGlassCard(cornerRadius: AppMetrics.cardCornerRadius, tint: .accentColor)
                 .padding(.horizontal, AppMetrics.pageHorizontalInset)
                 .padding(.top, 6)
             }
@@ -261,6 +259,7 @@ extension ContentView {
                     }
                 }
             }
+            .padding(.horizontal, 2)
             sidebarGlassHairline
                 .padding(.vertical, 2)
             SidebarTargetSection(
@@ -291,10 +290,11 @@ extension ContentView {
                     appearanceTitle: appearanceTitle
                 )
             }
+            .padding(.horizontal, 2)
             .font(AppIconMetrics.sidebar)
             .foregroundColor(.primary)
         }
-        .padding(.horizontal, 9)
+        .padding(.horizontal, 5)
         .padding(.bottom, 10)
         .padding(.top, 32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

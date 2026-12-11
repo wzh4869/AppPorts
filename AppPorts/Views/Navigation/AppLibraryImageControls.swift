@@ -150,11 +150,11 @@ struct AppLibraryImageControls: View {
         } label: {
             if controller.isWorking {
                 ProgressView().controlSize(.small)
-                    .frame(width: 26, height: 24)
+                    .frame(width: 22, height: 22)
             } else if onChooseLocation != nil {
                 Image(systemName: "ellipsis")
                     .font(AppIconMetrics.action)
-                    .frame(width: 26, height: 24)
+                    .frame(width: 22, height: 22)
                     .contentShape(Rectangle())
             } else {
                 Text("专用存储空间".localized)

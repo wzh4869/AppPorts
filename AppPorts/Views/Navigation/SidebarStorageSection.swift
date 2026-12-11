@@ -70,30 +70,23 @@ struct SidebarTargetSection: View {
                     }
                 }
                 if let directory {
-                    HStack(alignment: .center, spacing: 6) {
+                    HStack(alignment: .center, spacing: 4) {
                         Text(verbatim: displayName)
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                             .truncationMode(.middle)
-                        Spacer(minLength: 4)
-                        HStack(spacing: 2) {
+                        Spacer(minLength: 2)
+                        HStack(spacing: 1) {
                             DiskEjectionControls(externalURL: directory, compact: true)
                             AppLibraryImageControls(onReady: onImageReady,
                                                     onChooseLocation: onChoose,
                                                     onUseDirectory: onUseDirectory,
                                                     hasLocation: true)
                         }
-                        .padding(.horizontal, 2)
+                        .padding(.horizontal, 3)
                         .padding(.vertical, 1)
-                        .background(
-                            Capsule()
-                                .fill(Color.primary.opacity(0.045))
-                        )
-                        .overlay(
-                            Capsule()
-                                .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.5)
-                        )
+                        .appVectorGlassCapsule()
                         .controlSize(.small)
                     }
                     Text(verbatim: directory.path)
@@ -131,8 +124,8 @@ struct SidebarTargetSection: View {
                     .onHover { isChooseHovered = $0 }
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 9)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 8)
             .appLiquidGlassCard(cornerRadius: 11, isHovered: isCardHovered)
             .onHover { isCardHovered = $0 }
         }
@@ -172,7 +165,7 @@ struct SidebarStorageSection: View {
             }
         }
         .font(.system(size: 11))
-        .padding(.horizontal, 6)
+        .padding(.horizontal, 3)
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willUnmountNotification)) { notification in
             guard let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
             let volumePath = DiskEjectionController.standardizedPath(volumeURL.path)
@@ -272,17 +265,10 @@ struct SidebarStorageSection: View {
     }
 
     private func capacityBar(fraction: Double, label: String, locale: Locale) -> some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.secondary.opacity(0.15))
-                Rectangle().fill(Color.accentColor)
-                    .frame(width: geometry.size.width * fraction)
-            }
-            .clipShape(Capsule())
-        }
-        .frame(height: 5)
-        .accessibilityLabel(label + " · " + "使用率".localized)
-        .accessibilityValue(fraction.formatted(.percent.locale(locale)))
+        AppLiquidGlassProgressBar(fraction: fraction, height: 7)
+            .accessibilityElement()
+            .accessibilityLabel(label + " · " + "使用率".localized)
+            .accessibilityValue(fraction.formatted(.percent.locale(locale)))
     }
 
     private func usedAndTotalHelpText(for snapshot: StorageSpaceSnapshot) -> String {

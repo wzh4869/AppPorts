@@ -161,9 +161,10 @@ struct AppLiquidGlassCapsuleModifier: ViewModifier {
     }
 }
 
-/// 圆角矩形卡片的液态玻璃修饰器（用于侧边栏「目标存储」卡片等内嵌玻璃层）。
+/// 圆角矩形卡片的液态玻璃修饰器（用于侧边栏「目标存储」卡片、设置分组卡片与提示横幅等内嵌玻璃层）。
 struct AppLiquidGlassCardModifier: ViewModifier {
     var cornerRadius: CGFloat = 11
+    var tint: Color? = nil
     var isHovered: Bool = false
 
     @Environment(\.colorScheme) private var colorScheme
@@ -174,21 +175,24 @@ struct AppLiquidGlassCardModifier: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if reduceTransparency {
             content
-                .background(shape.fill(AppSurfaceColors.content))
-                .overlay(shape.strokeBorder(AppPalette.controlBorder, lineWidth: 1))
+                .background(shape.fill(tint.map { $0.opacity(0.12) } ?? AppSurfaceColors.content))
+                .overlay(shape.strokeBorder(tint.map { $0.opacity(0.32) } ?? AppPalette.controlBorder, lineWidth: 1))
         } else {
             content
                 .background {
                     ZStack {
                         shape.fill(
                             colorScheme == .dark
-                                ? Color.white.opacity(isHovered ? 0.095 : 0.07)
-                                : Color.white.opacity(isHovered ? 0.68 : 0.54)
+                                ? Color.white.opacity(isHovered ? 0.095 : 0.068)
+                                : Color.white.opacity(isHovered ? 0.74 : 0.62)
                         )
+                        if let tint {
+                            shape.fill(tint.opacity(colorScheme == .dark ? 0.14 : 0.085))
+                        }
                         shape.fill(
                             LinearGradient(
                                 colors: [
-                                    Color.white.opacity(colorScheme == .dark ? 0.08 : 0.42),
+                                    Color.white.opacity(colorScheme == .dark ? 0.085 : 0.46),
                                     Color.white.opacity(0.0)
                                 ],
                                 startPoint: .topLeading,
@@ -203,9 +207,9 @@ struct AppLiquidGlassCardModifier: ViewModifier {
                         .strokeBorder(
                             LinearGradient(
                                 colors: [
-                                    Color.white.opacity(colorScheme == .dark ? 0.24 : 0.85),
-                                    Color.white.opacity(colorScheme == .dark ? 0.06 : 0.25),
-                                    Color.white.opacity(colorScheme == .dark ? 0.14 : 0.52)
+                                    Color.white.opacity(colorScheme == .dark ? 0.25 : 0.88),
+                                    Color.white.opacity(colorScheme == .dark ? 0.06 : 0.26),
+                                    (tint ?? Color.white).opacity(colorScheme == .dark ? 0.18 : 0.50)
                                 ],
                                 startPoint: .topLeading,
                                 endPoint: .bottomTrailing
@@ -217,9 +221,8 @@ struct AppLiquidGlassCardModifier: ViewModifier {
                 .overlay(
                     shape
                         .strokeBorder(
-                            colorScheme == .dark
-                                ? Color.black.opacity(0.28)
-                                : Color.black.opacity(0.065),
+                            tint.map { $0.opacity(colorScheme == .dark ? 0.34 : 0.22) }
+                                ?? (colorScheme == .dark ? Color.black.opacity(0.28) : Color.black.opacity(0.065)),
                             lineWidth: 0.6
                         )
                         .allowsHitTesting(false)
@@ -437,7 +440,7 @@ extension View {
         )
     }
 
-    func appLiquidGlassCard(cornerRadius: CGFloat = 11, isHovered: Bool = false) -> some View {
-        modifier(AppLiquidGlassCardModifier(cornerRadius: cornerRadius, isHovered: isHovered))
+    func appLiquidGlassCard(cornerRadius: CGFloat = 11, tint: Color? = nil, isHovered: Bool = false) -> some View {
+        modifier(AppLiquidGlassCardModifier(cornerRadius: cornerRadius, tint: tint, isHovered: isHovered))
     }
 }

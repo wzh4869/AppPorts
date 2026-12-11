@@ -140,14 +140,7 @@ extension View {
         self
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: AppMetrics.cardCornerRadius, style: .continuous)
-                    .fill(Color.primary.opacity(opacity))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: AppMetrics.cardCornerRadius, style: .continuous)
-                    .strokeBorder(AppPalette.hairline, lineWidth: 1)
-            )
+            .appLiquidGlassCard(cornerRadius: AppMetrics.cardCornerRadius)
     }
 }
 

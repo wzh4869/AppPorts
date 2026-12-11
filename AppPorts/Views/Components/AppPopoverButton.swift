@@ -134,25 +134,14 @@ struct AppPopoverButton<Label: View, PopoverContent: View>: View {
 
     @StateObject private var controller = AppPopoverController()
     @State private var isHovered = false
+    @Environment(\.isEnabled) private var isEnabled
 
-    private var backgroundOpacity: Double {
-        if controller.isShown { return 0.12 }
-        if isHovered { return 0.07 }
-        return 0.035
-    }
+    private var isActive: Bool { controller.isShown || isHighlighted }
 
-    private var fillColor: Color {
-        if controller.isShown || isHighlighted {
-            return Color.accentColor.opacity(controller.isShown ? 0.14 : (isHovered ? 0.11 : 0.08))
-        }
-        return Color.primary.opacity(backgroundOpacity)
-    }
-
-    private var borderColor: Color {
-        if controller.isShown || isHighlighted {
-            return Color.accentColor.opacity(controller.isShown ? 0.28 : 0.18)
-        }
-        return Color.primary.opacity(controller.isShown ? 0.14 : 0.08)
+    private var foregroundColor: Color {
+        guard isEnabled else { return .secondary.opacity(0.48) }
+        if isActive { return .accentColor }
+        return isHovered ? .primary : .secondary
     }
 
     var body: some View {
@@ -163,18 +152,16 @@ struct AppPopoverButton<Label: View, PopoverContent: View>: View {
         } label: {
             label()
                 .font(.system(size: 12.5, weight: .medium))
-                .foregroundColor(controller.isShown || isHighlighted ? .accentColor : .secondary)
-                .padding(.horizontal, 10)
-                .frame(height: 28)
-                .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(fillColor)
+                .foregroundColor(foregroundColor)
+                .padding(.horizontal, 11)
+                .frame(height: 30)
+                .appLiquidGlassCapsule(
+                    tint: isActive ? .accentColor : nil,
+                    interactive: true,
+                    isHovered: isHovered,
+                    isEnabled: isEnabled
                 )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(borderColor, lineWidth: 0.5)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }

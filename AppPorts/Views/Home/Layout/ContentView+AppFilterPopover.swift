@@ -326,24 +326,12 @@ private struct FilterBadgeChip: View {
     let isSelected: Bool
     let action: () -> Void
 
-    @Environment(\.colorScheme) private var colorScheme
     @State private var isHovered = false
 
     private var foregroundColor: Color {
         if isSelected { return .accentColor }
         if isHovered { return .primary }
         return count == 0 ? .secondary.opacity(0.6) : .secondary
-    }
-
-    private var backgroundColor: Color {
-        if isSelected { return Color.accentColor.opacity(isHovered ? 0.18 : 0.12) }
-        if colorScheme == .dark { return Color.white.opacity(isHovered ? 0.10 : 0.06) }
-        return Color.primary.opacity(isHovered ? 0.07 : 0.04)
-    }
-
-    private var borderColor: Color {
-        if isSelected { return Color.accentColor.opacity(0.35) }
-        return Color.primary.opacity(isHovered ? 0.20 : 0.12)
     }
 
     var body: some View {
@@ -361,14 +349,15 @@ private struct FilterBadgeChip: View {
                     .opacity(0.75)
             }
             .foregroundColor(foregroundColor)
-            .padding(.horizontal, 9)
+            .padding(.horizontal, 10)
             .padding(.vertical, 4.5)
-            .background(backgroundColor)
-            .overlay(Capsule().strokeBorder(borderColor, lineWidth: 1))
-            .clipShape(Capsule())
+            .appVectorGlassCapsule(
+                tint: isSelected ? .accentColor : nil,
+                isHovered: isHovered
+            )
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AppPressButtonStyle())
         .fixedSize()
         .onHover { isHovered = $0 }
         .accessibilityLabel(title)

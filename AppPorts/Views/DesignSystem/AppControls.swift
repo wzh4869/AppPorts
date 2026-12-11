@@ -291,26 +291,6 @@ struct AppRowActionButton: View {
         }
     }
 
-    private var fillColor: Color {
-        guard isEnabled else { return AppPalette.subtleFill }
-        switch role {
-        case .primary:
-            return isHovered ? Color.accentColor : Color.accentColor.opacity(0.11)
-        case .secondary:
-            return isHovered ? Color.primary.opacity(0.07) : Color(nsColor: .controlBackgroundColor)
-        }
-    }
-
-    private var borderColor: Color {
-        guard isEnabled else { return AppPalette.hairline }
-        switch role {
-        case .primary:
-            return isHovered ? Color.accentColor : Color.accentColor.opacity(0.28)
-        case .secondary:
-            return isHovered ? Color.primary.opacity(0.18) : AppPalette.controlBorder
-        }
-    }
-
     var body: some View {
         Button(action: action) {
             HStack(spacing: 4.5) {
@@ -326,17 +306,15 @@ struct AppRowActionButton: View {
             }
             .fixedSize(horizontal: true, vertical: false)
             .foregroundColor(foregroundColor)
-            .padding(.horizontal, compact ? 7.5 : 9.5)
+            .padding(.horizontal, compact ? 8.5 : 11)
             .frame(height: AppMetrics.rowActionHeight)
-            .background(
-                RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
-                    .fill(fillColor)
+            .appVectorGlassCapsule(
+                tint: role == .primary ? .accentColor : nil,
+                isProminent: role == .primary && isHovered && isEnabled,
+                isHovered: isHovered,
+                isEnabled: isEnabled
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
-                    .strokeBorder(borderColor, lineWidth: 1)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous))
+            .contentShape(Capsule())
         }
         .buttonStyle(AppPressButtonStyle())
         .onHover { isHovered = $0 }
@@ -345,7 +323,7 @@ struct AppRowActionButton: View {
     }
 }
 
-// MARK: - 统一内嵌搜索框（顶栏与面板内共用圆角和高度体系）
+// MARK: - 统一内嵌液态玻璃搜索框（顶栏与面板内共用胶囊规格）
 
 struct AppInlineSearchField: View {
     let placeholder: String
@@ -385,13 +363,8 @@ struct AppInlineSearchField: View {
                     .fixedSize()
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 12)
         .frame(height: 32)
-        .background(AppPalette.subtleFill)
-        .clipShape(RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
-                .strokeBorder(AppPalette.hairline, lineWidth: 1)
-        )
+        .appLiquidGlassCapsule(interactive: false)
     }
 }

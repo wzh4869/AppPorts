@@ -223,17 +223,23 @@ extension DataDirsView {
                         }
                         Spacer(minLength: 8)
                         if let app = selectedApp {
-                            if app.isResigned, !app.needsSignatureAttention, let onRestoreSignature {
-                                Button(action: { onRestoreSignature(app) }) {
-                                    Label("恢复原始签名".localized, systemImage: "arrow.counterclockwise")
+                            AppLiquidGlassGroup(spacing: 6) {
+                                HStack(spacing: 6) {
+                                    if app.isResigned, !app.needsSignatureAttention, let onRestoreSignature {
+                                        AppRowActionButton(
+                                            title: "恢复原始签名".localized,
+                                            icon: "arrow.counterclockwise",
+                                            role: .secondary,
+                                            helpText: "恢复选中应用的原始代码签名".localized
+                                        ) {
+                                            onRestoreSignature(app)
+                                        }
+                                    }
+                                    appDataSortMenu
+                                    appDataVisibilityButton
+                                    appDataFilterButton
                                 }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                                .help("恢复选中应用的原始代码签名".localized)
                             }
-                            appDataSortMenu
-                            appDataVisibilityButton
-                            appDataFilterButton
                         }
                     }
 
@@ -274,7 +280,7 @@ extension DataDirsView {
                             Text("权限不完整".localized)
                                 .foregroundColor(.secondary)
                             Button("检查访问权限".localized) { showReadinessCheck = true }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(AppToolbarCapsuleButtonStyle())
                         }
                     } else if isScanning && libraryItems.isEmpty {
                         loadingView
@@ -324,20 +330,27 @@ extension DataDirsView {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer()
             if app.isResigned, let onRestoreSignature {
-                Button("恢复原始签名".localized) { onRestoreSignature(app) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help("恢复选中应用的原始代码签名".localized)
+                AppRowActionButton(
+                    title: "恢复原始签名".localized,
+                    role: .secondary,
+                    helpText: "恢复选中应用的原始代码签名".localized
+                ) {
+                    onRestoreSignature(app)
+                }
             }
             if let onRepairSignature {
-                Button(app.signatureCheckUnavailable ? "检查签名".localized : "查看修复步骤".localized) { onRepairSignature(app) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                AppRowActionButton(
+                    title: app.signatureCheckUnavailable ? "检查签名".localized : "查看修复步骤".localized,
+                    role: .primary
+                ) {
+                    onRepairSignature(app)
+                }
             }
         }
         .padding(10)
-        .background(accentColor.opacity(0.06))
-        .overlay(Rectangle().frame(height: 1).foregroundColor(accentColor.opacity(0.2)), alignment: .bottom)
+        .appLiquidGlassCard(cornerRadius: 10, tint: accentColor)
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
     }
 
 }

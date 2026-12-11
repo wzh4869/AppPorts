@@ -245,31 +245,24 @@ struct DataDirOperationButtons: View {
         let primaryHelp = prefersMountMigration
             ? "标准无缝模式（推荐）".localized + "：" + "直接用外置盘空间接管原文件夹，微信、App Store 等所有软件都无感可用（需苹果 APFS 格式外置盘）".localized
             : "快捷方式模式".localized + "：" + "把文件夹搬到外置盘并在原处留一个快捷指向，轻量、不挑硬盘格式，但部分受保护软件不支持（符号链接）".localized
-        let secondaryHelp = "选择迁移方式".localized
         let highlighted = isSplitPrimaryHovered || isSplitMenuHovered
 
         return HStack(spacing: 0) {
             Button {
-                if prefersMountMigration, let onMountMigrate {
-                    onMountMigrate(item)
-                } else {
-                    onMigrate(item)
-                }
+                if prefersMountMigration, let onMountMigrate { onMountMigrate(item) }
+                else { onMigrate(item) }
             } label: {
                 HStack(spacing: 4.5) {
-                    Image(systemName: "arrow.right")
-                        .font(AppIconMetrics.action)
+                    Image(systemName: "arrow.right").font(AppIconMetrics.action)
                     if !compact {
-                        Text(primaryTitle)
-                            .font(AppTypography.secondaryMedium)
-                            .lineLimit(1)
+                        Text(primaryTitle).font(AppTypography.secondaryMedium).lineLimit(1)
                     }
                 }
                 .foregroundColor(isSplitPrimaryHovered ? .white : .accentColor)
-                .padding(.leading, 9.5)
-                .padding(.trailing, 7)
+                .padding(.leading, 11)
+                .padding(.trailing, 7.5)
                 .frame(height: AppMetrics.rowActionHeight)
-                .background(isSplitPrimaryHovered ? Color.accentColor : Color.clear)
+                .background(isSplitPrimaryHovered ? Color.accentColor.opacity(0.92) : Color.clear)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -278,33 +271,26 @@ struct DataDirOperationButtons: View {
             .help(primaryHelp)
 
             Rectangle()
-                .fill(highlighted ? Color.white.opacity(0.35) : Color.accentColor.opacity(0.24))
-                .frame(width: 1, height: 14)
+                .fill(highlighted ? Color.white.opacity(0.42) : Color.accentColor.opacity(0.24))
+                .frame(width: 0.85, height: 14)
 
             Button(action: presentAlternateMigrationMenu) {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 8.5, weight: .semibold))
                     .foregroundColor(isSplitMenuHovered ? .white : .accentColor)
-                    .frame(width: 21, height: AppMetrics.rowActionHeight)
-                    .background(isSplitMenuHovered ? Color.accentColor : Color.clear)
+                    .frame(width: 22, height: AppMetrics.rowActionHeight)
+                    .background(isSplitMenuHovered ? Color.accentColor.opacity(0.92) : Color.clear)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .onHover { isSplitMenuHovered = $0 }
             .accessibilityLabel("迁移方式".localized)
-            .help(secondaryHelp)
+            .help("选择迁移方式".localized)
             .background(PopupMenuAnchor(box: anchorBox))
         }
         .fixedSize()
-        .background(
-            RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
-                .fill(Color.accentColor.opacity(0.11))
-        )
-        .clipShape(RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
-                .strokeBorder(highlighted ? Color.accentColor : Color.accentColor.opacity(0.28), lineWidth: 1)
-        )
+        .clipShape(Capsule())
+        .appVectorGlassCapsule(tint: .accentColor, isHovered: highlighted)
     }
 
     private func presentAlternateMigrationMenu() {
@@ -408,10 +394,13 @@ private struct MountMenuCard: View {
     var body: some View {
         Button(action: onSelect) {
             HStack(alignment: .top, spacing: 10) {
-                Image(systemName: icon)
-                    .font(AppIconMetrics.toolbar)
-                    .foregroundColor(.accentColor)
-                    .frame(width: 20, height: 20)
+                AppGlassIconTile(
+                    systemName: icon,
+                    size: 26,
+                    cornerRadius: 7,
+                    iconFont: AppIconMetrics.toolbar,
+                    foreground: .accentColor
+                )
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
                         .font(AppTypography.rowTitle)
@@ -426,23 +415,20 @@ private struct MountMenuCard: View {
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 9)
-            .frame(width: 304, alignment: .leading)
+            .frame(width: 306, alignment: .leading)
             .background(
-                RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
-                    .fill(isHovered ? Color.accentColor.opacity(0.12) : Color.clear)
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(isHovered ? Color.accentColor.opacity(0.13) : Color.clear)
             )
-            .contentShape(RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(isHovered ? Color.white.opacity(0.32) : Color.clear, lineWidth: 0.7)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .padding(5)
-        .background(
-            RoundedRectangle(cornerRadius: AppMetrics.cardCornerRadius, style: .continuous)
-                .fill(AppSurfaceColors.content)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: AppMetrics.cardCornerRadius, style: .continuous)
-                .strokeBorder(AppPalette.controlBorder, lineWidth: 1)
-        )
+        .appLiquidGlassFloatingPanel(cornerRadius: 13)
     }
 }

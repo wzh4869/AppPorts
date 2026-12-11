@@ -130,12 +130,7 @@ struct AddCustomDirSheet: View {
                         }
                         .padding(10)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(AppPalette.subtleFill)
-                        .clipShape(RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous)
-                                .strokeBorder(AppPalette.hairline, lineWidth: 1)
-                        )
+                        .appLiquidGlassCard(cornerRadius: AppMetrics.rowCornerRadius)
                     }
                 } else {
                     VStack(alignment: .leading, spacing: 8) {
@@ -175,12 +170,7 @@ struct AddCustomDirSheet: View {
                     }
                     .padding(10)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(AppPalette.warning.opacity(0.08))
-                    .clipShape(RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous)
-                            .strokeBorder(AppPalette.warning.opacity(0.22), lineWidth: 1)
-                    )
+                    .appLiquidGlassCard(cornerRadius: AppMetrics.rowCornerRadius, tint: AppPalette.warning)
                 }
             }
             .padding(.vertical, 16)
@@ -234,18 +224,14 @@ struct AddCustomDirSheet: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous)
-                    .fill(selected ? Color.accentColor.opacity(0.11)
-                          : (hovered ? Color.primary.opacity(0.05) : AppPalette.subtleFill))
+            .appLiquidGlassCard(
+                cornerRadius: AppMetrics.rowCornerRadius,
+                tint: selected ? .accentColor : nil,
+                isHovered: hovered
             )
             .overlay(
                 RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous)
-                    .strokeBorder(
-                        selected ? Color.accentColor.opacity(0.45)
-                        : (hovered ? Color.primary.opacity(0.16) : AppPalette.hairline),
-                        lineWidth: 1
-                    )
+                    .strokeBorder(selected ? Color.accentColor.opacity(0.45) : Color.clear, lineWidth: 1)
             )
             .contentShape(RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous))
         }
@@ -296,15 +282,9 @@ struct AddCustomDirSheet: View {
                     .foregroundColor(value == placeholder ? .secondary : .primary)
                     .lineLimit(1)
                     .truncationMode(.middle)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(AppPalette.subtleFill)
-                    .clipShape(RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
-                            .strokeBorder(AppPalette.controlBorder, lineWidth: 1)
-                    )
+                    .padding(.horizontal, 12)
+                    .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+                    .appLiquidGlassCard(cornerRadius: AppMetrics.rowCornerRadius)
                     .help(value)
 
                 Button(buttonTitle, action: action)

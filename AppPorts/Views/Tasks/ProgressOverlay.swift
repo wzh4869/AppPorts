@@ -35,9 +35,11 @@ struct ProgressOverlay: View {
                 .font(AppTypography.rowTitle)
                 .foregroundColor(.primary)
 
-            ProgressView(value: totalBytes > 0 ? min(Double(copiedBytes) / Double(totalBytes), 1) : nil)
-                .progressViewStyle(.linear)
-                .frame(width: 312)
+            AppLiquidGlassProgressBar(
+                fraction: totalBytes > 0 ? min(Double(copiedBytes) / Double(totalBytes), 1) : nil,
+                height: 8
+            )
+            .frame(width: 312)
 
             if let byteProgressText = Self.formatProgress(copiedBytes: copiedBytes, totalBytes: totalBytes) {
                 Text(byteProgressText)
@@ -56,14 +58,7 @@ struct ProgressOverlay: View {
             }
         }
         .padding(AppMetrics.dialogPadding)
-        .background(
-            RoundedRectangle(cornerRadius: AppMetrics.dialogCornerRadius, style: .continuous)
-                .fill(AppSurfaceColors.content)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: AppMetrics.dialogCornerRadius, style: .continuous)
-                .strokeBorder(AppPalette.hairline, lineWidth: 1)
-        )
+        .appLiquidGlassFloatingPanel(cornerRadius: AppMetrics.dialogCornerRadius)
         .shadow(color: .black.opacity(0.18), radius: 20, x: 0, y: 8)
     }
 

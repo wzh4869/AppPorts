@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 enum DirectoryRowColumns {
-    static let metadataWidth: CGFloat = 136
-    static let actionsWidth: CGFloat = 152
+    static let metadataWidth: CGFloat = 158
+    static let actionsWidth: CGFloat = 156
 }
 
 enum DirectoryPanelLayout {
@@ -45,14 +45,13 @@ struct AppDataDirectoryRow<Actions: View>: View {
                     .accessibilityLabel(isExpanded ? "折叠目录".localized : "展开目录".localized)
                 }
 
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .fill(isEmphasized ? Color.white.opacity(0.16) : AppPalette.subtleFill)
-                    .frame(width: 26, height: 26)
-                    .overlay {
-                        Image(systemName: "folder")
-                            .font(AppIconMetrics.toolbar)
-                            .foregroundColor(isEmphasized ? .white : (isContext ? .secondary.opacity(0.6) : .accentColor.opacity(0.9)))
-                    }
+                AppGlassIconTile(
+                    systemName: "folder",
+                    size: 26,
+                    cornerRadius: 6,
+                    iconFont: AppIconMetrics.toolbar,
+                    foreground: isEmphasized ? .white : (isContext ? .secondary.opacity(0.6) : .accentColor.opacity(0.9))
+                )
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 5) {
@@ -83,27 +82,33 @@ struct AppDataDirectoryRow<Actions: View>: View {
             .help(row.item.path.path)
 
             VStack(alignment: .trailing, spacing: 3) {
-                if !row.item.weChatSplitMembers.isEmpty || row.item.isUserDirectoryLink {
-                    Text(row.item.sizeScopeLabel)
-                        .font(.system(size: 10))
-                        .foregroundColor(isEmphasized ? .white.opacity(0.85) : .secondary)
+                HStack(spacing: 4) {
+                    if !row.item.weChatSplitMembers.isEmpty || row.item.isUserDirectoryLink {
+                        Text(row.item.sizeScopeLabel)
+                            .font(.system(size: 10))
+                            .foregroundColor(isEmphasized ? .white.opacity(0.85) : .secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+                            .help(row.item.sizeScopeExplanation)
+                        Text(verbatim: "·")
+                            .font(.system(size: 10))
+                            .foregroundColor(.secondary.opacity(0.45))
+                    }
+                    Text(row.item.size ?? "计算中...".localized)
+                        .font(AppTypography.secondaryMedium)
+                        .monospacedDigit()
                         .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                        .multilineTextAlignment(.trailing)
+                        .foregroundColor(isEmphasized ? .white : ((row.item.size == nil || row.item.size == "—") ? .secondary : .primary))
                         .help(row.item.sizeScopeExplanation)
                 }
-                Text(row.item.size ?? "计算中...".localized)
-                    .font(AppTypography.secondaryMedium)
-                    .monospacedDigit()
-                    .lineLimit(1)
-                    .foregroundColor(isEmphasized ? .white : ((row.item.size == nil || row.item.size == "—") ? .secondary : .primary))
-                    .help(row.item.sizeScopeExplanation)
-                DataDirStatusBadge(status: activeStatus ?? row.item.displayedStatus, isEmphasized: isEmphasized)
-                if activeStatus == nil, row.item.autoMountPaused {
-                    DataDirStatusBadge(status: DataDirStatus.mountPaused, isEmphasized: isEmphasized)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.75)
-                        .help(ManualMountPauseError.paused.localizedDescription)
+                HStack(spacing: 4) {
+                    DataDirStatusBadge(status: activeStatus ?? row.item.displayedStatus, isEmphasized: isEmphasized)
+                    if activeStatus == nil, row.item.autoMountPaused {
+                        DataDirStatusBadge(status: DataDirStatus.mountPaused, isEmphasized: isEmphasized)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .help(ManualMountPauseError.paused.localizedDescription)
+                    }
                 }
             }
             .frame(width: DirectoryRowColumns.metadataWidth, alignment: .trailing)
@@ -111,7 +116,7 @@ struct AppDataDirectoryRow<Actions: View>: View {
             HStack(spacing: 6) { actions }
                 .frame(width: DirectoryRowColumns.actionsWidth, alignment: .trailing)
         }
-        .frame(minHeight: 44)
+        .frame(height: 50)
         .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
     }

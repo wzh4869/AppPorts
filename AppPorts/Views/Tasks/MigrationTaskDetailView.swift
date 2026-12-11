@@ -53,11 +53,7 @@ struct MigrationTaskDetail: View {
                 .padding(AppMetrics.dialogPadding)
                 .frame(width: 460, height: 450)
                 .appDialogTypography()
-                .background(AppSurfaceColors.content, in: RoundedRectangle(cornerRadius: AppMetrics.dialogCornerRadius, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: AppMetrics.dialogCornerRadius, style: .continuous)
-                        .strokeBorder(AppPalette.hairline, lineWidth: 1)
-                )
+                .appLiquidGlassFloatingPanel(cornerRadius: AppMetrics.dialogCornerRadius)
             } else if job.observedKey != nil {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(verbatim: job.displayTitle).font(AppDialogTypography.title)
@@ -75,11 +71,7 @@ struct MigrationTaskDetail: View {
                 .padding(AppMetrics.dialogPadding)
                 .frame(width: 460, height: 300)
                 .appDialogTypography()
-                .background(AppSurfaceColors.content, in: RoundedRectangle(cornerRadius: AppMetrics.dialogCornerRadius, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: AppMetrics.dialogCornerRadius, style: .continuous)
-                        .strokeBorder(AppPalette.hairline, lineWidth: 1)
-                )
+                .appLiquidGlassFloatingPanel(cornerRadius: AppMetrics.dialogCornerRadius)
             } else {
                 TimelineView(.periodic(from: .now, by: 0.25)) { _ in
                     DataDirProgressContent(title: job.displayTitle, snapshot: job.progress.snapshot(),

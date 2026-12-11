@@ -1,54 +1,5 @@
 import SwiftUI
 
-struct MigrationOverallProgress: View {
-    let fraction: Double
-
-    var body: some View {
-        VStack(spacing: 5) {
-            HStack {
-                Text("总体进度（估算）".localized)
-                Spacer()
-                Text(fraction.formatted(.percent.precision(.fractionLength(0)).locale(LanguageManager.shared.formattingLocale)))
-                    .monospacedDigit()
-            }
-            .font(AppTypography.meta)
-            ProgressView(value: fraction)
-                .progressViewStyle(.linear)
-                .accessibilityLabel("总体进度".localized)
-        }
-        .help("总体进度包含准备、扫描、复制、磁盘写入、各轮校验、切换及收尾，按阶段估算；全部完成后才达到 100%。".localized)
-    }
-}
-
-/// Each step belongs to the directory named above it, not the grouped task bar.
-struct MigrationDirectorySteps: View {
-    let snapshot: DataTransferProgress.Snapshot
-    private var stages: [String] {
-        ["准备".localized, "扫描".localized, "复制".localized,
-         "校验".localized, "切换".localized, "收尾".localized]
-    }
-
-    var body: some View {
-        HStack(spacing: 6) {
-            ForEach(stages.indices, id: \.self) { index in
-                VStack(spacing: 5) {
-                    Capsule()
-                        .fill(index == snapshot.directoryStep ? Color.accentColor : Color.secondary.opacity(0.25))
-                        .frame(height: 3)
-                    Text(stages[index])
-                        .font(.system(size: 10, weight: index == snapshot.directoryStep ? .semibold : .regular))
-                        .foregroundStyle(index == snapshot.directoryStep ? Color.accentColor : Color.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.65)
-                }
-                .frame(maxWidth: .infinity)
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(index == snapshot.directoryStep ? .isSelected : [])
-            }
-        }
-    }
-}
-
 private struct MigrationTaskListHeightKey: PreferenceKey {
     static var defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
@@ -348,8 +299,8 @@ private struct MigrationTaskRow: View {
                         .lineLimit(2)
                 } else {
                     HStack(spacing: 8) {
-                        ProgressView(value: job.fraction)
-                            .progressViewStyle(.linear)
+                        AppLiquidGlassProgressBar(fraction: job.fraction, height: 7)
+                            .accessibilityElement()
                             .accessibilityLabel("总体进度".localized)
                         Text(job.fraction.formatted(.percent.precision(.fractionLength(0)).locale(LanguageManager.shared.formattingLocale)))
                             .font(AppTypography.meta)
@@ -419,8 +370,7 @@ private struct MigrationTaskRow: View {
         .padding(10)
         .background {
             if job.status == .attention {
-                RoundedRectangle(cornerRadius: 11, style: .continuous)
-                    .fill(AppPalette.warning.opacity(0.11))
+                Color.clear.appLiquidGlassCard(cornerRadius: 11, tint: AppPalette.warning, isHovered: isHovered)
             } else if isEmbedded {
                 AppRowSelectionBackground(
                     isSelected: selected,
@@ -430,8 +380,7 @@ private struct MigrationTaskRow: View {
                     verticalInset: 0
                 )
             } else {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.primary.opacity(0.035))
+                Color.clear.appLiquidGlassCard(cornerRadius: 10, isHovered: isHovered)
             }
         }
         .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))

@@ -158,20 +158,44 @@ struct AppTableColumnHeaderBar<Content: View>: View {
         self.content = content()
     }
 
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
         content
             .font(AppTypography.captionMedium)
             .foregroundColor(.secondary)
             .padding(.leading, leadingInset)
             .padding(.trailing, trailingInset)
             .frame(height: AppMetrics.tableHeaderHeight)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color.primary.opacity(0.032))
+            .background {
+                if reduceTransparency {
+                    shape.fill(Color.primary.opacity(0.04))
+                } else {
+                    ZStack {
+                        shape.fill(colorScheme == .dark ? Color.white.opacity(0.05) : Color.white.opacity(0.56))
+                        shape.fill(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(colorScheme == .dark ? 0.06 : 0.36),
+                                    Color.clear
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                    }
+                }
+            }
+            .overlay(
+                shape.inset(by: 0.4).strokeBorder(
+                    Color.white.opacity(reduceTransparency ? 0 : (colorScheme == .dark ? 0.14 : 0.72)),
+                    lineWidth: 0.7
+                )
             )
             .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(AppPalette.hairline, lineWidth: 0.6)
+                shape.strokeBorder(AppPalette.hairline, lineWidth: 0.6)
             )
             .padding(.horizontal, horizontalMargin)
             .padding(.top, topPadding)
@@ -252,8 +276,20 @@ struct AppPaneSelectionChip: View {
 
 // MARK: - macOS 27 悬浮液态玻璃底部操作胶囊栏（配合 safeAreaInset 折射滚动内容且绝不遮挡末行）
 
+private struct AppPaneActionBarExpandedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private extension EnvironmentValues {
+    var appPaneActionBarExpanded: Bool {
+        get { self[AppPaneActionBarExpandedKey.self] }
+        set { self[AppPaneActionBarExpandedKey.self] = newValue }
+    }
+}
+
 struct AppPaneActionBar<Leading: View, Trailing: View>: View {
     var animationToken: Int = 0
+    var isExpanded: Bool? = nil
     @ViewBuilder let leading: Leading
     @ViewBuilder let trailing: Trailing
 
@@ -261,12 +297,18 @@ struct AppPaneActionBar<Leading: View, Trailing: View>: View {
 
     init(
         animationToken: Int = 0,
+        isExpanded: Bool? = nil,
         @ViewBuilder leading: () -> Leading = { EmptyView() },
         @ViewBuilder trailing: () -> Trailing
     ) {
         self.animationToken = animationToken
+        self.isExpanded = isExpanded
         self.leading = leading()
         self.trailing = trailing()
+    }
+
+    private var expanded: Bool {
+        isExpanded ?? (animationToken > 0)
     }
 
     var body: some View {
@@ -274,120 +316,116 @@ struct AppPaneActionBar<Leading: View, Trailing: View>: View {
             Spacer(minLength: 0)
 
             AppLiquidGlassGroup(spacing: 8) {
-                HStack(spacing: 8) {
-                    leading
-                        .font(AppTypography.secondary)
-                        .foregroundColor(.secondary)
+                if expanded {
+                    HStack(spacing: 8) {
+                        leading
+                            .font(AppTypography.secondary)
+                            .foregroundColor(.secondary)
 
+                        HStack(spacing: 8) {
+                            trailing
+                        }
+                        .font(AppTypography.bodyMedium)
+                        .controlSize(.regular)
+                    }
+                    .environment(\.appPaneActionBarExpanded, true)
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 6)
+                    .appLiquidGlassCapsule(interactive: false)
+                } else {
                     HStack(spacing: 8) {
                         trailing
                     }
                     .font(AppTypography.bodyMedium)
                     .controlSize(.regular)
+                    .environment(\.appPaneActionBarExpanded, false)
                 }
-                .padding(.horizontal, 7)
-                .padding(.vertical, 6)
-                .appLiquidGlassCapsule(interactive: false)
             }
             .animation(reduceMotion ? nil : AppMotion.rowSelection, value: animationToken)
         }
         .padding(.horizontal, 10)
         .padding(.top, 6)
-        .padding(.bottom, 4)
+        .padding(.bottom, 6)
     }
 }
 
-/// 悬浮液态玻璃操作胶囊栏内的同心胶囊动作按钮样式。
+/// 悬浮液态玻璃操作胶囊栏内的动作按钮样式（收起时独立呈现单层液态玻璃胶囊，展开时与外层玻璃托盘同心嵌套）。
 struct AppListPrimaryButtonStyle: ButtonStyle {
     var isSecondary = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.appPaneActionBarExpanded) private var isNestedInTray
+    @State private var isHovered = false
 
     func makeBody(configuration: Configuration) -> some View {
         let isPrimaryActive = isEnabled && !isSecondary
-        configuration.label
+        let label = configuration.label
             .font(AppTypography.bodyMedium)
-            .foregroundColor(isEnabled ? (isSecondary ? .primary : .white) : .secondary.opacity(0.62))
-            .padding(.horizontal, 15)
-            .frame(height: 32)
-            .background {
-                if isPrimaryActive {
-                    ZStack {
-                        Capsule().fill(Color.accentColor)
-                        Capsule().fill(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0.22), Color.clear],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                    }
-                } else if isEnabled {
-                    Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.10) : Color.white.opacity(0.68))
-                } else {
-                    Capsule().fill(Color.primary.opacity(0.055))
-                }
-            }
-            .overlay(
-                Capsule().strokeBorder(
-                    isPrimaryActive
-                        ? Color.white.opacity(0.26)
-                        : (isEnabled ? AppPalette.controlBorder : Color.primary.opacity(0.06)),
-                    lineWidth: 0.85
-                )
+            .foregroundColor(
+                isEnabled
+                    ? (isSecondary ? .primary : .white)
+                    : .secondary.opacity(0.58)
             )
-            .opacity(isEnabled && configuration.isPressed ? 0.84 : 1)
-            .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.975 : 1)
-            .animation(reduceMotion ? nil : AppMotion.interaction, value: configuration.isPressed)
-            .contentShape(Capsule())
-    }
-}
+            .padding(.horizontal, 16)
+            .frame(height: isNestedInTray ? 32 : 36)
 
-// MARK: - 统一空状态视图
-
-struct AppEmptyStateView<Actions: View>: View {
-    let icon: String
-    let title: String
-    var detail: String? = nil
-    @ViewBuilder var actions: Actions
-
-    init(
-        icon: String,
-        title: String,
-        detail: String? = nil,
-        @ViewBuilder actions: () -> Actions = { EmptyView() }
-    ) {
-        self.icon = icon
-        self.title = title
-        self.detail = detail
-        self.actions = actions()
-    }
-
-    var body: some View {
-        VStack(spacing: 12) {
-            Image(systemName: icon)
-                .font(.system(size: 30, weight: .regular))
-                .symbolRenderingMode(.hierarchical)
-                .foregroundColor(.secondary.opacity(0.55))
-
-            VStack(spacing: 4) {
-                Text(title)
-                    .font(AppTypography.rowTitle)
-                    .foregroundColor(.secondary)
-
-                if let detail, !detail.isEmpty {
-                    Text(detail)
-                        .font(AppTypography.secondary)
-                        .foregroundColor(.secondary.opacity(0.8))
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: 360)
-                }
+        Group {
+            if isPrimaryActive {
+                label
+                    .background {
+                        ZStack {
+                            Capsule().fill(Color.accentColor)
+                            Capsule().fill(
+                                LinearGradient(
+                                    stops: [
+                                        .init(color: Color.white.opacity(isHovered ? 0.36 : 0.28), location: 0.0),
+                                        .init(color: Color.white.opacity(0.05), location: 0.48),
+                                        .init(color: Color.white.opacity(0.16), location: 1.0)
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                        }
+                    }
+                    .overlay(
+                        Capsule()
+                            .inset(by: 0.45)
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.52), Color.white.opacity(0.20)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 0.85
+                            )
+                    )
+                    .shadow(
+                        color: isNestedInTray ? .clear : Color.accentColor.opacity(colorScheme == .dark ? 0.36 : 0.24),
+                        radius: 6,
+                        x: 0,
+                        y: 2
+                    )
+            } else if isNestedInTray {
+                label
+                    .appVectorGlassCapsule(
+                        isHovered: isEnabled && isHovered,
+                        isEnabled: isEnabled
+                    )
+            } else {
+                label
+                    .appLiquidGlassCapsule(
+                        interactive: isEnabled,
+                        isHovered: isEnabled && isHovered,
+                        isEnabled: isEnabled
+                    )
             }
-
-            actions
         }
-        .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .opacity(isEnabled && configuration.isPressed ? 0.85 : 1)
+        .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.975 : 1)
+        .animation(reduceMotion ? nil : AppMotion.interaction, value: configuration.isPressed)
+        .contentShape(Capsule())
+        .onHover { isHovered = $0 }
     }
 }

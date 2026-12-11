@@ -55,7 +55,7 @@ struct DiskEjectionControls: View {
         } label: {
             Image(systemName: controller.pauses.isEmpty && !imagePaused ? "eject" : "pause.circle")
                 .font(AppIconMetrics.action)
-                .frame(width: 26, height: 26)
+                .frame(width: compact ? 22 : 26, height: compact ? 22 : 26)
         }
         .menuIndicator(compact ? .hidden : .visible)
         .menuStyle(.borderlessButton)

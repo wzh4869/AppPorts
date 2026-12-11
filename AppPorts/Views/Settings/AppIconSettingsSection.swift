@@ -87,17 +87,16 @@ struct AppIconPickerView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 12)
             .padding(.horizontal, 8)
-            .background(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(tileBackground(isSelected: isSelected, isHovered: isHovered))
+            .appLiquidGlassCard(
+                cornerRadius: 10,
+                tint: isSelected ? .accentColor : nil,
+                isHovered: isHovered
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .strokeBorder(
-                        isSelected
-                            ? Color.accentColor
-                            : Color.primary.opacity(isHovered ? 0.16 : 0.08),
-                        lineWidth: isSelected ? 1.5 : 1
+                        isSelected ? Color.accentColor : Color.clear,
+                        lineWidth: 1.5
                     )
             )
             .overlay(alignment: .topTrailing) {
@@ -117,15 +116,5 @@ struct AppIconPickerView: View {
         }
         .accessibilityLabel(choice.localizedTitle)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private func tileBackground(isSelected: Bool, isHovered: Bool) -> Color {
-        if isSelected {
-            return Color.accentColor.opacity(0.08)
-        }
-        if isHovered {
-            return Color.primary.opacity(0.045)
-        }
-        return Color.primary.opacity(0.02)
     }
 }

@@ -86,12 +86,10 @@ struct AppDataDirectoryBrowser<Actions: View>: View {
 
     private func informationResizeHandle(panelHeight: CGFloat, availableHeight: CGFloat) -> some View {
         Capsule()
-            .fill(Color.primary.opacity(isInformationHandleHovered || informationResizeStartHeight != nil ? 0.40 : 0.18))
-            .frame(width: 32, height: 3)
+            .fill(Color.primary.opacity(isInformationHandleHovered || informationResizeStartHeight != nil ? 0.38 : 0.16))
+            .frame(width: 34, height: 3.5)
             .frame(maxWidth: .infinity)
             .frame(height: DirectoryPanelLayout.handleHeight)
-            .background(AppPalette.subtleFill)
-            .overlay(alignment: .top) { Divider().opacity(0.6) }
             .contentShape(Rectangle())
             .onHover { hovering in
                 guard isPageActive else {
@@ -250,7 +248,9 @@ struct AppDataDirectoryBrowser<Actions: View>: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(AppPalette.subtleFill)
+        .appLiquidGlassCard(cornerRadius: 11)
+        .padding(.horizontal, 8)
+        .padding(.bottom, 6)
     }
 
     private func informationExpandButton(isCompact: Bool) -> some View {
@@ -360,20 +360,20 @@ struct AppDataDirectoryBrowser<Actions: View>: View {
                 }
                 Spacer(minLength: 4)
                 informationExpandButton(isCompact: isCompact)
-                Button { reveal(item) } label: {
-                    Label("在 Finder 中显示".localized, systemImage: "folder")
-                        .labelStyle(.iconOnly)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .help("在 Finder 中显示".localized)
-                Button { copyPath(item) } label: {
-                    Label("复制路径".localized, systemImage: "doc.on.doc")
-                        .labelStyle(.iconOnly)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .help("复制路径".localized)
+                AppRowActionButton(
+                    title: "在 Finder 中显示".localized,
+                    icon: "folder",
+                    role: .secondary,
+                    compact: true,
+                    helpText: "在 Finder 中显示".localized
+                ) { reveal(item) }
+                AppRowActionButton(
+                    title: "复制路径".localized,
+                    icon: "doc.on.doc",
+                    role: .secondary,
+                    compact: true,
+                    helpText: "复制路径".localized
+                ) { copyPath(item) }
                 Button { selectedItemID = nil } label: {
                     Image(systemName: "xmark")
                         .font(AppIconMetrics.chevron)
