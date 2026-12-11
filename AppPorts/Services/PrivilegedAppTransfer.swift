@@ -166,7 +166,7 @@ enum PrivilegedAppTransfer {
 
     static func formattedTimeoutMessage(for argument: String) -> String {
         if argument == Self.argument {
-            return "等待管理员授权超时。已复制的应用文件已保留，无需重新复制；请前往任务列表点击「处理异常 → 重试处理」后输入密码完成最后一步。如未看到系统密码弹窗，请检查是否被其他窗口遮挡。".localized
+            return "等待管理员授权超时。已复制的应用文件已保留，无需重新复制；请前往「任务中心」打开该任务，点击「处理异常 → 重试处理」后输入密码完成最后一步。如未看到系统密码弹窗，请检查是否被其他窗口遮挡。".localized
         }
         return "等待管理员授权超时。当前使用的数据未受影响；请确认系统密码弹窗未被其他窗口遮挡后重试。".localized
     }

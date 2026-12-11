@@ -11,17 +11,50 @@ extension DataDirsView {
                 statsBar(items: filteredDotFolderItems)
             }
 
-            HStack(spacing: 12) {
-                Text("名称".localized)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text("大小".localized + " · " + "状态".localized)
-                    .frame(width: 124, alignment: .trailing)
+            ToolDirListColumns {
+                AppSortableColumnButton(
+                    title: "名称".localized,
+                    isSelected: toolDirsSort.option == .name,
+                    ascending: toolDirsSort.ascending,
+                    alignment: .leading
+                ) {
+                    toolDirsSort.select(.name)
+                }
+            } size: {
+                AppSortableColumnButton(
+                    title: "大小".localized,
+                    isSelected: toolDirsSort.option == .size,
+                    ascending: toolDirsSort.ascending,
+                    alignment: .trailing,
+                    showsLeadingDivider: true
+                ) {
+                    toolDirsSort.select(.size)
+                }
+            } status: {
+                AppSortableColumnButton(
+                    title: "状态".localized,
+                    isSelected: toolDirsSort.option == .status,
+                    ascending: toolDirsSort.ascending,
+                    alignment: .trailing,
+                    showsLeadingDivider: true
+                ) {
+                    toolDirsSort.select(.status)
+                }
+            } actions: {
                 Text("操作".localized)
-                    .frame(width: 96, alignment: .trailing)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .overlay(alignment: .leading) {
+                        Rectangle()
+                            .fill(AppPalette.hairline)
+                            .frame(width: 1, height: 14)
+                            .offset(x: -10)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
             }
             .font(AppTypography.captionMedium)
             .foregroundColor(.secondary)
-            .padding(.horizontal, 16)
+            .padding(.horizontal, 12)
             .frame(height: AppMetrics.tableHeaderHeight)
             .background(AppPalette.subtleFill)
             .clipShape(RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous))
@@ -38,7 +71,12 @@ extension DataDirsView {
                 } else if dotFolderItems.isEmpty {
                     ContentView.EmptyStateView(icon: "folder.badge.questionmark", text: "未发现已知工具目录".localized)
                 } else if filteredDotFolderItems.isEmpty {
-                    ContentView.EmptyStateView(icon: "line.3.horizontal.decrease.circle", text: "没有匹配当前筛选条件的数据目录".localized)
+                    let isSearchEmpty = !toolDirsSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    if !isSearchEmpty && toolDirsScopeFilter == .migrated {
+                        ContentView.EmptyStateView(icon: "server.rack", text: "暂无已迁出的工具目录".localized)
+                    } else {
+                        ContentView.EmptyStateView(icon: "line.3.horizontal.decrease.circle", text: "没有匹配当前筛选条件的数据目录".localized)
+                    }
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 4) {
@@ -70,6 +108,12 @@ extension DataDirsView {
             }
         }
         .modifier(AppListPanelStyle())
+        .onAppear { publishToolDirCounts() }
+        .onChange(of: dotFolderItems) { _ in publishToolDirCounts() }
+        .onChange(of: toolDirsSearchText) { _ in publishToolDirCounts() }
+        .onChange(of: showZeroByteDirectories) { _ in publishToolDirCounts() }
+        .onChange(of: showNonMigratableToolDirectories) { _ in publishToolDirCounts() }
+        .onChange(of: isScanning) { _ in publishToolDirCounts() }
     }
 
     // MARK: - 应用数据 Tab
@@ -88,36 +132,40 @@ extension DataDirsView {
                     let filteredApps = localApps.filter { app in
                         appSearchText.isEmpty || app.displayName.localizedCaseInsensitiveContains(appSearchText) || app.name.localizedCaseInsensitiveContains(appSearchText)
                     }
-                    let orderedApps = AppDataAppListSorter.ordered(
-                        filteredApps,
-                        mode: appListSortMode,
-                        migratedAppDataIDs: migratedAppDataIDs,
-                        summaries: appDataSizeSummaries
-                    )
-                    ScrollView {
-                        LazyVStack(spacing: 4) {
-                            ForEach(orderedApps, id: \.id) { app in
-                                let rowSummary = appDataSizeSummaries[app.id]
-                                Button {
-                                    selectedApp = app
-                                } label: {
-                                    AppListRow(
-                                        app: app,
-                                        isSelected: selectedApp?.id == app.id,
-                                        hasMigratedData: migratedAppDataIDs.contains(app.id),
-                                        sizeSummary: rowSummary,
-                                        isSizing: isBatchSizingApps
-                                    )
+                    if filteredApps.isEmpty {
+                        ContentView.EmptyStateView(icon: "doc.text.magnifyingglass", text: "未找到匹配应用".localized)
+                    } else {
+                        let orderedApps = AppDataAppListSorter.ordered(
+                            filteredApps,
+                            mode: appListSortMode,
+                            migratedAppDataIDs: migratedAppDataIDs,
+                            summaries: appDataSizeSummaries
+                        )
+                        ScrollView {
+                            LazyVStack(spacing: 4) {
+                                ForEach(orderedApps, id: \.id) { app in
+                                    let rowSummary = appDataSizeSummaries[app.id]
+                                    Button {
+                                        selectedApp = app
+                                    } label: {
+                                        AppListRow(
+                                            app: app,
+                                            isSelected: selectedApp?.id == app.id,
+                                            hasMigratedData: migratedAppDataIDs.contains(app.id),
+                                            sizeSummary: rowSummary,
+                                            isSizing: isBatchSizingApps
+                                        )
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel(app.displayName)
+                                    .accessibilityValue(AppListRow.accessibilitySizeDescription(for: rowSummary, hasMigratedData: migratedAppDataIDs.contains(app.id)))
+                                    .accessibilityAddTraits(selectedApp?.id == app.id ? .isSelected : [])
                                 }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(app.displayName)
-                                .accessibilityValue(AppListRow.accessibilitySizeDescription(for: rowSummary, hasMigratedData: migratedAppDataIDs.contains(app.id)))
-                                .accessibilityAddTraits(selectedApp?.id == app.id ? .isSelected : [])
                             }
+                            .padding(.top, 10)
+                            .padding(.bottom, 12)
+                            .padding(.horizontal, 12)
                         }
-                        .padding(.top, 10)
-                        .padding(.bottom, 12)
-                        .padding(.horizontal, 12)
                     }
                 }
             }
@@ -266,12 +314,14 @@ extension DataDirsView {
     // MARK: - 辅助子视图
 
     func signatureReplacedBanner(for app: AppItem) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.shield.fill")
-                .foregroundColor(app.signatureCheckUnavailable ? .orange : .red)
+        let accentColor = app.signatureCheckUnavailable ? AppPalette.warning : AppPalette.danger
+        return HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.shield")
+                .font(AppIconMetrics.toolbar)
+                .foregroundColor(accentColor)
             Text(app.signatureCheckUnavailable
                  ? "暂时无法检查签名。请连接外置盘后重新检查；恢复备份已保留。".localized
-                 : "此应用的签名曾被 AppPorts 替换，在 macOS 27 上可能无法正常启动。如果它现在能正常启动，可以暂不处理；无法打开请根据右侧修复步骤恢复。".localized)
+                 : "此应用的签名曾被 AppPorts 替换，在 macOS 27 上可能无法正常启动。如果它现在能正常启动，可以暂不处理；无法打开请点击右侧「查看修复步骤」按引导恢复。".localized)
                 .font(.system(size: 12))
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -289,8 +339,8 @@ extension DataDirsView {
             }
         }
         .padding(10)
-        .background((app.signatureCheckUnavailable ? Color.orange : .red).opacity(0.06))
-        .overlay(Rectangle().frame(height: 1).foregroundColor((app.signatureCheckUnavailable ? Color.orange : .red).opacity(0.2)), alignment: .bottom)
+        .background(accentColor.opacity(0.06))
+        .overlay(Rectangle().frame(height: 1).foregroundColor(accentColor.opacity(0.2)), alignment: .bottom)
     }
 
 }

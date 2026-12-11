@@ -234,7 +234,7 @@ struct ReadinessCheckSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: "checkmark.shield")
-                    .font(.system(size: AppIconMetrics.dialogHeader))
+                    .font(AppIconMetrics.sheetHeader)
                     .foregroundColor(.accentColor)
 
                 Text("准备情况".localized)

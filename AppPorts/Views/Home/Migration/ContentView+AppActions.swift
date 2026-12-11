@@ -228,7 +228,7 @@ extension ContentView {
         if validCount <= 1 {
             return "迁移回本地".localized
         }
-        return "迁移 %lld 个应用".localizedFormat(Int64(validCount))
+        return "迁回 %lld 个应用".localizedFormat(Int64(validCount))
     }
     
     // MARK: - 独立签名与官方修复

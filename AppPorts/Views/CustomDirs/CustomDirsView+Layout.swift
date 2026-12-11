@@ -37,6 +37,7 @@ extension CustomDirsView {
         }
         .onChange(of: isScanning) { scanning in
             onScanningChanged?(scanning)
+            publishCounts()
         }
         .onChange(of: pairs) { _ in
             publishCounts()
@@ -61,7 +62,10 @@ extension CustomDirsView {
             invalidateRefresh()
         }
         .onChange(of: operationState.recordsRevision) { _ in refresh() }
-        .onChange(of: configStore.configs) { _ in refresh() }
+        .onChange(of: configStore.configs) { _ in
+            publishCounts()
+            refresh()
+        }
         .onDisappear {
             isVisible = false
             invalidateRefresh()
@@ -106,29 +110,73 @@ extension CustomDirsView {
     }
 
     func publishCounts() {
-        onCountsChanged?(localEntries.count, externalEntries.count)
+        if configs.isEmpty {
+            onCountsChanged?(nil, nil)
+        } else if isScanning && pairs.isEmpty {
+            onCountsChanged?(nil, nil)
+        } else {
+            onCountsChanged?(localEntries.count, externalEntries.count)
+        }
+    }
+
+    func customDirSizeSummary(for entries: [CustomDirEntry]) -> String? {
+        guard !entries.isEmpty else { return nil }
+        var seen = Set<String>()
+        var total: Int64 = 0
+        var measuredCount = 0
+        var calculating = false
+        for entry in entries where seen.insert(entry.id).inserted {
+            if entry.size != nil {
+                measuredCount += 1
+                total += max(0, entry.sizeBytes)
+            } else if isScanning && entry.status != CustomDirStatus.missing {
+                calculating = true
+            }
+        }
+        if calculating && measuredCount == 0 {
+            return "计算中...".localized
+        }
+        guard measuredCount > 0 else { return nil }
+        var text = LocalizedByteCountFormatter.string(fromByteCount: total)
+        if calculating {
+            text += "（统计中）".localized
+        }
+        return text
     }
 
     var localPane: some View {
-        VStack(spacing: 0) {
+        let entries = localEntries
+        let isFiltered = !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return VStack(spacing: 0) {
             AppPaneHeader(
                 title: "本地文件夹".localized,
-                icon: "folder",
-                countText: "%lld 个目录".localizedFormat(Int64(localEntries.count))
+                icon: "laptopcomputer",
+                countText: "%lld 个目录".localizedFormat(Int64(entries.count)),
+                sizeSummary: customDirSizeSummary(for: entries)
             )
 
-            directoryColumnHeader
+            directoryColumnHeader(sorting: $localSort)
 
             ZStack {
                 AppSurfaceColors.content.ignoresSafeArea()
 
-                if isScanning && localEntries.isEmpty {
+                if isScanning && entries.isEmpty {
                     AppEmptyStateView(icon: "magnifyingglass", title: "正在扫描...".localized)
-                } else if localEntries.isEmpty {
-                    AppEmptyStateView(icon: "folder.badge.plus", title: "未添加目录迁移".localized)
+                } else if entries.isEmpty {
+                    if isFiltered {
+                        AppEmptyStateView(icon: "doc.text.magnifyingglass", title: "未找到匹配目录".localized)
+                    } else if !pairs.isEmpty {
+                        AppEmptyStateView(
+                            icon: "server.rack",
+                            title: "当前无本地目录".localized,
+                            detail: "已通过标准无缝模式迁出的目录位于「外部」视图".localized
+                        )
+                    } else {
+                        AppEmptyStateView(icon: "folder.badge.plus", title: "未添加目录迁移".localized)
+                    }
                 } else {
                     List(selection: $selectedLocalIDs) {
-                        ForEach(Array(localEntries.enumerated()), id: \.element.id) { indexed in
+                        ForEach(Array(entries.enumerated()), id: \.element.id) { indexed in
                             let entry = indexed.element
                             let activeJob = activeJob(for: entry.config)
                             CustomDirRowView(
@@ -175,23 +223,34 @@ extension CustomDirsView {
     }
 
     var externalPane: some View {
-        VStack(spacing: 0) {
+        let entries = externalEntries
+        let isFiltered = !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return VStack(spacing: 0) {
             AppPaneHeader(
-                title: "外部文件夹/卷".localized,
-                icon: "externaldrive",
-                countText: "%lld 个目录".localizedFormat(Int64(externalEntries.count))
+                title: "外部目录".localized,
+                icon: "server.rack",
+                countText: "%lld 个目录".localizedFormat(Int64(entries.count)),
+                sizeSummary: customDirSizeSummary(for: entries)
             )
 
-            directoryColumnHeader
+            directoryColumnHeader(sorting: $externalSort)
 
             ZStack {
                 AppSurfaceColors.content.ignoresSafeArea()
 
-                if externalEntries.isEmpty {
-                    AppEmptyStateView(icon: "externaldrive.badge.plus", title: "未添加目录迁移".localized)
+                if isScanning && entries.isEmpty {
+                    AppEmptyStateView(icon: "magnifyingglass", title: "正在扫描...".localized)
+                } else if entries.isEmpty {
+                    if isFiltered {
+                        AppEmptyStateView(icon: "doc.text.magnifyingglass", title: "未找到匹配目录".localized)
+                    } else if !pairs.isEmpty {
+                        AppEmptyStateView(icon: "server.rack", title: "当前无外部目录".localized)
+                    } else {
+                        AppEmptyStateView(icon: "server.rack", title: "未添加目录迁移".localized)
+                    }
                 } else {
                     List(selection: $selectedExternalIDs) {
-                        ForEach(Array(externalEntries.enumerated()), id: \.element.id) { indexed in
+                        ForEach(Array(entries.enumerated()), id: \.element.id) { indexed in
                             let entry = indexed.element
                             let activeJob = activeJob(for: entry.config)
                             CustomDirRowView(
@@ -225,7 +284,7 @@ extension CustomDirsView {
             } trailing: {
                 Button(action: restoreSelected) {
                     HStack(spacing: 5) {
-                        Image(systemName: "arrow.turn.up.left")
+                        Image(systemName: "arrow.uturn.backward")
                             .font(AppIconMetrics.action)
                         Text(restoreButtonTitle)
                     }
@@ -248,11 +307,26 @@ extension CustomDirsView {
         }
     }
 
-    var directoryColumnHeader: some View {
+    func directoryColumnHeader(sorting: Binding<ContentView.AppListSort>) -> some View {
         AppListColumns {
-            Text("名称".localized)
+            AppSortableColumnButton(
+                title: "名称".localized,
+                isSelected: sorting.wrappedValue.option == .name,
+                ascending: sorting.wrappedValue.ascending,
+                alignment: .leading
+            ) {
+                sorting.wrappedValue.select(.name)
+            }
         } size: {
-            Text("大小".localized)
+            AppSortableColumnButton(
+                title: "大小".localized,
+                isSelected: sorting.wrappedValue.option == .size,
+                ascending: sorting.wrappedValue.ascending,
+                alignment: .trailing,
+                showsLeadingDivider: true
+            ) {
+                sorting.wrappedValue.select(.size)
+            }
         } actions: {
             Color.clear.frame(height: 1)
         }

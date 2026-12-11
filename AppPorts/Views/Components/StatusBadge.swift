@@ -13,7 +13,7 @@ private struct BadgeTagLabel: View {
     var body: some View {
         let parts = label.displayParts
         AppTagBadge(
-            icon: label.icon,
+            icon: label.displayIcon,
             prefix: parts.prefix,
             text: parts.text,
             tone: label.tone

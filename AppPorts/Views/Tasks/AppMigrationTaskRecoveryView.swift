@@ -110,7 +110,7 @@ struct AppMigrationTaskRecoveryView: View {
     private func presentForcedRecovery(id: UUID, appName: String, restore: Bool) {
         forcedOperationRequest = WarningSheetRequest(
             title: restore ? "忽略错误强制回迁".localized : "忽略错误结束任务".localized,
-            icon: "exclamationmark.triangle.fill",
+            icon: "exclamationmark.triangle",
             tint: AppPalette.danger,
             intro: restore
                 ? "将外置盘上的应用复制到本地，不进行内容校验。复制成功后替换本地链接，保留外置盘原文件和已有本地副本；原迁移记录归档为未完成。".localized

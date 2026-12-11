@@ -1,29 +1,5 @@
 import SwiftUI
 
-/// App-data visibility only; execution policy and tool-directory controls remain independent.
-struct AppDataVisibilityControls: View {
-    @Binding var showZeroByteDirectories: Bool
-    @Binding var showLockedStructure: Bool
-    @Binding var showNonMigratableDirectories: Bool
-
-    var body: some View {
-        HStack(spacing: 8) {
-            AppDataVisibilityButton(
-                showZeroByteDirectories: $showZeroByteDirectories,
-                showLockedStructure: $showLockedStructure,
-                showNonMigratableDirectories: $showNonMigratableDirectories
-            )
-            AppDataVisibilityActivePills(
-                showZeroByteDirectories: $showZeroByteDirectories,
-                showLockedStructure: $showLockedStructure,
-                showNonMigratableDirectories: $showNonMigratableDirectories
-            )
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
 /// Header toolbar button for App Data directory visibility options with count badge and popover.
 struct AppDataVisibilityButton: View {
     @Binding var showZeroByteDirectories: Bool
@@ -47,8 +23,8 @@ struct AppDataVisibilityButton: View {
             accessibilityLabel: "目录显示选项".localized
         ) {
             HStack(spacing: 5) {
-                Image(systemName: activeCount > 0 ? "eye.fill" : "eye")
-                    .font(.system(size: AppIconMetrics.inlineControl, weight: .medium))
+                Image(systemName: "eye")
+                    .font(AppIconMetrics.action)
                     .foregroundColor(activeCount > 0 ? .accentColor : .secondary)
                 Text("显示".localized)
             }
@@ -129,9 +105,9 @@ struct AppDataVisibilityPopover: View {
                     isOn: $showLockedStructure
                 )
                 optionRow(
-                    title: "不支持迁移目录".localized,
+                    title: "不可迁移目录".localized,
                     subtitle: "显示系统限制或策略拦截的目录".localized,
-                    accessibilityLabel: "显示不支持迁移目录".localized,
+                    accessibilityLabel: "显示不可迁移目录".localized,
                     isOn: $showNonMigratableDirectories
                 )
             }
@@ -219,8 +195,8 @@ struct AppDataVisibilityActivePills: View {
         if showNonMigratableDirectories {
             DismissibleVisibilityPill(
                 icon: "nosign",
-                title: "含不支持迁移".localized,
-                dismissLabel: String(format: "关闭「%@」".localized, "不支持迁移目录".localized)
+                title: "含不可迁移".localized,
+                dismissLabel: String(format: "关闭「%@」".localized, "不可迁移目录".localized)
             ) {
                 withAnimation(.easeInOut(duration: 0.15)) {
                     showNonMigratableDirectories = false

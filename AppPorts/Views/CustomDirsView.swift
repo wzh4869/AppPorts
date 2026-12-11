@@ -41,7 +41,10 @@ struct CustomDirsView: View {
     @Binding var searchText: String
     @Binding var selectedPane: ContentView.CustomDirsPaneMode
     var onScanningChanged: ((Bool) -> Void)? = nil
-    var onCountsChanged: ((Int, Int) -> Void)? = nil
+    var onCountsChanged: ((Int?, Int?) -> Void)? = nil
+
+    @AppStorage("customDirsLocalSort") var localSort = ContentView.AppListSort.nameAscending
+    @AppStorage("customDirsExternalSort") var externalSort = ContentView.AppListSort.nameAscending
 
     @Environment(\.locale) var locale
     @ObservedObject var operationState = AppOperationState.shared
@@ -85,7 +88,7 @@ struct CustomDirsView: View {
         searchText: Binding<String> = .constant(""),
         selectedPane: Binding<ContentView.CustomDirsPaneMode> = .constant(.local),
         onScanningChanged: ((Bool) -> Void)? = nil,
-        onCountsChanged: ((Int, Int) -> Void)? = nil
+        onCountsChanged: ((Int?, Int?) -> Void)? = nil
     ) {
         self.isActive = isActive
         self.refreshTrigger = refreshTrigger
@@ -111,11 +114,11 @@ struct CustomDirsView: View {
     }
 
     var localEntries: [CustomDirEntry] {
-        filteredPairs.filter { !isVolumeBacked($0) }.map(\.local)
+        sortEntries(filteredPairs.filter { !isVolumeBacked($0) }.map(\.local), sorting: localSort)
     }
 
     var externalEntries: [CustomDirEntry] {
-        filteredPairs.compactMap { pair -> CustomDirEntry? in
+        let entries = filteredPairs.compactMap { pair -> CustomDirEntry? in
             if pair.config.isVolumeCarrier {
                 return isVolumeBacked(pair) ? pair.local : nil
             }
@@ -125,6 +128,30 @@ struct CustomDirsView: View {
                 entry.status = CustomDirStatus.retainedCopy
             }
             return entry
+        }
+        return sortEntries(entries, sorting: externalSort)
+    }
+
+    func sortEntries(_ entries: [CustomDirEntry], sorting: ContentView.AppListSort) -> [CustomDirEntry] {
+        entries.sorted { lhs, rhs in
+            let comparison: ComparisonResult
+            switch sorting.option {
+            case .name:
+                comparison = lhs.name.localizedStandardCompare(rhs.name)
+            case .size:
+                let lhsMeasured = lhs.size != nil
+                let rhsMeasured = rhs.size != nil
+                if lhsMeasured != rhsMeasured {
+                    return lhsMeasured
+                }
+                comparison = lhs.sizeBytes == rhs.sizeBytes ? .orderedSame
+                    : (lhs.sizeBytes < rhs.sizeBytes ? .orderedAscending : .orderedDescending)
+            }
+            if comparison == .orderedSame {
+                let nameOrder = lhs.name.localizedStandardCompare(rhs.name)
+                return nameOrder == .orderedSame ? lhs.id < rhs.id : nameOrder == .orderedAscending
+            }
+            return sorting.ascending ? comparison == .orderedAscending : comparison == .orderedDescending
         }
     }
 

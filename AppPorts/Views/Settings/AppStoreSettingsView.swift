@@ -99,7 +99,7 @@ struct AppStoreSettingsView: View {
                 }
 
                 if selectedTab == .logsAndAbout || hasOpenedLogsAndAbout {
-                    tabScrollPage {
+                    tabScrollPage(showsFooterNote: false) {
                         UpdateSettingsSection(isEmbedded: true)
                         logsSection
                     }
@@ -187,11 +187,16 @@ struct AppStoreSettingsView: View {
         .frame(maxWidth: AppSettingsStyle.maxContentWidth, alignment: .leading)
     }
 
-    private func tabScrollPage<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+    private func tabScrollPage<Content: View>(
+        showsFooterNote: Bool = true,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: AppSettingsStyle.groupSpacing) {
                 content()
-                footerNote
+                if showsFooterNote {
+                    footerNote
+                }
             }
             .frame(maxWidth: AppSettingsStyle.maxContentWidth, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .center)
@@ -202,7 +207,7 @@ struct AppStoreSettingsView: View {
     }
 
     private var footerNote: some View {
-        Text("更改设置后，请刷新应用列表以查看效果".localized)
+        Text("部分列表显示设置更改后，刷新对应列表即可生效".localized)
             .font(AppSettingsStyle.secondaryFont)
             .foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)

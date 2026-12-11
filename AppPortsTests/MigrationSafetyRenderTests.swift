@@ -274,10 +274,15 @@ final class MigrationSafetyRenderTests: XCTestCase {
                     let tree = DataDirTree.visibleTree(from: items, showZeroByteDirectories: zeros, showLockedStructure: locked,
                                                        matchingIDs: matches, showNonMigratableDirectories: false)
                     let view = VStack(alignment: .leading, spacing: 8) {
-                        AppDataVisibilityControls(showZeroByteDirectories: .constant(zeros),
-                                                  showLockedStructure: .constant(locked),
-                                                  showNonMigratableDirectories: .constant(false))
-                            .padding(.horizontal, 12)
+                        HStack(spacing: 8) {
+                            AppDataVisibilityButton(showZeroByteDirectories: .constant(zeros),
+                                                    showLockedStructure: .constant(locked),
+                                                    showNonMigratableDirectories: .constant(false))
+                            AppDataVisibilityActivePills(showZeroByteDirectories: .constant(zeros),
+                                                         showLockedStructure: .constant(locked),
+                                                         showNonMigratableDirectories: .constant(false))
+                        }
+                        .padding(.horizontal, 12)
                         AppDataDirectoryBrowser(groups: [DataDirGroup(type: .containers, items: tree)],
                                                 matchingItemIDs: matches, isFiltering: false, showLockedStructure: locked) { item in
                             self.actions(for: item)

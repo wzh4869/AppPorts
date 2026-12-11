@@ -57,12 +57,14 @@ struct DataDirsView: View {
     var onRestoreSignature: ((AppItem) -> Void)? = nil
     /// 工具目录页搜索关键词（与统一顶栏联动）
     @Binding var toolDirsSearchText: String
-    /// 工具目录页右上角范围筛选（全部 / 本地 / 已迁移）
-    var toolDirsScopeFilter: ContentView.ToolDirsScopeFilter = .all
+    /// 工具目录页右上角范围筛选（本地 / 已迁出）
+    var toolDirsScopeFilter: ContentView.ToolDirsScopeFilter = .local
     /// 应用数据左侧应用搜索关键词（与统一顶栏联动）
     @Binding var appSearchText: String
     /// 左侧应用批量测算状态变化回调（供统一顶栏排序按钮展示进度）
     var onBatchSizingChanged: ((Bool) -> Void)? = nil
+    /// 工具目录顶部切换器实时数量回调（本地 / 已迁出）
+    var onToolDirCountsChanged: ((Int?, Int?) -> Void)? = nil
     /// 解析应用真实路径（已链接→外部，未链接→本地），不返回假壳路径
     let resolveRealAppURL: (AppItem) throws -> URL
 
@@ -77,9 +79,10 @@ struct DataDirsView: View {
         classicModeActive: Bool,
         refreshTrigger: Int,
         toolDirsSearchText: Binding<String> = .constant(""),
-        toolDirsScopeFilter: ContentView.ToolDirsScopeFilter = .all,
+        toolDirsScopeFilter: ContentView.ToolDirsScopeFilter = .local,
         appSearchText: Binding<String> = .constant(""),
         onBatchSizingChanged: ((Bool) -> Void)? = nil,
+        onToolDirCountsChanged: ((Int?, Int?) -> Void)? = nil,
         onSelectExternalDrive: @escaping () -> URL?,
         onRepairSignature: ((AppItem) -> Void)? = nil,
         onResignApp: ((AppItem) -> Void)?,
@@ -100,6 +103,7 @@ struct DataDirsView: View {
         self.toolDirsScopeFilter = toolDirsScopeFilter
         self._appSearchText = appSearchText
         self.onBatchSizingChanged = onBatchSizingChanged
+        self.onToolDirCountsChanged = onToolDirCountsChanged
         self.onSelectExternalDrive = onSelectExternalDrive
         self.onRepairSignature = onRepairSignature
         self.onResignApp = onResignApp
@@ -142,6 +146,7 @@ struct DataDirsView: View {
     @State var selectedStatusFilters: Set<String> = []
     @State var selectedTypeFilters: Set<DataDirType> = []
     @State var selectedAppDataSortMode: AppDataSortMode = .defaultOrder
+    @AppStorage("toolDirsSort") var toolDirsSort = ToolDirListSort.sizeDescending
     @AppStorage("appDataAppListSortMode") var appListSortModeRaw = AppDataAppListSortMode.size.rawValue
     var appListSortMode: AppDataAppListSortMode {
         AppDataAppListSortMode(rawValue: appListSortModeRaw) ?? .size
@@ -236,6 +241,39 @@ struct DataDirsView: View {
     enum DataTab: String, CaseIterable {
         case toolDirs  = "工具目录"
         case appDirs   = "应用数据"
+    }
+
+    enum ToolDirSortOption: Equatable {
+        case name, size, status
+    }
+
+    enum ToolDirListSort: String {
+        case nameAscending, nameDescending
+        case sizeDescending, sizeAscending
+        case statusAscending, statusDescending
+
+        var option: ToolDirSortOption {
+            switch self {
+            case .nameAscending, .nameDescending: return .name
+            case .sizeDescending, .sizeAscending: return .size
+            case .statusAscending, .statusDescending: return .status
+            }
+        }
+
+        var ascending: Bool {
+            self == .nameAscending || self == .sizeAscending || self == .statusAscending
+        }
+
+        mutating func select(_ option: ToolDirSortOption) {
+            switch option {
+            case .name:
+                self = self == .nameAscending ? .nameDescending : .nameAscending
+            case .size:
+                self = self == .sizeDescending ? .sizeAscending : .sizeDescending
+            case .status:
+                self = self == .statusAscending ? .statusDescending : .statusAscending
+            }
+        }
     }
 
     enum AppDataSortMode: String, CaseIterable {

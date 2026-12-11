@@ -25,16 +25,16 @@ struct CustomDirRowView: View {
     var body: some View {
         AppListColumns {
             HStack(spacing: 11) {
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous)
                     .fill(AppPalette.subtleFill)
                     .frame(width: AppIconMetrics.rowLeadingContainerSize, height: AppIconMetrics.rowLeadingContainerSize)
                     .overlay {
-                        Image(systemName: entry.kind == .local ? "folder" : "externaldrive")
+                        Image(systemName: entry.kind == .local ? "folder" : "server.rack")
                             .font(AppIconMetrics.row)
                             .foregroundColor(.secondary)
                     }
                     .overlay(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous)
                             .strokeBorder(AppPalette.hairline, lineWidth: 1)
                     )
 
@@ -107,7 +107,7 @@ struct CustomDirRowView: View {
             if entry.kind == .local, entry.status == CustomDirStatus.mounted {
                 if let onUnmount {
                     Divider()
-                    Button("卸载卷".localized) { onUnmount(entry) }
+                    Button("卸载".localized) { onUnmount(entry) }
                 }
                 if let onRestore {
                     Button("还原到本地".localized) { onRestore(entry) }
@@ -117,7 +117,7 @@ struct CustomDirRowView: View {
                        CustomDirStatus.waitingForUnlock].contains(entry.status),
                       let onMount {
                 Divider()
-                Button(entry.status == CustomDirStatus.waitingForUnlock ? "解锁卷".localized : "挂载卷".localized) {
+                Button(entry.status == CustomDirStatus.waitingForUnlock ? "解锁".localized : "挂载".localized) {
                     onMount(entry)
                 }
             }
@@ -152,11 +152,46 @@ private struct CustomDirStatusBadge: View {
         }
     }
 
+    private var statusIcon: String {
+        switch status {
+        case CustomDirStatus.local:
+            return "laptopcomputer"
+        case CustomDirStatus.linked:
+            return "link"
+        case CustomDirStatus.mounted:
+            return "externaldrive.badge.checkmark"
+        case CustomDirStatus.external:
+            return "server.rack"
+        case CustomDirStatus.pendingRelink:
+            return "link.badge.plus"
+        case CustomDirStatus.pendingMount:
+            return "externaldrive.badge.plus"
+        case CustomDirStatus.waitingForUnlock:
+            return "lock"
+        case CustomDirStatus.orphanedLink, CustomDirStatus.destinationConflict:
+            return "exclamationmark.triangle"
+        case CustomDirStatus.volumeMissing:
+            return "externaldrive.badge.xmark"
+        case CustomDirStatus.retainedCopy:
+            return "doc.on.doc"
+        case CustomDirStatus.missing:
+            return "questionmark.circle"
+        case "处理中":
+            return "arrow.triangle.2.circlepath"
+        case "等待中":
+            return "clock"
+        case "已暂停":
+            return "pause.circle"
+        default:
+            return "questionmark.circle"
+        }
+    }
+
     var body: some View {
         AppTagBadge(
+            icon: statusIcon,
             text: CustomDirStatus.localized(status),
-            tone: tone,
-            showsDot: true
+            tone: tone
         )
     }
 }

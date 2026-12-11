@@ -29,6 +29,65 @@ struct AppListColumns<Name: View, Size: View, Actions: View>: View {
     }
 }
 
+/// Shared column widths for the Tool Directories table (`名称 | 大小 | 状态 | 操作`).
+struct ToolDirListColumns<Name: View, Size: View, Status: View, Actions: View>: View {
+    @ViewBuilder var name: Name
+    @ViewBuilder var size: Size
+    @ViewBuilder var status: Status
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        HStack(spacing: 12) {
+            name.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            size.frame(width: 84, alignment: .trailing)
+            status.frame(width: 118, alignment: .trailing)
+            actions.frame(width: 156, alignment: .trailing)
+        }
+    }
+}
+
+/// Reusable clickable table column header button with sort direction chevron.
+struct AppSortableColumnButton: View {
+    let title: String
+    let isSelected: Bool
+    let ascending: Bool
+    var alignment: HorizontalAlignment = .leading
+    var showsLeadingDivider: Bool = false
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if alignment == .trailing { Spacer(minLength: 0) }
+                Text(title)
+                if isSelected {
+                    Image(systemName: ascending ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 8.5, weight: .semibold))
+                }
+                if alignment == .leading { Spacer(minLength: 0) }
+            }
+            .foregroundColor(isSelected || isHovered ? .primary : .secondary)
+            .frame(maxWidth: .infinity, minHeight: AppMetrics.tableHeaderHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(AppPressButtonStyle())
+        .onHover { isHovered = $0 }
+        .overlay(alignment: .leading) {
+            if showsLeadingDivider {
+                Rectangle()
+                    .fill(AppPalette.hairline)
+                    .frame(width: 1, height: 14)
+                    .offset(x: -10)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
 struct AppLibraryPane<Content: View>: View {
     @ViewBuilder let content: (_ columnTrailingInset: CGFloat, _ nameLineLimit: Int) -> Content
 

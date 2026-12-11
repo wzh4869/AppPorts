@@ -91,7 +91,7 @@ extension DataDirsView {
             if hasActiveAppDataFilters {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        ForEach(activeAppDataFilterLabels, id: \.self) { label in
+                        ForEach(Array(activeAppDataFilterLabels.enumerated()), id: \.offset) { _, label in
                             Text(label)
                                 .font(.system(size: 11, weight: .medium))
                                 .foregroundColor(.secondary)
@@ -134,11 +134,11 @@ extension DataDirsView {
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("链接状态".localized)
+                        Text("迁移状态".localized)
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundColor(.secondary)
                         ForEach(appDataStatusOrder, id: \.self) { status in
-                            Toggle(DataDirStatus.localized(status), isOn: statusFilterBinding(status))
+                            Toggle(filterStatusTitle(for: status), isOn: statusFilterBinding(status))
                                 .toggleStyle(.checkbox)
                         }
                     }

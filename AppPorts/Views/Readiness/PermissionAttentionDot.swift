@@ -19,18 +19,30 @@ struct PermissionSettingsButton: View {
     var isSelected = false
     let action: () -> Void
 
+    @State private var isHovered = false
+
     var body: some View {
         Button(action: action) {
             Label("设置".localized, systemImage: "gearshape")
                 .labelStyle(.iconOnly)
+                .font(AppIconMetrics.sidebar)
+                .foregroundColor(isSelected ? .accentColor : (isHovered ? .primary : .secondary))
                 .frame(width: 32, height: 30)
-                .background(isSelected ? Color.primary.opacity(0.08) : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 6))
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(
+                            isSelected
+                                ? Color.accentColor.opacity(0.12)
+                                : (isHovered ? Color.primary.opacity(0.05) : .clear)
+                        )
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .overlay(alignment: .topTrailing) {
                     PermissionAttentionDot(level: level).padding(4)
                 }
         }
         .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
         .keyboardShortcut(",", modifiers: .command)
         .accessibilityValue(attentionText)
         .help(helpText)
@@ -39,6 +51,46 @@ struct PermissionSettingsButton: View {
     private var helpText: String {
         let title = "设置".localized + " (⌘,)"
         return attentionText.isEmpty ? title : title + " · " + attentionText
+    }
+}
+
+struct SidebarAppearanceButton: View {
+    @Binding var appAppearance: String
+    let appearanceTitle: String
+
+    @State private var isHovered = false
+
+    private var symbolName: String {
+        switch appAppearance {
+        case "dark": return "moon"
+        case "light": return "sun.max"
+        default: return "circle.lefthalf.filled"
+        }
+    }
+
+    var body: some View {
+        Button {
+            switch appAppearance {
+            case "system": appAppearance = "light"
+            case "light": appAppearance = "dark"
+            default: appAppearance = "system"
+            }
+        } label: {
+            Image(systemName: symbolName)
+                .font(AppIconMetrics.sidebar)
+                .foregroundColor(isHovered ? .primary : .secondary)
+                .frame(width: 32, height: 30)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(isHovered ? Color.primary.opacity(0.05) : .clear)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help("外观".localized + " · " + appearanceTitle)
+        .accessibilityLabel("外观".localized)
+        .accessibilityValue(appearanceTitle)
     }
 }
 

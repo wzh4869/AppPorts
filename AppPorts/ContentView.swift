@@ -53,7 +53,7 @@ struct ContentView: View {
     @State var appConnectionFilter: AppConnectionFilter = .all
     @State var selectedAppsPane: AppsPaneMode = .local
     @State var selectedCustomDirsPane: CustomDirsPaneMode = .local
-    @State var toolDirsScopeFilter: ToolDirsScopeFilter = .all
+    @State var toolDirsScopeFilter: ToolDirsScopeFilter = .local
 
     enum AppsPaneMode: String, CaseIterable, Hashable {
         case local, external
@@ -86,17 +86,16 @@ struct ContentView: View {
         var helpText: String {
             switch self {
             case .local: return "本地文件夹".localized
-            case .external: return "外部文件夹/卷".localized
+            case .external: return "外部目录".localized
             }
         }
     }
 
     enum ToolDirsScopeFilter: String, CaseIterable, Hashable {
-        case all, local, migrated
+        case local, migrated
 
         var title: String {
             switch self {
-            case .all: return "全部".localized
             case .local: return "本地".localized
             case .migrated: return "已迁出".localized
             }
@@ -229,8 +228,10 @@ struct ContentView: View {
     @AppStorage("appDataAppListSortMode") var appDataAppListSortModeRaw = AppDataAppListSortMode.size.rawValue
     @State var customDirsSearchText = ""
     @State var isCustomDirsScanning = false
-    @State var customDirsLocalCount = 0
-    @State var customDirsExternalCount = 0
+    @State var customDirsLocalCount: Int? = nil
+    @State var customDirsExternalCount: Int? = nil
+    @State var toolDirsLocalCount: Int? = nil
+    @State var toolDirsMigratedCount: Int? = nil
     @AppStorage(MigrationPreferences.classicDataMigrationKey) var classicDataMigrationEnabled = false
 
     // 签名被替换的应用：启动提醒与修复面板

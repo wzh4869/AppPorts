@@ -57,6 +57,8 @@ enum CustomDirStatus {
             return "已迁出".localized
         case pendingMount:
             return "待挂载".localized
+        case waitingForUnlock:
+            return "等待解锁".localized
         case volumeMissing:
             return DataDirStatus.localized(volumeMissing)
         case "处理中":

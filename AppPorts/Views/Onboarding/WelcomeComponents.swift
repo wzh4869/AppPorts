@@ -190,3 +190,39 @@ struct LanguageSwitcher: View {
         currentLanguageOption?.selectionTitle ?? AppLanguageCatalog.automaticSelectionTitle
     }
 }
+
+/// 欢迎引导首屏三张核心能力介绍卡片。
+struct WelcomeIntroCardsView: View {
+    var body: some View {
+        VStack(spacing: 12) {
+            FeatureCard(
+                icon: "server.rack",
+                color: BoundaryConsensusStyle.mutedSlateBlue,
+                title: "大型应用无感迁出".localized,
+                detail: "将大型应用迁往外置硬盘或专用存储空间，本机仅保留轻量本地入口，在访达与程序坞中照常打开。".localized
+            )
+
+            FeatureCard(
+                icon: "cylinder.split.1x2",
+                color: BoundaryConsensusStyle.mutedTeal,
+                title: "容器与数据分离迁移".localized,
+                detail: "适用的容器数据默认通过 APFS 卷挂载迁移，保留应用原始签名；普通数据、开发工具与自选目录支持按需选择符号链接或 APFS 卷挂载迁移。".localized
+            )
+
+            FeatureCard(
+                icon: "arrow.uturn.backward.circle",
+                color: BoundaryConsensusStyle.mutedAmber,
+                title: "任务中心与随时还原".localized,
+                detail: "支持任务排队、暂停与异常恢复；需要时可随时将应用本体或数据完整迁回本机，也可独立接回或解绑本地入口。".localized
+            )
+
+            Text("应用本体与数据各自独立管理；外部存储不满足挂载条件时，容器数据可继续留在本机。".localized)
+                .font(AppTypography.secondary)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 4)
+        }
+    }
+}

@@ -153,6 +153,7 @@ struct AppLibraryImageControls: View {
                     .frame(width: 26, height: 24)
             } else if onChooseLocation != nil {
                 Image(systemName: "ellipsis")
+                    .font(AppIconMetrics.action)
                     .frame(width: 26, height: 24)
                     .contentShape(Rectangle())
             } else {
@@ -242,7 +243,7 @@ struct AppLibraryImageCreationSheet: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: "externaldrive.badge.plus")
-                    .font(.system(size: AppIconMetrics.dialogHeader))
+                    .font(AppIconMetrics.sheetHeader)
                     .foregroundColor(.accentColor)
                 Text("创建专用存储空间（APFS）".localized)
                     .font(AppDialogTypography.title)
@@ -264,7 +265,7 @@ struct AppLibraryImageCreationSheet: View {
                         text: "适用于 NAS（SMB 共享）或 exFAT / NTFS 等非 APFS 外置硬盘".localized
                     )
                     bulletRow(
-                        icon: "internaldrive",
+                        icon: "laptopcomputer",
                         text: "如果移动硬盘本身已是 APFS 格式，直接选择文件夹即可，无需创建映像".localized
                     )
                     bulletRow(

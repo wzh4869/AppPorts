@@ -40,7 +40,7 @@ struct AppListRow: View {
             return LocalizedByteCountFormatter.string(fromByteCount: bytes)
         }
         return (
-            "已迁移".localized + " " + sizeText(summary?.migratedBytes),
+            "已迁出".localized + " " + sizeText(summary?.migratedBytes),
             "本地".localized + " " + sizeText(summary?.localBytes)
         )
     }
@@ -81,9 +81,9 @@ struct AppListRow: View {
                     // 已本地签名标记（统一去杂色）
                     if app.isResigned {
                         Image(systemName: "checkmark.seal")
-                            .font(.system(size: 10))
+                            .font(AppIconMetrics.badge)
                             .foregroundColor(.secondary)
-                            .help("此应用已被 Ad-hoc 重签名".localized)
+                            .help("此应用已使用本地签名".localized)
                     }
 
                     Spacer(minLength: 4)
@@ -92,7 +92,7 @@ struct AppListRow: View {
                         HStack(spacing: 3) {
                             if sizeSummary?.isIncomplete == true {
                                 Image(systemName: "exclamationmark.circle")
-                                    .font(.system(size: 10))
+                                    .font(AppIconMetrics.badge)
                                     .foregroundColor(AppPalette.warning)
                             }
                             Text(totalSizeText)

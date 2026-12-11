@@ -27,6 +27,23 @@ struct AppBadgeLayout: Codable, Equatable, Sendable {
 
         var color: Color { tone.foreground }
 
+        var displayIcon: String {
+            if prefix == "更新" {
+                switch text {
+                case "可用":
+                    return "arrow.triangle.2.circlepath"
+                case "自有":
+                    return "laptopcomputer"
+                default:
+                    return "minus.circle"
+                }
+            }
+            if text == AppStatus.external {
+                return "server.rack"
+            }
+            return icon
+        }
+
         var displayParts: (prefix: String?, text: String) {
             if prefix == "更新" {
                 switch text {
@@ -34,10 +51,8 @@ struct AppBadgeLayout: Codable, Equatable, Sendable {
                     return (nil, "支持自更新".localized)
                 case "自有":
                     return (nil, "仅限本机".localized)
-                case "检测中":
-                    return (nil, "检测更新方式…".localized)
-                case "未知":
-                    return (nil, "更新待确认".localized)
+                case "检测中", "未知":
+                    return (nil, "不支持自更新".localized)
                 default:
                     break
                 }
@@ -105,13 +120,12 @@ func localizedStatusBadgeText(_ text: String) -> String {
     case "更新": return "更新".localized
     case "自有": return "仅限本机".localized
     case "可用": return "支持自更新".localized
-    case "检测中": return "检测更新方式…".localized
-    case "未知": return "更新待确认".localized
+    case "检测中", "未知": return "不支持自更新".localized
     case "锁定迁移": return "已固定版本".localized
     case "非锁定迁移": return "可应用内更新".localized
     case "运行中": return "运行中".localized
     case "系统": return "系统".localized
-    case "非原生": return "非原生".localized
+    case "非原生": return "iOS 应用".localized
     case "商店": return "商店".localized
     case "已重签名": return "已本地签名".localized
     case "签名已替换": return "签名需修复".localized
@@ -169,7 +183,7 @@ struct AppBadgePresentation {
         } else if app.status == AppStatus.unlinked {
             result.append(BadgeConfig(text: AppStatus.unlinked, icon: "externaldrive.badge.xmark", isTappable: false))
         } else if app.status == AppStatus.external {
-            result.append(BadgeConfig(text: AppStatus.external, icon: "externaldrive", isTappable: false))
+            result.append(BadgeConfig(text: AppStatus.external, icon: "server.rack", isTappable: false))
         } else if app.status == AppStatus.pendingMoveOut {
             result.append(BadgeConfig(text: AppStatus.pendingMoveOut, icon: "arrow.up.right.circle", isTappable: true))
         }
@@ -190,7 +204,7 @@ struct AppBadgePresentation {
                 BadgeConfig(
                     prefix: "更新",
                     text: updateAvailability.badgeTitle,
-                    icon: "arrow.triangle.2.circlepath",
+                    icon: "laptopcomputer",
                     isTappable: true
                 ),
                 result
@@ -205,11 +219,13 @@ struct AppBadgePresentation {
                 let available = updateAvailability.isAvailable
                 if available && updateContext.guardian != .disabled {
                     result.removeAll { $0.text == "非锁定迁移" }
+                } else if !available && result.contains(where: { $0.text == "非锁定迁移" }) {
+                    return (nil, result)
                 }
                 let update = BadgeConfig(
                     prefix: "更新",
                     text: updateAvailability.badgeTitle,
-                    icon: "arrow.triangle.2.circlepath",
+                    icon: available ? "arrow.triangle.2.circlepath" : "minus.circle",
                     isTappable: true
                 )
                 return (update, result)

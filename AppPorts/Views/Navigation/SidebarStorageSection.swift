@@ -50,9 +50,13 @@ struct SidebarTargetSection: View {
         if showsTarget {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 4) {
-                    Text("目标存储".localized)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
+                    HStack(spacing: 4) {
+                        Image(systemName: "server.rack")
+                            .font(.system(size: 10.5, weight: .medium))
+                        Text("目标存储".localized)
+                    }
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
                     Spacer(minLength: 4)
                     if directory == nil {
                         AppLibraryImageControls(onReady: onImageReady,
@@ -96,7 +100,7 @@ struct SidebarTargetSection: View {
                     Button(action: onChoose) {
                         HStack(spacing: 5) {
                             Image(systemName: "folder.badge.plus")
-                                .font(.system(size: 11, weight: .medium))
+                                .font(AppIconMetrics.action)
                             Text("选择文件夹".localized)
                                 .font(.system(size: 12, weight: .medium))
                         }
@@ -144,10 +148,10 @@ struct SidebarStorageSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            spaceUsage(title: "本机磁盘".localized, snapshot: localSpace,
+            spaceUsage(title: "本机磁盘".localized, icon: "laptopcomputer", snapshot: localSpace,
                        hasRead: hasReadLocal)
             if showsTarget, directory != nil {
-                spaceUsage(title: "目标存储".localized, snapshot: targetSpace, hasRead: hasReadTarget)
+                spaceUsage(title: "目标存储".localized, icon: "server.rack", snapshot: targetSpace, hasRead: hasReadTarget)
             }
         }
         .font(.system(size: 11))
@@ -227,10 +231,13 @@ struct SidebarStorageSection: View {
         }
     }
 
-    private func spaceUsage(title: String, snapshot: StorageSpaceSnapshot?, hasRead: Bool) -> some View {
+    private func spaceUsage(title: String, icon: String, snapshot: StorageSpaceSnapshot?, hasRead: Bool) -> some View {
         let formattingLocale = LanguageManager.shared.formattingLocale
         return VStack(alignment: .leading, spacing: 4) {
-            HStack {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(.secondary)
                 Text(title).fontWeight(.medium)
                 Spacer(minLength: 4)
                 if let snapshot {

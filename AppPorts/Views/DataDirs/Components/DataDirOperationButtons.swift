@@ -67,7 +67,7 @@ struct DataDirOperationButtons: View {
                 }
                 AppRowActionButton(
                     title: "查看旧副本".localized,
-                    icon: "externaldrive",
+                    icon: "doc.on.doc",
                     role: .secondary
                 ) {
                     onMountRestore(item)
@@ -164,7 +164,7 @@ struct DataDirOperationButtons: View {
             if item.linkedDestination != nil {
                 AppRowActionButton(
                     title: "恢复连接".localized,
-                    icon: "arrow.triangle.branch",
+                    icon: "link.badge.plus",
                     role: .primary,
                     helpText: "外置盘里已有迁出的数据，点此重新连回原位置".localized
                 ) {

@@ -225,8 +225,8 @@ private struct MigrationTaskRow: View {
 
     private var fallbackIcon: String {
         switch job.category {
-        case .apps: return "app"
-        case .appData: return "externaldrive"
+        case .apps: return "square.grid.2x2"
+        case .appData: return "cylinder.split.1x2"
         case .tools: return "terminal"
         case .directories: return "folder"
         }

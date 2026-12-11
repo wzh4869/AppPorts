@@ -111,7 +111,7 @@ final class PartialWeChatMigrationPolicyTests: XCTestCase {
             XCTAssertEqual(reason, .weChatCompatibility)
             let text = error.localizedDescription
             let expectedPrefix = String(
-                format: "为保证微信数据稳定，不支持直接迁移此目录：%@。请在“应用数据”页选择微信，对账号目录迁移或开启“微信账号拆分迁移”。".localized,
+                format: "为保证微信数据稳定，不支持直接迁移此目录：%@。请在“应用数据”页选择微信，对账号目录迁移或开启“按微信账号单独迁移”。".localized,
                 disallowed.path
             )
             XCTAssertEqual(text, expectedPrefix)
@@ -119,7 +119,7 @@ final class PartialWeChatMigrationPolicyTests: XCTestCase {
 
         let moverWeChatError = DataDirError.protectedPath(disallowed, .weChatCompatibility)
         let expectedMoverText = String(
-            format: "为保证微信数据稳定，不支持直接迁移此目录：%@。请在“应用数据”页选择微信，对账号目录迁移或开启“微信账号拆分迁移”。".localized,
+            format: "为保证微信数据稳定，不支持直接迁移此目录：%@。请在“应用数据”页选择微信，对账号目录迁移或开启“按微信账号单独迁移”。".localized,
             disallowed.lastPathComponent
         )
         XCTAssertEqual(moverWeChatError.localizedDescription, expectedMoverText)

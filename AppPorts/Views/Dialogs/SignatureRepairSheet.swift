@@ -148,7 +148,7 @@ struct SignatureRepairSheet: View {
             if app.showsAppData {
                 stepRow(
                     number: 3,
-                    title: "可选：用挂载迁移把数据放回外置盘".localized,
+                    title: "可选：用标准无缝模式把数据迁回外置盘".localized,
                     done: false,
                     detail: "签名检查通过后，请先从 Finder 或 Dock 打开应用并确认数据正常，再到「应用数据」页迁移。".localized
                 ) {

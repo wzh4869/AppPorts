@@ -248,7 +248,7 @@ extension ToolDirsCatalogStage {
         switch status {
         case .nonMigratable:
             HStack(spacing: 4) {
-                Image(systemName: "lock.fill")
+                Image(systemName: "lock")
                     .font(.system(size: 8.5))
                 Text("不可迁移".localized)
                     .font(.system(size: 10, weight: .medium))
@@ -260,9 +260,9 @@ extension ToolDirsCatalogStage {
             .background(Capsule().fill(Color.primary.opacity(0.06)))
         case .mountAction:
             HStack(spacing: 4) {
-                Image(systemName: "externaldrive.fill.badge.plus")
+                Image(systemName: "arrow.right")
                     .font(.system(size: 9.5))
-                Text("挂载迁移".localized)
+                Text("迁移到外部".localized)
                     .font(.system(size: 10.5, weight: .medium))
                     .lineLimit(1)
             }
@@ -272,7 +272,7 @@ extension ToolDirsCatalogStage {
             .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.accentColor))
         case .local:
             HStack(spacing: 4) {
-                Image(systemName: "internaldrive")
+                Image(systemName: "laptopcomputer")
                     .font(.system(size: 8.5))
                 Text("本地".localized)
                     .font(.system(size: 10, weight: .medium))

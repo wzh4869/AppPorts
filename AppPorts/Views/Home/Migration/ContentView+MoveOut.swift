@@ -91,7 +91,7 @@ extension ContentView {
         let actions = others.isEmpty || !hasDestination ? [] : [WarningAction("仅迁移其他应用".localized, style: .preferred, isDefault: true) {
             onContinue(others)
         }]
-        return WarningSheetRequest(title: "AppPorts 需要保留在本机".localized, icon: "internaldrive", tint: .accentColor,
+        return WarningSheetRequest(title: "AppPorts 需要保留在本机".localized, icon: "laptopcomputer", tint: .accentColor,
             intro: UpdateAvailability.appPorts.explanation, cancelTitle: actions.isEmpty ? "好".localized : "取消".localized, actions: actions)
     }
 
@@ -175,9 +175,9 @@ extension ContentView {
             let hasAppStoreApps = skippedApps.contains { $0.isAppStoreApp && !$0.isIOSApp }
             
             if hasIOSApps && hasAppStoreApps {
-                message = "选中的应用包含 App Store 应用和非原生应用。\n\n如需迁移，请在设置中启用相应选项。".localized
+                message = "选中的应用包含 App Store 应用和 iOS 应用。\n\n如需迁移，请在设置中启用相应选项。".localized
             } else if hasIOSApps {
-                message = "非原生 (iPhone/iPad) 应用不支持迁移。\n\n如需迁移，请在设置中启用「允许迁移非原生应用」选项。".localized
+                message = "iPhone / iPad (iOS) 应用不支持迁移。\n\n如需迁移，请在设置中启用「允许迁移 iOS 应用」选项。".localized
             } else {
                 message = "App Store 应用不支持迁移，因为迁移后将无法通过 App Store 更新。\n\n如需强制迁移，请在设置中启用相应选项。".localized
             }

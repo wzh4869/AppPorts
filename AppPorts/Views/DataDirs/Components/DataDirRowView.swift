@@ -33,19 +33,59 @@ struct DataDirRowView: View {
     }
 
     private var content: some View {
-        HStack(spacing: 12) {
-            if level > 0 {
-                HStack(spacing: 0) {
-                    ForEach(0..<level, id: \.self) { _ in
-                        Rectangle()
-                            .fill(AppPalette.hairline)
-                            .frame(width: 1, height: 16)
-                            .padding(.horizontal, 8)
-                    }
+        Group {
+            if level == 0 {
+                ToolDirListColumns {
+                    leadingNameColumn
+                } size: {
+                    sizeColumn
+                } status: {
+                    statusColumn
+                } actions: {
+                    operationButtons
                 }
-                .fixedSize()
+            } else {
+                HStack(spacing: 12) {
+                    HStack(spacing: 0) {
+                        ForEach(0..<level, id: \.self) { _ in
+                            Rectangle()
+                                .fill(AppPalette.hairline)
+                                .frame(width: 1, height: 16)
+                                .padding(.horizontal, 8)
+                        }
+                    }
+                    .fixedSize()
+                    leadingNameColumn
+                    Spacer(minLength: 8)
+                    sizeColumn
+                    statusColumn
+                    operationButtons
+                }
             }
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 12)
+        .background(
+            RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous)
+                .fill(
+                    isSelected
+                        ? Color.accentColor.opacity(0.14)
+                        : (isHovered ? Color.primary.opacity(0.04) : .clear)
+                )
+                .animation(reduceMotion ? nil : AppMotion.interaction, value: isHovered)
+        )
+        .contentShape(Rectangle())
+        .onHover { isHovered = $0 }
+        .accessibilityElement(children: .combine)
+        .contextMenu {
+            Button("在 Finder 中显示".localized) {
+                NSWorkspace.shared.activateFileViewerSelecting([item.linkedDestination ?? item.path])
+            }
+        }
+    }
 
+    private var leadingNameColumn: some View {
+        HStack(spacing: 12) {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(AppPalette.subtleFill)
                 .frame(width: 32, height: 32)
@@ -96,73 +136,54 @@ struct DataDirRowView: View {
                 .font(AppTypography.caption)
                 .foregroundColor(.secondary)
             }
+        }
+    }
 
-            Spacer(minLength: 8)
+    private var sizeColumn: some View {
+        Group {
+            if let size = item.size {
+                Text(size)
+                    .font(AppTypography.secondaryMedium)
+                    .foregroundColor(size == "—" ? .secondary : .primary)
+                    .monospacedDigit()
+            } else {
+                Text("计算中...".localized)
+                    .font(AppTypography.caption)
+                    .foregroundColor(.secondary.opacity(0.6))
+            }
+        }
+        .lineLimit(1)
+    }
 
-            HStack(spacing: 10) {
-                Group {
-                    if let size = item.size {
-                        Text(size)
-                            .font(AppTypography.secondaryMedium)
-                            .foregroundColor(size == "—" ? .secondary : .primary)
-                            .monospacedDigit()
-                    } else {
-                        Text("计算中...".localized)
-                            .font(AppTypography.caption)
-                            .foregroundColor(.secondary.opacity(0.6))
-                    }
-                }
+    private var statusColumn: some View {
+        VStack(alignment: .trailing, spacing: 3) {
+            DataDirStatusBadge(status: activeStatus ?? item.displayedStatus)
                 .lineLimit(1)
-                .frame(minWidth: 62, alignment: .trailing)
-
-                HStack(spacing: 5) {
-                    if activeStatus == nil, item.autoMountPaused {
-                        DataDirStatusBadge(status: DataDirStatus.mountPaused)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                            .help(ManualMountPauseError.paused.localizedDescription)
-                    }
-                    DataDirStatusBadge(status: activeStatus ?? item.displayedStatus)
-                        .lineLimit(1)
-                }
+            if activeStatus == nil, item.autoMountPaused {
+                DataDirStatusBadge(status: DataDirStatus.mountPaused)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .help(ManualMountPauseError.paused.localizedDescription)
             }
-            .fixedSize(horizontal: true, vertical: false)
-
-            DataDirOperationButtons(
-                item: item,
-                onMigrate: onMigrate,
-                onRestore: onRestore,
-                onManageExistingLink: onManageExistingLink,
-                onNormalizeManagedLink: onNormalizeManagedLink,
-                onRelinkExternalData: onRelinkExternalData,
-                onMountMigrate: onMountMigrate,
-                onMount: onMount,
-                onUnmount: onUnmount,
-                onMountRestore: onMountRestore,
-                classicModeActive: classicModeActive,
-                prefersMountMigration: prefersMountMigration,
-                onViewTask: onViewTask
-            )
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 12)
-        .background(
-            RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous)
-                .fill(
-                    isSelected
-                        ? Color.accentColor.opacity(0.14)
-                        : (isHovered ? Color.primary.opacity(0.04) : .clear)
-                )
-                .animation(reduceMotion ? nil : AppMotion.interaction, value: isHovered)
+    }
+
+    private var operationButtons: some View {
+        DataDirOperationButtons(
+            item: item,
+            onMigrate: onMigrate,
+            onRestore: onRestore,
+            onManageExistingLink: onManageExistingLink,
+            onNormalizeManagedLink: onNormalizeManagedLink,
+            onRelinkExternalData: onRelinkExternalData,
+            onMountMigrate: onMountMigrate,
+            onMount: onMount,
+            onUnmount: onUnmount,
+            onMountRestore: onMountRestore,
+            classicModeActive: classicModeActive,
+            prefersMountMigration: prefersMountMigration,
+            onViewTask: onViewTask
         )
-        .contentShape(Rectangle())
-        .onHover { isHovered = $0 }
-        .accessibilityElement(children: .combine)
-        .contextMenu {
-            Button("在 Finder 中显示".localized) {
-                NSWorkspace.shared.activateFileViewerSelecting([item.linkedDestination ?? item.path])
-            }
-        }
     }
 }
 
@@ -206,18 +227,21 @@ struct DataDirStatusBadge: View {
 
     private var statusIcon: String {
         switch status {
-        case "已链接": return "checkmark.circle"
+        case "已链接": return "link"
         case "待规范": return "arrow.triangle.2.circlepath"
         case "现有软链": return "link"
         case "用户目录入口": return "link"
-        case "待接回": return "arrow.triangle.branch"
+        case "待接回": return "link.badge.plus"
         case DataDirStatus.parentRestricted: return "lock"
-        case "本地", DataDirStatus.restored: return "internaldrive"
+        case "本地": return "laptopcomputer"
+        case DataDirStatus.restored: return "arrow.uturn.backward.circle"
         case "已挂载": return "externaldrive.badge.checkmark"
         case "待挂载": return "externaldrive.badge.plus"
+        case DataDirStatus.waitingForUnlock: return "lock"
         case DataDirStatus.mountPaused: return "pause.circle"
         case "卷丢失": return "externaldrive.badge.xmark"
         case "处理中": return "arrow.triangle.2.circlepath"
+        case DataDirStatus.pendingCompletion: return "clock.arrow.circlepath"
         case "等待中": return "clock"
         case "已暂停": return "pause.circle"
         default:       return "questionmark.circle"

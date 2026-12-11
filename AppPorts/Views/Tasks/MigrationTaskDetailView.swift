@@ -135,7 +135,7 @@ struct MigrationTaskDetail: View {
 
     private var resultIcon: String {
         switch job.status {
-        case .attention: return "exclamationmark.circle.fill"
+        case .attention: return "exclamationmark.circle"
         case .incomplete: return "archivebox"
         case .cancelled: return job.guardianPaused ? "pause.circle" : "xmark.circle"
         default: return "checkmark.circle"

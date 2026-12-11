@@ -86,8 +86,8 @@ enum WhatsNewCatalog {
                 ),
                 WhatsNewPage(
                     id: "directory-volume-mount",
-                    title: "自定义与工具目录支持卷挂载迁移与还原".localized,
-                    detail: "外置存储为 APFS 时，开发工具与普通数据目录默认直接提供「挂载迁移」，一键即可按物理盘创建 APFS 卷挂载；点右侧下拉箭头仍可改用「符号链接迁移」，需要时点「还原」即可卸载回迁。".localized,
+                    title: "自定义与工具目录支持无缝迁移与还原".localized,
+                    detail: "外置存储为 APFS 时，开发工具与普通数据目录默认提供「标准无缝模式」，点「迁移到外部」即可按物理盘创建 APFS 卷接管；点右侧下拉箭头也可切换「快捷方式模式」，需要时点「还原」即可卸载回迁。".localized,
                     stage: .liveDemo(.volumeMountDropdown),
                     control: .none
                 ),

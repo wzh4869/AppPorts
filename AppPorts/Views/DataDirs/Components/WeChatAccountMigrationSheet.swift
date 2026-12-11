@@ -64,7 +64,7 @@ struct WeChatAccountMigrationSheet: View {
                                     .foregroundStyle(AppPalette.warning)
                             }
                         case .split:
-                            sizeRow("迁移 msg + business".localized, value: sizing.media.formattedSize)
+                            sizeRow("聊天图片、视频与文件（msg + business）".localized, value: sizing.media.formattedSize)
                             sizeRow("本地保留数据库等数据".localized,
                                     value: LocalizedByteCountFormatter.string(fromByteCount: sizing.retainedBytes))
                             Text("仅迁移媒体文件，数据库和配置留在本地。外置盘未连接时的文字消息可用性取决于微信版本。".localized)
@@ -78,7 +78,7 @@ struct WeChatAccountMigrationSheet: View {
                                 Text("未在账号下找到可迁移的 msg/file 或 msg/video 目录。".localized)
                                     .foregroundStyle(AppPalette.warning)
                             } else {
-                                sizeRow("迁移 msg/file + msg/video".localized, value: sizing.filesAndVideos.formattedSize)
+                                sizeRow("收发文件与视频（msg/file + msg/video）".localized, value: sizing.filesAndVideos.formattedSize)
                                 Text("聊天附件和数据库留在本地。与聊天附件共享的文件会在外盘另存一份，仍占用原来的内盘空间。".localized)
                                     .font(AppDialogTypography.body).foregroundStyle(.secondary)
                                 if !sizing.filesAndVideos.isComplete {

@@ -79,6 +79,10 @@ extension ContentView {
                         toolDirsScopeFilter: toolDirsScopeFilter,
                         appSearchText: $appDataSearchText,
                         onBatchSizingChanged: { isAppDataBatchSizing = $0 },
+                        onToolDirCountsChanged: { localCount, migratedCount in
+                            toolDirsLocalCount = localCount
+                            toolDirsMigratedCount = migratedCount
+                        },
                         onSelectExternalDrive: openPanelForExternalDrive,
                         onRepairSignature: { app in signatureRepairApp = app },
                         onResignApp: { app in performSingleResign(app: app) },
@@ -225,7 +229,7 @@ extension ContentView {
         HStack(spacing: 8) {
             Button { focusedToolbarSearch = target } label: {
                 Image(systemName: "magnifyingglass")
-                    .font(AppTypography.secondary)
+                    .font(AppIconMetrics.action)
                     .foregroundColor(.secondary.opacity(0.85))
             }
             .buttonStyle(AppPressButtonStyle())
@@ -252,7 +256,7 @@ extension ContentView {
             } else {
                 Button { text.wrappedValue = "" } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(AppTypography.secondary)
+                        .font(AppIconMetrics.action)
                         .foregroundColor(.secondary)
                 }
                 .buttonStyle(.plain)
@@ -333,7 +337,7 @@ extension ContentView {
                     .padding(.vertical, 4)
                 TabButton(
                     title: "任务中心".localized,
-                    systemImage: "list.bullet",
+                    systemImage: "checklist",
                     isSelected: mainTab == .tasks,
                     badgeCount: migrationTasks.unfinishedCount,
                     needsAttention: migrationTasks.hasAttention
@@ -366,24 +370,10 @@ extension ContentView {
                 }
                 .disabled(operationState.blocksInteraction)
                 Spacer(minLength: 0)
-                Button {
-                    switch appAppearance {
-                    case "system": appAppearance = "light"
-                    case "light": appAppearance = "dark"
-                    default: appAppearance = "system"
-                    }
-                } label: {
-                    Image(systemName: appAppearance == "system"
-                          ? "circle.lefthalf.filled"
-                          : (appAppearance == "dark" ? "moon" : "sun.max"))
-                        .font(AppIconMetrics.sidebar)
-                        .frame(width: 32, height: 30)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("外观".localized + " · " + appearanceTitle)
-                .accessibilityLabel("外观".localized)
-                .accessibilityValue(appearanceTitle)
+                SidebarAppearanceButton(
+                    appAppearance: $appAppearance,
+                    appearanceTitle: appearanceTitle
+                )
             }
             .font(AppIconMetrics.sidebar)
             .foregroundColor(.primary)
@@ -405,18 +395,18 @@ extension ContentView {
 
     var primaryNavigation: some View {
         VStack(spacing: 4) {
-            TabButton(title: "应用迁移".localized, systemImage: "cube", isSelected: mainTab == .apps) {
+            TabButton(title: "应用迁移".localized, systemImage: "square.grid.2x2", isSelected: mainTab == .apps) {
                 mainTab = .apps
             }
-            TabButton(title: "应用数据".localized, systemImage: "cylinder", isSelected: mainTab == .dataDirs && selectedDataDirsTab == .appDirs) {
+            TabButton(title: "应用数据".localized, systemImage: "cylinder.split.1x2", isSelected: mainTab == .dataDirs && selectedDataDirsTab == .appDirs) {
                 selectedDataDirsTab = .appDirs
                 mainTab = .dataDirs
             }
-            TabButton(title: "工具目录".localized, systemImage: "wrench.and.screwdriver", isSelected: mainTab == .dataDirs && selectedDataDirsTab == .toolDirs) {
+            TabButton(title: "工具目录".localized, systemImage: "terminal", isSelected: mainTab == .dataDirs && selectedDataDirsTab == .toolDirs) {
                 selectedDataDirsTab = .toolDirs
                 mainTab = .dataDirs
             }
-            TabButton(title: "目录迁移".localized, systemImage: "folder.badge.gearshape", isSelected: mainTab == .customDirs) {
+            TabButton(title: "目录迁移".localized, systemImage: "folder", isSelected: mainTab == .customDirs) {
                 mainTab = .customDirs
             }
         }

@@ -17,7 +17,7 @@ struct AppPaneHeader: View {
     var body: some View {
         HStack(spacing: 11) {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(AppPalette.subtleFill)
+                .fill(Color.accentColor.opacity(0.10))
                 .frame(width: 32, height: 32)
                 .overlay {
                     Image(systemName: icon)
@@ -26,7 +26,7 @@ struct AppPaneHeader: View {
                 }
                 .overlay(
                     RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(AppPalette.hairline, lineWidth: 1)
+                        .strokeBorder(Color.accentColor.opacity(0.18), lineWidth: 1)
                 )
 
             VStack(alignment: .leading, spacing: 2) {

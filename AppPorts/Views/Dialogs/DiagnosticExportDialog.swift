@@ -113,7 +113,7 @@ struct DiagnosticExportSheetView: View {
                     )
                     bulletRow(
                         icon: "magnifyingglass",
-                        text: "收到维护者指出的脱敏代号后，可通过菜单栏「日志 → 查找脱敏代号…」在本机还原对应文件".localized
+                        text: "收到维护者指出的脱敏代号后，可通过菜单栏「日志 → 查看日志真实路径…」或「设置 → 日志与关于」在本机还原对应文件".localized
                     )
                     bulletRow(
                         icon: "exclamationmark.circle",
@@ -156,8 +156,8 @@ struct DiagnosticExportSheetView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Image(systemName: "checkmark.shield.fill")
-                .font(.title2)
+            Image(systemName: "checkmark.shield")
+                .font(AppIconMetrics.sheetHeader)
                 .foregroundColor(.accentColor)
 
             Text("导出诊断包".localized)

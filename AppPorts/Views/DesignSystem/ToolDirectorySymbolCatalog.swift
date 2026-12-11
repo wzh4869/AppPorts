@@ -86,8 +86,8 @@ enum ToolDirectorySymbolCatalog {
         case .applicationScripts: return "scroll"
         case .logs:               return "doc.text"
         case .savedState:         return "clock.arrow.circlepath"
-        case .dotFolder:          return "wrench.and.screwdriver"
-        case .custom:             return "folder.badge.gearshape"
+        case .dotFolder:          return "terminal"
+        case .custom:             return "folder"
         }
     }
 }

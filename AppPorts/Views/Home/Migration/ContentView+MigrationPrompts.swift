@@ -59,7 +59,7 @@ extension ContentView {
 
         return WarningSheetRequest(
             title: "需要重新授予系统权限".localized,
-            icon: "checkmark.shield.fill",
+            icon: "checkmark.shield",
             tint: .orange,
             intro: "检测到 AppPorts 的签名证书已更新，旧版本留下的系统权限记录已不再适用。AppPorts 已尝试自动清理失效的旧记录，请前往系统设置重新授予以下权限：".localized,
             bullets: bullets,

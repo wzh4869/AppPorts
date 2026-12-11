@@ -39,7 +39,7 @@ struct DataMigrationTaskRecoveryView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(verbatim: title).font(AppDialogTypography.title)
                     Text(verbatim: errorMessage
-                        ?? (showingAll ? "未找到待处理的迁移记录，可能已由后台完成收尾。请关闭窗口后刷新应用列表。".localized
+                        ?? (showingAll ? "未找到待处理的迁移记录，可能已由后台完成收尾。请关闭窗口后刷新对应列表。".localized
                            : "没有可确认属于此任务的待处理记录。".localized))
                         .textSelection(.enabled)
                     HStack {

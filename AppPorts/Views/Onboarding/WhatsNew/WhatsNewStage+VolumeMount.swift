@@ -102,8 +102,8 @@ struct VolumeMountDropdownStage: View {
                     // 1:1 复刻自适应两段式按钮：APFS 盘主按钮「挂载迁移」，ExFAT 盘自动回退「迁移」
                     HStack(spacing: 0) {
                         HStack(spacing: 5) {
-                            Image(systemName: effectiveAPFS ? "externaldrive.fill.badge.plus" : "arrow.right.circle.fill")
-                            Text(effectiveAPFS ? "挂载迁移".localized : "迁移".localized).lineLimit(1)
+                            Image(systemName: effectiveAPFS ? "externaldrive.badge.plus" : "arrow.right")
+                            Text("迁移到外部".localized).lineLimit(1)
                         }
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.white)
@@ -149,14 +149,14 @@ struct VolumeMountDropdownStage: View {
                         .frame(width: 20, height: 20)
 
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(effectiveAPFS ? "符号链接迁移".localized : "挂载迁移".localized)
+                        Text(effectiveAPFS ? "快捷方式模式".localized : "标准无缝模式".localized)
                             .font(.system(size: 12.5, weight: .semibold))
                             .foregroundStyle(.primary)
 
                         Text(
                             effectiveAPFS
-                                ? "不新建 APFS 卷，以符号链接指向外置存储；适合需与外盘项目同卷硬链接等场景".localized
-                                : "在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized
+                                ? "不新建 APFS 卷，用快捷方式指向外置存储；轻量且不挑硬盘格式".localized
+                                : "在外置存储上创建 APFS 卷并无缝接管到此目录（需 APFS 外置盘）".localized
                         )
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
@@ -301,9 +301,9 @@ struct VolumeMountDropdownStage: View {
     private var statusPill: some View {
         if effectiveMounted {
             HStack(spacing: 4) {
-                Image(systemName: "externaldrive.fill.badge.checkmark")
+                Image(systemName: "externaldrive.badge.checkmark")
                     .font(.system(size: 9))
-                Text("已挂载".localized)
+                Text("已迁出".localized)
                     .font(.system(size: 10.5, weight: .semibold))
             }
             .foregroundStyle(AppPalette.success)
@@ -312,7 +312,7 @@ struct VolumeMountDropdownStage: View {
             .background(Capsule().fill(AppPalette.success.opacity(0.12)))
         } else {
             HStack(spacing: 4) {
-                Image(systemName: "internaldrive")
+                Image(systemName: "laptopcomputer")
                     .font(.system(size: 9))
                 Text("本地".localized)
                     .font(.system(size: 10.5, weight: .medium))

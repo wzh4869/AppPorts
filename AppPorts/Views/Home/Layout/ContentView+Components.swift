@@ -80,7 +80,7 @@ extension ContentView {
                     Spacer(minLength: 0)
                     if needsAttention {
                         Image(systemName: "exclamationmark.circle.fill")
-                            .font(AppTypography.secondary)
+                            .font(AppIconMetrics.action)
                             .foregroundStyle(AppPalette.warning)
                             .accessibilityLabel("需要处理".localized)
                             .help("需要处理".localized)
@@ -215,7 +215,7 @@ extension ContentView {
             if selectedAppsData.contains(where: { activeJob(for: $0) != nil }) { return "查看进度".localized }
             if selectedAppsData.contains(where: { $0.isSystemApp }) { return "含系统应用".localized }
             if selectedAppsData.contains(where: { $0.isRunning }) { return "含运行中应用".localized }
-            if selectedAppsData.contains(where: { $0.status == AppStatus.linked }) { return "已链接".localized }
+            if selectedAppsData.contains(where: { $0.status == AppStatus.linked }) { return "已迁出".localized }
             return "迁移到外部".localized
         }
 

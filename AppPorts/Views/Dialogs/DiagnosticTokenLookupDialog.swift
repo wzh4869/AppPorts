@@ -92,7 +92,7 @@ enum DiagnosticTokenLookupDialog {
     static func makeClearRecordsRequest(onConfirm: @escaping () -> Void) -> WarningSheetRequest {
         WarningSheetRequest(
             title: "确定要清除所有本机脱敏对照记录吗？".localized,
-            icon: "trash.fill",
+            icon: "trash",
             tint: AppPalette.danger,
             intro: "本机脱敏对照记录清除后无法恢复：".localized,
             bullets: [
@@ -190,8 +190,8 @@ struct DiagnosticTokenLookupSheetView: View {
 
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass.circle.fill")
-                    .font(.system(size: AppIconMetrics.dialogHeader))
+                Image(systemName: "magnifyingglass.circle")
+                    .font(AppIconMetrics.sheetHeader)
                     .foregroundColor(.accentColor)
                 Text("查看日志隐藏的真实路径".localized)
                     .font(AppDialogTypography.title)

@@ -74,7 +74,7 @@ enum AppIconMetrics {
     static let paneHeader = Font.system(size: 15, weight: .medium)
     static let sheetHeader = Font.system(size: 18, weight: .semibold)
     static let row = Font.system(size: 14, weight: .medium)
-    static let rowLeadingContainerSize: CGFloat = 30
+    static let rowLeadingContainerSize: CGFloat = 32
     static let action = Font.system(size: 11.5, weight: .medium)
     static let badge = Font.system(size: 9.5, weight: .semibold)
     static let chevron = Font.system(size: 9.5, weight: .semibold)
@@ -88,7 +88,7 @@ enum AppIconMetrics {
 // MARK: - 极简克制语义色盘（单主色 + 三态语义色 + 中性灰阶）
 
 enum AppSemanticTone: Equatable, Sendable {
-    /// 常态属性与辅助信息（运行中、商店、系统、非原生、已重签名、本地、可选、推荐、等待中等）
+    /// 常态属性与辅助信息（运行中、商店、系统、iOS 应用、已重签名、本地、可选、推荐、等待中等）
     case neutral
     /// 品牌主交互态（可用更新、处理中、待迁出等关键正向状态）
     case accent

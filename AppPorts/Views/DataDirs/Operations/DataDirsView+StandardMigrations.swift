@@ -62,7 +62,7 @@ extension DataDirsView {
         let execute = { performMigrate(item, to: destinationPath.deletingLastPathComponent(), associatedApp: associatedApp) }
         if classicModeActive, item.requiresMountMigration {
             var actions: [WarningAction] = [
-                WarningAction("改用挂载迁移".localized) {
+                WarningAction("改用标准无缝模式".localized) {
                     DispatchQueue.main.async { askMountMigrate(item) }
                 }
             ]
@@ -108,7 +108,7 @@ extension DataDirsView {
     ) -> WarningSheetRequest {
         WarningSheetRequest(
             title: title,
-            icon: "questionmark.circle.fill",
+            icon: "questionmark.circle",
             tint: .blue,
             intro: message,
             actions: [WarningAction(actionTitle, style: .preferred, handler: action)]

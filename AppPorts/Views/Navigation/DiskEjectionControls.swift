@@ -15,7 +15,7 @@ struct DiskEjectionControls: View {
         return record
     }
 
-    private var actionTitle: String { selectedImage == nil ? "弹出外置硬盘".localized : "卸载映像".localized }
+    private var actionTitle: String { selectedImage == nil ? "弹出外置硬盘".localized : "断开存储空间".localized }
     private var imagePaused: Bool {
         guard let record = selectedImage else { return false }
         return controller.imagePauses.contains { $0.imagePath == record.imagePath
@@ -32,7 +32,7 @@ struct DiskEjectionControls: View {
         Menu {
             if controller.isRequestingEjection {
                 if let image = selectedImage {
-                    Text(String(format: "正在卸载「%@」".localized, URL(fileURLWithPath: image.imagePath).deletingPathExtension().lastPathComponent))
+                    Text(String(format: "正在断开「%@」".localized, URL(fileURLWithPath: image.imagePath).deletingPathExtension().lastPathComponent))
                 } else {
                     Text("正在请求弹出，自动挂载已暂停。".localized)
                 }
@@ -54,6 +54,7 @@ struct DiskEjectionControls: View {
             }
         } label: {
             Image(systemName: controller.pauses.isEmpty && !imagePaused ? "eject" : "pause.circle")
+                .font(AppIconMetrics.action)
                 .frame(width: 26, height: 26)
         }
         .menuIndicator(compact ? .hidden : .visible)
@@ -63,7 +64,7 @@ struct DiskEjectionControls: View {
         .tint(.secondary)
         .disabled(operations.isBusy || controller.isWorking)
         .accessibilityLabel(actionTitle)
-        .help(selectedImage != nil ? "卸载映像并暂停自动挂载，选择“重新挂载映像”可恢复。".localized
+        .help(selectedImage != nil ? "断开专用存储空间并暂停自动连接，在旁边菜单中选择“重新连接存储空间”可恢复。".localized
             : controller.pauses.isEmpty ? "弹出整块外置硬盘及其所有卷。".localized
                 : "此磁盘的自动挂载已暂停。请重新插入设备以恢复自动挂载。".localized)
         .task { await controller.observeDisks() }

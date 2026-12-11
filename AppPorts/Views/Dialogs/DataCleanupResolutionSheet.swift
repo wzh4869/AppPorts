@@ -29,7 +29,7 @@ struct DataCleanupResolutionSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
                     if visibleTransfers.isEmpty && pendingCleanups.isEmpty && preservedMaterials.isEmpty && remountInterventions.isEmpty {
-                        Text("未找到待处理的迁移记录，可能已由后台完成收尾。请关闭窗口后刷新应用列表。".localized)
+                        Text("未找到待处理的迁移记录，可能已由后台完成收尾。请关闭窗口后刷新对应列表。".localized)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -95,11 +95,11 @@ struct DataCleanupResolutionSheet: View {
     static func makeKeepConfirmationRequest(onConfirm: @escaping () -> Void) -> WarningSheetRequest {
         WarningSheetRequest(
             title: "保留副本并结束清理？".localized,
-            icon: "exclamationmark.triangle.fill",
+            icon: "exclamationmark.triangle",
             tint: .orange,
             intro: "确认将保留旧文件并结束当前自动清理与提醒：".localized,
             bullets: [
-                WarningBullet("internaldrive", "所有剩余旧文件会保留在原位置，继续占用磁盘空间".localized),
+                WarningBullet("laptopcomputer", "所有剩余旧文件会保留在原位置，继续占用磁盘空间".localized),
                 WarningBullet("checkmark.shield", "不会合并或覆盖当前正在使用的数据".localized),
                 WarningBullet("bell.slash", "软件将停止自动清理与异常提醒，但你仍可随时在此打开副本或重新尝试清理".localized)
             ],

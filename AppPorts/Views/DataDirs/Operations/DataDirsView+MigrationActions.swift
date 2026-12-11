@@ -74,7 +74,7 @@ extension DataDirsView {
 
     func isContainerSymlinkOperationBlocked(_ item: DataDirItem) -> Bool {
         guard item.type == .containers || item.type == .groupContainers, !classicModeActive else { return false }
-        errorMessage = "容器目录不再使用符号链接迁移。请先「还原」到本地，再使用「挂载迁移」。".localized
+        errorMessage = "容器目录不支持快捷方式模式迁移。请先「还原」到本地，再使用标准无缝模式迁移。".localized
         showError = true
         return true
     }

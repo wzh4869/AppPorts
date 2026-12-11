@@ -55,7 +55,7 @@ struct WarningAction {
 /// 统一的警示弹窗
 struct WarningSheet: View {
     let title: String
-    var icon: String = "exclamationmark.triangle.fill"
+    var icon: String = "exclamationmark.triangle"
     var tint: Color = .red
     /// 标题下的引言
     var intro: String?
@@ -163,7 +163,7 @@ struct WarningSheet: View {
     private var header: some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
-                .font(.title2)
+                .font(AppIconMetrics.sheetHeader)
                 .foregroundColor(tint)
 
             Text(title)
@@ -239,7 +239,7 @@ struct WarningSheet: View {
 struct WarningSheetRequest: Identifiable {
     let id = UUID()
     var title: String
-    var icon: String = "exclamationmark.triangle.fill"
+    var icon: String = "exclamationmark.triangle"
     var tint: Color = .red
     var intro: String?
     var introText: Text?

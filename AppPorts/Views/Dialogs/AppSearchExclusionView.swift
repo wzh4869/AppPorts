@@ -84,8 +84,8 @@ struct AppSearchExclusionPanel: View {
 
     private var header: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass.circle.fill")
-                .font(.system(size: AppIconMetrics.dialogHeader))
+            Image(systemName: "magnifyingglass.circle")
+                .font(AppIconMetrics.sheetHeader)
                 .foregroundStyle(Color.accentColor)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {

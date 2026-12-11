@@ -49,7 +49,7 @@ struct WeChatAccountMigrationService: Sendable {
         var errorDescription: String? {
             switch self {
             case .invalidAccount: return "无法确认微信账号目录，未改动数据。".localized
-            case .disabled: return "请先开启“微信账号拆分迁移”。".localized
+            case .disabled: return "请先开启“按微信账号单独迁移”。".localized
             case .restoreFirst: return "请先完整还原这个账号已迁移的数据，再切换迁移方式。".localized
             case .missingMembers: return "账号下的 msg 和 business 必须都是可读取的真实目录，才能拆分迁移。".localized
             case .missingFilesAndVideos: return "未在账号下找到可迁移的 msg/file 或 msg/video 目录。".localized

@@ -87,7 +87,7 @@ final class AppStoreExternalInstallSettings: ObservableObject {
         let name = destinationURL?.deletingLastPathComponent().lastPathComponent ?? ""
         var request = WarningSheetRequest(
             title: "App Store 应用外部安装".localized,
-            icon: "info.circle.fill",
+            icon: "info.circle",
             tint: .blue,
             intro: String(format: "In App Store Settings, enable “Download and install large apps to a separate disk”, then select “%@”. This applies to newly downloaded apps larger than 1 GB.".localized, name),
             bullets: [WarningBullet("gearshape", "Settings: You can complete this later in AppPorts Settings, even after choosing “Don’t remind me again”.".localized)],

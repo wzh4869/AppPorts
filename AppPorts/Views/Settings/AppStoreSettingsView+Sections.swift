@@ -26,8 +26,8 @@ extension AppStoreSettingsView {
                 }
                 Divider()
                 AppSettingsToggle(
-                    title: "允许迁移非原生应用".localized,
-                    detail: "启用后可以迁移来自 iPhone/iPad 的非原生 Mac 应用".localized,
+                    title: "允许迁移 iOS 应用".localized,
+                    detail: "启用后可以迁移在 Mac 上运行的 iPhone 与 iPad 应用".localized,
                     isOn: $allowIOSAppMigration
                 )
             }
@@ -73,7 +73,7 @@ extension AppStoreSettingsView {
                 WarningBanner(
                     icon: "exclamationmark.triangle.fill",
                     color: AppPalette.danger,
-                    text: "经典模式下迁移过容器数据并重签名的应用，升级 macOS 27 前应先还原容器数据，再恢复原始签名或重装。请先处理应用列表中带「签名已替换」标记的应用。".localized
+                    text: "经典模式下迁移过容器数据并重签名的应用，升级 macOS 27 前应先还原容器数据，再恢复原始签名或重装。请先处理应用列表中带「签名需修复」标记的应用。".localized
                 )
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
@@ -171,6 +171,10 @@ extension AppStoreSettingsView {
                 .fixedSize(horizontal: true, vertical: false)
             Button("导出诊断包".localized) { AppLogger.shared.exportDiagnosticPackageInteractively() }
                 .fixedSize(horizontal: true, vertical: false)
+            Button("查看日志真实路径…".localized) {
+                DiagnosticTokenLookupDialog.present(mapStore: AppLogger.shared.diagnosticRedactionMapStore)
+            }
+            .fixedSize(horizontal: true, vertical: false)
             Spacer(minLength: 8)
             Button("清空日志".localized, role: .destructive) {
                 AppLogger.shared.confirmAndClearLog {
@@ -186,6 +190,9 @@ extension AppStoreSettingsView {
                     HStack(spacing: 8) {
                         Button("在 Finder 中查看".localized) { AppLogger.shared.openLogInFinder() }
                         Button("导出诊断包".localized) { AppLogger.shared.exportDiagnosticPackageInteractively() }
+                        Button("查看日志真实路径…".localized) {
+                            DiagnosticTokenLookupDialog.present(mapStore: AppLogger.shared.diagnosticRedactionMapStore)
+                        }
                     }
                     Button("清空日志".localized, role: .destructive) {
                         AppLogger.shared.confirmAndClearLog {
@@ -243,8 +250,8 @@ extension AppStoreSettingsView {
     var classicModeAcknowledgementSheet: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: AppIconMetrics.dialogHeader))
+                Image(systemName: "exclamationmark.triangle")
+                    .font(AppIconMetrics.sheetHeader)
                     .foregroundColor(AppPalette.danger)
                 Text("开启经典数据迁移模式前请确认".localized)
                     .font(AppDialogTypography.title)
