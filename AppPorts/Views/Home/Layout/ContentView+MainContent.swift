@@ -29,9 +29,10 @@ extension ContentView {
                mainTab != operationTab || (mainTab == .dataDirs && selectedDataDirsTab != operationDataTab) {
                 HStack(spacing: 10) {
                     Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(AppIconMetrics.toolbar)
                         .foregroundStyle(Color.accentColor)
                     Text("任务正在处理中".localized)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(AppTypography.secondaryMedium)
                         .foregroundStyle(.secondary)
                     Spacer()
                     Button("查看进度".localized) {
@@ -43,19 +44,16 @@ extension ContentView {
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: AppMetrics.cardCornerRadius, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    RoundedRectangle(cornerRadius: AppMetrics.cardCornerRadius, style: .continuous)
                         .strokeBorder(Color.accentColor.opacity(0.20), lineWidth: 1)
                 )
-                .padding(.horizontal, 8)
-                .padding(.top, 8)
+                .padding(.horizontal, AppMetrics.pageHorizontalInset)
+                .padding(.top, 6)
             }
 
-            // MARK: - 主内容区（Tab 切换）
-            // Keep visited pages alive so switching tabs cannot discard an active
-            // operation's progress, result alerts, or batch state. Hidden pages
-            // suspend their list scans through isActive.
+            // MARK: - 主内容区（Tab 切换，保持已访问页常驻）
             ZStack(alignment: .topLeading) {
                 if mainTab == .settings {
                     AppStoreSettingsView(
@@ -78,6 +76,7 @@ extension ContentView {
                         classicModeActive: classicModeActive,
                         refreshTrigger: dataDirsRefreshTrigger,
                         toolDirsSearchText: $toolDirsSearchText,
+                        toolDirsScopeFilter: toolDirsScopeFilter,
                         appSearchText: $appDataSearchText,
                         onBatchSizingChanged: { isAppDataBatchSizing = $0 },
                         onSelectExternalDrive: openPanelForExternalDrive,
@@ -94,18 +93,25 @@ extension ContentView {
                         refreshTrigger: customDirsRefreshTrigger,
                         addTrigger: customDirsAddTrigger,
                         searchText: $customDirsSearchText,
-                        onScanningChanged: { isCustomDirsScanning = $0 }
+                        selectedPane: $selectedCustomDirsPane,
+                        onScanningChanged: { isCustomDirsScanning = $0 },
+                        onCountsChanged: { localCount, externalCount in
+                            customDirsLocalCount = localCount
+                            customDirsExternalCount = externalCount
+                        }
                     )
-                        .disabled(operationState.blocksInteraction)
-                        .modifier(AppPageVisibility(isActive: mainTab == .customDirs))
+                    .disabled(operationState.blocksInteraction)
+                    .modifier(AppPageVisibility(isActive: mainTab == .customDirs))
                 }
                 EquatableAppsPage(key: appsPageRenderKey) {
-                    HStack(spacing: 10) {
+                    ZStack(alignment: .topLeading) {
                         AppLibraryPane(content: localAppsPane)
+                            .modifier(AppPageVisibility(isActive: selectedAppsPane == .local))
                         AppLibraryPane(content: externalAppsPane)
+                            .modifier(AppPageVisibility(isActive: selectedAppsPane == .external))
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 10)
+                    .padding(.horizontal, AppMetrics.pageHorizontalInset)
+                    .padding(.bottom, AppMetrics.pageBottomInset)
                     .padding(.top, 2)
                 }
                 .equatable()
@@ -124,6 +130,7 @@ extension ContentView {
             }
             : []
         return AppsPageRenderKey(
+            selectedAppsPane: selectedAppsPane,
             localApps: localApps,
             localPreview: localScanState.preview,
             localPendingIDs: localScanState.pendingIDs,
@@ -153,45 +160,55 @@ extension ContentView {
 
     @ViewBuilder
     var unifiedPageToolbar: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             switch mainTab {
             case .apps:
+                appsPaneSwitcher
+                Spacer(minLength: 10)
                 toolbarSearchField(target: .apps, placeholder: "搜索应用 (本地 / 外部)...".localized, text: $searchText)
-                Spacer(minLength: 8)
                 appListTrailingControls
+                toolbarRefreshButton(isRefreshing: localScanState.isScanning || externalScanState.isScanning) {
+                    scanBothApps(forceSizeRefresh: true)
+                }
             case .dataDirs:
                 if selectedDataDirsTab == .toolDirs {
+                    toolDirsScopeSwitcher
+                    Spacer(minLength: 10)
                     toolbarSearchField(target: .toolDirs, placeholder: "搜索目录或路径…".localized, text: $toolDirsSearchText)
-                    Spacer(minLength: 8)
                     toolbarRefreshButton(isRefreshing: isDataDirsScanning) {
                         dataDirsRefreshTrigger += 1
                     }
                 } else {
                     toolbarSearchField(target: .appDirs, placeholder: "搜索应用...".localized, text: $appDataSearchText)
-                    if let app = selectedDataDirsApp {
-                        Text(verbatim: app.displayName)
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                    Spacer(minLength: 8)
+                    Spacer(minLength: 10)
                     appDataSortMenu
                     toolbarRefreshButton(isRefreshing: isDataDirsScanning) {
                         dataDirsRefreshTrigger += 1
                     }
                 }
             case .customDirs:
+                customDirsPaneSwitcher
+                Spacer(minLength: 10)
                 toolbarSearchField(target: .customDirs, placeholder: "搜索目录或路径…".localized, text: $customDirsSearchText)
-                Spacer(minLength: 8)
                 Button {
                     customDirsAddTrigger += 1
                 } label: {
-                    Label("添加目录迁移".localized, systemImage: "plus")
+                    HStack(spacing: 5) {
+                        Image(systemName: "plus")
+                            .font(AppIconMetrics.action)
+                        Text("添加目录迁移".localized)
+                            .font(AppTypography.secondaryMedium)
+                    }
+                    .foregroundColor(.accentColor)
+                    .padding(.horizontal, 12)
+                    .frame(height: AppMetrics.toolbarControlHeight)
+                    .background(AppSurfaceColors.content)
+                    .clipShape(Capsule())
+                    .overlay(Capsule().strokeBorder(AppPalette.controlBorder, lineWidth: 1))
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.regular)
+                .buttonStyle(AppPressButtonStyle())
                 .fixedSize()
+
                 toolbarRefreshButton(isRefreshing: isCustomDirsScanning) {
                     customDirsRefreshTrigger += 1
                 }
@@ -199,8 +216,8 @@ extension ContentView {
                 EmptyView()
             }
         }
-        .padding(.horizontal, 10)
-        .frame(height: 48)
+        .padding(.horizontal, AppMetrics.pageHorizontalInset)
+        .frame(height: AppMetrics.toolbarHeight)
         .background(AppSurfaceColors.canvas)
     }
 
@@ -208,7 +225,7 @@ extension ContentView {
         HStack(spacing: 8) {
             Button { focusedToolbarSearch = target } label: {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 12.5))
+                    .font(AppTypography.secondary)
                     .foregroundColor(.secondary.opacity(0.85))
             }
             .buttonStyle(AppPressButtonStyle())
@@ -216,36 +233,37 @@ extension ContentView {
             .accessibilityLabel(placeholder)
             TextField(placeholder, text: text)
                 .textFieldStyle(.plain)
-                .font(.system(size: 12.5))
+                .font(AppTypography.secondary)
                 .focused($focusedToolbarSearch, equals: target)
                 .onExitCommand { text.wrappedValue = "" }
             if text.wrappedValue.isEmpty {
                 Text(verbatim: "⌘F")
-                    .font(.system(size: 10.5))
+                    .font(AppTypography.caption)
                     .foregroundColor(.secondary)
                     .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
+                    .padding(.vertical, 1.5)
                     .background(Color.primary.opacity(0.055))
                     .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 4.5, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+                            .strokeBorder(AppPalette.hairline, lineWidth: 0.5)
                     )
                     .accessibilityHidden(true)
             } else {
                 Button { text.wrappedValue = "" } label: {
                     Image(systemName: "xmark.circle.fill")
+                        .font(AppTypography.secondary)
                         .foregroundColor(.secondary)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("清除搜索".localized)
             }
         }
-        .padding(.horizontal, 10)
-        .frame(width: 300, height: 28)
+        .padding(.horizontal, 11)
+        .frame(minWidth: 176, idealWidth: 232, maxWidth: 256, minHeight: AppMetrics.toolbarControlHeight, maxHeight: AppMetrics.toolbarControlHeight)
         .background(AppSurfaceColors.content)
         .clipShape(Capsule())
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+        .overlay(Capsule().strokeBorder(AppPalette.controlBorder, lineWidth: 1))
     }
 
     func toolbarRefreshButton(isRefreshing: Bool, action: @escaping () -> Void) -> some View {
@@ -259,7 +277,7 @@ extension ContentView {
                 ProgressView().controlSize(.small)
             } else {
                 Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 13, weight: .medium))
+                    .font(AppIconMetrics.toolbar)
             }
         }
     }
@@ -285,10 +303,10 @@ extension ContentView {
                         .controlSize(.mini)
                 } else {
                     Image(systemName: "arrow.up.arrow.down")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(AppIconMetrics.action)
                 }
                 Text(currentSortMode.localizedTitle)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(AppTypography.secondaryMedium)
                     .lineLimit(1)
             }
         }
@@ -296,11 +314,11 @@ extension ContentView {
         .fixedSize()
         .foregroundColor(.secondary)
         .tint(.secondary)
-        .padding(.horizontal, 10)
-        .frame(height: 28)
+        .padding(.horizontal, 11)
+        .frame(height: AppMetrics.toolbarControlHeight)
         .background(AppSurfaceColors.content)
         .clipShape(Capsule())
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+        .overlay(Capsule().strokeBorder(AppPalette.hairline, lineWidth: 1))
         .help(String(format: "排序：%@".localized, currentSortMode.localizedTitle))
         .accessibilityLabel(String(format: "排序：%@".localized, currentSortMode.localizedTitle))
     }
@@ -313,10 +331,13 @@ extension ContentView {
                 primaryNavigation
                 Divider()
                     .padding(.vertical, 4)
-                TabButton(title: "任务中心".localized, systemImage: "list.bullet",
-                          isSelected: mainTab == .tasks,
-                          badgeCount: migrationTasks.unfinishedCount,
-                          needsAttention: migrationTasks.hasAttention) {
+                TabButton(
+                    title: "任务中心".localized,
+                    systemImage: "list.bullet",
+                    isSelected: mainTab == .tasks,
+                    badgeCount: migrationTasks.unfinishedCount,
+                    needsAttention: migrationTasks.hasAttention
+                ) {
                     mainTab = .tasks
                 }
                 Divider()
@@ -336,8 +357,11 @@ extension ContentView {
             )
             Divider()
             HStack(spacing: 6) {
-                PermissionSettingsButton(level: permissionReadiness.level, attentionText: permissionReadiness.attentionText,
-                                         isSelected: mainTab == .settings) {
+                PermissionSettingsButton(
+                    level: permissionReadiness.level,
+                    attentionText: permissionReadiness.attentionText,
+                    isSelected: mainTab == .settings
+                ) {
                     mainTab = .settings
                 }
                 .disabled(operationState.blocksInteraction)
@@ -352,6 +376,7 @@ extension ContentView {
                     Image(systemName: appAppearance == "system"
                           ? "circle.lefthalf.filled"
                           : (appAppearance == "dark" ? "moon" : "sun.max"))
+                        .font(AppIconMetrics.sidebar)
                         .frame(width: 32, height: 30)
                         .contentShape(Rectangle())
                 }
@@ -360,7 +385,7 @@ extension ContentView {
                 .accessibilityLabel("外观".localized)
                 .accessibilityValue(appearanceTitle)
             }
-            .font(.system(size: 14))
+            .font(AppIconMetrics.sidebar)
             .foregroundColor(.primary)
         }
         .padding(.leading, 10)
@@ -396,5 +421,4 @@ extension ContentView {
             }
         }
     }
-
 }

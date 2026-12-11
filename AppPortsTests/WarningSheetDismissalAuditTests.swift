@@ -54,6 +54,10 @@ final class WarningSheetDismissalAuditTests: XCTestCase {
             appPortsRoot.appendingPathComponent("Views/DataDirsView.swift"),
             appPortsRoot.appendingPathComponent("Views/DataDirs")
         ])
+        let customDirsViewCorpus = try combinedSwiftSources(in: [
+            appPortsRoot.appendingPathComponent("Views/CustomDirsView.swift"),
+            appPortsRoot.appendingPathComponent("Views/CustomDirs")
+        ])
 
         for (fileURL, content) in contents {
             let relativePath = try relativeSourcePath(for: fileURL)
@@ -62,6 +66,8 @@ final class WarningSheetDismissalAuditTests: XCTestCase {
                 searchCorpus = contentViewCorpus
             } else if relativePath == "Views/DataDirsView.swift" || relativePath.hasPrefix("Views/DataDirs/") {
                 searchCorpus = dataDirsViewCorpus
+            } else if relativePath == "Views/CustomDirsView.swift" || relativePath.hasPrefix("Views/CustomDirs/") {
+                searchCorpus = customDirsViewCorpus
             } else {
                 searchCorpus = content
             }

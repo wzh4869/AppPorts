@@ -33,16 +33,12 @@ extension ContentView {
         let validApps = selectedExternalApps.compactMap { id in
             externalApps.first { $0.id == id }
         }.filter { ($0.status == AppStatus.unlinked || $0.status == AppStatus.external || $0.status == AppStatus.partialLinked) && activeJob(for: $0) == nil }
-        
-        if selectedExternalApps.isEmpty || validApps.isEmpty {
-            return "链接回本地".localized
+
+        if selectedExternalApps.isEmpty || validApps.count <= 1 {
+            return "创建本地入口".localized
         }
-        
-        if validApps.count == 1 {
-            return "链接回本地".localized
-        }
-        
-        return "链接 %lld 个应用".localizedFormat(Int64(validApps.count))
+
+        return "创建 %lld 个本地入口".localizedFormat(Int64(validApps.count))
     }
     
     func getRunningApplications() -> [AppRunningState.RunningApplication] {

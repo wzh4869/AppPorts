@@ -40,11 +40,11 @@ enum CustomDirStatus {
         case local:
             return "本地".localized
         case linked:
-            return "已链接".localized
+            return "已迁出".localized
         case orphanedLink:
-            return "孤立链接".localized
+            return "找不到外盘文件".localized
         case pendingRelink:
-            return "待接回".localized
+            return "待恢复连接".localized
         case missing:
             return "未找到".localized
         case external:
@@ -54,7 +54,7 @@ enum CustomDirStatus {
         case retainedCopy:
             return "保留副本".localized
         case mounted:
-            return "已挂载".localized
+            return "已迁出".localized
         case pendingMount:
             return "待挂载".localized
         case volumeMissing:

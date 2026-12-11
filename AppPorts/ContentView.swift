@@ -51,6 +51,57 @@ struct ContentView: View {
     }
     @FocusState var focusedToolbarSearch: ToolbarSearchTarget?
     @State var appConnectionFilter: AppConnectionFilter = .all
+    @State var selectedAppsPane: AppsPaneMode = .local
+    @State var selectedCustomDirsPane: CustomDirsPaneMode = .local
+    @State var toolDirsScopeFilter: ToolDirsScopeFilter = .all
+
+    enum AppsPaneMode: String, CaseIterable, Hashable {
+        case local, external
+
+        var title: String {
+            switch self {
+            case .local: return "本地".localized
+            case .external: return "外部".localized
+            }
+        }
+
+        var helpText: String {
+            switch self {
+            case .local: return "Mac 本地应用".localized
+            case .external: return "外部应用库".localized
+            }
+        }
+    }
+
+    enum CustomDirsPaneMode: String, CaseIterable, Hashable {
+        case local, external
+
+        var title: String {
+            switch self {
+            case .local: return "本地".localized
+            case .external: return "外部".localized
+            }
+        }
+
+        var helpText: String {
+            switch self {
+            case .local: return "本地文件夹".localized
+            case .external: return "外部文件夹/卷".localized
+            }
+        }
+    }
+
+    enum ToolDirsScopeFilter: String, CaseIterable, Hashable {
+        case all, local, migrated
+
+        var title: String {
+            switch self {
+            case .all: return "全部".localized
+            case .local: return "本地".localized
+            case .migrated: return "已迁出".localized
+            }
+        }
+    }
 
     enum AppConnectionFilter: CaseIterable {
         case all, linked, unlinked
@@ -58,8 +109,8 @@ struct ContentView: View {
         var title: String {
             switch self {
             case .all: return "全部".localized
-            case .linked: return "已链接".localized
-            case .unlinked: return "未链接".localized
+            case .linked: return "已迁出".localized
+            case .unlinked: return "未迁出".localized
             }
         }
     }
@@ -178,6 +229,8 @@ struct ContentView: View {
     @AppStorage("appDataAppListSortMode") var appDataAppListSortModeRaw = AppDataAppListSortMode.size.rawValue
     @State var customDirsSearchText = ""
     @State var isCustomDirsScanning = false
+    @State var customDirsLocalCount = 0
+    @State var customDirsExternalCount = 0
     @AppStorage(MigrationPreferences.classicDataMigrationKey) var classicDataMigrationEnabled = false
 
     // 签名被替换的应用：启动提醒与修复面板

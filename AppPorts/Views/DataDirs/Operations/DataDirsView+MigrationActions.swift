@@ -110,10 +110,10 @@ extension DataDirsView {
         let canNormalize = DataDirMover.canNormalizeExistingLinkTarget(linkedDest)
 
         confirmRequest = WarningSheetRequest(
-            title: "现有软链".localized,
+            title: "已有快捷指向".localized,
             icon: "link",
-            tint: .blue,
-            intro: String(format: "检测到「%@」已经是一个现有软链。\n\n软链路径：%@\n目标路径：%@\n\n选择「规范化管理」后，AppPorts 会将这条软链接纳入受管状态，后续可直接还原。".localized,
+            tint: .accentColor,
+            intro: String(format: "检测到「%@」原本就指向其他位置（并非由 AppPorts 迁出）。\n\n原路径：%@\n目标位置：%@\n\n选择「整理外盘存放位置」后，AppPorts 会将其纳入受管状态，后续可直接还原。".localized,
                 item.name, item.path.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"), linkedDest.path),
             bullets: canNormalize ? [] : [
                 WarningBullet("exclamationmark.circle", String(format: "外部存储目录不存在：%@".localized, linkedDest.path))
@@ -127,7 +127,7 @@ extension DataDirsView {
                         return nil
                     }
                 },
-                WarningAction("规范化管理".localized, style: .preferred, isDisabled: !canNormalize) {
+                WarningAction("整理外盘存放位置".localized, style: .preferred, isDisabled: !canNormalize) {
                     queueManagedLinkNormalization(item, currentTarget: linkedDest)
                 }
             ]
@@ -161,7 +161,7 @@ extension DataDirsView {
         }
 
         confirmRequest = makeConfirmRequest(
-            title: "整理已链接目录".localized,
+            title: "整理外盘存放位置".localized,
             actionTitle: "继续".localized,
             message: String(format: "检测到「%@」已经由 AppPorts 接管，但外部目标仍位于旧路径。\n\n当前外部路径：%@\n规范后路径：%@\n\n继续后将进入二次确认，并执行真实迁移。".localized,
                 item.name, linkedDest.path, normalizedTarget.path),
@@ -183,9 +183,9 @@ extension DataDirsView {
         managedLinkNormalizationItem = item
         managedLinkNormalizationCurrentTarget = currentTarget
         let request = WarningSheetRequest(
-            title: "确认规范化管理".localized,
-            icon: "questionmark.circle.fill",
-            tint: .blue,
+            title: "整理外盘存放位置".localized,
+            icon: "arrow.triangle.2.circlepath",
+            tint: .accentColor,
             intro: String(format: "请确认是否继续规范化管理「%@」。\n\n现在的路径：%@\n规范后路径：%@\n\n%@".localized,
                 item.name, currentPath, normalizedPath, note),
             onCancel: { clearManagedLinkNormalizationState() },
@@ -228,9 +228,9 @@ extension DataDirsView {
         }
 
         confirmRequest = makeConfirmRequest(
-            title: "接回外部数据".localized,
-            actionTitle: "接回".localized,
-            message: String(format: "检测到「%@」的数据目录已存在于外部存储，但本地原路径尚未建立链接。\n\n本地原路径：%@\n外部目录：%@\n\n选择「接回」后，AppPorts 会在原路径补建符号链接，并将其纳入受管状态。".localized,
+            title: "恢复连接".localized,
+            actionTitle: "恢复连接".localized,
+            message: String(format: "检测到「%@」的数据目录已存在于外置盘，但原位置尚未连接。\n\n本机位置：%@\n外置盘目录：%@\n\n选择「恢复连接」后，AppPorts 会在原位置补建快捷指向并恢复管理。".localized,
                 item.name, item.path.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"), linkedDest.path),
             action: { performRelinkExternalData(item, target: linkedDest) }
         )

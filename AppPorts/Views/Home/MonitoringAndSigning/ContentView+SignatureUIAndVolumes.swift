@@ -90,6 +90,7 @@ extension ContentView {
             actions: [
                 WarningAction("查看".localized, style: .preferred) {
                     localAppFilter = .signatureReplaced
+                    selectedAppsPane = .local
                     mainTab = .apps
                 }
             ]

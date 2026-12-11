@@ -21,9 +21,9 @@ struct AppListColumns<Name: View, Size: View, Actions: View>: View {
     @ViewBuilder var actions: Actions
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             name.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-            size.frame(width: 64, alignment: .leading)
+            size.frame(width: 78, alignment: .trailing)
             actions.frame(width: 28, alignment: .trailing)
         }
     }
@@ -40,44 +40,28 @@ struct AppLibraryPane<Content: View>: View {
     }
 }
 
-/// The two application libraries share the same panel appearance.
+/// Shared surface card appearance across workspaces.
 struct AppListPanelStyle: ViewModifier {
     func body(content: Content) -> some View {
         content
             .background(AppSurfaceColors.content)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: AppMetrics.panelCornerRadius, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                RoundedRectangle(cornerRadius: AppMetrics.panelCornerRadius, style: .continuous)
+                    .strokeBorder(AppPalette.hairline, lineWidth: 1)
             )
     }
 }
 
-struct AppListFooterStyle: ViewModifier {
-    var columnTrailingInset: CGFloat?
-
-    func body(content: Content) -> some View {
-        content
-            .font(.system(size: 13, weight: .medium))
-            .controlSize(.regular)
-            .lineLimit(1)
-            .minimumScaleFactor(0.85)
-            .padding(.leading, 12)
-            // The native ellipsis ends just inside its action column.
-            .padding(.trailing, columnTrailingInset.map { $0 + 4 } ?? 12)
-            .padding(.vertical, 10)
-    }
-}
-
-/// Hover updates stay within the row so scrolling cannot invalidate and sort both lists.
+/// Hover updates stay within the row so scrolling cannot invalidate and sort lists.
 struct AppListRowAppearance: ViewModifier {
     let isSelected: Bool
     let index: Int
     @State private var isHovered = false
 
     private var background: Color {
-        if isSelected { return Color.accentColor.opacity(0.20) }
-        if isHovered { return Color.primary.opacity(0.08) }
+        if isSelected { return Color.accentColor.opacity(0.14) }
+        if isHovered { return Color.primary.opacity(0.045) }
         return AppSurfaceColors.content
     }
 
@@ -87,8 +71,8 @@ struct AppListRowAppearance: ViewModifier {
                 background.overlay(alignment: .top) {
                     if index > 0 {
                         Divider()
+                            .opacity(0.65)
                             .padding(.horizontal, 16)
-                            .background(AppSurfaceColors.content)
                             .allowsHitTesting(false)
                     }
                 }
@@ -107,19 +91,22 @@ struct AppListPrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundColor(isEnabled ? (isSecondary ? .primary : .white) : .secondary)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 4)
+            .font(AppTypography.secondaryMedium)
+            .foregroundColor(isEnabled ? (isSecondary ? .primary : .white) : .secondary.opacity(0.65))
+            .padding(.horizontal, 12)
+            .frame(height: 28)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
                     .fill(isEnabled && !isSecondary ? Color.accentColor : Color(nsColor: .controlBackgroundColor))
             )
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.08)))
-            .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
-            .opacity(isEnabled && configuration.isPressed ? 0.8 : 1)
-            .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.97 : 1)
+            .overlay(
+                RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
+                    .strokeBorder(isEnabled && !isSecondary ? Color.accentColor.opacity(0.2) : AppPalette.controlBorder, lineWidth: 1)
+            )
+            .opacity(isEnabled && configuration.isPressed ? 0.84 : 1)
+            .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.98 : 1)
             .animation(reduceMotion ? nil : AppMotion.interaction, value: configuration.isPressed)
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous))
     }
 }
 
@@ -149,7 +136,6 @@ struct AppListSelectionAppearance: NSViewRepresentable {
                 self.updateScheduled = false
                 var ancestor = self.superview
                 while let view = ancestor {
-                    // AppKit also draws a focus ring around the right-clicked row.
                     view.focusRingType = .none
                     if let table = view as? NSTableView {
                         self.configuredTable = table

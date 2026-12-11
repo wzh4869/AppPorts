@@ -73,16 +73,16 @@ struct AppListRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(app.displayName)
-                        .font(.system(size: 13, weight: isSelected ? .medium : .regular))
+                        .font(isSelected ? AppTypography.rowTitle : AppTypography.body)
                         .foregroundColor(.primary)
                         .lineLimit(1)
                         .truncationMode(.tail)
 
-                    // 已重签名标记
+                    // 已本地签名标记（统一去杂色）
                     if app.isResigned {
-                        Image(systemName: "seal.fill")
-                            .font(.system(size: 9))
-                            .foregroundColor(.teal)
+                        Image(systemName: "checkmark.seal")
+                            .font(.system(size: 10))
+                            .foregroundColor(.secondary)
                             .help("此应用已被 Ad-hoc 重签名".localized)
                     }
 
@@ -93,12 +93,12 @@ struct AppListRow: View {
                             if sizeSummary?.isIncomplete == true {
                                 Image(systemName: "exclamationmark.circle")
                                     .font(.system(size: 10))
-                                    .foregroundColor(.orange)
+                                    .foregroundColor(AppPalette.warning)
                             }
                             Text(totalSizeText)
-                                .font(.system(size: 11, weight: .medium))
+                                .font(AppTypography.captionMedium)
                                 .monospacedDigit()
-                                .foregroundColor(sizeSummary?.isIncomplete == true ? .orange : .secondary)
+                                .foregroundColor(sizeSummary?.isIncomplete == true ? AppPalette.warning : .secondary)
                                 .lineLimit(1)
                         }
                         .fixedSize()
@@ -107,7 +107,7 @@ struct AppListRow: View {
 
                 if let migratedBreakdown {
                     breakdownView(migrated: migratedBreakdown.migrated, local: migratedBreakdown.local)
-                        .font(.system(size: 10))
+                        .font(AppTypography.caption)
                         .foregroundColor(.secondary)
                         .monospacedDigit()
                 }
@@ -116,7 +116,7 @@ struct AppListRow: View {
         .padding(.vertical, 7)
         .padding(.horizontal, 10)
         .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
+            RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous)
                 .fill(isSelected
                       ? Color.accentColor.opacity(0.12)
                       : (isHovered ? Color.primary.opacity(0.04) : .clear))

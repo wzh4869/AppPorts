@@ -3,7 +3,7 @@ import AppKit
 
 extension ContentView {
     // MARK: - 过滤逻辑
-    
+
     var filteredLocalApps: [AppItem] {
         let rows = localApps.isEmpty ? localScanState.preview : localApps
         let apps = localAppFilter == .signatureReplaced ? rows.filter(\.signatureReplaced) : rows
@@ -16,7 +16,6 @@ extension ContentView {
     }
 
     func matchesAppListFilters(_ app: AppItem) -> Bool {
-        // Keep partial/broken links visible so unfinished migrations can still be handled.
         switch appConnectionFilter {
         case .all: break
         case .linked: if app.status != AppStatus.linked { return false }
@@ -46,13 +45,13 @@ extension ContentView {
 
     func appListColumnHeader(sorting: Binding<AppListSort>, columnTrailingInset: CGFloat) -> some View {
         AppListColumns {
-            sortColumnButton("名称".localized, option: .name, sorting: sorting)
+            sortColumnButton("名称".localized, option: .name, sorting: sorting, alignment: .leading)
         } size: {
-            sortColumnButton("大小".localized, option: .size, sorting: sorting)
+            sortColumnButton("大小".localized, option: .size, sorting: sorting, alignment: .trailing)
                 .overlay(alignment: .leading) {
                     Rectangle()
-                        .fill(Color.primary.opacity(0.10))
-                        .frame(width: 1, height: 16)
+                        .fill(AppPalette.hairline)
+                        .frame(width: 1, height: 14)
                         .offset(x: -10)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
@@ -60,79 +59,161 @@ extension ContentView {
         } actions: {
             Color.clear.frame(height: 1)
         }
-        .font(.system(size: 11, weight: .medium))
+        .font(AppTypography.captionMedium)
         .foregroundColor(.secondary)
         .padding(.leading, 12)
         .padding(.trailing, max(0, columnTrailingInset - 12))
-        .frame(height: 30)
-        .background(Color.primary.opacity(0.03))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .frame(height: AppMetrics.tableHeaderHeight)
+        .background(AppPalette.subtleFill)
+        .clipShape(RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous))
         .padding(.horizontal, 12)
+        .padding(.top, 8)
         .padding(.bottom, 4)
     }
 
-    func sortColumnButton(_ title: String, option: SortOption, sorting: Binding<AppListSort>) -> some View {
+    func sortColumnButton(
+        _ title: String,
+        option: SortOption,
+        sorting: Binding<AppListSort>,
+        alignment: HorizontalAlignment
+    ) -> some View {
         Button { sorting.wrappedValue.select(option) } label: {
             HStack(spacing: 4) {
+                if alignment == .trailing { Spacer(minLength: 0) }
                 Text(title)
                 if sorting.wrappedValue.option == option {
                     Image(systemName: sorting.wrappedValue.ascending ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 8, weight: .semibold))
+                        .font(.system(size: 8.5, weight: .semibold))
                 }
-                Spacer(minLength: 0)
+                if alignment == .leading { Spacer(minLength: 0) }
             }
-            .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
+            .frame(maxWidth: .infinity, minHeight: AppMetrics.tableHeaderHeight)
             .contentShape(Rectangle())
         }
         .buttonStyle(AppPressButtonStyle())
         .accessibilityAddTraits(sorting.wrappedValue.option == option ? .isSelected : [])
     }
 
-    // MARK: - 辅助组件
-    
+    // MARK: - 顶栏左置切换与右置筛选控件
 
-    var appListToolbar: some View {
-        appListFilters
+    var appsPaneSwitcher: some View {
+        AppSegmentedPillPicker(
+            options: [
+                AppSegmentedPillOption(
+                    value: AppsPaneMode.local,
+                    title: AppsPaneMode.local.title,
+                    icon: "desktopcomputer",
+                    count: filteredLocalApps.isEmpty && localScanState.isScanning ? nil : filteredLocalApps.count,
+                    help: AppsPaneMode.local.helpText,
+                    shortcutKey: "1",
+                    shortcutLabel: "⌘1"
+                ),
+                AppSegmentedPillOption(
+                    value: AppsPaneMode.external,
+                    title: AppsPaneMode.external.title,
+                    icon: "externaldrive",
+                    count: externalDriveURL == nil ? nil : filteredExternalApps.count,
+                    help: AppsPaneMode.external.helpText,
+                    shortcutKey: "2",
+                    shortcutLabel: "⌘2"
+                )
+            ],
+            selection: $selectedAppsPane
+        )
+    }
+
+    var toolDirsScopeSwitcher: some View {
+        AppSegmentedPillPicker(
+            options: [
+                AppSegmentedPillOption(value: .all, title: ToolDirsScopeFilter.all.title, shortcutKey: "1", shortcutLabel: "⌘1"),
+                AppSegmentedPillOption(value: .local, title: ToolDirsScopeFilter.local.title, icon: "desktopcomputer", shortcutKey: "2", shortcutLabel: "⌘2"),
+                AppSegmentedPillOption(value: .migrated, title: ToolDirsScopeFilter.migrated.title, icon: "externaldrive", shortcutKey: "3", shortcutLabel: "⌘3")
+            ],
+            selection: $toolDirsScopeFilter
+        )
+    }
+
+    var customDirsPaneSwitcher: some View {
+        AppSegmentedPillPicker(
+            options: [
+                AppSegmentedPillOption(
+                    value: CustomDirsPaneMode.local,
+                    title: CustomDirsPaneMode.local.title,
+                    icon: "folder",
+                    count: customDirsLocalCount > 0 ? customDirsLocalCount : nil,
+                    help: CustomDirsPaneMode.local.helpText,
+                    shortcutKey: "1",
+                    shortcutLabel: "⌘1"
+                ),
+                AppSegmentedPillOption(
+                    value: CustomDirsPaneMode.external,
+                    title: CustomDirsPaneMode.external.title,
+                    icon: "externaldrive",
+                    count: customDirsExternalCount > 0 ? customDirsExternalCount : nil,
+                    help: CustomDirsPaneMode.external.helpText,
+                    shortcutKey: "2",
+                    shortcutLabel: "⌘2"
+                )
+            ],
+            selection: $selectedCustomDirsPane
+        )
     }
 
     var appListTrailingControls: some View {
-        HStack(spacing: 2) {
-            ForEach(AppConnectionFilter.allCases, id: \.self) { filter in
-                Button { appConnectionFilter = filter } label: {
-                    Text(filter.title)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(appConnectionFilter == filter ? Color.white : .secondary)
-                        .padding(.horizontal, 12)
-                        .frame(height: 24)
-                        .background(appConnectionFilter == filter ? Color.accentColor : .clear)
-                        .clipShape(Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(AppPressButtonStyle())
-                .accessibilityAddTraits(appConnectionFilter == filter ? .isSelected : [])
+        appConnectionFilterMenu
+            .onChange(of: appConnectionFilter) { _ in
+                pruneHiddenAppSelections()
             }
-        }
-        .padding(2)
-        .background(AppSurfaceColors.content)
-        .clipShape(Capsule())
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
-        .fixedSize()
-        .onChange(of: appConnectionFilter) { _ in
-            pruneHiddenAppSelections()
-        }
-        .onChange(of: searchText) { _ in
-            pruneHiddenAppSelections()
-        }
-        .onChange(of: localAppFilter) { _ in
-            pruneHiddenAppSelections()
-        }
+            .onChange(of: searchText) { _ in
+                pruneHiddenAppSelections()
+            }
+            .onChange(of: localAppFilter) { _ in
+                pruneHiddenAppSelections()
+            }
     }
 
-    var appListFilters: some View {
-        HStack(spacing: 12) {
-            toolbarSearchField(target: .apps, placeholder: "搜索应用 (本地 / 外部)...".localized, text: $searchText)
-            appListTrailingControls
+    var appConnectionFilterMenu: some View {
+        let isFiltered = appConnectionFilter != .all
+        return Menu {
+            ForEach(AppConnectionFilter.allCases, id: \.self) { filter in
+                Button {
+                    appConnectionFilter = filter
+                } label: {
+                    HStack {
+                        Text(filter.title)
+                        Spacer()
+                        if appConnectionFilter == filter {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "line.3.horizontal.decrease")
+                    .font(AppIconMetrics.action)
+                Text(isFiltered ? appConnectionFilter.title : "筛选".localized)
+                    .font(AppTypography.secondaryMedium)
+                    .lineLimit(1)
+            }
         }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .foregroundColor(isFiltered ? .accentColor : .secondary)
+        .tint(isFiltered ? .accentColor : .secondary)
+        .padding(.horizontal, 11)
+        .frame(height: AppMetrics.toolbarControlHeight)
+        .background(isFiltered ? Color.accentColor.opacity(0.10) : AppSurfaceColors.content)
+        .clipShape(Capsule())
+        .overlay(
+            Capsule().strokeBorder(
+                isFiltered ? Color.accentColor.opacity(0.26) : AppPalette.hairline,
+                lineWidth: 1
+            )
+        )
+        .help("链接状态".localized + " · " + appConnectionFilter.title)
+        .accessibilityLabel("链接状态".localized)
+        .accessibilityValue(appConnectionFilter.title)
     }
 
     func pruneHiddenAppSelections() {
@@ -140,21 +221,18 @@ extension ContentView {
         selectedExternalApps.formIntersection(Set(filteredExternalApps.map(\.id)))
     }
 
-    // MARK: - 应用页两个面板（拆出以减轻 body 的类型推断负担）
+    // MARK: - 应用迁移单列双视图（本地 / 外部）
 
     func localAppsPane(columnTrailingInset: CGFloat, nameLineLimit: Int) -> some View {
         let entries = filteredLocalApps.enumerated().map { AppListEntry(app: $0.element, index: $0.offset) }
         return VStack(spacing: 0) {
-            HeaderView(
+            AppPaneHeader(
                 title: "Mac 本地应用".localized,
                 subtitle: localAppsSubtitle,
                 icon: "desktopcomputer",
-                iconColumnWidth: 40,
-                appCount: entries.count,
-                actionButtonText: "＋",
-                onAction: addCustomLocalScanPath,
-                onRefresh: { scanLocalApps(forceSizeRefresh: true) },
-                isRefreshing: localScanState.isScanning,
+                countText: "%lld 个应用".localizedFormat(Int64(entries.count)),
+                addHelp: "选择要额外扫描的应用目录".localized,
+                onAdd: addCustomLocalScanPath,
                 accessory: customLocalScanPaths.isEmpty ? nil : AnyView(localScanSourcesMenu)
             )
 
@@ -169,63 +247,65 @@ extension ContentView {
 
                 if entries.isEmpty {
                     if localScanState.isScanning && localApps.isEmpty {
-                        EmptyStateView(icon: "magnifyingglass", text: "正在扫描...".localized)
+                        AppEmptyStateView(icon: "magnifyingglass", title: "正在扫描...".localized)
                     } else {
-                        EmptyStateView(icon: "doc.text.magnifyingglass", text: "未找到匹配应用".localized)
+                        AppEmptyStateView(icon: "doc.text.magnifyingglass", title: "未找到匹配应用".localized)
                     }
                 } else {
                     List(selection: $selectedLocalApps) {
                         ForEach(entries) { entry in
-                        let app = entry.app
-                        let activeJob = activeJob(for: app)
-                        AppRowView(
-                            app: app,
-                            nameLineLimit: nameLineLimit,
-                            showsStatus: !localScanState.pendingIDs.contains(entry.id),
-                            showDeleteLinkButton: true,
-                            onDeleteLink: performDeleteLink,
-                            onResign: { performSingleResign(app: $0) },
-                            onRestoreSignature: performRestoreSignature,
-                            onMoveOutWholeSymlink: performMoveOutWholeSymlink,
-                            onRepairDock: performRepairDockShortcuts,
-                            onRepairSignature: { signatureRepairApp = $0 },
-                            activeTaskStatus: activeJob?.badgeStatus,
-                            onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
-                        )
-                        .disabled(localApps.isEmpty)
-                        .tag(entry.id)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
-                        .modifier(AppListRowAppearance(
-                            isSelected: selectedLocalApps.contains(entry.id),
-                            index: entry.index
-                        ))
-                        .modifier(RowSeparatorVisibility())
+                            let app = entry.app
+                            let activeJob = activeJob(for: app)
+                            AppRowView(
+                                app: app,
+                                nameLineLimit: nameLineLimit,
+                                showsStatus: !localScanState.pendingIDs.contains(entry.id),
+                                showDeleteLinkButton: true,
+                                onDeleteLink: performDeleteLink,
+                                onResign: { performSingleResign(app: $0) },
+                                onRestoreSignature: performRestoreSignature,
+                                onMoveOutWholeSymlink: performMoveOutWholeSymlink,
+                                onRepairDock: performRepairDockShortcuts,
+                                onRepairSignature: { signatureRepairApp = $0 },
+                                activeTaskStatus: activeJob?.badgeStatus,
+                                onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
+                            )
+                            .disabled(localApps.isEmpty)
+                            .tag(entry.id)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                            .modifier(AppListRowAppearance(
+                                isSelected: selectedLocalApps.contains(entry.id),
+                                index: entry.index
+                            ))
+                            .modifier(RowSeparatorVisibility())
                         }
-                        Color.clear.frame(height: 48)
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
-                            .modifier(ContentView.RowSeparatorVisibility())
-                            .accessibilityHidden(true)
                     }
                     .listStyle(.plain)
                     .modifier(TransparentListBackground())
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-
+            AppPaneActionBar {
+                if !selectedLocalApps.isEmpty {
+                    Text("%lld 个应用".localizedFormat(Int64(selectedLocalApps.count)))
+                        .monospacedDigit()
+                }
+            } trailing: {
+                Button(action: performMoveOut) {
+                    HStack(spacing: 6) {
+                        Text(getMoveButtonTitle())
+                        Image(systemName: "arrow.right")
+                            .font(AppIconMetrics.action)
+                    }
+                    .frame(minWidth: 108)
+                }
+                .buttonStyle(AppListPrimaryButtonStyle())
+                .disabled(!canMoveOut)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(alignment: .bottomTrailing) {
-            ActionFooter(
-                title: getMoveButtonTitle(),
-                icon: "arrow.right",
-                isEnabled: canMoveOut,
-                columnTrailingInset: columnTrailingInset,
-                action: performMoveOut
-            )
-        }
         .modifier(AppListPanelStyle())
-
     }
 
     func externalAppsPane(columnTrailingInset: CGFloat, nameLineLimit: Int) -> some View {
@@ -233,133 +313,133 @@ extension ContentView {
         let entries = filteredApps.enumerated().map { AppListEntry(app: $0.element, index: $0.offset) }
         let sizeSummary: String? = AppListDisplaySizeSummary(apps: filteredApps).headerText
         return VStack(spacing: 0) {
-            HeaderView(
+            AppPaneHeader(
                 title: "外部应用库".localized,
                 subtitle: externalDriveURL?.path ?? "未选择".localized,
-                icon: "externaldrive.fill",
-                iconColumnWidth: 40,
-                appCount: entries.count,
-                sizeSummary: sizeSummary,
-                tint: .teal,
-                onRefresh: { scanExternalApps(forceSizeRefresh: true) },
-                isRefreshing: externalScanState.isScanning
+                icon: "externaldrive",
+                countText: externalDriveURL == nil ? nil : "%lld 个应用".localizedFormat(Int64(entries.count)),
+                sizeSummary: sizeSummary
             )
 
-        appListColumnHeader(sorting: $externalAppSort, columnTrailingInset: columnTrailingInset)
+            if externalDriveURL != nil {
+                appListColumnHeader(sorting: $externalAppSort, columnTrailingInset: columnTrailingInset)
+            }
 
-        ZStack {
-            AppSurfaceColors.content.ignoresSafeArea()
+            ZStack {
+                AppSurfaceColors.content.ignoresSafeArea()
 
-            if externalDriveURL == nil {
-                VStack(spacing: 14) {
-                    Image(systemName: "externaldrive.badge.plus")
-                        .font(.system(size: 40))
-                        .symbolRenderingMode(.hierarchical)
-                        .foregroundColor(.accentColor)
+                if externalDriveURL == nil {
+                    AppEmptyStateView(
+                        icon: "externaldrive.badge.plus",
+                        title: "请选择外部存储路径".localized
+                    ) {
+                        HStack(spacing: 10) {
+                            Button("选择文件夹".localized) {
+                                _ = openPanelForExternalDrive()
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .controlSize(.regular)
 
-                    // 【修复点 2】直接使用字面量，SwiftUI 会自动翻译
-                    Text("请选择外部存储路径".localized)
-                        .font(.title3)
-                        .fontWeight(.medium)
-                        .foregroundColor(.secondary)
-
-                    HStack(spacing: 10) {
-                        Button("选择文件夹".localized) {
-                            _ = openPanelForExternalDrive()
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.regular)
-
-                        AppLibraryImageControls(
-                            onReady: { externalDriveURL = $0 },
-                            onUseDirectory: applyExternalDriveSelection
-                        )
+                            AppLibraryImageControls(
+                                onReady: { externalDriveURL = $0 },
+                                onUseDirectory: applyExternalDriveSelection
+                            )
                             .buttonStyle(.bordered)
                             .controlSize(.regular)
+                        }
+                        .padding(.top, 4)
                     }
-                }
-            } else if entries.isEmpty {
-                if externalScanState.isScanning && externalApps.isEmpty {
-                    EmptyStateView(icon: "magnifyingglass", text: "正在扫描...".localized)
-                } else if !externalApps.isEmpty || !searchText.isEmpty {
-                    EmptyStateView(icon: "doc.text.magnifyingglass", text: "未找到匹配应用".localized)
+                } else if entries.isEmpty {
+                    if externalScanState.isScanning && externalApps.isEmpty {
+                        AppEmptyStateView(icon: "magnifyingglass", title: "正在扫描...".localized)
+                    } else if !externalApps.isEmpty || !searchText.isEmpty {
+                        AppEmptyStateView(icon: "doc.text.magnifyingglass", title: "未找到匹配应用".localized)
+                    } else {
+                        AppEmptyStateView(icon: "folder", title: "空文件夹".localized)
+                    }
                 } else {
-                    EmptyStateView(icon: "folder", text: "空文件夹".localized)
+                    List(selection: $selectedExternalApps) {
+                        ForEach(entries) { entry in
+                            let app = entry.app
+                            let activeJob = activeJob(for: app)
+                            AppRowView(
+                                app: app,
+                                nameLineLimit: nameLineLimit,
+                                showsStatus: !externalScanState.pendingIDs.contains(entry.id),
+                                showDeleteLinkButton: false,
+                                onDeleteLink: performDeleteLink,
+                                onResign: { performSingleResign(app: $0) },
+                                onRestoreSignature: performRestoreSignature,
+                                onRepairSignature: { signatureRepairApp = $0 },
+                                activeTaskStatus: activeJob?.badgeStatus,
+                                onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
+                            )
+                            .disabled(externalApps.isEmpty)
+                            .tag(entry.id)
+                            .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                            .modifier(AppListRowAppearance(
+                                isSelected: selectedExternalApps.contains(entry.id),
+                                index: entry.index
+                            ))
+                            .modifier(RowSeparatorVisibility())
+                        }
+                    }
+                    .listStyle(.plain)
+                    .modifier(TransparentListBackground())
                 }
-            } else {
-                List(selection: $selectedExternalApps) {
-                    ForEach(entries) { entry in
-                    let app = entry.app
-                    let activeJob = activeJob(for: app)
-                    AppRowView(
-                        app: app,
-                        nameLineLimit: nameLineLimit,
-                        showsStatus: !externalScanState.pendingIDs.contains(entry.id),
-                        showDeleteLinkButton: false,
-                        onDeleteLink: performDeleteLink,
-                        onResign: { performSingleResign(app: $0) },
-                        onRestoreSignature: performRestoreSignature,
-                        onRepairSignature: { signatureRepairApp = $0 },
-                        activeTaskStatus: activeJob?.badgeStatus,
-                        onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
-                    )
-                    .disabled(externalApps.isEmpty)
-                    .tag(entry.id)
-                    .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
-                    .modifier(AppListRowAppearance(
-                        isSelected: selectedExternalApps.contains(entry.id),
-                        index: entry.index
-                    ))
-                    .modifier(RowSeparatorVisibility())
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            if externalDriveURL != nil {
+                AppPaneActionBar {
+                    if !selectedExternalApps.isEmpty {
+                        Text("%lld 个应用".localizedFormat(Int64(selectedExternalApps.count)))
+                            .monospacedDigit()
                     }
-                        Color.clear.frame(height: 48)
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
-                            .modifier(ContentView.RowSeparatorVisibility())
-                            .accessibilityHidden(true)
+                } trailing: {
+                    Button(action: performBatchMoveBack) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "arrow.turn.up.left")
+                                .font(AppIconMetrics.action)
+                            Text(getMoveBackButtonTitle())
+                        }
+                        .frame(minWidth: 96)
                     }
-                .listStyle(.plain)
-                .modifier(TransparentListBackground())
+                    .buttonStyle(AppListPrimaryButtonStyle(isSecondary: true))
+                    .disabled(!canMoveBack)
+
+                    Button(action: performLinkIn) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "link")
+                                .font(AppIconMetrics.action)
+                            Text(getLinkButtonTitle())
+                        }
+                        .frame(minWidth: 96)
+                    }
+                    .buttonStyle(AppListPrimaryButtonStyle())
+                    .disabled(!canLinkIn)
+                }
             }
         }
-
-
-    }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .overlay(alignment: .bottomTrailing) {
-        HStack(spacing: 8) {
-            Button(action: performBatchMoveBack) {
-                Label(getMoveBackButtonTitle(), systemImage: "arrow.turn.up.left")
-                    .frame(minWidth: 100, minHeight: 22)
-            }
-            .buttonStyle(AppListPrimaryButtonStyle(isSecondary: true))
-            .disabled(!canMoveBack)
-
-            Button(action: performLinkIn) {
-                Label(getLinkButtonTitle(), systemImage: "link")
-                    .frame(minWidth: 100, minHeight: 22)
-            }
-            .buttonStyle(AppListPrimaryButtonStyle())
-            .disabled(!canLinkIn)
-        }
-        .modifier(AppListFooterStyle(columnTrailingInset: columnTrailingInset))
-    }
-    .modifier(AppListPanelStyle())
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .modifier(AppListPanelStyle())
     }
 
     var signatureReplacedFilterBanner: some View {
         HStack(spacing: 8) {
-            Image(systemName: "exclamationmark.shield.fill").foregroundColor(.red)
+            Image(systemName: "exclamationmark.shield")
+                .font(AppIconMetrics.toolbar)
+                .foregroundColor(AppPalette.danger)
             Text("只显示签名已被替换的应用".localized)
-                .font(.system(size: 12))
+                .font(AppTypography.secondary)
             Spacer()
             Button("显示全部".localized) { localAppFilter = .all }
                 .buttonStyle(.link)
-                .font(.system(size: 12))
+                .font(AppTypography.secondary)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
-        .background(Color.red.opacity(0.06))
+        .background(AppPalette.danger.opacity(0.06))
+        .overlay(alignment: .bottom) { Divider().opacity(0.5) }
     }
-
 }

@@ -43,13 +43,13 @@ enum AppStatus {
         case local:
             return "本地".localized
         case linked:
-            return "已链接".localized
+            return "已迁出".localized
         case unlinked:
-            return "未链接".localized
+            return "仅在外置盘".localized
         case partialLinked:
-            return "部分链接".localized
+            return "部分迁出".localized
         case orphanedLink:
-            return "孤立链接".localized
+            return "找不到外盘文件".localized
         case external:
             return "外部".localized
         case pendingMoveOut:

@@ -51,22 +51,9 @@ enum DataDirType: String, CaseIterable, Sendable {
         ExternalDirectorySlot.slot(for: self)?.defaultName ?? rawValue
     }
 
-    /// 显示用图标
+    /// 显示用图标（统一使用线性 SF Symbols）
     var icon: String {
-        switch self {
-        case .applicationSupport: return "doc.fill"
-        case .preferences:        return "slider.horizontal.3"
-        case .containers:         return "shippingbox.fill"
-        case .groupContainers:    return "square.grid.2x2.fill"
-        case .caches:             return "arrow.2.circlepath"
-        case .webKit:             return "globe"
-        case .httpStorages:       return "network"
-        case .applicationScripts: return "scroll.fill"
-        case .logs:               return "text.justify.left"
-        case .savedState:         return "clock.arrow.circlepath"
-        case .dotFolder:          return "wrench.fill"
-        case .custom:             return "folder.badge.plus"
-        }
+        ToolDirectorySymbolCatalog.symbol(for: self)
     }
 
     var localizedTitle: String {
@@ -165,15 +152,15 @@ enum DataDirStatus {
         case local:
             return "本地".localized
         case linked:
-            return "已链接".localized
+            return "已迁出".localized
         case needsNormalization:
-            return "待规范".localized
+            return "位置待整理".localized
         case existingSymlink:
-            return "现有软链".localized
+            return "已有快捷指向".localized
         case "用户目录入口":
             return "用户目录入口".localized
         case pendingRelink:
-            return "待接回".localized
+            return "待恢复连接".localized
         case missing:
             return "未找到".localized
         case parentRestricted:
@@ -183,7 +170,7 @@ enum DataDirStatus {
         case restored:
             return "已还原到本地".localized
         case mounted:
-            return "已挂载".localized
+            return "已迁出".localized
         case waitingForUnlock:
             return "等待解锁".localized
         case mountPaused:

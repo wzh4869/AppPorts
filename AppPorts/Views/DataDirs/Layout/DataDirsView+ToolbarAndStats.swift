@@ -3,41 +3,10 @@ import AppKit
 
 extension DataDirsView {
     var directorySearchField: some View {
-        HStack(spacing: 7) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 11.5))
-                .foregroundColor(.secondary.opacity(0.8))
-            TextField(
-                "搜索目录或路径…".localized,
-                text: $directorySearchText,
-                prompt: Text("搜索目录或路径…".localized).foregroundColor(.secondary.opacity(0.75))
-            )
-                .textFieldStyle(.plain)
-                .font(.system(size: 12))
-                .foregroundColor(.primary)
-                .onExitCommand { directorySearchText = "" }
-            if !directorySearchText.isEmpty {
-                Button { directorySearchText = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("清除搜索".localized)
-            }
-            Text(String(format: "显示 %lld / %lld".localized, Int64(visibleLibraryItemCount), Int64(libraryItems.count)))
-                .font(.system(size: 11))
-                .monospacedDigit()
-                .foregroundColor(.secondary.opacity(0.8))
-                .fixedSize()
-        }
-        .padding(.horizontal, 10)
-        .frame(height: 28)
-        .background(Color.primary.opacity(0.03))
-        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 0.5)
+        AppInlineSearchField(
+            placeholder: "搜索目录或路径…".localized,
+            text: $directorySearchText,
+            trailingSummary: String(format: "显示 %lld / %lld".localized, Int64(visibleLibraryItemCount), Int64(libraryItems.count))
         )
     }
 
@@ -91,15 +60,15 @@ extension DataDirsView {
         .fixedSize()
         .foregroundColor(.secondary)
         .tint(.secondary)
-        .padding(.horizontal, 9)
-        .frame(height: 26)
+        .padding(.horizontal, 10)
+        .frame(height: AppMetrics.toolbarControlHeight)
         .background(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(Color.primary.opacity(0.035))
+            RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
+                .fill(AppPalette.subtleFill)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+            RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
+                .strokeBorder(AppPalette.hairline, lineWidth: 1)
         )
     }
 

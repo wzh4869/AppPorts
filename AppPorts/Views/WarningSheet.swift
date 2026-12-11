@@ -4,25 +4,15 @@
 //
 //  全应用统一的警示弹窗样式：图标 + 标题、要点列表、勾选确认、右下角按钮组。
 //
-//  取代此前散落的系统 `.alert`。相比 alert：
-//  - 内容长时正文内部滚动，标题和按钮永远可见；
-//  - Esc 一律等于取消；
-//  - 不可逆操作可以要求先勾选「我已了解以上风险」才解锁。
-//
 
 import AppKit
 import SwiftUI
 
-/// 警示弹窗里的一个要点
 struct WarningBullet: Identifiable {
     let id = UUID()
     let icon: String
     let text: String
-
-    init(_ icon: String, _ text: String) {
-        self.icon = icon
-        self.text = text
-    }
+    init(_ icon: String, _ text: String) { self.icon = icon; self.text = text }
 }
 
 /// 警示弹窗底部的一个操作

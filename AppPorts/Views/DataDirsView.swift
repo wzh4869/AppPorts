@@ -57,6 +57,8 @@ struct DataDirsView: View {
     var onRestoreSignature: ((AppItem) -> Void)? = nil
     /// 工具目录页搜索关键词（与统一顶栏联动）
     @Binding var toolDirsSearchText: String
+    /// 工具目录页右上角范围筛选（全部 / 本地 / 已迁移）
+    var toolDirsScopeFilter: ContentView.ToolDirsScopeFilter = .all
     /// 应用数据左侧应用搜索关键词（与统一顶栏联动）
     @Binding var appSearchText: String
     /// 左侧应用批量测算状态变化回调（供统一顶栏排序按钮展示进度）
@@ -75,6 +77,7 @@ struct DataDirsView: View {
         classicModeActive: Bool,
         refreshTrigger: Int,
         toolDirsSearchText: Binding<String> = .constant(""),
+        toolDirsScopeFilter: ContentView.ToolDirsScopeFilter = .all,
         appSearchText: Binding<String> = .constant(""),
         onBatchSizingChanged: ((Bool) -> Void)? = nil,
         onSelectExternalDrive: @escaping () -> URL?,
@@ -94,6 +97,7 @@ struct DataDirsView: View {
         self.classicModeActive = classicModeActive
         self.refreshTrigger = refreshTrigger
         self._toolDirsSearchText = toolDirsSearchText
+        self.toolDirsScopeFilter = toolDirsScopeFilter
         self._appSearchText = appSearchText
         self.onBatchSizingChanged = onBatchSizingChanged
         self.onSelectExternalDrive = onSelectExternalDrive

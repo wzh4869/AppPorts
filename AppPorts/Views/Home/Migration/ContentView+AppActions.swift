@@ -62,7 +62,7 @@ extension ContentView {
     func executeBatchLinkIn(apps: [AppItem], lockExternal: Bool) {
         for (index, app) in apps.enumerated() {
             let destination = localAppsURL.appendingPathComponent(app.path.lastPathComponent)
-            MigrationTaskCenter.shared.submit(title: "链接回本地".localized + " · " + app.displayName,
+            MigrationTaskCenter.shared.submit(title: "创建本地入口".localized + " · " + app.displayName,
                 category: .apps,
                 resources: MigrationResources.application(paths: [app.path, app.displayURL, destination], appURL: app.displayURL),
                 presentDetails: index == 0, operation: { progress in

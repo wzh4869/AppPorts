@@ -312,7 +312,7 @@ final class AppTransferTransactionTests: XCTestCase {
         XCTAssertFalse(app.hasSelfUpdater)
         var choices: [Bool] = []
         let request = try XCTUnwrap(updateProtectionRequest(for: [app], service: w.service()) { choices.append($0) })
-        XCTAssertEqual(request.actions.map(\.title), ["锁定迁移".localized, "非锁定迁移（推荐）".localized])
+        XCTAssertEqual(request.actions.map(\.title), ["禁止应用内更新".localized, "允许应用内更新（推荐）".localized])
         XCTAssertEqual(request.actions[0].style, .normal)
         XCTAssertEqual(request.actions[1].style, .preferred)
         XCTAssertFalse(request.actions[0].isDefault)
@@ -321,7 +321,7 @@ final class AppTransferTransactionTests: XCTestCase {
         for state in [UpdateRecommendationContext.Guardian.disabled, .unavailable] {
             let unknown = try XCTUnwrap(updateProtectionRequest(for: [app], service: w.service(), guardian: state) { _ in })
             XCTAssertFalse(unknown.actions.contains(where: \.isDefault))
-            XCTAssertEqual(unknown.actions.last?.title, "非锁定迁移".localized)
+            XCTAssertEqual(unknown.actions.last?.title, "允许应用内更新".localized)
         }
         let custom = w.local.appendingPathComponent("Custom.app")
         try makeApp(custom, identifier: "example.custom")
@@ -356,7 +356,7 @@ final class AppTransferTransactionTests: XCTestCase {
         }
         let service = w.service()
         let native = try XCTUnwrap(updateProtectionRequest(for: [item(qoder)], service: service, guardian: .disabled) { _ in })
-        XCTAssertEqual(native.actions.last?.title, "非锁定迁移（推荐）".localized)
+        XCTAssertEqual(native.actions.last?.title, "允许应用内更新（推荐）".localized)
         XCTAssertEqual(native.actions.last?.isDefault, true)
         let mixed = try XCTUnwrap(updateProtectionRequest(for: [item(qoder), item(deepSeek)], service: service, guardian: .disabled) { _ in })
         XCTAssertFalse(mixed.actions.contains(where: \.isDefault))

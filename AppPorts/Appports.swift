@@ -10,21 +10,7 @@ import Combine
 
 // MARK: - 应用入口
 
-/// AppPorts 应用的主入口点
-///
-/// 负责应用的初始化和主窗口配置。主要功能：
-/// - 🚀 应用启动时记录系统诊断信息
-/// - 🌐 全局语言管理（20+ 语言支持）
-/// - 📝 自定义菜单栏（关于、语言、日志）
-/// - 👋 首次启动欢迎界面
-///
-/// ## 应用流程
-/// 1. 启动 -> 记录系统信息
-/// 2. 显示欢迎界面（首次启动）
-/// 3. 用户确认权限 -> 进入主界面
-///
-/// - Note: 使用 `@main` 标记为 SwiftUI 应用的入口点
-/// App 生命周期代理
+/// AppPorts 应用的主入口点与生命周期代理
 @MainActor
 class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var aboutWindowController = AboutWindowController.shared
@@ -230,7 +216,7 @@ struct AppMoverApp: App {
                     AppLogger.shared.exportDiagnosticPackageInteractively()
                 }
 
-                Button("查找脱敏代号（菜单）".localized) {
+                Button("查看日志真实路径…".localized) {
                     DiagnosticTokenLookupDialog.present(mapStore: AppLogger.shared.diagnosticRedactionMapStore)
                 }
                 

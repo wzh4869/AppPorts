@@ -260,17 +260,17 @@ extension ContentView {
         }
         let introduction = updateMigrationIntroduction(names: selection.names)
         return WarningSheetRequest(
-            title: "自更新应用迁移".localized,
+            title: "选择迁移后的更新方式".localized,
             icon: "arrow.triangle.2.circlepath",
-            tint: .orange,
+            tint: AppPalette.warning,
             intro: introduction.plain,
             introText: introduction.text,
             documentationURL: DocumentationLink.url(page: "blog/how-updates-work", anchor: "migration"),
             actions: [
-                WarningAction("锁定迁移".localized) {
+                WarningAction("禁止应用内更新".localized) {
                     selection.onChoice(true)
                 },
-                WarningAction(recommended ? "非锁定迁移（推荐）".localized : "非锁定迁移".localized,
+                WarningAction(recommended ? "允许应用内更新（推荐）".localized : "允许应用内更新".localized,
                               style: recommended ? .preferred : .normal, isDefault: recommended) {
                     selection.onChoice(false)
                 }
@@ -279,7 +279,7 @@ extension ContentView {
     }
 
     static func updateMigrationIntroduction(names: String) -> (plain: String, text: Text) {
-        let template = "以下应用的更新方式可能受到迁移影响：\n\n%@\n\n• 非锁定迁移：不对应用包加锁，可尝试继续使用应用内更新。在%@中开启“应用更新守护”后，AppPorts 可协助处理更新异常，但无法保证所有应用都能处理成功。\n\n• 锁定迁移：对应用包加锁，应用内更新可能受限。需要更新时，可先通过 AppPorts 迁回本机。\n\n实际更新效果取决于应用自身的更新方式。".localized
+        let template = "以下应用的更新方式可能受到迁移影响：\n\n%@\n\n• 允许应用内更新：保留应用自身的更新功能。在%@中开启“应用更新守护”后，AppPorts 可在更新异常时协助恢复。\n\n• 禁止应用内更新：固定当前应用版本，防止更新写坏外置盘文件。需要更新时，请先通过 AppPorts 迁回本机。\n\n实际更新效果取决于应用自身的更新方式。".localized
         let settings = "设置".localized
         let marker = UUID().uuidString
         let parts = String(format: template, names, marker).components(separatedBy: marker)
