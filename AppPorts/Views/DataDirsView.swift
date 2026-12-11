@@ -244,24 +244,22 @@ struct DataDirsView: View {
     }
 
     enum ToolDirSortOption: Equatable {
-        case name, size, status
+        case name, size
     }
 
     enum ToolDirListSort: String {
         case nameAscending, nameDescending
         case sizeDescending, sizeAscending
-        case statusAscending, statusDescending
 
         var option: ToolDirSortOption {
             switch self {
             case .nameAscending, .nameDescending: return .name
             case .sizeDescending, .sizeAscending: return .size
-            case .statusAscending, .statusDescending: return .status
             }
         }
 
         var ascending: Bool {
-            self == .nameAscending || self == .sizeAscending || self == .statusAscending
+            self == .nameAscending || self == .sizeAscending
         }
 
         mutating func select(_ option: ToolDirSortOption) {
@@ -270,8 +268,6 @@ struct DataDirsView: View {
                 self = self == .nameAscending ? .nameDescending : .nameAscending
             case .size:
                 self = self == .sizeDescending ? .sizeAscending : .sizeDescending
-            case .status:
-                self = self == .statusAscending ? .statusDescending : .statusAscending
             }
         }
     }

@@ -32,16 +32,6 @@ extension DataDirsView {
                 ) {
                     toolDirsSort.select(.size)
                 }
-            } status: {
-                AppSortableColumnButton(
-                    title: "状态".localized,
-                    isSelected: toolDirsSort.option == .status,
-                    ascending: toolDirsSort.ascending,
-                    alignment: .trailing,
-                    showsLeadingDivider: true
-                ) {
-                    toolDirsSort.select(.status)
-                }
             } actions: {
                 Text("操作".localized)
                     .frame(maxWidth: .infinity, alignment: .trailing)

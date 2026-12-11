@@ -38,8 +38,6 @@ struct DataDirRowView: View {
                     leadingNameColumn
                 } size: {
                     sizeColumn
-                } status: {
-                    statusColumn
                 } actions: {
                     operationButtons
                 }
@@ -57,7 +55,6 @@ struct DataDirRowView: View {
                     leadingNameColumn
                     Spacer(minLength: 8)
                     sizeColumn
-                    statusColumn
                     operationButtons
                 }
             }
@@ -106,6 +103,17 @@ struct DataDirRowView: View {
 
                     PriorityBadge(priority: item.priority)
 
+                    let effectiveStatus = activeStatus ?? item.displayedStatus
+                    if effectiveStatus != DataDirStatus.local {
+                        DataDirStatusBadge(status: effectiveStatus)
+                            .lineLimit(1)
+                    }
+                    if activeStatus == nil, item.autoMountPaused {
+                        DataDirStatusBadge(status: DataDirStatus.mountPaused)
+                            .lineLimit(1)
+                            .help(ManualMountPauseError.paused.localizedDescription)
+                    }
+
                     if item.requiresMountMigration {
                         Image(systemName: "lock.shield")
                             .font(.system(size: 10.5, weight: .medium))
@@ -151,19 +159,6 @@ struct DataDirRowView: View {
             }
         }
         .lineLimit(1)
-    }
-
-    private var statusColumn: some View {
-        VStack(alignment: .trailing, spacing: 3) {
-            DataDirStatusBadge(status: activeStatus ?? item.displayedStatus)
-                .lineLimit(1)
-            if activeStatus == nil, item.autoMountPaused {
-                DataDirStatusBadge(status: DataDirStatus.mountPaused)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .help(ManualMountPauseError.paused.localizedDescription)
-            }
-        }
     }
 
     private var operationButtons: some View {

@@ -29,18 +29,16 @@ struct AppListColumns<Name: View, Size: View, Actions: View>: View {
     }
 }
 
-/// Shared column widths for the Tool Directories table (`名称 | 大小 | 状态 | 操作`).
-struct ToolDirListColumns<Name: View, Size: View, Status: View, Actions: View>: View {
+/// Shared column widths for the Tool Directories table (`名称 | 大小 | 操作`).
+struct ToolDirListColumns<Name: View, Size: View, Actions: View>: View {
     @ViewBuilder var name: Name
     @ViewBuilder var size: Size
-    @ViewBuilder var status: Status
     @ViewBuilder var actions: Actions
 
     var body: some View {
         HStack(spacing: 12) {
             name.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             size.frame(width: 84, alignment: .trailing)
-            status.frame(width: 118, alignment: .trailing)
             actions.frame(width: 156, alignment: .trailing)
         }
     }

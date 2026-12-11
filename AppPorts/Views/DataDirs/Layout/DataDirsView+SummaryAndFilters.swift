@@ -263,10 +263,6 @@ extension DataDirsView {
                 }
                 comparison = lhs.sizeBytes == rhs.sizeBytes ? .orderedSame
                     : (lhs.sizeBytes < rhs.sizeBytes ? .orderedAscending : .orderedDescending)
-            case .status:
-                let lhsKey = statusSortKey(lhs.displayedStatus)
-                let rhsKey = statusSortKey(rhs.displayedStatus)
-                comparison = lhsKey == rhsKey ? .orderedSame : (lhsKey < rhsKey ? .orderedAscending : .orderedDescending)
             }
             if comparison != .orderedSame {
                 return sorting.ascending ? comparison == .orderedAscending : comparison == .orderedDescending
