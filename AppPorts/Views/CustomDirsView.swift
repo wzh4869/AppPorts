@@ -136,7 +136,7 @@ struct CustomDirsView: View {
         entries.sorted { lhs, rhs in
             let comparison: ComparisonResult
             switch sorting.option {
-            case .name:
+            case .name, .status:
                 comparison = lhs.name.localizedStandardCompare(rhs.name)
             case .size:
                 let lhsMeasured = lhs.size != nil

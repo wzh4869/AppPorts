@@ -9,9 +9,9 @@ struct AppBadgeLayout: Codable, Equatable, Sendable {
 
         var tone: AppSemanticTone {
             switch text {
-            case AppStatus.linked, "锁定迁移":
+            case AppStatus.linked, "正常链接", "锁定迁移":
                 return .success
-            case AppStatus.unlinked, AppStatus.external, AppStatus.partialLinked,
+            case AppStatus.unlinked, AppStatus.external, AppStatus.partialLinked, "异常",
                  "非锁定迁移", "签名待检查", "已暂停":
                 return .warning
             case AppStatus.orphanedLink, "签名已替换":
@@ -90,6 +90,9 @@ extension AppBadgeLayout {
         // 更新组件的核对也会读取锁和应用类型。运行及签名仍要等目录扫描返回。
         var preview = app
         preview.isRunning = cached.status.contains { $0.text == "运行中" }
+        preview.isSystemApp = preview.isSystemApp || cached.status.contains { $0.text == "系统" }
+        preview.isIOSApp = preview.isIOSApp || cached.status.contains { $0.text == "非原生" }
+        preview.isAppStoreApp = preview.isAppStoreApp || cached.status.contains { $0.text == "商店" }
         let current = AppBadgePresentation(app: preview, updateContext: context).badges
         self.init(update: current.update?.label, status: current.status.map(\.label), signature: cached.signature)
     }
@@ -117,6 +120,8 @@ func localizedStatusBadgeText(_ text: String) -> String {
     case AppStatus.linked, AppStatus.unlinked, AppStatus.partialLinked,
          AppStatus.orphanedLink, AppStatus.external, AppStatus.pendingMoveOut:
         return AppStatus.localized(text)
+    case "正常链接": return "正常链接".localized
+    case "异常": return "异常".localized
     case "更新": return "更新".localized
     case "自有": return "仅限本机".localized
     case "可用": return "支持自更新".localized
@@ -165,33 +170,21 @@ struct AppBadgePresentation {
     var badges: (update: BadgeConfig?, status: [BadgeConfig]) {
         var result: [BadgeConfig] = []
 
-        // 1. 链接状态标签
-        if app.status == AppStatus.linked {
-            if let locked = app.bundleIsLocked, locked || app.needsLock {
-                result.append(BadgeConfig(
-                    text: locked ? "锁定迁移" : "非锁定迁移",
-                    icon: locked ? "lock" : "lock.open",
-                    isTappable: true
-                ))
-            } else {
-                result.append(BadgeConfig(text: AppStatus.linked, icon: "link", isTappable: false))
-            }
-        } else if app.status == AppStatus.partialLinked {
-            result.append(BadgeConfig(text: AppStatus.partialLinked, icon: "link.badge.plus", isTappable: false))
-        } else if app.status == AppStatus.orphanedLink {
-            result.append(BadgeConfig(text: AppStatus.orphanedLink, icon: "exclamationmark.triangle", isTappable: false))
-        } else if app.status == AppStatus.unlinked {
-            result.append(BadgeConfig(text: AppStatus.unlinked, icon: "externaldrive.badge.xmark", isTappable: false))
-        } else if app.status == AppStatus.external {
-            result.append(BadgeConfig(text: AppStatus.external, icon: "server.rack", isTappable: false))
-        } else if app.status == AppStatus.pendingMoveOut {
-            result.append(BadgeConfig(text: AppStatus.pendingMoveOut, icon: "arrow.up.right.circle", isTappable: true))
+        // 1. 锁状态标签（纯迁移/链接状态由独立「状态」列承载，此处不再重复）
+        if app.status == AppStatus.linked,
+           let locked = app.bundleIsLocked, locked || app.needsLock {
+            result.append(BadgeConfig(
+                text: locked ? "锁定迁移" : "非锁定迁移",
+                icon: locked ? "lock" : "lock.open",
+                isTappable: true
+            ))
         }
 
-        // 2. 类型标签
+        // 2. 运行与类型标签（解耦运行态与来源类型，避免运行中遮挡商店/系统/iOS 徽章）
         if app.isRunning {
             result.append(BadgeConfig(text: "运行中", icon: "play.circle", isTappable: false))
-        } else if app.isSystemApp {
+        }
+        if app.isSystemApp {
             result.append(BadgeConfig(text: "系统", icon: "lock", isTappable: false))
         } else if app.isIOSApp {
             result.append(BadgeConfig(text: "非原生", icon: "iphone", isTappable: false))
@@ -245,5 +238,130 @@ struct AppBadgePresentation {
             return BadgeConfig(text: "已重签名", icon: "checkmark.seal", isTappable: false)
         }
         return nil
+    }
+}
+
+/// 应用迁移独立「状态」列展示模型，按本地/外部视图及进行中任务解析标签文案、颜色与悬停说明。
+struct AppStatusColumnPresentation: Equatable, Sendable {
+    let title: String
+    let icon: String
+    let tone: AppSemanticTone
+    let explanation: String?
+    let triggersTaskDetail: Bool
+
+    static func resolve(
+        app: AppItem,
+        pane: ContentView.AppsPaneMode,
+        activeTaskStatus: String? = nil
+    ) -> AppStatusColumnPresentation {
+        if let activeTaskStatus {
+            switch activeTaskStatus {
+            case "已暂停":
+                return AppStatusColumnPresentation(
+                    title: "已暂停".localized,
+                    icon: "pause.circle",
+                    tone: .warning,
+                    explanation: nil,
+                    triggersTaskDetail: true
+                )
+            case "等待中":
+                return AppStatusColumnPresentation(
+                    title: "等待中".localized,
+                    icon: "clock",
+                    tone: .neutral,
+                    explanation: nil,
+                    triggersTaskDetail: true
+                )
+            case "处理中":
+                return AppStatusColumnPresentation(
+                    title: "处理中".localized,
+                    icon: "arrow.triangle.2.circlepath",
+                    tone: .accent,
+                    explanation: nil,
+                    triggersTaskDetail: true
+                )
+            default:
+                return AppStatusColumnPresentation(
+                    title: activeTaskStatus.localized,
+                    icon: "arrow.triangle.2.circlepath",
+                    tone: .accent,
+                    explanation: nil,
+                    triggersTaskDetail: true
+                )
+            }
+        }
+
+        switch pane {
+        case .local:
+            switch app.status {
+            case AppStatus.linked:
+                return AppStatusColumnPresentation(
+                    title: "已迁出".localized,
+                    icon: "link",
+                    tone: .success,
+                    explanation: nil,
+                    triggersTaskDetail: false
+                )
+            case AppStatus.pendingMoveOut:
+                return AppStatusColumnPresentation(
+                    title: "待迁出".localized,
+                    icon: "arrow.up.right.circle",
+                    tone: .accent,
+                    explanation: UpdateAvailability.moveOut.explanation,
+                    triggersTaskDetail: false
+                )
+            case AppStatus.orphanedLink:
+                return AppStatusColumnPresentation(
+                    title: "异常".localized,
+                    icon: "exclamationmark.triangle",
+                    tone: .danger,
+                    explanation: "本地入口指向的外部应用文件不存在，请检查外置盘连接或清理失效入口。".localized,
+                    triggersTaskDetail: false
+                )
+            default:
+                return AppStatusColumnPresentation(
+                    title: "本地".localized,
+                    icon: "house",
+                    tone: .neutral,
+                    explanation: nil,
+                    triggersTaskDetail: false
+                )
+            }
+        case .external:
+            switch app.status {
+            case AppStatus.linked:
+                return AppStatusColumnPresentation(
+                    title: "正常链接".localized,
+                    icon: "link",
+                    tone: .success,
+                    explanation: nil,
+                    triggersTaskDetail: false
+                )
+            case AppStatus.partialLinked:
+                return AppStatusColumnPresentation(
+                    title: "异常".localized,
+                    icon: "exclamationmark.triangle",
+                    tone: .warning,
+                    explanation: "文件夹内仅部分应用已在本地创建入口，可点击下方「创建本地入口」补齐。".localized,
+                    triggersTaskDetail: false
+                )
+            case AppStatus.orphanedLink:
+                return AppStatusColumnPresentation(
+                    title: "异常".localized,
+                    icon: "exclamationmark.triangle",
+                    tone: .danger,
+                    explanation: "本地入口指向的外部应用文件不存在，请检查外置盘连接或清理失效入口。".localized,
+                    triggersTaskDetail: false
+                )
+            default:
+                return AppStatusColumnPresentation(
+                    title: "异常".localized,
+                    icon: "exclamationmark.triangle",
+                    tone: .warning,
+                    explanation: "本地缺少对应入口或指向不一致，可点击下方「创建本地入口」恢复。".localized,
+                    triggersTaskDetail: false
+                )
+            }
+        }
     }
 }

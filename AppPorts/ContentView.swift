@@ -50,7 +50,7 @@ struct ContentView: View {
         case apps, appDirs, toolDirs, customDirs
     }
     @FocusState var focusedToolbarSearch: ToolbarSearchTarget?
-    @State var appConnectionFilter: AppConnectionFilter = .all
+    @State var appFilterState = AppListFilterState()
     @State var selectedAppsPane: AppsPaneMode = .local
     @State var selectedCustomDirsPane: CustomDirsPaneMode = .local
     @State var toolDirsScopeFilter: ToolDirsScopeFilter = .local
@@ -102,18 +102,7 @@ struct ContentView: View {
         }
     }
 
-    enum AppConnectionFilter: CaseIterable {
-        case all, linked, unlinked
 
-        var title: String {
-            switch self {
-            case .all: return "全部".localized
-            case .linked: return "已迁出".localized
-            case .unlinked: return "未迁出".localized
-            }
-        }
-    }
-    
     let localAppsURL = URL(fileURLWithPath: "/Applications")
     @State var externalDriveURL: URL?
     @State var customLocalScanPaths: [String] = UserDefaults.standard.stringArray(forKey: "customLocalScanPaths") ?? []
@@ -183,24 +172,30 @@ struct ContentView: View {
     @State var libraryVolumeObserver: AppLibraryVolumeObserver?
 
     enum SortOption {
-        case name, size
+        case name, status, size
     }
 
     enum AppListSort: String {
-        case nameAscending, nameDescending, sizeAscending, sizeDescending
+        case nameAscending, nameDescending
+        case statusAscending, statusDescending
+        case sizeAscending, sizeDescending
 
         var option: SortOption {
             switch self {
             case .nameAscending, .nameDescending: return .name
+            case .statusAscending, .statusDescending: return .status
             case .sizeAscending, .sizeDescending: return .size
             }
         }
 
-        var ascending: Bool { self == .nameAscending || self == .sizeAscending }
+        var ascending: Bool {
+            self == .nameAscending || self == .statusAscending || self == .sizeAscending
+        }
 
         mutating func select(_ option: SortOption) {
             switch option {
             case .name: self = self == .nameAscending ? .nameDescending : .nameAscending
+            case .status: self = self == .statusAscending ? .statusDescending : .statusAscending
             case .size: self = self == .sizeDescending ? .sizeAscending : .sizeDescending
             }
         }
