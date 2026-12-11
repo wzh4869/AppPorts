@@ -25,6 +25,10 @@ struct DataDirRowView: View {
     var activeStatus: String? = nil
     var onViewTask: (() -> Void)? = nil
 
+    static func showsNotRecommendedBadge(for item: DataDirItem) -> Bool {
+        item.isMigrationDiscouraged
+    }
+
     var body: some View {
         Group {
             if level == 0 {
@@ -33,7 +37,7 @@ struct DataDirRowView: View {
                 } size: {
                     sizeColumn
                 } actions: {
-                    rowActionsButton
+                    trailingActionColumns
                 }
                 .appMeasureTableColumns()
             } else {
@@ -50,7 +54,7 @@ struct DataDirRowView: View {
                     leadingNameColumn
                     Spacer(minLength: 8)
                     sizeColumn
-                    rowActionsButton
+                    trailingActionColumns
                 }
             }
         }
@@ -79,7 +83,9 @@ struct DataDirRowView: View {
                         .foregroundColor(.primary)
                         .lineLimit(1)
 
-                    PriorityBadge(priority: item.priority)
+                    if Self.showsNotRecommendedBadge(for: item) {
+                        AppTagBadge(text: "不推荐".localized, tone: .warning, showsDot: true)
+                    }
 
                     let effectiveStatus = activeStatus ?? item.displayedStatus
                     if effectiveStatus != DataDirStatus.local {
@@ -119,17 +125,18 @@ struct DataDirRowView: View {
                     Text(item.displayPath)
                         .lineLimit(1)
                         .truncationMode(.middle)
+                        .help(item.path.path)
 
-                    let parentRestriction = item.status == DataDirStatus.parentRestricted ? item.nonMigratableReason : nil
-                    let detail = parentRestriction ?? item.description
-                    if !detail.isEmpty {
+                    if item.status == DataDirStatus.parentRestricted,
+                       let parentRestriction = item.nonMigratableReason,
+                       !parentRestriction.isEmpty {
                         Text(verbatim: "·")
                             .foregroundColor(.secondary.opacity(0.45))
-                        Text(detail)
-                            .foregroundColor(.secondary.opacity(parentRestriction == nil ? 0.78 : 1))
+                        Text(parentRestriction)
+                            .foregroundColor(.secondary)
                             .lineLimit(1)
                             .truncationMode(.tail)
-                            .help(detail)
+                            .help(parentRestriction)
                     }
                 }
                 .font(AppTypography.caption)
@@ -154,13 +161,18 @@ struct DataDirRowView: View {
         .lineLimit(1)
     }
 
+    private var trailingActionColumns: some View {
+        HStack(spacing: 4) {
+            if !item.description.isEmpty { DirectoryExplanationHelpIcon(explanation: item.description) }
+            else { Color.clear.frame(width: 24, height: 28) }
+            rowActionsButton
+        }
+    }
+
     private var rowActionsButton: some View {
         Button(action: presentRowActionMenu) {
-            Image(systemName: "ellipsis")
-                .font(AppIconMetrics.toolbar)
-                .foregroundColor(.secondary)
-                .frame(width: 28, height: 28)
-                .contentShape(Rectangle())
+            Image(systemName: "ellipsis").font(AppIconMetrics.toolbar)
+                .foregroundColor(.secondary).frame(width: 28, height: 28).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("更多操作".localized)
@@ -303,6 +315,74 @@ struct DataDirRowView: View {
     }
 }
 
+// MARK: - 目录用途悬停问号图标（懒挂载浮层，零滚动离屏开销）
+
+private struct DirectoryExplanationHelpIcon: View {
+    let explanation: String
+    @Environment(\.isPageActive) private var isPageActive
+    @State private var isPresented = false
+    @State private var hoverPreview = false
+    @State private var overIcon = false
+    @State private var overPopover = false
+    @State private var pendingHover: Task<Void, Never>?
+
+    var body: some View {
+        Button {
+            pendingHover?.cancel()
+            hoverPreview = false
+            isPresented.toggle()
+        } label: {
+            Image(systemName: "questionmark.circle")
+                .font(.system(size: 13, weight: .regular))
+                .foregroundColor((overIcon || isPresented) ? .primary.opacity(0.88) : .secondary.opacity(0.65))
+                .frame(width: 24, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(explanation)
+        .onHover { inside in
+            guard isPageActive else { overIcon = false; return }
+            overIcon = inside; updateHover()
+        }
+        .background {
+            if isPresented {
+                Color.clear.popover(isPresented: $isPresented, arrowEdge: .top) {
+                    Text(explanation)
+                        .font(AppTypography.secondary)
+                        .foregroundColor(.primary)
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .frame(maxWidth: 280).fixedSize(horizontal: false, vertical: true)
+                        .onHover { overPopover = $0; updateHover() }
+                }
+            }
+        }
+        .onChange(of: isPageActive) { if !$0 { resetHover() } }
+        .onChange(of: isPresented) { if !$0 { pendingHover?.cancel(); hoverPreview = false; overPopover = false } }
+        .onDisappear { resetHover() }
+    }
+
+    private func updateHover() {
+        pendingHover?.cancel()
+        if overIcon && !isPresented && isPageActive {
+            pendingHover = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 180_000_000)
+                guard !Task.isCancelled, isPageActive, overIcon else { return }
+                hoverPreview = true; isPresented = true
+            }
+        } else if hoverPreview && isPresented && !overIcon && !overPopover {
+            pendingHover = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 120_000_000)
+                guard !Task.isCancelled, !overIcon, !overPopover else { return }
+                isPresented = false
+            }
+        }
+    }
+
+    private func resetHover() {
+        pendingHover?.cancel(); overIcon = false; overPopover = false; hoverPreview = false; isPresented = false
+    }
+}
+
 // MARK: - 优先级标签（统一收敛为低调中性/轻警示标签）
 
 struct PriorityBadge: View {
@@ -317,11 +397,7 @@ struct PriorityBadge: View {
     }
 
     var body: some View {
-        AppTagBadge(
-            text: priority.localizedTitle,
-            tone: tone,
-            showsDot: priority == .critical
-        )
+        AppTagBadge(text: priority.localizedTitle, tone: tone, showsDot: priority == .critical)
     }
 }
 
@@ -333,12 +409,7 @@ struct DataDirStatusBadge: View {
     var isEmphasized = false
 
     var body: some View {
-        AppTagBadge(
-            icon: statusIcon,
-            text: DataDirStatus.localized(status),
-            tone: tone,
-            isEmphasized: isEmphasized
-        )
+        AppTagBadge(icon: statusIcon, text: DataDirStatus.localized(status), tone: tone, isEmphasized: isEmphasized)
     }
 
     private var statusIcon: String {
@@ -366,18 +437,11 @@ struct DataDirStatusBadge: View {
 
     private var tone: AppSemanticTone {
         switch status {
-        case "已链接", "已挂载":
-            return .success
-        case "待规范", "待接回", "待挂载", DataDirStatus.mountPaused, "已暂停", "等待解锁":
-            return .warning
-        case "卷丢失":
-            return .danger
-        case "处理中":
-            return .accent
-        case "现有软链", "用户目录入口", "本地", DataDirStatus.restored, "等待中":
-            return .neutral
-        default:
-            return .neutral
+        case "已链接", "已挂载": return .success
+        case "待规范", "待接回", "待挂载", DataDirStatus.mountPaused, "已暂停", "等待解锁": return .warning
+        case "卷丢失": return .danger
+        case "处理中": return .accent
+        default: return .neutral
         }
     }
 }

@@ -259,6 +259,7 @@ private struct MigrationTaskRow: View {
 
     @ViewBuilder
     private var rowContent: some View {
+        let glassTone = MigrationTaskGlassTone.resolve(for: job.status)
         HStack(alignment: .center, spacing: 10) {
             Button {
                 selected.toggle()
@@ -298,7 +299,7 @@ private struct MigrationTaskRow: View {
                     Spacer(minLength: 8)
                     Text(verbatim: job.stateTitle)
                         .font(AppTypography.metaMedium)
-                        .foregroundStyle(job.status == .attention ? AppPalette.warning : Color.secondary)
+                        .foregroundStyle(glassTone.statusForeground)
                 }
                 if job.observedKey != nil {
                     Text(verbatim: job.message)
@@ -307,7 +308,11 @@ private struct MigrationTaskRow: View {
                         .lineLimit(2)
                 } else {
                     HStack(spacing: 8) {
-                        AppLiquidGlassProgressBar(fraction: job.fraction, height: 7)
+                        AppLiquidGlassProgressBar(
+                            fraction: job.fraction,
+                            height: 7,
+                            tint: MigrationTaskGlassTone.progressTint(for: job.status)
+                        )
                             .accessibilityElement()
                             .accessibilityLabel("总体进度".localized)
                         Text(job.fraction.formatted(.percent.precision(.fractionLength(0)).locale(LanguageManager.shared.formattingLocale)))
@@ -340,7 +345,7 @@ private struct MigrationTaskRow: View {
                 } label: {
                     Image(systemName: job.status == .attention ? "exclamationmark.circle.fill" : "chevron.right")
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(job.status == .attention ? AppPalette.warning : Color.secondary)
+                        .foregroundStyle(job.status == .attention ? AppPalette.danger : Color.secondary)
                         .frame(width: 26, height: 26)
                 }
                 .buttonStyle(.plain)
@@ -376,17 +381,10 @@ private struct MigrationTaskRow: View {
             }
         }
         .padding(12)
-        .appLiquidGlassCard(
-            cornerRadius: 12,
-            tint: job.status == .attention ? AppPalette.warning : (selected ? .accentColor : nil),
+        .migrationTaskLiquidGlassCard(
+            tone: glassTone,
+            isSelected: selected,
             isHovered: isHovered
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(
-                    selected ? Color.accentColor.opacity(0.42) : Color.clear,
-                    lineWidth: 1
-                )
         )
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onTapGesture {

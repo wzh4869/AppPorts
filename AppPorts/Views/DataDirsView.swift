@@ -223,8 +223,6 @@ struct DataDirsView: View {
         }
     }
     @State var deferredTabReloadAfterBusy = false
-    @State var hasOpenedToolDirs = false
-    @State var hasOpenedAppDirs = false
     @State var lastObservedTab: DataTab?
     @State var isVisible: Bool
 

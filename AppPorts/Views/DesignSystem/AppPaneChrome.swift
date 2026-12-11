@@ -5,7 +5,7 @@ import SwiftUI
 struct AppPaneHeader: View {
     let title: String
     var subtitle: String = ""
-    let icon: String
+    var icon: String? = nil
     var countText: String? = nil
     var sizeSummary: String? = nil
     var addHelp: String? = nil
@@ -14,42 +14,8 @@ struct AppPaneHeader: View {
     var isRefreshing: Bool = false
     var accessory: AnyView? = nil
 
-    @Environment(\.colorScheme) private var colorScheme
-
     var body: some View {
         HStack(spacing: 11) {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            Color.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.14),
-                            Color.accentColor.opacity(colorScheme == .dark ? 0.12 : 0.07)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .frame(width: 32, height: 32)
-                .overlay {
-                    Image(systemName: icon)
-                        .font(AppIconMetrics.paneHeader)
-                        .foregroundColor(.accentColor)
-                }
-                .overlay(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(colorScheme == .dark ? 0.22 : 0.72),
-                                    Color.accentColor.opacity(0.22)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 0.85
-                        )
-                )
-
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(AppTypography.paneTitle)
@@ -292,6 +258,7 @@ struct AppListPrimaryButtonStyle: ButtonStyle {
     var isSecondary = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appPaneActionBarExpanded) private var isNestedInTray
     @State private var isHovered = false
@@ -305,46 +272,18 @@ struct AppListPrimaryButtonStyle: ButtonStyle {
                     ? (isSecondary ? .primary : .white)
                     : .secondary.opacity(0.58)
             )
+            .shadow(
+                color: isPrimaryActive && !reduceTransparency ? Color.black.opacity(0.16) : .clear,
+                radius: 1,
+                x: 0,
+                y: 0.5
+            )
             .padding(.horizontal, 16)
             .frame(height: isNestedInTray ? 32 : 36)
 
         Group {
             if isPrimaryActive {
-                label
-                    .background {
-                        ZStack {
-                            Capsule().fill(Color.accentColor)
-                            Capsule().fill(
-                                LinearGradient(
-                                    stops: [
-                                        .init(color: Color.white.opacity(isHovered ? 0.36 : 0.28), location: 0.0),
-                                        .init(color: Color.white.opacity(0.05), location: 0.48),
-                                        .init(color: Color.white.opacity(0.16), location: 1.0)
-                                    ],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                        }
-                    }
-                    .overlay(
-                        Capsule()
-                            .inset(by: 0.45)
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: [Color.white.opacity(0.52), Color.white.opacity(0.20)],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                ),
-                                lineWidth: 0.85
-                            )
-                    )
-                    .shadow(
-                        color: isNestedInTray ? .clear : Color.accentColor.opacity(colorScheme == .dark ? 0.36 : 0.24),
-                        radius: 6,
-                        x: 0,
-                        y: 2
-                    )
+                primaryGlassButton(label: label)
             } else if isNestedInTray {
                 label
                     .appVectorGlassCapsule(
@@ -365,5 +304,116 @@ struct AppListPrimaryButtonStyle: ButtonStyle {
         .animation(reduceMotion ? nil : AppMotion.interaction, value: configuration.isPressed)
         .contentShape(Capsule())
         .onHover { isHovered = $0 }
+    }
+
+    @ViewBuilder
+    private func primaryGlassButton<Label: View>(label: Label) -> some View {
+        if reduceTransparency {
+            label
+                .background(Capsule().fill(Color.accentColor))
+                .overlay(Capsule().strokeBorder(Color.white.opacity(0.24), lineWidth: 0.8))
+        } else if !isNestedInTray {
+            if #available(macOS 26.0, *) {
+                let glass = Glass.regular
+                    .tint(Color.accentColor.opacity(colorScheme == .dark ? (isHovered ? 0.56 : 0.50) : (isHovered ? 0.50 : 0.44)))
+                    .interactive()
+                label
+                    .glassEffect(glass, in: Capsule())
+                    .overlay(primaryGlassSpecularOverlay.allowsHitTesting(false))
+                    .overlay(primaryGlassInnerRim.allowsHitTesting(false))
+                    .overlay(primaryGlassOuterContour.allowsHitTesting(false))
+                    .shadow(
+                        color: Color.accentColor.opacity(colorScheme == .dark ? 0.34 : 0.22),
+                        radius: 7,
+                        x: 0,
+                        y: 2
+                    )
+            } else {
+                label
+                    .background {
+                        ZStack {
+                            Capsule().fill(.ultraThinMaterial)
+                            primaryGlassCoreFill
+                            primaryGlassSpecularOverlay
+                        }
+                    }
+                    .clipShape(Capsule())
+                    .overlay(primaryGlassInnerRim.allowsHitTesting(false))
+                    .overlay(primaryGlassOuterContour.allowsHitTesting(false))
+                    .shadow(
+                        color: Color.accentColor.opacity(colorScheme == .dark ? 0.34 : 0.22),
+                        radius: 7,
+                        x: 0,
+                        y: 2
+                    )
+            }
+        } else {
+            // 位于外层液态玻璃托盘内：采用半透明透光蓝宝石水滴层，让外层托盘折射的列表背景自然透出
+            label
+                .background {
+                    ZStack {
+                        primaryGlassCoreFill
+                        primaryGlassSpecularOverlay
+                    }
+                }
+                .clipShape(Capsule())
+                .overlay(primaryGlassInnerRim.allowsHitTesting(false))
+                .overlay(primaryGlassOuterContour.allowsHitTesting(false))
+        }
+    }
+
+    private var primaryGlassCoreFill: some View {
+        let isDark = colorScheme == .dark
+        return Capsule().fill(
+            LinearGradient(
+                colors: [
+                    Color.accentColor.opacity(isDark ? (isHovered ? 0.64 : 0.56) : (isHovered ? 0.66 : 0.58)),
+                    Color.accentColor.opacity(isDark ? (isHovered ? 0.74 : 0.66) : (isHovered ? 0.76 : 0.68))
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
+    }
+
+    private var primaryGlassSpecularOverlay: some View {
+        Capsule().fill(
+            LinearGradient(
+                stops: [
+                    .init(color: Color.white.opacity(isHovered ? 0.64 : 0.52), location: 0.0),
+                    .init(color: Color.white.opacity(0.06), location: 0.20),
+                    .init(color: Color.clear, location: 0.26),
+                    .init(color: Color.clear, location: 0.74),
+                    .init(color: Color.cyan.opacity(0.22), location: 0.88),
+                    .init(color: Color.white.opacity(isHovered ? 0.38 : 0.28), location: 1.0)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
+    }
+
+    private var primaryGlassInnerRim: some View {
+        Capsule()
+            .inset(by: 0.45)
+            .strokeBorder(
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(0.88),
+                        Color.white.opacity(0.18),
+                        Color.white.opacity(0.58)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                lineWidth: 0.9
+            )
+    }
+
+    private var primaryGlassOuterContour: some View {
+        Capsule().strokeBorder(
+            Color.accentColor.opacity(colorScheme == .dark ? 0.55 : 0.42),
+            lineWidth: 0.65
+        )
     }
 }

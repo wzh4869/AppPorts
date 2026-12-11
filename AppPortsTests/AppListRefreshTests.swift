@@ -418,7 +418,7 @@ struct ListScrollHotPathTests {
 
         // Warm caches once before steady-state scroll measurements
         _ = await AppIconLoader.shared.load(apps[0].displayURL)
-        let keys = ["支持自更新", "不支持自更新", "已迁出", "运行中", "商店", "在 Finder 中显示", "重签名此应用", "删除本地入口", "更多操作", "计算中..."]
+        let keys = ["自更新", "支持自更新", "不支持自更新", "已迁出", "运行中", "商店", "在 Finder 中显示", "重签名此应用", "删除本地入口", "更多操作", "计算中..."]
         _ = keys.map { $0.localized }
         _ = LocalizedByteCountFormatter.string(fromByteCount: 12_345_678)
 

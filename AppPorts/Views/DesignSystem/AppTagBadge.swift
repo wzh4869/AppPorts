@@ -79,16 +79,15 @@ struct AppTagBadge: View {
     }
 }
 
-// MARK: - 液态玻璃进度条（侧边栏磁盘用量、任务中心与迁移进度弹窗共用）
+// MARK: - 统一扁平进度条（侧边栏磁盘用量、任务中心与迁移进度弹窗共用）
 
 struct AppLiquidGlassProgressBar: View {
     /// `0...1` 为确定进度；`nil` 为不确定等待态。
     var fraction: Double?
-    var height: CGFloat = 7
+    var height: CGFloat = 6
     var tint: Color = .accentColor
 
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var clampedFraction: CGFloat {
@@ -105,9 +104,11 @@ struct AppLiquidGlassProgressBar: View {
                 : min(totalWidth, max(height, rawFillWidth))
 
             ZStack(alignment: .leading) {
-                glassTrack
+                Capsule()
+                    .fill(Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.085))
                 if fillWidth > 0 {
-                    glassFill
+                    Capsule()
+                        .fill(tint)
                         .frame(width: fillWidth)
                         .offset(x: fraction == nil ? max(0, (totalWidth - fillWidth) * 0.25) : 0)
                 }
@@ -116,108 +117,6 @@ struct AppLiquidGlassProgressBar: View {
             .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86), value: clampedFraction)
         }
         .frame(height: height)
-    }
-
-    @ViewBuilder
-    private var glassTrack: some View {
-        if reduceTransparency {
-            Capsule()
-                .fill(Color.secondary.opacity(0.18))
-                .overlay(Capsule().strokeBorder(AppPalette.controlBorder, lineWidth: 0.8))
-        } else {
-            ZStack {
-                Capsule()
-                    .fill(
-                        colorScheme == .dark
-                            ? Color.white.opacity(0.085)
-                            : Color.black.opacity(0.065)
-                    )
-                Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color.black.opacity(colorScheme == .dark ? 0.22 : 0.045),
-                                Color.white.opacity(colorScheme == .dark ? 0.05 : 0.52)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-            }
-            .overlay(
-                Capsule()
-                    .inset(by: 0.35)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65),
-                                Color.white.opacity(colorScheme == .dark ? 0.22 : 0.86)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.65
-                    )
-            )
-            .overlay(
-                Capsule()
-                    .strokeBorder(
-                        colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.075),
-                        lineWidth: 0.5
-                    )
-            )
-        }
-    }
-
-    @ViewBuilder
-    private var glassFill: some View {
-        if reduceTransparency {
-            Capsule().fill(tint)
-        } else {
-            ZStack {
-                Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                tint.opacity(colorScheme == .dark ? 0.90 : 0.86),
-                                tint
-                            ],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                // 顶部弯月面高光与底部液态内折射光带
-                Capsule()
-                    .fill(
-                        LinearGradient(
-                            stops: [
-                                .init(color: Color.white.opacity(0.54), location: 0.0),
-                                .init(color: Color.white.opacity(0.14), location: 0.42),
-                                .init(color: Color.clear, location: 0.62),
-                                .init(color: Color.white.opacity(0.24), location: 1.0)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-            }
-            .overlay(
-                Capsule()
-                    .inset(by: 0.35)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(0.68),
-                                Color.white.opacity(0.22)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.6
-                    )
-            )
-            .shadow(color: tint.opacity(colorScheme == .dark ? 0.42 : 0.26), radius: 3, x: 0, y: 0.5)
-        }
     }
 }
 

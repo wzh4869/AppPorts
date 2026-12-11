@@ -31,11 +31,11 @@ struct AppBadgeLayout: Codable, Equatable, Sendable {
             if prefix == "更新" {
                 switch text {
                 case "可用":
-                    return "arrow.triangle.2.circlepath"
+                    return "checkmark.circle"
                 case "自有":
                     return "house"
                 default:
-                    return "minus.circle"
+                    return "xmark.circle"
                 }
             }
             if text == AppStatus.external {
@@ -48,11 +48,11 @@ struct AppBadgeLayout: Codable, Equatable, Sendable {
             if prefix == "更新" {
                 switch text {
                 case "可用":
-                    return (nil, "支持自更新".localized)
+                    return (nil, "自更新".localized)
                 case "自有":
                     return (nil, "仅限本机".localized)
                 case "检测中", "未知":
-                    return (nil, "不支持自更新".localized)
+                    return (nil, "自更新".localized)
                 default:
                     break
                 }
@@ -61,6 +61,18 @@ struct AppBadgeLayout: Codable, Equatable, Sendable {
         }
 
         var accessibilityTitle: String {
+            if prefix == "更新" {
+                switch text {
+                case "可用":
+                    return "支持自更新".localized
+                case "自有":
+                    return "仅限本机".localized
+                case "检测中", "未知":
+                    return "不支持自更新".localized
+                default:
+                    break
+                }
+            }
             let parts = displayParts
             if let prefix = parts.prefix { return "\(prefix): \(parts.text)" }
             return parts.text
@@ -124,8 +136,8 @@ func localizedStatusBadgeText(_ text: String) -> String {
     case "异常": return "异常".localized
     case "更新": return "更新".localized
     case "自有": return "仅限本机".localized
-    case "可用": return "支持自更新".localized
-    case "检测中", "未知": return "不支持自更新".localized
+    case "可用": return "自更新".localized
+    case "检测中", "未知": return "自更新".localized
     case "锁定迁移": return "已固定版本".localized
     case "非锁定迁移": return "可应用内更新".localized
     case "运行中": return "运行中".localized
@@ -218,7 +230,7 @@ struct AppBadgePresentation {
                 let update = BadgeConfig(
                     prefix: "更新",
                     text: updateAvailability.badgeTitle,
-                    icon: available ? "arrow.triangle.2.circlepath" : "minus.circle",
+                    icon: available ? "checkmark.circle" : "xmark.circle",
                     isTappable: true
                 )
                 return (update, result)

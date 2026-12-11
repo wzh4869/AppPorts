@@ -144,7 +144,6 @@ extension ContentView {
             AppPaneHeader(
                 title: "Mac 本地应用".localized,
                 subtitle: localAppsSubtitle,
-                icon: "house",
                 countText: "%lld 个应用".localizedFormat(Int64(entries.count)),
                 sizeSummary: sizeSummary,
                 addHelp: "选择要额外扫描的应用目录".localized,
@@ -248,7 +247,6 @@ extension ContentView {
             AppPaneHeader(
                 title: "外部应用库".localized,
                 subtitle: externalDriveURL?.path ?? "未选择".localized,
-                icon: "server.rack",
                 countText: externalDriveURL == nil ? nil : "%lld 个应用".localizedFormat(Int64(entries.count)),
                 sizeSummary: sizeSummary
             )

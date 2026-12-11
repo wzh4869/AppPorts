@@ -46,7 +46,7 @@ struct AppMigrationListColumns<Name: View, Status: View, Size: View, Actions: Vi
     }
 }
 
-/// Shared column widths for the Tool Directories table (`名称 | 大小 | 更多操作`).
+/// Shared column widths for the Tool Directories table (`名称 | 大小 | 说明与更多操作`).
 struct ToolDirListColumns<Name: View, Size: View, Actions: View>: View {
     @ViewBuilder var name: Name
     @ViewBuilder var size: Size
@@ -56,7 +56,7 @@ struct ToolDirListColumns<Name: View, Size: View, Actions: View>: View {
         HStack(spacing: 12) {
             name.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             size.frame(width: 84, alignment: .trailing)
-            actions.frame(width: 28, alignment: .trailing)
+            actions.frame(width: 56, alignment: .trailing)
         }
     }
 }

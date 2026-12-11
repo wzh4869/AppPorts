@@ -130,9 +130,10 @@ struct AppLibraryImageControls: View {
     @ObservedObject private var controller = AppLibraryImageController.shared
     @ObservedObject private var operations = AppOperationState.shared
     @State private var showsCreation = false
+    @State private var isHovered = false
 
     var body: some View {
-        Menu {
+        let menu = Menu {
             if let onChooseLocation {
                 Button(hasLocation ? "更换位置".localized : "选择文件夹".localized, action: onChooseLocation)
                 Divider()
@@ -167,8 +168,18 @@ struct AppLibraryImageControls: View {
         .menuIndicator(onChooseLocation == nil ? .visible : .hidden)
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .foregroundColor(.secondary)
-        .tint(.secondary)
+
+        Group {
+            if onChooseLocation != nil {
+                menu
+                    .sidebarCompactIconControl(isHovered: isHovered, isDisabled: operations.isBusy)
+                    .onHover { isHovered = $0 }
+            } else {
+                menu
+                    .foregroundColor(.secondary)
+                    .tint(.secondary)
+            }
+        }
         .disabled(operations.isBusy)
         .sheet(isPresented: $showsCreation) {
             AppLibraryImageCreationSheet(

@@ -51,7 +51,7 @@ extension ContentView {
                 .padding(.top, 6)
             }
 
-            // MARK: - 主内容区（Tab 切换，保持已访问页常驻）
+            // MARK: - 主内容区（按需挂载当前页列表视图树，保留已访问页的内存状态）
             ZStack(alignment: .topLeading) {
                 if mainTab == .settings {
                     AppStoreSettingsView(
@@ -87,7 +87,8 @@ extension ContentView {
                         onRestoreSignature: { app in performRestoreSignature(app: app) },
                         resolveRealAppURL: resolveRealAppURL(for:)
                     )
-                    .modifier(AppPageVisibility(isActive: mainTab == .dataDirs))
+                    .allowsHitTesting(mainTab == .dataDirs)
+                    .accessibilityHidden(mainTab != .dataDirs)
                 }
                 if mainTab == .customDirs || hasOpenedCustomDirs {
                     CustomDirsView(
@@ -103,30 +104,36 @@ extension ContentView {
                         }
                     )
                     .disabled(operationState.blocksInteraction)
-                    .modifier(AppPageVisibility(isActive: mainTab == .customDirs))
+                    .allowsHitTesting(mainTab == .customDirs)
+                    .accessibilityHidden(mainTab != .customDirs)
                 }
-                EquatableAppsPage(key: appsPageRenderKey) {
-                    ZStack(alignment: .topLeading) {
-                        AppLibraryPane(content: localAppsPane)
-                            .modifier(AppPageVisibility(isActive: selectedAppsPane == .local))
-                        AppLibraryPane(content: externalAppsPane)
-                            .modifier(AppPageVisibility(isActive: selectedAppsPane == .external))
+                if mainTab == .apps {
+                    EquatableAppsPage(key: appsPageRenderKey) {
+                        Group {
+                            if selectedAppsPane == .local {
+                                AppLibraryPane(content: localAppsPane)
+                            } else {
+                                AppLibraryPane(content: externalAppsPane)
+                            }
+                        }
+                        .transaction { $0.animation = nil }
+                        .padding(.horizontal, AppMetrics.pageHorizontalInset)
+                        .padding(.bottom, AppMetrics.pageBottomInset)
+                        .padding(.top, 2)
                     }
-                    .padding(.horizontal, AppMetrics.pageHorizontalInset)
-                    .padding(.bottom, AppMetrics.pageBottomInset)
-                    .padding(.top, 2)
+                    .equatable()
+                    .disabled(operationState.blocksInteraction)
                 }
-                .equatable()
-                .disabled(operationState.blocksInteraction)
-                .modifier(AppPageVisibility(isActive: mainTab == .apps))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .clipped()
+            .transaction { $0.animation = nil }
         }
         .background(AppSurfaceColors.canvas)
     }
 
     var appsPageRenderKey: AppsPageRenderKey {
+        let isLocal = selectedAppsPane == .local
         let activeJobs: [ActiveJobSignature] = migrationTasks.hasUnfinishedJobs
             ? migrationTasks.jobs.filter { !$0.status.isFinished }.map {
                 ActiveJobSignature(id: $0.id, status: $0.status, badgeStatus: $0.badgeStatus)
@@ -134,21 +141,15 @@ extension ContentView {
             : []
         return AppsPageRenderKey(
             selectedAppsPane: selectedAppsPane,
-            localApps: localApps,
-            localPreview: localScanState.preview,
-            localPendingIDs: localScanState.pendingIDs,
-            localIsScanning: localScanState.isScanning,
-            externalApps: externalApps,
-            externalPreview: externalScanState.preview,
-            externalPendingIDs: externalScanState.pendingIDs,
-            externalIsScanning: externalScanState.isScanning,
-            selectedLocalApps: selectedLocalApps,
-            selectedExternalApps: selectedExternalApps,
+            apps: isLocal ? localApps : externalApps,
+            preview: isLocal ? localScanState.preview : externalScanState.preview,
+            pendingIDs: isLocal ? localScanState.pendingIDs : externalScanState.pendingIDs,
+            isScanning: isLocal ? localScanState.isScanning : externalScanState.isScanning,
+            selectedApps: isLocal ? selectedLocalApps : selectedExternalApps,
             searchText: searchText,
             appFilterState: appFilterState,
-            localAppFilter: localAppFilter,
-            localAppSort: localAppSort,
-            externalAppSort: externalAppSort,
+            localAppFilter: isLocal ? localAppFilter : .all,
+            appSort: isLocal ? localAppSort : externalAppSort,
             externalDriveURL: externalDriveURL,
             customLocalScanPaths: customLocalScanPaths,
             activeJobSignatures: activeJobs,

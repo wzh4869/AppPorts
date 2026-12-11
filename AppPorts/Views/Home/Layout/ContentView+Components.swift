@@ -262,21 +262,15 @@ extension ContentView {
 
     struct AppsPageRenderKey: Equatable {
         let selectedAppsPane: AppsPaneMode
-        let localApps: [AppItem]
-        let localPreview: [AppItem]
-        let localPendingIDs: Set<String>
-        let localIsScanning: Bool
-        let externalApps: [AppItem]
-        let externalPreview: [AppItem]
-        let externalPendingIDs: Set<String>
-        let externalIsScanning: Bool
-        let selectedLocalApps: Set<String>
-        let selectedExternalApps: Set<String>
+        let apps: [AppItem]
+        let preview: [AppItem]
+        let pendingIDs: Set<String>
+        let isScanning: Bool
+        let selectedApps: Set<String>
         let searchText: String
         let appFilterState: AppListFilterState
         let localAppFilter: LocalAppFilter
-        let localAppSort: AppListSort
-        let externalAppSort: AppListSort
+        let appSort: AppListSort
         let externalDriveURL: URL?
         let customLocalScanPaths: [String]
         let activeJobSignatures: [ActiveJobSignature]

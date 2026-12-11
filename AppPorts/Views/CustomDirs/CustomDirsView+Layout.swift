@@ -4,17 +4,22 @@ import AppKit
 extension CustomDirsView {
     var body: some View {
         ZStack(alignment: .topLeading) {
-            localPane
+            if isActive {
+                Group {
+                    if selectedPane == .local {
+                        localPane
+                    } else {
+                        externalPane
+                    }
+                }
                 .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
-                .modifier(AppPageVisibility(isActive: selectedPane == .local))
-
-            externalPane
-                .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
-                .modifier(AppPageVisibility(isActive: selectedPane == .external))
+                .padding(.horizontal, AppMetrics.pageHorizontalInset)
+                .padding(.bottom, AppMetrics.pageBottomInset)
+                .padding(.top, 2)
+            }
         }
-        .padding(.horizontal, AppMetrics.pageHorizontalInset)
-        .padding(.bottom, AppMetrics.pageBottomInset)
-        .padding(.top, 2)
+        .frame(maxWidth: isActive ? .infinity : 0, maxHeight: isActive ? .infinity : 0, alignment: .topLeading)
+        .transaction { $0.animation = nil }
         .disabled(operationState.blocksInteraction)
         .onAppear {
             isVisible = isActive
@@ -149,7 +154,6 @@ extension CustomDirsView {
             VStack(spacing: 0) {
             AppPaneHeader(
                 title: "本地文件夹".localized,
-                icon: "house",
                 countText: "%lld 个目录".localizedFormat(Int64(entries.count)),
                 sizeSummary: customDirSizeSummary(for: entries)
             )
@@ -236,7 +240,6 @@ extension CustomDirsView {
             VStack(spacing: 0) {
             AppPaneHeader(
                 title: "外部目录".localized,
-                icon: "server.rack",
                 countText: "%lld 个目录".localizedFormat(Int64(entries.count)),
                 sizeSummary: customDirSizeSummary(for: entries)
             )

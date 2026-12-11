@@ -267,6 +267,9 @@ extension DataDirsView {
             if comparison != .orderedSame {
                 return sorting.ascending ? comparison == .orderedAscending : comparison == .orderedDescending
             }
+            if lhs.isMigrationDiscouraged != rhs.isMigrationDiscouraged {
+                return !lhs.isMigrationDiscouraged
+            }
             if lhs.priority != rhs.priority {
                 return lhs.priority < rhs.priority
             }

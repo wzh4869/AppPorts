@@ -6,28 +6,6 @@ protocol AppListFilterOption: CaseIterable, Hashable, Sendable {
 
 /// 应用迁移页的多维筛选状态：同组内为「或 (OR)」，跨组间为「且 (AND)」。
 struct AppListFilterState: Equatable, Sendable {
-    enum LocalStatus: AppListFilterOption {
-        case migrated, local, pendingMoveOut, abnormal
-
-        var presentation: (title: String, icon: String) {
-            switch self {
-            case .migrated: return ("已迁出".localized, "link")
-            case .local: return ("本地".localized, "house")
-            case .pendingMoveOut: return ("待迁出".localized, "arrow.up.right.circle")
-            case .abnormal: return ("异常".localized, "exclamationmark.triangle")
-            }
-        }
-
-        func matches(_ app: AppItem) -> Bool {
-            switch self {
-            case .migrated: return app.status == AppStatus.linked
-            case .local: return app.status == AppStatus.local
-            case .pendingMoveOut: return app.status == AppStatus.pendingMoveOut
-            case .abnormal: return app.status == AppStatus.orphanedLink
-            }
-        }
-    }
-
     enum ExternalStatus: AppListFilterOption {
         case normalLink, abnormal
 
@@ -61,8 +39,8 @@ struct AppListFilterState: Equatable, Sendable {
 
         var presentation: (title: String, icon: String) {
             switch self {
-            case .supported: return ("支持自更新".localized, "arrow.triangle.2.circlepath")
-            case .unsupported: return ("不支持自更新".localized, "minus.circle")
+            case .supported: return ("支持自更新".localized, "checkmark.circle")
+            case .unsupported: return ("不支持自更新".localized, "xmark.circle")
             case .versionLocked: return ("已固定版本".localized, "lock")
             case .inAppUpdatable: return ("可应用内更新".localized, "lock.open")
             case .localOnly: return ("仅限本机".localized, "house")
@@ -120,7 +98,6 @@ struct AppListFilterState: Equatable, Sendable {
         }
     }
 
-    var localStatuses: Set<LocalStatus> = []
     var externalStatuses: Set<ExternalStatus> = []
     var runningBadges: Set<RunningBadge> = []
     var updateBadges: Set<UpdateBadge> = []
@@ -132,16 +109,15 @@ struct AppListFilterState: Equatable, Sendable {
     }
 
     var hasAnyFilterAtAll: Bool {
-        !localStatuses.isEmpty || !externalStatuses.isEmpty || hasAnyBadgeFilter
+        !externalStatuses.isEmpty || hasAnyBadgeFilter
     }
 
     func activeCount(for pane: ContentView.AppsPaneMode) -> Int {
-        let statusCount = pane == .local ? localStatuses.count : externalStatuses.count
+        let statusCount = pane == .external ? externalStatuses.count : 0
         return statusCount + runningBadges.count + updateBadges.count + typeBadges.count + signatureBadges.count
     }
 
     mutating func clearAll() {
-        localStatuses.removeAll()
         externalStatuses.removeAll()
         runningBadges.removeAll()
         updateBadges.removeAll()
@@ -165,11 +141,8 @@ struct AppListFilterState: Equatable, Sendable {
         isPendingPreview: Bool,
         updateContext: UpdateRecommendationContext
     ) -> Bool {
-        switch pane {
-        case .local:
-            if !localStatuses.isEmpty && !localStatuses.contains(where: { $0.matches(app) }) { return false }
-        case .external:
-            if !externalStatuses.isEmpty && !externalStatuses.contains(where: { $0.matches(app) }) { return false }
+        if pane == .external, !externalStatuses.isEmpty, !externalStatuses.contains(where: { $0.matches(app) }) {
+            return false
         }
         guard hasAnyBadgeFilter else { return true }
 
@@ -183,7 +156,6 @@ struct AppListFilterState: Equatable, Sendable {
 
 /// 单次扫描计算当前页各状态及徽章选项的匹配计数，供筛选浮层实时展示。
 struct AppListFilterCounts {
-    private(set) var localStatuses: [AppListFilterState.LocalStatus: Int] = [:]
     private(set) var externalStatuses: [AppListFilterState.ExternalStatus: Int] = [:]
     private(set) var runningBadges: [AppListFilterState.RunningBadge: Int] = [:]
     private(set) var updateBadges: [AppListFilterState.UpdateBadge: Int] = [:]
@@ -192,7 +164,6 @@ struct AppListFilterCounts {
 
     init(apps: [AppItem], pendingIDs: Set<String>, updateContext: UpdateRecommendationContext) {
         for app in apps {
-            Self.tally(app, into: &localStatuses) { $0.matches($1) }
             Self.tally(app, into: &externalStatuses) { $0.matches($1) }
             let layout = AppListFilterState.badgeLayout(
                 for: app,
@@ -248,10 +219,7 @@ struct AppListFilterPopover: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    if pane == .local {
-                        filterSection("迁移状态".localized, options: AppListFilterState.LocalStatus.allCases,
-                                      selection: $filterState.localStatuses, counts: counts.localStatuses)
-                    } else {
+                    if pane == .external {
                         filterSection("链接状态".localized, options: AppListFilterState.ExternalStatus.allCases,
                                       selection: $filterState.externalStatuses, counts: counts.externalStatuses)
                     }

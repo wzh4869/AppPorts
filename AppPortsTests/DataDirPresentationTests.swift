@@ -211,4 +211,55 @@ struct DataDirPresentationTests {
         #expect(item.needsRecoveryOrAttention)
         #expect(item.matchesVisibility(showZeroByteDirectories: false, showNonMigratableDirectories: false))
     }
+
+    @Test("Tool directory catalog marks only high-risk config and coupled folders as discouraged")
+    func toolDirectoryDiscouragedCatalogEntries() {
+        let discouragedPaths = Set(
+            DataDirScanner.knownDotFolders
+                .filter(\.isMigrationDiscouraged)
+                .map(\.relativePath)
+        )
+        #expect(discouragedPaths == [".docker", ".local/lib", ".config"])
+
+        let normalPaths = [".cache/uv", "go/pkg/mod", ".rustup", ".gradle", "Library/Caches/Homebrew", ".gemini/antigravity"]
+        for path in normalPaths {
+            let entry = DataDirScanner.knownDotFolders.first { $0.relativePath == path }
+            #expect(entry != nil)
+            #expect(entry?.isMigrationDiscouraged == false)
+        }
+    }
+
+    @Test("Tool directory rows show the not-recommended badge only when migration is discouraged")
+    func toolDirectoryNotRecommendedBadgeVisibility() {
+        for priority in DataDirPriority.allCases {
+            let normal = DataDirItem(
+                name: "Normal",
+                path: home.appendingPathComponent(".cache/uv"),
+                type: .dotFolder,
+                priority: priority,
+                description: "Cache"
+            )
+            #expect(!DataDirRowView.showsNotRecommendedBadge(for: normal))
+
+            let discouraged = DataDirItem(
+                name: "Discouraged",
+                path: home.appendingPathComponent(".docker"),
+                type: .dotFolder,
+                priority: priority,
+                description: "Config",
+                isMigrationDiscouraged: true
+            )
+            #expect(DataDirRowView.showsNotRecommendedBadge(for: discouraged))
+        }
+    }
+
+    @Test("Task center keeps all non-error statuses neutral and highlights only attention as danger")
+    func taskCenterGlassToneResolution() {
+        #expect(MigrationTaskGlassTone.resolve(for: .attention) == .danger)
+        #expect(MigrationTaskGlassTone.resolve(for: .completed) == .neutral)
+        #expect(MigrationTaskGlassTone.resolve(for: .queued) == .neutral)
+        #expect(MigrationTaskGlassTone.resolve(for: .running) == .neutral)
+        #expect(MigrationTaskGlassTone.resolve(for: .cancelled) == .neutral)
+        #expect(MigrationTaskGlassTone.resolve(for: .incomplete) == .neutral)
+    }
 }

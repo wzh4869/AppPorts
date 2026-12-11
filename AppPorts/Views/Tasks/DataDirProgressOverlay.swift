@@ -2,6 +2,7 @@ import SwiftUI
 
 struct MigrationOverallProgress: View {
     let fraction: Double
+    var tint: Color = .accentColor
 
     var body: some View {
         VStack(spacing: 6) {
@@ -12,7 +13,7 @@ struct MigrationOverallProgress: View {
                     .monospacedDigit()
             }
             .font(AppTypography.meta)
-            AppLiquidGlassProgressBar(fraction: fraction, height: 8)
+            AppLiquidGlassProgressBar(fraction: fraction, height: 8, tint: tint)
                 .accessibilityElement()
                 .accessibilityLabel("总体进度".localized)
         }

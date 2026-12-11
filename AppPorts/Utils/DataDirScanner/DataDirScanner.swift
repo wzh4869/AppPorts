@@ -138,7 +138,8 @@ actor DataDirScanner {
                 priority: known.priority,
                 description: known.description.localized,
                 isMigratable: known.isMigratable,
-                nonMigratableReason: known.nonMigratableReason?.localized
+                nonMigratableReason: known.nonMigratableReason?.localized,
+                isMigrationDiscouraged: known.isMigrationDiscouraged
             )
 
             let entryExists = directoryExistsOrIsSymlink(at: fullPath)

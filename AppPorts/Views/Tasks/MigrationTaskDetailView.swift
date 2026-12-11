@@ -20,8 +20,13 @@ struct MigrationTaskDetail: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text(verbatim: job.displayTitle).font(AppDialogTypography.title)
                     Label(job.stateTitle, systemImage: resultIcon)
-                        .foregroundStyle(job.status == .attention ? AppPalette.warning : Color.primary)
-                    if job.observedKey == nil { MigrationOverallProgress(fraction: job.fraction) }
+                        .foregroundStyle(job.status == .attention ? AppPalette.danger : Color.primary)
+                    if job.observedKey == nil {
+                        MigrationOverallProgress(
+                            fraction: job.fraction,
+                            tint: MigrationTaskGlassTone.progressTint(for: job.status)
+                        )
+                    }
                     ScrollView {
                         Text(verbatim: job.message)
                             .frame(maxWidth: .infinity, alignment: .leading)

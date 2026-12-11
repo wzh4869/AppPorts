@@ -8,6 +8,7 @@ struct DiskEjectionControls: View {
     @ObservedObject private var controller = DiskEjectionController.shared
     @ObservedObject private var operations = AppOperationState.shared
     @ObservedObject private var images = AppLibraryImageController.shared
+    @State private var isHovered = false
 
     private var selectedImage: AppLibraryImageService.Record? {
         guard let externalURL, let record = images.record,
@@ -29,7 +30,8 @@ struct DiskEjectionControls: View {
     }
 
     var body: some View {
-        Menu {
+        let isDisabled = operations.isBusy || controller.isWorking
+        let menu = Menu {
             if controller.isRequestingEjection {
                 if let image = selectedImage {
                     Text(String(format: "正在断开「%@」".localized, URL(fileURLWithPath: image.imagePath).deletingPathExtension().lastPathComponent))
@@ -60,9 +62,19 @@ struct DiskEjectionControls: View {
         .menuIndicator(compact ? .hidden : .visible)
         .menuStyle(.borderlessButton)
         .fixedSize()
-        .foregroundColor(.secondary)
-        .tint(.secondary)
-        .disabled(operations.isBusy || controller.isWorking)
+
+        Group {
+            if compact {
+                menu
+                    .sidebarCompactIconControl(isHovered: isHovered, isDisabled: isDisabled)
+                    .onHover { isHovered = $0 }
+            } else {
+                menu
+                    .foregroundColor(.secondary)
+                    .tint(.secondary)
+            }
+        }
+        .disabled(isDisabled)
         .accessibilityLabel(actionTitle)
         .help(selectedImage != nil ? "断开专用存储空间并暂停自动连接，在旁边菜单中选择“重新连接存储空间”可恢复。".localized
             : controller.pauses.isEmpty ? "弹出整块外置硬盘及其所有卷。".localized

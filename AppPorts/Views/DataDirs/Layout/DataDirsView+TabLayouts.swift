@@ -186,33 +186,6 @@ extension DataDirsView {
             }
             .frame(minWidth: 200, maxWidth: 280)
             .frame(maxHeight: .infinity, alignment: .top)
-            .onChange(of: selectedApp?.path) { _ in
-                requestedRestoredPaths = nil
-                selectedAppIsWeChat = false
-                directorySearchText = ""
-                directoryRevealRequest = nil
-                summaryFilter = nil
-                if let app = selectedApp { scanLibraryDirs(for: app) }
-                else { clearAppDataSelection() }
-            }
-            .onChange(of: localApps) { newApps in
-                let tokens = newApps.map(LocalAppIdentityToken.init)
-                guard tokens != lastObservedAppIdentities else { return }
-                lastObservedAppIdentities = tokens
-                // 重签名/迁移后刷新 selectedApp，避免持有旧的 isResigned 等字段
-                // 更新应用展示信息和迁移标记，不因后台列表更新重新扫描数据目录。
-                refreshOperationRecords()
-                if let selected = selectedApp,
-                   let refreshed = newApps.first(where: { $0.path == selected.path }) {
-                    selectedApp = refreshed
-                }
-                let currentIDs = Set(newApps.map(\.id))
-                if currentIDs != completedBatchSizedAppIDs,
-                   !(isBatchSizingApps && currentIDs == inFlightBatchSizedAppIDs),
-                   isVisible, selectedTab == .appDirs {
-                    scanAppListSizes(forceSizeRefresh: false)
-                }
-            }
 
             // 右侧：关联数据目录
             let hasSelection = selectedApp != nil

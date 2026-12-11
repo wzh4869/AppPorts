@@ -50,58 +50,52 @@ struct SidebarTargetSection: View {
     var body: some View {
         if showsTarget {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 4) {
+                HStack(alignment: .center, spacing: 4) {
                     HStack(spacing: 4.5) {
                         Image(systemName: "server.rack")
                             .font(.system(size: 10.5, weight: .semibold))
                             .foregroundStyle(Color.accentColor.opacity(0.88))
                         Text("目标存储".localized)
                             .fontWeight(.medium)
+                            .lineLimit(1)
                     }
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     Spacer(minLength: 4)
-                    if directory == nil {
-                        AppLibraryImageControls(onReady: onImageReady,
-                                                onChooseLocation: onChoose,
-                                                onUseDirectory: onUseDirectory,
-                                                hasLocation: false)
-                            .controlSize(.small)
+                    HStack(spacing: 3) {
+                        if let directory {
+                            DiskEjectionControls(externalURL: directory, compact: true)
+                        }
+                        AppLibraryImageControls(
+                            onReady: onImageReady,
+                            onChooseLocation: onChoose,
+                            onUseDirectory: onUseDirectory,
+                            hasLocation: directory != nil
+                        )
                     }
+                    .controlSize(.small)
                 }
                 if let directory {
-                    HStack(alignment: .center, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: displayName)
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                             .truncationMode(.middle)
-                        Spacer(minLength: 2)
-                        HStack(spacing: 1) {
-                            DiskEjectionControls(externalURL: directory, compact: true)
-                            AppLibraryImageControls(onReady: onImageReady,
-                                                    onChooseLocation: onChoose,
-                                                    onUseDirectory: onUseDirectory,
-                                                    hasLocation: true)
-                        }
-                        .padding(.horizontal, 3)
-                        .padding(.vertical, 1)
-                        .appVectorGlassCapsule()
-                        .controlSize(.small)
-                    }
-                    Text(verbatim: directory.path)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .help(directory.path)
-                        .textSelection(.enabled)
-                        .contextMenu {
-                            Button("复制路径".localized) {
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(directory.path, forType: .string)
+                        Text(verbatim: directory.path)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                            .help(directory.path)
+                            .textSelection(.enabled)
+                            .contextMenu {
+                                Button("复制路径".localized) {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(directory.path, forType: .string)
+                                }
                             }
-                        }
+                    }
                 } else {
                     Button(action: onChoose) {
                         HStack(spacing: 5) {
@@ -124,11 +118,44 @@ struct SidebarTargetSection: View {
                     .onHover { isChooseHovered = $0 }
                 }
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 9)
             .padding(.vertical, 8)
             .appLiquidGlassCard(cornerRadius: 11, isHovered: isCardHovered)
             .onHover { isCardHovered = $0 }
         }
+    }
+}
+
+/// 侧边栏卡片标题栏独立紧凑图标控件修饰器（无胶囊外框，悬停时仅高亮单个图标）。
+struct SidebarCompactIconControlModifier: ViewModifier {
+    let isHovered: Bool
+    let isDisabled: Bool
+
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var foregroundColor: Color {
+        if isDisabled { return .secondary.opacity(0.42) }
+        return isHovered ? .primary : .secondary
+    }
+
+    private var hoverFill: Color {
+        guard isHovered, !isDisabled else { return .clear }
+        return colorScheme == .dark ? Color.white.opacity(0.11) : Color.black.opacity(0.06)
+    }
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        content
+            .foregroundColor(foregroundColor)
+            .tint(foregroundColor)
+            .background(shape.fill(hoverFill))
+            .contentShape(shape)
+    }
+}
+
+extension View {
+    func sidebarCompactIconControl(isHovered: Bool, isDisabled: Bool) -> some View {
+        modifier(SidebarCompactIconControlModifier(isHovered: isHovered, isDisabled: isDisabled))
     }
 }
 
@@ -265,7 +292,7 @@ struct SidebarStorageSection: View {
     }
 
     private func capacityBar(fraction: Double, label: String, locale: Locale) -> some View {
-        AppLiquidGlassProgressBar(fraction: fraction, height: 7)
+        AppLiquidGlassProgressBar(fraction: fraction, height: 6)
             .accessibilityElement()
             .accessibilityLabel(label + " · " + "使用率".localized)
             .accessibilityValue(fraction.formatted(.percent.locale(locale)))

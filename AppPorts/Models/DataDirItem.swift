@@ -488,6 +488,9 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     /// 侧边栏「目录迁移」页由用户自选任意外置基目录的通用自定义迁移设为 `false`。
     var managesExternalSlotDirectory: Bool = true
 
+    /// 工具目录是否属于不建议整体迁移的配置或运行环境耦合目录（界面仅在此为 `true` 时显示「不推荐」标签）。
+    var isMigrationDiscouraged: Bool = false
+
     nonisolated init(
         name: String,
         path: URL,
@@ -515,7 +518,8 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
         symlinkMigrationBlockedReason: String? = nil,
         linkedDestination: URL? = nil,
         children: [DataDirItem] = [],
-        managesExternalSlotDirectory: Bool = true
+        managesExternalSlotDirectory: Bool = true,
+        isMigrationDiscouraged: Bool = false
     ) {
         self.name = name
         self.path = path
@@ -546,6 +550,7 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
         self.linkedDestination = linkedDestination
         self.children = children
         self.managesExternalSlotDirectory = managesExternalSlotDirectory
+        self.isMigrationDiscouraged = isMigrationDiscouraged
     }
 
     /// 是否为叶子节点（无子目录）
@@ -571,6 +576,7 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
         lhs.weChatExpectedMemberCount == rhs.weChatExpectedMemberCount &&
         lhs.children == rhs.children &&
         lhs.managesExternalSlotDirectory == rhs.managesExternalSlotDirectory &&
+        lhs.isMigrationDiscouraged == rhs.isMigrationDiscouraged &&
         lhs.migrationWarning == rhs.migrationWarning &&
         lhs.requiresMountMigration == rhs.requiresMountMigration &&
         lhs.symlinkMigrationBlockedReason == rhs.symlinkMigrationBlockedReason
