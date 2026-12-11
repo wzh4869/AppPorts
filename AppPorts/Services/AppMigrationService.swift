@@ -109,6 +109,27 @@ struct AppMigrationService {
         self.writerAdmissionCheck = writerAdmissionCheck
     }
 
+    private init(portalInspectionFileManager: FileManager) {
+        self.fileManager = portalInspectionFileManager
+        self.updaterCacheDirectory = URL(fileURLWithPath: "/")
+        self.portalCreationOverride = nil
+        self.dockShortcutUpdater = { _, _ in 0 }
+        self.dockShortcutRetryUpdater = { _, _ in 0 }
+        self.runningApplications = { [] }
+        self.transferStore = .shared
+        self.signatureFactStore = SignatureFactStore()
+        self.homebrewRouting = nil
+        self.transferHooks = .init()
+        self.writerAdmissionCheck = nil
+    }
+
+    private static let portalInspector = AppMigrationService(portalInspectionFileManager: .default)
+
+    /// 轻量静态门户判定入口：复用单例检查器，避免对全部普通应用逐一构造 `AppMigrationService()`。
+    static func isManagedPortal(at localURL: URL) -> Bool {
+        portalInspector.isManagedPortal(at: localURL)
+    }
+
     private func makeOperationLock() -> OperationLock {
         OperationLock(fileURL: transferStore.operationLockURL, writerAdmissionCheck: writerAdmissionCheck)
     }

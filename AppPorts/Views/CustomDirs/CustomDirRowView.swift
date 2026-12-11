@@ -79,7 +79,6 @@ struct CustomDirRowView: View {
             .accessibilityLabel("更多操作".localized)
             .help("更多操作".localized)
         }
-        .appMeasureTableColumns()
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 6)
         .padding(.horizontal, 12)

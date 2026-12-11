@@ -34,6 +34,43 @@ enum CustomDirRecoveryEligibility {
 }
 
 @MainActor
+final class CustomDirsRenderCache: ObservableObject {
+    struct LocalKey: Equatable {
+        let pairs: [CustomDirPair]
+        let searchText: String
+        let sort: ContentView.AppListSort
+        let localeIdentifier: String
+    }
+
+    struct ExternalKey: Equatable {
+        let pairs: [CustomDirPair]
+        let retainedTransfers: [DataTransferRecord]
+        let searchText: String
+        let sort: ContentView.AppListSort
+        let localeIdentifier: String
+    }
+
+    private var localKey: LocalKey?
+    private var localValue: [CustomDirEntry] = []
+    private var externalKey: ExternalKey?
+    private var externalValue: [CustomDirEntry] = []
+
+    func resolveLocal(key: LocalKey, compute: () -> [CustomDirEntry]) -> [CustomDirEntry] {
+        if localKey == key { return localValue }
+        let next = compute()
+        localKey = key; localValue = next
+        return next
+    }
+
+    func resolveExternal(key: ExternalKey, compute: () -> [CustomDirEntry]) -> [CustomDirEntry] {
+        if externalKey == key { return externalValue }
+        let next = compute()
+        externalKey = key; externalValue = next
+        return next
+    }
+}
+
+@MainActor
 struct CustomDirsView: View {
     var isActive: Bool = true
     var refreshTrigger: Int = 0
@@ -70,6 +107,7 @@ struct CustomDirsView: View {
     @State var pendingCarrierPairs: [CustomDirPair] = []
     @State var unlockRequest: CustomDirUnlockRequest?
     @State var ownershipAdvisoryRequest: WarningSheetRequest?
+    @StateObject var renderCache = CustomDirsRenderCache()
 
     var transferGroups: [DataTransferGroup] { DataTransferGroup.groups(from: retainedTransfers) }
 
@@ -114,22 +152,33 @@ struct CustomDirsView: View {
     }
 
     var localEntries: [CustomDirEntry] {
-        sortEntries(filteredPairs.filter { !isVolumeBacked($0) }.map(\.local), sorting: localSort)
+        let key = CustomDirsRenderCache.LocalKey(
+            pairs: pairs, searchText: searchText, sort: localSort, localeIdentifier: locale.identifier
+        )
+        return renderCache.resolveLocal(key: key) {
+            sortEntries(filteredPairs.filter { !isVolumeBacked($0) }.map(\.local), sorting: localSort)
+        }
     }
 
     var externalEntries: [CustomDirEntry] {
-        let entries = filteredPairs.compactMap { pair -> CustomDirEntry? in
-            if pair.config.isVolumeCarrier {
-                return isVolumeBacked(pair) ? pair.local : nil
+        let key = CustomDirsRenderCache.ExternalKey(
+            pairs: pairs, retainedTransfers: retainedTransfers,
+            searchText: searchText, sort: externalSort, localeIdentifier: locale.identifier
+        )
+        return renderCache.resolveExternal(key: key) {
+            let entries = filteredPairs.compactMap { pair -> CustomDirEntry? in
+                if pair.config.isVolumeCarrier {
+                    return isVolumeBacked(pair) ? pair.local : nil
+                }
+                var entry = pair.external
+                if pair.local.status == CustomDirStatus.local,
+                   CustomDirRecoveryEligibility.isRetainedExternalCopy(config: pair.config, groups: transferGroups) {
+                    entry.status = CustomDirStatus.retainedCopy
+                }
+                return entry
             }
-            var entry = pair.external
-            if pair.local.status == CustomDirStatus.local,
-               CustomDirRecoveryEligibility.isRetainedExternalCopy(config: pair.config, groups: transferGroups) {
-                entry.status = CustomDirStatus.retainedCopy
-            }
-            return entry
+            return sortEntries(entries, sorting: externalSort)
         }
-        return sortEntries(entries, sorting: externalSort)
     }
 
     func sortEntries(_ entries: [CustomDirEntry], sorting: ContentView.AppListSort) -> [CustomDirEntry] {

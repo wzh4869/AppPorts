@@ -15,9 +15,9 @@ extension DataDirsView {
                             appDirsContent
                         }
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 10)
-                    .padding(.top, 2)
+                    .padding(.leading, AppMetrics.pageLeadingInset)
+                    .padding(.trailing, AppMetrics.pageTrailingInset)
+                    .padding(.bottom, AppMetrics.pageBottomInset)
                 }
             }
             .frame(maxWidth: isActive ? .infinity : 0, maxHeight: isActive ? .infinity : 0, alignment: .topLeading)
@@ -28,6 +28,7 @@ extension DataDirsView {
             isVisible = isActive
             lastObservedTab = selectedTab
             refreshExternalDriveMountPreference()
+            publishAppDataCounts()
             guard !hasLoadedDirectories else { return }
             hasLoadedDirectories = true
             reloadCurrentTab(useCachedAppData: true)
@@ -64,6 +65,7 @@ extension DataDirsView {
             }
         }
         .onChange(of: localApps) { newApps in
+            publishAppDataCounts()
             let tokens = newApps.map(LocalAppIdentityToken.init)
             guard tokens != lastObservedAppIdentities else { return }
             lastObservedAppIdentities = tokens
@@ -83,6 +85,29 @@ extension DataDirsView {
         }
         .onChange(of: isBatchSizingApps) { sizing in
             onBatchSizingChanged?(sizing)
+        }
+        .onChange(of: isScanningApps) { _ in
+            publishAppDataCounts()
+        }
+        .onChange(of: appSearchText) { _ in
+            publishAppDataCounts()
+        }
+        .onChange(of: migratedAppDataIDs) { _ in
+            publishAppDataCounts()
+        }
+        .onChange(of: appDataSizeSummaries) { _ in
+            publishAppDataCounts()
+        }
+        .onChange(of: appDataScopeFilter) { newScope in
+            if let selected = selectedApp,
+               !AppDataAppListSorter.matchesScope(
+                selected,
+                scope: newScope,
+                migratedAppDataIDs: migratedAppDataIDs,
+                summaries: appDataSizeSummaries
+               ) {
+                selectedApp = nil
+            }
         }
         .onChange(of: operationState.recordsRevision) { _ in
             invalidateAppDataCaches()

@@ -39,7 +39,6 @@ struct DataDirRowView: View {
                 } actions: {
                     trailingActionColumns
                 }
-                .appMeasureTableColumns()
             } else {
                 HStack(spacing: 12) {
                     HStack(spacing: 0) {
@@ -340,9 +339,9 @@ private struct DirectoryExplanationHelpIcon: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(explanation)
-        .onHover { inside in
-            guard isPageActive else { overIcon = false; return }
-            overIcon = inside; updateHover()
+        .onScrollAwareHover { inside in
+            guard isPageActive else { if overIcon { overIcon = false }; return }
+            if overIcon != inside { overIcon = inside; updateHover() }
         }
         .background {
             if isPresented {

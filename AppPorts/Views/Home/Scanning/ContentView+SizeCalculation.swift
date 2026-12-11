@@ -174,8 +174,11 @@ extension ContentView {
             if isLocal {
                 self.localScanState.clearPreview()
                 self.localApps = filled
-                self.selectedLocalApps.formIntersection(Set(self.filteredLocalApps.map(\.id)))
-                AppIconLoader.shared.prewarm(filled.map(\.displayURL))
+                let visibleLocal = self.filteredLocalApps
+                self.selectedLocalApps.formIntersection(Set(visibleLocal.map(\.id)))
+                if self.selectedAppsPane == .local {
+                    AppIconLoader.shared.prewarm(Array(visibleLocal.prefix(40).map(\.displayURL)))
+                }
                 // 兜底路径：启动快检之后本会话新签名的应用，仍然会在扫描完成时提醒一次。
                 self.presentSignatureRepairReminderIfNeeded(
                     apps: filled.filter(\.signatureReplaced).map(\.signatureRepairEntry)
@@ -183,9 +186,10 @@ extension ContentView {
             } else {
                 self.externalScanState.clearPreview()
                 self.externalApps = filled
-                self.selectedExternalApps.formIntersection(Set(self.filteredExternalApps.map(\.id)))
-                if !self.diskEjection.suppressesVolumeAccess(at: self.externalDriveURL) {
-                    AppIconLoader.shared.prewarm(filled.map(\.displayURL))
+                let visibleExternal = self.filteredExternalApps
+                self.selectedExternalApps.formIntersection(Set(visibleExternal.map(\.id)))
+                if self.selectedAppsPane == .external, !self.diskEjection.suppressesVolumeAccess(at: self.externalDriveURL) {
+                    AppIconLoader.shared.prewarm(Array(visibleExternal.prefix(40).map(\.displayURL)))
                 }
             }
             if misses.isEmpty {

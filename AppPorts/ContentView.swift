@@ -54,6 +54,7 @@ struct ContentView: View {
     @State var selectedAppsPane: AppsPaneMode = .local
     @State var selectedCustomDirsPane: CustomDirsPaneMode = .local
     @State var toolDirsScopeFilter: ToolDirsScopeFilter = .local
+    @State var appDataScopeFilter: AppDataScopeFilter = .unmigrated
 
     enum AppsPaneMode: String, CaseIterable, Hashable {
         case local, external
@@ -138,6 +139,8 @@ struct ContentView: View {
     // 自更新应用迁移确认（Sparkle/Electron，锁定模式保护）
     @State var updateProtectionSelection: UpdateProtectionSelection?
     @State var appReplacementRequest: WarningSheetRequest?
+    @State var deleteLinkConfirmationRequest: WarningSheetRequest?
+    @StateObject var homeListRenderCache = HomeListRenderCache()
 
     
     // 进度弹窗状态
@@ -227,6 +230,8 @@ struct ContentView: View {
     @State var customDirsExternalCount: Int? = nil
     @State var toolDirsLocalCount: Int? = nil
     @State var toolDirsMigratedCount: Int? = nil
+    @State var appDataUnmigratedCount: Int? = nil
+    @State var appDataMigratedCount: Int? = nil
     @AppStorage(MigrationPreferences.classicDataMigrationKey) var classicDataMigrationEnabled = false
 
     // 签名被替换的应用：启动提醒与修复面板

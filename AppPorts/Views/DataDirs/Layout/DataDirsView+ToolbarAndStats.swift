@@ -146,9 +146,9 @@ extension DataDirsView {
                 directoryReadWarning(issues: dotFolderReadFailures)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 12)
-        .padding(.bottom, 8)
+        .padding(.horizontal, 8)
+        .padding(.top, 3)
+        .padding(.bottom, 5)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 

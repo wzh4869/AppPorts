@@ -374,6 +374,7 @@ struct MainWindowAppearance: NSViewRepresentable {
     final class WindowView: NSView {
         var appearanceMode: String
         var appliesAppearanceInTests: Bool
+        private let trafficLightObserver = MainWindowTrafficLightLayout.Observer()
 
         init(appearance: String = "system", appliesAppearanceInTests: Bool = false) {
             self.appearanceMode = appearance
@@ -409,6 +410,14 @@ struct MainWindowAppearance: NSViewRepresentable {
             if let closeButton = window.standardWindowButton(.closeButton) {
                 closeButton.target = self
                 closeButton.action = #selector(hideMainWindow)
+            }
+            trafficLightObserver.attach(to: window)
+        }
+
+        override func layout() {
+            super.layout()
+            if let window {
+                trafficLightObserver.applyIfNeeded(to: window)
             }
         }
 

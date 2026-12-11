@@ -200,7 +200,7 @@ struct AppDataDirectoryBrowser<Actions: View>: View {
                     withAnimation(outlineAnimation) {
                         selectedItemID = nil
                     }
-                }))
+                }, rowContentHorizontalInset: 12))
                 .modifier(ContentView.TransparentListBackground())
                 .focused($isOutlineFocused)
                 .modifier(DirectoryOutlineKeyboardNavigation { direction in
@@ -273,7 +273,7 @@ struct AppDataDirectoryBrowser<Actions: View>: View {
     }
 
     private var columnHeader: some View {
-        AppTableColumnHeaderBar(leadingInset: 12, trailingInset: 12, horizontalMargin: 8, topPadding: 6) {
+        AppTableColumnHeaderBar(leadingInset: 12, trailingInset: 12, horizontalMargin: 4, topPadding: 4) {
             HStack(spacing: 12) {
                 HStack(spacing: 6) {
                     Button {

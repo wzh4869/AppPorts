@@ -17,8 +17,8 @@ extension DataDirsView {
                 AppTableColumnHeaderBar(
                     leadingInset: 20,
                     trailingInset: 20,
-                    horizontalMargin: 8,
-                    topPadding: dotFolderItems.isEmpty ? 8 : 2
+                    horizontalMargin: 4,
+                    topPadding: dotFolderItems.isEmpty ? 4 : 2
                 ) {
                     ToolDirListColumns {
                         AppSortableColumnButton(
@@ -131,9 +131,22 @@ extension DataDirsView {
 
     // MARK: - 应用数据 Tab
 
+    private var selectedAppIDBinding: Binding<String?> {
+        Binding(
+            get: { selectedApp?.id },
+            set: { nextID in
+                guard nextID != selectedApp?.id else { return }
+                let resolved = nextID.flatMap { id in localApps.first(where: { $0.id == id }) }
+                withAnimation(AppMotion.rowSelection) {
+                    selectedApp = resolved
+                }
+            }
+        )
+    }
+
     var appDirsContent: some View {
         HSplitView {
-            // 左侧：应用选择列表
+            // 左侧：应用选择列表（原生单元格回收 List + 缓存排序结果）
             VStack(spacing: 0) {
                 if localApps.isEmpty {
                     if isScanningApps {
@@ -142,45 +155,47 @@ extension DataDirsView {
                         ContentView.EmptyStateView(icon: "app.dashed", text: "无本地应用".localized)
                     }
                 } else {
-                    let filteredApps = localApps.filter { app in
-                        appSearchText.isEmpty || app.displayName.localizedCaseInsensitiveContains(appSearchText) || app.name.localizedCaseInsensitiveContains(appSearchText)
-                    }
-                    if filteredApps.isEmpty {
-                        ContentView.EmptyStateView(icon: "doc.text.magnifyingglass", text: "未找到匹配应用".localized)
-                    } else {
-                        let orderedApps = AppDataAppListSorter.ordered(
-                            filteredApps,
-                            mode: appListSortMode,
-                            migratedAppDataIDs: migratedAppDataIDs,
-                            summaries: appDataSizeSummaries
-                        )
-                        ScrollView {
-                            LazyVStack(spacing: 4) {
-                                ForEach(orderedApps, id: \.id) { app in
-                                    let rowSummary = appDataSizeSummaries[app.id]
-                                    Button {
-                                        withAnimation(AppMotion.rowSelection) {
-                                            selectedApp = (selectedApp?.id == app.id) ? nil : app
-                                        }
-                                    } label: {
-                                        AppListRow(
-                                            app: app,
-                                            isSelected: selectedApp?.id == app.id,
-                                            hasMigratedData: migratedAppDataIDs.contains(app.id),
-                                            sizeSummary: rowSummary,
-                                            isSizing: isBatchSizingApps
-                                        )
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityLabel(app.displayName)
-                                    .accessibilityValue(AppListRow.accessibilitySizeDescription(for: rowSummary, hasMigratedData: migratedAppDataIDs.contains(app.id)))
-                                    .accessibilityAddTraits(selectedApp?.id == app.id ? .isSelected : [])
-                                }
-                            }
-                            .padding(.top, 10)
-                            .padding(.bottom, 12)
-                            .padding(.horizontal, 12)
+                    let orderedApps = cachedOrderedLeftPaneApps
+                    if orderedApps.isEmpty {
+                        let hasSearch = !appSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        if hasSearch {
+                            ContentView.EmptyStateView(icon: "doc.text.magnifyingglass", text: "未找到匹配应用".localized)
+                        } else if appDataScopeFilter == .migrated {
+                            ContentView.EmptyStateView(icon: "server.rack", text: "暂无已迁移数据的应用".localized)
+                        } else {
+                            ContentView.EmptyStateView(icon: "app.dashed", text: "无本地应用".localized)
                         }
+                    } else {
+                        List(selection: selectedAppIDBinding) {
+                            ForEach(orderedApps, id: \.id) { app in
+                                let rowSummary = appDataSizeSummaries[app.id]
+                                let isRowSelected = selectedApp?.id == app.id
+                                AppListRow(
+                                    app: app,
+                                    isSelected: isRowSelected,
+                                    hasMigratedData: migratedAppDataIDs.contains(app.id),
+                                    sizeSummary: rowSummary,
+                                    isSizing: isBatchSizingApps
+                                )
+                                .tag(app.id)
+                                .listRowInsets(EdgeInsets(top: 2, leading: 2, bottom: 2, trailing: 6))
+                                .modifier(AppListRowAppearance(
+                                    isSelected: isRowSelected,
+                                    cornerRadius: 10,
+                                    horizontalInset: 2,
+                                    verticalInset: 2
+                                ))
+                                .modifier(ContentView.RowSeparatorVisibility())
+                            }
+                        }
+                        .listStyle(.plain)
+                        .padding(.top, 2)
+                        .background(AppListSelectionAppearance(onClearSelection: {
+                            withAnimation(AppMotion.rowSelection) {
+                                selectedApp = nil
+                            }
+                        }))
+                        .modifier(ContentView.TransparentListBackground())
                     }
                 }
             }
@@ -251,9 +266,9 @@ extension DataDirsView {
                         }
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 14)
-                .padding(.bottom, 10)
+                .padding(.horizontal, 10)
+                .padding(.top, 4)
+                .padding(.bottom, 8)
 
                 Divider()
                     .opacity(0.6)
@@ -306,6 +321,21 @@ extension DataDirsView {
             .frame(maxHeight: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear { publishAppDataCounts() }
+    }
+
+    func publishAppDataCounts() {
+        guard !(isScanningApps && localApps.isEmpty) else {
+            onAppDataCountsChanged?(nil, nil)
+            return
+        }
+        let counts = AppDataAppListSorter.scopeCounts(
+            for: localApps,
+            searchText: appSearchText,
+            migratedAppDataIDs: migratedAppDataIDs,
+            summaries: appDataSizeSummaries
+        )
+        onAppDataCountsChanged?(counts.unmigrated, counts.migrated)
     }
 
     // MARK: - 辅助子视图

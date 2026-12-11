@@ -55,6 +55,30 @@ extension ContentView {
         )
     }
 
+    var appDataScopeSwitcher: some View {
+        AppSegmentedPillPicker(
+            options: [
+                AppSegmentedPillOption(
+                    value: AppDataScopeFilter.unmigrated,
+                    title: AppDataScopeFilter.unmigrated.title,
+                    icon: "house",
+                    count: appDataUnmigratedCount,
+                    shortcutKey: "1",
+                    shortcutLabel: "⌘1"
+                ),
+                AppSegmentedPillOption(
+                    value: AppDataScopeFilter.migrated,
+                    title: AppDataScopeFilter.migrated.title,
+                    icon: "server.rack",
+                    count: appDataMigratedCount,
+                    shortcutKey: "2",
+                    shortcutLabel: "⌘2"
+                )
+            ],
+            selection: $appDataScopeFilter
+        )
+    }
+
     var customDirsPaneSwitcher: some View {
         AppSegmentedPillPicker(
             options: [

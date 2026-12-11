@@ -1,6 +1,35 @@
 import SwiftUI
 import AppKit
 
+@MainActor
+final class HomeListRenderCache: ObservableObject {
+    struct Key: Equatable {
+        let apps: [AppItem]; let pendingIDs: Set<String>; let searchText: String
+        let filterState: AppListFilterState; let localAppFilter: ContentView.LocalAppFilter
+        let sort: ContentView.AppListSort; let updateContext: UpdateRecommendationContext; let localeIdentifier: String
+    }
+
+    struct Snapshot {
+        let filteredApps: [AppItem]; let entries: [AppListEntry]; let sizeHeaderText: String?
+    }
+
+    private var localKey: Key?; private var localSnapshot: Snapshot?
+    private var externalKey: Key?; private var externalSnapshot: Snapshot?
+
+    func resolve(isLocal: Bool, key: Key, compute: () -> [AppItem]) -> Snapshot {
+        if isLocal, let localKey, let localSnapshot, localKey == key { return localSnapshot }
+        if !isLocal, let externalKey, let externalSnapshot, externalKey == key { return externalSnapshot }
+        let filtered = compute()
+        let snapshot = Snapshot(
+            filteredApps: filtered,
+            entries: filtered.enumerated().map { AppListEntry(app: $0.element, index: $0.offset) },
+            sizeHeaderText: AppListDisplaySizeSummary(apps: filtered).headerText
+        )
+        if isLocal { localKey = key; localSnapshot = snapshot } else { externalKey = key; externalSnapshot = snapshot }
+        return snapshot
+    }
+}
+
 extension ContentView {
     // MARK: - 过滤逻辑
 
@@ -25,18 +54,33 @@ extension ContentView {
         }
     }
 
-    var filteredLocalApps: [AppItem] {
-        let filtered = localBaseApps.filter {
-            matchesAppListFilters($0, pane: .local, pendingIDs: localScanState.pendingIDs)
+    private func cachedPaneSnapshot(isLocal: Bool) -> HomeListRenderCache.Snapshot {
+        let base = isLocal ? localBaseApps : externalBaseApps
+        let pendingIDs = isLocal ? localScanState.pendingIDs : externalScanState.pendingIDs
+        let pane: AppsPaneMode = isLocal ? .local : .external
+        let sort = isLocal ? localAppSort : externalAppSort
+        let key = HomeListRenderCache.Key(
+            apps: base,
+            pendingIDs: pendingIDs,
+            searchText: searchText,
+            filterState: appFilterState,
+            localAppFilter: isLocal ? localAppFilter : .all,
+            sort: sort,
+            updateContext: updateRecommendationContext,
+            localeIdentifier: locale.identifier
+        )
+        return homeListRenderCache.resolve(isLocal: isLocal, key: key) {
+            let filtered = base.filter { matchesAppListFilters($0, pane: pane, pendingIDs: pendingIDs) }
+            return sortApps(filtered, sorting: sort, pane: pane)
         }
-        return sortApps(filtered, sorting: localAppSort, pane: .local)
+    }
+
+    var filteredLocalApps: [AppItem] {
+        cachedPaneSnapshot(isLocal: true).filteredApps
     }
 
     var filteredExternalApps: [AppItem] {
-        let filtered = externalBaseApps.filter {
-            matchesAppListFilters($0, pane: .external, pendingIDs: externalScanState.pendingIDs)
-        }
-        return sortApps(filtered, sorting: externalAppSort, pane: .external)
+        cachedPaneSnapshot(isLocal: false).filteredApps
     }
 
     func matchesSearchText(_ app: AppItem) -> Bool {
@@ -95,8 +139,8 @@ extension ContentView {
         AppTableColumnHeaderBar(
             leadingInset: 12,
             trailingInset: max(0, columnTrailingInset - 12),
-            horizontalMargin: 8,
-            topPadding: 4
+            horizontalMargin: 4,
+            topPadding: 2
         ) {
             AppMigrationListColumns {
                 AppSortableColumnButton(
@@ -136,9 +180,9 @@ extension ContentView {
     // MARK: - 应用迁移单列无界双视图（本地 / 外部）
 
     func localAppsPane(columnTrailingInset: CGFloat, nameLineLimit: Int) -> some View {
-        let filteredApps = filteredLocalApps
-        let entries = filteredApps.enumerated().map { AppListEntry(app: $0.element, index: $0.offset) }
-        let sizeSummary: String? = AppListDisplaySizeSummary(apps: filteredApps).headerText
+        let snapshot = cachedPaneSnapshot(isLocal: true)
+        let entries = snapshot.entries
+        let sizeSummary = snapshot.sizeHeaderText
         return AppAlignedTableContainer {
             VStack(spacing: 0) {
             AppPaneHeader(
@@ -183,7 +227,7 @@ extension ContentView {
                                 nameLineLimit: nameLineLimit,
                                 showsStatus: !localScanState.pendingIDs.contains(entry.id),
                                 showDeleteLinkButton: true,
-                                onDeleteLink: performDeleteLink,
+                                onDeleteLink: confirmDeleteLink,
                                 onResign: { performSingleResign(app: $0) },
                                 onRestoreSignature: performRestoreSignature,
                                 onMoveOutWholeSymlink: performMoveOutWholeSymlink,
@@ -239,9 +283,9 @@ extension ContentView {
     }
 
     func externalAppsPane(columnTrailingInset: CGFloat, nameLineLimit: Int) -> some View {
-        let filteredApps = filteredExternalApps
-        let entries = filteredApps.enumerated().map { AppListEntry(app: $0.element, index: $0.offset) }
-        let sizeSummary: String? = externalDriveURL == nil ? nil : AppListDisplaySizeSummary(apps: filteredApps).headerText
+        let snapshot = cachedPaneSnapshot(isLocal: false)
+        let entries = snapshot.entries
+        let sizeSummary: String? = externalDriveURL == nil ? nil : snapshot.sizeHeaderText
         return AppAlignedTableContainer {
             VStack(spacing: 0) {
             AppPaneHeader(
@@ -308,7 +352,7 @@ extension ContentView {
                                 nameLineLimit: nameLineLimit,
                                 showsStatus: !externalScanState.pendingIDs.contains(entry.id),
                                 showDeleteLinkButton: false,
-                                onDeleteLink: performDeleteLink,
+                                onDeleteLink: confirmDeleteLink,
                                 onResign: { performSingleResign(app: $0) },
                                 onRestoreSignature: performRestoreSignature,
                                 onRepairSignature: { signatureRepairApp = $0 },

@@ -24,8 +24,6 @@ struct AppRowView: View {
     var activeTaskStatus: String? = nil
     var onViewTask: (() -> Void)? = nil
 
-    @State private var deleteConfirmationRequest: WarningSheetRequest?
-
     var body: some View {
         AppMigrationListColumns {
             HStack(spacing: 11) {
@@ -74,14 +72,12 @@ struct AppRowView: View {
         } actions: {
             rowActions
         }
-        .appMeasureTableColumns()
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 6)
         .padding(.horizontal, 12)
         .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
         .contextMenu { if showsStatus { appMenuItems } }
-        .warningSheet($deleteConfirmationRequest)
     }
 
     private var canDeleteLink: Bool {
@@ -90,20 +86,6 @@ struct AppRowView: View {
 
     private var deleteActionTitle: String {
         app.status == AppStatus.orphanedLink ? "清理失效本地入口".localized : "删除本地入口".localized
-    }
-
-    private func presentDeleteConfirmation() {
-        deleteConfirmationRequest = WarningSheetRequest(
-            title: deleteActionTitle,
-            icon: "trash",
-            tint: AppPalette.danger,
-            intro: String(format: "确定删除「%@」的本地入口吗？外部应用文件会保留。".localized, app.displayName),
-            actions: [
-                WarningAction("直接删除".localized, style: .destructive) {
-                    onDeleteLink(app)
-                }
-            ]
-        )
     }
 
     @ViewBuilder
@@ -160,7 +142,7 @@ struct AppRowView: View {
 
             if canDeleteLink {
                 Divider()
-                Button(role: .destructive) { presentDeleteConfirmation() } label: {
+                Button(role: .destructive) { onDeleteLink(app) } label: {
                     Text(deleteActionTitle)
                 }
             }
@@ -272,7 +254,7 @@ struct AppRowView: View {
             if canDeleteLink {
                 items.append(.divider)
                 items.append(.action(title: deleteActionTitle, isDestructive: true) {
-                    presentDeleteConfirmation()
+                    onDeleteLink(app)
                 })
             }
         }

@@ -7,20 +7,6 @@
 
 import SwiftUI
 
-private struct BadgeTagLabel: View {
-    let label: AppBadgeLayout.Label
-
-    var body: some View {
-        let parts = label.displayParts
-        AppTagBadge(
-            icon: label.displayIcon,
-            prefix: parts.prefix,
-            text: parts.text,
-            tone: label.tone
-        )
-    }
-}
-
 /// 应用状态徽章视图（统一使用极简语义色盘与 `AppTagBadge`）
 struct StatusBadge: View {
     let app: AppItem
@@ -47,9 +33,15 @@ struct StatusBadge: View {
     }
 
     private func readOnlyBadge(_ label: AppBadgeLayout.Label) -> some View {
-        BadgeTagLabel(label: label)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(label.accessibilityTitle)
+        let parts = label.displayParts
+        return AppTagBadge(
+            icon: label.displayIcon,
+            prefix: parts.prefix,
+            text: parts.text,
+            tone: label.tone
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label.accessibilityTitle)
     }
 
     var body: some View {
@@ -100,10 +92,10 @@ struct StatusBadge: View {
             }
 
             if let signature = presentation.signature {
-                if signature.isTappable {
+                if signature.isTappable, let onRepairSignature {
                     TappableBadge(
                         badge: signature,
-                        action: onRepairSignature.map { handler in { handler(app) } },
+                        action: { onRepairSignature(app) },
                         actionHelp: app.signatureReplaced ? "查看修复步骤".localized : "检查签名".localized
                     )
                 } else {
@@ -165,19 +157,31 @@ private struct TappableBadge: View {
     var action: (() -> Void)? = nil
     var actionHelp: String = "查看修复步骤".localized
 
+    @ViewBuilder
     var body: some View {
         let label = badge.label
         let parts = label.displayParts
-        InteractiveTagBadge(
-            icon: label.displayIcon,
-            prefix: parts.prefix,
-            text: parts.text,
-            tone: label.tone,
-            accessibilityTitle: label.accessibilityTitle,
-            message: message,
-            action: action,
-            actionHelp: actionHelp
-        )
+        if message != nil || action != nil {
+            InteractiveTagBadge(
+                icon: label.displayIcon,
+                prefix: parts.prefix,
+                text: parts.text,
+                tone: label.tone,
+                accessibilityTitle: label.accessibilityTitle,
+                message: message,
+                action: action,
+                actionHelp: actionHelp
+            )
+        } else {
+            AppTagBadge(
+                icon: label.displayIcon,
+                prefix: parts.prefix,
+                text: parts.text,
+                tone: label.tone
+            )
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label.accessibilityTitle)
+        }
     }
 }
 
@@ -214,13 +218,15 @@ private struct InteractiveTagBadge: View {
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityTitle)
         .accessibilityHint(action == nil ? (message ?? "") : actionHelp)
-        .onHover { inside in
+        .onScrollAwareHover { inside in
             guard isPageActive else {
-                overBadge = false
+                if overBadge { overBadge = false }
                 return
             }
-            overBadge = inside
-            updateHover()
+            if overBadge != inside {
+                overBadge = inside
+                updateHover()
+            }
         }
         .background {
             if isPresented, let message {

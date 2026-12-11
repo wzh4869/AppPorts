@@ -40,9 +40,9 @@ struct SidebarSplitView<Sidebar: View, Content: View>: View {
                             shape.fill(
                                 LinearGradient(
                                     colors: [
-                                        Color.white.opacity(colorScheme == .dark ? 0.07 : 0.36),
+                                        Color.white.opacity(colorScheme == .dark ? 0.07 : 0.20),
                                         Color.clear,
-                                        Color.white.opacity(colorScheme == .dark ? 0.03 : 0.14)
+                                        Color.white.opacity(colorScheme == .dark ? 0.03 : 0.06)
                                     ],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
@@ -91,7 +91,7 @@ struct SidebarSplitView<Sidebar: View, Content: View>: View {
 
             // 透明调宽热区（告别旧版生硬的贯通竖向分割线）
             Color.clear
-                .frame(width: 7)
+                .frame(width: 5)
                 .contentShape(Rectangle())
                 .onHover { hovering in
                     if hovering { NSCursor.resizeLeftRight.set() }
@@ -135,4 +135,147 @@ private struct SidebarGlassMaterial: NSViewRepresentable {
     }
 
     func updateNSView(_ view: NSVisualEffectView, context: Context) {}
+}
+
+/// 将主窗口系统红绿灯内缩至悬浮侧边栏圆角卡片内部（`7pt` 卡片外边距 + `13pt` / `12pt` 内部留白），
+/// 同时与右侧 `52pt` 顶栏控件保持 `26pt` 垂直中线对齐。
+enum MainWindowTrafficLightLayout {
+    static let leadingInset: CGFloat = 20
+    static let topInset: CGFloat = 19
+    static let buttonStride: CGFloat = 20
+    static let containerHeight: CGFloat = 40
+
+    @MainActor
+    final class Observer {
+        private weak var observedWindow: NSWindow?
+        private weak var observedTitlebarView: NSView?
+        private weak var observedCloseButton: NSButton?
+        private var tokens: [NSObjectProtocol] = []
+        private var isApplying = false
+
+        deinit {
+            let center = NotificationCenter.default
+            for token in tokens {
+                center.removeObserver(token)
+            }
+        }
+
+        func attach(to window: NSWindow) {
+            let closeButton = window.standardWindowButton(.closeButton)
+            let titlebarView = closeButton?.superview
+            if observedWindow !== window || observedTitlebarView !== titlebarView || observedCloseButton !== closeButton {
+                removeObservers()
+                observedWindow = window
+                observedTitlebarView = titlebarView
+                observedCloseButton = closeButton
+                installObservers(for: window, titlebarView: titlebarView, closeButton: closeButton)
+            }
+            applyIfNeeded(to: window)
+        }
+
+        func applyIfNeeded(to window: NSWindow) {
+            guard !isApplying else { return }
+            isApplying = true
+            defer { isApplying = false }
+            MainWindowTrafficLightLayout.apply(to: window)
+        }
+
+        private func removeObservers() {
+            let center = NotificationCenter.default
+            for token in tokens {
+                center.removeObserver(token)
+            }
+            tokens.removeAll()
+        }
+
+        private func installObservers(for window: NSWindow, titlebarView: NSView?, closeButton: NSButton?) {
+            let center = NotificationCenter.default
+            let windowNotifications: [Notification.Name] = [
+                NSWindow.didResizeNotification,
+                NSWindow.didExitFullScreenNotification,
+                NSWindow.didBecomeKeyNotification,
+                NSWindow.didDeminiaturizeNotification
+            ]
+            for name in windowNotifications {
+                tokens.append(
+                    center.addObserver(forName: name, object: window, queue: .main) { [weak self, weak window] _ in
+                        Task { @MainActor in
+                            guard let self, let window else { return }
+                            self.applyIfNeeded(to: window)
+                        }
+                    }
+                )
+            }
+            for view in [titlebarView, closeButton].compactMap({ $0 }) {
+                view.postsFrameChangedNotifications = true
+                tokens.append(
+                    center.addObserver(forName: NSView.frameDidChangeNotification, object: view, queue: .main) { [weak self, weak window] _ in
+                        Task { @MainActor in
+                            guard let self, let window else { return }
+                            self.applyIfNeeded(to: window)
+                        }
+                    }
+                )
+            }
+        }
+    }
+
+    @MainActor
+    static func apply(to window: NSWindow) {
+        guard !window.styleMask.contains(.fullScreen) else { return }
+        guard let closeButton = window.standardWindowButton(.closeButton),
+              let titlebarView = closeButton.superview else { return }
+
+        if let containerView = titlebarView.superview,
+           let themeFrame = containerView.superview,
+           containerView !== window.contentView?.superview {
+            let targetContainerFrame = themeFrame.isFlipped
+                ? NSRect(x: 0, y: 0, width: themeFrame.bounds.width, height: containerHeight)
+                : NSRect(
+                    x: 0,
+                    y: themeFrame.bounds.height - containerHeight,
+                    width: themeFrame.bounds.width,
+                    height: containerHeight
+                )
+            if !framesNearlyEqual(containerView.frame, targetContainerFrame) {
+                containerView.frame = targetContainerFrame
+            }
+            if !framesNearlyEqual(titlebarView.frame, containerView.bounds) {
+                titlebarView.frame = containerView.bounds
+            }
+        }
+
+        let buttons: [NSButton] = [
+            closeButton,
+            window.standardWindowButton(.miniaturizeButton),
+            window.standardWindowButton(.zoomButton)
+        ].compactMap { $0 }
+
+        let isRTL = window.windowTitlebarLayoutDirection == .rightToLeft
+        var didMoveButton = false
+        for (index, button) in buttons.enumerated() {
+            let targetX = isRTL
+                ? (titlebarView.bounds.width - leadingInset - button.frame.width - CGFloat(index) * buttonStride)
+                : (leadingInset + CGFloat(index) * buttonStride)
+            let targetY = titlebarView.isFlipped
+                ? topInset
+                : (titlebarView.bounds.height - topInset - button.frame.height)
+            if abs(button.frame.origin.x - targetX) > 0.5 || abs(button.frame.origin.y - targetY) > 0.5 {
+                button.setFrameOrigin(NSPoint(x: targetX, y: targetY))
+                didMoveButton = true
+            }
+        }
+
+        if didMoveButton {
+            titlebarView.updateTrackingAreas()
+            titlebarView.needsDisplay = true
+        }
+    }
+
+    private static func framesNearlyEqual(_ lhs: NSRect, _ rhs: NSRect) -> Bool {
+        abs(lhs.origin.x - rhs.origin.x) <= 0.5
+            && abs(lhs.origin.y - rhs.origin.y) <= 0.5
+            && abs(lhs.size.width - rhs.size.width) <= 0.5
+            && abs(lhs.size.height - rhs.size.height) <= 0.5
+    }
 }

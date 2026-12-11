@@ -52,15 +52,19 @@ enum AppMetrics {
     static let sheetCornerRadius: CGFloat = 16
     static let dialogCornerRadius: CGFloat = sheetCornerRadius
 
-    static let toolbarHeight: CGFloat = 52
+    static let toolbarTopPadding: CGFloat = 8
+    static let toolbarBottomPadding: CGFloat = 2
+    static let toolbarHeight: CGFloat = 44
     static let toolbarControlHeight: CGFloat = 34
     static let segmentedPickerHeight: CGFloat = 34
     static let tableHeaderHeight: CGFloat = 28
     static let rowActionHeight: CGFloat = 26
     static let paneFooterHeight: CGFloat = 48
 
-    static let pageHorizontalInset: CGFloat = 10
-    static let pageBottomInset: CGFloat = 10
+    static let pageLeadingInset: CGFloat = 2
+    static let pageTrailingInset: CGFloat = 8
+    static let pageHorizontalInset: CGFloat = 8
+    static let pageBottomInset: CGFloat = 7
     static let sheetPadding: CGFloat = 24
     static let dialogPadding: CGFloat = sheetPadding
     static let hairlineOpacity: Double = 0.08

@@ -110,8 +110,10 @@ extension ContentView {
             let rows = AppListCacheStore.shared.load(pane, source: source, sizes: sizeCache)
             if !rows.isEmpty {
                 AppLogger.shared.logContext("恢复首页应用清单", details: [("pane", pane.rawValue), ("count", String(rows.count))], level: "TRACE")
-                if pane == .local || !diskEjection.suppressesVolumeAccess(at: externalDriveURL) {
-                    AppIconLoader.shared.prewarm(rows.map(\.displayURL))
+                let isActivePane = (pane == .local && selectedAppsPane == .local)
+                    || (pane == .external && selectedAppsPane == .external && !diskEjection.suppressesVolumeAccess(at: externalDriveURL))
+                if isActivePane {
+                    AppIconLoader.shared.prewarm(Array(rows.prefix(40).map(\.displayURL)))
                 }
             }
             return rows
@@ -248,12 +250,13 @@ extension ContentView {
             apps = mergeLocalApps(apps, with: batch)
         }
 
+        let migrationService = AppMigrationService()
         for app in apps {
             guard await MainActor.run(body: { isCurrentScan(request, isLocal: true) && !operationState.isBusy }) else { break }
-            _ = AppPortalMaintenance.refreshEntries(at: app.path, expectedGeneration: maintenanceGeneration)
+            _ = AppPortalMaintenance.refreshEntries(at: app.path, expectedGeneration: maintenanceGeneration, service: migrationService)
         }
         guard await MainActor.run(body: { isCurrentScan(request, isLocal: true) }) else { return [] }
-        let retired = AppMigrationService().reconcileHomebrew(expectedGeneration: maintenanceGeneration)
+        let retired = migrationService.reconcileHomebrew(expectedGeneration: maintenanceGeneration)
         if !retired.isEmpty { apps.removeAll { retired.contains(HomebrewCaskRouting.localPath($0.path)) } }
         do { try AppSearchRecordStore.shared.reconcileLocalPresence() }
         catch { AppLogger.shared.logError("核对本地入口搜索状态失败", error: error) }

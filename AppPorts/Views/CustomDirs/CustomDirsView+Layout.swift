@@ -13,9 +13,9 @@ extension CustomDirsView {
                     }
                 }
                 .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
-                .padding(.horizontal, AppMetrics.pageHorizontalInset)
+                .padding(.leading, AppMetrics.pageLeadingInset)
+                .padding(.trailing, AppMetrics.pageTrailingInset)
                 .padding(.bottom, AppMetrics.pageBottomInset)
-                .padding(.top, 2)
             }
         }
         .frame(maxWidth: isActive ? .infinity : 0, maxHeight: isActive ? .infinity : 0, alignment: .topLeading)
@@ -327,7 +327,7 @@ extension CustomDirsView {
     }
 
     func directoryColumnHeader(sorting: Binding<ContentView.AppListSort>) -> some View {
-        AppTableColumnHeaderBar(leadingInset: 12, trailingInset: 12, horizontalMargin: 8, topPadding: 4) {
+        AppTableColumnHeaderBar(leadingInset: 12, trailingInset: 12, horizontalMargin: 4, topPadding: 2) {
             AppListColumns {
                 AppSortableColumnButton(
                     title: "名称".localized,

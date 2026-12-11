@@ -78,6 +78,21 @@ extension ContentView {
         selectedExternalApps.removeAll()
     }
     
+    func confirmDeleteLink(app: AppItem) {
+        let deleteTitle = app.status == AppStatus.orphanedLink ? "清理失效本地入口".localized : "删除本地入口".localized
+        deleteLinkConfirmationRequest = WarningSheetRequest(
+            title: deleteTitle,
+            icon: "trash",
+            tint: AppPalette.danger,
+            intro: String(format: "确定删除「%@」的本地入口吗？外部应用文件会保留。".localized, app.displayName),
+            actions: [
+                WarningAction("直接删除".localized, style: .destructive) {
+                    performDeleteLink(app: app)
+                }
+            ]
+        )
+    }
+
     func performDeleteLink(app: AppItem) {
         if let job = activeJob(for: app) { migrationTasks.openJobDetail(job); return }
         guard let activityToken = operationState.begin() else { return }

@@ -150,7 +150,6 @@ final class AppSearchRecordStore: @unchecked Sendable {
 
     private func mutate(_ body: (inout [AppSearchRecord]) throws -> Void) throws {
         lock.lock(); defer { lock.unlock() }
-        try WriterAdmission.recheck(dataDirectory: fileURL.deletingLastPathComponent())
         let original = try read()
         var records = original
         try body(&records)

@@ -142,17 +142,26 @@ extension View {
     func appLiquidGlassFloatingPanel(cornerRadius: CGFloat = 12) -> some View {
         modifier(AppLiquidGlassFloatingPanelModifier(cornerRadius: cornerRadius))
     }
-
-    func appMeasureTableColumns() -> some View {
-        modifier(AppTableColumnsMeasureModifier())
-    }
 }
 
-// MARK: - 列表列头与 NSTableView 行内容实时水平像素对齐（纯 AppKit 局部坐标，免疫离屏偏移）
+// MARK: - 列表列头与 NSTableView 行内容实时水平像素对齐（表级单次测量，零行内桥接）
 
 struct AppTableColumnInsets: Equatable {
     let leading: CGFloat
     let trailing: CGFloat
+}
+
+/// 引用相等的边距上报盒：避免在 `EnvironmentValues` 中注入非 `Equatable` 闭包导致子视图 Diff 击穿。
+final class AppTableInsetsReporter: Equatable {
+    var onReport: ((AppTableColumnInsets) -> Void)?
+
+    static func == (lhs: AppTableInsetsReporter, rhs: AppTableInsetsReporter) -> Bool {
+        lhs === rhs
+    }
+
+    func report(_ insets: AppTableColumnInsets) {
+        onReport?(insets)
+    }
 }
 
 private struct AppMeasuredTableColumnInsetsKey: EnvironmentKey {
@@ -160,7 +169,7 @@ private struct AppMeasuredTableColumnInsetsKey: EnvironmentKey {
 }
 
 private struct AppTableInsetsReporterKey: EnvironmentKey {
-    static let defaultValue: ((AppTableColumnInsets) -> Void)? = nil
+    static let defaultValue: AppTableInsetsReporter? = nil
 }
 
 extension EnvironmentValues {
@@ -169,89 +178,15 @@ extension EnvironmentValues {
         set { self[AppMeasuredTableColumnInsetsKey.self] = newValue }
     }
 
-    var appTableInsetsReporter: ((AppTableColumnInsets) -> Void)? {
+    var appTableInsetsReporter: AppTableInsetsReporter? {
         get { self[AppTableInsetsReporterKey.self] }
         set { self[AppTableInsetsReporterKey.self] = newValue }
     }
 }
 
-final class AppColumnsSpanMarkerNSView: NSView {
-    var onReport: ((AppTableColumnInsets) -> Void)?
-    private var lastReported: AppTableColumnInsets?
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        reportIfPossible()
-    }
-
-    override func layout() {
-        super.layout()
-        reportIfPossible()
-    }
-
-    private func reportIfPossible() {
-        guard window != nil, bounds.width > 40, let onReport else { return }
-        var current = superview
-        var scrollView: NSScrollView?
-        var hops = 0
-        while let view = current, hops < 10 {
-            if let sv = view as? NSScrollView {
-                scrollView = sv
-                break
-            }
-            current = view.superview
-            hops += 1
-        }
-        guard let scrollView, scrollView.bounds.width > 80 else { return }
-        // Pure local NSView transform between row columns and enclosing NSScrollView:
-        // completely invariant to SwiftUI .offset(x: 100_000) page isolation.
-        let rectInScroll = scrollView.convert(bounds, from: self)
-        let leading = (rectInScroll.minX * 2).rounded() / 2
-        let trailing = ((scrollView.bounds.width - rectInScroll.maxX) * 2).rounded() / 2
-        guard leading >= 4, leading <= 64, trailing >= 4, trailing <= 64 else { return }
-        let next = AppTableColumnInsets(leading: leading, trailing: trailing)
-        guard next != lastReported else { return }
-        lastReported = next
-        DispatchQueue.main.async {
-            onReport(next)
-        }
-    }
-}
-
-private struct AppColumnsSpanMarkerRepresentable: NSViewRepresentable {
-    let onReport: ((AppTableColumnInsets) -> Void)?
-
-    func makeNSView(context: Context) -> AppColumnsSpanMarkerNSView {
-        let view = AppColumnsSpanMarkerNSView(frame: .zero)
-        view.onReport = onReport
-        return view
-    }
-
-    func updateNSView(_ nsView: AppColumnsSpanMarkerNSView, context: Context) {
-        nsView.onReport = onReport
-    }
-}
-
-private struct AppTableColumnsMeasureModifier: ViewModifier {
-    @Environment(\.appTableInsetsReporter) private var reporter
-
-    func body(content: Content) -> some View {
-        if let reporter {
-            content.background(
-                AppColumnsSpanMarkerRepresentable(onReport: reporter)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            )
-        } else {
-            content
-        }
-    }
-}
-
 struct AppAlignedTableContainer<Content: View>: View {
     @State private var measuredInsets: AppTableColumnInsets?
+    @State private var reporter = AppTableInsetsReporter()
     @ViewBuilder let content: Content
 
     init(@ViewBuilder content: () -> Content) {
@@ -259,13 +194,14 @@ struct AppAlignedTableContainer<Content: View>: View {
     }
 
     var body: some View {
-        content
-            .environment(\.appMeasuredTableColumnInsets, measuredInsets)
-            .environment(\.appTableInsetsReporter) { updated in
-                if measuredInsets != updated {
-                    measuredInsets = updated
-                }
+        reporter.onReport = { updated in
+            if measuredInsets != updated {
+                measuredInsets = updated
             }
+        }
+        return content
+            .environment(\.appMeasuredTableColumnInsets, measuredInsets)
+            .environment(\.appTableInsetsReporter, reporter)
     }
 }
 

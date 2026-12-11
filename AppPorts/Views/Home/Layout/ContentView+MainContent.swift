@@ -47,8 +47,9 @@ extension ContentView {
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
                 .appLiquidGlassCard(cornerRadius: AppMetrics.cardCornerRadius, tint: .accentColor)
-                .padding(.horizontal, AppMetrics.pageHorizontalInset)
-                .padding(.top, 6)
+                .padding(.leading, AppMetrics.pageLeadingInset)
+                .padding(.trailing, AppMetrics.pageTrailingInset)
+                .padding(.top, 2)
             }
 
             // MARK: - 主内容区（按需挂载当前页列表视图树，保留已访问页的内存状态）
@@ -76,10 +77,15 @@ extension ContentView {
                         toolDirsSearchText: $toolDirsSearchText,
                         toolDirsScopeFilter: toolDirsScopeFilter,
                         appSearchText: $appDataSearchText,
+                        appDataScopeFilter: appDataScopeFilter,
                         onBatchSizingChanged: { isAppDataBatchSizing = $0 },
                         onToolDirCountsChanged: { localCount, migratedCount in
                             toolDirsLocalCount = localCount
                             toolDirsMigratedCount = migratedCount
+                        },
+                        onAppDataCountsChanged: { unmigratedCount, migratedCount in
+                            appDataUnmigratedCount = unmigratedCount
+                            appDataMigratedCount = migratedCount
                         },
                         onSelectExternalDrive: openPanelForExternalDrive,
                         onRepairSignature: { app in signatureRepairApp = app },
@@ -117,9 +123,9 @@ extension ContentView {
                             }
                         }
                         .transaction { $0.animation = nil }
-                        .padding(.horizontal, AppMetrics.pageHorizontalInset)
+                        .padding(.leading, AppMetrics.pageLeadingInset)
+                        .padding(.trailing, AppMetrics.pageTrailingInset)
                         .padding(.bottom, AppMetrics.pageBottomInset)
-                        .padding(.top, 2)
                     }
                     .equatable()
                     .disabled(operationState.blocksInteraction)
@@ -184,8 +190,9 @@ extension ContentView {
                             dataDirsRefreshTrigger += 1
                         }
                     } else {
-                        toolbarSearchField(target: .appDirs, placeholder: "搜索应用...".localized, text: $appDataSearchText)
+                        appDataScopeSwitcher
                         Spacer(minLength: 10)
+                        toolbarSearchField(target: .appDirs, placeholder: "搜索应用...".localized, text: $appDataSearchText)
                         appDataSortMenu
                         toolbarRefreshButton(isRefreshing: isDataDirsScanning) {
                             dataDirsRefreshTrigger += 1
@@ -215,8 +222,10 @@ extension ContentView {
                 }
             }
         }
-        .padding(.horizontal, AppMetrics.pageHorizontalInset)
-        .frame(height: AppMetrics.toolbarHeight)
+        .padding(.leading, AppMetrics.pageLeadingInset)
+        .padding(.trailing, AppMetrics.pageTrailingInset)
+        .padding(.top, AppMetrics.toolbarTopPadding)
+        .padding(.bottom, AppMetrics.toolbarBottomPadding)
         .background(AppSurfaceColors.canvas)
     }
 
@@ -298,7 +307,7 @@ extension ContentView {
         }
         .padding(.horizontal, 5)
         .padding(.bottom, 10)
-        .padding(.top, 32)
+        .padding(.top, 38)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 

@@ -317,7 +317,7 @@ struct AppRowActionButton: View {
             .contentShape(Capsule())
         }
         .buttonStyle(AppPressButtonStyle())
-        .onHover { isHovered = $0 }
+        .onScrollAwareHover { if isHovered != $0 { isHovered = $0 } }
         .accessibilityLabel(title)
         .help(helpText ?? title)
     }

@@ -16,14 +16,14 @@ enum AppSurfaceColors {
 
     static let opaqueSidebar = Color(nsColor: NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(white: 0.15, alpha: 1)
-            : NSColor(white: 0.95, alpha: 1)
+            ? NSColor(srgbRed: 41 / 255, green: 43 / 255, blue: 47 / 255, alpha: 1)
+            : NSColor(srgbRed: 232 / 255, green: 234 / 255, blue: 238 / 255, alpha: 1)
     })
 
     static func sidebarTint(for scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(.sRGB, red: 0.08, green: 0.09, blue: 0.11, opacity: 0.42)
-            : Color.white.opacity(0.46)
+            ? Color(.sRGB, red: 0.13, green: 0.14, blue: 0.16, opacity: 0.46)
+            : Color(.sRGB, red: 224 / 255, green: 226 / 255, blue: 231 / 255, opacity: 0.54)
     }
 }
 
@@ -50,12 +50,14 @@ struct AppLiquidGlassGroup<Content: View>: View {
     }
 }
 
-/// 顶栏胶囊与悬浮控件的统一液态玻璃表面（macOS 26+ 原生 `glassEffect` + 弯月面边缘高光，旧系统自动降级）。
-struct AppLiquidGlassCapsuleModifier: ViewModifier {
+/// 顶栏胶囊、列表选中行与悬浮控件的统一原生液态玻璃表面（macOS 26+ 原生 `glassEffect` + 弯月面边缘高光，旧系统自动降级）。
+struct AppLiquidGlassShapeModifier<S: InsettableShape>: ViewModifier {
+    let shape: S
     var tint: Color? = nil
     var interactive: Bool = true
     var isHovered: Bool = false
     var isEnabled: Bool = true
+    var showsShadow: Bool = true
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -89,7 +91,8 @@ struct AppLiquidGlassCapsuleModifier: ViewModifier {
     }
 
     private var shadowColor: Color {
-        colorScheme == .dark
+        guard showsShadow else { return .clear }
+        return colorScheme == .dark
             ? Color.black.opacity(0.28)
             : Color.black.opacity(isHovered ? 0.075 : 0.05)
     }
@@ -99,64 +102,59 @@ struct AppLiquidGlassCapsuleModifier: ViewModifier {
         if reduceTransparency {
             content
                 .background(
-                    Capsule()
-                        .fill(tint.map { $0.opacity(0.14) } ?? AppSurfaceColors.content)
+                    shape.fill(tint.map { $0.opacity(0.14) } ?? AppSurfaceColors.content)
                 )
                 .overlay(
-                    Capsule()
-                        .strokeBorder(
-                            tint.map { $0.opacity(0.32) } ?? AppPalette.controlBorder,
-                            lineWidth: 1
-                        )
+                    shape.strokeBorder(
+                        tint.map { $0.opacity(0.32) } ?? AppPalette.controlBorder,
+                        lineWidth: 1
+                    )
                 )
         } else if #available(macOS 26.0, *) {
             let baseGlass: Glass = tint.map { Glass.regular.tint($0.opacity(colorScheme == .dark ? 0.26 : 0.16)) } ?? .regular
             let glass = (interactive && isEnabled) ? baseGlass.interactive() : baseGlass
             content
-                .glassEffect(glass, in: Capsule())
+                .glassEffect(glass, in: shape)
                 .overlay(
-                    Capsule()
+                    shape
                         .inset(by: 0.5)
                         .strokeBorder(rimGradient, lineWidth: 0.8)
                         .allowsHitTesting(false)
                 )
                 .overlay(
-                    Capsule()
+                    shape
                         .strokeBorder(outerContourColor, lineWidth: 0.65)
                         .allowsHitTesting(false)
                 )
-                .shadow(color: shadowColor, radius: 4, x: 0, y: 1.5)
+                .shadow(color: shadowColor, radius: showsShadow ? 4 : 0, x: 0, y: showsShadow ? 1.5 : 0)
         } else {
             content
                 .background {
                     ZStack {
-                        Capsule()
-                            .fill(.ultraThinMaterial)
-                        Capsule()
-                            .fill(
-                                colorScheme == .dark
-                                    ? Color.white.opacity(isHovered ? 0.09 : 0.055)
-                                    : Color.white.opacity(isHovered ? 0.78 : 0.66)
-                            )
+                        shape.fill(.ultraThinMaterial)
+                        shape.fill(
+                            colorScheme == .dark
+                                ? Color.white.opacity(isHovered ? 0.09 : 0.055)
+                                : Color.white.opacity(isHovered ? 0.78 : 0.66)
+                        )
                         if let tint {
-                            Capsule()
-                                .fill(tint.opacity(colorScheme == .dark ? 0.18 : 0.11))
+                            shape.fill(tint.opacity(colorScheme == .dark ? 0.24 : 0.19))
                         }
                     }
                 }
-                .clipShape(Capsule())
+                .clipShape(shape)
                 .overlay(
-                    Capsule()
+                    shape
                         .inset(by: 0.5)
                         .strokeBorder(rimGradient, lineWidth: 0.9)
                         .allowsHitTesting(false)
                 )
                 .overlay(
-                    Capsule()
+                    shape
                         .strokeBorder(outerContourColor, lineWidth: 0.75)
                         .allowsHitTesting(false)
                 )
-                .shadow(color: shadowColor, radius: 4, x: 0, y: 1.5)
+                .shadow(color: shadowColor, radius: showsShadow ? 4 : 0, x: 0, y: showsShadow ? 1.5 : 0)
         }
     }
 }
@@ -364,7 +362,7 @@ struct AppLiquidGlassSlidingThumb: View {
     }
 }
 
-/// 纯矢量 macOS 27 清透玻璃列表行选中与悬停胶囊（零 `CABackdropLayer` 与离屏阴影，守住 120Hz 滚动热路径预算）。
+/// 列表行选中与悬停背景：仅选中行按与顶栏「+ 添加目录迁移」同源的原生 `.glassEffect` 渲染，未选中行零 `CABackdropLayer`。
 struct AppRowSelectionBackground: View {
     let isSelected: Bool
     let isHovered: Bool
@@ -373,47 +371,33 @@ struct AppRowSelectionBackground: View {
     var verticalInset: CGFloat = 1.5
 
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        ZStack {
+        Group {
             if isSelected {
-                if reduceTransparency {
-                    shape.fill(AppSurfaceColors.content)
-                    shape.fill(Color.accentColor.opacity(0.14))
-                    shape.strokeBorder(Color.accentColor.opacity(0.45), lineWidth: 1.2)
-                } else if colorScheme == .dark {
-                    shape.fill(Color.white.opacity(0.085))
-                    shape.fill(Color.accentColor.opacity(isHovered ? 0.20 : 0.16))
-                    shape.inset(by: 0.5).strokeBorder(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.28), Color.accentColor.opacity(0.36)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 0.9
+                Color.clear
+                    .modifier(
+                        AppLiquidGlassShapeModifier(
+                            shape: shape,
+                            tint: .accentColor,
+                            interactive: false,
+                            isHovered: isHovered,
+                            isEnabled: true,
+                            showsShadow: false
+                        )
                     )
-                } else {
-                    shape.fill(Color.white.opacity(isHovered ? 0.92 : 0.86))
-                    shape.fill(Color.accentColor.opacity(isHovered ? 0.115 : 0.09))
-                    shape.inset(by: 0.5).strokeBorder(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.96), Color.accentColor.opacity(0.24)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.95
-                    )
-                    shape.strokeBorder(Color.accentColor.opacity(0.24), lineWidth: 0.65)
-                }
             } else if isHovered {
-                shape.fill(colorScheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.56))
-                shape.strokeBorder(
-                    colorScheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.045),
-                    lineWidth: 0.6
-                )
+                ZStack {
+                    shape.fill(colorScheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.56))
+                    shape.strokeBorder(
+                        colorScheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.045),
+                        lineWidth: 0.6
+                    )
+                }
+            } else {
+                Color.clear
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -432,7 +416,8 @@ extension View {
         isEnabled: Bool = true
     ) -> some View {
         modifier(
-            AppLiquidGlassCapsuleModifier(
+            AppLiquidGlassShapeModifier(
+                shape: Capsule(),
                 tint: tint,
                 interactive: interactive,
                 isHovered: isHovered,

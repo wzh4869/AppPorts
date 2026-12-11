@@ -7,18 +7,12 @@ struct AppListEntry: Identifiable {
     let app: AppItem
     let index: Int
 
-    init(app: AppItem, index: Int) {
-        self.id = app.id
-        self.app = app
-        self.index = index
-    }
+    init(app: AppItem, index: Int) { self.id = app.id; self.app = app; self.index = index }
 }
 
 /// Shared column widths keep the list header and application rows aligned.
 struct AppListColumns<Name: View, Size: View, Actions: View>: View {
-    @ViewBuilder var name: Name
-    @ViewBuilder var size: Size
-    @ViewBuilder var actions: Actions
+    @ViewBuilder var name: Name; @ViewBuilder var size: Size; @ViewBuilder var actions: Actions
 
     var body: some View {
         HStack(spacing: 12) {
@@ -31,10 +25,7 @@ struct AppListColumns<Name: View, Size: View, Actions: View>: View {
 
 /// Shared column widths for the App Migration table (`名称 | 状态 | 大小 | 操作`).
 struct AppMigrationListColumns<Name: View, Status: View, Size: View, Actions: View>: View {
-    @ViewBuilder var name: Name
-    @ViewBuilder var status: Status
-    @ViewBuilder var size: Size
-    @ViewBuilder var actions: Actions
+    @ViewBuilder var name: Name; @ViewBuilder var status: Status; @ViewBuilder var size: Size; @ViewBuilder var actions: Actions
 
     var body: some View {
         HStack(spacing: 12) {
@@ -48,9 +39,7 @@ struct AppMigrationListColumns<Name: View, Status: View, Size: View, Actions: Vi
 
 /// Shared column widths for the Tool Directories table (`名称 | 大小 | 说明与更多操作`).
 struct ToolDirListColumns<Name: View, Size: View, Actions: View>: View {
-    @ViewBuilder var name: Name
-    @ViewBuilder var size: Size
-    @ViewBuilder var actions: Actions
+    @ViewBuilder var name: Name; @ViewBuilder var size: Size; @ViewBuilder var actions: Actions
 
     var body: some View {
         HStack(spacing: 12) {
@@ -119,52 +108,64 @@ struct AppListRowAppearance: ViewModifier {
     let isSelected: Bool
     var index: Int = 0
     var showsTopDivider: Bool = false
+    var cornerRadius: CGFloat = 11
+    var horizontalInset: CGFloat = 4
+    var verticalInset: CGFloat = 1.5
     @State private var isHovered = false
 
     func body(content: Content) -> some View {
         content
-            .listRowBackground(
-                AppRowSelectionBackground(
-                    isSelected: isSelected,
-                    isHovered: isHovered
-                )
-            )
-            .onHover { hovering in
-                if isHovered != hovering { isHovered = hovering }
-            }
+            .listRowBackground(AppRowSelectionBackground(
+                isSelected: isSelected, isHovered: isHovered,
+                cornerRadius: cornerRadius, horizontalInset: horizontalInset, verticalInset: verticalInset
+            ))
+            .onScrollAwareHover { hovering in if isHovered != hovering { isHovered = hovering } }
     }
 }
 
-/// Suppresses AppKit's opaque blue table selection bar and adds click-to-deselect, empty-area clear, and Esc clear.
+/// Suppresses AppKit's opaque blue table selection bar, measures table column insets once at table level,
+/// and adds click-to-deselect, empty-area clear, and Esc clear.
 struct AppListSelectionAppearance: NSViewRepresentable {
     var onClearSelection: (() -> Void)? = nil
+    var rowContentHorizontalInset: CGFloat = 16
+    @Environment(\.appTableInsetsReporter) private var insetsReporter
 
     func makeNSView(context: Context) -> SelectionView {
         let view = SelectionView()
         view.onClearSelection = onClearSelection
+        view.insetsReporter = insetsReporter
+        view.rowContentHorizontalInset = rowContentHorizontalInset
         return view
     }
 
     func updateNSView(_ nsView: SelectionView, context: Context) {
         nsView.onClearSelection = onClearSelection
+        nsView.insetsReporter = insetsReporter
+        if nsView.rowContentHorizontalInset != rowContentHorizontalInset {
+            nsView.rowContentHorizontalInset = rowContentHorizontalInset
+            nsView.resetMeasuredInsets()
+        }
         nsView.updateSelectionAppearance()
     }
 
     final class SelectionView: NSView {
         var onClearSelection: (() -> Void)?
+        var insetsReporter: AppTableInsetsReporter?
+        var rowContentHorizontalInset: CGFloat = 16
         private weak var configuredTable: NSTableView?
         private var updateScheduled = false
         private var eventMonitor: Any?
+        private var frameObservers: [NSObjectProtocol] = []
         private var rewroteCommandEventNumber: Int?
+        private var lastReportedInsets: AppTableColumnInsets?
+        private var lastMeasuredSignature: (tableWidth: CGFloat, scrollWidth: CGFloat, hasRow: Bool)?
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if window == nil {
-                configuredTable = nil
-                removeMonitor()
+                configuredTable = nil; removeMonitor(); removeFrameObservers()
             } else {
-                installMonitorIfNeeded()
-                updateSelectionAppearance()
+                installMonitorIfNeeded(); updateSelectionAppearance()
             }
         }
 
@@ -175,35 +176,88 @@ struct AppListSelectionAppearance: NSViewRepresentable {
 
         deinit {
             if let monitor = eventMonitor { NSEvent.removeMonitor(monitor) }
+            for observer in frameObservers { NotificationCenter.default.removeObserver(observer) }
         }
 
+        func resetMeasuredInsets() { lastMeasuredSignature = nil; lastReportedInsets = nil }
+
         func updateSelectionAppearance() {
-            if let table = configuredTable, table.window != nil {
-                applyTableAppearance(table)
-                return
-            }
+            if let table = configuredTable, table.window != nil { applyTableAppearance(table, measureInsets: true); return }
             guard window != nil, !updateScheduled else { return }
             updateScheduled = true
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                self.updateScheduled = false
-                self.focusRingType = .none
+                self.updateScheduled = false; self.focusRingType = .none
                 if let table = self.findOwningTableView() {
                     self.configuredTable = table
-                    self.applyTableAppearance(table)
+                    self.observeTableFrames(for: table)
+                    self.applyTableAppearance(table, measureInsets: true)
                 }
             }
         }
 
-        private func applyTableAppearance(_ table: NSTableView) {
+        private func applyTableAppearance(_ table: NSTableView, measureInsets: Bool = false) {
             table.focusRingType = .none
             table.allowsEmptySelection = true
             if !table.gridStyleMask.isEmpty { table.gridStyleMask = [] }
             if table.selectionHighlightStyle != .none { table.selectionHighlightStyle = .none }
             if table.backgroundColor != .clear { table.backgroundColor = .clear }
-            if let scrollView = table.enclosingScrollView, scrollView.drawsBackground {
-                scrollView.drawsBackground = false
+            if let scrollView = table.enclosingScrollView, scrollView.drawsBackground { scrollView.drawsBackground = false }
+            if measureInsets { reportColumnInsetsIfNeeded(for: table) }
+        }
+
+        private func observeTableFrames(for table: NSTableView) {
+            removeFrameObservers()
+            guard insetsReporter != nil else { return }
+            table.postsFrameChangedNotifications = true
+            var targets: [NSView] = [table]
+            if let contentView = table.enclosingScrollView?.contentView {
+                contentView.postsFrameChangedNotifications = true
+                targets.append(contentView)
             }
+            frameObservers = targets.map { target in
+                NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: target, queue: .main) { [weak self, weak table] _ in
+                    guard let self, let table else { return }
+                    self.reportColumnInsetsIfNeeded(for: table)
+                }
+            }
+        }
+
+        private func removeFrameObservers() {
+            for observer in frameObservers { NotificationCenter.default.removeObserver(observer) }
+            frameObservers.removeAll()
+        }
+
+        private func firstNonGroupRow(in table: NSTableView) -> Int? {
+            let limit = min(table.numberOfRows, 16)
+            for row in 0..<limit {
+                if table.delegate?.tableView?(table, isGroupRow: row) == true { continue }
+                if table.rowView(atRow: row, makeIfNecessary: false)?.isGroupRowStyle == true { continue }
+                return row
+            }
+            return nil
+        }
+
+        private func reportColumnInsetsIfNeeded(for table: NSTableView) {
+            guard let insetsReporter,
+                  let scrollView = table.enclosingScrollView,
+                  scrollView.bounds.width > 80,
+                  table.numberOfColumns > 0 else { return }
+            let sampleRow = firstNonGroupRow(in: table)
+            let signature = (table.bounds.width, scrollView.bounds.width, sampleRow != nil)
+            if let last = lastMeasuredSignature, last == signature, lastReportedInsets != nil { return }
+            let baseRect = sampleRow.map { table.frameOfCell(atColumn: 0, row: $0) }
+                ?? table.rect(ofColumn: 0).insetBy(dx: table.intercellSpacing.width * 0.5, dy: 0)
+            guard baseRect.width > 40 else { return }
+            let cellInScroll = scrollView.convert(baseRect, from: table)
+            let leading = ((cellInScroll.minX + rowContentHorizontalInset) * 2).rounded() / 2
+            let trailing = ((scrollView.bounds.width - cellInScroll.maxX + rowContentHorizontalInset) * 2).rounded() / 2
+            guard leading >= 4, leading <= 64, trailing >= 4, trailing <= 64 else { return }
+            lastMeasuredSignature = signature
+            let next = AppTableColumnInsets(leading: leading, trailing: trailing)
+            guard next != lastReportedInsets else { return }
+            lastReportedInsets = next
+            DispatchQueue.main.async { insetsReporter.report(next) }
         }
 
         private func findOwningTableView() -> NSTableView? {
@@ -211,30 +265,21 @@ struct AppListSelectionAppearance: NSViewRepresentable {
             var candidates: [NSTableView] = []
             var seen = Set<ObjectIdentifier>()
             var ancestor = superview
-            var hops = 0
-            while let view = ancestor, hops < 12 {
-                if view is NSSplitView { break }
+            for _ in 0..<12 {
+                guard let view = ancestor, !(view is NSSplitView) else { break }
                 view.focusRingType = .none
                 collectTableViews(in: view, seen: &seen, into: &candidates)
                 if view === window?.contentView { break }
                 ancestor = view.superview
-                hops += 1
             }
             guard !candidates.isEmpty else { return nil }
-            guard myRect.width > 1, myRect.height > 1 else {
-                return candidates.count == 1 ? candidates[0] : nil
-            }
-            var bestTable: NSTableView?
-            var bestArea: CGFloat = 0
+            guard myRect.width > 1, myRect.height > 1 else { return candidates.count == 1 ? candidates[0] : nil }
+            var bestTable: NSTableView?; var bestArea: CGFloat = 0
             for table in candidates {
                 let container = table.enclosingScrollView ?? table
-                let rect = container.convert(container.bounds, to: nil)
-                let overlap = rect.intersection(myRect)
+                let overlap = container.convert(container.bounds, to: nil).intersection(myRect)
                 let area = overlap.isNull ? 0 : overlap.width * overlap.height
-                if area > bestArea {
-                    bestArea = area
-                    bestTable = table
-                }
+                if area > bestArea { bestArea = area; bestTable = table }
             }
             return bestTable
         }
@@ -270,17 +315,12 @@ struct AppListSelectionAppearance: NSViewRepresentable {
         }
 
         private func handleLocalEvent(_ event: NSEvent) -> NSEvent? {
-            guard let window = self.window,
-                  let table = configuredTable,
-                  table.window === window,
-                  !isHiddenOrHasHiddenAncestor,
-                  !table.isHiddenOrHasHiddenAncestor else { return event }
+            guard let window = self.window, let table = configuredTable, table.window === window,
+                  !isHiddenOrHasHiddenAncestor, !table.isHiddenOrHasHiddenAncestor else { return event }
             applyTableAppearance(table)
             let scrollContainer = table.enclosingScrollView ?? table
             let visibleRect = scrollContainer.convert(scrollContainer.bounds, to: nil)
-            guard let contentBounds = window.contentView?.bounds, visibleRect.intersects(contentBounds) else {
-                return event
-            }
+            guard let contentBounds = window.contentView?.bounds, visibleRect.intersects(contentBounds) else { return event }
 
             switch event.type {
             case .leftMouseUp:
@@ -296,9 +336,7 @@ struct AppListSelectionAppearance: NSViewRepresentable {
                 guard flags.intersection([.command, .shift, .control, .option]).isEmpty else { return event }
                 if let clipView = table.enclosingScrollView?.contentView {
                     guard clipView.bounds.contains(clipView.convert(event.locationInWindow, from: nil)) else { return event }
-                } else {
-                    guard visibleRect.contains(event.locationInWindow) else { return event }
-                }
+                } else if !visibleRect.contains(event.locationInWindow) { return event }
                 let clickedRow = table.row(at: table.convert(event.locationInWindow, from: nil))
                 if clickedRow < 0 {
                     if !table.selectedRowIndexes.isEmpty, !isInteractiveControlHit(at: event.locationInWindow, in: table) {
@@ -312,15 +350,11 @@ struct AppListSelectionAppearance: NSViewRepresentable {
                 }
                 return event
             case .keyDown:
-                guard event.keyCode == 53,
-                      event.window === window,
-                      window === NSApp.keyWindow,
-                      window.attachedSheet == nil,
-                      (window.childWindows ?? []).isEmpty else { return event }
+                guard event.keyCode == 53, event.window === window, window === NSApp.keyWindow,
+                      window.attachedSheet == nil, (window.childWindows ?? []).isEmpty else { return event }
                 let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
                 guard flags.intersection([.command, .shift, .control, .option]).isEmpty,
-                      !(window.firstResponder is NSTextView),
-                      !table.selectedRowIndexes.isEmpty else { return event }
+                      !(window.firstResponder is NSTextView), !table.selectedRowIndexes.isEmpty else { return event }
                 clearSelection(on: table)
                 return nil
             default:
@@ -328,48 +362,34 @@ struct AppListSelectionAppearance: NSViewRepresentable {
             }
         }
 
-        private func clearSelection(on table: NSTableView) {
-            table.deselectAll(nil)
-            onClearSelection?()
-        }
+        private func clearSelection(on table: NSTableView) { table.deselectAll(nil); onClearSelection?() }
 
         private func eventWithCommand(from event: NSEvent) -> NSEvent {
             NSEvent.mouseEvent(
-                with: event.type,
-                location: event.locationInWindow,
-                modifierFlags: event.modifierFlags.union(.command),
-                timestamp: event.timestamp,
-                windowNumber: event.windowNumber,
-                context: nil,
-                eventNumber: event.eventNumber,
-                clickCount: event.clickCount,
-                pressure: event.pressure
+                with: event.type, location: event.locationInWindow,
+                modifierFlags: event.modifierFlags.union(.command), timestamp: event.timestamp,
+                windowNumber: event.windowNumber, context: nil, eventNumber: event.eventNumber,
+                clickCount: event.clickCount, pressure: event.pressure
             ) ?? event
         }
 
         private func isInteractiveControlHit(at windowPoint: NSPoint, in table: NSTableView) -> Bool {
-            let probePoint = (table.superview ?? table).convert(windowPoint, from: nil)
-            let hitView = table.hitTest(probePoint)
+            let hitView = table.hitTest((table.superview ?? table).convert(windowPoint, from: nil))
             var current = hitView
             while let view = current, view !== table {
                 if view is NSControl { return true }
                 current = view.superview
             }
-            if let hitView, let window = table.window {
-                let screenPoint = window.convertPoint(toScreen: windowPoint)
-                var axCurrent: Any? = hitView.accessibilityHitTest(screenPoint)
-                var depth = 0
-                while let axElement = axCurrent as? NSAccessibilityProtocol, depth < 5 {
-                    if let role = axElement.accessibilityRole() {
-                        if [.row, .cell, .table, .outline, .scrollArea, .window].contains(role) { break }
-                        if [.button, .popUpButton, .menuButton, .checkBox, .radioButton,
-                            .disclosureTriangle, .link, .textField, .comboBox].contains(role) {
-                            return true
-                        }
-                    }
-                    axCurrent = axElement.accessibilityParent()
-                    depth += 1
+            guard let hitView, let window = table.window else { return false }
+            var axCurrent: Any? = hitView.accessibilityHitTest(window.convertPoint(toScreen: windowPoint))
+            for _ in 0..<5 {
+                guard let axElement = axCurrent as? NSAccessibilityProtocol else { break }
+                if let role = axElement.accessibilityRole() {
+                    if [.row, .cell, .table, .outline, .scrollArea, .window].contains(role) { break }
+                    if [.button, .popUpButton, .menuButton, .checkBox, .radioButton,
+                        .disclosureTriangle, .link, .textField, .comboBox].contains(role) { return true }
                 }
+                axCurrent = axElement.accessibilityParent()
             }
             return false
         }
@@ -389,38 +409,22 @@ enum AppRowActionMenu {
         menu.autoenablesItems = false
         var lastWasDivider = true
         var addedActions = 0
-
         for item in items {
             switch item {
             case .divider:
-                if !lastWasDivider, addedActions > 0 {
-                    menu.addItem(.separator())
-                    lastWasDivider = true
-                }
+                if !lastWasDivider, addedActions > 0 { menu.addItem(.separator()); lastWasDivider = true }
             case let .action(title, isDestructive, isEnabled, handler):
                 let menuItem = ClosureMenuItem(title: title, action: #selector(ClosureMenuItem.perform(_:)), keyEquivalent: "")
-                menuItem.isEnabled = isEnabled
-                menuItem.target = menuItem
-                menuItem.handler = handler
+                menuItem.isEnabled = isEnabled; menuItem.target = menuItem; menuItem.handler = handler
                 if isDestructive {
-                    menuItem.attributedTitle = NSAttributedString(
-                        string: title,
-                        attributes: [.foregroundColor: NSColor.systemRed]
-                    )
+                    menuItem.attributedTitle = NSAttributedString(string: title, attributes: [.foregroundColor: NSColor.systemRed])
                 }
-                menu.addItem(menuItem)
-                lastWasDivider = false
-                addedActions += 1
+                menu.addItem(menuItem); lastWasDivider = false; addedActions += 1
             }
         }
-
-        while let last = menu.items.last, last.isSeparatorItem {
-            menu.removeItem(last)
-        }
+        while let last = menu.items.last, last.isSeparatorItem { menu.removeItem(last) }
         guard !menu.items.isEmpty else { return }
-
-        if let event = NSApp.currentEvent,
-           let view = event.window?.contentView ?? NSApp.keyWindow?.contentView {
+        if let event = NSApp.currentEvent, let view = event.window?.contentView ?? NSApp.keyWindow?.contentView {
             NSMenu.popUpContextMenu(menu, with: event, for: view)
         } else {
             menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
@@ -430,7 +434,6 @@ enum AppRowActionMenu {
 
 private final class ClosureMenuItem: NSMenuItem {
     var handler: (@MainActor () -> Void)?
-
     @objc func perform(_ sender: Any?) {
         let action = handler
         Task { @MainActor in action?() }

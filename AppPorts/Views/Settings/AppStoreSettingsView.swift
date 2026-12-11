@@ -86,9 +86,10 @@ struct AppStoreSettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             tabBar
-                .padding(.horizontal, AppSettingsStyle.contentInset)
-                .padding(.top, 14)
-                .padding(.bottom, 10)
+                .padding(.leading, AppMetrics.pageLeadingInset)
+                .padding(.trailing, AppMetrics.pageTrailingInset)
+                .padding(.top, AppMetrics.toolbarTopPadding)
+                .padding(.bottom, 6)
                 .frame(maxWidth: .infinity)
                 .overlay(alignment: .bottom) {
                     Divider().opacity(0.45)
@@ -197,9 +198,10 @@ struct AppStoreSettingsView: View {
             }
             .frame(maxWidth: AppSettingsStyle.maxContentWidth, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .center)
-            .padding(.horizontal, AppSettingsStyle.contentInset)
-            .padding(.top, 16)
-            .padding(.bottom, AppSettingsStyle.contentInset)
+            .padding(.leading, 10)
+            .padding(.trailing, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 16)
         }
     }
 

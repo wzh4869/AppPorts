@@ -15,6 +15,58 @@ struct DataDirGroup {
     let items: [DataDirItem]
 }
 
+@MainActor
+final class DataDirsRenderCache: ObservableObject {
+    struct LeftAppsKey: Equatable {
+        let localApps: [AppItem]
+        let searchText: String
+        let scope: AppDataScopeFilter
+        let mode: AppDataAppListSortMode
+        let migratedIDs: Set<String>
+        let sizeSummaries: [String: AppDataRowSizeSummary]?
+        let migratedFromSummaries: Set<String>
+        let localeIdentifier: String
+    }
+
+    struct DotFoldersKey: Equatable {
+        let items: [DataDirItem]
+        let searchText: String
+        let scope: ContentView.ToolDirsScopeFilter
+        let sort: DataDirsView.ToolDirListSort
+        let showZero: Bool
+        let showNonMigratable: Bool
+        let localeIdentifier: String
+    }
+
+    struct LibraryKey: Equatable {
+        let items: [DataDirItem]
+        let sortMode: DataDirsView.AppDataSortMode
+        let localeIdentifier: String
+    }
+
+    private var leftAppsKey: LeftAppsKey?
+    private var leftAppsValue: [AppItem] = []
+    private var dotFoldersKey: DotFoldersKey?
+    private var dotFoldersValue: [DataDirItem] = []
+    private var libraryKey: LibraryKey?
+    private var libraryValue: [DataDirItem] = []
+
+    func resolveLeftApps(key: LeftAppsKey, compute: () -> [AppItem]) -> [AppItem] {
+        if leftAppsKey == key { return leftAppsValue }
+        let next = compute(); leftAppsKey = key; leftAppsValue = next; return next
+    }
+
+    func resolveDotFolders(key: DotFoldersKey, compute: () -> [DataDirItem]) -> [DataDirItem] {
+        if dotFoldersKey == key { return dotFoldersValue }
+        let next = compute(); dotFoldersKey = key; dotFoldersValue = next; return next
+    }
+
+    func resolveLibrary(key: LibraryKey, compute: () -> [DataDirItem]) -> [DataDirItem] {
+        if libraryKey == key { return libraryValue }
+        let next = compute(); libraryKey = key; libraryValue = next; return next
+    }
+}
+
 // MARK: - 数据目录主视图
 
 /// 数据目录管理视图（主界面 Tab 三）
@@ -61,10 +113,14 @@ struct DataDirsView: View {
     var toolDirsScopeFilter: ContentView.ToolDirsScopeFilter = .local
     /// 应用数据左侧应用搜索关键词（与统一顶栏联动）
     @Binding var appSearchText: String
+    /// 应用数据顶栏范围筛选（未迁移 / 已迁移）
+    var appDataScopeFilter: AppDataScopeFilter = .unmigrated
     /// 左侧应用批量测算状态变化回调（供统一顶栏排序按钮展示进度）
     var onBatchSizingChanged: ((Bool) -> Void)? = nil
     /// 工具目录顶部切换器实时数量回调（本地 / 已迁出）
     var onToolDirCountsChanged: ((Int?, Int?) -> Void)? = nil
+    /// 应用数据顶部切换器实时数量回调（未迁移 / 已迁移）
+    var onAppDataCountsChanged: ((Int?, Int?) -> Void)? = nil
     /// 解析应用真实路径（已链接→外部，未链接→本地），不返回假壳路径
     let resolveRealAppURL: (AppItem) throws -> URL
 
@@ -81,8 +137,10 @@ struct DataDirsView: View {
         toolDirsSearchText: Binding<String> = .constant(""),
         toolDirsScopeFilter: ContentView.ToolDirsScopeFilter = .local,
         appSearchText: Binding<String> = .constant(""),
+        appDataScopeFilter: AppDataScopeFilter = .unmigrated,
         onBatchSizingChanged: ((Bool) -> Void)? = nil,
         onToolDirCountsChanged: ((Int?, Int?) -> Void)? = nil,
+        onAppDataCountsChanged: ((Int?, Int?) -> Void)? = nil,
         onSelectExternalDrive: @escaping () -> URL?,
         onRepairSignature: ((AppItem) -> Void)? = nil,
         onResignApp: ((AppItem) -> Void)?,
@@ -102,8 +160,10 @@ struct DataDirsView: View {
         self._toolDirsSearchText = toolDirsSearchText
         self.toolDirsScopeFilter = toolDirsScopeFilter
         self._appSearchText = appSearchText
+        self.appDataScopeFilter = appDataScopeFilter
         self.onBatchSizingChanged = onBatchSizingChanged
         self.onToolDirCountsChanged = onToolDirCountsChanged
+        self.onAppDataCountsChanged = onAppDataCountsChanged
         self.onSelectExternalDrive = onSelectExternalDrive
         self.onRepairSignature = onRepairSignature
         self.onResignApp = onResignApp
@@ -225,6 +285,7 @@ struct DataDirsView: View {
     @State var deferredTabReloadAfterBusy = false
     @State var lastObservedTab: DataTab?
     @State var isVisible: Bool
+    @StateObject var renderCache = DataDirsRenderCache()
 
     struct ActiveTabKey: Equatable {
         let isActive: Bool

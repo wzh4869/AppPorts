@@ -39,7 +39,7 @@ struct MigrationTaskList: View {
                             .font(AppTypography.paneTitle)
                             .foregroundColor(.primary)
                     }
-                    .padding(.leading, 8)
+                    .padding(.leading, 4)
                 } else {
                     Text("任务中心".localized)
                         .font(AppTypography.sectionTitle)
@@ -55,14 +55,12 @@ struct MigrationTaskList: View {
                     popoverHeaderActions
                 }
             }
-            .padding(.horizontal, isEmbedded ? AppMetrics.pageHorizontalInset : 10)
-            .frame(height: isEmbedded ? AppMetrics.toolbarHeight : nil)
-            .padding(.vertical, isEmbedded ? 0 : 10)
+            .padding(.leading, isEmbedded ? AppMetrics.pageLeadingInset : 10)
+            .padding(.trailing, isEmbedded ? AppMetrics.pageTrailingInset : 10)
+            .padding(.top, isEmbedded ? AppMetrics.toolbarTopPadding : 10)
+            .padding(.bottom, isEmbedded ? AppMetrics.toolbarBottomPadding : 10)
             if isEmbedded {
                 taskPanelBody
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 10)
-                    .padding(.top, 2)
             } else {
                 Divider()
                 taskPanelBody
@@ -157,7 +155,10 @@ struct MigrationTaskList: View {
                                     }), isEmbedded: isEmbedded)
                             }
                         }
-                        .padding(10)
+                        .padding(.leading, isEmbedded ? AppMetrics.pageLeadingInset + 2 : 10)
+                        .padding(.trailing, isEmbedded ? AppMetrics.pageTrailingInset : 10)
+                        .padding(.top, isEmbedded ? 4 : 10)
+                        .padding(.bottom, isEmbedded ? AppMetrics.pageBottomInset : 10)
                         .background(GeometryReader { geometry in
                             Color.clear.preference(key: MigrationTaskListHeightKey.self, value: geometry.size.height)
                         })

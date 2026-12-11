@@ -263,6 +263,7 @@ extension ContentView {
             UpdateProtectionDialog(selection: selection) { updateProtectionSelection = nil }
         }
         .warningSheet($appReplacementRequest)
+        .warningSheet($deleteLinkConfirmationRequest)
         // App Store 外部安装引导弹窗
         .warningSheet($masGuidanceRequest)
         // 证书更新后旧权限记录清理与重新授权引导弹窗

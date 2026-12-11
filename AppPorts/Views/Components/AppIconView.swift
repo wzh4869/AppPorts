@@ -27,6 +27,11 @@ struct AppIconView: View {
                     .aspectRatio(contentMode: .fit)
             } else {
                 Color.clear
+                    .task(id: IconRequest(url: url, revision: iconRevision)) {
+                        let fetched = await AppIconLoader.shared.load(url)
+                        guard !Task.isCancelled else { return }
+                        loadedIcon = fetched
+                    }
             }
         }
         .frame(width: size, height: size)
@@ -43,14 +48,6 @@ struct AppIconView: View {
                 AppIconLoader.shared.unregisterInvalidationListener(token)
                 listenerToken = nil
             }
-        }
-        .task(id: IconRequest(url: url, revision: iconRevision)) {
-            if iconRevision == 0, AppIconLoader.shared.cachedIcon(for: url) != nil {
-                return
-            }
-            let fetched = await AppIconLoader.shared.load(url)
-            guard !Task.isCancelled else { return }
-            loadedIcon = fetched
         }
     }
 
@@ -84,10 +81,15 @@ final class AppIconLoader: @unchecked Sendable {
     private var listenerKeysByToken: [UUID: String] = [:]
     private var notificationObserver: NSObjectProtocol?
 
+    private static let thumbnailPixelDimension = 64
+    private static let thumbnailPointDimension: CGFloat = 32
+    private static let thumbnailByteCost = thumbnailPixelDimension * thumbnailPixelDimension * 4
+    private static let defaultPrewarmLimit = 40
+
     private let cache: NSCache<NSString, NSImage> = {
         let cache = NSCache<NSString, NSImage>()
-        cache.countLimit = 512
-        cache.totalCostLimit = 32 * 1024 * 1024
+        cache.countLimit = 256
+        cache.totalCostLimit = 12 * 1024 * 1024
         return cache
     }()
 
@@ -109,7 +111,15 @@ final class AppIconLoader: @unchecked Sendable {
     }
 
     nonisolated static func cacheKey(for url: URL) -> String {
-        (url.path as NSString).standardizingPath
+        let raw = url.path
+        if !raw.isEmpty,
+           !raw.hasPrefix("~"),
+           !raw.contains("//"),
+           !raw.contains("/."),
+           !(raw.count > 1 && raw.hasSuffix("/")) {
+            return raw
+        }
+        return (raw as NSString).standardizingPath
     }
 
     func cachedIcon(for url: URL) -> NSImage? {
@@ -163,7 +173,7 @@ final class AppIconLoader: @unchecked Sendable {
                 if let cached = cache.object(forKey: key as NSString) {
                     resolved = cached
                 } else if let thumbnail = Self.loadIcon(from: url).map(Self.decodedThumbnail) {
-                    cache.setObject(thumbnail, forKey: key as NSString, cost: 144 * 144 * 4)
+                    cache.setObject(thumbnail, forKey: key as NSString, cost: Self.thumbnailByteCost)
                     resolved = thumbnail
                 } else {
                     resolved = nil
@@ -194,16 +204,17 @@ final class AppIconLoader: @unchecked Sendable {
         }
     }
 
-    func prewarm(_ urls: [URL]) {
+    func prewarm(_ urls: [URL], limit: Int = defaultPrewarmLimit) {
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
-              !urls.isEmpty else { return }
+              limit > 0, !urls.isEmpty else { return }
         var seen = Set<String>()
         var pending: [(url: URL, key: String)] = []
-        pending.reserveCapacity(urls.count)
+        pending.reserveCapacity(min(urls.count, limit))
         for url in urls {
             let key = Self.cacheKey(for: url)
             guard seen.insert(key).inserted, cache.object(forKey: key as NSString) == nil else { continue }
             pending.append((url, key))
+            if pending.count >= limit { break }
         }
         guard !pending.isEmpty else { return }
 
@@ -226,7 +237,7 @@ final class AppIconLoader: @unchecked Sendable {
                     workerSemaphore.wait()
                     if cache.object(forKey: entry.key as NSString) == nil,
                        let thumbnail = Self.loadIcon(from: entry.url).map(Self.decodedThumbnail) {
-                        cache.setObject(thumbnail, forKey: entry.key as NSString, cost: 144 * 144 * 4)
+                        cache.setObject(thumbnail, forKey: entry.key as NSString, cost: Self.thumbnailByteCost)
                     }
                     workerSemaphore.signal()
                 }
@@ -236,15 +247,16 @@ final class AppIconLoader: @unchecked Sendable {
 
     /// Decode and downsample on the worker, so scrolling only draws a small bitmap.
     private static func decodedThumbnail(_ image: NSImage) -> NSImage {
-        var rect = CGRect(x: 0, y: 0, width: 144, height: 144)
+        let px = thumbnailPixelDimension
+        var rect = CGRect(x: 0, y: 0, width: px, height: px)
         guard let source = image.cgImage(forProposedRect: &rect, context: nil, hints: nil),
-              let context = CGContext(data: nil, width: 144, height: 144, bitsPerComponent: 8,
+              let context = CGContext(data: nil, width: px, height: px, bitsPerComponent: 8,
                                      bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
                                      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return image }
         context.interpolationQuality = .high
-        context.draw(source, in: CGRect(x: 0, y: 0, width: 144, height: 144))
+        context.draw(source, in: rect)
         guard let bitmap = context.makeImage() else { return image }
-        return NSImage(cgImage: bitmap, size: NSSize(width: 48, height: 48))
+        return NSImage(cgImage: bitmap, size: NSSize(width: thumbnailPointDimension, height: thumbnailPointDimension))
     }
 
     private static func loadIcon(from appURL: URL) -> NSImage? {

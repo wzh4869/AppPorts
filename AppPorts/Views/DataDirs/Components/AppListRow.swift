@@ -3,15 +3,13 @@ import AppKit
 
 // MARK: - 应用选择列表行
 
-/// 左侧应用列表行视图（带 Hover、选中态及应用数据汇总大小）
+/// 左侧应用列表行视图（悬停与选中背景由外层 List 的 `AppListRowAppearance` 承载，避免悬停重算行体）
 struct AppListRow: View {
     let app: AppItem
     let isSelected: Bool
     let hasMigratedData: Bool
     let sizeSummary: AppDataRowSizeSummary?
     let isSizing: Bool
-
-    @State var isHovered = false
 
     var showsMigratedBreakdown: Bool {
         hasMigratedData || (sizeSummary?.hasMigratedItems == true)
@@ -124,18 +122,12 @@ struct AppListRow: View {
         }
         .padding(.horizontal, 10)
         .frame(height: 52)
-        .background(
-            AppRowSelectionBackground(
-                isSelected: isSelected,
-                isHovered: isHovered,
-                cornerRadius: 10,
-                horizontalInset: 0,
-                verticalInset: 0
-            )
-        )
         .contentShape(Rectangle())
         .help(sizeDescription.isEmpty ? app.displayName : sizeDescription)
-        .onHover { isHovered = $0 }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(app.displayName)
+        .accessibilityValue(sizeDescription)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     @ViewBuilder

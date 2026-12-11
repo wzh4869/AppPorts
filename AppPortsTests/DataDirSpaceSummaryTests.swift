@@ -182,6 +182,42 @@ final class DataDirSpaceSummaryTests: XCTestCase {
         ])
     }
 
+    func testAppDataScopeFilterSplitsAndCountsMigratedAndUnmigratedApps() {
+        func makeApp(_ name: String) -> AppItem {
+            AppItem(name: name, path: URL(fileURLWithPath: "/Applications/\(name)"), status: AppStatus.local)
+        }
+
+        let recordMigrated = makeApp("Quark.app")
+        let summaryMigrated = makeApp("WeChat.app")
+        let localOnly = makeApp("Antigravity.app")
+        let apps = [recordMigrated, summaryMigrated, localOnly]
+        let migratedIDs: Set<String> = [recordMigrated.id]
+        let summaries: [String: AppDataRowSizeSummary] = [
+            summaryMigrated.id: AppDataRowSizeSummary(localBytes: 100, migratedBytes: 500, hasMigratedItems: true, isIncomplete: false, isCalculating: false),
+            localOnly.id: AppDataRowSizeSummary(localBytes: 300, migratedBytes: 0, hasMigratedItems: false, isIncomplete: false, isCalculating: false)
+        ]
+
+        let allCounts = AppDataAppListSorter.scopeCounts(for: apps, searchText: "", migratedAppDataIDs: migratedIDs, summaries: summaries)
+        XCTAssertEqual(allCounts.unmigrated, 1)
+        XCTAssertEqual(allCounts.migrated, 2)
+
+        let unmigrated = AppDataAppListSorter.filteredAndOrdered(
+            apps, searchText: "", scope: .unmigrated, mode: .alphabetical,
+            migratedAppDataIDs: migratedIDs, summaries: summaries
+        )
+        XCTAssertEqual(unmigrated.map(\.name), ["Antigravity.app"])
+
+        let migrated = AppDataAppListSorter.filteredAndOrdered(
+            apps, searchText: "", scope: .migrated, mode: .alphabetical,
+            migratedAppDataIDs: migratedIDs, summaries: summaries
+        )
+        XCTAssertEqual(migrated.map(\.name), ["Quark.app", "WeChat.app"])
+
+        let searchCounts = AppDataAppListSorter.scopeCounts(for: apps, searchText: "chat", migratedAppDataIDs: migratedIDs, summaries: summaries)
+        XCTAssertEqual(searchCounts.unmigrated, 0)
+        XCTAssertEqual(searchCounts.migrated, 1)
+    }
+
     func testDisplaySummaryDoesNotDoubleCountLocalMembersOfPartialWeChatSplit() {
         let containerRoot = item("/Library/Containers/com.tencent.xinWeChat", bytes: 900, status: DataDirStatus.local)
         let mountedMember = item(

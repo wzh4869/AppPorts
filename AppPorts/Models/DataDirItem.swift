@@ -233,6 +233,7 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
         didSet {
             id = path.standardizedFileURL.path
             displayPath = Self.abbreviatedDisplayPath(for: path)
+            refreshSandboxLinkFlags()
         }
     }
 
@@ -243,7 +244,9 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     private(set) var displayPath: String
 
     /// 目录类型
-    var type: DataDirType
+    var type: DataDirType {
+        didSet { refreshSandboxLinkFlags() }
+    }
 
     /// 迁移优先级建议
     var priority: DataDirPriority
@@ -265,7 +268,9 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     /// - "待接回"：本地路径缺失，但外部已存在可直接接回的目录
     /// - "未找到"：路径不存在
     /// - "已挂载" / "待挂载" / "卷丢失"：由挂载迁移管理，见 `ContainerVolumeMigrator`
-    var status: String = "本地"
+    var status: String = "本地" {
+        didSet { refreshSandboxLinkFlags() }
+    }
 
     /// User intent is independent from whether the volume is mounted or online.
     var autoMountPaused = false
@@ -301,8 +306,12 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     var nonMigratableReason: String? = nil
 
     var pathPolicy: DataPathPolicy.Decision? = nil
-    var hasManagedLinkRecord = false
-    var recoveryOperationID: UUID? = nil
+    var hasManagedLinkRecord = false {
+        didSet { refreshSandboxLinkFlags() }
+    }
+    var recoveryOperationID: UUID? = nil {
+        didSet { refreshSandboxLinkFlags() }
+    }
     var hasMountTransferRecord = false
     var hasCompletedRestore = false
     var weChatSplitMembers: [DataDirItem] = []
@@ -366,11 +375,12 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
         }
 
         let expectedLexical = dataRelative.reduce(home) { $0.appendingPathComponent($1) }.standardizedFileURL.path
-        let expectedResolved = dataRelative.reduce(home.resolvingSymlinksInPath()) { $0.appendingPathComponent($1) }.standardizedFileURL.path
         let targetLexical = target.standardizedFileURL.path
+        if targetLexical == expectedLexical { return true }
+        let expectedResolved = dataRelative.reduce(home.resolvingSymlinksInPath()) { $0.appendingPathComponent($1) }.standardizedFileURL.path
+        if targetLexical == expectedResolved { return true }
         let targetResolved = target.resolvingSymlinksInPath().path
-        return targetLexical == expectedLexical || targetLexical == expectedResolved
-            || targetResolved == expectedLexical || targetResolved == expectedResolved
+        return targetResolved == expectedLexical || targetResolved == expectedResolved
     }
 
     /// Identifies only the five top-level personal folder shortcuts (`Data/Desktop`, etc.).
@@ -395,19 +405,43 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     }
 
     /// Standard container shortcuts are user-folder / system Library entry points, not app-owned data.
-    var isUserDirectoryLink: Bool {
-        guard type == .containers, status == DataDirStatus.existingSymlink,
-              !hasManagedLinkRecord, recoveryOperationID == nil,
-              let target = linkedDestination else { return false }
-        return Self.isSandboxHomeEntryLink(source: path, target: target)
-    }
+    /// 预计算存储属性，避免渲染与滚动期在主线程调用 `resolvingSymlinksInPath()`。
+    private(set) var isUserDirectoryLink: Bool
 
     /// Top-level personal folder shortcuts (`Data/Desktop`, etc.) kept as hidden non-actionable rows.
-    var isPersonalFolderShortcut: Bool {
+    private(set) var isPersonalFolderShortcut: Bool
+
+    nonisolated private static func computeSandboxLinkFlags(
+        path: URL,
+        type: DataDirType,
+        status: String,
+        hasManagedLinkRecord: Bool,
+        recoveryOperationID: UUID?,
+        linkedDestination: URL?
+    ) -> (isUserLink: Bool, isPersonalShortcut: Bool) {
         guard type == .containers, status == DataDirStatus.existingSymlink,
               !hasManagedLinkRecord, recoveryOperationID == nil,
-              let target = linkedDestination else { return false }
-        return Self.isSandboxPersonalFolderLink(source: path, target: target)
+              let target = linkedDestination else {
+            return (false, false)
+        }
+        guard isSandboxHomeEntryLink(source: path, target: target) else {
+            return (false, false)
+        }
+        let isPersonal = isSandboxPersonalFolderLink(source: path, target: target)
+        return (true, isPersonal)
+    }
+
+    private mutating func refreshSandboxLinkFlags() {
+        let flags = Self.computeSandboxLinkFlags(
+            path: path,
+            type: type,
+            status: status,
+            hasManagedLinkRecord: hasManagedLinkRecord,
+            recoveryOperationID: recoveryOperationID,
+            linkedDestination: linkedDestination
+        )
+        isUserDirectoryLink = flags.isUserLink
+        isPersonalFolderShortcut = flags.isPersonalShortcut
     }
 
     var sizeMeasurementURL: URL? {
@@ -477,7 +511,9 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     // MARK: - 符号链接信息
 
     /// 如果已链接，链接指向的外部路径
-    var linkedDestination: URL? = nil
+    var linkedDestination: URL? = nil {
+        didSet { refreshSandboxLinkFlags() }
+    }
 
     // MARK: - 树形结构
 
@@ -551,6 +587,16 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
         self.children = children
         self.managesExternalSlotDirectory = managesExternalSlotDirectory
         self.isMigrationDiscouraged = isMigrationDiscouraged
+        let flags = Self.computeSandboxLinkFlags(
+            path: path,
+            type: type,
+            status: status,
+            hasManagedLinkRecord: hasManagedLinkRecord,
+            recoveryOperationID: recoveryOperationID,
+            linkedDestination: linkedDestination
+        )
+        self.isUserDirectoryLink = flags.isUserLink
+        self.isPersonalFolderShortcut = flags.isPersonalShortcut
     }
 
     /// 是否为叶子节点（无子目录）

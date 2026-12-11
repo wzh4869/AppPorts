@@ -79,120 +79,128 @@ enum AppStatus {
 /// )
 /// ```
 struct AppItem: Identifiable, Equatable, Sendable {
-    // MARK: - 基本属性
+    private final class Storage: @unchecked Sendable {
+        var id: String
+        var name: String
+        var path: URL
+        var bundleURL: URL?
+        var status: String
+        var isSystemApp: Bool
+        var isRunning: Bool
+        var isAppStoreApp: Bool
+        var isMASExternal: Bool
+        var isIOSApp: Bool
+        var isResigned: Bool
+        var signatureReplaced: Bool
+        var signatureCheckUnavailable: Bool
+        var isElectronApp: Bool
+        var isSparkleApp: Bool
+        var hasSelfUpdater: Bool
+        var needsLock: Bool
+        var cachedBadgeLayout: AppBadgeLayout?
+        var updateInspection: AppUpdateInspection?
+        var updateRoute: AppUpdateRoute
+        var bodyMigrationPolicy: AppBodyMigrationPolicy
+        var bundleIsLocked: Bool?
+        var version: String?
+        var size: String?
+        var sizeBytes: Int64
+        var isFolder: Bool
+        var containerKind: AppContainerKind
+        var appCount: Int
 
-    /// 应用名称（包含 .app 扩展名）
-    /// - Example: “Safari.app”, “Xcode.app”
-    var name: String
+        nonisolated init(
+            id: String, name: String, path: URL, bundleURL: URL?, status: String,
+            isSystemApp: Bool, isRunning: Bool, isAppStoreApp: Bool, isMASExternal: Bool,
+            isIOSApp: Bool, isResigned: Bool, signatureReplaced: Bool, signatureCheckUnavailable: Bool,
+            isElectronApp: Bool, isSparkleApp: Bool, hasSelfUpdater: Bool, needsLock: Bool,
+            cachedBadgeLayout: AppBadgeLayout?, updateInspection: AppUpdateInspection?,
+            updateRoute: AppUpdateRoute, bodyMigrationPolicy: AppBodyMigrationPolicy,
+            bundleIsLocked: Bool?, version: String?, size: String?, sizeBytes: Int64,
+            isFolder: Bool, containerKind: AppContainerKind, appCount: Int
+        ) {
+            self.id = id; self.name = name; self.path = path; self.bundleURL = bundleURL
+            self.status = status; self.isSystemApp = isSystemApp; self.isRunning = isRunning
+            self.isAppStoreApp = isAppStoreApp; self.isMASExternal = isMASExternal
+            self.isIOSApp = isIOSApp; self.isResigned = isResigned
+            self.signatureReplaced = signatureReplaced; self.signatureCheckUnavailable = signatureCheckUnavailable
+            self.isElectronApp = isElectronApp; self.isSparkleApp = isSparkleApp
+            self.hasSelfUpdater = hasSelfUpdater; self.needsLock = needsLock
+            self.cachedBadgeLayout = cachedBadgeLayout; self.updateInspection = updateInspection
+            self.updateRoute = updateRoute; self.bodyMigrationPolicy = bodyMigrationPolicy
+            self.bundleIsLocked = bundleIsLocked; self.version = version
+            self.size = size; self.sizeBytes = sizeBytes
+            self.isFolder = isFolder; self.containerKind = containerKind; self.appCount = appCount
+        }
 
-    /// 应用的完整文件路径
-    /// - Note: 这是实际操作路径；对”单应用容器”场景会指向外层文件夹
-    var path: URL {
-        didSet { id = Self.normalizedID(for: path) }
+        nonisolated init(copying o: Storage) {
+            self.id = o.id; self.name = o.name; self.path = o.path; self.bundleURL = o.bundleURL
+            self.status = o.status; self.isSystemApp = o.isSystemApp; self.isRunning = o.isRunning
+            self.isAppStoreApp = o.isAppStoreApp; self.isMASExternal = o.isMASExternal
+            self.isIOSApp = o.isIOSApp; self.isResigned = o.isResigned
+            self.signatureReplaced = o.signatureReplaced; self.signatureCheckUnavailable = o.signatureCheckUnavailable
+            self.isElectronApp = o.isElectronApp; self.isSparkleApp = o.isSparkleApp
+            self.hasSelfUpdater = o.hasSelfUpdater; self.needsLock = o.needsLock
+            self.cachedBadgeLayout = o.cachedBadgeLayout; self.updateInspection = o.updateInspection
+            self.updateRoute = o.updateRoute; self.bodyMigrationPolicy = o.bodyMigrationPolicy
+            self.bundleIsLocked = o.bundleIsLocked; self.version = o.version
+            self.size = o.size; self.sizeBytes = o.sizeBytes
+            self.isFolder = o.isFolder; self.containerKind = o.containerKind; self.appCount = o.appCount
+        }
     }
 
-    /// 基于路径的稳定 ID，在构造和路径变更时预计算，避免滚动 diff / 选择时重复标准化 URL。
-    private(set) var id: String
+    private var storage: Storage
+
+    private mutating func set<T>(_ keyPath: ReferenceWritableKeyPath<Storage, T>, _ value: T) {
+        if !isKnownUniquelyReferenced(&storage) {
+            storage = Storage(copying: storage)
+        }
+        storage[keyPath: keyPath] = value
+    }
 
     nonisolated private static func normalizedID(for url: URL) -> String {
         url.standardizedFileURL.path
     }
 
-    /// 实际用于展示图标和读取 bundle 信息的 app 路径
-    ///
-    /// - Note: 对普通 `.app` 与多应用套件，此值等于 `path` 或为 `nil`
-    /// - Note: 对“单应用容器”场景，此值指向容器内唯一的 `.app`
-    var bundleURL: URL? = nil
-    
-    // MARK: - 状态属性
-    
-    /// 应用当前状态
-    /// - 可能的值：
-    ///   - AppStatus.local: 应用在本地 /Applications 目录中
-    ///   - AppStatus.linked: 应用已迁移到外部存储，本地存在入口
-    ///   - AppStatus.unlinked: 应用在外部存储中，但本地没有入口
-    ///   - AppStatus.pendingMoveOut: 本地真实应用版本高于外部同名目标，可迁出替换外部旧副本
-    var status: String
-    
-    // MARK: - 特征标识
-    
-    /// 是否为系统应用
-    /// - Note: 系统应用通常位于 /System/Applications，不建议迁移
-    var isSystemApp: Bool = false
-    
-    /// 应用是否正在运行
-    /// - Note: 正在运行的应用不允许迁移或删除
-    var isRunning: Bool = false
-    
-    /// 是否为 App Store 应用
-    /// - Note: App Store 应用包含 _MASReceipt 目录，受系统保护
-    var isAppStoreApp: Bool = false
+    // MARK: - 基本属性与状态（写时复制单指针存储，降低滚动与 Diff 拷贝开销）
 
-    /// 是否位于外部磁盘的 Applications 目录（macOS 15.1+ MAS 外部安装）
-    var isMASExternal: Bool = false
-    
-    /// 是否为 iOS 应用（iPhone/iPad 应用，运行在 Apple Silicon Mac 上）
-    /// - Note: iOS 应用通常包含 WrappedBundle 或特定的 Info.plist 标识
-    var isIOSApp: Bool = false
-
-    /// 有 AppPorts 签名备份，且当前签名已确认为 Ad-hoc。
-    var isResigned: Bool = false
-
-    /// 原始开发者签名已被 Ad-hoc 签名替换：备份记录的原始身份是开发者证书，当前签名却是 ad-hoc。
-    /// 这类应用在 macOS 27 上可能无法打开，修复路径是还原数据、重装后再挂载迁移。
-    var signatureReplaced: Bool = false
-
-    /// 有恢复记录，但本次无法检查真实应用的签名。不能解释为已替换或已恢复。
-    var signatureCheckUnavailable: Bool = false
-
-    var needsSignatureAttention: Bool { signatureReplaced || signatureCheckUnavailable }
-
-    /// 是否为 Electron 应用（含 Electron Framework）
-    var isElectronApp: Bool = false
-
-    /// 是否为 Sparkle/Squirrel 自更新应用
-    var isSparkleApp: Bool = false
-
-    /// 是否有自更新能力（Sparkle、electron-updater、自定义更新器）
-    var hasSelfUpdater: Bool = false
-
-    /// 是否需要 uchg 锁定（仅 Sparkle/Electron 有更新器的应用）
-    var needsLock: Bool = false
-
-    /// 首页恢复清单时显示的只读徽章快照。
-    var cachedBadgeLayout: AppBadgeLayout?
-    var updateInspection: AppUpdateInspection?
-    var updateRoute: AppUpdateRoute = .unknown
-    var bodyMigrationPolicy: AppBodyMigrationPolicy = .standard
-    var showsAppData: Bool { !isFolder && bodyMigrationPolicy != .localOnly }
-    var bundleIsLocked: Bool?
-    var hasVerifiedUpdateInspection: Bool { updateInspection != nil && bundleIsLocked != nil }
-
-    /// 应用版本号（CFBundleShortVersionString）
-    var version: String? = nil
-
-    // MARK: - 大小信息
-    
-    /// 应用大小的可读字符串（如 "1.2 GB", "450 MB"）
-    /// - Note: nil 表示尚未计算大小
-    var size: String? = nil
-    
-    /// 应用大小的原始字节数
-    /// - Note: 用于排序和精确比较，0 表示尚未计算
-    var sizeBytes: Int64 = 0
-    
-    // MARK: - 文件夹属性
-    
-    /// 是否为包含多个应用的文件夹（如 Microsoft Office 文件夹）
-    /// - Note: 文件夹项可以批量迁移其中的所有应用
-    var isFolder: Bool = false
-
-    /// 容器类型
-    var containerKind: AppContainerKind = .standaloneApp
-    
-    /// 如果是文件夹，包含的应用数量
-    /// - Note: 仅当 isFolder 为 true 时有效
-    var appCount: Int = 0
+    var id: String { storage.id }
+    var name: String { get { storage.name } set { set(\.name, newValue) } }
+    var path: URL {
+        get { storage.path }
+        set {
+            set(\.path, newValue)
+            set(\.id, Self.normalizedID(for: newValue))
+        }
+    }
+    var bundleURL: URL? { get { storage.bundleURL } set { set(\.bundleURL, newValue) } }
+    var status: String { get { storage.status } set { set(\.status, newValue) } }
+    var isSystemApp: Bool { get { storage.isSystemApp } set { set(\.isSystemApp, newValue) } }
+    var isRunning: Bool { get { storage.isRunning } set { set(\.isRunning, newValue) } }
+    var isAppStoreApp: Bool { get { storage.isAppStoreApp } set { set(\.isAppStoreApp, newValue) } }
+    var isMASExternal: Bool { get { storage.isMASExternal } set { set(\.isMASExternal, newValue) } }
+    var isIOSApp: Bool { get { storage.isIOSApp } set { set(\.isIOSApp, newValue) } }
+    var isResigned: Bool { get { storage.isResigned } set { set(\.isResigned, newValue) } }
+    var signatureReplaced: Bool { get { storage.signatureReplaced } set { set(\.signatureReplaced, newValue) } }
+    var signatureCheckUnavailable: Bool { get { storage.signatureCheckUnavailable } set { set(\.signatureCheckUnavailable, newValue) } }
+    var needsSignatureAttention: Bool { storage.signatureReplaced || storage.signatureCheckUnavailable }
+    var isElectronApp: Bool { get { storage.isElectronApp } set { set(\.isElectronApp, newValue) } }
+    var isSparkleApp: Bool { get { storage.isSparkleApp } set { set(\.isSparkleApp, newValue) } }
+    var hasSelfUpdater: Bool { get { storage.hasSelfUpdater } set { set(\.hasSelfUpdater, newValue) } }
+    var needsLock: Bool { get { storage.needsLock } set { set(\.needsLock, newValue) } }
+    var cachedBadgeLayout: AppBadgeLayout? { get { storage.cachedBadgeLayout } set { set(\.cachedBadgeLayout, newValue) } }
+    var updateInspection: AppUpdateInspection? { get { storage.updateInspection } set { set(\.updateInspection, newValue) } }
+    var updateRoute: AppUpdateRoute { get { storage.updateRoute } set { set(\.updateRoute, newValue) } }
+    var bodyMigrationPolicy: AppBodyMigrationPolicy { get { storage.bodyMigrationPolicy } set { set(\.bodyMigrationPolicy, newValue) } }
+    var showsAppData: Bool { !storage.isFolder && storage.bodyMigrationPolicy != .localOnly }
+    var bundleIsLocked: Bool? { get { storage.bundleIsLocked } set { set(\.bundleIsLocked, newValue) } }
+    var hasVerifiedUpdateInspection: Bool { storage.updateInspection != nil && storage.bundleIsLocked != nil }
+    var version: String? { get { storage.version } set { set(\.version, newValue) } }
+    var size: String? { get { storage.size } set { set(\.size, newValue) } }
+    var sizeBytes: Int64 { get { storage.sizeBytes } set { set(\.sizeBytes, newValue) } }
+    var isFolder: Bool { get { storage.isFolder } set { set(\.isFolder, newValue) } }
+    var containerKind: AppContainerKind { get { storage.containerKind } set { set(\.containerKind, newValue) } }
+    var appCount: Int { get { storage.appCount } set { set(\.appCount, newValue) } }
 
     nonisolated init(
         name: String,
@@ -223,96 +231,77 @@ struct AppItem: Identifiable, Equatable, Sendable {
         containerKind: AppContainerKind = .standaloneApp,
         appCount: Int = 0
     ) {
-        self.name = name
-        self.path = path
-        self.id = Self.normalizedID(for: path)
-        self.bundleURL = bundleURL
-        self.status = status
-        self.isSystemApp = isSystemApp
-        self.isRunning = isRunning
-        self.isAppStoreApp = isAppStoreApp
-        self.isMASExternal = isMASExternal
-        self.isIOSApp = isIOSApp
-        self.isResigned = isResigned
-        self.signatureReplaced = signatureReplaced
-        self.signatureCheckUnavailable = signatureCheckUnavailable
-        self.isElectronApp = isElectronApp
-        self.isSparkleApp = isSparkleApp
-        self.hasSelfUpdater = hasSelfUpdater
-        self.needsLock = needsLock
-        self.cachedBadgeLayout = cachedBadgeLayout
-        self.updateInspection = updateInspection
-        self.updateRoute = updateRoute
-        self.bodyMigrationPolicy = bodyMigrationPolicy
-        self.bundleIsLocked = bundleIsLocked
-        self.version = version
-        self.size = size
-        self.sizeBytes = sizeBytes
-        self.isFolder = isFolder
-        self.containerKind = containerKind
-        self.appCount = appCount
+        self.storage = Storage(
+            id: Self.normalizedID(for: path), name: name, path: path, bundleURL: bundleURL, status: status,
+            isSystemApp: isSystemApp, isRunning: isRunning, isAppStoreApp: isAppStoreApp,
+            isMASExternal: isMASExternal, isIOSApp: isIOSApp, isResigned: isResigned,
+            signatureReplaced: signatureReplaced, signatureCheckUnavailable: signatureCheckUnavailable,
+            isElectronApp: isElectronApp, isSparkleApp: isSparkleApp, hasSelfUpdater: hasSelfUpdater,
+            needsLock: needsLock, cachedBadgeLayout: cachedBadgeLayout, updateInspection: updateInspection,
+            updateRoute: updateRoute, bodyMigrationPolicy: bodyMigrationPolicy,
+            bundleIsLocked: bundleIsLocked, version: version, size: size, sizeBytes: sizeBytes,
+            isFolder: isFolder, containerKind: containerKind, appCount: appCount
+        )
     }
-    
+
     /// 用于 UI 显示的名称
-    /// - 普通应用：直接返回 name
-    /// - 文件夹：返回 "文件夹名 (X 个应用)"
-    /// - 单应用容器：返回内部 app 的名称
     nonisolated var displayName: String {
-        if isFolder {
-            return "%@ (%lld 个应用)".localizedFormat(name, Int64(appCount))
+        if storage.isFolder {
+            return "%@ (%lld 个应用)".localizedFormat(storage.name, Int64(storage.appCount))
         }
-        if let bundleURL {
+        if let bundleURL = storage.bundleURL {
             return bundleURL.lastPathComponent
         }
-        return name
+        return storage.name
     }
 
     /// UI 展示图标与 bundle 元数据时使用的 URL
     nonisolated var displayURL: URL {
-        bundleURL ?? path
+        storage.bundleURL ?? storage.path
     }
 
     /// 是否按“整个文件夹”执行迁移/还原/链接
     nonisolated var usesFolderOperation: Bool {
-        isFolder || containerKind == .singleAppContainer
+        storage.isFolder || storage.containerKind == .singleAppContainer
     }
 
     nonisolated var willMigrateToStoreDirectory: Bool {
-        status == AppStatus.local && isAppStoreApp && !usesFolderOperation
+        storage.status == AppStatus.local && storage.isAppStoreApp && !usesFolderOperation
     }
 
     // MARK: - Equatable 实现
-    
-    /// 自定义相等性比较
-    /// - Note: 比较所有属性以确保完整的状态一致性
+
     static func == (lhs: AppItem, rhs: AppItem) -> Bool {
-        lhs.id == rhs.id &&
-        lhs.name == rhs.name &&
-        lhs.status == rhs.status &&
-        lhs.isRunning == rhs.isRunning &&
-        lhs.size == rhs.size &&
-        lhs.sizeBytes == rhs.sizeBytes &&
-        lhs.isAppStoreApp == rhs.isAppStoreApp &&
-        lhs.isMASExternal == rhs.isMASExternal &&
-        lhs.isIOSApp == rhs.isIOSApp &&
-        lhs.isResigned == rhs.isResigned &&
-        lhs.signatureReplaced == rhs.signatureReplaced &&
-        lhs.signatureCheckUnavailable == rhs.signatureCheckUnavailable &&
-        lhs.isElectronApp == rhs.isElectronApp &&
-        lhs.isSparkleApp == rhs.isSparkleApp &&
-        lhs.hasSelfUpdater == rhs.hasSelfUpdater &&
-        lhs.needsLock == rhs.needsLock &&
-        lhs.cachedBadgeLayout == rhs.cachedBadgeLayout &&
-        lhs.updateInspection == rhs.updateInspection &&
-        lhs.updateRoute == rhs.updateRoute &&
-        lhs.bodyMigrationPolicy == rhs.bodyMigrationPolicy &&
-        lhs.bundleIsLocked == rhs.bundleIsLocked &&
-        lhs.bundleURL == rhs.bundleURL &&
-        lhs.containerKind == rhs.containerKind &&
-        lhs.isSystemApp == rhs.isSystemApp &&
-        lhs.isFolder == rhs.isFolder &&
-        lhs.appCount == rhs.appCount &&
-        lhs.version == rhs.version
+        if lhs.storage === rhs.storage { return true }
+        let l = lhs.storage
+        let r = rhs.storage
+        return l.id == r.id &&
+            l.name == r.name &&
+            l.status == r.status &&
+            l.isRunning == r.isRunning &&
+            l.size == r.size &&
+            l.sizeBytes == r.sizeBytes &&
+            l.isAppStoreApp == r.isAppStoreApp &&
+            l.isMASExternal == r.isMASExternal &&
+            l.isIOSApp == r.isIOSApp &&
+            l.isResigned == r.isResigned &&
+            l.signatureReplaced == r.signatureReplaced &&
+            l.signatureCheckUnavailable == r.signatureCheckUnavailable &&
+            l.isElectronApp == r.isElectronApp &&
+            l.isSparkleApp == r.isSparkleApp &&
+            l.hasSelfUpdater == r.hasSelfUpdater &&
+            l.needsLock == r.needsLock &&
+            l.cachedBadgeLayout == r.cachedBadgeLayout &&
+            l.updateInspection == r.updateInspection &&
+            l.updateRoute == r.updateRoute &&
+            l.bodyMigrationPolicy == r.bodyMigrationPolicy &&
+            l.bundleIsLocked == r.bundleIsLocked &&
+            l.bundleURL == r.bundleURL &&
+            l.containerKind == r.containerKind &&
+            l.isSystemApp == r.isSystemApp &&
+            l.isFolder == r.isFolder &&
+            l.appCount == r.appCount &&
+            l.version == r.version
     }
 }
 
