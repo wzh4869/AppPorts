@@ -1,25 +1,20 @@
 import SwiftUI
 
+protocol AppListFilterOption: CaseIterable, Hashable, Sendable {
+    var presentation: (title: String, icon: String) { get }
+}
+
 /// 应用迁移页的多维筛选状态：同组内为「或 (OR)」，跨组间为「且 (AND)」。
 struct AppListFilterState: Equatable, Sendable {
-    enum LocalStatus: CaseIterable, Hashable, Sendable {
+    enum LocalStatus: AppListFilterOption {
         case migrated, local, pendingMoveOut, abnormal
 
-        var title: String {
+        var presentation: (title: String, icon: String) {
             switch self {
-            case .migrated: return "已迁出".localized
-            case .local: return "本地".localized
-            case .pendingMoveOut: return "待迁出".localized
-            case .abnormal: return "异常".localized
-            }
-        }
-
-        var icon: String {
-            switch self {
-            case .migrated: return "link"
-            case .local: return "house"
-            case .pendingMoveOut: return "arrow.up.right.circle"
-            case .abnormal: return "exclamationmark.triangle"
+            case .migrated: return ("已迁出".localized, "link")
+            case .local: return ("本地".localized, "house")
+            case .pendingMoveOut: return ("待迁出".localized, "arrow.up.right.circle")
+            case .abnormal: return ("异常".localized, "exclamationmark.triangle")
             }
         }
 
@@ -33,20 +28,13 @@ struct AppListFilterState: Equatable, Sendable {
         }
     }
 
-    enum ExternalStatus: CaseIterable, Hashable, Sendable {
+    enum ExternalStatus: AppListFilterOption {
         case normalLink, abnormal
 
-        var title: String {
+        var presentation: (title: String, icon: String) {
             switch self {
-            case .normalLink: return "正常链接".localized
-            case .abnormal: return "异常".localized
-            }
-        }
-
-        var icon: String {
-            switch self {
-            case .normalLink: return "link"
-            case .abnormal: return "exclamationmark.triangle"
+            case .normalLink: return ("正常链接".localized, "link")
+            case .abnormal: return ("异常".localized, "exclamationmark.triangle")
             }
         }
 
@@ -58,39 +46,26 @@ struct AppListFilterState: Equatable, Sendable {
         }
     }
 
-    enum RunningBadge: CaseIterable, Hashable, Sendable {
+    enum RunningBadge: AppListFilterOption {
         case running
-
-        var title: String { "运行中".localized }
-        var icon: String { "play.circle" }
-
+        var presentation: (title: String, icon: String) { ("运行中".localized, "play.circle") }
         func matches(_ layout: AppBadgeLayout) -> Bool {
             layout.status.contains { $0.text == "运行中" }
         }
     }
 
-    enum UpdateBadge: CaseIterable, Hashable, Sendable {
+    enum UpdateBadge: AppListFilterOption {
         case supported, unsupported, versionLocked, inAppUpdatable, localOnly
 
         var isConditional: Bool { self == .inAppUpdatable || self == .localOnly }
 
-        var title: String {
+        var presentation: (title: String, icon: String) {
             switch self {
-            case .supported: return "支持自更新".localized
-            case .unsupported: return "不支持自更新".localized
-            case .versionLocked: return "已固定版本".localized
-            case .inAppUpdatable: return "可应用内更新".localized
-            case .localOnly: return "仅限本机".localized
-            }
-        }
-
-        var icon: String {
-            switch self {
-            case .supported: return "arrow.triangle.2.circlepath"
-            case .unsupported: return "minus.circle"
-            case .versionLocked: return "lock"
-            case .inAppUpdatable: return "lock.open"
-            case .localOnly: return "house"
+            case .supported: return ("支持自更新".localized, "arrow.triangle.2.circlepath")
+            case .unsupported: return ("不支持自更新".localized, "minus.circle")
+            case .versionLocked: return ("已固定版本".localized, "lock")
+            case .inAppUpdatable: return ("可应用内更新".localized, "lock.open")
+            case .localOnly: return ("仅限本机".localized, "house")
             }
         }
 
@@ -105,22 +80,14 @@ struct AppListFilterState: Equatable, Sendable {
         }
     }
 
-    enum TypeBadge: CaseIterable, Hashable, Sendable {
+    enum TypeBadge: AppListFilterOption {
         case appStore, system, iosApp
 
-        var title: String {
+        var presentation: (title: String, icon: String) {
             switch self {
-            case .appStore: return "商店".localized
-            case .system: return "系统".localized
-            case .iosApp: return "iOS 应用".localized
-            }
-        }
-
-        var icon: String {
-            switch self {
-            case .appStore: return "applelogo"
-            case .system: return "lock"
-            case .iosApp: return "iphone"
+            case .appStore: return ("商店".localized, "applelogo")
+            case .system: return ("系统".localized, "lock")
+            case .iosApp: return ("iOS 应用".localized, "iphone")
             }
         }
 
@@ -133,22 +100,14 @@ struct AppListFilterState: Equatable, Sendable {
         }
     }
 
-    enum SignatureBadge: CaseIterable, Hashable, Sendable {
+    enum SignatureBadge: AppListFilterOption {
         case needsRepair, checkPending, locallySigned
 
-        var title: String {
+        var presentation: (title: String, icon: String) {
             switch self {
-            case .needsRepair: return "签名需修复".localized
-            case .checkPending: return "签名待检查".localized
-            case .locallySigned: return "已本地签名".localized
-            }
-        }
-
-        var icon: String {
-            switch self {
-            case .needsRepair: return "exclamationmark.triangle"
-            case .checkPending: return "questionmark.circle"
-            case .locallySigned: return "checkmark.seal"
+            case .needsRepair: return ("签名需修复".localized, "exclamationmark.triangle")
+            case .checkPending: return ("签名待检查".localized, "questionmark.circle")
+            case .locallySigned: return ("已本地签名".localized, "checkmark.seal")
             }
         }
 
@@ -215,11 +174,10 @@ struct AppListFilterState: Equatable, Sendable {
         guard hasAnyBadgeFilter else { return true }
 
         let layout = Self.badgeLayout(for: app, isPendingPreview: isPendingPreview, updateContext: updateContext)
-        if !runningBadges.isEmpty && !runningBadges.contains(where: { $0.matches(layout) }) { return false }
-        if !updateBadges.isEmpty && !updateBadges.contains(where: { $0.matches(layout) }) { return false }
-        if !typeBadges.isEmpty && !typeBadges.contains(where: { $0.matches(layout) }) { return false }
-        if !signatureBadges.isEmpty && !signatureBadges.contains(where: { $0.matches(layout) }) { return false }
-        return true
+        return (runningBadges.isEmpty || runningBadges.contains { $0.matches(layout) })
+            && (updateBadges.isEmpty || updateBadges.contains { $0.matches(layout) })
+            && (typeBadges.isEmpty || typeBadges.contains { $0.matches(layout) })
+            && (signatureBadges.isEmpty || signatureBadges.contains { $0.matches(layout) })
     }
 }
 
@@ -234,29 +192,27 @@ struct AppListFilterCounts {
 
     init(apps: [AppItem], pendingIDs: Set<String>, updateContext: UpdateRecommendationContext) {
         for app in apps {
-            for option in AppListFilterState.LocalStatus.allCases where option.matches(app) {
-                localStatuses[option, default: 0] += 1
-            }
-            for option in AppListFilterState.ExternalStatus.allCases where option.matches(app) {
-                externalStatuses[option, default: 0] += 1
-            }
+            Self.tally(app, into: &localStatuses) { $0.matches($1) }
+            Self.tally(app, into: &externalStatuses) { $0.matches($1) }
             let layout = AppListFilterState.badgeLayout(
                 for: app,
                 isPendingPreview: pendingIDs.contains(app.id),
                 updateContext: updateContext
             )
-            for option in AppListFilterState.RunningBadge.allCases where option.matches(layout) {
-                runningBadges[option, default: 0] += 1
-            }
-            for option in AppListFilterState.UpdateBadge.allCases where option.matches(layout) {
-                updateBadges[option, default: 0] += 1
-            }
-            for option in AppListFilterState.TypeBadge.allCases where option.matches(layout) {
-                typeBadges[option, default: 0] += 1
-            }
-            for option in AppListFilterState.SignatureBadge.allCases where option.matches(layout) {
-                signatureBadges[option, default: 0] += 1
-            }
+            Self.tally(layout, into: &runningBadges) { $0.matches($1) }
+            Self.tally(layout, into: &updateBadges) { $0.matches($1) }
+            Self.tally(layout, into: &typeBadges) { $0.matches($1) }
+            Self.tally(layout, into: &signatureBadges) { $0.matches($1) }
+        }
+    }
+
+    private static func tally<Option: CaseIterable & Hashable, Input>(
+        _ input: Input,
+        into counts: inout [Option: Int],
+        matches: (Option, Input) -> Bool
+    ) {
+        for option in Option.allCases where matches(option, input) {
+            counts[option, default: 0] += 1
         }
     }
 }
@@ -270,10 +226,6 @@ struct AppListFilterPopover: View {
     @Binding var filterState: AppListFilterState
     @Binding var localAppFilter: ContentView.LocalAppFilter
 
-    private var hasClearableFilters: Bool {
-        filterState.hasAnyFilterAtAll || localAppFilter != .all
-    }
-
     var body: some View {
         let counts = AppListFilterCounts(apps: baseApps, pendingIDs: pendingIDs, updateContext: updateContext)
         let visibleUpdateOptions = AppListFilterState.UpdateBadge.allCases.filter {
@@ -282,10 +234,9 @@ struct AppListFilterPopover: View {
 
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text("筛选应用".localized)
-                    .font(AppTypography.cardTitle)
+                Text("筛选应用".localized).font(AppTypography.cardTitle)
                 Spacer()
-                if hasClearableFilters {
+                if filterState.hasAnyFilterAtAll || localAppFilter != .all {
                     Button("清除筛选".localized) {
                         filterState.clearAll()
                         localAppFilter = .all
@@ -294,66 +245,24 @@ struct AppListFilterPopover: View {
                     .font(AppTypography.meta)
                 }
             }
-
             Divider()
-
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if pane == .local {
-                        filterSection(
-                            title: "迁移状态".localized,
-                            options: AppListFilterState.LocalStatus.allCases,
-                            selection: $filterState.localStatuses,
-                            titleFor: \.title,
-                            iconFor: \.icon,
-                            countFor: { counts.localStatuses[$0] ?? 0 }
-                        )
+                        filterSection("迁移状态".localized, options: AppListFilterState.LocalStatus.allCases,
+                                      selection: $filterState.localStatuses, counts: counts.localStatuses)
                     } else {
-                        filterSection(
-                            title: "链接状态".localized,
-                            options: AppListFilterState.ExternalStatus.allCases,
-                            selection: $filterState.externalStatuses,
-                            titleFor: \.title,
-                            iconFor: \.icon,
-                            countFor: { counts.externalStatuses[$0] ?? 0 }
-                        )
+                        filterSection("链接状态".localized, options: AppListFilterState.ExternalStatus.allCases,
+                                      selection: $filterState.externalStatuses, counts: counts.externalStatuses)
                     }
-
-                    filterSection(
-                        title: "运行状态".localized,
-                        options: AppListFilterState.RunningBadge.allCases,
-                        selection: $filterState.runningBadges,
-                        titleFor: \.title,
-                        iconFor: \.icon,
-                        countFor: { counts.runningBadges[$0] ?? 0 }
-                    )
-
-                    filterSection(
-                        title: "更新能力".localized,
-                        options: visibleUpdateOptions,
-                        selection: $filterState.updateBadges,
-                        titleFor: \.title,
-                        iconFor: \.icon,
-                        countFor: { counts.updateBadges[$0] ?? 0 }
-                    )
-
-                    filterSection(
-                        title: "应用类型".localized,
-                        options: AppListFilterState.TypeBadge.allCases,
-                        selection: $filterState.typeBadges,
-                        titleFor: \.title,
-                        iconFor: \.icon,
-                        countFor: { counts.typeBadges[$0] ?? 0 }
-                    )
-
-                    filterSection(
-                        title: "签名状态".localized,
-                        options: AppListFilterState.SignatureBadge.allCases,
-                        selection: $filterState.signatureBadges,
-                        titleFor: \.title,
-                        iconFor: \.icon,
-                        countFor: { counts.signatureBadges[$0] ?? 0 }
-                    )
+                    filterSection("运行状态".localized, options: AppListFilterState.RunningBadge.allCases,
+                                  selection: $filterState.runningBadges, counts: counts.runningBadges)
+                    filterSection("更新能力".localized, options: visibleUpdateOptions,
+                                  selection: $filterState.updateBadges, counts: counts.updateBadges)
+                    filterSection("应用类型".localized, options: AppListFilterState.TypeBadge.allCases,
+                                  selection: $filterState.typeBadges, counts: counts.typeBadges)
+                    filterSection("签名状态".localized, options: AppListFilterState.SignatureBadge.allCases,
+                                  selection: $filterState.signatureBadges, counts: counts.signatureBadges)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -363,34 +272,47 @@ struct AppListFilterPopover: View {
         .frame(width: 340)
     }
 
-    @ViewBuilder
-    private func filterSection<Option: Hashable>(
-        title: String,
+    private func filterSection<Option: AppListFilterOption>(
+        _ title: String,
         options: [Option],
         selection: Binding<Set<Option>>,
-        titleFor: (Option) -> String,
-        iconFor: (Option) -> String,
-        countFor: (Option) -> Int
+        counts: [Option: Int]
     ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(AppTypography.captionSemibold)
                 .foregroundColor(.secondary)
-            BadgeFlowLayout(spacing: 6) {
-                ForEach(options, id: \.self) { option in
-                    let isSelected = selection.wrappedValue.contains(option)
-                    FilterBadgeChip(
-                        icon: iconFor(option),
-                        title: titleFor(option),
-                        count: countFor(option),
-                        isSelected: isSelected
-                    ) {
-                        if isSelected {
-                            selection.wrappedValue.remove(option)
-                        } else {
-                            selection.wrappedValue.insert(option)
-                        }
-                    }
+            if #available(macOS 13.0, *) {
+                BadgeFlowLayout(spacing: 6) {
+                    filterChips(options: options, selection: selection, counts: counts)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 6) {
+                    filterChips(options: options, selection: selection, counts: counts)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func filterChips<Option: AppListFilterOption>(
+        options: [Option],
+        selection: Binding<Set<Option>>,
+        counts: [Option: Int]
+    ) -> some View {
+        ForEach(options, id: \.self) { option in
+            let isSelected = selection.wrappedValue.contains(option)
+            let info = option.presentation
+            FilterBadgeChip(
+                icon: info.icon,
+                title: info.title,
+                count: counts[option] ?? 0,
+                isSelected: isSelected
+            ) {
+                if isSelected {
+                    selection.wrappedValue.remove(option)
+                } else {
+                    selection.wrappedValue.insert(option)
                 }
             }
         }
@@ -414,19 +336,13 @@ private struct FilterBadgeChip: View {
     }
 
     private var backgroundColor: Color {
-        if isSelected {
-            return Color.accentColor.opacity(isHovered ? 0.18 : 0.12)
-        }
-        if colorScheme == .dark {
-            return Color.white.opacity(isHovered ? 0.10 : 0.06)
-        }
+        if isSelected { return Color.accentColor.opacity(isHovered ? 0.18 : 0.12) }
+        if colorScheme == .dark { return Color.white.opacity(isHovered ? 0.10 : 0.06) }
         return Color.primary.opacity(isHovered ? 0.07 : 0.04)
     }
 
     private var borderColor: Color {
-        if isSelected {
-            return Color.accentColor.opacity(0.35)
-        }
+        if isSelected { return Color.accentColor.opacity(0.35) }
         return Color.primary.opacity(isHovered ? 0.20 : 0.12)
     }
 
@@ -448,10 +364,7 @@ private struct FilterBadgeChip: View {
             .padding(.horizontal, 9)
             .padding(.vertical, 4.5)
             .background(backgroundColor)
-            .overlay(
-                Capsule()
-                    .strokeBorder(borderColor, lineWidth: 1)
-            )
+            .overlay(Capsule().strokeBorder(borderColor, lineWidth: 1))
             .clipShape(Capsule())
             .contentShape(Capsule())
         }

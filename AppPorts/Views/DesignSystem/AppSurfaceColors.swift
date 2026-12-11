@@ -361,6 +361,65 @@ struct AppLiquidGlassSlidingThumb: View {
     }
 }
 
+/// 纯矢量 macOS 27 清透玻璃列表行选中与悬停胶囊（零 `CABackdropLayer` 与离屏阴影，守住 120Hz 滚动热路径预算）。
+struct AppRowSelectionBackground: View {
+    let isSelected: Bool
+    let isHovered: Bool
+    var cornerRadius: CGFloat = 11
+    var horizontalInset: CGFloat = 4
+    var verticalInset: CGFloat = 1.5
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        ZStack {
+            if isSelected {
+                if reduceTransparency {
+                    shape.fill(AppSurfaceColors.content)
+                    shape.fill(Color.accentColor.opacity(0.14))
+                    shape.strokeBorder(Color.accentColor.opacity(0.45), lineWidth: 1.2)
+                } else if colorScheme == .dark {
+                    shape.fill(Color.white.opacity(0.085))
+                    shape.fill(Color.accentColor.opacity(isHovered ? 0.20 : 0.16))
+                    shape.inset(by: 0.5).strokeBorder(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.28), Color.accentColor.opacity(0.36)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.9
+                    )
+                } else {
+                    shape.fill(Color.white.opacity(isHovered ? 0.92 : 0.86))
+                    shape.fill(Color.accentColor.opacity(isHovered ? 0.115 : 0.09))
+                    shape.inset(by: 0.5).strokeBorder(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.96), Color.accentColor.opacity(0.24)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.95
+                    )
+                    shape.strokeBorder(Color.accentColor.opacity(0.24), lineWidth: 0.65)
+                }
+            } else if isHovered {
+                shape.fill(colorScheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.56))
+                shape.strokeBorder(
+                    colorScheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.045),
+                    lineWidth: 0.6
+                )
+            }
+        }
+        .padding(.horizontal, horizontalInset)
+        .padding(.vertical, verticalInset)
+        .animation(reduceMotion ? nil : AppMotion.rowSelection, value: isSelected)
+        .allowsHitTesting(false)
+    }
+}
+
 extension View {
     func appLiquidGlassCapsule(
         tint: Color? = nil,

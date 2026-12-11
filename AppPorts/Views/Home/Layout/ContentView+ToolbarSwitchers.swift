@@ -82,8 +82,8 @@ extension ContentView {
     }
 
     var appListTrailingControls: some View {
-        appConnectionFilterMenu
-            .onChange(of: appConnectionFilter) { _ in
+        appBadgeFilterButton
+            .onChange(of: appFilterState) { _ in
                 pruneHiddenAppSelections()
             }
             .onChange(of: searchText) { _ in
@@ -94,35 +94,46 @@ extension ContentView {
             }
     }
 
-    var appConnectionFilterMenu: some View {
-        let isFiltered = appConnectionFilter != .all
-        return ToolbarGlassMenuCapsule(
+    var appBadgeFilterButton: some View {
+        let activeCount = appFilterState.activeCount(for: selectedAppsPane)
+        let isFiltered = activeCount > 0
+        let baseApps = selectedAppsPane == .local
+            ? localBaseApps.filter(matchesSearchText)
+            : externalBaseApps.filter(matchesSearchText)
+        let pendingIDs = selectedAppsPane == .local
+            ? localScanState.pendingIDs
+            : externalScanState.pendingIDs
+        return ToolbarGlassPopoverCapsule(
             isHighlighted: isFiltered,
-            help: "迁移状态".localized + " · " + appConnectionFilter.title,
-            accessibilityLabel: "迁移状态".localized,
-            accessibilityValue: appConnectionFilter.title
+            help: "筛选应用".localized,
+            accessibilityLabel: "筛选".localized,
+            accessibilityValue: isFiltered ? String(activeCount) : "全部".localized
         ) {
-            ForEach(AppConnectionFilter.allCases, id: \.self) { filter in
-                Button {
-                    appConnectionFilter = filter
-                } label: {
-                    HStack {
-                        Text(filter.title)
-                        Spacer()
-                        if appConnectionFilter == filter {
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                }
-            }
-        } label: {
             HStack(spacing: 5) {
                 Image(systemName: "line.3.horizontal.decrease")
                     .font(.system(size: 12.5, weight: .medium))
-                Text(isFiltered ? appConnectionFilter.title : "筛选".localized)
+                Text("筛选".localized)
                     .font(AppTypography.bodyMedium)
                     .lineLimit(1)
+                if activeCount > 0 {
+                    Text("\(activeCount)")
+                        .font(AppTypography.captionSemibold)
+                        .monospacedDigit()
+                        .padding(.horizontal, 5.5)
+                        .padding(.vertical, 1)
+                        .background(Color.accentColor.opacity(0.14))
+                        .clipShape(Capsule())
+                }
             }
+        } popoverContent: {
+            AppListFilterPopover(
+                pane: selectedAppsPane,
+                baseApps: baseApps,
+                pendingIDs: pendingIDs,
+                updateContext: updateRecommendationContext,
+                filterState: $appFilterState,
+                localAppFilter: $localAppFilter
+            )
         }
     }
 

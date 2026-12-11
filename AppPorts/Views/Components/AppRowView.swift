@@ -11,6 +11,7 @@ import AppKit
 /// 应用列表行视图（统一字号层级、行内克制操作按钮与 WarningSheet 确认弹窗）
 struct AppRowView: View {
     let app: AppItem
+    var pane: ContentView.AppsPaneMode = .local
     var nameLineLimit = 1
     var showsStatus = true
     let showDeleteLinkButton: Bool
@@ -26,7 +27,7 @@ struct AppRowView: View {
     @State private var deleteConfirmationRequest: WarningSheetRequest?
 
     var body: some View {
-        AppListColumns {
+        AppMigrationListColumns {
             HStack(spacing: 11) {
                 AppIconView(url: app.displayURL, size: 32)
                 VStack(alignment: .leading, spacing: 4) {
@@ -40,9 +41,7 @@ struct AppRowView: View {
                     StatusBadge(
                         app: app,
                         onRepairSignature: onRepairSignature,
-                        showsCachedBadges: !showsStatus,
-                        activeTaskStatus: activeTaskStatus,
-                        onViewTask: onViewTask
+                        showsCachedBadges: !showsStatus
                     )
                     .allowsHitTesting(showsStatus)
                     if showsStatus && onViewTask == nil {
@@ -57,6 +56,15 @@ struct AppRowView: View {
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        } status: {
+            AppRowStatusBadge(
+                app: app,
+                pane: pane,
+                showsInteractive: showsStatus,
+                activeTaskStatus: activeTaskStatus,
+                onViewTask: onViewTask
+            )
+            .allowsHitTesting(showsStatus)
         } size: {
             Text(app.size ?? "计算中...".localized)
                 .font(AppTypography.secondary)

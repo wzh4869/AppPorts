@@ -29,6 +29,23 @@ struct AppListColumns<Name: View, Size: View, Actions: View>: View {
     }
 }
 
+/// Shared column widths for the App Migration table (`名称 | 状态 | 大小 | 操作`).
+struct AppMigrationListColumns<Name: View, Status: View, Size: View, Actions: View>: View {
+    @ViewBuilder var name: Name
+    @ViewBuilder var status: Status
+    @ViewBuilder var size: Size
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        HStack(spacing: 12) {
+            name.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            status.frame(width: 108, alignment: .leading)
+            size.frame(width: 78, alignment: .trailing)
+            actions.frame(width: 28, alignment: .trailing)
+        }
+    }
+}
+
 /// Shared column widths for the Tool Directories table (`名称 | 大小 | 操作`).
 struct ToolDirListColumns<Name: View, Size: View, Actions: View>: View {
     @ViewBuilder var name: Name
@@ -97,41 +114,27 @@ struct AppLibraryPane<Content: View>: View {
     }
 }
 
-/// Shared surface card appearance across workspaces.
-struct AppListPanelStyle: ViewModifier {
-    func body(content: Content) -> some View {
-        content
-            .background(AppSurfaceColors.content)
-            .clipShape(RoundedRectangle(cornerRadius: AppMetrics.panelCornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: AppMetrics.panelCornerRadius, style: .continuous)
-                    .strokeBorder(AppPalette.hairline, lineWidth: 1)
-            )
-    }
-}
-
 /// Hover updates stay within the row so scrolling cannot invalidate and sort lists.
 struct AppListRowAppearance: ViewModifier {
     let isSelected: Bool
     let index: Int
+    var showsTopDivider: Bool = true
     @State private var isHovered = false
-
-    private var background: Color {
-        if isSelected { return Color.accentColor.opacity(0.14) }
-        if isHovered { return Color.primary.opacity(0.045) }
-        return AppSurfaceColors.content
-    }
 
     func body(content: Content) -> some View {
         content
             .listRowBackground(
-                background.overlay(alignment: .top) {
-                    if index > 0 {
+                ZStack(alignment: .top) {
+                    if showsTopDivider && index > 0 && !isSelected {
                         Divider()
-                            .opacity(0.65)
+                            .opacity(0.45)
                             .padding(.horizontal, 16)
                             .allowsHitTesting(false)
                     }
+                    AppRowSelectionBackground(
+                        isSelected: isSelected,
+                        isHovered: isHovered
+                    )
                 }
             )
             .onHover { hovering in
@@ -140,53 +143,54 @@ struct AppListRowAppearance: ViewModifier {
     }
 }
 
-/// Disabled primary actions use a neutral surface instead of a faded accent fill.
-struct AppListPrimaryButtonStyle: ButtonStyle {
-    var isSecondary = false
-    @Environment(\.isEnabled) private var isEnabled
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(AppTypography.bodyMedium)
-            .foregroundColor(isEnabled ? (isSecondary ? .primary : .white) : .secondary.opacity(0.65))
-            .padding(.horizontal, 13)
-            .frame(height: 30)
-            .background(
-                RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
-                    .fill(isEnabled && !isSecondary ? Color.accentColor : Color(nsColor: .controlBackgroundColor))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
-                    .strokeBorder(isEnabled && !isSecondary ? Color.accentColor.opacity(0.2) : AppPalette.controlBorder, lineWidth: 1)
-            )
-            .opacity(isEnabled && configuration.isPressed ? 0.84 : 1)
-            .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.98 : 1)
-            .animation(reduceMotion ? nil : AppMotion.interaction, value: configuration.isPressed)
-            .contentShape(RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous))
-    }
-}
-
-/// Keep native List keyboard and multiple selection behavior while drawing selection in AppRowView.
+/// Suppresses AppKit's opaque blue table selection bar and adds click-to-deselect, empty-area clear, and Esc clear.
 struct AppListSelectionAppearance: NSViewRepresentable {
-    func makeNSView(context: Context) -> SelectionView { SelectionView() }
+    var onClearSelection: (() -> Void)? = nil
+
+    func makeNSView(context: Context) -> SelectionView {
+        let view = SelectionView()
+        view.onClearSelection = onClearSelection
+        return view
+    }
 
     func updateNSView(_ nsView: SelectionView, context: Context) {
+        nsView.onClearSelection = onClearSelection
         nsView.updateSelectionAppearance()
     }
 
     final class SelectionView: NSView {
+        var onClearSelection: (() -> Void)?
         private weak var configuredTable: NSTableView?
         private var updateScheduled = false
+        private var eventMonitor: Any?
+        private var rewroteCommandEventNumber: Int?
 
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
-            if window == nil { configuredTable = nil }
-            updateSelectionAppearance()
+            if window == nil {
+                configuredTable = nil
+                removeMonitor()
+            } else {
+                installMonitorIfNeeded()
+                updateSelectionAppearance()
+            }
+        }
+
+        override func layout() {
+            super.layout()
+            if configuredTable == nil || configuredTable?.window == nil { updateSelectionAppearance() }
+        }
+
+        deinit {
+            if let monitor = eventMonitor { NSEvent.removeMonitor(monitor) }
         }
 
         func updateSelectionAppearance() {
-            guard window != nil, configuredTable == nil, !updateScheduled else { return }
+            if let table = configuredTable, table.window != nil {
+                applyTableAppearance(table)
+                return
+            }
+            guard window != nil, !updateScheduled else { return }
             updateScheduled = true
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
@@ -194,41 +198,187 @@ struct AppListSelectionAppearance: NSViewRepresentable {
                 self.focusRingType = .none
                 if let table = self.findOwningTableView() {
                     self.configuredTable = table
-                    table.focusRingType = .none
-                    if table.selectionHighlightStyle != .none {
-                        table.selectionHighlightStyle = .none
-                    }
+                    self.applyTableAppearance(table)
                 }
+            }
+        }
+
+        private func applyTableAppearance(_ table: NSTableView) {
+            table.focusRingType = .none
+            table.allowsEmptySelection = true
+            if table.selectionHighlightStyle != .none { table.selectionHighlightStyle = .none }
+            if table.backgroundColor != .clear { table.backgroundColor = .clear }
+            if let scrollView = table.enclosingScrollView, scrollView.drawsBackground {
+                scrollView.drawsBackground = false
             }
         }
 
         private func findOwningTableView() -> NSTableView? {
+            let myRect = convert(bounds, to: nil)
+            var candidates: [NSTableView] = []
+            var seen = Set<ObjectIdentifier>()
             var ancestor = superview
             var hops = 0
-            while let view = ancestor, hops < 4 {
-                if view is NSSplitView || view === window?.contentView { break }
+            while let view = ancestor, hops < 12 {
+                if view is NSSplitView { break }
                 view.focusRingType = .none
-                if let table = view as? NSTableView { return table }
-                if let table = searchDescendantTableView(in: view) { return table }
+                collectTableViews(in: view, seen: &seen, into: &candidates)
+                if view === window?.contentView { break }
                 ancestor = view.superview
                 hops += 1
             }
-            return nil
-        }
-
-        private func searchDescendantTableView(in root: NSView) -> NSTableView? {
-            for child in root.subviews where child !== self {
-                if child is NSSplitView { continue }
-                if let table = child as? NSTableView { return table }
-                if let scrollView = child as? NSScrollView,
-                   let table = scrollView.documentView as? NSTableView {
-                    return table
-                }
-                if let nested = searchDescendantTableView(in: child) {
-                    return nested
+            guard !candidates.isEmpty else { return nil }
+            guard myRect.width > 1, myRect.height > 1 else {
+                return candidates.count == 1 ? candidates[0] : nil
+            }
+            var bestTable: NSTableView?
+            var bestArea: CGFloat = 0
+            for table in candidates {
+                let container = table.enclosingScrollView ?? table
+                let rect = container.convert(container.bounds, to: nil)
+                let overlap = rect.intersection(myRect)
+                let area = overlap.isNull ? 0 : overlap.width * overlap.height
+                if area > bestArea {
+                    bestArea = area
+                    bestTable = table
                 }
             }
-            return nil
+            return bestTable
+        }
+
+        private func collectTableViews(in root: NSView, seen: inout Set<ObjectIdentifier>, into list: inout [NSTableView]) {
+            for child in root.subviews where child !== self {
+                if child is NSSplitView { continue }
+                if let table = child as? NSTableView {
+                    if seen.insert(ObjectIdentifier(table)).inserted { list.append(table) }
+                    continue
+                }
+                if let scrollView = child as? NSScrollView, let table = scrollView.documentView as? NSTableView {
+                    if seen.insert(ObjectIdentifier(table)).inserted { list.append(table) }
+                    continue
+                }
+                collectTableViews(in: child, seen: &seen, into: &list)
+            }
+        }
+
+        private func installMonitorIfNeeded() {
+            guard eventMonitor == nil else { return }
+            eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .keyDown]) { [weak self] event in
+                self?.handleLocalEvent(event) ?? event
+            }
+        }
+
+        private func removeMonitor() {
+            if let monitor = eventMonitor {
+                NSEvent.removeMonitor(monitor)
+                eventMonitor = nil
+            }
+            rewroteCommandEventNumber = nil
+        }
+
+        private func handleLocalEvent(_ event: NSEvent) -> NSEvent? {
+            guard let window = self.window,
+                  let table = configuredTable,
+                  table.window === window,
+                  !isHiddenOrHasHiddenAncestor,
+                  !table.isHiddenOrHasHiddenAncestor else { return event }
+            applyTableAppearance(table)
+            let scrollContainer = table.enclosingScrollView ?? table
+            let visibleRect = scrollContainer.convert(scrollContainer.bounds, to: nil)
+            guard let contentBounds = window.contentView?.bounds, visibleRect.intersects(contentBounds) else {
+                return event
+            }
+
+            switch event.type {
+            case .leftMouseUp:
+                if let rewrote = rewroteCommandEventNumber, event.eventNumber == rewrote {
+                    rewroteCommandEventNumber = nil
+                    return eventWithCommand(from: event)
+                }
+                return event
+            case .leftMouseDown:
+                rewroteCommandEventNumber = nil
+                guard event.window === window, window.attachedSheet == nil, event.clickCount == 1 else { return event }
+                let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+                guard flags.intersection([.command, .shift, .control, .option]).isEmpty else { return event }
+                if let clipView = table.enclosingScrollView?.contentView {
+                    guard clipView.bounds.contains(clipView.convert(event.locationInWindow, from: nil)) else { return event }
+                } else {
+                    guard visibleRect.contains(event.locationInWindow) else { return event }
+                }
+                let clickedRow = table.row(at: table.convert(event.locationInWindow, from: nil))
+                if clickedRow < 0 {
+                    if !table.selectedRowIndexes.isEmpty, !isInteractiveControlHit(at: event.locationInWindow, in: table) {
+                        clearSelection(on: table)
+                    }
+                    return event
+                }
+                if table.isRowSelected(clickedRow), !isInteractiveControlHit(at: event.locationInWindow, in: table) {
+                    rewroteCommandEventNumber = event.eventNumber
+                    return eventWithCommand(from: event)
+                }
+                return event
+            case .keyDown:
+                guard event.keyCode == 53,
+                      event.window === window,
+                      window === NSApp.keyWindow,
+                      window.attachedSheet == nil,
+                      (window.childWindows ?? []).isEmpty else { return event }
+                let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+                guard flags.intersection([.command, .shift, .control, .option]).isEmpty,
+                      !(window.firstResponder is NSTextView),
+                      !table.selectedRowIndexes.isEmpty else { return event }
+                clearSelection(on: table)
+                return nil
+            default:
+                return event
+            }
+        }
+
+        private func clearSelection(on table: NSTableView) {
+            table.deselectAll(nil)
+            onClearSelection?()
+        }
+
+        private func eventWithCommand(from event: NSEvent) -> NSEvent {
+            NSEvent.mouseEvent(
+                with: event.type,
+                location: event.locationInWindow,
+                modifierFlags: event.modifierFlags.union(.command),
+                timestamp: event.timestamp,
+                windowNumber: event.windowNumber,
+                context: nil,
+                eventNumber: event.eventNumber,
+                clickCount: event.clickCount,
+                pressure: event.pressure
+            ) ?? event
+        }
+
+        private func isInteractiveControlHit(at windowPoint: NSPoint, in table: NSTableView) -> Bool {
+            let probePoint = (table.superview ?? table).convert(windowPoint, from: nil)
+            let hitView = table.hitTest(probePoint)
+            var current = hitView
+            while let view = current, view !== table {
+                if view is NSControl { return true }
+                current = view.superview
+            }
+            if let hitView, let window = table.window {
+                let screenPoint = window.convertPoint(toScreen: windowPoint)
+                var axCurrent: Any? = hitView.accessibilityHitTest(screenPoint)
+                var depth = 0
+                while let axElement = axCurrent as? NSAccessibilityProtocol, depth < 5 {
+                    if let role = axElement.accessibilityRole() {
+                        if [.row, .cell, .table, .outline, .scrollArea, .window].contains(role) { break }
+                        if [.button, .popUpButton, .menuButton, .checkBox, .radioButton,
+                            .disclosureTriangle, .link, .textField, .comboBox].contains(role) {
+                            return true
+                        }
+                    }
+                    axCurrent = axElement.accessibilityParent()
+                    depth += 1
+                }
+            }
+            return false
         }
     }
 }

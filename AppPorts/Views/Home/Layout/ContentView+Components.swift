@@ -273,7 +273,7 @@ extension ContentView {
         let selectedLocalApps: Set<String>
         let selectedExternalApps: Set<String>
         let searchText: String
-        let appConnectionFilter: AppConnectionFilter
+        let appFilterState: AppListFilterState
         let localAppFilter: LocalAppFilter
         let localAppSort: AppListSort
         let externalAppSort: AppListSort

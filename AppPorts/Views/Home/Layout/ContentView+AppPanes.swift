@@ -4,48 +4,81 @@ import AppKit
 extension ContentView {
     // MARK: - 过滤逻辑
 
-    var matchingLocalAppCount: Int {
+    var localBaseApps: [AppItem] {
         let rows = localApps.isEmpty ? localScanState.preview : localApps
-        let apps = localAppFilter == .signatureReplaced ? rows.filter(\.signatureReplaced) : rows
-        return apps.reduce(into: 0) { count, app in
-            if matchesAppListFilters(app) { count += 1 }
+        return localAppFilter == .signatureReplaced ? rows.filter(\.signatureReplaced) : rows
+    }
+
+    var externalBaseApps: [AppItem] {
+        externalApps.isEmpty ? externalScanState.preview : externalApps
+    }
+
+    var matchingLocalAppCount: Int {
+        localBaseApps.reduce(into: 0) { count, app in
+            if matchesAppListFilters(app, pane: .local, pendingIDs: localScanState.pendingIDs) { count += 1 }
         }
     }
 
     var matchingExternalAppCount: Int {
-        let rows = externalApps.isEmpty ? externalScanState.preview : externalApps
-        return rows.reduce(into: 0) { count, app in
-            if matchesAppListFilters(app) { count += 1 }
+        externalBaseApps.reduce(into: 0) { count, app in
+            if matchesAppListFilters(app, pane: .external, pendingIDs: externalScanState.pendingIDs) { count += 1 }
         }
     }
 
     var filteredLocalApps: [AppItem] {
-        let rows = localApps.isEmpty ? localScanState.preview : localApps
-        let apps = localAppFilter == .signatureReplaced ? rows.filter(\.signatureReplaced) : rows
-        return sortApps(apps.filter(matchesAppListFilters), sorting: localAppSort)
+        let filtered = localBaseApps.filter {
+            matchesAppListFilters($0, pane: .local, pendingIDs: localScanState.pendingIDs)
+        }
+        return sortApps(filtered, sorting: localAppSort, pane: .local)
     }
 
     var filteredExternalApps: [AppItem] {
-        let rows = externalApps.isEmpty ? externalScanState.preview : externalApps
-        return sortApps(rows.filter(matchesAppListFilters), sorting: externalAppSort)
+        let filtered = externalBaseApps.filter {
+            matchesAppListFilters($0, pane: .external, pendingIDs: externalScanState.pendingIDs)
+        }
+        return sortApps(filtered, sorting: externalAppSort, pane: .external)
     }
 
-    func matchesAppListFilters(_ app: AppItem) -> Bool {
-        switch appConnectionFilter {
-        case .all: break
-        case .linked: if app.status != AppStatus.linked { return false }
-        case .unlinked: if app.status == AppStatus.linked { return false }
-        }
-        return searchText.isEmpty || app.displayName.localizedCaseInsensitiveContains(searchText)
+    func matchesSearchText(_ app: AppItem) -> Bool {
+        searchText.isEmpty || app.displayName.localizedCaseInsensitiveContains(searchText)
             || app.name.localizedCaseInsensitiveContains(searchText)
     }
 
-    func sortApps(_ apps: [AppItem], sorting: AppListSort) -> [AppItem] {
+    func matchesAppListFilters(_ app: AppItem, pane: AppsPaneMode, pendingIDs: Set<String>) -> Bool {
+        guard matchesSearchText(app) else { return false }
+        return appFilterState.matches(
+            app,
+            pane: pane,
+            isPendingPreview: pendingIDs.contains(app.id),
+            updateContext: updateRecommendationContext
+        )
+    }
+
+    func statusSortRank(for app: AppItem, pane: AppsPaneMode) -> Int {
+        switch pane {
+        case .local:
+            switch app.status {
+            case AppStatus.orphanedLink: return 0
+            case AppStatus.pendingMoveOut: return 1
+            case AppStatus.linked: return 2
+            default: return 3
+            }
+        case .external:
+            return app.status == AppStatus.linked ? 1 : 0
+        }
+    }
+
+    func sortApps(_ apps: [AppItem], sorting: AppListSort, pane: AppsPaneMode = .local) -> [AppItem] {
         apps.sorted { lhs, rhs in
             let comparison: ComparisonResult
             switch sorting.option {
             case .name:
                 comparison = lhs.displayName.localizedStandardCompare(rhs.displayName)
+            case .status:
+                let lhsRank = statusSortRank(for: lhs, pane: pane)
+                let rhsRank = statusSortRank(for: rhs, pane: pane)
+                comparison = lhsRank == rhsRank ? .orderedSame
+                    : (lhsRank < rhsRank ? .orderedAscending : .orderedDescending)
             case .size:
                 comparison = lhs.sizeBytes == rhs.sizeBytes ? .orderedSame
                     : (lhs.sizeBytes < rhs.sizeBytes ? .orderedAscending : .orderedDescending)
@@ -59,41 +92,48 @@ extension ContentView {
     }
 
     func appListColumnHeader(sorting: Binding<AppListSort>, columnTrailingInset: CGFloat) -> some View {
-        AppListColumns {
-            AppSortableColumnButton(
-                title: "名称".localized,
-                isSelected: sorting.wrappedValue.option == .name,
-                ascending: sorting.wrappedValue.ascending,
-                alignment: .leading
-            ) {
-                sorting.wrappedValue.select(.name)
+        AppTableColumnHeaderBar(
+            leadingInset: 12,
+            trailingInset: max(0, columnTrailingInset - 12),
+            horizontalMargin: 8,
+            topPadding: 4
+        ) {
+            AppMigrationListColumns {
+                AppSortableColumnButton(
+                    title: "名称".localized,
+                    isSelected: sorting.wrappedValue.option == .name,
+                    ascending: sorting.wrappedValue.ascending,
+                    alignment: .leading
+                ) {
+                    sorting.wrappedValue.select(.name)
+                }
+            } status: {
+                AppSortableColumnButton(
+                    title: "状态".localized,
+                    isSelected: sorting.wrappedValue.option == .status,
+                    ascending: sorting.wrappedValue.ascending,
+                    alignment: .leading,
+                    showsLeadingDivider: true
+                ) {
+                    sorting.wrappedValue.select(.status)
+                }
+            } size: {
+                AppSortableColumnButton(
+                    title: "大小".localized,
+                    isSelected: sorting.wrappedValue.option == .size,
+                    ascending: sorting.wrappedValue.ascending,
+                    alignment: .trailing,
+                    showsLeadingDivider: true
+                ) {
+                    sorting.wrappedValue.select(.size)
+                }
+            } actions: {
+                Color.clear.frame(height: 1)
             }
-        } size: {
-            AppSortableColumnButton(
-                title: "大小".localized,
-                isSelected: sorting.wrappedValue.option == .size,
-                ascending: sorting.wrappedValue.ascending,
-                alignment: .trailing,
-                showsLeadingDivider: true
-            ) {
-                sorting.wrappedValue.select(.size)
-            }
-        } actions: {
-            Color.clear.frame(height: 1)
         }
-        .font(AppTypography.captionMedium)
-        .foregroundColor(.secondary)
-        .padding(.leading, 12)
-        .padding(.trailing, max(0, columnTrailingInset - 12))
-        .frame(height: AppMetrics.tableHeaderHeight)
-        .background(AppPalette.subtleFill)
-        .clipShape(RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous))
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
     }
 
-    // MARK: - 应用迁移单列双视图（本地 / 外部）
+    // MARK: - 应用迁移单列无界双视图（本地 / 外部）
 
     func localAppsPane(columnTrailingInset: CGFloat, nameLineLimit: Int) -> some View {
         let filteredApps = filteredLocalApps
@@ -117,12 +157,18 @@ extension ContentView {
 
             appListColumnHeader(sorting: $localAppSort, columnTrailingInset: columnTrailingInset)
 
-            ZStack {
-                AppSurfaceColors.content.ignoresSafeArea()
-
+            Group {
                 if entries.isEmpty {
                     if localScanState.isScanning && localApps.isEmpty {
                         AppEmptyStateView(icon: "magnifyingglass", title: "正在扫描...".localized)
+                    } else if appFilterState.activeCount(for: .local) > 0 {
+                        AppEmptyStateView(icon: "doc.text.magnifyingglass", title: "未找到匹配应用".localized) {
+                            Button("清除筛选".localized) {
+                                appFilterState.clearAll()
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
                     } else {
                         AppEmptyStateView(icon: "doc.text.magnifyingglass", title: "未找到匹配应用".localized)
                     }
@@ -134,6 +180,7 @@ extension ContentView {
                             let activeJob = hasActiveTasks ? activeJob(for: app) : nil
                             AppRowView(
                                 app: app,
+                                pane: .local,
                                 nameLineLimit: nameLineLimit,
                                 showsStatus: !localScanState.pendingIDs.contains(entry.id),
                                 showDeleteLinkButton: true,
@@ -148,7 +195,7 @@ extension ContentView {
                             )
                             .disabled(localApps.isEmpty)
                             .tag(entry.id)
-                            .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                            .listRowInsets(EdgeInsets(top: 3, leading: 4, bottom: 3, trailing: 4))
                             .modifier(AppListRowAppearance(
                                 isSelected: selectedLocalApps.contains(entry.id),
                                 index: entry.index
@@ -157,32 +204,38 @@ extension ContentView {
                         }
                     }
                     .listStyle(.plain)
-                    .background(AppListSelectionAppearance())
+                    .background(AppListSelectionAppearance(onClearSelection: {
+                        withAnimation(AppMotion.rowSelection) {
+                            selectedLocalApps.removeAll()
+                        }
+                    }))
                     .modifier(TransparentListBackground())
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            AppPaneActionBar {
-                if !selectedLocalApps.isEmpty {
-                    Text("%lld 个应用".localizedFormat(Int64(selectedLocalApps.count)))
-                        .monospacedDigit()
-                }
-            } trailing: {
-                Button(action: performMoveOut) {
-                    HStack(spacing: 6) {
-                        Text(getMoveButtonTitle())
-                        Image(systemName: "arrow.right")
-                            .font(AppIconMetrics.action)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                AppPaneActionBar(animationToken: selectedLocalApps.count) {
+                    if !selectedLocalApps.isEmpty {
+                        AppPaneSelectionChip(
+                            text: "%lld 个应用".localizedFormat(Int64(selectedLocalApps.count)),
+                            onClear: { selectedLocalApps.removeAll() }
+                        )
                     }
-                    .frame(minWidth: 108)
+                } trailing: {
+                    Button(action: performMoveOut) {
+                        HStack(spacing: 6) {
+                            Text(getMoveButtonTitle())
+                            Image(systemName: "arrow.right")
+                                .font(AppIconMetrics.action)
+                        }
+                        .frame(minWidth: 108)
+                    }
+                    .buttonStyle(AppListPrimaryButtonStyle())
+                    .disabled(!canMoveOut)
                 }
-                .buttonStyle(AppListPrimaryButtonStyle())
-                .disabled(!canMoveOut)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .modifier(AppListPanelStyle())
     }
 
     func externalAppsPane(columnTrailingInset: CGFloat, nameLineLimit: Int) -> some View {
@@ -202,9 +255,7 @@ extension ContentView {
                 appListColumnHeader(sorting: $externalAppSort, columnTrailingInset: columnTrailingInset)
             }
 
-            ZStack {
-                AppSurfaceColors.content.ignoresSafeArea()
-
+            Group {
                 if externalDriveURL == nil {
                     AppEmptyStateView(
                         icon: "server.rack",
@@ -230,7 +281,17 @@ extension ContentView {
                     if externalScanState.isScanning && externalApps.isEmpty {
                         AppEmptyStateView(icon: "magnifyingglass", title: "正在扫描...".localized)
                     } else if !externalApps.isEmpty || !searchText.isEmpty {
-                        AppEmptyStateView(icon: "doc.text.magnifyingglass", title: "未找到匹配应用".localized)
+                        if appFilterState.activeCount(for: .external) > 0 {
+                            AppEmptyStateView(icon: "doc.text.magnifyingglass", title: "未找到匹配应用".localized) {
+                                Button("清除筛选".localized) {
+                                    appFilterState.clearAll()
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                            }
+                        } else {
+                            AppEmptyStateView(icon: "doc.text.magnifyingglass", title: "未找到匹配应用".localized)
+                        }
                     } else {
                         AppEmptyStateView(icon: "server.rack", title: "暂无已迁出的应用".localized)
                     }
@@ -242,6 +303,7 @@ extension ContentView {
                             let activeJob = hasActiveTasks ? activeJob(for: app) : nil
                             AppRowView(
                                 app: app,
+                                pane: .external,
                                 nameLineLimit: nameLineLimit,
                                 showsStatus: !externalScanState.pendingIDs.contains(entry.id),
                                 showDeleteLinkButton: false,
@@ -254,7 +316,7 @@ extension ContentView {
                             )
                             .disabled(externalApps.isEmpty)
                             .tag(entry.id)
-                            .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                            .listRowInsets(EdgeInsets(top: 3, leading: 4, bottom: 3, trailing: 4))
                             .modifier(AppListRowAppearance(
                                 isSelected: selectedExternalApps.contains(entry.id),
                                 index: entry.index
@@ -263,45 +325,51 @@ extension ContentView {
                         }
                     }
                     .listStyle(.plain)
-                    .background(AppListSelectionAppearance())
+                    .background(AppListSelectionAppearance(onClearSelection: {
+                        withAnimation(AppMotion.rowSelection) {
+                            selectedExternalApps.removeAll()
+                        }
+                    }))
                     .modifier(TransparentListBackground())
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            if externalDriveURL != nil {
-                AppPaneActionBar {
-                    if !selectedExternalApps.isEmpty {
-                        Text("%lld 个应用".localizedFormat(Int64(selectedExternalApps.count)))
-                            .monospacedDigit()
-                    }
-                } trailing: {
-                    Button(action: performBatchMoveBack) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "arrow.uturn.backward")
-                                .font(AppIconMetrics.action)
-                            Text(getMoveBackButtonTitle())
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if externalDriveURL != nil {
+                    AppPaneActionBar(animationToken: selectedExternalApps.count) {
+                        if !selectedExternalApps.isEmpty {
+                            AppPaneSelectionChip(
+                                text: "%lld 个应用".localizedFormat(Int64(selectedExternalApps.count)),
+                                onClear: { selectedExternalApps.removeAll() }
+                            )
                         }
-                        .frame(minWidth: 96)
-                    }
-                    .buttonStyle(AppListPrimaryButtonStyle())
-                    .disabled(!canMoveBack)
-
-                    Button(action: performLinkIn) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "link")
-                                .font(AppIconMetrics.action)
-                            Text(getLinkButtonTitle())
+                    } trailing: {
+                        Button(action: performBatchMoveBack) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "arrow.uturn.backward")
+                                    .font(AppIconMetrics.action)
+                                Text(getMoveBackButtonTitle())
+                            }
+                            .frame(minWidth: 96)
                         }
-                        .frame(minWidth: 96)
+                        .buttonStyle(AppListPrimaryButtonStyle())
+                        .disabled(!canMoveBack)
+
+                        Button(action: performLinkIn) {
+                            HStack(spacing: 5) {
+                                Image(systemName: "link")
+                                    .font(AppIconMetrics.action)
+                                Text(getLinkButtonTitle())
+                            }
+                            .frame(minWidth: 96)
+                        }
+                        .buttonStyle(AppListPrimaryButtonStyle())
+                        .disabled(!canLinkIn)
                     }
-                    .buttonStyle(AppListPrimaryButtonStyle())
-                    .disabled(!canLinkIn)
                 }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .modifier(AppListPanelStyle())
     }
 
     var signatureReplacedFilterBanner: some View {

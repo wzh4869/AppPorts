@@ -6,12 +6,10 @@ extension CustomDirsView {
         ZStack(alignment: .topLeading) {
             localPane
                 .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
-                .modifier(AppListPanelStyle())
                 .modifier(AppPageVisibility(isActive: selectedPane == .local))
 
             externalPane
                 .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
-                .modifier(AppListPanelStyle())
                 .modifier(AppPageVisibility(isActive: selectedPane == .external))
         }
         .padding(.horizontal, AppMetrics.pageHorizontalInset)
@@ -157,9 +155,7 @@ extension CustomDirsView {
 
             directoryColumnHeader(sorting: $localSort)
 
-            ZStack {
-                AppSurfaceColors.content.ignoresSafeArea()
-
+            Group {
                 if isScanning && entries.isEmpty {
                     AppEmptyStateView(icon: "magnifyingglass", title: "正在扫描...".localized)
                 } else if entries.isEmpty {
@@ -192,34 +188,41 @@ extension CustomDirsView {
                                 onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
                             )
                             .tag(entry.id)
-                            .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                            .listRowInsets(EdgeInsets(top: 3, leading: 4, bottom: 3, trailing: 4))
                             .modifier(AppListRowAppearance(isSelected: selectedLocalIDs.contains(entry.id), index: indexed.offset))
                             .modifier(ContentView.RowSeparatorVisibility())
                         }
                     }
                     .listStyle(.plain)
-                    .background(AppListSelectionAppearance())
+                    .background(AppListSelectionAppearance(onClearSelection: {
+                        withAnimation(AppMotion.rowSelection) {
+                            selectedLocalIDs.removeAll()
+                        }
+                    }))
                     .modifier(ContentView.TransparentListBackground())
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            AppPaneActionBar {
-                if !selectedLocalIDs.isEmpty {
-                    Text("%lld 个目录".localizedFormat(Int64(selectedLocalIDs.count)))
-                        .monospacedDigit()
-                }
-            } trailing: {
-                Button(action: migrateSelected) {
-                    HStack(spacing: 6) {
-                        Text(migrateButtonTitle)
-                        Image(systemName: "arrow.right")
-                            .font(AppIconMetrics.action)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                AppPaneActionBar(animationToken: selectedLocalIDs.count) {
+                    if !selectedLocalIDs.isEmpty {
+                        AppPaneSelectionChip(
+                            text: "%lld 个目录".localizedFormat(Int64(selectedLocalIDs.count)),
+                            onClear: { selectedLocalIDs.removeAll() }
+                        )
                     }
-                    .frame(minWidth: 108)
+                } trailing: {
+                    Button(action: migrateSelected) {
+                        HStack(spacing: 6) {
+                            Text(migrateButtonTitle)
+                            Image(systemName: "arrow.right")
+                                .font(AppIconMetrics.action)
+                        }
+                        .frame(minWidth: 108)
+                    }
+                    .buttonStyle(AppListPrimaryButtonStyle())
+                    .disabled(migratablePairs.isEmpty)
                 }
-                .buttonStyle(AppListPrimaryButtonStyle())
-                .disabled(migratablePairs.isEmpty)
             }
         }
     }
@@ -237,9 +240,7 @@ extension CustomDirsView {
 
             directoryColumnHeader(sorting: $externalSort)
 
-            ZStack {
-                AppSurfaceColors.content.ignoresSafeArea()
-
+            Group {
                 if isScanning && entries.isEmpty {
                     AppEmptyStateView(icon: "magnifyingglass", title: "正在扫描...".localized)
                 } else if entries.isEmpty {
@@ -268,80 +269,80 @@ extension CustomDirsView {
                                 onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
                             )
                             .tag(entry.id)
-                            .listRowInsets(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4))
+                            .listRowInsets(EdgeInsets(top: 3, leading: 4, bottom: 3, trailing: 4))
                             .modifier(AppListRowAppearance(isSelected: selectedExternalIDs.contains(entry.id), index: indexed.offset))
                             .modifier(ContentView.RowSeparatorVisibility())
                         }
                     }
                     .listStyle(.plain)
-                    .background(AppListSelectionAppearance())
+                    .background(AppListSelectionAppearance(onClearSelection: {
+                        withAnimation(AppMotion.rowSelection) {
+                            selectedExternalIDs.removeAll()
+                        }
+                    }))
                     .modifier(ContentView.TransparentListBackground())
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            AppPaneActionBar {
-                if !selectedExternalIDs.isEmpty {
-                    Text("%lld 个目录".localizedFormat(Int64(selectedExternalIDs.count)))
-                        .monospacedDigit()
-                }
-            } trailing: {
-                Button(action: restoreSelected) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "arrow.uturn.backward")
-                            .font(AppIconMetrics.action)
-                        Text(restoreButtonTitle)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                AppPaneActionBar(animationToken: selectedExternalIDs.count) {
+                    if !selectedExternalIDs.isEmpty {
+                        AppPaneSelectionChip(
+                            text: "%lld 个目录".localizedFormat(Int64(selectedExternalIDs.count)),
+                            onClear: { selectedExternalIDs.removeAll() }
+                        )
                     }
-                    .frame(minWidth: 96)
-                }
-                .buttonStyle(AppListPrimaryButtonStyle())
-                .disabled(allRestorablePairs.isEmpty)
-
-                Button(action: relinkSelected) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "link")
-                            .font(AppIconMetrics.action)
-                        Text(relinkButtonTitle)
+                } trailing: {
+                    Button(action: restoreSelected) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "arrow.uturn.backward")
+                                .font(AppIconMetrics.action)
+                            Text(restoreButtonTitle)
+                        }
+                        .frame(minWidth: 96)
                     }
-                    .frame(minWidth: 96)
+                    .buttonStyle(AppListPrimaryButtonStyle())
+                    .disabled(allRestorablePairs.isEmpty)
+
+                    Button(action: relinkSelected) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "link")
+                                .font(AppIconMetrics.action)
+                            Text(relinkButtonTitle)
+                        }
+                        .frame(minWidth: 96)
+                    }
+                    .buttonStyle(AppListPrimaryButtonStyle())
+                    .disabled(relinkablePairs.isEmpty)
                 }
-                .buttonStyle(AppListPrimaryButtonStyle())
-                .disabled(relinkablePairs.isEmpty)
             }
         }
     }
 
     func directoryColumnHeader(sorting: Binding<ContentView.AppListSort>) -> some View {
-        AppListColumns {
-            AppSortableColumnButton(
-                title: "名称".localized,
-                isSelected: sorting.wrappedValue.option == .name,
-                ascending: sorting.wrappedValue.ascending,
-                alignment: .leading
-            ) {
-                sorting.wrappedValue.select(.name)
+        AppTableColumnHeaderBar(leadingInset: 12, trailingInset: 12, horizontalMargin: 8, topPadding: 4) {
+            AppListColumns {
+                AppSortableColumnButton(
+                    title: "名称".localized,
+                    isSelected: sorting.wrappedValue.option == .name,
+                    ascending: sorting.wrappedValue.ascending,
+                    alignment: .leading
+                ) {
+                    sorting.wrappedValue.select(.name)
+                }
+            } size: {
+                AppSortableColumnButton(
+                    title: "大小".localized,
+                    isSelected: sorting.wrappedValue.option == .size,
+                    ascending: sorting.wrappedValue.ascending,
+                    alignment: .trailing,
+                    showsLeadingDivider: true
+                ) {
+                    sorting.wrappedValue.select(.size)
+                }
+            } actions: {
+                Color.clear.frame(height: 1)
             }
-        } size: {
-            AppSortableColumnButton(
-                title: "大小".localized,
-                isSelected: sorting.wrappedValue.option == .size,
-                ascending: sorting.wrappedValue.ascending,
-                alignment: .trailing,
-                showsLeadingDivider: true
-            ) {
-                sorting.wrappedValue.select(.size)
-            }
-        } actions: {
-            Color.clear.frame(height: 1)
         }
-        .font(AppTypography.captionMedium)
-        .foregroundColor(.secondary)
-        .padding(.horizontal, 12)
-        .frame(height: AppMetrics.tableHeaderHeight)
-        .background(AppPalette.subtleFill)
-        .clipShape(RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous))
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
     }
 }

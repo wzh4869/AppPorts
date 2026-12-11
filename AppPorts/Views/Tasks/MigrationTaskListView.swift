@@ -95,7 +95,6 @@ struct MigrationTaskList: View {
             .padding(.vertical, isEmbedded ? 0 : 10)
             if isEmbedded {
                 taskPanelBody
-                    .modifier(AppListPanelStyle())
                     .padding(.horizontal, 10)
                     .padding(.bottom, 10)
                     .padding(.top, 2)
@@ -170,21 +169,31 @@ struct MigrationTaskList: View {
     }
 
     private var taskPanelBody: some View {
-        VStack(spacing: 0) {
+        let selectedControllable = center.jobs.filter {
+            selection.contains($0.id) && $0.supportsExecutionControls && !$0.status.isFinished
+        }
+        let canPauseOrResume = selectedControllable.contains { !$0.control.snapshot().criticalSection }
+        return VStack(spacing: 0) {
             Group {
                 if center.jobs.isEmpty {
                     AppEmptyStateView(icon: "checkmark.circle", title: "暂无迁移任务".localized)
                         .frame(minHeight: 60, maxHeight: isEmbedded ? .infinity : 140)
                 } else {
                     ScrollView {
-                        LazyVStack(spacing: isEmbedded ? 0 : 6) {
-                            ForEach(Array(center.jobs.reversed())) { job in
+                        LazyVStack(spacing: isEmbedded ? 4 : 6) {
+                            ForEach(Array(center.jobs.reversed().enumerated()), id: \.element.id) { indexed in
+                                let job = indexed.element
+                                let isRowSelected = selection.contains(job.id)
                                 MigrationTaskRow(job: job, center: center, selected: Binding(
-                                    get: { selection.contains(job.id) },
+                                    get: { isRowSelected },
                                     set: { value in
-                                        if value { selection.insert(job.id) } else { selection.remove(job.id) }
+                                        withAnimation(AppMotion.rowSelection) {
+                                            if value { selection.insert(job.id) } else { selection.remove(job.id) }
+                                        }
                                     }), isEmbedded: isEmbedded)
-                                if isEmbedded { Divider() }
+                                if isEmbedded && indexed.offset < center.jobs.count - 1 && !isRowSelected {
+                                    Divider().opacity(0.45).padding(.horizontal, 14)
+                                }
                             }
                         }
                         .padding(10)
@@ -196,26 +205,30 @@ struct MigrationTaskList: View {
                     .onPreferenceChange(MigrationTaskListHeightKey.self) { contentHeight = $0 }
                 }
             }
-            .background(AppSurfaceColors.content)
-            let selectedControllable = center.jobs.filter {
-                selection.contains($0.id) && $0.supportsExecutionControls && !$0.status.isFinished
-            }
-            let canPauseOrResume = selectedControllable.contains { !$0.control.snapshot().criticalSection }
-            if isEmbedded {
-                AppPaneActionBar {
-                    EmptyView()
-                } trailing: {
-                    Button("暂停".localized) { center.pause(selection) }
-                        .buttonStyle(AppListPrimaryButtonStyle(isSecondary: true))
-                        .disabled(!canPauseOrResume)
-                    Button("继续".localized) { center.resume(selection) }
-                        .buttonStyle(AppListPrimaryButtonStyle(isSecondary: true))
-                        .disabled(!canPauseOrResume)
-                    Button("取消任务".localized) { center.cancel(selection) }
-                        .buttonStyle(AppListPrimaryButtonStyle(isSecondary: true))
-                        .disabled(selectedControllable.isEmpty)
+            .background(isEmbedded ? Color.clear : AppSurfaceColors.content)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if isEmbedded {
+                    AppPaneActionBar(animationToken: selection.count) {
+                        if !selection.isEmpty {
+                            AppPaneSelectionChip(
+                                text: "\(selection.count)",
+                                onClear: { selection.removeAll() }
+                            )
+                        }
+                    } trailing: {
+                        Button("暂停".localized) { center.pause(selection) }
+                            .buttonStyle(AppListPrimaryButtonStyle(isSecondary: true))
+                            .disabled(!canPauseOrResume)
+                        Button("继续".localized) { center.resume(selection) }
+                            .buttonStyle(AppListPrimaryButtonStyle(isSecondary: true))
+                            .disabled(!canPauseOrResume)
+                        Button("取消任务".localized) { center.cancel(selection) }
+                            .buttonStyle(AppListPrimaryButtonStyle(isSecondary: true))
+                            .disabled(selectedControllable.isEmpty)
+                    }
                 }
-            } else {
+            }
+            if !isEmbedded {
                 Divider()
                 HStack(spacing: 8) {
                     HStack(spacing: 8) {
@@ -257,6 +270,8 @@ private struct MigrationTaskRow: View {
     @ObservedObject var center: MigrationTaskCenter
     @Binding var selected: Bool
     var isEmbedded = false
+
+    @State private var isHovered = false
 
     private var appIconURL: URL? {
         guard job.category == .apps || job.category == .appData else { return nil }
@@ -402,10 +417,28 @@ private struct MigrationTaskRow: View {
             }
         }
         .padding(10)
-        .background(
-            job.status == .attention ? AppPalette.warning.opacity(0.10) : Color.primary.opacity(isEmbedded ? 0 : 0.035),
-            in: RoundedRectangle(cornerRadius: isEmbedded ? 0 : 10, style: .continuous)
-        )
+        .background {
+            if job.status == .attention {
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .fill(AppPalette.warning.opacity(0.11))
+            } else if isEmbedded {
+                AppRowSelectionBackground(
+                    isSelected: selected,
+                    isHovered: isHovered,
+                    cornerRadius: 11,
+                    horizontalInset: 0,
+                    verticalInset: 0
+                )
+            } else {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(Color.primary.opacity(0.035))
+            }
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        .onTapGesture {
+            selected.toggle()
+        }
+        .onHover { isHovered = $0 }
     }
 }
 

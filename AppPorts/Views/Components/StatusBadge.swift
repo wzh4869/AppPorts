@@ -26,8 +26,6 @@ struct StatusBadge: View {
     let app: AppItem
     var onRepairSignature: ((AppItem) -> Void)? = nil
     var showsCachedBadges = false
-    var activeTaskStatus: String? = nil
-    var onViewTask: (() -> Void)? = nil
     @Environment(\.updateRecommendation) private var updateContext
     @Environment(\.isEnabled) private var isEnabled
 
@@ -37,8 +35,6 @@ struct StatusBadge: View {
 
     private func badgeInfoMessage(for badge: BadgeConfig) -> String? {
         switch badge.text {
-        case "待迁出":
-            return UpdateAvailability.moveOut.explanation
         case "锁定迁移":
             return "此应用当前已固定版本，禁止应用内自动更新以防破坏外置盘文件。如需更新，请先通过 AppPorts 迁回本机后再更新。".localized
         case "非锁定迁移":
@@ -84,21 +80,8 @@ struct StatusBadge: View {
 
     @ViewBuilder private func readOnlyBadges(_ layout: AppBadgeLayout) -> some View {
         if let update = layout.update { readOnlyBadge(update) }
-        if let task = activeTaskBadgeConfig { readOnlyBadge(task.label) }
         ForEach(layout.status.indices, id: \.self) { readOnlyBadge(layout.status[$0]) }
         if let signature = layout.signature { readOnlyBadge(signature) }
-    }
-
-    private var activeTaskBadgeConfig: BadgeConfig? {
-        guard let activeTaskStatus else { return nil }
-        switch activeTaskStatus {
-        case "已暂停":
-            return BadgeConfig(text: activeTaskStatus, icon: "pause.circle", isTappable: true)
-        case "等待中":
-            return BadgeConfig(text: activeTaskStatus, icon: "clock", isTappable: true)
-        default:
-            return BadgeConfig(text: activeTaskStatus, icon: "arrow.triangle.2.circlepath", isTappable: true)
-        }
     }
 
     private var badgeContent: some View {
@@ -106,14 +89,6 @@ struct StatusBadge: View {
         return Group {
             if let updateBadge = badges.update {
                 TappableBadge(badge: updateBadge, message: presentation.updateAvailability.explanation)
-            }
-
-            if let taskBadge = activeTaskBadgeConfig {
-                if let onViewTask {
-                    TappableBadge(badge: taskBadge, action: onViewTask, actionHelp: "查看进度".localized)
-                } else {
-                    readOnlyBadge(taskBadge.label)
-                }
             }
 
             ForEach(badges.status) { badge in
@@ -139,8 +114,79 @@ struct StatusBadge: View {
     }
 }
 
+/// 应用迁移独立「状态」列徽章，承载迁出/正常链接/异常及进行中任务状态，支持悬停说明与点击查看进度。
+struct AppRowStatusBadge: View {
+    let app: AppItem
+    let pane: ContentView.AppsPaneMode
+    var showsInteractive: Bool = true
+    var activeTaskStatus: String? = nil
+    var onViewTask: (() -> Void)? = nil
+
+    var body: some View {
+        let resolved = AppStatusColumnPresentation.resolve(
+            app: app,
+            pane: pane,
+            activeTaskStatus: activeTaskStatus
+        )
+        if showsInteractive, resolved.triggersTaskDetail, let onViewTask {
+            InteractiveTagBadge(
+                icon: resolved.icon,
+                prefix: nil,
+                text: resolved.title,
+                tone: resolved.tone,
+                accessibilityTitle: resolved.title,
+                action: onViewTask,
+                actionHelp: "查看进度".localized
+            )
+        } else if showsInteractive, let explanation = resolved.explanation {
+            InteractiveTagBadge(
+                icon: resolved.icon,
+                prefix: nil,
+                text: resolved.title,
+                tone: resolved.tone,
+                accessibilityTitle: resolved.title,
+                message: explanation
+            )
+        } else {
+            AppTagBadge(
+                icon: resolved.icon,
+                text: resolved.title,
+                tone: resolved.tone
+            )
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(resolved.title)
+        }
+    }
+}
+
 private struct TappableBadge: View {
     let badge: BadgeConfig
+    var message: String? = nil
+    var action: (() -> Void)? = nil
+    var actionHelp: String = "查看修复步骤".localized
+
+    var body: some View {
+        let label = badge.label
+        let parts = label.displayParts
+        InteractiveTagBadge(
+            icon: label.displayIcon,
+            prefix: parts.prefix,
+            text: parts.text,
+            tone: label.tone,
+            accessibilityTitle: label.accessibilityTitle,
+            message: message,
+            action: action,
+            actionHelp: actionHelp
+        )
+    }
+}
+
+private struct InteractiveTagBadge: View {
+    let icon: String?
+    let prefix: String?
+    let text: String
+    let tone: AppSemanticTone
+    let accessibilityTitle: String
     var message: String? = nil
     var action: (() -> Void)? = nil
     var actionHelp: String = "查看修复步骤".localized
@@ -157,11 +203,16 @@ private struct TappableBadge: View {
             pendingHover?.cancel()
             activate(onHover: false)
         } label: {
-            BadgeTagLabel(label: badge.label)
-                .contentShape(RoundedRectangle(cornerRadius: AppMetrics.badgeCornerRadius, style: .continuous))
+            AppTagBadge(
+                icon: icon,
+                prefix: prefix,
+                text: text,
+                tone: tone
+            )
+            .contentShape(RoundedRectangle(cornerRadius: AppMetrics.badgeCornerRadius, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(badge.label.accessibilityTitle)
+        .accessibilityLabel(accessibilityTitle)
         .accessibilityHint(action == nil ? (message ?? "") : actionHelp)
         .onHover { inside in
             guard isPageActive else {
@@ -239,7 +290,7 @@ private struct TappableBadge: View {
 }
 
 @available(macOS 13.0, *)
-private struct BadgeFlowLayout: Layout {
+struct BadgeFlowLayout: Layout {
     let spacing: CGFloat
 
     struct Cache {

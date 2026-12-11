@@ -27,6 +27,7 @@ User_docs/node_modules/
 
 # Local development notes
 /docs/
+/AGENTS.override.md
 
 # Other
 *.xcscmblueprint

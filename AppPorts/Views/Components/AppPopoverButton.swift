@@ -194,3 +194,60 @@ struct AppPopoverButton<Label: View, PopoverContent: View>: View {
         }
     }
 }
+
+/// 顶栏液态玻璃浮层胶囊按钮，对齐 `ToolbarGlassMenuCapsule` 视觉规格并支持多选浮层保活刷新。
+@MainActor
+struct ToolbarGlassPopoverCapsule<Label: View, PopoverContent: View>: View {
+    var preferredEdge: NSRectEdge = .maxY
+    var isHighlighted: Bool = false
+    let help: String
+    let accessibilityLabel: String
+    var accessibilityValue: String? = nil
+    @ViewBuilder let label: () -> Label
+    @ViewBuilder let popoverContent: () -> PopoverContent
+
+    @StateObject private var controller = AppPopoverController()
+    @State private var isHovered = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    private var isActive: Bool { controller.isShown || isHighlighted }
+
+    private var foregroundColor: Color {
+        guard isEnabled else { return .secondary.opacity(0.48) }
+        if isActive { return .accentColor }
+        return isHovered ? .primary : .secondary
+    }
+
+    var body: some View {
+        let button = Button {
+            controller.toggle(preferredEdge: preferredEdge) {
+                AnyView(popoverContent())
+            }
+        } label: {
+            label()
+                .foregroundColor(foregroundColor)
+                .padding(.horizontal, 12)
+                .frame(height: AppMetrics.toolbarControlHeight)
+                .appLiquidGlassCapsule(
+                    tint: isActive ? .accentColor : nil,
+                    interactive: true,
+                    isHovered: isHovered,
+                    isEnabled: isEnabled
+                )
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .onHover { isHovered = $0 }
+        .onDisappear { controller.closeImmediately() }
+        .background(AppPopoverAnchorView(controller: controller, content: AnyView(popoverContent())))
+        .help(help)
+        .accessibilityLabel(accessibilityLabel)
+
+        if let accessibilityValue {
+            button.accessibilityValue(accessibilityValue)
+        } else {
+            button
+        }
+    }
+}

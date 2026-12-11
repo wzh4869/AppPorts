@@ -13,51 +13,47 @@ extension DataDirsView {
                 statsBar(items: visibleItems)
             }
 
-            ToolDirListColumns {
-                AppSortableColumnButton(
-                    title: "名称".localized,
-                    isSelected: toolDirsSort.option == .name,
-                    ascending: toolDirsSort.ascending,
-                    alignment: .leading
-                ) {
-                    toolDirsSort.select(.name)
-                }
-            } size: {
-                AppSortableColumnButton(
-                    title: "大小".localized,
-                    isSelected: toolDirsSort.option == .size,
-                    ascending: toolDirsSort.ascending,
-                    alignment: .trailing,
-                    showsLeadingDivider: true
-                ) {
-                    toolDirsSort.select(.size)
-                }
-            } actions: {
-                Text("操作".localized)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .overlay(alignment: .leading) {
-                        Rectangle()
-                            .fill(AppPalette.hairline)
-                            .frame(width: 1, height: 14)
-                            .offset(x: -10)
-                            .allowsHitTesting(false)
-                            .accessibilityHidden(true)
+            AppTableColumnHeaderBar(
+                leadingInset: 12,
+                trailingInset: 12,
+                horizontalMargin: 8,
+                topPadding: dotFolderItems.isEmpty ? 8 : 2
+            ) {
+                ToolDirListColumns {
+                    AppSortableColumnButton(
+                        title: "名称".localized,
+                        isSelected: toolDirsSort.option == .name,
+                        ascending: toolDirsSort.ascending,
+                        alignment: .leading
+                    ) {
+                        toolDirsSort.select(.name)
                     }
+                } size: {
+                    AppSortableColumnButton(
+                        title: "大小".localized,
+                        isSelected: toolDirsSort.option == .size,
+                        ascending: toolDirsSort.ascending,
+                        alignment: .trailing,
+                        showsLeadingDivider: true
+                    ) {
+                        toolDirsSort.select(.size)
+                    }
+                } actions: {
+                    Text("操作".localized)
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .overlay(alignment: .leading) {
+                            Rectangle()
+                                .fill(AppPalette.hairline)
+                                .frame(width: 1, height: 14)
+                                .offset(x: -10)
+                                .allowsHitTesting(false)
+                                .accessibilityHidden(true)
+                        }
+                }
             }
-            .font(AppTypography.captionMedium)
-            .foregroundColor(.secondary)
-            .padding(.horizontal, 12)
-            .frame(height: AppMetrics.tableHeaderHeight)
-            .background(AppPalette.subtleFill)
-            .clipShape(RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous))
-            .padding(.horizontal, 12)
-            .padding(.top, dotFolderItems.isEmpty ? 10 : 0)
-            .padding(.bottom, 4)
 
             // 列表
-            ZStack {
-                AppSurfaceColors.content.ignoresSafeArea()
-
+            Group {
                 if isScanning && dotFolderItems.isEmpty {
                     loadingView
                 } else if dotFolderItems.isEmpty {
@@ -71,7 +67,7 @@ extension DataDirsView {
                     }
                 } else {
                     ScrollView {
-                        LazyVStack(spacing: 4) {
+                        LazyVStack(spacing: 3) {
                             ForEach(visibleItems) { item in
                                 let activeJob = hasActiveTasks ? activeJob(for: item) : nil
                                 DataDirRowView(
@@ -90,16 +86,20 @@ extension DataDirsView {
                                     activeStatus: activeJob?.badgeStatus,
                                     onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
                                 )
-                                .onTapGesture { selectedItemID = item.id }
-                                .padding(.horizontal, 12)
+                                .onTapGesture {
+                                    withAnimation(AppMotion.rowSelection) {
+                                        selectedItemID = (selectedItemID == item.id) ? nil : item.id
+                                    }
+                                }
+                                .padding(.horizontal, 8)
                             }
                         }
                         .padding(.vertical, 4)
                     }
                 }
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .modifier(AppListPanelStyle())
         .onAppear { publishToolDirCounts() }
         .onChange(of: dotFolderItems) { _ in publishToolDirCounts() }
         .onChange(of: toolDirsSearchText) { _ in publishToolDirCounts() }
@@ -138,7 +138,9 @@ extension DataDirsView {
                                 ForEach(orderedApps, id: \.id) { app in
                                     let rowSummary = appDataSizeSummaries[app.id]
                                     Button {
-                                        selectedApp = app
+                                        withAnimation(AppMotion.rowSelection) {
+                                            selectedApp = (selectedApp?.id == app.id) ? nil : app
+                                        }
                                     } label: {
                                         AppListRow(
                                             app: app,
@@ -260,9 +262,7 @@ extension DataDirsView {
                     signatureReplacedBanner(for: app)
                 }
 
-                ZStack {
-                    AppSurfaceColors.content.ignoresSafeArea()
-
+                Group {
                     if selectedApp == nil {
                         if isScanningApps {
                             ContentView.EmptyStateView(icon: "magnifyingglass", text: "正在扫描...".localized)
@@ -300,12 +300,12 @@ extension DataDirsView {
                         )
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .frame(minWidth: 340, maxWidth: .infinity)
             .frame(maxHeight: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AppSurfaceColors.content)
     }
 
     // MARK: - 辅助子视图

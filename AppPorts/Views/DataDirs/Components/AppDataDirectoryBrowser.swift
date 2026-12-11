@@ -64,7 +64,6 @@ struct AppDataDirectoryBrowser<Actions: View>: View {
             .coordinateSpace(name: "directoryInformationResize")
         }
         .frame(minHeight: DirectoryPanelLayout.minimumOutlineHeight + DirectoryPanelLayout.minimumInformationHeight + DirectoryPanelLayout.handleHeight)
-        .background(AppSurfaceColors.content)
         .onChange(of: isFiltering) { isFiltering in
             if isFiltering { expandAll() }
         }
@@ -184,6 +183,11 @@ struct AppDataDirectoryBrowser<Actions: View>: View {
                                     Button("复制路径".localized) { copyPath(row.item) }
                                 }
                                 .listRowInsets(EdgeInsets(top: 3, leading: 4, bottom: 3, trailing: 4))
+                                .modifier(AppListRowAppearance(
+                                    isSelected: selectedItemID == row.id,
+                                    index: 0,
+                                    showsTopDivider: false
+                                ))
                                 .modifier(DirectorySeparatorVisibility())
                             }
                         } header: {
@@ -193,6 +197,11 @@ struct AppDataDirectoryBrowser<Actions: View>: View {
                     }
                 }
                 .listStyle(.inset)
+                .background(AppListSelectionAppearance(onClearSelection: {
+                    withAnimation(outlineAnimation) {
+                        selectedItemID = nil
+                    }
+                }))
                 .modifier(ContentView.TransparentListBackground())
                 .focused($isOutlineFocused)
                 .modifier(DirectoryOutlineKeyboardNavigation { direction in
@@ -262,44 +271,37 @@ struct AppDataDirectoryBrowser<Actions: View>: View {
     }
 
     private var columnHeader: some View {
-        HStack(spacing: 12) {
-            HStack(spacing: 6) {
-                Button {
-                    if isFullyExpanded { collapseAll() }
-                    else { expandAll() }
-                } label: {
-                    Label(
-                        isFullyExpanded ? "折叠全部".localized : "展开全部".localized,
-                        systemImage: isFullyExpanded ? "rectangle.compress.vertical" : "rectangle.expand.vertical"
-                    )
-                    .labelStyle(.iconOnly)
-                    .font(AppIconMetrics.action)
-                    .frame(width: 22, height: 22)
-                    .contentShape(Rectangle())
+        AppTableColumnHeaderBar(leadingInset: 12, trailingInset: 12, horizontalMargin: 8, topPadding: 6) {
+            HStack(spacing: 12) {
+                HStack(spacing: 6) {
+                    Button {
+                        if isFullyExpanded { collapseAll() }
+                        else { expandAll() }
+                    } label: {
+                        Label(
+                            isFullyExpanded ? "折叠全部".localized : "展开全部".localized,
+                            systemImage: isFullyExpanded ? "rectangle.compress.vertical" : "rectangle.expand.vertical"
+                        )
+                        .labelStyle(.iconOnly)
+                        .font(AppIconMetrics.action)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help(isFullyExpanded ? "折叠全部".localized : "展开全部".localized)
+                    Text("名称".localized)
                 }
-                .buttonStyle(.plain)
-                .help(isFullyExpanded ? "折叠全部".localized : "展开全部".localized)
-                Text("名称".localized)
+                Spacer(minLength: 4)
+                Text("大小".localized + " · " + "状态".localized)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .frame(width: DirectoryRowColumns.metadataWidth, alignment: .trailing)
+                Text("操作".localized)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .frame(width: DirectoryRowColumns.actionsWidth, alignment: .trailing)
             }
-            Spacer(minLength: 4)
-            Text("大小".localized + " · " + "状态".localized)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-                .frame(width: DirectoryRowColumns.metadataWidth, alignment: .trailing)
-            Text("操作".localized)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-                .frame(width: DirectoryRowColumns.actionsWidth, alignment: .trailing)
         }
-        .font(AppTypography.captionMedium)
-        .foregroundColor(.secondary)
-        .padding(.horizontal, 12)
-        .frame(height: AppMetrics.tableHeaderHeight)
-        .background(AppPalette.subtleFill)
-        .clipShape(RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous))
-        .padding(.horizontal, 12)
-        .padding(.top, 8)
-        .padding(.bottom, 4)
     }
 
     private func groupHeader(_ group: DataDirGroup, matchingCount: Int) -> some View {

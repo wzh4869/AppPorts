@@ -24,7 +24,7 @@ struct AppDataDirectoryRow<Actions: View>: View {
     let actions: Actions
     @Environment(\.controlActiveState) private var controlActiveState
 
-    private var isEmphasized: Bool { isSelected && isOutlineFocused && controlActiveState == .key }
+    private var isEmphasized: Bool { false }
 
     var body: some View {
         HStack(spacing: 12) {

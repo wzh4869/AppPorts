@@ -146,7 +146,7 @@ extension ContentView {
             selectedLocalApps: selectedLocalApps,
             selectedExternalApps: selectedExternalApps,
             searchText: searchText,
-            appConnectionFilter: appConnectionFilter,
+            appFilterState: appFilterState,
             localAppFilter: localAppFilter,
             localAppSort: localAppSort,
             externalAppSort: externalAppSort,

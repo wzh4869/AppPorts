@@ -125,10 +125,13 @@ struct AppListRow: View {
         .padding(.vertical, 7)
         .padding(.horizontal, 10)
         .background(
-            RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous)
-                .fill(isSelected
-                      ? Color.accentColor.opacity(0.12)
-                      : (isHovered ? Color.primary.opacity(0.04) : .clear))
+            AppRowSelectionBackground(
+                isSelected: isSelected,
+                isHovered: isHovered,
+                cornerRadius: 10,
+                horizontalInset: 0,
+                verticalInset: 0
+            )
         )
         .contentShape(Rectangle())
         .help(sizeDescription.isEmpty ? app.displayName : sizeDescription)

@@ -1,6 +1,6 @@
 import SwiftUI
 
-// MARK: - 统一工作区面板头部
+// MARK: - 统一工作区无界头部（macOS 27 画布直铺）
 
 struct AppPaneHeader: View {
     let title: String
@@ -14,10 +14,21 @@ struct AppPaneHeader: View {
     var isRefreshing: Bool = false
     var accessory: AnyView? = nil
 
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         HStack(spacing: 11) {
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(Color.accentColor.opacity(0.10))
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.14),
+                            Color.accentColor.opacity(colorScheme == .dark ? 0.12 : 0.07)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
                 .frame(width: 32, height: 32)
                 .overlay {
                     Image(systemName: icon)
@@ -25,8 +36,18 @@ struct AppPaneHeader: View {
                         .foregroundColor(.accentColor)
                 }
                 .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(Color.accentColor.opacity(0.18), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(colorScheme == .dark ? 0.22 : 0.72),
+                                    Color.accentColor.opacity(0.22)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.85
+                        )
                 )
 
             VStack(alignment: .leading, spacing: 2) {
@@ -75,6 +96,7 @@ struct AppPaneHeader: View {
                         help: addHelp ?? "选择文件夹".localized,
                         accessibilityLabel: addHelp ?? "选择文件夹".localized,
                         isDisabled: false,
+                        usesLiquidGlass: true,
                         action: onAdd
                     ) {
                         Image(systemName: "plus")
@@ -91,6 +113,7 @@ struct AppPaneHeader: View {
                         help: isRefreshing ? "正在扫描...".localized : "刷新列表".localized,
                         accessibilityLabel: isRefreshing ? "正在扫描...".localized : "刷新列表".localized,
                         isDisabled: isRefreshing,
+                        usesLiquidGlass: true,
                         action: onRefresh
                     ) {
                         if isRefreshing {
@@ -104,50 +127,220 @@ struct AppPaneHeader: View {
             }
             .fixedSize()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .frame(minHeight: 54)
-        .overlay(alignment: .bottom) {
-            Divider().opacity(0.65)
-        }
+        .padding(.horizontal, 12)
+        .padding(.top, 6)
+        .padding(.bottom, 4)
+        .frame(minHeight: 48)
         .accessibilityElement(children: .contain)
     }
 }
 
-// MARK: - 统一面板底部停靠操作栏（告别悬浮按钮遮挡列表行）
+// MARK: - 统一列表列头条（消除各工作区重复表头修饰代码）
+
+struct AppTableColumnHeaderBar<Content: View>: View {
+    var leadingInset: CGFloat = 12
+    var trailingInset: CGFloat = 12
+    var horizontalMargin: CGFloat = 8
+    var topPadding: CGFloat = 4
+    @ViewBuilder let content: Content
+
+    init(
+        leadingInset: CGFloat = 12,
+        trailingInset: CGFloat = 12,
+        horizontalMargin: CGFloat = 8,
+        topPadding: CGFloat = 4,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.leadingInset = leadingInset
+        self.trailingInset = trailingInset
+        self.horizontalMargin = horizontalMargin
+        self.topPadding = topPadding
+        self.content = content()
+    }
+
+    var body: some View {
+        content
+            .font(AppTypography.captionMedium)
+            .foregroundColor(.secondary)
+            .padding(.leading, leadingInset)
+            .padding(.trailing, trailingInset)
+            .frame(height: AppMetrics.tableHeaderHeight)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.primary.opacity(0.032))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(AppPalette.hairline, lineWidth: 0.6)
+            )
+            .padding(.horizontal, horizontalMargin)
+            .padding(.top, topPadding)
+            .padding(.bottom, 4)
+    }
+}
+
+// MARK: - 悬浮底栏已选计数与一键取消选中芯片
+
+struct AppPaneSelectionChip: View {
+    let text: String
+    let onClear: () -> Void
+
+    @State private var isClearHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 6) {
+            numericSummaryText
+                .font(AppTypography.secondaryMedium)
+                .foregroundColor(.primary)
+                .monospacedDigit()
+                .padding(.leading, 6)
+
+            Button {
+                if reduceMotion {
+                    onClear()
+                } else {
+                    withAnimation(AppMotion.rowSelection) {
+                        onClear()
+                    }
+                }
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9, weight: .bold))
+                    Text("取消".localized)
+                        .font(AppTypography.captionMedium)
+                }
+                .foregroundColor(isClearHovered ? .primary : .secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(
+                    Capsule()
+                        .fill(Color.primary.opacity(isClearHovered ? 0.11 : 0.065))
+                )
+                .contentShape(Capsule())
+            }
+            .buttonStyle(AppPressButtonStyle())
+            .onHover { isClearHovered = $0 }
+            .accessibilityLabel("取消".localized)
+
+            Rectangle()
+                .fill(AppPalette.hairline)
+                .frame(width: 1, height: 16)
+                .padding(.horizontal, 2)
+                .accessibilityHidden(true)
+        }
+        .transition(
+            reduceMotion
+                ? .opacity
+                : .asymmetric(
+                    insertion: .opacity.combined(with: .scale(scale: 0.92, anchor: .trailing)),
+                    removal: .opacity.combined(with: .scale(scale: 0.94, anchor: .trailing))
+                )
+        )
+    }
+
+    @ViewBuilder
+    private var numericSummaryText: some View {
+        if #available(macOS 13.0, *) {
+            Text(text).contentTransition(.numericText())
+        } else {
+            Text(text)
+        }
+    }
+}
+
+// MARK: - macOS 27 悬浮液态玻璃底部操作胶囊栏（配合 safeAreaInset 折射滚动内容且绝不遮挡末行）
 
 struct AppPaneActionBar<Leading: View, Trailing: View>: View {
+    var animationToken: Int = 0
     @ViewBuilder let leading: Leading
     @ViewBuilder let trailing: Trailing
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     init(
+        animationToken: Int = 0,
         @ViewBuilder leading: () -> Leading = { EmptyView() },
         @ViewBuilder trailing: () -> Trailing
     ) {
+        self.animationToken = animationToken
         self.leading = leading()
         self.trailing = trailing()
     }
 
     var body: some View {
-        HStack(spacing: 12) {
-            leading
-                .font(AppTypography.secondary)
-                .foregroundColor(.secondary)
+        HStack(spacing: 0) {
+            Spacer(minLength: 0)
 
-            Spacer(minLength: 8)
+            AppLiquidGlassGroup(spacing: 8) {
+                HStack(spacing: 8) {
+                    leading
+                        .font(AppTypography.secondary)
+                        .foregroundColor(.secondary)
 
-            HStack(spacing: 8) {
-                trailing
+                    HStack(spacing: 8) {
+                        trailing
+                    }
+                    .font(AppTypography.bodyMedium)
+                    .controlSize(.regular)
+                }
+                .padding(.horizontal, 7)
+                .padding(.vertical, 6)
+                .appLiquidGlassCapsule(interactive: false)
             }
+            .animation(reduceMotion ? nil : AppMotion.rowSelection, value: animationToken)
+        }
+        .padding(.horizontal, 10)
+        .padding(.top, 6)
+        .padding(.bottom, 4)
+    }
+}
+
+/// 悬浮液态玻璃操作胶囊栏内的同心胶囊动作按钮样式。
+struct AppListPrimaryButtonStyle: ButtonStyle {
+    var isSecondary = false
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        let isPrimaryActive = isEnabled && !isSecondary
+        configuration.label
             .font(AppTypography.bodyMedium)
-            .controlSize(.regular)
-        }
-        .padding(.horizontal, 16)
-        .frame(height: AppMetrics.paneFooterHeight)
-        .background(AppSurfaceColors.content)
-        .overlay(alignment: .top) {
-            Divider().opacity(0.75)
-        }
+            .foregroundColor(isEnabled ? (isSecondary ? .primary : .white) : .secondary.opacity(0.62))
+            .padding(.horizontal, 15)
+            .frame(height: 32)
+            .background {
+                if isPrimaryActive {
+                    ZStack {
+                        Capsule().fill(Color.accentColor)
+                        Capsule().fill(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.22), Color.clear],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                    }
+                } else if isEnabled {
+                    Capsule().fill(colorScheme == .dark ? Color.white.opacity(0.10) : Color.white.opacity(0.68))
+                } else {
+                    Capsule().fill(Color.primary.opacity(0.055))
+                }
+            }
+            .overlay(
+                Capsule().strokeBorder(
+                    isPrimaryActive
+                        ? Color.white.opacity(0.26)
+                        : (isEnabled ? AppPalette.controlBorder : Color.primary.opacity(0.06)),
+                    lineWidth: 0.85
+                )
+            )
+            .opacity(isEnabled && configuration.isPressed ? 0.84 : 1)
+            .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.975 : 1)
+            .animation(reduceMotion ? nil : AppMotion.interaction, value: configuration.isPressed)
+            .contentShape(Capsule())
     }
 }
 

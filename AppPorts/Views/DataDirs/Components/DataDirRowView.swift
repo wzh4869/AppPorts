@@ -62,12 +62,13 @@ struct DataDirRowView: View {
         .padding(.vertical, 8)
         .padding(.horizontal, 12)
         .background(
-            RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous)
-                .fill(
-                    isSelected
-                        ? Color.accentColor.opacity(0.14)
-                        : (isHovered ? Color.primary.opacity(0.04) : .clear)
-                )
+            AppRowSelectionBackground(
+                isSelected: isSelected,
+                isHovered: isHovered,
+                cornerRadius: 11,
+                horizontalInset: 0,
+                verticalInset: 0
+            )
         )
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }

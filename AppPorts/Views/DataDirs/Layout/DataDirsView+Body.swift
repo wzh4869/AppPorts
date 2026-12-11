@@ -15,7 +15,6 @@ extension DataDirsView {
                 }
                 if selectedTab == .appDirs || hasOpenedAppDirs {
                     appDirsContent
-                        .modifier(AppListPanelStyle())
                         .padding(.horizontal, 10)
                         .padding(.bottom, 10)
                         .padding(.top, 2)
