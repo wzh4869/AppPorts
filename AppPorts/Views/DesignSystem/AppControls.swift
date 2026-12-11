@@ -62,7 +62,7 @@ struct AppSegmentedPillPicker<Value: Hashable>: View {
             HStack(spacing: 6) {
                 if let icon = option.icon {
                     Image(systemName: icon)
-                        .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                        .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
                 }
                 Text(option.title)
                     .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
@@ -105,6 +105,49 @@ struct AppSegmentedPillPicker<Value: Hashable>: View {
         } else {
             button
         }
+    }
+}
+
+// MARK: - 顶栏与嵌入式工具栏统一样式胶囊按钮（34pt / 13pt Medium）
+
+struct AppToolbarCapsuleButtonStyle: ButtonStyle {
+    var isAccent = false
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    private var foregroundColor: Color {
+        guard isEnabled else { return .secondary.opacity(0.48) }
+        if isAccent { return .accentColor }
+        return isHovered ? .primary : .secondary
+    }
+
+    private var fillColor: Color {
+        guard isEnabled else { return AppSurfaceColors.content.opacity(0.65) }
+        if isAccent && isHovered { return Color.accentColor.opacity(0.08) }
+        if isHovered { return Color.primary.opacity(0.045) }
+        return AppSurfaceColors.content
+    }
+
+    private var borderColor: Color {
+        guard isEnabled else { return AppPalette.hairline }
+        if isAccent { return isHovered ? Color.accentColor.opacity(0.32) : AppPalette.controlBorder }
+        return isHovered ? Color.primary.opacity(0.18) : AppPalette.controlBorder
+    }
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(AppTypography.bodyMedium)
+            .foregroundColor(foregroundColor)
+            .padding(.horizontal, 13)
+            .frame(height: AppMetrics.toolbarControlHeight)
+            .background(Capsule().fill(fillColor))
+            .overlay(Capsule().strokeBorder(borderColor, lineWidth: 1))
+            .opacity(isEnabled && configuration.isPressed ? 0.84 : 1)
+            .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.98 : 1)
+            .animation(reduceMotion ? nil : AppMotion.interaction, value: configuration.isPressed)
+            .contentShape(Capsule())
+            .onHover { isHovered = $0 }
     }
 }
 
@@ -202,7 +245,7 @@ struct AppInlineSearchField: View {
     var body: some View {
         HStack(spacing: 7) {
             Image(systemName: "magnifyingglass")
-                .font(AppTypography.secondary)
+                .font(AppIconMetrics.toolbar)
                 .foregroundColor(.secondary.opacity(0.85))
             TextField(
                 placeholder,
@@ -210,14 +253,14 @@ struct AppInlineSearchField: View {
                 prompt: Text(placeholder).foregroundColor(.secondary.opacity(0.75))
             )
             .textFieldStyle(.plain)
-            .font(AppTypography.secondary)
+            .font(AppTypography.body)
             .foregroundColor(.primary)
             .onExitCommand { text = "" }
 
             if !text.isEmpty {
                 Button { text = "" } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(AppTypography.secondary)
+                        .font(AppIconMetrics.toolbar)
                         .foregroundColor(.secondary)
                 }
                 .buttonStyle(.plain)
@@ -226,14 +269,14 @@ struct AppInlineSearchField: View {
 
             if let trailingSummary, !trailingSummary.isEmpty {
                 Text(verbatim: trailingSummary)
-                    .font(AppTypography.caption)
+                    .font(AppTypography.meta)
                     .monospacedDigit()
                     .foregroundColor(.secondary)
                     .fixedSize()
             }
         }
         .padding(.horizontal, 10)
-        .frame(height: AppMetrics.toolbarControlHeight)
+        .frame(height: 32)
         .background(AppPalette.subtleFill)
         .clipShape(RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous))
         .overlay(

@@ -217,11 +217,30 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     /// 显示名称（如 "npm 缓存", "Application Support"）
     var name: String
 
-    /// 目录实际路径
-    var path: URL
+    private static let homeDirectoryPath = NSHomeDirectory()
 
-    /// 基于路径的稳定 ID，避免每次扫描重建列表
-    nonisolated var id: String { path.standardizedFileURL.path }
+    nonisolated static func abbreviatedDisplayPath(for url: URL) -> String {
+        let raw = url.path
+        if raw == homeDirectoryPath { return "~" }
+        if raw.hasPrefix(homeDirectoryPath + "/") {
+            return "~" + raw.dropFirst(homeDirectoryPath.count)
+        }
+        return raw
+    }
+
+    /// 目录实际路径
+    var path: URL {
+        didSet {
+            id = path.standardizedFileURL.path
+            displayPath = Self.abbreviatedDisplayPath(for: path)
+        }
+    }
+
+    /// 基于路径的稳定 ID，在构造和路径变更时预计算，避免滚动 diff 期间反复标准化 URL。
+    private(set) var id: String
+
+    /// 预缩略后的展示路径（将宿主主目录替换为 `~`）。
+    private(set) var displayPath: String
 
     /// 目录类型
     var type: DataDirType
@@ -468,6 +487,66 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     /// 是否由 AppPorts 专属外置槽位（如 `AppPorts_Tools` / `AppPorts_Custom`）管理目录级 `README.md`。
     /// 侧边栏「目录迁移」页由用户自选任意外置基目录的通用自定义迁移设为 `false`。
     var managesExternalSlotDirectory: Bool = true
+
+    nonisolated init(
+        name: String,
+        path: URL,
+        type: DataDirType,
+        priority: DataDirPriority,
+        description: String,
+        associatedAppName: String? = nil,
+        associatedBundleIdentifier: String? = nil,
+        status: String = "本地",
+        autoMountPaused: Bool = false,
+        size: String? = nil,
+        sizeBytes: Int64 = 0,
+        sizeIsIncomplete: Bool = false,
+        isMigratable: Bool = true,
+        nonMigratableReason: String? = nil,
+        pathPolicy: DataPathPolicy.Decision? = nil,
+        hasManagedLinkRecord: Bool = false,
+        recoveryOperationID: UUID? = nil,
+        hasMountTransferRecord: Bool = false,
+        hasCompletedRestore: Bool = false,
+        weChatSplitMembers: [DataDirItem] = [],
+        weChatExpectedMemberCount: Int = PartialWeChatMigrationPolicy.memberNames.count,
+        migrationWarning: String? = nil,
+        requiresMountMigration: Bool = false,
+        symlinkMigrationBlockedReason: String? = nil,
+        linkedDestination: URL? = nil,
+        children: [DataDirItem] = [],
+        managesExternalSlotDirectory: Bool = true
+    ) {
+        self.name = name
+        self.path = path
+        self.id = path.standardizedFileURL.path
+        self.displayPath = Self.abbreviatedDisplayPath(for: path)
+        self.type = type
+        self.priority = priority
+        self.description = description
+        self.associatedAppName = associatedAppName
+        self.associatedBundleIdentifier = associatedBundleIdentifier
+        self.status = status
+        self.autoMountPaused = autoMountPaused
+        self.size = size
+        self.sizeBytes = sizeBytes
+        self.sizeIsIncomplete = sizeIsIncomplete
+        self.isMigratable = isMigratable
+        self.nonMigratableReason = nonMigratableReason
+        self.pathPolicy = pathPolicy
+        self.hasManagedLinkRecord = hasManagedLinkRecord
+        self.recoveryOperationID = recoveryOperationID
+        self.hasMountTransferRecord = hasMountTransferRecord
+        self.hasCompletedRestore = hasCompletedRestore
+        self.weChatSplitMembers = weChatSplitMembers
+        self.weChatExpectedMemberCount = weChatExpectedMemberCount
+        self.migrationWarning = migrationWarning
+        self.requiresMountMigration = requiresMountMigration
+        self.symlinkMigrationBlockedReason = symlinkMigrationBlockedReason
+        self.linkedDestination = linkedDestination
+        self.children = children
+        self.managesExternalSlotDirectory = managesExternalSlotDirectory
+    }
 
     /// 是否为叶子节点（无子目录）
     var isLeaf: Bool { children.isEmpty }

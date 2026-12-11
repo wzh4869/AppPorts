@@ -5,21 +5,24 @@
 //  Created by shimoko.com on 2026/2/6.
 //
 
-import SwiftUI
 import AppKit
+import Darwin
+import SwiftUI
 
-/// 应用图标异步加载视图
+/// 应用图标异步加载视图（缓存命中时首帧同步绘制，仅在缓存缺失或失效时异步解码）
 struct AppIconView: View {
     let url: URL
     var size: CGFloat = 40
 
-    @State private var icon: NSImage? = nil
+    @State private var loadedIcon: NSImage? = nil
     @State private var iconRevision = 0
+    @State private var listenerToken: UUID? = nil
 
     var body: some View {
+        let displayIcon = loadedIcon ?? AppIconLoader.shared.cachedIcon(for: url)
         Group {
-            if let icon = icon {
-                Image(nsImage: icon)
+            if let displayIcon {
+                Image(nsImage: displayIcon)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
             } else {
@@ -28,17 +31,36 @@ struct AppIconView: View {
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
-        .onReceive(NotificationCenter.default.publisher(for: .appPortalPresentationDidChange)
-            .receive(on: DispatchQueue.main)) { notification in
-            guard let changedURL = notification.object as? URL,
-                  changedURL.standardizedFileURL.path == url.standardizedFileURL.path else { return }
-            AppIconLoader.shared.invalidate(url)
-            iconRevision += 1
+        .onAppear {
+            registerInvalidationListener(for: url)
+        }
+        .onChange(of: url) { nextURL in
+            loadedIcon = AppIconLoader.shared.cachedIcon(for: nextURL)
+            registerInvalidationListener(for: nextURL)
+        }
+        .onDisappear {
+            if let token = listenerToken {
+                AppIconLoader.shared.unregisterInvalidationListener(token)
+                listenerToken = nil
+            }
         }
         .task(id: IconRequest(url: url, revision: iconRevision)) {
-            let loaded = await AppIconLoader.shared.load(url)
+            if iconRevision == 0, AppIconLoader.shared.cachedIcon(for: url) != nil {
+                return
+            }
+            let fetched = await AppIconLoader.shared.load(url)
             guard !Task.isCancelled else { return }
-            icon = loaded
+            loadedIcon = fetched
+        }
+    }
+
+    private func registerInvalidationListener(for targetURL: URL) {
+        if let existing = listenerToken {
+            AppIconLoader.shared.unregisterInvalidationListener(existing)
+        }
+        listenerToken = AppIconLoader.shared.registerInvalidationListener(for: targetURL) {
+            loadedIcon = nil
+            iconRevision &+= 1
         }
     }
 
@@ -48,36 +70,167 @@ struct AppIconView: View {
     }
 }
 
-/// A serial worker keeps filesystem/Launch Services reads off the UI thread and
-/// coalesces repeated requests through a bounded, thread-safe memory cache.
-private final class AppIconLoader: @unchecked Sendable {
+/// Thread-safe, bounded memory icon cache with single notification fan-out,
+/// 4-lane concurrent decoding, in-flight coalescing, and non-blocking prewarming.
+final class AppIconLoader: @unchecked Sendable {
     static let shared = AppIconLoader()
-    private let queue = DispatchQueue(label: "AppPorts.app-icons", qos: .userInitiated)
-    private let cache: NSCache<NSURL, NSImage> = {
-        let cache = NSCache<NSURL, NSImage>()
+
+    private let decodeQueue = DispatchQueue(label: "AppPorts.app-icons", qos: .userInitiated, attributes: .concurrent)
+    private let prewarmQueue = DispatchQueue(label: "AppPorts.app-icons.prewarm", qos: .utility)
+    private let workerSemaphore = DispatchSemaphore(value: 4)
+    private let stateLock = NSLock()
+    private var inFlightContinuations: [String: [CheckedContinuation<NSImage?, Never>]] = [:]
+    private var listenersByKey: [String: [UUID: @MainActor () -> Void]] = [:]
+    private var listenerKeysByToken: [UUID: String] = [:]
+    private var notificationObserver: NSObjectProtocol?
+
+    private let cache: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
         cache.countLimit = 512
         cache.totalCostLimit = 32 * 1024 * 1024
         return cache
     }()
 
+    private init() {
+        notificationObserver = NotificationCenter.default.addObserver(
+            forName: .appPortalPresentationDidChange,
+            object: nil,
+            queue: nil
+        ) { [weak self] notification in
+            guard let self, let changedURL = notification.object as? URL else { return }
+            self.invalidate(changedURL)
+        }
+    }
+
+    deinit {
+        if let notificationObserver {
+            NotificationCenter.default.removeObserver(notificationObserver)
+        }
+    }
+
+    nonisolated static func cacheKey(for url: URL) -> String {
+        (url.path as NSString).standardizingPath
+    }
+
+    func cachedIcon(for url: URL) -> NSImage? {
+        cache.object(forKey: Self.cacheKey(for: url) as NSString)
+    }
+
+    @MainActor
+    func registerInvalidationListener(for url: URL, handler: @escaping @MainActor () -> Void) -> UUID {
+        let key = Self.cacheKey(for: url)
+        let token = UUID()
+        stateLock.lock()
+        listenersByKey[key, default: [:]][token] = handler
+        listenerKeysByToken[token] = key
+        stateLock.unlock()
+        return token
+    }
+
+    @MainActor
+    func unregisterInvalidationListener(_ token: UUID) {
+        stateLock.lock()
+        if let key = listenerKeysByToken.removeValue(forKey: token) {
+            listenersByKey[key]?.removeValue(forKey: token)
+            if listenersByKey[key]?.isEmpty == true {
+                listenersByKey.removeValue(forKey: key)
+            }
+        }
+        stateLock.unlock()
+    }
+
     func load(_ url: URL) async -> NSImage? {
-        await withCheckedContinuation { continuation in
-            queue.async { [self] in
-                let key = url.standardizedFileURL as NSURL
-                if let image = cache.object(forKey: key) {
-                    continuation.resume(returning: image)
-                    return
+        let key = Self.cacheKey(for: url)
+        if let hit = cache.object(forKey: key as NSString) {
+            return hit
+        }
+        return await withCheckedContinuation { continuation in
+            stateLock.lock()
+            if let hit = cache.object(forKey: key as NSString) {
+                stateLock.unlock()
+                continuation.resume(returning: hit)
+                return
+            }
+            let shouldStart = inFlightContinuations[key] == nil
+            inFlightContinuations[key, default: []].append(continuation)
+            stateLock.unlock()
+
+            guard shouldStart else { return }
+
+            decodeQueue.async { [self] in
+                workerSemaphore.wait()
+                let resolved: NSImage?
+                if let cached = cache.object(forKey: key as NSString) {
+                    resolved = cached
+                } else if let thumbnail = Self.loadIcon(from: url).map(Self.decodedThumbnail) {
+                    cache.setObject(thumbnail, forKey: key as NSString, cost: 144 * 144 * 4)
+                    resolved = thumbnail
+                } else {
+                    resolved = nil
                 }
-                let image = Self.loadIcon(from: url).map(Self.decodedThumbnail)
-                if let image { cache.setObject(image, forKey: key, cost: 144 * 144 * 4) }
-                continuation.resume(returning: image)
+                workerSemaphore.signal()
+
+                stateLock.lock()
+                let waiting = inFlightContinuations.removeValue(forKey: key) ?? []
+                stateLock.unlock()
+                for pending in waiting {
+                    pending.resume(returning: resolved)
+                }
             }
         }
     }
 
     func invalidate(_ url: URL) {
-        queue.async { [self] in
-            cache.removeObject(forKey: url.standardizedFileURL as NSURL)
+        let key = Self.cacheKey(for: url)
+        cache.removeObject(forKey: key as NSString)
+        stateLock.lock()
+        let handlers = listenersByKey[key].map { Array($0.values) } ?? []
+        stateLock.unlock()
+        guard !handlers.isEmpty else { return }
+        Task { @MainActor in
+            for handler in handlers {
+                handler()
+            }
+        }
+    }
+
+    func prewarm(_ urls: [URL]) {
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
+              !urls.isEmpty else { return }
+        var seen = Set<String>()
+        var pending: [(url: URL, key: String)] = []
+        pending.reserveCapacity(urls.count)
+        for url in urls {
+            let key = Self.cacheKey(for: url)
+            guard seen.insert(key).inserted, cache.object(forKey: key as NSString) == nil else { continue }
+            pending.append((url, key))
+        }
+        guard !pending.isEmpty else { return }
+
+        prewarmQueue.async { [self] in
+            let workerCount = min(4, pending.count)
+            let indexLock = NSLock()
+            var nextIndex = 0
+
+            DispatchQueue.concurrentPerform(iterations: workerCount) { _ in
+                while true {
+                    indexLock.lock()
+                    let current = nextIndex
+                    nextIndex += 1
+                    indexLock.unlock()
+                    guard current < pending.count else { return }
+
+                    let entry = pending[current]
+                    if cache.object(forKey: entry.key as NSString) != nil { continue }
+
+                    workerSemaphore.wait()
+                    if cache.object(forKey: entry.key as NSString) == nil,
+                       let thumbnail = Self.loadIcon(from: entry.url).map(Self.decodedThumbnail) {
+                        cache.setObject(thumbnail, forKey: entry.key as NSString, cost: 144 * 144 * 4)
+                    }
+                    workerSemaphore.signal()
+                }
+            }
         }
     }
 
@@ -95,28 +248,25 @@ private final class AppIconLoader: @unchecked Sendable {
     }
 
     private static func loadIcon(from appURL: URL) -> NSImage? {
-        let fm = FileManager.default
         let path = appURL.path
 
         // 方式 1: NSWorkspace
-        if fm.fileExists(atPath: path) {
-            let icon = NSWorkspace.shared.icon(forFile: path)
-            // 检查是否为 iOS app（有 Wrapper/WrappedBundle），尝试提取真实图标
+        if Darwin.access(path, F_OK) == 0 {
             if let iosIcon = loadIOSAppIcon(from: appURL) {
                 return iosIcon
             }
-            return icon
+            return NSWorkspace.shared.icon(forFile: path)
         }
 
         // 方式 2: 解析符号链接后重试
         let resolved = appURL.resolvingSymlinksInPath()
-        if resolved.path != path, fm.fileExists(atPath: resolved.path) {
+        if resolved.path != path, Darwin.access(resolved.path, F_OK) == 0 {
             return NSWorkspace.shared.icon(forFile: resolved.path)
         }
 
         // 方式 3: 从 bundle .icns 直接读取
         for tryPath in [path, resolved.path] {
-            guard fm.fileExists(atPath: tryPath) else { continue }
+            guard Darwin.access(tryPath, F_OK) == 0 else { continue }
             guard let plist = NSDictionary(contentsOfFile: tryPath + "/Contents/Info.plist"),
                   let iconFile = plist["CFBundleIconFile"] as? String else { continue }
             let icnsName = iconFile.hasSuffix(".icns") ? iconFile : iconFile + ".icns"
@@ -133,16 +283,17 @@ private final class AppIconLoader: @unchecked Sendable {
 
     /// 从 iOS app 的 Wrapper/ 目录提取 AppIcon PNG
     private static func loadIOSAppIcon(from appURL: URL) -> NSImage? {
-        let fm = FileManager.default
+        let basePath = appURL.path
         let wrapperDir: URL
-        if fm.fileExists(atPath: appURL.appendingPathComponent("Wrapper").path) {
+        if Darwin.access(basePath + "/Wrapper", F_OK) == 0 {
             wrapperDir = appURL.appendingPathComponent("Wrapper")
-        } else if fm.fileExists(atPath: appURL.appendingPathComponent("WrappedBundle").path) {
+        } else if Darwin.access(basePath + "/WrappedBundle", F_OK) == 0 {
             wrapperDir = appURL.appendingPathComponent("WrappedBundle")
         } else {
             return nil
         }
 
+        let fm = FileManager.default
         // 查找内部 .app
         guard let innerApps = try? fm.contentsOfDirectory(at: wrapperDir, includingPropertiesForKeys: nil, options: .skipsHiddenFiles),
               let innerApp = innerApps.first(where: { $0.pathExtension == "app" }) else {

@@ -278,6 +278,7 @@ final class MigrationTaskCenter: ObservableObject {
     }
 
     func activeJob(overlappingSubject urls: [URL], includeObserved: Bool = false) -> MigrationJob? {
+        guard hasUnfinishedJobs else { return nil }
         let candidates = jobs.filter { !$0.status.isFinished && (includeObserved || $0.supportsExecutionControls) }
         guard !candidates.isEmpty else { return nil }
         let queryPaths = Self.normalizedPathSet(urls)
@@ -286,6 +287,7 @@ final class MigrationTaskCenter: ObservableObject {
     }
 
     func activeJob(overlappingAllPaths urls: [URL], includeObserved: Bool = false) -> MigrationJob? {
+        guard hasUnfinishedJobs else { return nil }
         let candidates = jobs.filter { !$0.status.isFinished && (includeObserved || $0.supportsExecutionControls) }
         guard !candidates.isEmpty else { return nil }
         let queryPaths = Self.normalizedPathSet(urls)

@@ -480,13 +480,27 @@ struct CustomDirEntry: Identifiable, Equatable, Sendable {
     var size: String? = nil
     var sizeBytes: Int64 = 0
     var linkedDestination: URL? = nil
+    let id: String
+    let name: String
 
-    nonisolated var id: String {
-        "\(config.id.uuidString)-\(kind.rawValue)"
-    }
-
-    nonisolated var name: String {
-        config.displayName
+    nonisolated init(
+        config: CustomDirConfig,
+        kind: CustomDirEntryKind,
+        url: URL,
+        status: String,
+        size: String? = nil,
+        sizeBytes: Int64 = 0,
+        linkedDestination: URL? = nil
+    ) {
+        self.config = config
+        self.kind = kind
+        self.url = url
+        self.status = status
+        self.size = size
+        self.sizeBytes = sizeBytes
+        self.linkedDestination = linkedDestination
+        self.id = "\(config.id.uuidString)-\(kind.rawValue)"
+        self.name = config.displayName
     }
 
     nonisolated var counterpartURL: URL {

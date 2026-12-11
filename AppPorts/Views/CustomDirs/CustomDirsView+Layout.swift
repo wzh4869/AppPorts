@@ -150,7 +150,7 @@ extension CustomDirsView {
         return VStack(spacing: 0) {
             AppPaneHeader(
                 title: "本地文件夹".localized,
-                icon: "laptopcomputer",
+                icon: "house",
                 countText: "%lld 个目录".localizedFormat(Int64(entries.count)),
                 sizeSummary: customDirSizeSummary(for: entries)
             )
@@ -175,10 +175,11 @@ extension CustomDirsView {
                         AppEmptyStateView(icon: "folder.badge.plus", title: "未添加目录迁移".localized)
                     }
                 } else {
+                    let hasActiveTasks = migrationTasks.hasUnfinishedJobs
                     List(selection: $selectedLocalIDs) {
                         ForEach(Array(entries.enumerated()), id: \.element.id) { indexed in
                             let entry = indexed.element
-                            let activeJob = activeJob(for: entry.config)
+                            let activeJob = hasActiveTasks ? activeJob(for: entry.config) : nil
                             CustomDirRowView(
                                 entry: entry,
                                 isSelected: selectedLocalIDs.contains(entry.id),
@@ -197,6 +198,7 @@ extension CustomDirsView {
                         }
                     }
                     .listStyle(.plain)
+                    .background(AppListSelectionAppearance())
                     .modifier(ContentView.TransparentListBackground())
                 }
             }
@@ -249,10 +251,11 @@ extension CustomDirsView {
                         AppEmptyStateView(icon: "server.rack", title: "未添加目录迁移".localized)
                     }
                 } else {
+                    let hasActiveTasks = migrationTasks.hasUnfinishedJobs
                     List(selection: $selectedExternalIDs) {
                         ForEach(Array(entries.enumerated()), id: \.element.id) { indexed in
                             let entry = indexed.element
-                            let activeJob = activeJob(for: entry.config)
+                            let activeJob = hasActiveTasks ? activeJob(for: entry.config) : nil
                             CustomDirRowView(
                                 entry: entry,
                                 isSelected: selectedExternalIDs.contains(entry.id),
@@ -271,6 +274,7 @@ extension CustomDirsView {
                         }
                     }
                     .listStyle(.plain)
+                    .background(AppListSelectionAppearance())
                     .modifier(ContentView.TransparentListBackground())
                 }
             }
@@ -290,7 +294,7 @@ extension CustomDirsView {
                     }
                     .frame(minWidth: 96)
                 }
-                .buttonStyle(AppListPrimaryButtonStyle(isSecondary: true))
+                .buttonStyle(AppListPrimaryButtonStyle())
                 .disabled(allRestorablePairs.isEmpty)
 
                 Button(action: relinkSelected) {

@@ -53,7 +53,7 @@ enum AppMetrics {
     static let dialogCornerRadius: CGFloat = sheetCornerRadius
 
     static let toolbarHeight: CGFloat = 52
-    static let toolbarControlHeight: CGFloat = 32
+    static let toolbarControlHeight: CGFloat = 34
     static let segmentedPickerHeight: CGFloat = 34
     static let tableHeaderHeight: CGFloat = 28
     static let rowActionHeight: CGFloat = 26

@@ -33,7 +33,7 @@ struct AppBadgeLayout: Codable, Equatable, Sendable {
                 case "可用":
                     return "arrow.triangle.2.circlepath"
                 case "自有":
-                    return "laptopcomputer"
+                    return "house"
                 default:
                     return "minus.circle"
                 }
@@ -204,7 +204,7 @@ struct AppBadgePresentation {
                 BadgeConfig(
                     prefix: "更新",
                     text: updateAvailability.badgeTitle,
-                    icon: "laptopcomputer",
+                    icon: "house",
                     isTappable: true
                 ),
                 result

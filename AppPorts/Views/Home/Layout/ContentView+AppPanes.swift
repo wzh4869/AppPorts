@@ -4,6 +4,21 @@ import AppKit
 extension ContentView {
     // MARK: - 过滤逻辑
 
+    var matchingLocalAppCount: Int {
+        let rows = localApps.isEmpty ? localScanState.preview : localApps
+        let apps = localAppFilter == .signatureReplaced ? rows.filter(\.signatureReplaced) : rows
+        return apps.reduce(into: 0) { count, app in
+            if matchesAppListFilters(app) { count += 1 }
+        }
+    }
+
+    var matchingExternalAppCount: Int {
+        let rows = externalApps.isEmpty ? externalScanState.preview : externalApps
+        return rows.reduce(into: 0) { count, app in
+            if matchesAppListFilters(app) { count += 1 }
+        }
+    }
+
     var filteredLocalApps: [AppItem] {
         let rows = localApps.isEmpty ? localScanState.preview : localApps
         let apps = localAppFilter == .signatureReplaced ? rows.filter(\.signatureReplaced) : rows
@@ -88,7 +103,7 @@ extension ContentView {
             AppPaneHeader(
                 title: "Mac 本地应用".localized,
                 subtitle: localAppsSubtitle,
-                icon: "laptopcomputer",
+                icon: "house",
                 countText: "%lld 个应用".localizedFormat(Int64(entries.count)),
                 sizeSummary: sizeSummary,
                 addHelp: "选择要额外扫描的应用目录".localized,
@@ -112,10 +127,11 @@ extension ContentView {
                         AppEmptyStateView(icon: "doc.text.magnifyingglass", title: "未找到匹配应用".localized)
                     }
                 } else {
+                    let hasActiveTasks = migrationTasks.hasUnfinishedJobs
                     List(selection: $selectedLocalApps) {
                         ForEach(entries) { entry in
                             let app = entry.app
-                            let activeJob = activeJob(for: app)
+                            let activeJob = hasActiveTasks ? activeJob(for: app) : nil
                             AppRowView(
                                 app: app,
                                 nameLineLimit: nameLineLimit,
@@ -141,6 +157,7 @@ extension ContentView {
                         }
                     }
                     .listStyle(.plain)
+                    .background(AppListSelectionAppearance())
                     .modifier(TransparentListBackground())
                 }
             }
@@ -218,10 +235,11 @@ extension ContentView {
                         AppEmptyStateView(icon: "server.rack", title: "暂无已迁出的应用".localized)
                     }
                 } else {
+                    let hasActiveTasks = migrationTasks.hasUnfinishedJobs
                     List(selection: $selectedExternalApps) {
                         ForEach(entries) { entry in
                             let app = entry.app
-                            let activeJob = activeJob(for: app)
+                            let activeJob = hasActiveTasks ? activeJob(for: app) : nil
                             AppRowView(
                                 app: app,
                                 nameLineLimit: nameLineLimit,
@@ -245,6 +263,7 @@ extension ContentView {
                         }
                     }
                     .listStyle(.plain)
+                    .background(AppListSelectionAppearance())
                     .modifier(TransparentListBackground())
                 }
             }
@@ -265,7 +284,7 @@ extension ContentView {
                         }
                         .frame(minWidth: 96)
                     }
-                    .buttonStyle(AppListPrimaryButtonStyle(isSecondary: true))
+                    .buttonStyle(AppListPrimaryButtonStyle())
                     .disabled(!canMoveBack)
 
                     Button(action: performLinkIn) {

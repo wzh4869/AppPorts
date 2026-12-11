@@ -3,10 +3,14 @@ import AppKit
 
 extension DataDirsView {
     var directorySearchField: some View {
+        directorySearchField(visibleCount: visibleLibraryItemCount)
+    }
+
+    func directorySearchField(visibleCount: Int) -> some View {
         AppInlineSearchField(
             placeholder: "搜索目录或路径…".localized,
             text: $directorySearchText,
-            trailingSummary: String(format: "显示 %lld / %lld".localized, Int64(visibleLibraryItemCount), Int64(libraryItems.count))
+            trailingSummary: String(format: "显示 %lld / %lld".localized, Int64(visibleCount), Int64(libraryItems.count))
         )
     }
 
@@ -51,9 +55,9 @@ extension DataDirsView {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: "arrow.up.arrow.down")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(.system(size: 11.5, weight: .medium))
                 Text(selectedAppDataSortMode.localizedTitle)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 12.5, weight: .medium))
             }
         }
         .menuStyle(.borderlessButton)
@@ -61,7 +65,7 @@ extension DataDirsView {
         .foregroundColor(.secondary)
         .tint(.secondary)
         .padding(.horizontal, 10)
-        .frame(height: AppMetrics.toolbarControlHeight)
+        .frame(height: 28)
         .background(
             RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
                 .fill(AppPalette.subtleFill)

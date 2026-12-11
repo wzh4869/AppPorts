@@ -162,10 +162,10 @@ struct AppPopoverButton<Label: View, PopoverContent: View>: View {
             }
         } label: {
             label()
-                .font(.system(size: 12, weight: .medium))
+                .font(.system(size: 12.5, weight: .medium))
                 .foregroundColor(controller.isShown || isHighlighted ? .accentColor : .secondary)
-                .padding(.horizontal, 9)
-                .frame(height: 26)
+                .padding(.horizontal, 10)
+                .frame(height: 28)
                 .background(
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .fill(fillColor)

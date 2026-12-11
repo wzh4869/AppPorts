@@ -15,7 +15,7 @@ struct DataDirOperationButtons: View {
     var onMountRestore: ((DataDirItem) -> Void)? = nil
     var classicModeActive: Bool = false
     var prefersMountMigration: Bool = false
-    @State private var anchorView: NSView?
+    private let anchorBox = PopupAnchorBox()
     var inline = false
     var onViewTask: (() -> Void)? = nil
 
@@ -293,7 +293,7 @@ struct DataDirOperationButtons: View {
             .onHover { isSplitMenuHovered = $0 }
             .accessibilityLabel("迁移方式".localized)
             .help(secondaryHelp)
-            .background(PopupMenuAnchor { anchorView = $0 })
+            .background(PopupMenuAnchor(box: anchorBox))
         }
         .fixedSize()
         .background(
@@ -312,7 +312,7 @@ struct DataDirOperationButtons: View {
             PopupMenuPanel.shared.dismiss()
             return
         }
-        guard onMountMigrate != nil, let anchorView else { return }
+        guard onMountMigrate != nil, let anchorView = anchorBox.view else { return }
         let item = self.item
         let card: MountMenuCard
         if prefersMountMigration {

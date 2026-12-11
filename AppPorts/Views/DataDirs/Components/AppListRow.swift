@@ -45,11 +45,15 @@ struct AppListRow: View {
         )
     }
 
-    static func accessibilitySizeDescription(for sizeSummary: AppDataRowSizeSummary?, hasMigratedData: Bool) -> String {
+    static func accessibilitySizeDescription(
+        for sizeSummary: AppDataRowSizeSummary?,
+        hasMigratedData: Bool,
+        breakdown: (migrated: String, local: String)? = nil
+    ) -> String {
         guard let sizeSummary else { return "" }
         var text: String
         if hasMigratedData || sizeSummary.hasMigratedItems {
-            let labels = breakdownLabels(for: sizeSummary)
+            let labels = breakdown ?? breakdownLabels(for: sizeSummary)
             text = labels.migrated + " · " + labels.local
         } else if sizeSummary.isCalculating && sizeSummary.totalBytes == 0 {
             text = "计算中...".localized
@@ -65,7 +69,12 @@ struct AppListRow: View {
     }
 
     var body: some View {
-        let sizeDescription = Self.accessibilitySizeDescription(for: sizeSummary, hasMigratedData: hasMigratedData)
+        let breakdown = migratedBreakdown
+        let sizeDescription = Self.accessibilitySizeDescription(
+            for: sizeSummary,
+            hasMigratedData: hasMigratedData,
+            breakdown: breakdown
+        )
 
         HStack(spacing: 8) {
             AppIconView(url: app.displayURL, size: 32)
@@ -105,8 +114,8 @@ struct AppListRow: View {
                     }
                 }
 
-                if let migratedBreakdown {
-                    breakdownView(migrated: migratedBreakdown.migrated, local: migratedBreakdown.local)
+                if let breakdown {
+                    breakdownView(migrated: breakdown.migrated, local: breakdown.local)
                         .font(AppTypography.caption)
                         .foregroundColor(.secondary)
                         .monospacedDigit()

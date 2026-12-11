@@ -272,7 +272,7 @@ extension ToolDirsCatalogStage {
             .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.accentColor))
         case .local:
             HStack(spacing: 4) {
-                Image(systemName: "laptopcomputer")
+                Image(systemName: "house")
                     .font(.system(size: 8.5))
                 Text("本地".localized)
                     .font(.system(size: 10, weight: .medium))

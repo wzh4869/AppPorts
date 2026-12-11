@@ -5,10 +5,12 @@ extension DataDirsView {
     // MARK: - 工具目录 Tab
 
     var toolDirsContent: some View {
-        VStack(spacing: 0) {
+        let visibleItems = filteredDotFolderItems
+        let hasActiveTasks = migrationTasks.hasUnfinishedJobs
+        return VStack(spacing: 0) {
             // 统计栏
             if !dotFolderItems.isEmpty {
-                statsBar(items: filteredDotFolderItems)
+                statsBar(items: visibleItems)
             }
 
             ToolDirListColumns {
@@ -70,7 +72,7 @@ extension DataDirsView {
                     loadingView
                 } else if dotFolderItems.isEmpty {
                     ContentView.EmptyStateView(icon: "folder.badge.questionmark", text: "未发现已知工具目录".localized)
-                } else if filteredDotFolderItems.isEmpty {
+                } else if visibleItems.isEmpty {
                     let isSearchEmpty = !toolDirsSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     if !isSearchEmpty && toolDirsScopeFilter == .migrated {
                         ContentView.EmptyStateView(icon: "server.rack", text: "暂无已迁出的工具目录".localized)
@@ -80,8 +82,8 @@ extension DataDirsView {
                 } else {
                     ScrollView {
                         LazyVStack(spacing: 4) {
-                            ForEach(filteredDotFolderItems) { item in
-                                let activeJob = activeJob(for: item)
+                            ForEach(visibleItems) { item in
+                                let activeJob = hasActiveTasks ? activeJob(for: item) : nil
                                 DataDirRowView(
                                     item: item,
                                     isSelected: selectedItemID == item.id,
@@ -200,6 +202,11 @@ extension DataDirsView {
             }
 
             // 右侧：关联数据目录
+            let hasSelection = selectedApp != nil
+            let matchingIDs = hasSelection && !libraryItems.isEmpty ? Set(filteredLibraryItems.map(\.id)) : []
+            let groups = hasSelection && !libraryItems.isEmpty ? makeGroupedLibraryItems(matchingIDs: matchingIDs) : []
+            let visibleCount = groups.reduce(0) { $0 + DataDirTree.rows(in: $1.items).count }
+            let hasActiveTasks = migrationTasks.hasUnfinishedJobs
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 10) {
@@ -239,7 +246,7 @@ extension DataDirsView {
                     }
 
                     if selectedApp != nil {
-                        directorySearchField
+                        directorySearchField(visibleCount: visibleCount)
                         if hasActiveAppDataFilters { appDataFilterSummary }
                         if !libraryItems.isEmpty || !libraryReadIssues.isEmpty || libraryIdentityIssue != nil {
                             appDataStatsRow
@@ -289,16 +296,16 @@ extension DataDirsView {
                         } else {
                             ContentView.EmptyStateView(icon: "folder.badge.questionmark", text: "未找到关联数据目录".localized)
                         }
-                    } else if sortedFilteredLibraryItems.isEmpty {
+                    } else if matchingIDs.isEmpty {
                         ContentView.EmptyStateView(icon: "line.3.horizontal.decrease.circle", text: "没有匹配当前筛选条件的数据目录".localized)
                     } else {
                         AppDataDirectoryBrowser(
-                            groups: groupedLibraryItems,
-                            matchingItemIDs: Set(filteredLibraryItems.map(\.id)),
+                            groups: groups,
+                            matchingItemIDs: matchingIDs,
                             isFiltering: hasActiveAppDataFilters || !directorySearchText.isEmpty,
                             showLockedStructure: showLockedDirectoryStructure,
                             revealRequest: directoryRevealRequest,
-                            statusOverride: { activeJob(for: $0)?.badgeStatus },
+                            statusOverride: hasActiveTasks ? { activeJob(for: $0)?.badgeStatus } : nil,
                             actions: directoryOperationButtons
                         )
                     }

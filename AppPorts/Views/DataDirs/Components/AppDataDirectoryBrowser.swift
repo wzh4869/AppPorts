@@ -143,36 +143,51 @@ struct AppDataDirectoryBrowser<Actions: View>: View {
     }
 
     private var directoryOutline: some View {
-        VStack(spacing: 0) {
+        let rowsByGroup: [DataDirType: (matchingCount: Int, visible: [DataDirTree.Row])] = Dictionary(
+            uniqueKeysWithValues: groups.map { group in
+                let isCollapsed = collapsedGroups.contains(group.type)
+                let allGroupRows = DataDirTree.rows(in: group.items)
+                let matchingCount = allGroupRows.reduce(into: 0) { count, row in
+                    if matchingItemIDs.contains(row.id) { count += 1 }
+                }
+                let visible: [DataDirTree.Row] = isCollapsed
+                    ? []
+                    : (collapsedDirectoryIDs.isEmpty
+                        ? allGroupRows
+                        : DataDirTree.rows(in: group.items, collapsedIDs: collapsedDirectoryIDs))
+                return (group.type, (matchingCount, visible))
+            }
+        )
+
+        return VStack(spacing: 0) {
             columnHeader
 
             ScrollViewReader { proxy in
                 List(selection: $selectedItemID) {
                     ForEach(groups, id: \.type) { group in
+                        let entry = rowsByGroup[group.type]
                         Section {
-                            if !collapsedGroups.contains(group.type) {
-                                ForEach(DataDirTree.rows(in: group.items, collapsedIDs: collapsedDirectoryIDs)) { row in
-                                    AppDataDirectoryRow(
-                                        row: row,
-                                        isExpanded: !collapsedDirectoryIDs.contains(row.id),
-                                        isContext: !matchingItemIDs.contains(row.id),
-                                        isSelected: selectedItemID == row.id,
-                                        isOutlineFocused: isOutlineFocused,
-                                        activeStatus: statusOverride?(row.item),
-                                        onToggle: { toggleDirectory(row.item) },
-                                        actions: actions(row.item)
-                                    )
-                                    .tag(row.id)
-                                    .contextMenu {
-                                        Button("在 Finder 中显示".localized) { reveal(row.item) }
-                                        Button("复制路径".localized) { copyPath(row.item) }
-                                    }
-                                    .listRowInsets(EdgeInsets(top: 3, leading: 4, bottom: 3, trailing: 4))
-                                    .modifier(DirectorySeparatorVisibility())
+                            ForEach(entry?.visible ?? []) { row in
+                                AppDataDirectoryRow(
+                                    row: row,
+                                    isExpanded: !collapsedDirectoryIDs.contains(row.id),
+                                    isContext: !matchingItemIDs.contains(row.id),
+                                    isSelected: selectedItemID == row.id,
+                                    isOutlineFocused: isOutlineFocused,
+                                    activeStatus: statusOverride?(row.item),
+                                    onToggle: { toggleDirectory(row.item) },
+                                    actions: actions(row.item)
+                                )
+                                .tag(row.id)
+                                .contextMenu {
+                                    Button("在 Finder 中显示".localized) { reveal(row.item) }
+                                    Button("复制路径".localized) { copyPath(row.item) }
                                 }
+                                .listRowInsets(EdgeInsets(top: 3, leading: 4, bottom: 3, trailing: 4))
+                                .modifier(DirectorySeparatorVisibility())
                             }
                         } header: {
-                            groupHeader(group)
+                            groupHeader(group, matchingCount: entry?.matchingCount ?? 0)
                         }
                         .modifier(DirectorySeparatorVisibility())
                     }
@@ -287,7 +302,7 @@ struct AppDataDirectoryBrowser<Actions: View>: View {
         .padding(.bottom, 4)
     }
 
-    private func groupHeader(_ group: DataDirGroup) -> some View {
+    private func groupHeader(_ group: DataDirGroup, matchingCount: Int) -> some View {
         Button {
             withAnimation(outlineAnimation) {
                 if collapsedGroups.contains(group.type) {
@@ -313,7 +328,7 @@ struct AppDataDirectoryBrowser<Actions: View>: View {
                 Text(group.type.localizedTitle)
                     .font(AppTypography.groupHeader)
                     .foregroundColor(.primary)
-                Text(verbatim: "\(DataDirTree.rows(in: group.items).filter { matchingItemIDs.contains($0.id) }.count)")
+                Text(verbatim: "\(matchingCount)")
                     .font(AppTypography.caption)
                     .foregroundColor(.secondary)
                     .monospacedDigit()

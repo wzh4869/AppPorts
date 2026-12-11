@@ -89,15 +89,22 @@ final class PopupMenuPanel {
     var isPresenting: Bool { panel != nil }
 }
 
+/// 引用盒持有一份弱引用锚点视图，避免在滚动首帧通过 DispatchQueue + @State 触发第二次重排。
+final class PopupAnchorBox {
+    weak var view: NSView?
+}
+
 /// 把锚点按钮的 NSView 暴露给 SwiftUI，用来定位浮层。
 struct PopupMenuAnchor: NSViewRepresentable {
-    let onResolve: (NSView) -> Void
+    let box: PopupAnchorBox
 
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
-        DispatchQueue.main.async { onResolve(view) }
+        box.view = view
         return view
     }
 
-    func updateNSView(_ nsView: NSView, context: Context) {}
+    func updateNSView(_ nsView: NSView, context: Context) {
+        box.view = nsView
+    }
 }

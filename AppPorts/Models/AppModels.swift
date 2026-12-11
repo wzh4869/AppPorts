@@ -87,10 +87,16 @@ struct AppItem: Identifiable, Equatable, Sendable {
 
     /// 应用的完整文件路径
     /// - Note: 这是实际操作路径；对”单应用容器”场景会指向外层文件夹
-    var path: URL
+    var path: URL {
+        didSet { id = Self.normalizedID(for: path) }
+    }
 
-    /// 基于路径的稳定 ID，避免每次扫描重建列表
-    nonisolated var id: String { path.standardizedFileURL.path }
+    /// 基于路径的稳定 ID，在构造和路径变更时预计算，避免滚动 diff / 选择时重复标准化 URL。
+    private(set) var id: String
+
+    nonisolated private static func normalizedID(for url: URL) -> String {
+        url.standardizedFileURL.path
+    }
 
     /// 实际用于展示图标和读取 bundle 信息的 app 路径
     ///
@@ -187,6 +193,65 @@ struct AppItem: Identifiable, Equatable, Sendable {
     /// 如果是文件夹，包含的应用数量
     /// - Note: 仅当 isFolder 为 true 时有效
     var appCount: Int = 0
+
+    nonisolated init(
+        name: String,
+        path: URL,
+        bundleURL: URL? = nil,
+        status: String,
+        isSystemApp: Bool = false,
+        isRunning: Bool = false,
+        isAppStoreApp: Bool = false,
+        isMASExternal: Bool = false,
+        isIOSApp: Bool = false,
+        isResigned: Bool = false,
+        signatureReplaced: Bool = false,
+        signatureCheckUnavailable: Bool = false,
+        isElectronApp: Bool = false,
+        isSparkleApp: Bool = false,
+        hasSelfUpdater: Bool = false,
+        needsLock: Bool = false,
+        cachedBadgeLayout: AppBadgeLayout? = nil,
+        updateInspection: AppUpdateInspection? = nil,
+        updateRoute: AppUpdateRoute = .unknown,
+        bodyMigrationPolicy: AppBodyMigrationPolicy = .standard,
+        bundleIsLocked: Bool? = nil,
+        version: String? = nil,
+        size: String? = nil,
+        sizeBytes: Int64 = 0,
+        isFolder: Bool = false,
+        containerKind: AppContainerKind = .standaloneApp,
+        appCount: Int = 0
+    ) {
+        self.name = name
+        self.path = path
+        self.id = Self.normalizedID(for: path)
+        self.bundleURL = bundleURL
+        self.status = status
+        self.isSystemApp = isSystemApp
+        self.isRunning = isRunning
+        self.isAppStoreApp = isAppStoreApp
+        self.isMASExternal = isMASExternal
+        self.isIOSApp = isIOSApp
+        self.isResigned = isResigned
+        self.signatureReplaced = signatureReplaced
+        self.signatureCheckUnavailable = signatureCheckUnavailable
+        self.isElectronApp = isElectronApp
+        self.isSparkleApp = isSparkleApp
+        self.hasSelfUpdater = hasSelfUpdater
+        self.needsLock = needsLock
+        self.cachedBadgeLayout = cachedBadgeLayout
+        self.updateInspection = updateInspection
+        self.updateRoute = updateRoute
+        self.bodyMigrationPolicy = bodyMigrationPolicy
+        self.bundleIsLocked = bundleIsLocked
+        self.version = version
+        self.size = size
+        self.sizeBytes = sizeBytes
+        self.isFolder = isFolder
+        self.containerKind = containerKind
+        self.appCount = appCount
+    }
     
     /// 用于 UI 显示的名称
     /// - 普通应用：直接返回 name

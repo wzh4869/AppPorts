@@ -110,6 +110,9 @@ extension ContentView {
             let rows = AppListCacheStore.shared.load(pane, source: source, sizes: sizeCache)
             if !rows.isEmpty {
                 AppLogger.shared.logContext("恢复首页应用清单", details: [("pane", pane.rawValue), ("count", String(rows.count))], level: "TRACE")
+                if pane == .local || !diskEjection.suppressesVolumeAccess(at: externalDriveURL) {
+                    AppIconLoader.shared.prewarm(rows.map(\.displayURL))
+                }
             }
             return rows
         }

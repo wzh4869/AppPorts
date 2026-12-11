@@ -74,48 +74,20 @@ struct MigrationTaskList: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
+            HStack(spacing: isEmbedded ? 8 : 12) {
                 if !isEmbedded {
                     Text("任务中心".localized)
                         .font(AppTypography.sectionTitle)
                 }
                 Spacer()
                 if isEmbedded {
-                    Button {
-                        showsAllPendingItems = true
-                    } label: {
-                        HStack(spacing: 5) {
-                            if hasAttentionCleanup {
-                                Circle()
-                                    .fill(AppPalette.warning)
-                                    .frame(width: 6, height: 6)
-                            }
-                            Text("查看全部待处理项".localized)
-                            if pendingCleanupCount > 0 {
-                                Text(pendingCleanupCount, format: .number)
-                                    .font(.system(size: 10, weight: .semibold))
-                                    .monospacedDigit()
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 1)
-                                    .background((hasAttentionCleanup ? AppPalette.warning : Color.secondary).opacity(0.16), in: Capsule())
-                            }
-                        }
-                    }
-                    .help("查看全部待处理项".localized)
-                }
-                Button(selection.count == center.jobs.count ? "取消全选".localized : "全选".localized) {
-                    selection = selection.count == center.jobs.count ? [] : Set(center.jobs.map(\.id))
-                }
-                .disabled(center.jobs.isEmpty)
-                Button("清空已完成".localized) { center.clearCompleted() }
-                    .disabled(!center.jobs.contains { $0.status == .completed })
-                    .help("只清空已完成的任务记录，不删除文件".localized)
-                if !isEmbedded {
-                    Button("关闭".localized) { center.showsList = false }
+                    embeddedHeaderActions
+                } else {
+                    popoverHeaderActions
                 }
             }
-            .padding(.horizontal, 10)
-            .frame(height: isEmbedded ? 48 : nil)
+            .padding(.horizontal, isEmbedded ? AppMetrics.pageHorizontalInset : 10)
+            .frame(height: isEmbedded ? AppMetrics.toolbarHeight : nil)
             .padding(.vertical, isEmbedded ? 0 : 10)
             if isEmbedded {
                 taskPanelBody
@@ -138,10 +110,59 @@ struct MigrationTaskList: View {
         .sheet(isPresented: $showsAllPendingItems) {
             DataMigrationTaskRecoveryView()
         }
-        .controlSize(.small)
+        .controlSize(isEmbedded ? .regular : .small)
         .frame(width: isEmbedded ? nil : 420)
         .frame(maxWidth: isEmbedded ? .infinity : nil, maxHeight: isEmbedded ? .infinity : nil)
         .background(isEmbedded ? AppSurfaceColors.canvas : AppSurfaceColors.content)
+    }
+
+    @ViewBuilder
+    private var embeddedHeaderActions: some View {
+        Button {
+            showsAllPendingItems = true
+        } label: {
+            HStack(spacing: 5) {
+                if hasAttentionCleanup {
+                    Circle()
+                        .fill(AppPalette.warning)
+                        .frame(width: 6, height: 6)
+                }
+                Text("查看全部待处理项".localized)
+                if pendingCleanupCount > 0 {
+                    Text(pendingCleanupCount, format: .number)
+                        .font(AppTypography.captionSemibold)
+                        .monospacedDigit()
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .background((hasAttentionCleanup ? AppPalette.warning : Color.secondary).opacity(0.16), in: Capsule())
+                }
+            }
+        }
+        .buttonStyle(AppToolbarCapsuleButtonStyle())
+        .help("查看全部待处理项".localized)
+
+        Button(selection.count == center.jobs.count ? "取消全选".localized : "全选".localized) {
+            selection = selection.count == center.jobs.count ? [] : Set(center.jobs.map(\.id))
+        }
+        .buttonStyle(AppToolbarCapsuleButtonStyle())
+        .disabled(center.jobs.isEmpty)
+
+        Button("清空已完成".localized) { center.clearCompleted() }
+            .buttonStyle(AppToolbarCapsuleButtonStyle())
+            .disabled(!center.jobs.contains { $0.status == .completed })
+            .help("只清空已完成的任务记录，不删除文件".localized)
+    }
+
+    @ViewBuilder
+    private var popoverHeaderActions: some View {
+        Button(selection.count == center.jobs.count ? "取消全选".localized : "全选".localized) {
+            selection = selection.count == center.jobs.count ? [] : Set(center.jobs.map(\.id))
+        }
+        .disabled(center.jobs.isEmpty)
+        Button("清空已完成".localized) { center.clearCompleted() }
+            .disabled(!center.jobs.contains { $0.status == .completed })
+            .help("只清空已完成的任务记录，不删除文件".localized)
+        Button("关闭".localized) { center.showsList = false }
     }
 
     private var taskPanelBody: some View {
@@ -172,23 +193,39 @@ struct MigrationTaskList: View {
                 }
             }
             .background(AppSurfaceColors.content)
-            Divider()
-            HStack(spacing: 8) {
-                let selectedControllable = center.jobs.filter {
-                    selection.contains($0.id) && $0.supportsExecutionControls && !$0.status.isFinished
-                }
-                let canPauseOrResume = selectedControllable.contains { !$0.control.snapshot().criticalSection }
-                HStack(spacing: 8) {
+            let selectedControllable = center.jobs.filter {
+                selection.contains($0.id) && $0.supportsExecutionControls && !$0.status.isFinished
+            }
+            let canPauseOrResume = selectedControllable.contains { !$0.control.snapshot().criticalSection }
+            if isEmbedded {
+                AppPaneActionBar {
+                    EmptyView()
+                } trailing: {
                     Button("暂停".localized) { center.pause(selection) }
+                        .buttonStyle(AppListPrimaryButtonStyle(isSecondary: true))
                         .disabled(!canPauseOrResume)
                     Button("继续".localized) { center.resume(selection) }
+                        .buttonStyle(AppListPrimaryButtonStyle(isSecondary: true))
                         .disabled(!canPauseOrResume)
                     Button("取消任务".localized) { center.cancel(selection) }
+                        .buttonStyle(AppListPrimaryButtonStyle(isSecondary: true))
                         .disabled(selectedControllable.isEmpty)
                 }
-                Spacer(minLength: 0)
+            } else {
+                Divider()
+                HStack(spacing: 8) {
+                    HStack(spacing: 8) {
+                        Button("暂停".localized) { center.pause(selection) }
+                            .disabled(!canPauseOrResume)
+                        Button("继续".localized) { center.resume(selection) }
+                            .disabled(!canPauseOrResume)
+                        Button("取消任务".localized) { center.cancel(selection) }
+                            .disabled(selectedControllable.isEmpty)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(10)
             }
-            .padding(10)
         }
     }
 

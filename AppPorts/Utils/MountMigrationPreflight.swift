@@ -198,7 +198,7 @@ struct MountMigrationGuidance: Equatable {
                 Bullet(icon: "lock.open", text: "这块外部存储没有加密：盘丢失时，别人可以读取迁移过去的数据".localized)
             ]
             if let dataSize {
-                bullets.insert(Bullet(icon: "laptopcomputer", text: String(format: "本机将释放约 %@ 空间".localized, dataSize)), at: 0)
+                bullets.insert(Bullet(icon: "house", text: String(format: "本机将释放约 %@ 空间".localized, dataSize)), at: 0)
             }
             return MountMigrationGuidance(
                 title: String(format: "迁移「%@」的数据".localized, appName),

@@ -69,7 +69,6 @@ struct AppRowView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 6)
         .padding(.horizontal, 12)
-        .background(AppListSelectionAppearance())
         .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
         .contextMenu { if showsStatus { appMenuItems } }
@@ -191,8 +190,9 @@ struct AppRowView: View {
     }
 
     private var rowActions: some View {
-        Menu {
-            appMenuItems
+        Button {
+            guard showsStatus else { return }
+            presentRowActionMenu()
         } label: {
             Image(systemName: "ellipsis")
                 .font(AppIconMetrics.toolbar)
@@ -200,10 +200,74 @@ struct AppRowView: View {
                 .frame(width: 28, height: 28)
                 .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+        .buttonStyle(.plain)
+        .disabled(!showsStatus)
         .accessibilityLabel("更多操作".localized)
         .help("更多操作".localized)
+    }
+
+    @MainActor
+    private func presentRowActionMenu() {
+        var items: [AppRowActionMenu.Item] = [
+            .action(title: "在 Finder 中显示".localized) {
+                NSWorkspace.shared.activateFileViewerSelecting([app.path])
+            }
+        ]
+
+        if let onViewTask {
+            items.append(.divider)
+            items.append(.action(title: "查看进度".localized, handler: onViewTask))
+        } else {
+            if app.status == AppStatus.linked || app.status == AppStatus.partialLinked,
+               let onRepairDock {
+                items.append(.divider)
+                items.append(.action(title: "修复 Dock 图标".localized) {
+                    onRepairDock(app)
+                })
+            }
+
+            if (app.status == AppStatus.local || app.status == AppStatus.pendingMoveOut) && !app.isSystemApp,
+               let onMoveOutWholeSymlink {
+                items.append(.divider)
+                items.append(.action(title: "改用快捷方式迁出".localized) {
+                    onMoveOutWholeSymlink(app)
+                })
+            }
+
+            if app.needsSignatureAttention, let onRepairSignature {
+                items.append(.divider)
+                items.append(.action(title: signatureActionTitle) {
+                    onRepairSignature(app)
+                })
+            }
+
+            if !app.isResigned,
+               !app.isFolder,
+               !app.isSystemApp,
+               app.status != AppStatus.orphanedLink,
+               app.displayURL.pathExtension.lowercased() == "app",
+               let onResign {
+                items.append(.divider)
+                items.append(.action(title: "重签名此应用".localized, isEnabled: !app.isRunning) {
+                    onResign(app)
+                })
+            }
+
+            if let onRestoreSignature, app.isResigned || app.signatureCheckUnavailable {
+                items.append(.divider)
+                items.append(.action(title: "恢复原始签名".localized) {
+                    onRestoreSignature(app)
+                })
+            }
+
+            if canDeleteLink {
+                items.append(.divider)
+                items.append(.action(title: deleteActionTitle, isDestructive: true) {
+                    presentDeleteConfirmation()
+                })
+            }
+        }
+
+        AppRowActionMenu.present(items)
     }
 }

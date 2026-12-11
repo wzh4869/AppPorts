@@ -150,10 +150,10 @@ struct AppListPrimaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(AppTypography.secondaryMedium)
+            .font(AppTypography.bodyMedium)
             .foregroundColor(isEnabled ? (isSecondary ? .primary : .white) : .secondary.opacity(0.65))
-            .padding(.horizontal, 12)
-            .frame(height: 28)
+            .padding(.horizontal, 13)
+            .frame(height: 30)
             .background(
                 RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
                     .fill(isEnabled && !isSecondary ? Color.accentColor : Color(nsColor: .controlBackgroundColor))
@@ -193,19 +193,105 @@ struct AppListSelectionAppearance: NSViewRepresentable {
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.updateScheduled = false
-                var ancestor = self.superview
-                while let view = ancestor {
-                    view.focusRingType = .none
-                    if let table = view as? NSTableView {
-                        self.configuredTable = table
-                        if table.selectionHighlightStyle != .none {
-                            table.selectionHighlightStyle = .none
-                        }
-                        return
+                self.focusRingType = .none
+                if let table = self.findOwningTableView() {
+                    self.configuredTable = table
+                    table.focusRingType = .none
+                    if table.selectionHighlightStyle != .none {
+                        table.selectionHighlightStyle = .none
                     }
-                    ancestor = view.superview
                 }
             }
         }
+
+        private func findOwningTableView() -> NSTableView? {
+            var ancestor = superview
+            var hops = 0
+            while let view = ancestor, hops < 4 {
+                if view is NSSplitView || view === window?.contentView { break }
+                view.focusRingType = .none
+                if let table = view as? NSTableView { return table }
+                if let table = searchDescendantTableView(in: view) { return table }
+                ancestor = view.superview
+                hops += 1
+            }
+            return nil
+        }
+
+        private func searchDescendantTableView(in root: NSView) -> NSTableView? {
+            for child in root.subviews where child !== self {
+                if child is NSSplitView { continue }
+                if let table = child as? NSTableView { return table }
+                if let scrollView = child as? NSScrollView,
+                   let table = scrollView.documentView as? NSTableView {
+                    return table
+                }
+                if let nested = searchDescendantTableView(in: child) {
+                    return nested
+                }
+            }
+            return nil
+        }
+    }
+}
+
+/// On-demand native Cocoa menu presenter so scrolled list rows don't bridge `Menu` / `NSPopUpButton` per cell.
+@MainActor
+enum AppRowActionMenu {
+    enum Item {
+        case action(title: String, isDestructive: Bool = false, isEnabled: Bool = true, handler: @MainActor () -> Void)
+        case divider
+    }
+
+    static func present(_ items: [Item]) {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        var lastWasDivider = true
+        var addedActions = 0
+
+        for item in items {
+            switch item {
+            case .divider:
+                if !lastWasDivider, addedActions > 0 {
+                    menu.addItem(.separator())
+                    lastWasDivider = true
+                }
+            case let .action(title, isDestructive, isEnabled, handler):
+                let menuItem = ClosureMenuItem(title: title, action: #selector(ClosureMenuItem.perform(_:)), keyEquivalent: "")
+                menuItem.isEnabled = isEnabled
+                menuItem.target = menuItem
+                menuItem.handler = handler
+                if isDestructive {
+                    menuItem.attributedTitle = NSAttributedString(
+                        string: title,
+                        attributes: [.foregroundColor: NSColor.systemRed]
+                    )
+                }
+                menu.addItem(menuItem)
+                lastWasDivider = false
+                addedActions += 1
+            }
+        }
+
+        while let last = menu.items.last, last.isSeparatorItem {
+            menu.removeItem(last)
+        }
+        guard !menu.items.isEmpty else { return }
+
+        if let event = NSApp.currentEvent,
+           let view = event.window?.contentView ?? NSApp.keyWindow?.contentView {
+            NSMenu.popUpContextMenu(menu, with: event, for: view)
+        } else {
+            menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+        }
+    }
+}
+
+private final class ClosureMenuItem: NSMenuItem {
+    var handler: (@MainActor () -> Void)?
+
+    @objc func perform(_ sender: Any?) {
+        let action = handler
+        Task { @MainActor in action?() }
     }
 }

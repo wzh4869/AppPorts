@@ -99,7 +99,7 @@ struct DataCleanupResolutionSheet: View {
             tint: .orange,
             intro: "确认将保留旧文件并结束当前自动清理与提醒：".localized,
             bullets: [
-                WarningBullet("laptopcomputer", "所有剩余旧文件会保留在原位置，继续占用磁盘空间".localized),
+                WarningBullet("house", "所有剩余旧文件会保留在原位置，继续占用磁盘空间".localized),
                 WarningBullet("checkmark.shield", "不会合并或覆盖当前正在使用的数据".localized),
                 WarningBullet("bell.slash", "软件将停止自动清理与异常提醒，但你仍可随时在此打开副本或重新尝试清理".localized)
             ],

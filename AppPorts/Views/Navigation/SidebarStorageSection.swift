@@ -148,7 +148,7 @@ struct SidebarStorageSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            spaceUsage(title: "本机磁盘".localized, icon: "laptopcomputer", snapshot: localSpace,
+            spaceUsage(title: "本机磁盘".localized, icon: "house", snapshot: localSpace,
                        hasRead: hasReadLocal)
             if showsTarget, directory != nil {
                 spaceUsage(title: "目标存储".localized, icon: "server.rack", snapshot: targetSpace, hasRead: hasReadTarget)

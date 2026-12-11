@@ -73,23 +73,20 @@ struct CustomDirRowView: View {
                 .monospacedDigit()
                 .lineLimit(1)
         } actions: {
-            Menu { menuItems } label: {
+            Button(action: presentRowActionMenu) {
                 Image(systemName: "ellipsis")
                     .font(AppIconMetrics.toolbar)
                     .foregroundColor(.secondary)
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
-            .fixedSize()
+            .buttonStyle(.plain)
             .accessibilityLabel("更多操作".localized)
             .help("更多操作".localized)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 6)
         .padding(.horizontal, 12)
-        .background(AppListSelectionAppearance())
         .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
         .contextMenu { menuItems }
@@ -130,6 +127,50 @@ struct CustomDirRowView: View {
                 .disabled(CustomDirStatus.mountStatuses.contains(entry.status))
         }
     }
+
+    @MainActor
+    private func presentRowActionMenu() {
+        var items: [AppRowActionMenu.Item] = [
+            .action(title: "在 Finder 中显示".localized) {
+                NSWorkspace.shared.activateFileViewerSelecting([entry.url])
+            }
+        ]
+
+        if let onViewTask {
+            items.append(.divider)
+            items.append(.action(title: "查看进度".localized, handler: onViewTask))
+        } else {
+            if entry.kind == .local, entry.status == CustomDirStatus.mounted {
+                if let onUnmount {
+                    items.append(.divider)
+                    items.append(.action(title: "卸载".localized) { onUnmount(entry) })
+                }
+                if let onRestore {
+                    items.append(.action(title: "还原到本地".localized) { onRestore(entry) })
+                }
+            } else if entry.kind == .local,
+                      [CustomDirStatus.pendingMount, CustomDirStatus.volumeMissing,
+                       CustomDirStatus.waitingForUnlock].contains(entry.status),
+                      let onMount {
+                items.append(.divider)
+                let title = entry.status == CustomDirStatus.waitingForUnlock ? "解锁".localized : "挂载".localized
+                items.append(.action(title: title) { onMount(entry) })
+            }
+            if showsDeleteLinkButton {
+                items.append(.divider)
+                items.append(.action(title: "删除本地入口".localized) { onDeleteLink(entry) })
+            }
+            items.append(.divider)
+            items.append(.action(
+                title: "移除记录".localized,
+                isEnabled: !CustomDirStatus.mountStatuses.contains(entry.status)
+            ) {
+                onRemove(entry.config)
+            })
+        }
+
+        AppRowActionMenu.present(items)
+    }
 }
 
 private struct CustomDirStatusBadge: View {
@@ -155,7 +196,7 @@ private struct CustomDirStatusBadge: View {
     private var statusIcon: String {
         switch status {
         case CustomDirStatus.local:
-            return "laptopcomputer"
+            return "house"
         case CustomDirStatus.linked:
             return "link"
         case CustomDirStatus.mounted:

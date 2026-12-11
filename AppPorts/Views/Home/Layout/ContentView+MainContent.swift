@@ -199,18 +199,11 @@ extension ContentView {
                 } label: {
                     HStack(spacing: 5) {
                         Image(systemName: "plus")
-                            .font(AppIconMetrics.action)
+                            .font(.system(size: 12.5, weight: .semibold))
                         Text("添加目录迁移".localized)
-                            .font(AppTypography.secondaryMedium)
                     }
-                    .foregroundColor(.accentColor)
-                    .padding(.horizontal, 12)
-                    .frame(height: AppMetrics.toolbarControlHeight)
-                    .background(AppSurfaceColors.content)
-                    .clipShape(Capsule())
-                    .overlay(Capsule().strokeBorder(AppPalette.controlBorder, lineWidth: 1))
                 }
-                .buttonStyle(AppPressButtonStyle())
+                .buttonStyle(AppToolbarCapsuleButtonStyle(isAccent: true))
                 .fixedSize()
 
                 toolbarRefreshButton(isRefreshing: isCustomDirsScanning) {
@@ -229,7 +222,7 @@ extension ContentView {
         HStack(spacing: 8) {
             Button { focusedToolbarSearch = target } label: {
                 Image(systemName: "magnifyingglass")
-                    .font(AppIconMetrics.action)
+                    .font(AppIconMetrics.toolbar)
                     .foregroundColor(.secondary.opacity(0.85))
             }
             .buttonStyle(AppPressButtonStyle())
@@ -237,12 +230,12 @@ extension ContentView {
             .accessibilityLabel(placeholder)
             TextField(placeholder, text: text)
                 .textFieldStyle(.plain)
-                .font(AppTypography.secondary)
+                .font(AppTypography.body)
                 .focused($focusedToolbarSearch, equals: target)
                 .onExitCommand { text.wrappedValue = "" }
             if text.wrappedValue.isEmpty {
                 Text(verbatim: "⌘F")
-                    .font(AppTypography.caption)
+                    .font(AppTypography.metaMedium)
                     .foregroundColor(.secondary)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 1.5)
@@ -256,15 +249,15 @@ extension ContentView {
             } else {
                 Button { text.wrappedValue = "" } label: {
                     Image(systemName: "xmark.circle.fill")
-                        .font(AppIconMetrics.action)
+                        .font(AppIconMetrics.toolbar)
                         .foregroundColor(.secondary)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("清除搜索".localized)
             }
         }
-        .padding(.horizontal, 11)
-        .frame(minWidth: 176, idealWidth: 232, maxWidth: 256, minHeight: AppMetrics.toolbarControlHeight, maxHeight: AppMetrics.toolbarControlHeight)
+        .padding(.horizontal, 12)
+        .frame(minWidth: 190, idealWidth: 252, maxWidth: 284, minHeight: AppMetrics.toolbarControlHeight, maxHeight: AppMetrics.toolbarControlHeight)
         .background(AppSurfaceColors.content)
         .clipShape(Capsule())
         .overlay(Capsule().strokeBorder(AppPalette.controlBorder, lineWidth: 1))
@@ -307,10 +300,10 @@ extension ContentView {
                         .controlSize(.mini)
                 } else {
                     Image(systemName: "arrow.up.arrow.down")
-                        .font(AppIconMetrics.action)
+                        .font(.system(size: 12.5, weight: .medium))
                 }
                 Text(currentSortMode.localizedTitle)
-                    .font(AppTypography.secondaryMedium)
+                    .font(AppTypography.bodyMedium)
                     .lineLimit(1)
             }
         }
@@ -318,11 +311,11 @@ extension ContentView {
         .fixedSize()
         .foregroundColor(.secondary)
         .tint(.secondary)
-        .padding(.horizontal, 11)
+        .padding(.horizontal, 12)
         .frame(height: AppMetrics.toolbarControlHeight)
         .background(AppSurfaceColors.content)
         .clipShape(Capsule())
-        .overlay(Capsule().strokeBorder(AppPalette.hairline, lineWidth: 1))
+        .overlay(Capsule().strokeBorder(AppPalette.controlBorder, lineWidth: 1))
         .help(String(format: "排序：%@".localized, currentSortMode.localizedTitle))
         .accessibilityLabel(String(format: "排序：%@".localized, currentSortMode.localizedTitle))
     }

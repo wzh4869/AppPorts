@@ -171,17 +171,19 @@ private struct TappableBadge: View {
             overBadge = inside
             updateHover()
         }
-        .popover(isPresented: $isPresented) {
-            if let message {
-                Text(message)
-                    .font(AppTypography.secondary)
-                    .padding(12)
-                    .frame(maxWidth: 300)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .onHover { inside in
-                        overMessage = inside
-                        updateHover()
-                    }
+        .background {
+            if isPresented, let message {
+                Color.clear.popover(isPresented: $isPresented) {
+                    Text(message)
+                        .font(AppTypography.secondary)
+                        .padding(12)
+                        .frame(maxWidth: 300)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .onHover { inside in
+                            overMessage = inside
+                            updateHover()
+                        }
+                }
             }
         }
         .onChange(of: isPageActive) { active in
@@ -240,12 +242,24 @@ private struct TappableBadge: View {
 private struct BadgeFlowLayout: Layout {
     let spacing: CGFloat
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        arrangement(width: proposal.width, subviews: subviews).size
+    struct Cache {
+        var idealSizes: [CGSize] = []
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let result = arrangement(width: bounds.width, subviews: subviews)
+    func makeCache(subviews: Subviews) -> Cache {
+        Cache(idealSizes: subviews.map { $0.sizeThatFits(.unspecified) })
+    }
+
+    func updateCache(_ cache: inout Cache, subviews: Subviews) {
+        cache.idealSizes = subviews.map { $0.sizeThatFits(.unspecified) }
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        arrangement(width: proposal.width, subviews: subviews, cache: &cache).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        let result = arrangement(width: bounds.width, subviews: subviews, cache: &cache)
         for index in subviews.indices {
             subviews[index].place(
                 at: CGPoint(x: bounds.minX + result.positions[index].x, y: bounds.minY + result.positions[index].y),
@@ -255,18 +269,25 @@ private struct BadgeFlowLayout: Layout {
         }
     }
 
-    private func arrangement(width: CGFloat?, subviews: Subviews) -> (size: CGSize, positions: [CGPoint], sizes: [CGSize]) {
+    private func arrangement(width: CGFloat?, subviews: Subviews, cache: inout Cache) -> (size: CGSize, positions: [CGPoint], sizes: [CGSize]) {
+        if cache.idealSizes.count != subviews.count {
+            cache.idealSizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        }
         let limit = max(1, width ?? .greatestFiniteMagnitude)
         var positions: [CGPoint] = []
         var sizes: [CGSize] = []
+        positions.reserveCapacity(subviews.count)
+        sizes.reserveCapacity(subviews.count)
         var x: CGFloat = 0
         var y: CGFloat = 0
         var rowHeight: CGFloat = 0
         var usedWidth: CGFloat = 0
 
-        for subview in subviews {
-            let ideal = subview.sizeThatFits(.unspecified)
-            let size = subview.sizeThatFits(ProposedViewSize(width: min(ideal.width, limit), height: nil))
+        for index in subviews.indices {
+            let ideal = cache.idealSizes[index]
+            let size = ideal.width <= limit
+                ? ideal
+                : subviews[index].sizeThatFits(ProposedViewSize(width: limit, height: nil))
             if x > 0 && x + size.width > limit {
                 x = 0
                 y += rowHeight + spacing

@@ -26,7 +26,6 @@ struct DataDirRowView: View {
     var onViewTask: (() -> Void)? = nil
 
     @State private var isHovered = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         content.onDisappear { PopupMenuPanel.shared.dismiss() }
@@ -72,7 +71,6 @@ struct DataDirRowView: View {
                         ? Color.accentColor.opacity(0.14)
                         : (isHovered ? Color.primary.opacity(0.04) : .clear)
                 )
-                .animation(reduceMotion ? nil : AppMotion.interaction, value: isHovered)
         )
         .contentShape(Rectangle())
         .onHover { isHovered = $0 }
@@ -117,7 +115,7 @@ struct DataDirRowView: View {
                 }
 
                 HStack(spacing: 6) {
-                    Text(item.path.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                    Text(item.displayPath)
                         .lineLimit(1)
                         .truncationMode(.middle)
 
@@ -233,7 +231,7 @@ struct DataDirStatusBadge: View {
         case "用户目录入口": return "link"
         case "待接回": return "link.badge.plus"
         case DataDirStatus.parentRestricted: return "lock"
-        case "本地": return "laptopcomputer"
+        case "本地": return "house"
         case DataDirStatus.restored: return "arrow.uturn.backward.circle"
         case "已挂载": return "externaldrive.badge.checkmark"
         case "待挂载": return "externaldrive.badge.plus"

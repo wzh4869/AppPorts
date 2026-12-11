@@ -319,6 +319,10 @@ extension DataDirsView {
 
     var groupedLibraryItems: [DataDirGroup] {
         let matchingIDs = Set(filteredLibraryItems.map(\.id))
+        return makeGroupedLibraryItems(matchingIDs: matchingIDs)
+    }
+
+    func makeGroupedLibraryItems(matchingIDs: Set<String>) -> [DataDirGroup] {
         let groups = Dictionary(grouping: sortedLibraryItems, by: \.type)
         return DataDirType.allCases.compactMap { type in
             guard let items = groups[type] else { return nil }

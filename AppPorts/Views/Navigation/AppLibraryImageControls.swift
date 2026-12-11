@@ -265,7 +265,7 @@ struct AppLibraryImageCreationSheet: View {
                         text: "适用于 NAS（SMB 共享）或 exFAT / NTFS 等非 APFS 外置硬盘".localized
                     )
                     bulletRow(
-                        icon: "laptopcomputer",
+                        icon: "folder",
                         text: "如果移动硬盘本身已是 APFS 格式，直接选择文件夹即可，无需创建映像".localized
                     )
                     bulletRow(
