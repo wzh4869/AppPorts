@@ -248,48 +248,47 @@ extension DataDirsView {
         .accessibilityElement(children: .combine)
     }
 
-}
+    private struct AppDataInlineGlassSortMenu: View {
+        @Binding var selectedMode: AppDataSortMode
+        @State private var isHovered = false
+        @Environment(\.isEnabled) private var isEnabled
 
-private struct AppDataInlineGlassSortMenu: View {
-    @Binding var selectedMode: AppDataSortMode
-    @State private var isHovered = false
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        let fg: Color = isEnabled ? (isHovered ? .primary : .secondary) : .secondary.opacity(0.48)
-        Menu {
-            ForEach(AppDataSortMode.allCases, id: \.self) { mode in
-                Button(action: { selectedMode = mode }) {
-                    HStack {
-                        Text(mode.localizedTitle)
-                        Spacer()
-                        if selectedMode == mode {
-                            Image(systemName: "checkmark")
+        var body: some View {
+            let fg: Color = isEnabled ? (isHovered ? .primary : .secondary) : .secondary.opacity(0.48)
+            Menu {
+                ForEach(AppDataSortMode.allCases, id: \.self) { mode in
+                    Button(action: { selectedMode = mode }) {
+                        HStack {
+                            Text(mode.localizedTitle)
+                            Spacer()
+                            if selectedMode == mode {
+                                Image(systemName: "checkmark")
+                            }
                         }
                     }
                 }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(.system(size: 11.5, weight: .medium))
+                    Text(selectedMode.localizedTitle)
+                        .font(.system(size: 12.5, weight: .medium))
+                }
             }
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "arrow.up.arrow.down")
-                    .font(.system(size: 11.5, weight: .medium))
-                Text(selectedMode.localizedTitle)
-                    .font(.system(size: 12.5, weight: .medium))
-            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .foregroundColor(fg)
+            .tint(fg)
+            .padding(.horizontal, 11)
+            .frame(height: 30)
+            .appLiquidGlassCapsule(
+                interactive: true,
+                isHovered: isHovered,
+                isEnabled: isEnabled
+            )
+            .contentShape(Capsule())
+            .onHover { isHovered = $0 }
+            .help(String(format: "排序：%@".localized, selectedMode.localizedTitle))
         }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .foregroundColor(fg)
-        .tint(fg)
-        .padding(.horizontal, 11)
-        .frame(height: 30)
-        .appLiquidGlassCapsule(
-            interactive: true,
-            isHovered: isHovered,
-            isEnabled: isEnabled
-        )
-        .contentShape(Capsule())
-        .onHover { isHovered = $0 }
-        .help(String(format: "排序：%@".localized, selectedMode.localizedTitle))
     }
 }
