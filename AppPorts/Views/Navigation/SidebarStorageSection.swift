@@ -32,6 +32,7 @@ struct SidebarTargetSection: View {
     var onUseDirectory: ((URL) -> Void)? = nil
     @ObservedObject private var images = AppLibraryImageController.shared
     @State private var isChooseHovered = false
+    @State private var isCardHovered = false
 
     private var selectedImage: AppLibraryImageService.Record? {
         guard let directory, let record = images.record,
@@ -48,12 +49,14 @@ struct SidebarTargetSection: View {
 
     var body: some View {
         if showsTarget {
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 4) {
-                    HStack(spacing: 4) {
+                    HStack(spacing: 4.5) {
                         Image(systemName: "server.rack")
-                            .font(.system(size: 10.5, weight: .medium))
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(Color.accentColor.opacity(0.88))
                         Text("目标存储".localized)
+                            .fontWeight(.medium)
                     }
                     .font(.system(size: 11))
                     .foregroundStyle(.secondary)
@@ -69,7 +72,7 @@ struct SidebarTargetSection: View {
                 if let directory {
                     HStack(alignment: .center, spacing: 6) {
                         Text(verbatim: displayName)
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -81,6 +84,16 @@ struct SidebarTargetSection: View {
                                                     onUseDirectory: onUseDirectory,
                                                     hasLocation: true)
                         }
+                        .padding(.horizontal, 2)
+                        .padding(.vertical, 1)
+                        .background(
+                            Capsule()
+                                .fill(Color.primary.opacity(0.045))
+                        )
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.5)
+                        )
                         .controlSize(.small)
                     }
                     Text(verbatim: directory.path)
@@ -106,18 +119,22 @@ struct SidebarTargetSection: View {
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
-                        .background(
-                            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                                .fill(Color.primary.opacity(isChooseHovered ? 0.09 : 0.055))
+                        .appLiquidGlassCapsule(
+                            tint: .accentColor,
+                            interactive: true,
+                            isHovered: isChooseHovered
                         )
-                        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(AppPressButtonStyle())
                     .foregroundStyle(Color.accentColor)
                     .onHover { isChooseHovered = $0 }
                 }
             }
-            .padding(.horizontal, 6)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .appLiquidGlassCard(cornerRadius: 11, isHovered: isCardHovered)
+            .onHover { isCardHovered = $0 }
         }
     }
 }

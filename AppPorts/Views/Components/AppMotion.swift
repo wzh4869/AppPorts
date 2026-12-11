@@ -3,6 +3,10 @@ import SwiftUI
 /// Shared motion for navigation and small control feedback; list layout stays unanimated.
 enum AppMotion {
     static let interaction = Animation.spring(response: 0.28, dampingFraction: 0.82)
+    /// Liquid Glass indicator glide across segments and sidebar items.
+    static let liquidSlide = Animation.spring(response: 0.34, dampingFraction: 0.78, blendDuration: 0.12)
+    /// Transient droplet meniscus swell and settle when a Liquid Glass indicator starts/ends sliding.
+    static let liquidDroplet = Animation.spring(response: 0.24, dampingFraction: 0.70)
 }
 
 private struct IsPageActiveKey: EnvironmentKey {

@@ -54,8 +54,87 @@ extension ContentView {
         }
     }
 
-    /// 侧栏页面切换按钮。
+    enum SidebarNavID: Hashable {
+        case apps
+        case appDirs
+        case toolDirs
+        case customDirs
+        case tasks
+    }
+
+    struct SidebarNavFramesKey: PreferenceKey {
+        static var defaultValue: [SidebarNavID: CGRect] = [:]
+
+        static func reduce(value: inout [SidebarNavID: CGRect], nextValue: () -> [SidebarNavID: CGRect]) {
+            value.merge(nextValue(), uniquingKeysWith: { _, latest in latest })
+        }
+    }
+
+    /// 承载侧栏五大主导航与任务中心的共享液态玻璃滑动轨道。
+    struct SidebarNavigationTrack<Content: View>: View {
+        let activeID: SidebarNavID?
+        @ViewBuilder let content: (_ hasMeasuredActiveFrame: Bool, _ coordinateSpaceName: String) -> Content
+
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @State private var frames: [SidebarNavID: CGRect] = [:]
+        @State private var dropletEnergy: CGFloat = 0
+        @State private var settleTask: Task<Void, Never>?
+        @State private var coordinateSpaceName = "SidebarNavTrack-\(UUID().uuidString)"
+
+        var body: some View {
+            let activeRect = activeID.flatMap { frames[$0] }
+
+            content(activeRect != nil, coordinateSpaceName)
+                .background(alignment: .topLeading) {
+                    if let rect = activeRect {
+                        let energy = reduceMotion ? 0 : dropletEnergy
+                        AppLiquidGlassSlidingThumb(
+                            style: .sidebarNavigation,
+                            cornerRadius: 9,
+                            dropletEnergy: energy
+                        )
+                        .frame(width: rect.width, height: rect.height)
+                        .scaleEffect(
+                            x: 1.0 + 0.016 * energy,
+                            y: 1.0 + 0.05 * energy
+                        )
+                        .offset(x: rect.minX, y: rect.minY)
+                        .allowsHitTesting(false)
+                    }
+                }
+                .coordinateSpace(name: coordinateSpaceName)
+                .onPreferenceChange(SidebarNavFramesKey.self) { updated in
+                    frames = updated
+                }
+                .onChange(of: activeID) { newValue in
+                    guard newValue != nil, !reduceMotion else {
+                        dropletEnergy = 0
+                        return
+                    }
+                    settleTask?.cancel()
+                    withAnimation(AppMotion.liquidDroplet) {
+                        dropletEnergy = 0.9
+                    }
+                    settleTask = Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 185_000_000)
+                        guard !Task.isCancelled else { return }
+                        withAnimation(AppMotion.liquidSlide) {
+                            dropletEnergy = 0
+                        }
+                    }
+                }
+                .onDisappear {
+                    settleTask?.cancel()
+                    settleTask = nil
+                }
+        }
+    }
+
+    /// 侧栏页面切换按钮（支持共享液态玻璃滑块连续移动动画）。
     struct TabButton: View {
+        var navID: SidebarNavID? = nil
+        var coordinateSpaceName: String? = nil
+        var showsFallbackSelectedBackground: Bool = true
         let title: String
         var systemImage: String? = nil
         let isSelected: Bool
@@ -67,15 +146,25 @@ extension ContentView {
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
-            Button(action: action) {
+            Button {
+                if reduceMotion {
+                    action()
+                } else {
+                    withAnimation(AppMotion.liquidSlide) {
+                        action()
+                    }
+                }
+            } label: {
                 HStack(spacing: 8) {
                     if let systemImage {
                         Image(systemName: systemImage)
                             .font(AppIconMetrics.sidebar)
+                            .foregroundColor(isSelected ? .accentColor : (isHovered ? .primary : .secondary))
                             .frame(width: 18)
                     }
                     Text(title)
                         .font(isSelected ? .system(size: 13, weight: .semibold) : AppTypography.rowTitle)
+                        .foregroundColor(isSelected ? .primary : (isHovered ? .primary.opacity(0.88) : .secondary))
                         .lineLimit(1)
                     Spacer(minLength: 0)
                     if needsAttention {
@@ -95,19 +184,27 @@ extension ContentView {
                             .background(Color.accentColor, in: Capsule())
                     }
                 }
-                .foregroundColor(isSelected ? .accentColor : .secondary)
-                .padding(.horizontal, 8)
-                .frame(maxWidth: .infinity, minHeight: 32)
+                .padding(.horizontal, 9)
+                .frame(maxWidth: .infinity, minHeight: 33)
                 .background {
-                    if isSelected {
-                        RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous)
-                            .fill(Color.accentColor.opacity(0.12))
-                    } else {
-                        RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous)
-                            .fill(isHovered ? Color.primary.opacity(0.045) : .clear)
+                    if isSelected && showsFallbackSelectedBackground {
+                        AppLiquidGlassSlidingThumb(style: .sidebarNavigation, cornerRadius: 9, dropletEnergy: 0)
+                    } else if !isSelected && isHovered {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(Color.primary.opacity(0.045))
                     }
                 }
-                .contentShape(RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous))
+                .background {
+                    if let navID, let coordinateSpaceName {
+                        GeometryReader { proxy in
+                            Color.clear.preference(
+                                key: SidebarNavFramesKey.self,
+                                value: [navID: proxy.frame(in: .named(coordinateSpaceName))]
+                            )
+                        }
+                    }
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -120,24 +217,38 @@ extension ContentView {
         let help: String
         let accessibilityLabel: String
         let isDisabled: Bool
+        var usesLiquidGlass: Bool = false
         let action: () -> Void
         @ViewBuilder let label: () -> Label
         @State private var isHovered = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
             Button(action: action) {
-                label()
-                    .frame(width: AppMetrics.toolbarControlHeight, height: AppMetrics.toolbarControlHeight)
-                    .background(
-                        RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
-                            .fill(!isDisabled && isHovered ? Color.primary.opacity(0.07) : .clear)
-                    )
-                    .contentShape(RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous))
+                if usesLiquidGlass {
+                    label()
+                        .frame(width: AppMetrics.toolbarControlHeight, height: AppMetrics.toolbarControlHeight)
+                        .appLiquidGlassCapsule(
+                            interactive: true,
+                            isHovered: !isDisabled && isHovered,
+                            isEnabled: !isDisabled
+                        )
+                        .contentShape(Capsule())
+                } else {
+                    label()
+                        .frame(width: AppMetrics.toolbarControlHeight, height: AppMetrics.toolbarControlHeight)
+                        .background(
+                            RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
+                                .fill(!isDisabled && isHovered ? Color.primary.opacity(0.07) : .clear)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous))
+                }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(AppPressButtonStyle())
             .foregroundColor(isDisabled ? .secondary.opacity(0.45) : (isHovered ? .primary : .secondary))
             .disabled(isDisabled)
             .onHover { isHovered = $0 }
+            .animation(reduceMotion ? nil : AppMotion.interaction, value: isHovered)
             .help(help)
             .accessibilityLabel(accessibilityLabel)
         }

@@ -1,13 +1,14 @@
 import AppKit
 import SwiftUI
 
-// MARK: - 顶栏左置大热区分段视图切换器
+// MARK: - 顶栏左置大热区液态玻璃分段视图切换器（带连续滑动水滴透镜动画）
 
 struct AppSegmentedPillOption<Value: Hashable>: Identifiable {
     let value: Value
     let title: String
     var icon: String? = nil
     var count: Int? = nil
+    var attentionLevel: LaunchReadinessChecker.Item.Level? = nil
     var help: String? = nil
     var shortcutKey: KeyEquivalent? = nil
     var shortcutLabel: String? = nil
@@ -15,81 +16,138 @@ struct AppSegmentedPillOption<Value: Hashable>: Identifiable {
     var id: Value { value }
 }
 
+private struct AppSegmentFramesKey<Value: Hashable>: PreferenceKey {
+    static var defaultValue: [Value: CGRect] { [:] }
+
+    static func reduce(value: inout [Value: CGRect], nextValue: () -> [Value: CGRect]) {
+        value.merge(nextValue(), uniquingKeysWith: { _, latest in latest })
+    }
+}
+
 struct AppSegmentedPillPicker<Value: Hashable>: View {
     let options: [AppSegmentedPillOption<Value>]
     @Binding var selection: Value
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hoveredID: Value?
+    @State private var segmentFrames: [Value: CGRect] = [:]
+    @State private var dropletEnergy: CGFloat = 0
+    @State private var isDragging = false
+    @State private var settleTask: Task<Void, Never>?
+    @State private var coordinateSpaceName = "AppSegmentedPillTrack-\(UUID().uuidString)"
 
     private var segmentMinWidth: CGFloat {
-        options.count <= 2 ? 88 : 74
+        options.count <= 2 ? 88 : 78
     }
 
     var body: some View {
+        let activeFrame = segmentFrames[selection]
+
         HStack(spacing: 3) {
             ForEach(options) { option in
-                segmentButton(for: option)
+                segmentButton(for: option, hasMeasuredActiveFrame: activeFrame != nil)
             }
         }
         .padding(3)
         .frame(height: AppMetrics.segmentedPickerHeight)
-        .background(AppSurfaceColors.content)
-        .clipShape(Capsule())
-        .overlay(
-            Capsule()
-                .strokeBorder(AppPalette.controlBorder, lineWidth: 1)
+        .background(alignment: .topLeading) {
+            if let rect = activeFrame {
+                let energy = reduceMotion ? 0 : dropletEnergy
+                AppLiquidGlassSlidingThumb(style: .segmentedTrack, dropletEnergy: energy)
+                    .frame(width: rect.width, height: rect.height)
+                    .scaleEffect(
+                        x: 1.0 + 0.028 * energy,
+                        y: 1.0 + 0.13 * energy
+                    )
+                    .offset(x: rect.minX, y: rect.minY)
+                    .allowsHitTesting(false)
+            }
+        }
+        .coordinateSpace(name: coordinateSpaceName)
+        .onPreferenceChange(AppSegmentFramesKey<Value>.self) { frames in
+            segmentFrames = frames
+        }
+        .appLiquidGlassCapsule(interactive: false)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 5, coordinateSpace: .named(coordinateSpaceName))
+                .onChanged { gesture in
+                    handleDragChanged(at: gesture.location)
+                }
+                .onEnded { _ in
+                    handleDragEnded()
+                }
         )
+        .onChange(of: selection) { _ in
+            guard !isDragging else { return }
+            triggerDropletGlidePulse()
+        }
+        .onDisappear {
+            settleTask?.cancel()
+            settleTask = nil
+        }
         .fixedSize()
     }
 
     @ViewBuilder
-    private func segmentButton(for option: AppSegmentedPillOption<Value>) -> some View {
+    private func segmentButton(
+        for option: AppSegmentedPillOption<Value>,
+        hasMeasuredActiveFrame: Bool
+    ) -> some View {
         let isSelected = selection == option.value
         let isHovered = hoveredID == option.value
         let baseHelp = option.help ?? option.title
         let tooltip = option.shortcutLabel.map { "\(baseHelp) (\($0))" } ?? baseHelp
 
         let button = Button {
-            guard selection != option.value else { return }
-            if reduceMotion {
-                selection = option.value
-            } else {
-                withAnimation(AppMotion.interaction) {
-                    selection = option.value
-                }
-            }
+            selectOption(option.value)
         } label: {
             HStack(spacing: 6) {
                 if let icon = option.icon {
                     Image(systemName: icon)
                         .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
+                        .foregroundColor(isSelected ? .accentColor : (isHovered ? .primary : .secondary))
                 }
                 Text(option.title)
                     .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                    .foregroundColor(isSelected ? .primary : (isHovered ? .primary.opacity(0.88) : .secondary))
                     .lineLimit(1)
+                if let attentionLevel = option.attentionLevel, !isSelected {
+                    PermissionAttentionDot(level: attentionLevel)
+                }
                 if let count = option.count {
                     Text(count, format: .number)
                         .font(AppTypography.captionSemibold)
                         .monospacedDigit()
-                        .foregroundColor(isSelected ? Color.white.opacity(0.92) : .secondary)
+                        .foregroundColor(isSelected ? .primary.opacity(0.86) : .secondary)
                         .padding(.horizontal, 5.5)
                         .padding(.vertical, 1)
                         .background(
                             Capsule()
-                                .fill(isSelected ? Color.white.opacity(0.20) : Color.primary.opacity(0.06))
+                                .fill(
+                                    isSelected
+                                        ? Color.primary.opacity(colorScheme == .dark ? 0.14 : 0.08)
+                                        : Color.primary.opacity(0.05)
+                                )
                         )
                 }
             }
-            .foregroundColor(isSelected ? .white : (isHovered ? .primary : .secondary))
             .padding(.horizontal, 14)
             .frame(minWidth: segmentMinWidth, minHeight: AppMetrics.segmentedPickerHeight - 6)
+            .background {
+                if !hasMeasuredActiveFrame && isSelected {
+                    AppLiquidGlassSlidingThumb(style: .segmentedTrack, dropletEnergy: 0)
+                } else if !isSelected && isHovered {
+                    Capsule()
+                        .fill(Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.035))
+                }
+            }
             .background(
-                Capsule()
-                    .fill(
-                        isSelected
-                            ? Color.accentColor
-                            : (isHovered ? Color.primary.opacity(0.055) : Color.clear)
+                GeometryReader { proxy in
+                    Color.clear.preference(
+                        key: AppSegmentFramesKey<Value>.self,
+                        value: [option.value: proxy.frame(in: .named(coordinateSpaceName))]
                     )
+                }
             )
             .contentShape(Capsule())
         }
@@ -106,9 +164,70 @@ struct AppSegmentedPillPicker<Value: Hashable>: View {
             button
         }
     }
+
+    private func selectOption(_ target: Value) {
+        guard selection != target else { return }
+        if reduceMotion {
+            selection = target
+        } else {
+            withAnimation(AppMotion.liquidSlide) {
+                selection = target
+            }
+        }
+    }
+
+    private func triggerDropletGlidePulse() {
+        guard !reduceMotion else {
+            dropletEnergy = 0
+            return
+        }
+        settleTask?.cancel()
+        withAnimation(AppMotion.liquidDroplet) {
+            dropletEnergy = 1
+        }
+        settleTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 185_000_000)
+            guard !Task.isCancelled, !isDragging else { return }
+            withAnimation(AppMotion.liquidSlide) {
+                dropletEnergy = 0
+            }
+        }
+    }
+
+    private func handleDragChanged(at location: CGPoint) {
+        if !isDragging {
+            isDragging = true
+            settleTask?.cancel()
+            if !reduceMotion {
+                withAnimation(AppMotion.liquidDroplet) {
+                    dropletEnergy = 1
+                }
+            }
+        }
+        guard !segmentFrames.isEmpty else { return }
+        let hitOption = options.min { lhs, rhs in
+            let lhsMid = segmentFrames[lhs.value]?.midX ?? .greatestFiniteMagnitude
+            let rhsMid = segmentFrames[rhs.value]?.midX ?? .greatestFiniteMagnitude
+            return abs(lhsMid - location.x) < abs(rhsMid - location.x)
+        }
+        if let target = hitOption?.value, target != selection {
+            selectOption(target)
+        }
+    }
+
+    private func handleDragEnded() {
+        isDragging = false
+        guard !reduceMotion else {
+            dropletEnergy = 0
+            return
+        }
+        withAnimation(AppMotion.liquidSlide) {
+            dropletEnergy = 0
+        }
+    }
 }
 
-// MARK: - 顶栏与嵌入式工具栏统一样式胶囊按钮（34pt / 13pt Medium）
+// MARK: - 顶栏与嵌入式工具栏统一液态玻璃胶囊按钮（34pt / 13pt Medium）
 
 struct AppToolbarCapsuleButtonStyle: ButtonStyle {
     var isAccent = false
@@ -122,29 +241,20 @@ struct AppToolbarCapsuleButtonStyle: ButtonStyle {
         return isHovered ? .primary : .secondary
     }
 
-    private var fillColor: Color {
-        guard isEnabled else { return AppSurfaceColors.content.opacity(0.65) }
-        if isAccent && isHovered { return Color.accentColor.opacity(0.08) }
-        if isHovered { return Color.primary.opacity(0.045) }
-        return AppSurfaceColors.content
-    }
-
-    private var borderColor: Color {
-        guard isEnabled else { return AppPalette.hairline }
-        if isAccent { return isHovered ? Color.accentColor.opacity(0.32) : AppPalette.controlBorder }
-        return isHovered ? Color.primary.opacity(0.18) : AppPalette.controlBorder
-    }
-
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(AppTypography.bodyMedium)
             .foregroundColor(foregroundColor)
             .padding(.horizontal, 13)
             .frame(height: AppMetrics.toolbarControlHeight)
-            .background(Capsule().fill(fillColor))
-            .overlay(Capsule().strokeBorder(borderColor, lineWidth: 1))
-            .opacity(isEnabled && configuration.isPressed ? 0.84 : 1)
-            .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.98 : 1)
+            .appLiquidGlassCapsule(
+                tint: isAccent ? .accentColor : nil,
+                interactive: true,
+                isHovered: isHovered,
+                isEnabled: isEnabled
+            )
+            .opacity(isEnabled && configuration.isPressed ? 0.86 : 1)
+            .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.975 : 1)
             .animation(reduceMotion ? nil : AppMotion.interaction, value: configuration.isPressed)
             .contentShape(Capsule())
             .onHover { isHovered = $0 }

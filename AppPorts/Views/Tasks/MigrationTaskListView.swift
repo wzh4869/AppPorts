@@ -81,7 +81,11 @@ struct MigrationTaskList: View {
                 }
                 Spacer()
                 if isEmbedded {
-                    embeddedHeaderActions
+                    AppLiquidGlassGroup(spacing: 8) {
+                        HStack(spacing: 8) {
+                            embeddedHeaderActions
+                        }
+                    }
                 } else {
                     popoverHeaderActions
                 }

@@ -17,6 +17,22 @@ struct AppStoreSettingsView: View {
             case .logsAndAbout: return "日志与关于".localized
             }
         }
+
+        var shortcutKey: KeyEquivalent {
+            switch self {
+            case .general: return "1"
+            case .migration: return "2"
+            case .logsAndAbout: return "3"
+            }
+        }
+
+        var shortcutLabel: String {
+            switch self {
+            case .general: return "⌘1"
+            case .migration: return "⌘2"
+            case .logsAndAbout: return "⌘3"
+            }
+        }
     }
 
     @AppStorage(MigrationTaskHistoryStore.clearCompletedOnExitKey) var clearCompletedTasksOnExit = true
@@ -33,7 +49,6 @@ struct AppStoreSettingsView: View {
     @State var selectedTab: SettingsTab
     @State var hasOpenedMigration: Bool
     @State var hasOpenedLogsAndAbout: Bool
-    @State var hoveredTab: SettingsTab?
     @State var isRetryingAutoResignCleanup = false
     @State var showClassicModeAcknowledgement = false
     @State var classicModeAcknowledged = false
@@ -72,7 +87,7 @@ struct AppStoreSettingsView: View {
         VStack(spacing: 0) {
             tabBar
                 .padding(.horizontal, AppSettingsStyle.contentInset)
-                .padding(.top, 16)
+                .padding(.top, 14)
                 .padding(.bottom, 10)
                 .frame(maxWidth: .infinity)
                 .overlay(alignment: .bottom) {
@@ -149,38 +164,20 @@ struct AppStoreSettingsView: View {
     }
 
     private var tabBar: some View {
-        HStack(spacing: 4) {
-            ForEach(SettingsTab.allCases) { tab in
-                let isSelected = selectedTab == tab
-                let isHovered = hoveredTab == tab
-                Button {
-                    selectedTab = tab
-                } label: {
-                    HStack(spacing: 5) {
-                        Text(tab.localizedTitle)
-                        if tab == .general && !isSelected {
-                            PermissionAttentionDot(level: permissionReadiness.level)
-                        }
-                    }
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
-                    .foregroundStyle(isSelected ? Color.primary : (isHovered ? Color.primary.opacity(0.8) : Color.secondary))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(
-                        RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .fill(
-                                isSelected
-                                    ? Color.primary.opacity(0.09)
-                                    : (isHovered ? Color.primary.opacity(0.045) : Color.clear)
-                            )
-                    )
-                    .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                }
-                .buttonStyle(.plain)
-                .onHover { hovering in
-                    hoveredTab = hovering ? tab : (hoveredTab == tab ? nil : hoveredTab)
-                }
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
+        HStack {
+            AppLiquidGlassGroup(spacing: 8) {
+                AppSegmentedPillPicker(
+                    options: SettingsTab.allCases.map { tab in
+                        AppSegmentedPillOption(
+                            value: tab,
+                            title: tab.localizedTitle,
+                            attentionLevel: tab == .general ? permissionReadiness.level : nil,
+                            shortcutKey: tab.shortcutKey,
+                            shortcutLabel: tab.shortcutLabel
+                        )
+                    },
+                    selection: $selectedTab
+                )
             }
             Spacer(minLength: 0)
         }

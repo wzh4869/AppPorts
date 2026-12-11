@@ -96,7 +96,12 @@ extension ContentView {
 
     var appConnectionFilterMenu: some View {
         let isFiltered = appConnectionFilter != .all
-        return Menu {
+        return ToolbarGlassMenuCapsule(
+            isHighlighted: isFiltered,
+            help: "迁移状态".localized + " · " + appConnectionFilter.title,
+            accessibilityLabel: "迁移状态".localized,
+            accessibilityValue: appConnectionFilter.title
+        ) {
             ForEach(AppConnectionFilter.allCases, id: \.self) { filter in
                 Button {
                     appConnectionFilter = filter
@@ -119,27 +124,153 @@ extension ContentView {
                     .lineLimit(1)
             }
         }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .foregroundColor(isFiltered ? .accentColor : .secondary)
-        .tint(isFiltered ? .accentColor : .secondary)
+    }
+
+    func toolbarSearchField(target: ToolbarSearchTarget, placeholder: String, text: Binding<String>) -> some View {
+        HStack(spacing: 8) {
+            Button { focusedToolbarSearch = target } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(AppIconMetrics.toolbar)
+                    .foregroundColor(.secondary.opacity(0.85))
+            }
+            .buttonStyle(AppPressButtonStyle())
+            .keyboardShortcut("f", modifiers: .command)
+            .accessibilityLabel(placeholder)
+            TextField(placeholder, text: text)
+                .textFieldStyle(.plain)
+                .font(AppTypography.body)
+                .focused($focusedToolbarSearch, equals: target)
+                .onExitCommand { text.wrappedValue = "" }
+            if text.wrappedValue.isEmpty {
+                Text(verbatim: "⌘F")
+                    .font(AppTypography.metaMedium)
+                    .foregroundColor(.secondary)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1.5)
+                    .background(Color.primary.opacity(0.055))
+                    .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                            .strokeBorder(AppPalette.hairline, lineWidth: 0.5)
+                    )
+                    .accessibilityHidden(true)
+            } else {
+                Button { text.wrappedValue = "" } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(AppIconMetrics.toolbar)
+                        .foregroundColor(.secondary)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("清除搜索".localized)
+            }
+        }
         .padding(.horizontal, 12)
-        .frame(height: AppMetrics.toolbarControlHeight)
-        .background(isFiltered ? Color.accentColor.opacity(0.10) : AppSurfaceColors.content)
-        .clipShape(Capsule())
-        .overlay(
-            Capsule().strokeBorder(
-                isFiltered ? Color.accentColor.opacity(0.26) : AppPalette.controlBorder,
-                lineWidth: 1
-            )
-        )
-        .help("迁移状态".localized + " · " + appConnectionFilter.title)
-        .accessibilityLabel("迁移状态".localized)
-        .accessibilityValue(appConnectionFilter.title)
+        .frame(minWidth: 190, idealWidth: 252, maxWidth: 284, minHeight: AppMetrics.toolbarControlHeight, maxHeight: AppMetrics.toolbarControlHeight)
+        .appLiquidGlassCapsule(interactive: false)
+    }
+
+    func toolbarRefreshButton(isRefreshing: Bool, action: @escaping () -> Void) -> some View {
+        ToolbarIconButton(
+            help: "刷新".localized,
+            accessibilityLabel: "刷新".localized,
+            isDisabled: isRefreshing,
+            usesLiquidGlass: true,
+            action: action
+        ) {
+            if isRefreshing {
+                ProgressView().controlSize(.small)
+            } else {
+                Image(systemName: "arrow.clockwise")
+                    .font(AppIconMetrics.toolbar)
+            }
+        }
+    }
+
+    var appDataSortMenu: some View {
+        let currentSortMode = AppDataAppListSortMode(rawValue: appDataAppListSortModeRaw) ?? .size
+        let sortLabel = String(format: "排序：%@".localized, currentSortMode.localizedTitle)
+        return ToolbarGlassMenuCapsule(
+            help: sortLabel,
+            accessibilityLabel: sortLabel
+        ) {
+            ForEach(AppDataAppListSortMode.allCases, id: \.self) { mode in
+                Button(action: { appDataAppListSortModeRaw = mode.rawValue }) {
+                    HStack {
+                        Text(mode.localizedTitle)
+                        Spacer()
+                        if currentSortMode == mode {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+            }
+        } label: {
+            HStack(spacing: 5) {
+                if isAppDataBatchSizing {
+                    ProgressView()
+                        .controlSize(.mini)
+                } else {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(.system(size: 12.5, weight: .medium))
+                }
+                Text(currentSortMode.localizedTitle)
+                    .font(AppTypography.bodyMedium)
+                    .lineLimit(1)
+            }
+        }
     }
 
     func pruneHiddenAppSelections() {
         selectedLocalApps.formIntersection(Set(filteredLocalApps.map(\.id)))
         selectedExternalApps.formIntersection(Set(filteredExternalApps.map(\.id)))
+    }
+}
+
+/// 顶栏菜单型胶囊按钮（供「筛选」「排序」共用液态玻璃表层与悬停高亮，消除重复样式代码）。
+struct ToolbarGlassMenuCapsule<MenuItems: View, LabelContent: View>: View {
+    var isHighlighted: Bool = false
+    let help: String
+    let accessibilityLabel: String
+    var accessibilityValue: String? = nil
+    @ViewBuilder let menuItems: () -> MenuItems
+    @ViewBuilder let label: () -> LabelContent
+
+    @State private var isHovered = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    private var foregroundColor: Color {
+        guard isEnabled else { return .secondary.opacity(0.48) }
+        if isHighlighted { return .accentColor }
+        return isHovered ? .primary : .secondary
+    }
+
+    var body: some View {
+        let menu = Menu {
+            menuItems()
+        } label: {
+            label()
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
+        .foregroundColor(foregroundColor)
+        .tint(foregroundColor)
+        .padding(.horizontal, 12)
+        .frame(height: AppMetrics.toolbarControlHeight)
+        .appLiquidGlassCapsule(
+            tint: isHighlighted ? .accentColor : nil,
+            interactive: true,
+            isHovered: isHovered,
+            isEnabled: isEnabled
+        )
+        .contentShape(Capsule())
+        .onHover { isHovered = $0 }
+        .help(help)
+        .accessibilityLabel(accessibilityLabel)
+
+        if let accessibilityValue {
+            menu.accessibilityValue(accessibilityValue)
+        } else {
+            menu
+        }
     }
 }

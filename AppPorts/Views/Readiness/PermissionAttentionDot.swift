@@ -20,28 +20,37 @@ struct PermissionSettingsButton: View {
     let action: () -> Void
 
     @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            if reduceMotion {
+                action()
+            } else {
+                withAnimation(AppMotion.liquidSlide) {
+                    action()
+                }
+            }
+        } label: {
             Label("设置".localized, systemImage: "gearshape")
                 .labelStyle(.iconOnly)
                 .font(AppIconMetrics.sidebar)
                 .foregroundColor(isSelected ? .accentColor : (isHovered ? .primary : .secondary))
                 .frame(width: 32, height: 30)
-                .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(
-                            isSelected
-                                ? Color.accentColor.opacity(0.12)
-                                : (isHovered ? Color.primary.opacity(0.05) : .clear)
-                        )
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .background {
+                    if isSelected {
+                        AppLiquidGlassSlidingThumb(style: .sidebarNavigation, cornerRadius: 8, dropletEnergy: 0)
+                    } else if isHovered {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(Color.primary.opacity(0.055))
+                    }
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .overlay(alignment: .topTrailing) {
                     PermissionAttentionDot(level: level).padding(4)
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(AppPressButtonStyle())
         .onHover { isHovered = $0 }
         .keyboardShortcut(",", modifiers: .command)
         .accessibilityValue(attentionText)
