@@ -40,9 +40,9 @@ struct SidebarSplitView<Sidebar: View, Content: View>: View {
                             shape.fill(
                                 LinearGradient(
                                     colors: [
-                                        Color.white.opacity(colorScheme == .dark ? 0.07 : 0.20),
+                                        Color.white.opacity(colorScheme == .dark ? 0.07 : 0.36),
                                         Color.clear,
-                                        Color.white.opacity(colorScheme == .dark ? 0.03 : 0.06)
+                                        Color.white.opacity(colorScheme == .dark ? 0.03 : 0.14)
                                     ],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing

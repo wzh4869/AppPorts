@@ -216,38 +216,45 @@ struct AppPaneActionBar<Leading: View, Trailing: View>: View {
     }
 
     var body: some View {
+        let motion = reduceMotion ? nil : AppMotion.liquidSlide
         HStack(spacing: 0) {
             Spacer(minLength: 0)
 
-            Group {
+            HStack(spacing: expanded ? 8 : 0) {
                 if expanded {
-                    HStack(spacing: 8) {
-                        leading
-                            .font(AppTypography.secondary)
-                            .foregroundColor(.secondary)
-
-                        HStack(spacing: 8) {
-                            trailing
-                        }
-                        .font(AppTypography.bodyMedium)
-                        .controlSize(.regular)
-                    }
-                    .environment(\.appPaneActionBarExpanded, true)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 6)
-                    .modifier(AppPaneActionTraySurfaceModifier())
-                } else {
-                    AppLiquidGlassGroup(spacing: 8) {
-                        HStack(spacing: 8) {
-                            trailing
-                        }
-                        .font(AppTypography.bodyMedium)
-                        .controlSize(.regular)
-                        .environment(\.appPaneActionBarExpanded, false)
-                    }
+                    leading
+                        .font(AppTypography.secondary)
+                        .foregroundColor(.secondary)
+                        .transition(
+                            reduceMotion
+                                ? .opacity
+                                : .asymmetric(
+                                    insertion: .opacity
+                                        .combined(with: .scale(scale: 0.88, anchor: .trailing))
+                                        .combined(with: .move(edge: .trailing)),
+                                    removal: .opacity
+                                        .combined(with: .scale(scale: 0.90, anchor: .trailing))
+                                )
+                        )
                 }
+
+                HStack(spacing: 8) {
+                    trailing
+                }
+                .font(AppTypography.bodyMedium)
+                .controlSize(.regular)
+                .environment(\.appPaneActionBarExpanded, expanded)
             }
-            .animation(reduceMotion ? nil : AppMotion.rowSelection, value: animationToken)
+            .padding(.horizontal, expanded ? 7 : 0)
+            .padding(.vertical, expanded ? 6 : 0)
+            .background {
+                AppPaneActionTrayBackground()
+                    .opacity(expanded ? 1 : 0)
+                    .scaleEffect(x: expanded ? 1 : 0.92, y: expanded ? 1 : 0.92, anchor: .trailing)
+                    .allowsHitTesting(false)
+            }
+            .animation(motion, value: expanded)
+            .animation(motion, value: animationToken)
         }
         .padding(.horizontal, 10)
         .padding(.top, 6)
@@ -255,104 +262,119 @@ struct AppPaneActionBar<Leading: View, Trailing: View>: View {
     }
 }
 
-/// 底部展开托盘专用轻透毛玻璃外槽（避免外层 `SDFLayer` 与内部主按钮原生 `.glassEffect` 嵌套干扰）。
-private struct AppPaneActionTraySurfaceModifier: ViewModifier {
+/// 底部展开托盘专用轻透毛玻璃背景（持久挂载随 `expanded` 右锚点弹性展开/收拢，且不与内部主按钮原生 `.glassEffect` 嵌套冲突）。
+private struct AppPaneActionTrayBackground: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    func body(content: Content) -> some View {
+    var body: some View {
         let isDark = colorScheme == .dark
         if reduceTransparency {
-            content
-                .background(Capsule().fill(AppSurfaceColors.content))
+            Capsule()
+                .fill(AppSurfaceColors.content)
                 .overlay(Capsule().strokeBorder(AppPalette.controlBorder, lineWidth: 1))
         } else {
-            content
-                .background {
-                    ZStack {
-                        Capsule().fill(.ultraThinMaterial)
-                        Capsule().fill(Color.white.opacity(isDark ? 0.055 : 0.36))
-                    }
-                }
-                .clipShape(Capsule())
-                .overlay(
-                    Capsule()
-                        .inset(by: 0.5)
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(isDark ? 0.24 : 0.84),
-                                    Color.white.opacity(isDark ? 0.08 : 0.28),
-                                    Color.white.opacity(isDark ? 0.14 : 0.50)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 0.85
-                        )
-                        .allowsHitTesting(false)
-                )
-                .overlay(
-                    Capsule()
-                        .strokeBorder(
-                            isDark ? Color.white.opacity(0.11) : Color.black.opacity(0.085),
-                            lineWidth: 0.65
-                        )
-                        .allowsHitTesting(false)
-                )
-                .shadow(color: Color.black.opacity(isDark ? 0.28 : 0.06), radius: 6, x: 0, y: 2)
+            ZStack {
+                Capsule().fill(.ultraThinMaterial)
+                Capsule().fill(Color.white.opacity(isDark ? 0.055 : 0.36))
+            }
+            .clipShape(Capsule())
+            .overlay(
+                Capsule()
+                    .inset(by: 0.5)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(isDark ? 0.24 : 0.84),
+                                Color.white.opacity(isDark ? 0.08 : 0.28),
+                                Color.white.opacity(isDark ? 0.14 : 0.50)
+                            ],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.85
+                    )
+            )
+            .overlay(
+                Capsule()
+                    .strokeBorder(
+                        isDark ? Color.white.opacity(0.11) : Color.black.opacity(0.085),
+                        lineWidth: 0.65
+                    )
+            )
+            .shadow(color: Color.black.opacity(isDark ? 0.28 : 0.06), radius: 6, x: 0, y: 2)
         }
     }
 }
 
-/// 悬浮液态玻璃操作胶囊栏内的动作按钮样式（激活主动作直接复用与顶栏「+ 添加目录迁移」完全同源的原生着色液态玻璃）。
+/// 悬浮液态玻璃操作胶囊栏内的动作按钮样式（单一持久视图链 + 双层液态玻璃平滑交叉溶解，主动作采用更深邃的原生蓝色液态玻璃）。
 struct AppListPrimaryButtonStyle: ButtonStyle {
     var isSecondary = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appPaneActionBarExpanded) private var isNestedInTray
     @State private var isHovered = false
 
+    private var activePrimaryForeground: Color {
+        colorScheme == .dark
+            ? Color(.sRGB, red: 0.44, green: 0.76, blue: 1.0)
+            : Color(.sRGB, red: 0.0, green: 0.36, blue: 0.88)
+    }
+
     func makeBody(configuration: Configuration) -> some View {
         let isPrimaryActive = isEnabled && !isSecondary
-        let label = configuration.label
+        let slideMotion = reduceMotion ? nil : AppMotion.liquidSlide
+        let pressMotion = reduceMotion ? nil : AppMotion.interaction
+
+        numericTransitionLabel(configuration.label)
             .font(AppTypography.bodyMedium)
             .foregroundColor(
                 isEnabled
-                    ? (isSecondary ? .primary : .accentColor)
+                    ? (isSecondary ? .primary : activePrimaryForeground)
                     : .secondary.opacity(0.58)
             )
             .padding(.horizontal, 16)
             .frame(height: isNestedInTray ? 32 : 36)
+            .background {
+                ZStack {
+                    Color.clear
+                        .appLiquidGlassCapsule(
+                            tint: nil,
+                            interactive: isEnabled && isSecondary,
+                            isHovered: isEnabled && isHovered,
+                            isEnabled: isEnabled
+                        )
+                        .opacity(isPrimaryActive ? 0 : 1)
 
-        Group {
-            if isPrimaryActive {
-                label
-                    .appLiquidGlassCapsule(
-                        tint: .accentColor,
-                        interactive: true,
-                        isHovered: isHovered,
-                        isEnabled: true
-                    )
-            } else if isNestedInTray {
-                label
-                    .appVectorGlassCapsule(
-                        isHovered: isEnabled && isHovered,
-                        isEnabled: isEnabled
-                    )
-            } else {
-                label
-                    .appLiquidGlassCapsule(
-                        interactive: isEnabled,
-                        isHovered: isEnabled && isHovered,
-                        isEnabled: isEnabled
-                    )
+                    Color.clear
+                        .appLiquidGlassCapsule(
+                            tint: .accentColor,
+                            lightTintOpacity: isHovered ? 0.36 : 0.30,
+                            darkTintOpacity: isHovered ? 0.48 : 0.42,
+                            interactive: true,
+                            isHovered: isHovered,
+                            isEnabled: true
+                        )
+                        .opacity(isPrimaryActive ? 1 : 0)
+                }
             }
+            .opacity(isEnabled && configuration.isPressed ? 0.85 : 1)
+            .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.975 : 1)
+            .animation(slideMotion, value: isPrimaryActive)
+            .animation(slideMotion, value: isNestedInTray)
+            .animation(pressMotion, value: isHovered)
+            .animation(pressMotion, value: configuration.isPressed)
+            .contentShape(Capsule())
+            .onHover { isHovered = $0 }
+    }
+
+    @ViewBuilder
+    private func numericTransitionLabel(_ label: Configuration.Label) -> some View {
+        if #available(macOS 13.0, *) {
+            label.contentTransition(.numericText())
+        } else {
+            label
         }
-        .opacity(isEnabled && configuration.isPressed ? 0.85 : 1)
-        .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.975 : 1)
-        .animation(reduceMotion ? nil : AppMotion.interaction, value: configuration.isPressed)
-        .contentShape(Capsule())
-        .onHover { isHovered = $0 }
     }
 }

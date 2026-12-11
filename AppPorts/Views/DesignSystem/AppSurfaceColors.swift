@@ -16,14 +16,14 @@ enum AppSurfaceColors {
 
     static let opaqueSidebar = Color(nsColor: NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 41 / 255, green: 43 / 255, blue: 47 / 255, alpha: 1)
-            : NSColor(srgbRed: 232 / 255, green: 234 / 255, blue: 238 / 255, alpha: 1)
+            ? NSColor(white: 0.15, alpha: 1)
+            : NSColor(white: 0.95, alpha: 1)
     })
 
     static func sidebarTint(for scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(.sRGB, red: 0.13, green: 0.14, blue: 0.16, opacity: 0.46)
-            : Color(.sRGB, red: 224 / 255, green: 226 / 255, blue: 231 / 255, opacity: 0.54)
+            ? Color(.sRGB, red: 0.08, green: 0.09, blue: 0.11, opacity: 0.42)
+            : Color.white.opacity(0.46)
     }
 }
 
@@ -54,6 +54,8 @@ struct AppLiquidGlassGroup<Content: View>: View {
 struct AppLiquidGlassShapeModifier<S: InsettableShape>: ViewModifier {
     let shape: S
     var tint: Color? = nil
+    var lightTintOpacity: Double? = nil
+    var darkTintOpacity: Double? = nil
     var interactive: Bool = true
     var isHovered: Bool = false
     var isEnabled: Bool = true
@@ -100,9 +102,10 @@ struct AppLiquidGlassShapeModifier<S: InsettableShape>: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if reduceTransparency {
+            let reducedOpacity = (colorScheme == .dark ? darkTintOpacity : lightTintOpacity) ?? 0.14
             content
                 .background(
-                    shape.fill(tint.map { $0.opacity(0.14) } ?? AppSurfaceColors.content)
+                    shape.fill(tint.map { $0.opacity(reducedOpacity) } ?? AppSurfaceColors.content)
                 )
                 .overlay(
                     shape.strokeBorder(
@@ -111,7 +114,8 @@ struct AppLiquidGlassShapeModifier<S: InsettableShape>: ViewModifier {
                     )
                 )
         } else if #available(macOS 26.0, *) {
-            let baseGlass: Glass = tint.map { Glass.regular.tint($0.opacity(colorScheme == .dark ? 0.26 : 0.16)) } ?? .regular
+            let tintOpacity = colorScheme == .dark ? (darkTintOpacity ?? 0.26) : (lightTintOpacity ?? 0.16)
+            let baseGlass: Glass = tint.map { Glass.regular.tint($0.opacity(tintOpacity)) } ?? .regular
             let glass = (interactive && isEnabled) ? baseGlass.interactive() : baseGlass
             content
                 .glassEffect(glass, in: shape)
@@ -138,7 +142,8 @@ struct AppLiquidGlassShapeModifier<S: InsettableShape>: ViewModifier {
                                 : Color.white.opacity(isHovered ? 0.78 : 0.66)
                         )
                         if let tint {
-                            shape.fill(tint.opacity(colorScheme == .dark ? 0.24 : 0.19))
+                            let fallbackOpacity = colorScheme == .dark ? (darkTintOpacity ?? 0.24) : (lightTintOpacity ?? 0.19)
+                            shape.fill(tint.opacity(fallbackOpacity))
                         }
                     }
                 }
@@ -411,6 +416,8 @@ struct AppRowSelectionBackground: View {
 extension View {
     func appLiquidGlassCapsule(
         tint: Color? = nil,
+        lightTintOpacity: Double? = nil,
+        darkTintOpacity: Double? = nil,
         interactive: Bool = true,
         isHovered: Bool = false,
         isEnabled: Bool = true
@@ -419,6 +426,8 @@ extension View {
             AppLiquidGlassShapeModifier(
                 shape: Capsule(),
                 tint: tint,
+                lightTintOpacity: lightTintOpacity,
+                darkTintOpacity: darkTintOpacity,
                 interactive: interactive,
                 isHovered: isHovered,
                 isEnabled: isEnabled
