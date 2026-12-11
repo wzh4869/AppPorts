@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 enum AppDialogTypography {
@@ -147,61 +148,101 @@ extension View {
     }
 }
 
-// MARK: - 列表列头与 NSTableView 行内容实时水平像素对齐
+// MARK: - 列表列头与 NSTableView 行内容实时水平像素对齐（纯 AppKit 局部坐标，免疫离屏偏移）
 
-struct AppTableHorizontalSpan: Equatable {
-    let minX: CGFloat
-    let maxX: CGFloat
+struct AppTableColumnInsets: Equatable {
+    let leading: CGFloat
+    let trailing: CGFloat
+}
 
-    init(rect: CGRect) {
-        self.minX = (rect.minX * 2).rounded() / 2
-        self.maxX = (rect.maxX * 2).rounded() / 2
+private struct AppMeasuredTableColumnInsetsKey: EnvironmentKey {
+    static let defaultValue: AppTableColumnInsets? = nil
+}
+
+private struct AppTableInsetsReporterKey: EnvironmentKey {
+    static let defaultValue: ((AppTableColumnInsets) -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    var appMeasuredTableColumnInsets: AppTableColumnInsets? {
+        get { self[AppMeasuredTableColumnInsetsKey.self] }
+        set { self[AppMeasuredTableColumnInsetsKey.self] = newValue }
+    }
+
+    var appTableInsetsReporter: ((AppTableColumnInsets) -> Void)? {
+        get { self[AppTableInsetsReporterKey.self] }
+        set { self[AppTableInsetsReporterKey.self] = newValue }
     }
 }
 
-struct AppTableRowSpanPreferenceKey: PreferenceKey {
-    static var defaultValue: AppTableHorizontalSpan? = nil
+final class AppColumnsSpanMarkerNSView: NSView {
+    var onReport: ((AppTableColumnInsets) -> Void)?
+    private var lastReported: AppTableColumnInsets?
 
-    static func reduce(value: inout AppTableHorizontalSpan?, nextValue: () -> AppTableHorizontalSpan?) {
-        if value == nil {
-            value = nextValue()
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        reportIfPossible()
+    }
+
+    override func layout() {
+        super.layout()
+        reportIfPossible()
+    }
+
+    private func reportIfPossible() {
+        guard window != nil, bounds.width > 40, let onReport else { return }
+        var current = superview
+        var scrollView: NSScrollView?
+        var hops = 0
+        while let view = current, hops < 10 {
+            if let sv = view as? NSScrollView {
+                scrollView = sv
+                break
+            }
+            current = view.superview
+            hops += 1
+        }
+        guard let scrollView, scrollView.bounds.width > 80 else { return }
+        // Pure local NSView transform between row columns and enclosing NSScrollView:
+        // completely invariant to SwiftUI .offset(x: 100_000) page isolation.
+        let rectInScroll = scrollView.convert(bounds, from: self)
+        let leading = (rectInScroll.minX * 2).rounded() / 2
+        let trailing = ((scrollView.bounds.width - rectInScroll.maxX) * 2).rounded() / 2
+        guard leading >= 4, leading <= 64, trailing >= 4, trailing <= 64 else { return }
+        let next = AppTableColumnInsets(leading: leading, trailing: trailing)
+        guard next != lastReported else { return }
+        lastReported = next
+        DispatchQueue.main.async {
+            onReport(next)
         }
     }
 }
 
-private struct AppTableCoordinateSpaceKey: EnvironmentKey {
-    static let defaultValue: String? = nil
-}
+private struct AppColumnsSpanMarkerRepresentable: NSViewRepresentable {
+    let onReport: ((AppTableColumnInsets) -> Void)?
 
-private struct AppMeasuredTableRowSpanKey: EnvironmentKey {
-    static let defaultValue: AppTableHorizontalSpan? = nil
-}
-
-extension EnvironmentValues {
-    var appTableCoordinateSpace: String? {
-        get { self[AppTableCoordinateSpaceKey.self] }
-        set { self[AppTableCoordinateSpaceKey.self] = newValue }
+    func makeNSView(context: Context) -> AppColumnsSpanMarkerNSView {
+        let view = AppColumnsSpanMarkerNSView(frame: .zero)
+        view.onReport = onReport
+        return view
     }
 
-    var appMeasuredTableRowSpan: AppTableHorizontalSpan? {
-        get { self[AppMeasuredTableRowSpanKey.self] }
-        set { self[AppMeasuredTableRowSpanKey.self] = newValue }
+    func updateNSView(_ nsView: AppColumnsSpanMarkerNSView, context: Context) {
+        nsView.onReport = onReport
     }
 }
 
 private struct AppTableColumnsMeasureModifier: ViewModifier {
-    @Environment(\.appTableCoordinateSpace) private var spaceName
+    @Environment(\.appTableInsetsReporter) private var reporter
 
     func body(content: Content) -> some View {
-        if let spaceName {
+        if let reporter {
             content.background(
-                GeometryReader { proxy in
-                    let frame = proxy.frame(in: .named(spaceName))
-                    Color.clear.preference(
-                        key: AppTableRowSpanPreferenceKey.self,
-                        value: frame.width > 1 ? AppTableHorizontalSpan(rect: frame) : nil
-                    )
-                }
+                AppColumnsSpanMarkerRepresentable(onReport: reporter)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
             )
         } else {
             content
@@ -210,8 +251,7 @@ private struct AppTableColumnsMeasureModifier: ViewModifier {
 }
 
 struct AppAlignedTableContainer<Content: View>: View {
-    @State private var spaceName = "AppAlignedTable-\(UUID().uuidString)"
-    @State private var measuredSpan: AppTableHorizontalSpan?
+    @State private var measuredInsets: AppTableColumnInsets?
     @ViewBuilder let content: Content
 
     init(@ViewBuilder content: () -> Content) {
@@ -220,12 +260,10 @@ struct AppAlignedTableContainer<Content: View>: View {
 
     var body: some View {
         content
-            .coordinateSpace(name: spaceName)
-            .environment(\.appTableCoordinateSpace, spaceName)
-            .environment(\.appMeasuredTableRowSpan, measuredSpan)
-            .onPreferenceChange(AppTableRowSpanPreferenceKey.self) { updated in
-                if let updated, updated != measuredSpan {
-                    measuredSpan = updated
+            .environment(\.appMeasuredTableColumnInsets, measuredInsets)
+            .environment(\.appTableInsetsReporter) { updated in
+                if measuredInsets != updated {
+                    measuredInsets = updated
                 }
             }
     }

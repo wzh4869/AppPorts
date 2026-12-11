@@ -160,22 +160,16 @@ struct AppTableColumnHeaderBar<Content: View>: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.appTableCoordinateSpace) private var tableSpaceName
-    @Environment(\.appMeasuredTableRowSpan) private var measuredRowSpan
-    @State private var headerOuterSpan: AppTableHorizontalSpan?
+    @Environment(\.appMeasuredTableColumnInsets) private var measuredColumnInsets
 
     private var resolvedLeadingInset: CGFloat {
-        guard let rowSpan = measuredRowSpan, let barSpan = headerOuterSpan, barSpan.maxX > barSpan.minX else {
-            return leadingInset
-        }
-        return max(0, rowSpan.minX - (barSpan.minX + horizontalMargin))
+        guard let insets = measuredColumnInsets else { return leadingInset }
+        return min(64, max(0, insets.leading - horizontalMargin))
     }
 
     private var resolvedTrailingInset: CGFloat {
-        guard let rowSpan = measuredRowSpan, let barSpan = headerOuterSpan, barSpan.maxX > barSpan.minX else {
-            return trailingInset
-        }
-        return max(0, (barSpan.maxX - horizontalMargin) - rowSpan.maxX)
+        guard let insets = measuredColumnInsets else { return trailingInset }
+        return min(64, max(0, insets.trailing - horizontalMargin))
     }
 
     var body: some View {
@@ -215,23 +209,6 @@ struct AppTableColumnHeaderBar<Content: View>: View {
             .padding(.horizontal, horizontalMargin)
             .padding(.top, topPadding)
             .padding(.bottom, 4)
-            .background {
-                if let tableSpaceName {
-                    GeometryReader { proxy in
-                        let rect = proxy.frame(in: .named(tableSpaceName))
-                        Color.clear
-                            .onAppear { updateOuterSpan(rect) }
-                            .onChange(of: rect.width) { _ in updateOuterSpan(proxy.frame(in: .named(tableSpaceName))) }
-                            .onChange(of: rect.minX) { _ in updateOuterSpan(proxy.frame(in: .named(tableSpaceName))) }
-                    }
-                }
-            }
-    }
-
-    private func updateOuterSpan(_ rect: CGRect) {
-        guard rect.width > 1 else { return }
-        let next = AppTableHorizontalSpan(rect: rect)
-        if headerOuterSpan != next { headerOuterSpan = next }
     }
 }
 

@@ -25,8 +25,22 @@ struct MigrationTaskList: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: isEmbedded ? 8 : 12) {
-                if !isEmbedded {
+            HStack(spacing: isEmbedded ? 10 : 12) {
+                if isEmbedded {
+                    HStack(spacing: 10) {
+                        AppGlassIconTile(
+                            systemName: "checklist",
+                            size: 30,
+                            cornerRadius: 8,
+                            iconFont: AppIconMetrics.paneHeader,
+                            foreground: .accentColor
+                        )
+                        Text("任务中心".localized)
+                            .font(AppTypography.paneTitle)
+                            .foregroundColor(.primary)
+                    }
+                    .padding(.leading, 8)
+                } else {
                     Text("任务中心".localized)
                         .font(AppTypography.sectionTitle)
                 }
@@ -131,7 +145,7 @@ struct MigrationTaskList: View {
                         .frame(minHeight: 60, maxHeight: isEmbedded ? .infinity : 140)
                 } else {
                     ScrollView {
-                        LazyVStack(spacing: isEmbedded ? 4 : 6) {
+                        LazyVStack(spacing: isEmbedded ? 8 : 6) {
                             ForEach(Array(center.jobs.reversed()), id: \.id) { job in
                                 let isRowSelected = selection.contains(job.id)
                                 MigrationTaskRow(job: job, center: center, selected: Binding(
@@ -154,14 +168,12 @@ struct MigrationTaskList: View {
             }
             .background(isEmbedded ? Color.clear : AppSurfaceColors.content)
             .safeAreaInset(edge: .bottom, spacing: 0) {
-                if isEmbedded {
-                    AppPaneActionBar(animationToken: selection.count) {
-                        if !selection.isEmpty {
-                            AppPaneSelectionChip(
-                                text: "\(selection.count)",
-                                onClear: { selection.removeAll() }
-                            )
-                        }
+                if isEmbedded && !selection.isEmpty {
+                    AppPaneActionBar(animationToken: selection.count, isExpanded: true) {
+                        AppPaneSelectionChip(
+                            text: "\(selection.count)",
+                            onClear: { selection.removeAll() }
+                        )
                     } trailing: {
                         Button("暂停".localized) { center.pause(selection) }
                             .buttonStyle(AppListPrimaryButtonStyle(isSecondary: true))
@@ -363,23 +375,20 @@ private struct MigrationTaskRow: View {
                 }
             }
         }
-        .padding(10)
-        .background {
-            if job.status == .attention {
-                Color.clear.appLiquidGlassCard(cornerRadius: 11, tint: AppPalette.warning, isHovered: isHovered)
-            } else if isEmbedded {
-                AppRowSelectionBackground(
-                    isSelected: selected,
-                    isHovered: isHovered,
-                    cornerRadius: 11,
-                    horizontalInset: 0,
-                    verticalInset: 0
+        .padding(12)
+        .appLiquidGlassCard(
+            cornerRadius: 12,
+            tint: job.status == .attention ? AppPalette.warning : (selected ? .accentColor : nil),
+            isHovered: isHovered
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(
+                    selected ? Color.accentColor.opacity(0.42) : Color.clear,
+                    lineWidth: 1
                 )
-            } else {
-                Color.clear.appLiquidGlassCard(cornerRadius: 10, isHovered: isHovered)
-            }
-        }
-        .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .onTapGesture {
             selected.toggle()
         }

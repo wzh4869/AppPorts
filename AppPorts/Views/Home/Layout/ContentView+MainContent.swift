@@ -120,6 +120,7 @@ extension ContentView {
                 .disabled(operationState.blocksInteraction)
                 .modifier(AppPageVisibility(isActive: mainTab == .apps))
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .clipped()
         }
         .background(AppSurfaceColors.canvas)
