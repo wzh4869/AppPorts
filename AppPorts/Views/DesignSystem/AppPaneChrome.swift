@@ -19,7 +19,16 @@ struct AppPaneHeader: View {
     var body: some View {
         HStack(spacing: 11) {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(Color.accentColor.opacity(colorScheme == .dark ? 0.16 : 0.10))
+                .fill(
+                    LinearGradient(
+                        colors: [
+                            Color.accentColor.opacity(colorScheme == .dark ? 0.22 : 0.14),
+                            Color.accentColor.opacity(colorScheme == .dark ? 0.12 : 0.07)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
                 .frame(width: 32, height: 32)
                 .overlay {
                     Image(systemName: icon)
@@ -28,7 +37,17 @@ struct AppPaneHeader: View {
                 }
                 .overlay(
                     RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(Color.accentColor.opacity(0.20), lineWidth: 0.75)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(colorScheme == .dark ? 0.22 : 0.72),
+                                    Color.accentColor.opacity(0.22)
+                                ],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.85
+                        )
                 )
 
             VStack(alignment: .leading, spacing: 2) {
@@ -165,7 +184,19 @@ struct AppTableColumnHeaderBar<Content: View>: View {
                 if reduceTransparency {
                     shape.fill(Color.primary.opacity(0.04))
                 } else {
-                    shape.fill(colorScheme == .dark ? Color.white.opacity(0.05) : Color.white.opacity(0.62))
+                    ZStack {
+                        shape.fill(colorScheme == .dark ? Color.white.opacity(0.05) : Color.white.opacity(0.56))
+                        shape.fill(
+                            LinearGradient(
+                                colors: [
+                                    Color.white.opacity(colorScheme == .dark ? 0.06 : 0.36),
+                                    Color.clear
+                                ],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                    }
                 }
             }
             .overlay(
@@ -280,17 +311,39 @@ struct AppListPrimaryButtonStyle: ButtonStyle {
         Group {
             if isPrimaryActive {
                 label
-                    .background(Capsule().fill(Color.accentColor))
+                    .background {
+                        ZStack {
+                            Capsule().fill(Color.accentColor)
+                            Capsule().fill(
+                                LinearGradient(
+                                    stops: [
+                                        .init(color: Color.white.opacity(isHovered ? 0.36 : 0.28), location: 0.0),
+                                        .init(color: Color.white.opacity(0.05), location: 0.48),
+                                        .init(color: Color.white.opacity(0.16), location: 1.0)
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                        }
+                    }
                     .overlay(
                         Capsule()
                             .inset(by: 0.45)
-                            .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.75)
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [Color.white.opacity(0.52), Color.white.opacity(0.20)],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 0.85
+                            )
                     )
                     .shadow(
-                        color: isNestedInTray ? .clear : Color.black.opacity(colorScheme == .dark ? 0.28 : 0.10),
-                        radius: 5,
+                        color: isNestedInTray ? .clear : Color.accentColor.opacity(colorScheme == .dark ? 0.36 : 0.24),
+                        radius: 6,
                         x: 0,
-                        y: 1.5
+                        y: 2
                     )
             } else if isNestedInTray {
                 label
