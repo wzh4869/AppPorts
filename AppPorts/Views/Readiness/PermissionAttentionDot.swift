@@ -6,7 +6,7 @@ struct PermissionAttentionDot: View {
     var body: some View {
         if level == .failed || level == .warning {
             Circle()
-                .fill(level == .failed ? Color.red : Color.orange)
+                .fill(AppPalette.danger)
                 .frame(width: 6, height: 6)
                 .accessibilityHidden(true)
         }
@@ -90,16 +90,81 @@ struct SidebarAppearanceButton: View {
                 .foregroundColor(isHovered ? .primary : .secondary)
                 .frame(width: 32, height: 30)
                 .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(isHovered ? Color.primary.opacity(0.05) : .clear)
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(isHovered ? Color.primary.opacity(0.055) : .clear)
                 )
-                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
         .help("外观".localized + " · " + appearanceTitle)
         .accessibilityLabel("外观".localized)
         .accessibilityValue(appearanceTitle)
+    }
+}
+
+/// 侧栏底部快捷液态玻璃主题切换菜单（与设置页共享 `@AppStorage` 状态）。
+struct SidebarGlassThemeButton: View {
+    @AppStorage(AppGlassTheme.defaultsKey) private var selectedThemeRaw = AppGlassTheme.blue.rawValue
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isHovered = false
+
+    private var currentTheme: AppGlassTheme {
+        AppGlassTheme(rawValue: selectedThemeRaw) ?? .blue
+    }
+
+    var body: some View {
+        Menu {
+            ForEach(AppGlassTheme.allCases) { theme in
+                Button {
+                    if reduceMotion {
+                        selectedThemeRaw = theme.rawValue
+                    } else {
+                        withAnimation(AppMotion.interaction) {
+                            selectedThemeRaw = theme.rawValue
+                        }
+                    }
+                } label: {
+                    if theme == currentTheme {
+                        Label(theme.localizedTitle, systemImage: "checkmark")
+                    } else {
+                        Text(theme.localizedTitle)
+                    }
+                }
+            }
+        } label: {
+            ZStack {
+                Circle()
+                    .fill(
+                        currentTheme == .clear
+                            ? (colorScheme == .dark ? Color.white.opacity(0.28) : Color.white.opacity(0.92))
+                            : currentTheme.swatchColor
+                    )
+                    .frame(width: 13, height: 13)
+                Circle()
+                    .strokeBorder(
+                        currentTheme == .clear
+                            ? Color.primary.opacity(colorScheme == .dark ? 0.45 : 0.28)
+                            : Color.primary.opacity(0.14),
+                        lineWidth: 1
+                    )
+                    .frame(width: 13, height: 13)
+            }
+            .frame(width: 32, height: 30)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(isHovered ? Color.primary.opacity(0.055) : .clear)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .onHover { isHovered = $0 }
+        .help("液态玻璃主题".localized + " · " + currentTheme.localizedTitle)
+        .accessibilityLabel("液态玻璃主题".localized)
+        .accessibilityValue(currentTheme.localizedTitle)
     }
 }
 

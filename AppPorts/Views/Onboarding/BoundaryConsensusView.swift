@@ -149,12 +149,6 @@ enum BoundaryConsensusStyle {
             : NSColor(srgbRed: 37 / 255, green: 99 / 255, blue: 235 / 255, alpha: 1)
     })
 
-    static let mutedAmber = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 251 / 255, green: 191 / 255, blue: 36 / 255, alpha: 1)
-            : NSColor(srgbRed: 194 / 255, green: 114 / 255, blue: 12 / 255, alpha: 1)
-    })
-
     static let mutedTeal = Color(nsColor: NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             ? NSColor(srgbRed: 52 / 255, green: 211 / 255, blue: 153 / 255, alpha: 1)
@@ -306,7 +300,7 @@ struct BoundaryConsensusContentView: View {
 
                 EditorialBoundaryCard(
                     icon: "exclamationmark.triangle",
-                    color: BoundaryConsensusStyle.mutedAmber,
+                    color: AppPalette.danger,
                     attributedText: EditorialRichText.leadAndBody(
                         lead: "风险与自由并存：".localized,
                         body: EditorialRichText.body(

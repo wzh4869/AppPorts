@@ -91,7 +91,7 @@ extension ContentView {
         let actions = others.isEmpty || !hasDestination ? [] : [WarningAction("仅迁移其他应用".localized, style: .preferred, isDefault: true) {
             onContinue(others)
         }]
-        return WarningSheetRequest(title: "AppPorts 需要保留在本机".localized, icon: "house", tint: .accentColor,
+        return WarningSheetRequest(title: "AppPorts 需要保留在本机".localized, icon: "internaldrive", tint: .accentColor,
             intro: UpdateAvailability.appPorts.explanation, cancelTitle: actions.isEmpty ? "好".localized : "取消".localized, actions: actions)
     }
 

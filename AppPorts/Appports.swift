@@ -160,6 +160,7 @@ struct AppMoverApp: App {
 
             .environment(\.locale, languageManager.locale)
             .environment(\.layoutDirection, languageManager.layoutDirection)
+            .modifier(AppGlassThemeEnvironmentModifier())
 
             .id(languageManager.language)
             .frame(idealWidth: initialSize.width, idealHeight: initialSize.height)

@@ -21,7 +21,7 @@ struct ProcessOccupationGuardStage: View {
                 HStack(spacing: 8) {
                     Image(systemName: effectivePhase == 3 ? "checkmark.circle.fill" : "hand.raised.circle.fill")
                         .font(.system(size: 15))
-                        .foregroundStyle(effectivePhase == 3 ? BoundaryConsensusStyle.mutedTeal : BoundaryConsensusStyle.mutedAmber)
+                        .foregroundStyle(effectivePhase == 3 ? BoundaryConsensusStyle.mutedTeal : AppPalette.danger)
 
                     Text(effectivePhase == 3 ? "当前没有进程占用这个目录。".localized : "以下进程正在使用这个目录".localized)
                         .font(.system(size: 13, weight: .semibold))

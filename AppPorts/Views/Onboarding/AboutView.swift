@@ -17,7 +17,7 @@ final class AboutWindowController: NSWindowController {
         super.init(window: window)
         window.isReleasedWhenClosed = false
         window.contentMinSize = NSSize(width: 520, height: 480)
-        window.contentView = NSHostingView(rootView: AboutWindowContent())
+        window.contentView = NSHostingView(rootView: AboutWindowContent().modifier(AppGlassThemeEnvironmentModifier()))
         window.title = Self.windowTitle()
         window.center()
         languageObserver = LanguageManager.shared.$language

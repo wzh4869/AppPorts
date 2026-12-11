@@ -71,7 +71,7 @@ extension DataDirsView {
             }
             actions.append(WarningAction("仅迁移数据".localized, style: .preferred, handler: execute))
             migrationRiskRequest = WarningSheetRequest(
-                title: "经典模式迁移".localized, tint: .orange,
+                title: "经典模式迁移".localized, tint: AppPalette.danger,
                 intro: detail + "\n\n" + "仍受沙盒限制的应用可能无法读取链接位置。迁移不会自动重签；仅搬完数据不代表应用兼容性已验证。".localized
                     + ownershipNote,
                 actions: actions)
@@ -109,7 +109,7 @@ extension DataDirsView {
         WarningSheetRequest(
             title: title,
             icon: "questionmark.circle",
-            tint: .blue,
+            tint: .accentColor,
             intro: message,
             actions: [WarningAction(actionTitle, style: .preferred, handler: action)]
         )
@@ -203,7 +203,7 @@ extension DataDirsView {
         mountMigrationRequest = WarningSheetRequest(
             title: guidance.title,
             icon: guidance.icon,
-            tint: guidance.isReady ? .blue : .orange,
+            tint: guidance.isReady ? .accentColor : AppPalette.danger,
             intro: guidance.intro,
             bullets: guidance.bullets.map { WarningBullet($0.icon, $0.text) },
             detail: guidance.detail,
@@ -238,6 +238,29 @@ extension DataDirsView {
     }
 
     // MARK: - 工具目录多选批量操作执行
+
+    /// 行内单一「迁移」入口：支持双模式迁出时弹出迁移方式选择弹窗，由用户明确选择无缝挂载或快捷方式。
+    func askChooseMigrationMode(_ item: DataDirItem) {
+        if let job = activeJob(for: item) { migrationTasks.openJobDetail(job); return }
+        if selectedTab == .appDirs, !AppInstallationLocation.confirmIfNeeded() { return }
+        if !item.weChatSplitMembers.isEmpty, item.hasMountTransferRecord {
+            askMigrate(item)
+            return
+        }
+        if partialWeChatMigrationEnabled, selectedWeChatPolicy.isAccount(item.path) {
+            askMountMigrate(item)
+            return
+        }
+        if item.requiresMountMigration || item.symlinkMigrationBlockedReason != nil {
+            askMountMigrate(item)
+            return
+        }
+        guard externalDriveURL != nil else { askMigrate(item); return }
+        toolDirCarrierChoiceRequest = CustomDirsView.makeCarrierChoiceRequest(
+            onLink: { askMigrate(item) },
+            onVolume: { askMountMigrate(item) }
+        )
+    }
 
     func performSelectedToolDirsMigration(_ items: [DataDirItem]) {
         guard !items.isEmpty else { return }
@@ -317,7 +340,7 @@ extension DataDirsView {
             mountMigrationRequest = WarningSheetRequest(
                 title: guidance.title,
                 icon: guidance.icon,
-                tint: guidance.isReady ? .blue : .orange,
+                tint: guidance.isReady ? .accentColor : AppPalette.danger,
                 intro: guidance.intro,
                 bullets: guidance.bullets.map { WarningBullet($0.icon, $0.text) },
                 detail: guidance.detail,

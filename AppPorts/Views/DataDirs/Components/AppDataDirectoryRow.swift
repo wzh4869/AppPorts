@@ -50,7 +50,7 @@ struct AppDataDirectoryRow<Actions: View>: View {
                     size: 26,
                     cornerRadius: 6,
                     iconFont: AppIconMetrics.toolbar,
-                    foreground: isEmphasized ? .white : (isContext ? .secondary.opacity(0.6) : .accentColor.opacity(0.9))
+                    foreground: isEmphasized ? .white : (isContext ? .secondary.opacity(0.55) : .secondary)
                 )
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -95,10 +95,10 @@ struct AppDataDirectoryRow<Actions: View>: View {
                             .foregroundColor(.secondary.opacity(0.45))
                     }
                     Text(row.item.size ?? "计算中...".localized)
-                        .font(AppTypography.secondaryMedium)
+                        .font(AppTypography.secondary)
                         .monospacedDigit()
                         .lineLimit(1)
-                        .foregroundColor(isEmphasized ? .white : ((row.item.size == nil || row.item.size == "—") ? .secondary : .primary))
+                        .foregroundColor(isEmphasized ? .white : .secondary)
                         .help(row.item.sizeScopeExplanation)
                 }
                 HStack(spacing: 4) {

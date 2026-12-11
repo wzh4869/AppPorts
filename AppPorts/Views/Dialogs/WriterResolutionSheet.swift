@@ -107,13 +107,13 @@ struct WriterResolutionSheet: View {
             if restarted, let parent = manageableParentApps.first {
                 Text(String(format: "进程被重新启动，请退出 %@ 后重试。".localized, parent))
                     .font(AppDialogTypography.body)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(AppPalette.danger)
                     .fixedSize(horizontal: false, vertical: true)
             } else if !remaining.isEmpty {
                 // 不带占位符：格式键要求 22 种语言全部补齐，这里的数量并非必要信息。
                 Text("仍有进程在占用，可能刚刚重启或已被新进程接手。".localized)
                     .font(AppDialogTypography.body)
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(AppPalette.danger)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if !manageableParentApps.isEmpty {
@@ -164,7 +164,7 @@ struct WriterResolutionSheet: View {
                 if let parent = process.parentName, process.isManagedByAnotherProcess {
                     Text(String(format: "由 %@ 启动".localized, parent))
                         .font(.system(size: 11))
-                        .foregroundStyle(.orange)
+                        .foregroundStyle(.secondary)
                 }
             }
         }
@@ -321,7 +321,7 @@ final class WriterInterventionPanel {
         let view = WriterResolutionSheet(targetPath: targetPath, processes: processes) { [weak self] proceed in
             self?.finish(proceed)
         }
-        let hosting = NSHostingView(rootView: view)
+        let hosting = NSHostingView(rootView: view.modifier(AppGlassThemeEnvironmentModifier()))
         var size = hosting.fittingSize
         if size.width < 480 { size.width = 560 }
         if size.height < 240 { size.height = 520 }

@@ -145,7 +145,7 @@ extension AppStoreSettingsView {
                 Divider()
                 HStack(alignment: .center, spacing: AppSettingsStyle.gap) {
                     VStack(alignment: .leading, spacing: AppSettingsStyle.relatedGap) {
-                        Text("旧的登录重签任务尚未完全关闭，请重试。".localized).foregroundStyle(AppPalette.warning)
+                        Text("旧的登录重签任务尚未完全关闭，请重试。".localized).foregroundStyle(AppPalette.danger)
                         Text(verbatim: autoResignPolicyError).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

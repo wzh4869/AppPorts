@@ -169,7 +169,7 @@ struct SignatureRepairSheet: View {
             if let cleanupWarning {
                 Text(cleanupWarning)
                     .font(AppDialogTypography.body)
-                    .foregroundColor(.orange)
+                    .foregroundColor(AppPalette.danger)
                     .fixedSize(horizontal: false, vertical: true)
             }
 

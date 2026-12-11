@@ -280,12 +280,14 @@ struct AppRowActionButton: View {
 
     @State private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appGlassTheme) private var glassTheme
 
     private var foregroundColor: Color {
         guard isEnabled else { return .secondary.opacity(0.5) }
         switch role {
         case .primary:
-            return isHovered ? .white : .accentColor
+            return isHovered ? glassTheme.solidAccentForeground(for: colorScheme) : .accentColor
         case .secondary:
             return .primary
         }

@@ -158,8 +158,8 @@ enum AppPalette {
 
     static let warning = Color(nsColor: NSColor(name: nil) { appearance in
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 245 / 255, green: 174 / 255, blue: 66 / 255, alpha: 1)
-            : NSColor(srgbRed: 180 / 255, green: 98 / 255, blue: 10 / 255, alpha: 1)
+            ? NSColor(srgbRed: 88 / 255, green: 186 / 255, blue: 248 / 255, alpha: 1)
+            : NSColor(srgbRed: 14 / 255, green: 116 / 255, blue: 184 / 255, alpha: 1)
     })
 
     static let danger = Color(nsColor: NSColor(name: nil) { appearance in
@@ -171,4 +171,154 @@ enum AppPalette {
     static let subtleFill = Color.primary.opacity(0.035)
     static let hairline = Color.primary.opacity(AppMetrics.hairlineOpacity)
     static let controlBorder = Color.primary.opacity(0.11)
+}
+
+// MARK: - 全局液态玻璃主题体系（默认蓝色 + 透明/白色 + 粉色 + 绿色 + 紫色）
+
+enum AppGlassTheme: String, CaseIterable, Identifiable, Sendable {
+    case blue
+    case clear
+    case pink
+    case green
+    case purple
+
+    static let defaultsKey = "appGlassTheme"
+    var id: String { rawValue }
+
+    var localizedTitle: String {
+        switch self {
+        case .blue: return "蓝色".localized
+        case .clear: return "透明".localized
+        case .pink: return "粉色".localized
+        case .green: return "绿色".localized
+        case .purple: return "紫色".localized
+        }
+    }
+
+    /// 主题预览色点与图标色。
+    var swatchColor: Color {
+        switch self {
+        case .blue: return Color(.sRGB, red: 0.00, green: 0.48, blue: 1.00)
+        case .clear: return Color(.sRGB, white: 0.96)
+        case .pink: return Color(.sRGB, red: 0.95, green: 0.26, blue: 0.55)
+        case .green: return Color(.sRGB, red: 0.12, green: 0.70, blue: 0.40)
+        case .purple: return Color(.sRGB, red: 0.54, green: 0.30, blue: 0.94)
+        }
+    }
+
+    /// 全局强调文字、图标与进度条主色（注入 SwiftUI `.accentColor`）。
+    func accentColor(for scheme: ColorScheme) -> Color {
+        let isDark = scheme == .dark
+        switch self {
+        case .blue:
+            return isDark ? Color(.sRGB, red: 0.28, green: 0.65, blue: 1.00) : Color(.sRGB, red: 0.00, green: 0.46, blue: 0.98)
+        case .clear:
+            return .primary
+        case .pink:
+            return isDark ? Color(.sRGB, red: 1.00, green: 0.44, blue: 0.68) : Color(.sRGB, red: 0.86, green: 0.19, blue: 0.48)
+        case .green:
+            return isDark ? Color(.sRGB, red: 0.28, green: 0.84, blue: 0.55) : Color(.sRGB, red: 0.08, green: 0.58, blue: 0.33)
+        case .purple:
+            return isDark ? Color(.sRGB, red: 0.72, green: 0.54, blue: 1.00) : Color(.sRGB, red: 0.47, green: 0.24, blue: 0.88)
+        }
+    }
+
+    /// 原生控件（开关、复选框、焦点环）使用的 `.tint` 颜色。
+    func swiftUITint(for scheme: ColorScheme) -> Color {
+        if self == .clear {
+            return scheme == .dark ? Color(.sRGB, white: 0.68) : Color(.sRGB, white: 0.42)
+        }
+        return accentColor(for: scheme)
+    }
+
+    /// 统一的选中行、侧栏导航、目标存储卡片与强调胶囊玻璃染色。
+    func surfaceGlassTint(for scheme: ColorScheme) -> Color {
+        let isDark = scheme == .dark
+        switch self {
+        case .blue:
+            return isDark ? Color(.sRGB, red: 0.08, green: 0.54, blue: 1.00) : Color(.sRGB, red: 0.00, green: 0.48, blue: 1.00)
+        case .clear:
+            return isDark ? Color.white : Color.primary
+        case .pink:
+            return isDark ? Color(.sRGB, red: 1.00, green: 0.36, blue: 0.62) : Color(.sRGB, red: 0.95, green: 0.26, blue: 0.55)
+        case .green:
+            return isDark ? Color(.sRGB, red: 0.22, green: 0.80, blue: 0.50) : Color(.sRGB, red: 0.12, green: 0.70, blue: 0.40)
+        case .purple:
+            return isDark ? Color(.sRGB, red: 0.66, green: 0.46, blue: 1.00) : Color(.sRGB, red: 0.54, green: 0.30, blue: 0.94)
+        }
+    }
+
+    /// 统一的二级液态玻璃表层透明度（侧栏选中项、目标存储卡、列表选中行、顶栏强调按钮完全一致）。
+    func surfaceGlassOpacity(for scheme: ColorScheme, isHovered: Bool = false) -> Double {
+        let isDark = scheme == .dark
+        if self == .clear {
+            return isDark ? (isHovered ? 0.18 : 0.13) : (isHovered ? 0.085 : 0.055)
+        }
+        return isDark ? (isHovered ? 0.30 : 0.26) : (isHovered ? 0.20 : 0.16)
+    }
+
+    /// 底部主操作按钮（如「迁移到外部」）的高通透 `Glass.clear` 染色。
+    func primaryCTAGlassTint(for scheme: ColorScheme) -> Color {
+        let isDark = scheme == .dark
+        switch self {
+        case .blue:
+            return isDark ? Color(.sRGB, red: 0.08, green: 0.50, blue: 1.00) : Color(.sRGB, red: 0.00, green: 0.44, blue: 1.00)
+        case .clear:
+            return isDark ? Color.white : Color.primary
+        case .pink:
+            return isDark ? Color(.sRGB, red: 0.98, green: 0.34, blue: 0.60) : Color(.sRGB, red: 0.90, green: 0.22, blue: 0.50)
+        case .green:
+            return isDark ? Color(.sRGB, red: 0.16, green: 0.74, blue: 0.45) : Color(.sRGB, red: 0.08, green: 0.64, blue: 0.36)
+        case .purple:
+            return isDark ? Color(.sRGB, red: 0.62, green: 0.42, blue: 0.98) : Color(.sRGB, red: 0.50, green: 0.26, blue: 0.90)
+        }
+    }
+
+    func primaryCTAOpacity(for scheme: ColorScheme, isHovered: Bool = false) -> Double {
+        let isDark = scheme == .dark
+        switch self {
+        case .clear:
+            return isDark ? (isHovered ? 0.25 : 0.18) : (isHovered ? 0.13 : 0.08)
+        case .green:
+            return isDark ? (isHovered ? 0.68 : 0.58) : (isHovered ? 0.74 : 0.64)
+        case .blue, .pink, .purple:
+            return isDark ? (isHovered ? 0.68 : 0.58) : (isHovered ? 0.72 : 0.62)
+        }
+    }
+
+    func primaryCTAForeground(for scheme: ColorScheme) -> Color {
+        self == .clear ? .primary : .white
+    }
+
+    /// 实心主题色底（如侧栏数字角标、行操作按钮悬停态）上的高对比前景字色。
+    func solidAccentForeground(for scheme: ColorScheme) -> Color {
+        (self == .clear && scheme == .dark) ? .black : .white
+    }
+}
+
+private struct AppGlassThemeKey: EnvironmentKey {
+    static let defaultValue: AppGlassTheme = .blue
+}
+
+extension EnvironmentValues {
+    var appGlassTheme: AppGlassTheme {
+        get { self[AppGlassThemeKey.self] }
+        set { self[AppGlassThemeKey.self] = newValue }
+    }
+}
+
+struct AppGlassThemeEnvironmentModifier: ViewModifier {
+    @AppStorage(AppGlassTheme.defaultsKey) private var themeRaw = AppGlassTheme.blue.rawValue
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var theme: AppGlassTheme {
+        AppGlassTheme(rawValue: themeRaw) ?? .blue
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.appGlassTheme, theme)
+            .tint(theme.swiftUITint(for: colorScheme))
+            .accentColor(theme.accentColor(for: colorScheme))
+    }
 }

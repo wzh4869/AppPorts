@@ -43,7 +43,7 @@ struct AppListFilterState: Equatable, Sendable {
             case .unsupported: return ("不支持自更新".localized, "xmark.circle")
             case .versionLocked: return ("已固定版本".localized, "lock")
             case .inAppUpdatable: return ("可应用内更新".localized, "lock.open")
-            case .localOnly: return ("仅限本机".localized, "house")
+            case .localOnly: return ("仅限本机".localized, "internaldrive")
             }
         }
 

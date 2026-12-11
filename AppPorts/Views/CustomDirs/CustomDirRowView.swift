@@ -191,7 +191,7 @@ private struct CustomDirStatusBadge: View {
     private var statusIcon: String {
         switch status {
         case CustomDirStatus.local:
-            return "house"
+            return "internaldrive"
         case CustomDirStatus.linked:
             return "link"
         case CustomDirStatus.mounted:

@@ -31,6 +31,7 @@ struct SidebarTargetSection: View {
     let onImageReady: (URL) -> Void
     var onUseDirectory: ((URL) -> Void)? = nil
     @ObservedObject private var images = AppLibraryImageController.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isChooseHovered = false
     @State private var isCardHovered = false
 
@@ -49,12 +50,12 @@ struct SidebarTargetSection: View {
 
     var body: some View {
         if showsTarget {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 7) {
                 HStack(alignment: .center, spacing: 4) {
-                    HStack(spacing: 4.5) {
-                        Image(systemName: "server.rack")
-                            .font(.system(size: 10.5, weight: .semibold))
-                            .foregroundStyle(Color.accentColor.opacity(0.88))
+                    HStack(spacing: 5) {
+                        Image(systemName: selectedImage != nil ? "opticaldiscdrive" : "server.rack")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Color.accentColor)
                         Text("目标存储".localized)
                             .fontWeight(.medium)
                             .lineLimit(1)
@@ -78,13 +79,13 @@ struct SidebarTargetSection: View {
                 if let directory {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: displayName)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.system(size: 13.5, weight: .semibold))
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                             .truncationMode(.middle)
                         Text(verbatim: directory.path)
                             .font(.system(size: 11))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.secondary.opacity(0.88))
                             .lineLimit(1)
                             .truncationMode(.middle)
                             .help(directory.path)
@@ -118,9 +119,19 @@ struct SidebarTargetSection: View {
                     .onHover { isChooseHovered = $0 }
                 }
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 8)
-            .appLiquidGlassCard(cornerRadius: 11, isHovered: isCardHovered)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 10)
+            .modifier(
+                AppLiquidGlassShapeModifier(
+                    shape: RoundedRectangle(cornerRadius: 13, style: .continuous),
+                    tint: directory != nil ? .accentColor : nil,
+                    interactive: true,
+                    isHovered: isCardHovered,
+                    isEnabled: true,
+                    showsShadow: false
+                )
+            )
+            .animation(reduceMotion ? nil : AppMotion.interaction, value: isCardHovered)
             .onHover { isCardHovered = $0 }
         }
     }
@@ -144,7 +155,7 @@ struct SidebarCompactIconControlModifier: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 7, style: .continuous)
         content
             .foregroundColor(foregroundColor)
             .tint(foregroundColor)
@@ -185,7 +196,7 @@ struct SidebarStorageSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            spaceUsage(title: "本机磁盘".localized, icon: "house", snapshot: localSpace,
+            spaceUsage(title: "本机磁盘".localized, icon: "internaldrive", snapshot: localSpace,
                        hasRead: hasReadLocal)
             if showsTarget, directory != nil {
                 spaceUsage(title: "目标存储".localized, icon: "server.rack", snapshot: targetSpace, hasRead: hasReadTarget)

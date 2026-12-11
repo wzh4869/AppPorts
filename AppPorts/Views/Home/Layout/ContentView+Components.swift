@@ -144,6 +144,8 @@ extension ContentView {
 
         @State private var isHovered = false
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.colorScheme) private var colorScheme
+        @Environment(\.appGlassTheme) private var glassTheme
 
         var body: some View {
             Button {
@@ -170,7 +172,7 @@ extension ContentView {
                     if needsAttention {
                         Image(systemName: "exclamationmark.circle.fill")
                             .font(AppIconMetrics.action)
-                            .foregroundStyle(AppPalette.warning)
+                            .foregroundStyle(AppPalette.danger)
                             .accessibilityLabel("需要处理".localized)
                             .help("需要处理".localized)
                     }
@@ -178,7 +180,7 @@ extension ContentView {
                         Text(badgeCount, format: .number)
                             .font(AppTypography.captionSemibold)
                             .monospacedDigit()
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(glassTheme.solidAccentForeground(for: colorScheme))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1.5)
                             .background(Color.accentColor, in: Capsule())

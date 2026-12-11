@@ -27,6 +27,7 @@ struct MigrationTaskLiquidGlassCardModifier: ViewModifier {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.appGlassTheme) private var glassTheme
 
     private var verticalMeniscusSheen: LinearGradient {
         let topOpacity: Double = colorScheme == .dark
@@ -92,22 +93,14 @@ struct MigrationTaskLiquidGlassCardModifier: ViewModifier {
                     )
                 )
         } else if #available(macOS 26.0, *) {
+            let glass: Glass = isSelected
+                ? Glass.regular.tint(
+                    glassTheme.surfaceGlassTint(for: colorScheme)
+                        .opacity(glassTheme.surfaceGlassOpacity(for: colorScheme, isHovered: isHovered))
+                ).interactive()
+                : Glass.regular.interactive()
             content
-                .background {
-                    shape.fill(verticalMeniscusSheen)
-                        .allowsHitTesting(false)
-                }
-                .glassEffect(Glass.regular.interactive(), in: shape)
-                .overlay(
-                    shape.inset(by: 0.5)
-                        .strokeBorder(innerRimGradient, lineWidth: 0.85)
-                        .allowsHitTesting(false)
-                )
-                .overlay(
-                    shape.strokeBorder(outerContourColor, lineWidth: isSelected ? 1.05 : 0.7)
-                        .allowsHitTesting(false)
-                )
-                .shadow(color: elevationShadowColor, radius: isHovered ? 6 : 4, x: 0, y: 1.5)
+                .glassEffect(glass, in: shape)
         } else {
             content
                 .background {

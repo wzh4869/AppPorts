@@ -211,7 +211,7 @@ struct DiagnosticRedactionStage: View {
                 .foregroundStyle(.primary)
         case .sensitive(let plain, let redacted, let order):
             let marked = effectiveMarkedCount > order
-            let highlightOpacity = colorScheme == .dark ? 0.28 : 0.36
+            let highlightOpacity = colorScheme == .dark ? 0.24 : 0.16
             Text(verbatim: isRedacted ? redacted : plain)
                 .foregroundStyle(isRedacted ? BoundaryConsensusStyle.mutedTeal : Color.primary)
                 .padding(.horizontal, 3)
@@ -220,7 +220,7 @@ struct DiagnosticRedactionStage: View {
                         .fill(
                             isRedacted
                                 ? BoundaryConsensusStyle.mutedTeal.opacity(0.15)
-                                : Color(nsColor: .systemYellow).opacity(highlightOpacity)
+                                : AppPalette.danger.opacity(highlightOpacity)
                         )
                         .scaleEffect(x: marked ? 1 : 0, y: 1, anchor: .leading)
                 )
@@ -231,7 +231,7 @@ struct DiagnosticRedactionStage: View {
     private func levelColor(_ level: String) -> Color {
         switch level {
         case "WARN":
-            return BoundaryConsensusStyle.mutedAmber
+            return AppPalette.warning
         case "ERROR":
             return Color(nsColor: .systemRed)
         default:

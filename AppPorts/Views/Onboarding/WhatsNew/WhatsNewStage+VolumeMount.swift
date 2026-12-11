@@ -88,7 +88,7 @@ struct VolumeMountDropdownStage: View {
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5)
                         .background(
-                            Capsule().fill(AppPalette.warning)
+                            Capsule().fill(Color.accentColor)
                         )
                         .overlay(
                             Capsule()
@@ -312,7 +312,7 @@ struct VolumeMountDropdownStage: View {
             .background(Capsule().fill(AppPalette.success.opacity(0.12)))
         } else {
             HStack(spacing: 4) {
-                Image(systemName: "house")
+                Image(systemName: "internaldrive")
                     .font(.system(size: 9))
                 Text("本地".localized)
                     .font(.system(size: 10.5, weight: .medium))

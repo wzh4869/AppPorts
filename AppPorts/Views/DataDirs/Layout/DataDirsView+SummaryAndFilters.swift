@@ -184,6 +184,7 @@ extension DataDirsView {
             onMount: { performMount($0) },
             onUnmount: performUnmount,
             onMountRestore: askMountRestore,
+            onChooseMigrationMode: askChooseMigrationMode,
             classicModeActive: classicModeActive,
             prefersMountMigration: externalDrivePrefersMountMigration,
             inline: true,

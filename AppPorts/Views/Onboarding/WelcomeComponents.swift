@@ -211,7 +211,7 @@ struct WelcomeIntroCardsView: View {
 
             FeatureCard(
                 icon: "arrow.uturn.backward.circle",
-                color: BoundaryConsensusStyle.mutedAmber,
+                color: AppPalette.warning,
                 title: "任务中心与随时还原".localized,
                 detail: "支持任务排队、暂停与异常恢复；需要时可随时将应用本体或数据完整迁回本机，也可独立接回或解绑本地入口。".localized
             )

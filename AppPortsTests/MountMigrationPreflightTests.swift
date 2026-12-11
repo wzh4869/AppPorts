@@ -112,7 +112,7 @@ struct MountMigrationPreflightTests {
             sourcePath: "~/Library/Containers/com.tencent.xinWeChat",
             destinationPath: destination.path
         )
-        #expect(guidance.bullets.contains { $0.icon == "house" } == false)
+        #expect(guidance.bullets.contains { $0.icon == "internaldrive" } == false)
     }
 
     @Test("Drives that need changes lead with keeping things as they are", arguments: [

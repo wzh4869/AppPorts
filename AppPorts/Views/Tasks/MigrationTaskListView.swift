@@ -90,7 +90,7 @@ struct MigrationTaskList: View {
             HStack(spacing: 5) {
                 if hasAttentionCleanup {
                     Circle()
-                        .fill(AppPalette.warning)
+                        .fill(AppPalette.danger)
                         .frame(width: 6, height: 6)
                 }
                 Text("查看全部待处理项".localized)
@@ -100,7 +100,7 @@ struct MigrationTaskList: View {
                         .monospacedDigit()
                         .padding(.horizontal, 6)
                         .padding(.vertical, 1)
-                        .background((hasAttentionCleanup ? AppPalette.warning : Color.secondary).opacity(0.16), in: Capsule())
+                        .background((hasAttentionCleanup ? AppPalette.danger : Color.secondary).opacity(0.16), in: Capsule())
                 }
             }
         }

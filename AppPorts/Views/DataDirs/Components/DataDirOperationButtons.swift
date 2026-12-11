@@ -1,5 +1,4 @@
 import SwiftUI
-import AppKit
 
 /// 工具目录与应用数据共用的行内操作按钮组（统一圆角高度与克制语义配色）
 struct DataDirOperationButtons: View {
@@ -13,13 +12,14 @@ struct DataDirOperationButtons: View {
     var onMount: ((DataDirItem) -> Void)? = nil
     var onUnmount: ((DataDirItem) -> Void)? = nil
     var onMountRestore: ((DataDirItem) -> Void)? = nil
+    var onChooseMigrationMode: ((DataDirItem) -> Void)? = nil
     var classicModeActive: Bool = false
     var prefersMountMigration: Bool = false
     var inline = false
     var onViewTask: (() -> Void)? = nil
 
     enum LocalMigrationControl: Equatable {
-        case containerMountOnly, containerClassicDual, containerBlocked, splitButton, symlinkOnly
+        case containerMountOnly, containerClassicDual, containerBlocked, carrierChoice, symlinkOnly
         case nonMigratable(reason: String), mountOnly(reason: String), symlinkBlocked(reason: String)
     }
 
@@ -36,7 +36,7 @@ struct DataDirOperationButtons: View {
         if let blockedReason = item.symlinkMigrationBlockedReason {
             return onMountMigrate != nil ? .mountOnly(reason: blockedReason) : .symlinkBlocked(reason: blockedReason)
         }
-        return onMountMigrate != nil ? .splitButton : .symlinkOnly
+        return onMountMigrate != nil ? .carrierChoice : .symlinkOnly
     }
 
     private var existingContainerRecovery: Bool {
@@ -221,14 +221,21 @@ struct DataDirOperationButtons: View {
                 ) {
                     onMountMigrate?(item)
                 }
-            case .splitButton:
-                SplitMigrationButton(
-                    item: item,
-                    inline: inline,
-                    prefersMountMigration: prefersMountMigration,
-                    onMigrate: onMigrate,
-                    onMountMigrate: onMountMigrate
-                )
+            case .carrierChoice:
+                AppRowActionButton(
+                    title: inline ? "迁移".localized : "迁移到外部".localized,
+                    icon: "arrow.right",
+                    role: .primary,
+                    helpText: "选择迁移方式".localized
+                ) {
+                    if let onChooseMigrationMode {
+                        onChooseMigrationMode(item)
+                    } else if prefersMountMigration, let onMountMigrate {
+                        onMountMigrate(item)
+                    } else {
+                        onMigrate(item)
+                    }
+                }
             case .symlinkOnly:
                 AppRowActionButton(
                     title: inline ? "迁移".localized : "迁移到外部".localized,
@@ -296,147 +303,5 @@ struct DataDirOperationButtons: View {
                 restoreActionButton(compact: inline && item.status != DataDirStatus.mounted, action: onMountRestore)
             }
         }
-    }
-}
-
-private struct SplitMigrationButton: View {
-    let item: DataDirItem
-    let inline: Bool
-    let compact: Bool
-    let prefersMountMigration: Bool
-    let onMigrate: (DataDirItem) -> Void
-    let onMountMigrate: ((DataDirItem) -> Void)?
-
-    @StateObject private var anchorBox = PopupAnchorBox()
-    @State private var isPrimaryHovered = false
-    @State private var isMenuHovered = false
-
-    init(
-        item: DataDirItem,
-        inline: Bool,
-        compact: Bool = false,
-        prefersMountMigration: Bool,
-        onMigrate: @escaping (DataDirItem) -> Void,
-        onMountMigrate: ((DataDirItem) -> Void)?
-    ) {
-        self.item = item
-        self.inline = inline
-        self.compact = compact
-        self.prefersMountMigration = prefersMountMigration
-        self.onMigrate = onMigrate
-        self.onMountMigrate = onMountMigrate
-    }
-
-    var body: some View {
-        let primaryTitle = inline ? "迁移".localized : "迁移到外部".localized
-        let primaryHelp = prefersMountMigration
-            ? "标准无缝模式（推荐）".localized + "：" + "直接用外置盘空间接管原文件夹，微信、App Store 等所有软件都无感可用（需苹果 APFS 格式外置盘）".localized
-            : "快捷方式模式".localized + "：" + "把文件夹搬到外置盘并在原处留一个快捷指向，轻量、不挑硬盘格式，但部分受保护软件不支持（符号链接）".localized
-        let highlighted = isPrimaryHovered || isMenuHovered
-
-        HStack(spacing: 0) {
-            Button {
-                if prefersMountMigration, let onMountMigrate { onMountMigrate(item) } else { onMigrate(item) }
-            } label: {
-                HStack(spacing: 4.5) {
-                    Image(systemName: "arrow.right").font(AppIconMetrics.action)
-                    if !compact { Text(primaryTitle).font(AppTypography.secondaryMedium).lineLimit(1) }
-                }
-                .foregroundColor(isPrimaryHovered ? .white : .accentColor)
-                .padding(.leading, 11).padding(.trailing, 7.5).frame(height: AppMetrics.rowActionHeight)
-                .background(isPrimaryHovered ? Color.accentColor.opacity(0.92) : Color.clear)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .onScrollAwareHover { if isPrimaryHovered != $0 { isPrimaryHovered = $0 } }
-            .accessibilityLabel(primaryTitle)
-            .help(primaryHelp)
-
-            Rectangle()
-                .fill(highlighted ? Color.white.opacity(0.42) : Color.accentColor.opacity(0.24))
-                .frame(width: 0.85, height: 14)
-
-            Button(action: presentAlternateMigrationMenu) {
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8.5, weight: .semibold))
-                    .foregroundColor(isMenuHovered ? .white : .accentColor)
-                    .frame(width: 22, height: AppMetrics.rowActionHeight)
-                    .background(isMenuHovered ? Color.accentColor.opacity(0.92) : Color.clear)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .onScrollAwareHover { if isMenuHovered != $0 { isMenuHovered = $0 } }
-            .accessibilityLabel("迁移方式".localized)
-            .help("选择迁移方式".localized)
-            .background(PopupMenuAnchor(box: anchorBox).equatable())
-        }
-        .fixedSize()
-        .clipShape(Capsule())
-        .appVectorGlassCapsule(tint: .accentColor, isHovered: highlighted)
-    }
-
-    private func presentAlternateMigrationMenu() {
-        if PopupMenuPanel.shared.isPresenting { PopupMenuPanel.shared.dismiss(); return }
-        guard onMountMigrate != nil, let anchorView = anchorBox.view else { return }
-        let targetItem = self.item
-        let card: MountMenuCard = prefersMountMigration
-            ? MountMenuCard(
-                icon: "link", title: "快捷方式模式".localized,
-                subtitle: "把文件夹搬到外置盘并在原处留一个快捷指向，轻量、不挑硬盘格式，但部分受保护软件不支持（符号链接）".localized
-            ) { PopupMenuPanel.shared.dismiss(); onMigrate(targetItem) }
-            : MountMenuCard(
-                icon: "externaldrive.badge.checkmark", title: "标准无缝模式（推荐）".localized,
-                subtitle: "直接用外置盘空间接管原文件夹，微信、App Store 等所有软件都无感可用（需苹果 APFS 格式外置盘）".localized
-            ) { PopupMenuPanel.shared.dismiss(); onMountMigrate?(targetItem) }
-        PopupMenuPanel.shared.present(card, below: anchorView)
-    }
-}
-
-private struct MountMenuCard: View {
-    let icon: String
-    let title: String
-    let subtitle: String
-    let onSelect: () -> Void
-    @State private var isHovered = false
-
-    var body: some View {
-        Button(action: onSelect) {
-            HStack(alignment: .top, spacing: 10) {
-                AppGlassIconTile(
-                    systemName: icon,
-                    size: 26,
-                    cornerRadius: 7,
-                    iconFont: AppIconMetrics.toolbar,
-                    foreground: .accentColor
-                )
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
-                        .font(AppTypography.rowTitle)
-                        .foregroundColor(.primary)
-                    Text(subtitle)
-                        .font(AppTypography.caption)
-                        .foregroundColor(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .multilineTextAlignment(.leading)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 9)
-            .frame(width: 306, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(isHovered ? Color.accentColor.opacity(0.13) : Color.clear)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .strokeBorder(isHovered ? Color.white.opacity(0.32) : Color.clear, lineWidth: 0.7)
-            )
-            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
-        .padding(5)
-        .appLiquidGlassFloatingPanel(cornerRadius: 13)
     }
 }

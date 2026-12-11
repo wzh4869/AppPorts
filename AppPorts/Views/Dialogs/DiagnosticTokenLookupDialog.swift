@@ -332,7 +332,7 @@ struct DiagnosticTokenLookupSheetView: View {
 
             Text(outcome.status)
                 .font(AppTypography.meta)
-                .foregroundColor(outcome.isErrorStatus ? AppPalette.warning : .secondary)
+                .foregroundColor(outcome.isErrorStatus ? AppPalette.danger : .secondary)
                 .fixedSize(horizontal: false, vertical: true)
 
             if !primaryPath.isEmpty {
@@ -354,7 +354,7 @@ struct DiagnosticTokenLookupSheetView: View {
             if selection?.showsMissingPathWarning == true {
                 Text("该路径当前不存在，文件可能已被移动或删除。".localized)
                     .font(AppTypography.meta)
-                    .foregroundColor(AppPalette.warning)
+                    .foregroundColor(AppPalette.danger)
                     .fixedSize(horizontal: false, vertical: true)
             }
 

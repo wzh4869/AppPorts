@@ -409,6 +409,7 @@ enum AppModalPanel {
     ) -> NSHostingView<AnyView> {
         let cardSurface = rootView
             .appLiquidGlassFloatingPanel(cornerRadius: 16)
+            .modifier(AppGlassThemeEnvironmentModifier())
         let hostingView = NSHostingView(rootView: AnyView(cardSurface))
         hostingView.userInterfaceLayoutDirection = layoutDirection
         if #available(macOS 13.3, *) {

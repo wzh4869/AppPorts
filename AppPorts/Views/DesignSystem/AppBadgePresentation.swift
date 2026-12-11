@@ -11,10 +11,10 @@ struct AppBadgeLayout: Codable, Equatable, Sendable {
             switch text {
             case AppStatus.linked, "正常链接", "锁定迁移":
                 return .success
-            case AppStatus.unlinked, AppStatus.external, AppStatus.partialLinked, "异常",
+            case AppStatus.unlinked, AppStatus.external, AppStatus.partialLinked,
                  "非锁定迁移", "签名待检查", "已暂停":
                 return .warning
-            case AppStatus.orphanedLink, "签名已替换":
+            case AppStatus.orphanedLink, "签名已替换", "异常":
                 return .danger
             case "可用", AppStatus.pendingMoveOut, "处理中":
                 return .accent
@@ -33,7 +33,7 @@ struct AppBadgeLayout: Codable, Equatable, Sendable {
                 case "可用":
                     return "checkmark.circle"
                 case "自有":
-                    return "house"
+                    return "internaldrive"
                 default:
                     return "xmark.circle"
                 }
@@ -209,7 +209,7 @@ struct AppBadgePresentation {
                 BadgeConfig(
                     prefix: "更新",
                     text: updateAvailability.badgeTitle,
-                    icon: "house",
+                    icon: "internaldrive",
                     isTappable: true
                 ),
                 result
@@ -333,7 +333,7 @@ struct AppStatusColumnPresentation: Equatable, Sendable {
             default:
                 return AppStatusColumnPresentation(
                     title: "本地".localized,
-                    icon: "house",
+                    icon: "internaldrive",
                     tone: .neutral,
                     explanation: nil,
                     triggersTaskDetail: false
@@ -353,7 +353,7 @@ struct AppStatusColumnPresentation: Equatable, Sendable {
                 return AppStatusColumnPresentation(
                     title: "异常".localized,
                     icon: "exclamationmark.triangle",
-                    tone: .warning,
+                    tone: .danger,
                     explanation: "文件夹内仅部分应用已在本地创建入口，可点击下方「创建本地入口」补齐。".localized,
                     triggersTaskDetail: false
                 )
@@ -369,7 +369,7 @@ struct AppStatusColumnPresentation: Equatable, Sendable {
                 return AppStatusColumnPresentation(
                     title: "异常".localized,
                     icon: "exclamationmark.triangle",
-                    tone: .warning,
+                    tone: .danger,
                     explanation: "本地缺少对应入口或指向不一致，可点击下方「创建本地入口」恢复。".localized,
                     triggersTaskDetail: false
                 )

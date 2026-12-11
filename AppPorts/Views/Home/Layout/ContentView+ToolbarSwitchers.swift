@@ -9,7 +9,7 @@ extension ContentView {
                 AppSegmentedPillOption(
                     value: AppsPaneMode.local,
                     title: AppsPaneMode.local.title,
-                    icon: "house",
+                    icon: "internaldrive",
                     count: matchingLocalAppCount == 0 && localScanState.isScanning ? nil : matchingLocalAppCount,
                     help: AppsPaneMode.local.helpText,
                     shortcutKey: "1",
@@ -35,7 +35,7 @@ extension ContentView {
                 AppSegmentedPillOption(
                     value: ToolDirsScopeFilter.local,
                     title: ToolDirsScopeFilter.local.title,
-                    icon: "house",
+                    icon: "internaldrive",
                     count: toolDirsLocalCount,
                     help: "本地可迁移或受限的工具目录".localized,
                     shortcutKey: "1",
@@ -61,7 +61,7 @@ extension ContentView {
                 AppSegmentedPillOption(
                     value: AppDataScopeFilter.unmigrated,
                     title: AppDataScopeFilter.unmigrated.title,
-                    icon: "house",
+                    icon: "internaldrive",
                     count: appDataUnmigratedCount,
                     shortcutKey: "1",
                     shortcutLabel: "⌘1"
@@ -85,7 +85,7 @@ extension ContentView {
                 AppSegmentedPillOption(
                     value: CustomDirsPaneMode.local,
                     title: CustomDirsPaneMode.local.title,
-                    icon: "house",
+                    icon: "internaldrive",
                     count: customDirsLocalCount,
                     help: CustomDirsPaneMode.local.helpText,
                     shortcutKey: "1",

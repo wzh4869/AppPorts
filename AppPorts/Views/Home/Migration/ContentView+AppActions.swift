@@ -41,7 +41,7 @@ extension ContentView {
                 onChoice(ordinary, [])
             })
         }
-        return WarningSheetRequest(title: "应用本体迁移需要确认".localized, tint: .orange,
+        return WarningSheetRequest(title: "应用本体迁移需要确认".localized, tint: AppPalette.danger,
             intro: String(format: "以下应用默认保留在本机。迁出后，应用或依赖它的工具可能无法正常工作。\n\n%@".localized, names),
             actions: actions)
     }

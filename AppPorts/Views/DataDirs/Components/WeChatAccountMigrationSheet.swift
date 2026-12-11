@@ -61,7 +61,7 @@ struct WeChatAccountMigrationSheet: View {
                                 .font(AppDialogTypography.body).foregroundStyle(.secondary)
                             if !sizing.total.isComplete {
                                 Text("目录大小未能完整读取，请检查访问权限后重试。".localized)
-                                    .foregroundStyle(AppPalette.warning)
+                                    .foregroundStyle(AppPalette.danger)
                             }
                         case .split:
                             sizeRow("聊天图片、视频与文件（msg + business）".localized, value: sizing.media.formattedSize)
@@ -71,24 +71,24 @@ struct WeChatAccountMigrationSheet: View {
                                 .font(AppDialogTypography.body).foregroundStyle(.secondary)
                             if !sizing.isComplete {
                                 Text("目录大小未能完整读取，请检查访问权限后重试。".localized)
-                                    .foregroundStyle(AppPalette.warning)
+                                    .foregroundStyle(AppPalette.danger)
                             }
                         case .filesAndVideos:
                             if sizing.filesAndVideosCount == 0 {
                                 Text("未在账号下找到可迁移的 msg/file 或 msg/video 目录。".localized)
-                                    .foregroundStyle(AppPalette.warning)
+                                    .foregroundStyle(AppPalette.danger)
                             } else {
                                 sizeRow("收发文件与视频（msg/file + msg/video）".localized, value: sizing.filesAndVideos.formattedSize)
                                 Text("聊天附件和数据库留在本地。与聊天附件共享的文件会在外盘另存一份，仍占用原来的内盘空间。".localized)
                                     .font(AppDialogTypography.body).foregroundStyle(.secondary)
                                 if !sizing.filesAndVideos.isComplete {
                                     Text("目录大小未能完整读取，请检查访问权限后重试。".localized)
-                                        .foregroundStyle(AppPalette.warning)
+                                        .foregroundStyle(AppPalette.danger)
                                 }
                             }
                         }
                     } else if let errorMessage {
-                        Text(errorMessage).foregroundStyle(AppPalette.warning)
+                        Text(errorMessage).foregroundStyle(AppPalette.danger)
                     } else {
                         HStack(spacing: 8) {
                             ProgressView().controlSize(.small)

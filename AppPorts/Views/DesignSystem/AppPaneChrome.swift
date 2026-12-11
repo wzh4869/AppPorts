@@ -178,18 +178,7 @@ struct AppTableColumnHeaderBar<Content: View>: View {
     }
 }
 
-// MARK: - macOS 27 悬浮液态玻璃底部操作胶囊栏（配合 safeAreaInset 折射滚动内容且绝不遮挡末行）
-
-private struct AppPaneActionBarExpandedKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
-private extension EnvironmentValues {
-    var appPaneActionBarExpanded: Bool {
-        get { self[AppPaneActionBarExpandedKey.self] }
-        set { self[AppPaneActionBarExpandedKey.self] = newValue }
-    }
-}
+// MARK: - macOS 27 悬浮液态玻璃底部操作胶囊栏（原生 GlassEffectContainer 同级胶囊融合，零人工描边与毛玻璃套壳）
 
 struct AppPaneActionBar<Leading: View, Trailing: View>: View {
     var animationToken: Int = 0
@@ -198,6 +187,7 @@ struct AppPaneActionBar<Leading: View, Trailing: View>: View {
     @ViewBuilder let trailing: Trailing
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Namespace private var glassNamespace
 
     init(
         animationToken: Int = 0,
@@ -220,38 +210,32 @@ struct AppPaneActionBar<Leading: View, Trailing: View>: View {
         HStack(spacing: 0) {
             Spacer(minLength: 0)
 
-            HStack(spacing: expanded ? 8 : 0) {
-                if expanded {
-                    leading
-                        .font(AppTypography.secondary)
-                        .foregroundColor(.secondary)
-                        .transition(
-                            reduceMotion
-                                ? .opacity
-                                : .asymmetric(
-                                    insertion: .opacity
-                                        .combined(with: .scale(scale: 0.88, anchor: .trailing))
-                                        .combined(with: .move(edge: .trailing)),
-                                    removal: .opacity
-                                        .combined(with: .scale(scale: 0.90, anchor: .trailing))
-                                )
-                        )
-                }
+            AppLiquidGlassGroup(spacing: 10) {
+                HStack(spacing: expanded ? 8 : 0) {
+                    if expanded {
+                        leading
+                            .font(AppTypography.secondary)
+                            .foregroundColor(.secondary)
+                            .appGlassEffectID("selection-chip", in: glassNamespace)
+                            .transition(
+                                reduceMotion
+                                    ? .opacity
+                                    : .asymmetric(
+                                        insertion: .opacity
+                                            .combined(with: .scale(scale: 0.88, anchor: .trailing))
+                                            .combined(with: .move(edge: .trailing)),
+                                        removal: .opacity
+                                            .combined(with: .scale(scale: 0.90, anchor: .trailing))
+                                    )
+                            )
+                    }
 
-                HStack(spacing: 8) {
-                    trailing
+                    HStack(spacing: 8) {
+                        trailing
+                    }
+                    .font(AppTypography.bodyMedium)
+                    .controlSize(.regular)
                 }
-                .font(AppTypography.bodyMedium)
-                .controlSize(.regular)
-                .environment(\.appPaneActionBarExpanded, expanded)
-            }
-            .padding(.horizontal, expanded ? 7 : 0)
-            .padding(.vertical, expanded ? 6 : 0)
-            .background {
-                AppPaneActionTrayBackground()
-                    .opacity(expanded ? 1 : 0)
-                    .scaleEffect(x: expanded ? 1 : 0.92, y: expanded ? 1 : 0.92, anchor: .trailing)
-                    .allowsHitTesting(false)
             }
             .animation(motion, value: expanded)
             .animation(motion, value: animationToken)
@@ -262,65 +246,14 @@ struct AppPaneActionBar<Leading: View, Trailing: View>: View {
     }
 }
 
-/// 底部展开托盘专用轻透毛玻璃背景（持久挂载随 `expanded` 右锚点弹性展开/收拢，且不与内部主按钮原生 `.glassEffect` 嵌套冲突）。
-private struct AppPaneActionTrayBackground: View {
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-
-    var body: some View {
-        let isDark = colorScheme == .dark
-        if reduceTransparency {
-            Capsule()
-                .fill(AppSurfaceColors.content)
-                .overlay(Capsule().strokeBorder(AppPalette.controlBorder, lineWidth: 1))
-        } else {
-            ZStack {
-                Capsule().fill(.ultraThinMaterial)
-                Capsule().fill(Color.white.opacity(isDark ? 0.055 : 0.36))
-            }
-            .clipShape(Capsule())
-            .overlay(
-                Capsule()
-                    .inset(by: 0.5)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(isDark ? 0.24 : 0.84),
-                                Color.white.opacity(isDark ? 0.08 : 0.28),
-                                Color.white.opacity(isDark ? 0.14 : 0.50)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 0.85
-                    )
-            )
-            .overlay(
-                Capsule()
-                    .strokeBorder(
-                        isDark ? Color.white.opacity(0.11) : Color.black.opacity(0.085),
-                        lineWidth: 0.65
-                    )
-            )
-            .shadow(color: Color.black.opacity(isDark ? 0.28 : 0.06), radius: 6, x: 0, y: 2)
-        }
-    }
-}
-
-/// 悬浮液态玻璃操作胶囊栏内的动作按钮样式（单一持久视图链 + 双层液态玻璃平滑交叉溶解，主动作采用更深邃的原生蓝色液态玻璃）。
+/// 悬浮液态玻璃底部操作栏按钮样式（直接绑定 macOS 26+ 原生 `.glassEffect`，零人工描边，保留原生交互光晕）。
 struct AppListPrimaryButtonStyle: ButtonStyle {
     var isSecondary = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.appPaneActionBarExpanded) private var isNestedInTray
+    @Environment(\.appGlassTheme) private var glassTheme
     @State private var isHovered = false
-
-    private var activePrimaryForeground: Color {
-        colorScheme == .dark
-            ? Color(.sRGB, red: 0.44, green: 0.76, blue: 1.0)
-            : Color(.sRGB, red: 0.0, green: 0.36, blue: 0.88)
-    }
 
     func makeBody(configuration: Configuration) -> some View {
         let isPrimaryActive = isEnabled && !isSecondary
@@ -331,38 +264,23 @@ struct AppListPrimaryButtonStyle: ButtonStyle {
             .font(AppTypography.bodyMedium)
             .foregroundColor(
                 isEnabled
-                    ? (isSecondary ? .primary : activePrimaryForeground)
+                    ? (isSecondary ? .primary : glassTheme.primaryCTAForeground(for: colorScheme))
                     : .secondary.opacity(0.58)
             )
             .padding(.horizontal, 16)
-            .frame(height: isNestedInTray ? 32 : 36)
-            .background {
-                ZStack {
-                    Color.clear
-                        .appLiquidGlassCapsule(
-                            tint: nil,
-                            interactive: isEnabled && isSecondary,
-                            isHovered: isEnabled && isHovered,
-                            isEnabled: isEnabled
-                        )
-                        .opacity(isPrimaryActive ? 0 : 1)
-
-                    Color.clear
-                        .appLiquidGlassCapsule(
-                            tint: .accentColor,
-                            lightTintOpacity: isHovered ? 0.36 : 0.30,
-                            darkTintOpacity: isHovered ? 0.48 : 0.42,
-                            interactive: true,
-                            isHovered: isHovered,
-                            isEnabled: true
-                        )
-                        .opacity(isPrimaryActive ? 1 : 0)
-                }
-            }
-            .opacity(isEnabled && configuration.isPressed ? 0.85 : 1)
+            .frame(height: 36)
+            .appLiquidGlassCapsule(
+                tint: isPrimaryActive ? glassTheme.primaryCTAGlassTint(for: colorScheme) : nil,
+                lightTintOpacity: isPrimaryActive ? glassTheme.primaryCTAOpacity(for: .light, isHovered: isHovered) : nil,
+                darkTintOpacity: isPrimaryActive ? glassTheme.primaryCTAOpacity(for: .dark, isHovered: isHovered) : nil,
+                usesClearGlass: isPrimaryActive,
+                interactive: isEnabled,
+                isHovered: isEnabled && isHovered,
+                isEnabled: isEnabled
+            )
+            .opacity(isEnabled && configuration.isPressed ? 0.88 : 1)
             .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.975 : 1)
             .animation(slideMotion, value: isPrimaryActive)
-            .animation(slideMotion, value: isNestedInTray)
             .animation(pressMotion, value: isHovered)
             .animation(pressMotion, value: configuration.isPressed)
             .contentShape(Capsule())

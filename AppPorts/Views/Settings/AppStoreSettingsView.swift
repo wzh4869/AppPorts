@@ -98,6 +98,7 @@ struct AppStoreSettingsView: View {
             ZStack(alignment: .topLeading) {
                 tabScrollPage {
                     readinessSection
+                    glassThemeSection
                     appIconSection
                     backgroundAgentsSection
                     taskCenterSection
@@ -224,6 +225,10 @@ struct AppStoreSettingsView: View {
         }) {
             ReadinessCheckView(refreshPlacement: .hidden, isEmbedded: true, model: readiness)
         }
+    }
+
+    private var glassThemeSection: some View {
+        AppGlassThemeSettingsSection()
     }
 
     private var appIconSection: some View {

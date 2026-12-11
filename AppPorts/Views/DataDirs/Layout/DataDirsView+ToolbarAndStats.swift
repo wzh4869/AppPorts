@@ -229,7 +229,7 @@ extension DataDirsView {
     func appIdentityWarning(issue: AppIdentityIssue) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.circle")
-                .foregroundColor(.orange)
+                .foregroundColor(AppPalette.danger)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text("应用信息读取失败，以下结果可能不完整。".localized)
@@ -243,7 +243,7 @@ extension DataDirsView {
         .font(.system(size: 12))
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
-        .appLiquidGlassCard(cornerRadius: 9, tint: AppPalette.warning)
+        .appLiquidGlassCard(cornerRadius: 9, tint: AppPalette.danger)
         .help(issue.url.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
         .accessibilityElement(children: .combine)
     }

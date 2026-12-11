@@ -30,6 +30,20 @@ struct SidebarSplitView<Sidebar: View, Content: View>: View {
                         shape
                             .fill(AppSurfaceColors.opaqueSidebar)
                             .overlay(shape.strokeBorder(AppPalette.controlBorder, lineWidth: 1))
+                    } else if #available(macOS 26.0, *) {
+                        ZStack {
+                            SidebarGlassMaterial()
+                                .overlay(
+                                    colorScheme == .dark
+                                        ? Color.black.opacity(0.10)
+                                        : Color.white.opacity(0.12)
+                                )
+                                .clipShape(shape)
+                            Color.clear
+                                .glassEffect(.clear, in: shape)
+                        }
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                     } else {
                         ZStack {
                             SidebarGlassMaterial()
@@ -81,11 +95,11 @@ struct SidebarSplitView<Sidebar: View, Content: View>: View {
                             x: 0,
                             y: 3
                         )
+                        .clipShape(shape)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                     }
                 }
-                .clipShape(shape)
                 .padding(.leading, 7)
                 .padding(.vertical, 7)
 

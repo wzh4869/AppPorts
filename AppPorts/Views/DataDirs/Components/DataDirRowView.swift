@@ -83,7 +83,7 @@ struct DataDirRowView: View {
                         .lineLimit(1)
 
                     if Self.showsNotRecommendedBadge(for: item) {
-                        AppTagBadge(text: "不推荐".localized, tone: .warning, showsDot: true)
+                        AppTagBadge(text: "不推荐".localized, tone: .danger, showsDot: true)
                     }
 
                     let effectiveStatus = activeStatus ?? item.displayedStatus
@@ -419,7 +419,7 @@ struct DataDirStatusBadge: View {
         case "用户目录入口": return "link"
         case "待接回": return "link.badge.plus"
         case DataDirStatus.parentRestricted: return "lock"
-        case "本地": return "house"
+        case "本地": return "internaldrive"
         case DataDirStatus.restored: return "arrow.uturn.backward.circle"
         case "已挂载": return "externaldrive.badge.checkmark"
         case "待挂载": return "externaldrive.badge.plus"

@@ -296,6 +296,7 @@ extension ContentView {
                 }
                 .disabled(operationState.blocksInteraction)
                 Spacer(minLength: 0)
+                SidebarGlassThemeButton()
                 SidebarAppearanceButton(
                     appAppearance: $appAppearance,
                     appearanceTitle: appearanceTitle
@@ -313,7 +314,7 @@ extension ContentView {
 
     private var sidebarGlassHairline: some View {
         Rectangle()
-            .fill(Color.primary.opacity(0.065))
+            .fill(Color.primary.opacity(0.055))
             .frame(height: 0.75)
             .padding(.horizontal, 4)
     }

@@ -50,12 +50,13 @@ struct AppLiquidGlassGroup<Content: View>: View {
     }
 }
 
-/// 顶栏胶囊、列表选中行与悬浮控件的统一原生液态玻璃表面（macOS 26+ 原生 `glassEffect` + 弯月面边缘高光，旧系统自动降级）。
+/// 顶栏胶囊、列表选中行与悬浮控件的统一原生液态玻璃表面（macOS 26+ 纯净原生 `glassEffect`，旧系统自动降级）。
 struct AppLiquidGlassShapeModifier<S: InsettableShape>: ViewModifier {
     let shape: S
     var tint: Color? = nil
     var lightTintOpacity: Double? = nil
     var darkTintOpacity: Double? = nil
+    var usesClearGlass: Bool = false
     var interactive: Bool = true
     var isHovered: Bool = false
     var isEnabled: Bool = true
@@ -63,21 +64,37 @@ struct AppLiquidGlassShapeModifier<S: InsettableShape>: ViewModifier {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.appGlassTheme) private var glassTheme
+
+    private var isThemeAccentTint: Bool {
+        tint == .accentColor && lightTintOpacity == nil && darkTintOpacity == nil
+    }
+
+    private var resolvedTintColor: Color? {
+        guard let tint else { return nil }
+        return isThemeAccentTint ? glassTheme.surfaceGlassTint(for: colorScheme) : tint
+    }
+
+    private var resolvedTintOpacity: Double {
+        if isThemeAccentTint {
+            return glassTheme.surfaceGlassOpacity(for: colorScheme, isHovered: isHovered)
+        }
+        return colorScheme == .dark ? (darkTintOpacity ?? 0.26) : (lightTintOpacity ?? 0.16)
+    }
+
+    private var isProminentTint: Bool { tint != nil && resolvedTintOpacity >= 0.5 }
 
     private var rimGradient: LinearGradient {
-        let topOpacity: Double = colorScheme == .dark
-            ? (isHovered ? 0.34 : 0.24)
-            : (isHovered ? 0.95 : 0.82)
-        let midOpacity: Double = colorScheme == .dark ? 0.08 : 0.28
-        let bottomOpacity: Double = colorScheme == .dark
-            ? (isHovered ? 0.20 : 0.13)
-            : (isHovered ? 0.62 : 0.48)
+        let isDark = colorScheme == .dark
+        let topOpacity: Double = isProminentTint
+            ? (isDark ? (isHovered ? 0.44 : 0.36) : (isHovered ? 0.58 : 0.50))
+            : (isDark ? (isHovered ? 0.34 : 0.24) : (isHovered ? 0.95 : 0.82))
+        let midOpacity: Double = isProminentTint ? (isDark ? 0.10 : 0.14) : (isDark ? 0.08 : 0.28)
+        let bottomOpacity: Double = isProminentTint
+            ? (isDark ? (isHovered ? 0.26 : 0.20) : (isHovered ? 0.32 : 0.26))
+            : (isDark ? (isHovered ? 0.20 : 0.13) : (isHovered ? 0.62 : 0.48))
         return LinearGradient(
-            colors: [
-                Color.white.opacity(topOpacity),
-                Color.white.opacity(midOpacity),
-                Color.white.opacity(bottomOpacity)
-            ],
+            colors: [Color.white.opacity(topOpacity), Color.white.opacity(midOpacity), Color.white.opacity(bottomOpacity)],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -85,7 +102,7 @@ struct AppLiquidGlassShapeModifier<S: InsettableShape>: ViewModifier {
 
     private var outerContourColor: Color {
         if let tint {
-            return tint.opacity(colorScheme == .dark ? 0.42 : 0.28)
+            return tint.opacity(isProminentTint ? (colorScheme == .dark ? 0.55 : 0.46) : (colorScheme == .dark ? 0.42 : 0.28))
         }
         return colorScheme == .dark
             ? Color.white.opacity(isHovered ? 0.18 : 0.11)
@@ -94,6 +111,9 @@ struct AppLiquidGlassShapeModifier<S: InsettableShape>: ViewModifier {
 
     private var shadowColor: Color {
         guard showsShadow else { return .clear }
+        if isProminentTint, let tint {
+            return tint.opacity(colorScheme == .dark ? 0.28 : 0.20)
+        }
         return colorScheme == .dark
             ? Color.black.opacity(0.28)
             : Color.black.opacity(isHovered ? 0.075 : 0.05)
@@ -102,63 +122,33 @@ struct AppLiquidGlassShapeModifier<S: InsettableShape>: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         if reduceTransparency {
-            let reducedOpacity = (colorScheme == .dark ? darkTintOpacity : lightTintOpacity) ?? 0.14
+            let reducedOpacity = isProminentTint ? 1.0 : ((colorScheme == .dark ? darkTintOpacity : lightTintOpacity) ?? 0.14)
             content
-                .background(
-                    shape.fill(tint.map { $0.opacity(reducedOpacity) } ?? AppSurfaceColors.content)
-                )
-                .overlay(
-                    shape.strokeBorder(
-                        tint.map { $0.opacity(0.32) } ?? AppPalette.controlBorder,
-                        lineWidth: 1
-                    )
-                )
+                .background(shape.fill(resolvedTintColor.map { $0.opacity(reducedOpacity) } ?? AppSurfaceColors.content))
+                .overlay(shape.strokeBorder(resolvedTintColor.map { $0.opacity(isProminentTint ? 0.55 : 0.32) } ?? AppPalette.controlBorder, lineWidth: 1))
         } else if #available(macOS 26.0, *) {
-            let tintOpacity = colorScheme == .dark ? (darkTintOpacity ?? 0.26) : (lightTintOpacity ?? 0.16)
-            let baseGlass: Glass = tint.map { Glass.regular.tint($0.opacity(tintOpacity)) } ?? .regular
+            let styleBase: Glass = usesClearGlass ? .clear : .regular
+            let baseGlass: Glass = resolvedTintColor.map { styleBase.tint($0.opacity(resolvedTintOpacity)) } ?? styleBase
             let glass = (interactive && isEnabled) ? baseGlass.interactive() : baseGlass
             content
                 .glassEffect(glass, in: shape)
-                .overlay(
-                    shape
-                        .inset(by: 0.5)
-                        .strokeBorder(rimGradient, lineWidth: 0.8)
-                        .allowsHitTesting(false)
-                )
-                .overlay(
-                    shape
-                        .strokeBorder(outerContourColor, lineWidth: 0.65)
-                        .allowsHitTesting(false)
-                )
-                .shadow(color: shadowColor, radius: showsShadow ? 4 : 0, x: 0, y: showsShadow ? 1.5 : 0)
         } else {
             content
                 .background {
                     ZStack {
                         shape.fill(.ultraThinMaterial)
-                        shape.fill(
-                            colorScheme == .dark
-                                ? Color.white.opacity(isHovered ? 0.09 : 0.055)
-                                : Color.white.opacity(isHovered ? 0.78 : 0.66)
-                        )
-                        if let tint {
-                            let fallbackOpacity = colorScheme == .dark ? (darkTintOpacity ?? 0.24) : (lightTintOpacity ?? 0.19)
-                            shape.fill(tint.opacity(fallbackOpacity))
+                        if !isProminentTint {
+                            shape.fill(colorScheme == .dark ? Color.white.opacity(isHovered ? 0.09 : 0.055) : Color.white.opacity(isHovered ? 0.78 : 0.66))
+                        }
+                        if let resolvedTintColor {
+                            let fallbackOpacity = (isProminentTint || isThemeAccentTint) ? resolvedTintOpacity : (colorScheme == .dark ? (darkTintOpacity ?? 0.24) : (lightTintOpacity ?? 0.19))
+                            shape.fill(resolvedTintColor.opacity(fallbackOpacity))
                         }
                     }
                 }
                 .clipShape(shape)
-                .overlay(
-                    shape
-                        .inset(by: 0.5)
-                        .strokeBorder(rimGradient, lineWidth: 0.9)
-                        .allowsHitTesting(false)
-                )
-                .overlay(
-                    shape
-                        .strokeBorder(outerContourColor, lineWidth: 0.75)
-                        .allowsHitTesting(false)
-                )
+                .overlay(shape.inset(by: 0.5).strokeBorder(rimGradient, lineWidth: 0.9).allowsHitTesting(false))
+                .overlay(shape.strokeBorder(outerContourColor, lineWidth: 0.75).allowsHitTesting(false))
                 .shadow(color: shadowColor, radius: showsShadow ? 4 : 0, x: 0, y: showsShadow ? 1.5 : 0)
         }
     }
@@ -172,70 +162,40 @@ struct AppLiquidGlassCardModifier: ViewModifier {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.appGlassTheme) private var glassTheme
 
     @ViewBuilder
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        let isThemeTint = tint == .accentColor
+        let resolvedTint = isThemeTint ? glassTheme.surfaceGlassTint(for: colorScheme) : tint
         if reduceTransparency {
             content
-                .background(shape.fill(tint.map { $0.opacity(0.12) } ?? AppSurfaceColors.content))
-                .overlay(shape.strokeBorder(tint.map { $0.opacity(0.32) } ?? AppPalette.controlBorder, lineWidth: 1))
+                .background(shape.fill(resolvedTint.map { $0.opacity(0.12) } ?? AppSurfaceColors.content))
+                .overlay(shape.strokeBorder(resolvedTint.map { $0.opacity(0.32) } ?? AppPalette.controlBorder, lineWidth: 1))
+        } else if #available(macOS 26.0, *) {
+            let glass: Glass = {
+                guard let resolvedTint else { return .regular }
+                let opacity = isThemeTint
+                    ? glassTheme.surfaceGlassOpacity(for: colorScheme, isHovered: isHovered)
+                    : (colorScheme == .dark ? 0.22 : 0.12)
+                return Glass.regular.tint(resolvedTint.opacity(opacity))
+            }()
+            content.glassEffect(glass, in: shape)
         } else {
             content
                 .background {
                     ZStack {
-                        shape.fill(
-                            colorScheme == .dark
-                                ? Color.white.opacity(isHovered ? 0.095 : 0.068)
-                                : Color.white.opacity(isHovered ? 0.74 : 0.62)
-                        )
-                        if let tint {
-                            shape.fill(tint.opacity(colorScheme == .dark ? 0.14 : 0.085))
+                        shape.fill(colorScheme == .dark ? Color.white.opacity(isHovered ? 0.095 : 0.068) : Color.white.opacity(isHovered ? 0.74 : 0.62))
+                        if let resolvedTint {
+                            shape.fill(resolvedTint.opacity(colorScheme == .dark ? 0.14 : 0.085))
                         }
-                        shape.fill(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(colorScheme == .dark ? 0.085 : 0.46),
-                                    Color.white.opacity(0.0)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
+                        shape.fill(LinearGradient(colors: [Color.white.opacity(colorScheme == .dark ? 0.085 : 0.46), .clear], startPoint: .topLeading, endPoint: .bottomTrailing))
                     }
                 }
-                .overlay(
-                    shape
-                        .inset(by: 0.5)
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(colorScheme == .dark ? 0.25 : 0.88),
-                                    Color.white.opacity(colorScheme == .dark ? 0.06 : 0.26),
-                                    (tint ?? Color.white).opacity(colorScheme == .dark ? 0.18 : 0.50)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 0.85
-                        )
-                        .allowsHitTesting(false)
-                )
-                .overlay(
-                    shape
-                        .strokeBorder(
-                            tint.map { $0.opacity(colorScheme == .dark ? 0.34 : 0.22) }
-                                ?? (colorScheme == .dark ? Color.black.opacity(0.28) : Color.black.opacity(0.065)),
-                            lineWidth: 0.6
-                        )
-                        .allowsHitTesting(false)
-                )
-                .shadow(
-                    color: Color.black.opacity(colorScheme == .dark ? 0.18 : 0.04),
-                    radius: 5,
-                    x: 0,
-                    y: 2
-                )
+                .overlay(shape.inset(by: 0.5).strokeBorder(LinearGradient(colors: [Color.white.opacity(colorScheme == .dark ? 0.25 : 0.88), Color.white.opacity(colorScheme == .dark ? 0.06 : 0.26), (resolvedTint ?? Color.white).opacity(colorScheme == .dark ? 0.18 : 0.50)], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.85).allowsHitTesting(false))
+                .overlay(shape.strokeBorder(resolvedTint.map { $0.opacity(colorScheme == .dark ? 0.34 : 0.22) } ?? (colorScheme == .dark ? Color.black.opacity(0.28) : Color.black.opacity(0.065)), lineWidth: 0.6).allowsHitTesting(false))
+                .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.18 : 0.04), radius: 5, x: 0, y: 2)
         }
     }
 }
@@ -256,6 +216,7 @@ struct AppLiquidGlassSlidingThumb: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.appGlassTheme) private var glassTheme
 
     var body: some View {
         if let cornerRadius {
@@ -275,6 +236,12 @@ struct AppLiquidGlassSlidingThumb: View {
                         : (style == .segmentedTrack ? Color.primary.opacity(0.10) : AppSurfaceColors.content)
                 )
                 .overlay(shape.strokeBorder(AppPalette.controlBorder, lineWidth: 1))
+        } else if #available(macOS 26.0, *), style == .sidebarNavigation {
+            let isSliding = dropletEnergy > 0.15
+            let tintColor = glassTheme.surfaceGlassTint(for: colorScheme)
+            let baseOpacity = glassTheme.surfaceGlassOpacity(for: colorScheme)
+            let glass: Glass = (isSliding ? Glass.clear : Glass.regular).tint(tintColor.opacity(isSliding ? baseOpacity * 0.72 : baseOpacity))
+            Color.clear.glassEffect(glass, in: shape)
         } else {
             let energy = min(max(dropletEnergy, 0), 1)
             ZStack {
@@ -394,13 +361,7 @@ struct AppRowSelectionBackground: View {
                         )
                     )
             } else if isHovered {
-                ZStack {
-                    shape.fill(colorScheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.56))
-                    shape.strokeBorder(
-                        colorScheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.045),
-                        lineWidth: 0.6
-                    )
-                }
+                shape.fill(colorScheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.032))
             } else {
                 Color.clear
             }
@@ -418,6 +379,7 @@ extension View {
         tint: Color? = nil,
         lightTintOpacity: Double? = nil,
         darkTintOpacity: Double? = nil,
+        usesClearGlass: Bool = false,
         interactive: Bool = true,
         isHovered: Bool = false,
         isEnabled: Bool = true
@@ -428,6 +390,7 @@ extension View {
                 tint: tint,
                 lightTintOpacity: lightTintOpacity,
                 darkTintOpacity: darkTintOpacity,
+                usesClearGlass: usesClearGlass,
                 interactive: interactive,
                 isHovered: isHovered,
                 isEnabled: isEnabled
@@ -437,5 +400,14 @@ extension View {
 
     func appLiquidGlassCard(cornerRadius: CGFloat = 11, tint: Color? = nil, isHovered: Bool = false) -> some View {
         modifier(AppLiquidGlassCardModifier(cornerRadius: cornerRadius, tint: tint, isHovered: isHovered))
+    }
+
+    @ViewBuilder
+    func appGlassEffectID<ID: Hashable & Sendable>(_ id: ID, in namespace: Namespace.ID) -> some View {
+        if #available(macOS 26.0, *) {
+            glassEffectID(id, in: namespace)
+        } else {
+            self
+        }
     }
 }

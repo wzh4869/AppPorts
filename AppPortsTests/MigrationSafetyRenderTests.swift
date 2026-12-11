@@ -671,18 +671,18 @@ final class MigrationSafetyRenderTests: XCTestCase {
         XCTAssertEqual(blockedMountOnly.localMigrationControl, .mountOnly(reason: blockedReason))
         XCTAssertEqual(buttons(for: blocked, withMount: false).localMigrationControl, .symlinkBlocked(reason: blockedReason))
 
-        let allowedSplit = buttons(for: allowed, withMount: true)
-        XCTAssertEqual(allowedSplit.localMigrationControl, .splitButton)
+        let allowedChoice = buttons(for: allowed, withMount: true)
+        XCTAssertEqual(allowedChoice.localMigrationControl, .carrierChoice)
         XCTAssertEqual(buttons(for: sandboxContainer, withMount: true).localMigrationControl, .containerMountOnly)
 
         let (blockedSize, blockedSubviews) = try await hostMetrics(for: blockedMountOnly)
         XCTAssertGreaterThan(blockedSize.width, 0)
         XCTAssertGreaterThan(blockedSize.height, 0)
 
-        let (allowedSize, allowedSubviews) = try await hostMetrics(for: allowedSplit)
+        let (allowedSize, allowedSubviews) = try await hostMetrics(for: allowedChoice)
         XCTAssertGreaterThan(allowedSize.width, 0)
         XCTAssertGreaterThan(allowedSize.height, 0)
-        XCTAssertGreaterThan(allowedSubviews, blockedSubviews, "Split button mounts extra views including PopupMenuAnchor for the alternate symlink option")
+        XCTAssertEqual(allowedSubviews, blockedSubviews, "Single migrate button opens carrier choice on tap without mounting a split dropdown")
     }
 
     @MainActor

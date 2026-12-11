@@ -80,7 +80,7 @@ struct AppListRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(app.displayName)
-                        .font(isSelected ? AppTypography.rowTitle : AppTypography.body)
+                        .font(AppTypography.rowTitle)
                         .foregroundColor(.primary)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -103,7 +103,7 @@ struct AppListRow: View {
                                     .foregroundColor(AppPalette.warning)
                             }
                             Text(totalSizeText)
-                                .font(AppTypography.captionMedium)
+                                .font(AppTypography.secondary)
                                 .monospacedDigit()
                                 .foregroundColor(sizeSummary?.isIncomplete == true ? AppPalette.warning : .secondary)
                                 .lineLimit(1)

@@ -24,28 +24,6 @@ struct AppLiquidGlassFloatingPanelModifier: ViewModifier {
         } else if #available(macOS 26.0, *) {
             content
                 .glassEffect(.regular, in: shape)
-                .overlay(
-                    shape.inset(by: 0.5).strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(colorScheme == .dark ? 0.28 : 0.88),
-                                Color.white.opacity(colorScheme == .dark ? 0.08 : 0.28),
-                                Color.white.opacity(colorScheme == .dark ? 0.18 : 0.54)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 0.85
-                    )
-                    .allowsHitTesting(false)
-                )
-                .overlay(
-                    shape.strokeBorder(
-                        colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.085),
-                        lineWidth: 0.65
-                    )
-                    .allowsHitTesting(false)
-                )
         } else {
             content
                 .background {
@@ -215,12 +193,11 @@ struct AppPaneSelectionChip: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 7) {
             numericSummaryText
                 .font(AppTypography.secondaryMedium)
                 .foregroundColor(.primary)
                 .monospacedDigit()
-                .padding(.leading, 6)
 
             Button {
                 if reduceMotion { onClear() }
@@ -239,13 +216,11 @@ struct AppPaneSelectionChip: View {
             .buttonStyle(AppPressButtonStyle())
             .onHover { isClearHovered = $0 }
             .accessibilityLabel("取消".localized)
-
-            Rectangle()
-                .fill(AppPalette.hairline)
-                .frame(width: 1, height: 16)
-                .padding(.horizontal, 2)
-                .accessibilityHidden(true)
         }
+        .padding(.leading, 12)
+        .padding(.trailing, 7)
+        .frame(height: 36)
+        .appLiquidGlassCapsule(interactive: false)
         .transition(
             reduceMotion
                 ? .opacity

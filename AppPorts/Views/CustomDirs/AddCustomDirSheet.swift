@@ -140,7 +140,7 @@ struct AddCustomDirSheet: View {
                         if volumeCandidates.isEmpty {
                             Text("尚未选择目标存储，请先在侧栏的目标存储里选一块外置盘。".localized)
                                 .font(AppTypography.secondary)
-                                .foregroundColor(AppPalette.warning)
+                                .foregroundColor(AppPalette.danger)
                         } else {
                             VStack(spacing: 6) {
                                 ForEach(volumeCandidates) { candidate in
@@ -228,10 +228,6 @@ struct AddCustomDirSheet: View {
                 cornerRadius: AppMetrics.rowCornerRadius,
                 tint: selected ? .accentColor : nil,
                 isHovered: hovered
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous)
-                    .strokeBorder(selected ? Color.accentColor.opacity(0.45) : Color.clear, lineWidth: 1)
             )
             .contentShape(RoundedRectangle(cornerRadius: AppMetrics.rowCornerRadius, style: .continuous))
         }

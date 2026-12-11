@@ -92,13 +92,6 @@ struct AppIconPickerView: View {
                 tint: isSelected ? .accentColor : nil,
                 isHovered: isHovered
             )
-            .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(
-                        isSelected ? Color.accentColor : Color.clear,
-                        lineWidth: 1.5
-                    )
-            )
             .overlay(alignment: .topTrailing) {
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
@@ -116,5 +109,98 @@ struct AppIconPickerView: View {
         }
         .accessibilityLabel(choice.localizedTitle)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// 设置页中的全局液态玻璃主题选择分组（蓝色 / 透明 / 粉色 / 绿色 / 紫色）。
+@MainActor
+struct AppGlassThemeSettingsSection: View {
+    @AppStorage(AppGlassTheme.defaultsKey) private var selectedThemeRaw = AppGlassTheme.blue.rawValue
+    @ObservedObject private var languageManager = LanguageManager.shared
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var hoveredTheme: AppGlassTheme?
+
+    private var selectedTheme: AppGlassTheme {
+        AppGlassTheme(rawValue: selectedThemeRaw) ?? .blue
+    }
+
+    var body: some View {
+        AppSettingsGroup(title: "液态玻璃主题".localized) {
+            HStack(spacing: 10) {
+                ForEach(AppGlassTheme.allCases) { theme in
+                    themeChoiceButton(for: theme)
+                }
+            }
+            .padding(AppSettingsStyle.panelInset)
+        }
+    }
+
+    private func themeChoiceButton(for theme: AppGlassTheme) -> some View {
+        let isSelected = selectedTheme == theme
+        let isHovered = hoveredTheme == theme
+
+        return Button {
+            if reduceMotion {
+                selectedThemeRaw = theme.rawValue
+            } else {
+                withAnimation(AppMotion.interaction) {
+                    selectedThemeRaw = theme.rawValue
+                }
+            }
+        } label: {
+            VStack(spacing: 8) {
+                themeSwatch(for: theme)
+                Text(theme.localizedTitle)
+                    .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 11)
+            .padding(.horizontal, 6)
+            .appLiquidGlassCard(
+                cornerRadius: 10,
+                tint: isSelected ? .accentColor : nil,
+                isHovered: isHovered
+            )
+            .overlay(alignment: .topTrailing) {
+                if isSelected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .padding(6)
+                        .accessibilityHidden(true)
+                }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            hoveredTheme = hovering ? theme : (hoveredTheme == theme ? nil : hoveredTheme)
+        }
+        .accessibilityLabel(theme.localizedTitle)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func themeSwatch(for theme: AppGlassTheme) -> some View {
+        ZStack {
+            Circle()
+                .fill(
+                    theme == .clear
+                        ? (colorScheme == .dark ? Color.white.opacity(0.24) : Color.white.opacity(0.92))
+                        : theme.swatchColor
+                )
+            Circle()
+                .strokeBorder(
+                    theme == .clear
+                        ? Color.primary.opacity(colorScheme == .dark ? 0.32 : 0.18)
+                        : Color.white.opacity(0.38),
+                    lineWidth: 1
+                )
+        }
+        .frame(width: 24, height: 24)
+        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.25 : 0.08), radius: 2, y: 1)
+        .accessibilityHidden(true)
     }
 }
