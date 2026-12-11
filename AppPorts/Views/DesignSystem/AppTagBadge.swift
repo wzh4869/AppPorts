@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// 全应用统一的状态与属性标签组件（纯矢量微玻璃光泽表层，保持首帧对比度与零滚动离屏开销）。
+/// 全应用统一的状态与属性标签组件（纯色克制语义底色与细边，无任何渐变色）。
 struct AppTagBadge: View {
     var icon: String? = nil
     var prefix: String? = nil
@@ -9,9 +9,6 @@ struct AppTagBadge: View {
     var tone: AppSemanticTone = .neutral
     var showsDot: Bool = false
     var isEmphasized: Bool = false
-
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     private var foregroundColor: Color {
         isEmphasized ? .white : tone.foreground
@@ -53,38 +50,17 @@ struct AppTagBadge: View {
         .padding(.horizontal, 7)
         .padding(.vertical, 2.5)
         .foregroundColor(foregroundColor)
-        .background {
-            ZStack {
-                if !reduceTransparency && !isEmphasized {
-                    shape.fill(Color.white.opacity(colorScheme == .dark ? 0.035 : 0.42))
-                }
-                shape.fill(backgroundColor)
-                if !reduceTransparency {
-                    shape.fill(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(colorScheme == .dark ? 0.10 : 0.34),
-                                Color.clear
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                }
-            }
-        }
-        .overlay(
-            shape.strokeBorder(borderColor, lineWidth: 0.6)
-        )
+        .background(shape.fill(backgroundColor))
+        .overlay(shape.strokeBorder(borderColor, lineWidth: 0.5))
     }
 }
 
-// MARK: - 液态玻璃进度条（侧边栏磁盘用量、任务中心与迁移进度弹窗共用）
+// MARK: - 液态玻璃进度条（纯净半透明玻璃槽 + 纯色通透填充柱，无渐变杂色）
 
 struct AppLiquidGlassProgressBar: View {
     /// `0...1` 为确定进度；`nil` 为不确定等待态。
     var fraction: Double?
-    var height: CGFloat = 7
+    var height: CGFloat = 6
     var tint: Color = .accentColor
 
     @Environment(\.colorScheme) private var colorScheme
@@ -92,7 +68,7 @@ struct AppLiquidGlassProgressBar: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var clampedFraction: CGFloat {
-        guard let fraction, fraction.isFinite else { return 0.38 }
+        guard let fraction, fraction.isFinite else { return 0.35 }
         return CGFloat(min(max(fraction, 0), 1))
     }
 
@@ -113,7 +89,7 @@ struct AppLiquidGlassProgressBar: View {
                 }
             }
             .clipShape(Capsule())
-            .animation(reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.86), value: clampedFraction)
+            .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.86), value: clampedFraction)
         }
         .frame(height: height)
     }
@@ -123,49 +99,33 @@ struct AppLiquidGlassProgressBar: View {
         if reduceTransparency {
             Capsule()
                 .fill(Color.secondary.opacity(0.18))
-                .overlay(Capsule().strokeBorder(AppPalette.controlBorder, lineWidth: 0.8))
+                .overlay(Capsule().strokeBorder(AppPalette.controlBorder, lineWidth: 0.75))
         } else {
-            ZStack {
-                Capsule()
-                    .fill(
-                        colorScheme == .dark
-                            ? Color.white.opacity(0.085)
-                            : Color.black.opacity(0.065)
-                    )
-                Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color.black.opacity(colorScheme == .dark ? 0.22 : 0.045),
-                                Color.white.opacity(colorScheme == .dark ? 0.05 : 0.52)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
+            Capsule()
+                .fill(
+                    colorScheme == .dark
+                        ? Color.white.opacity(0.10)
+                        : Color.black.opacity(0.065)
+                )
+                .overlay(
+                    Capsule()
+                        .inset(by: 0.35)
+                        .strokeBorder(
+                            colorScheme == .dark
+                                ? Color.white.opacity(0.12)
+                                : Color.white.opacity(0.68),
+                            lineWidth: 0.6
                         )
-                    )
-            }
-            .overlay(
-                Capsule()
-                    .inset(by: 0.35)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(colorScheme == .dark ? 0.14 : 0.65),
-                                Color.white.opacity(colorScheme == .dark ? 0.22 : 0.86)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.65
-                    )
-            )
-            .overlay(
-                Capsule()
-                    .strokeBorder(
-                        colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.075),
-                        lineWidth: 0.5
-                    )
-            )
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(
+                            colorScheme == .dark
+                                ? Color.white.opacity(0.08)
+                                : Color.black.opacity(0.055),
+                            lineWidth: 0.5
+                        )
+                )
         }
     }
 
@@ -174,54 +134,18 @@ struct AppLiquidGlassProgressBar: View {
         if reduceTransparency {
             Capsule().fill(tint)
         } else {
-            ZStack {
-                Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                tint.opacity(colorScheme == .dark ? 0.90 : 0.86),
-                                tint
-                            ],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                // 顶部弯月面高光与底部液态内折射光带
-                Capsule()
-                    .fill(
-                        LinearGradient(
-                            stops: [
-                                .init(color: Color.white.opacity(0.54), location: 0.0),
-                                .init(color: Color.white.opacity(0.14), location: 0.42),
-                                .init(color: Color.clear, location: 0.62),
-                                .init(color: Color.white.opacity(0.24), location: 1.0)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-            }
-            .overlay(
-                Capsule()
-                    .inset(by: 0.35)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(0.68),
-                                Color.white.opacity(0.22)
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.6
-                    )
-            )
-            .shadow(color: tint.opacity(colorScheme == .dark ? 0.42 : 0.26), radius: 3, x: 0, y: 0.5)
+            Capsule()
+                .fill(tint)
+                .overlay(
+                    Capsule()
+                        .inset(by: 0.35)
+                        .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.55)
+                )
         }
     }
 }
 
-// MARK: - 列表行与密集筛选器专用纯矢量液态玻璃（零离屏材质，守住 120Hz 滚动帧率）
+// MARK: - 列表行与密集筛选器专用纯色半透明玻璃胶囊（无渐变，守住 120Hz 滚动帧率）
 
 struct AppVectorGlassCapsuleModifier: ViewModifier {
     var tint: Color? = nil
@@ -242,109 +166,67 @@ struct AppVectorGlassCapsuleModifier: ViewModifier {
                             ? AppPalette.subtleFill
                             : (isProminent && tint != nil
                                 ? (tint ?? .accentColor)
-                                : (tint.map { $0.opacity(0.14) } ?? AppSurfaceColors.content))
+                                : (tint.map { $0.opacity(0.12) } ?? AppSurfaceColors.content))
                     )
                 )
                 .overlay(
                     Capsule().strokeBorder(
                         !isEnabled
                             ? AppPalette.hairline
-                            : (tint.map { $0.opacity(0.36) } ?? AppPalette.controlBorder),
+                            : (tint.map { $0.opacity(0.32) } ?? AppPalette.controlBorder),
                         lineWidth: 1
                     )
                 )
         } else if isProminent, let tint, isEnabled {
             content
-                .background {
-                    ZStack {
-                        Capsule().fill(tint)
-                        Capsule().fill(
-                            LinearGradient(
-                                stops: [
-                                    .init(color: Color.white.opacity(0.36), location: 0.0),
-                                    .init(color: Color.white.opacity(0.06), location: 0.48),
-                                    .init(color: Color.white.opacity(0.18), location: 1.0)
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                    }
-                }
+                .background(Capsule().fill(tint))
                 .overlay(
                     Capsule()
-                        .inset(by: 0.45)
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0.55), Color.white.opacity(0.20)],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            ),
-                            lineWidth: 0.8
-                        )
+                        .inset(by: 0.4)
+                        .strokeBorder(Color.white.opacity(0.28), lineWidth: 0.7)
                 )
-                .overlay(Capsule().strokeBorder(tint.opacity(0.55), lineWidth: 0.6))
         } else {
             content
                 .background {
                     ZStack {
                         Capsule().fill(
                             colorScheme == .dark
-                                ? Color.white.opacity(!isEnabled ? 0.04 : (isHovered ? 0.12 : 0.075))
-                                : Color.white.opacity(!isEnabled ? 0.46 : (isHovered ? 0.90 : 0.74))
+                                ? Color.white.opacity(!isEnabled ? 0.04 : (isHovered ? 0.11 : 0.07))
+                                : Color.white.opacity(!isEnabled ? 0.48 : (isHovered ? 0.90 : 0.76))
                         )
                         if let tint, isEnabled {
                             Capsule().fill(
                                 tint.opacity(
                                     colorScheme == .dark
-                                        ? (isHovered ? 0.24 : 0.16)
-                                        : (isHovered ? 0.16 : 0.105)
+                                        ? (isHovered ? 0.22 : 0.14)
+                                        : (isHovered ? 0.14 : 0.09)
                                 )
                             )
                         }
-                        Capsule().fill(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(colorScheme == .dark ? 0.12 : 0.56),
-                                    Color.clear,
-                                    Color.white.opacity(colorScheme == .dark ? 0.05 : 0.22)
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
                     }
                 }
                 .overlay(
                     Capsule()
                         .inset(by: 0.45)
                         .strokeBorder(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(colorScheme == .dark ? 0.28 : 0.92),
-                                    Color.white.opacity(colorScheme == .dark ? 0.08 : 0.34),
-                                    Color.white.opacity(colorScheme == .dark ? 0.18 : 0.62)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 0.8
+                            Color.white.opacity(colorScheme == .dark ? 0.15 : 0.78),
+                            lineWidth: 0.7
                         )
                 )
                 .overlay(
                     Capsule().strokeBorder(
-                        tint.map { $0.opacity(colorScheme == .dark ? 0.40 : 0.26) }
+                        tint.map { $0.opacity(colorScheme == .dark ? 0.34 : 0.24) }
                             ?? (colorScheme == .dark
-                                ? Color.white.opacity(isHovered ? 0.18 : 0.11)
-                                : Color.black.opacity(isHovered ? 0.13 : 0.085)),
-                        lineWidth: 0.65
+                                ? Color.white.opacity(isHovered ? 0.16 : 0.10)
+                                : Color.black.opacity(isHovered ? 0.12 : 0.08)),
+                        lineWidth: 0.6
                     )
                 )
         }
     }
 }
 
-/// 列表行首统一纯矢量玻璃图标容器。
+/// 列表行首统一纯净玻璃图标容器（纯色半透明，无渐变）。
 struct AppGlassIconTile: View {
     let systemName: String
     var size: CGFloat = 32
@@ -361,23 +243,9 @@ struct AppGlassIconTile: View {
             .fill(
                 reduceTransparency
                     ? AppPalette.subtleFill
-                    : (colorScheme == .dark ? Color.white.opacity(0.068) : Color.white.opacity(0.70))
+                    : (colorScheme == .dark ? Color.white.opacity(0.068) : Color.white.opacity(0.76))
             )
             .frame(width: size, height: size)
-            .overlay {
-                if !reduceTransparency {
-                    shape.fill(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(colorScheme == .dark ? 0.10 : 0.48),
-                                Color.clear
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
-                }
-            }
             .overlay {
                 Image(systemName: systemName)
                     .font(iconFont)
@@ -385,15 +253,8 @@ struct AppGlassIconTile: View {
             }
             .overlay(
                 shape.inset(by: 0.4).strokeBorder(
-                    LinearGradient(
-                        colors: [
-                            Color.white.opacity(colorScheme == .dark ? 0.22 : 0.86),
-                            Color.white.opacity(colorScheme == .dark ? 0.06 : 0.28)
-                        ],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: reduceTransparency ? 0 : 0.75
+                    Color.white.opacity(reduceTransparency ? 0 : (colorScheme == .dark ? 0.14 : 0.78)),
+                    lineWidth: 0.7
                 )
             )
             .overlay(

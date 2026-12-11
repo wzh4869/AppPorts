@@ -60,23 +60,10 @@ struct AppLiquidGlassCapsuleModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
-    private var rimGradient: LinearGradient {
-        let topOpacity: Double = colorScheme == .dark
-            ? (isHovered ? 0.34 : 0.24)
-            : (isHovered ? 0.95 : 0.82)
-        let midOpacity: Double = colorScheme == .dark ? 0.08 : 0.28
-        let bottomOpacity: Double = colorScheme == .dark
-            ? (isHovered ? 0.20 : 0.13)
-            : (isHovered ? 0.62 : 0.48)
-        return LinearGradient(
-            colors: [
-                Color.white.opacity(topOpacity),
-                Color.white.opacity(midOpacity),
-                Color.white.opacity(bottomOpacity)
-            ],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-        )
+    private var innerRimColor: Color {
+        colorScheme == .dark
+            ? Color.white.opacity(isHovered ? 0.22 : 0.15)
+            : Color.white.opacity(isHovered ? 0.88 : 0.72)
     }
 
     private var outerContourColor: Color {
@@ -117,7 +104,7 @@ struct AppLiquidGlassCapsuleModifier: ViewModifier {
                 .overlay(
                     Capsule()
                         .inset(by: 0.5)
-                        .strokeBorder(rimGradient, lineWidth: 0.8)
+                        .strokeBorder(innerRimColor, lineWidth: 0.7)
                         .allowsHitTesting(false)
                 )
                 .overlay(
@@ -148,7 +135,7 @@ struct AppLiquidGlassCapsuleModifier: ViewModifier {
                 .overlay(
                     Capsule()
                         .inset(by: 0.5)
-                        .strokeBorder(rimGradient, lineWidth: 0.9)
+                        .strokeBorder(innerRimColor, lineWidth: 0.75)
                         .allowsHitTesting(false)
                 )
                 .overlay(
@@ -161,7 +148,7 @@ struct AppLiquidGlassCapsuleModifier: ViewModifier {
     }
 }
 
-/// 圆角矩形卡片的液态玻璃修饰器（用于侧边栏「目标存储」卡片、设置分组卡片与提示横幅等内嵌玻璃层）。
+/// 圆角矩形卡片的液态玻璃修饰器（纯色半透明玻璃，不使用任何渐变染色）。
 struct AppLiquidGlassCardModifier: ViewModifier {
     var cornerRadius: CGFloat = 11
     var tint: Color? = nil
@@ -175,63 +162,41 @@ struct AppLiquidGlassCardModifier: ViewModifier {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         if reduceTransparency {
             content
-                .background(shape.fill(tint.map { $0.opacity(0.12) } ?? AppSurfaceColors.content))
-                .overlay(shape.strokeBorder(tint.map { $0.opacity(0.32) } ?? AppPalette.controlBorder, lineWidth: 1))
+                .background(shape.fill(AppSurfaceColors.content))
+                .overlay(shape.strokeBorder(AppPalette.controlBorder, lineWidth: 1))
         } else {
             content
-                .background {
-                    ZStack {
-                        shape.fill(
-                            colorScheme == .dark
-                                ? Color.white.opacity(isHovered ? 0.095 : 0.068)
-                                : Color.white.opacity(isHovered ? 0.74 : 0.62)
-                        )
-                        if let tint {
-                            shape.fill(tint.opacity(colorScheme == .dark ? 0.14 : 0.085))
-                        }
-                        shape.fill(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(colorScheme == .dark ? 0.085 : 0.46),
-                                    Color.white.opacity(0.0)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                    }
-                }
+                .background(
+                    shape.fill(
+                        colorScheme == .dark
+                            ? Color.white.opacity(isHovered ? 0.09 : 0.065)
+                            : Color.white.opacity(isHovered ? 0.82 : 0.72)
+                    )
+                )
                 .overlay(
                     shape
                         .inset(by: 0.5)
                         .strokeBorder(
-                            LinearGradient(
-                                colors: [
-                                    Color.white.opacity(colorScheme == .dark ? 0.25 : 0.88),
-                                    Color.white.opacity(colorScheme == .dark ? 0.06 : 0.26),
-                                    (tint ?? Color.white).opacity(colorScheme == .dark ? 0.18 : 0.50)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 0.85
+                            Color.white.opacity(colorScheme == .dark ? 0.14 : 0.78),
+                            lineWidth: 0.75
                         )
                         .allowsHitTesting(false)
                 )
                 .overlay(
                     shape
                         .strokeBorder(
-                            tint.map { $0.opacity(colorScheme == .dark ? 0.34 : 0.22) }
-                                ?? (colorScheme == .dark ? Color.black.opacity(0.28) : Color.black.opacity(0.065)),
+                            colorScheme == .dark
+                                ? Color.white.opacity(0.08)
+                                : Color.black.opacity(0.065),
                             lineWidth: 0.6
                         )
                         .allowsHitTesting(false)
                 )
                 .shadow(
-                    color: Color.black.opacity(colorScheme == .dark ? 0.18 : 0.04),
-                    radius: 5,
+                    color: Color.black.opacity(colorScheme == .dark ? 0.16 : 0.035),
+                    radius: 4,
                     x: 0,
-                    y: 2
+                    y: 1.5
                 )
         }
     }
@@ -276,89 +241,44 @@ struct AppLiquidGlassSlidingThumb: View {
             let energy = min(max(dropletEnergy, 0), 1)
             ZStack {
                 if colorScheme == .dark {
-                    shape.fill(Color.white.opacity(0.165 - 0.045 * Double(energy)))
+                    shape.fill(Color.white.opacity(0.16 - 0.04 * Double(energy)))
                 } else if style == .segmentedTrack {
-                    // 静止时贴合图 3 的微灰雾化内胶囊，滑动时底色退让并浮起清透水滴高光（图 2）
-                    shape.fill(Color.black.opacity(0.078 * (1.0 - 0.62 * Double(energy))))
-                    shape.fill(Color.white.opacity(0.18 + 0.36 * Double(energy)))
+                    shape.fill(Color.black.opacity(0.068 * (1.0 - 0.55 * Double(energy))))
+                    shape.fill(Color.white.opacity(0.28 + 0.34 * Double(energy)))
                 } else {
-                    shape.fill(Color.white.opacity(0.74 - 0.16 * Double(energy)))
+                    shape.fill(Color.white.opacity(0.80 - 0.12 * Double(energy)))
                 }
-
-                // 顶部与底部弯月面内反射光带（Meniscus Refraction Band）
-                shape.fill(
-                    LinearGradient(
-                        stops: [
-                            .init(
-                                color: Color.white.opacity(
-                                    (colorScheme == .dark ? 0.34 : (style == .segmentedTrack ? 0.68 : 0.90))
-                                        * (0.45 + 0.55 * Double(energy))
-                                ),
-                                location: 0.0
-                            ),
-                            .init(
-                                color: Color.white.opacity(
-                                    (colorScheme == .dark ? 0.05 : 0.14) * (1.0 - 0.35 * Double(energy))
-                                ),
-                                location: 0.28
-                            ),
-                            .init(color: Color.clear, location: 0.55),
-                            .init(
-                                color: Color.white.opacity(
-                                    (colorScheme == .dark ? 0.18 : 0.58) * (0.25 + 0.75 * Double(energy))
-                                ),
-                                location: 1.0
-                            )
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
             }
             .overlay(
-                // 内缘高光折射圈
                 shape
                     .inset(by: 0.55)
                     .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(
-                                    colorScheme == .dark
-                                        ? (0.38 + 0.28 * Double(energy))
-                                        : (style == .segmentedTrack ? (0.55 + 0.43 * Double(energy)) : 0.95)
-                                ),
-                                Color.white.opacity(colorScheme == .dark ? 0.10 : (0.20 + 0.28 * Double(energy))),
-                                Color.white.opacity(
-                                    colorScheme == .dark
-                                        ? (0.24 + 0.24 * Double(energy))
-                                        : (0.42 + 0.44 * Double(energy))
-                                )
-                            ],
-                            startPoint: .top,
-                            endPoint: .bottom
+                        Color.white.opacity(
+                            colorScheme == .dark
+                                ? (0.22 + 0.18 * Double(energy))
+                                : (style == .segmentedTrack ? (0.52 + 0.36 * Double(energy)) : 0.86)
                         ),
-                        lineWidth: 0.85 + 0.45 * energy
+                        lineWidth: 0.8 + 0.35 * energy
                     )
             )
             .overlay(
-                // 外缘透镜轮廓细线
                 shape
                     .strokeBorder(
                         colorScheme == .dark
-                            ? Color.white.opacity(0.16 + 0.18 * Double(energy))
-                            : Color.black.opacity((style == .segmentedTrack ? 0.065 : 0.055) + 0.085 * Double(energy)),
-                        lineWidth: 0.65
+                            ? Color.white.opacity(0.14 + 0.14 * Double(energy))
+                            : Color.black.opacity((style == .segmentedTrack ? 0.06 : 0.05) + 0.07 * Double(energy)),
+                        lineWidth: 0.6
                     )
             )
             .shadow(
                 color: Color.black.opacity(
                     colorScheme == .dark
-                        ? (0.24 + 0.18 * Double(energy))
-                        : ((style == .segmentedTrack ? 0.045 : 0.06) + 0.10 * Double(energy))
+                        ? (0.22 + 0.16 * Double(energy))
+                        : ((style == .segmentedTrack ? 0.04 : 0.055) + 0.08 * Double(energy))
                 ),
-                radius: (style == .segmentedTrack ? 1.5 : 3.0) + 5.0 * energy,
+                radius: (style == .segmentedTrack ? 1.5 : 3.0) + 4.5 * energy,
                 x: 0,
-                y: 0.8 + 1.6 * energy
+                y: 0.8 + 1.4 * energy
             )
         }
     }
@@ -386,27 +306,12 @@ struct AppRowSelectionBackground: View {
                     shape.strokeBorder(Color.accentColor.opacity(0.45), lineWidth: 1.2)
                 } else if colorScheme == .dark {
                     shape.fill(Color.white.opacity(0.085))
-                    shape.fill(Color.accentColor.opacity(isHovered ? 0.20 : 0.16))
-                    shape.inset(by: 0.5).strokeBorder(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.28), Color.accentColor.opacity(0.36)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 0.9
-                    )
+                    shape.fill(Color.accentColor.opacity(isHovered ? 0.18 : 0.14))
+                    shape.strokeBorder(Color.accentColor.opacity(0.36), lineWidth: 0.85)
                 } else {
-                    shape.fill(Color.white.opacity(isHovered ? 0.92 : 0.86))
-                    shape.fill(Color.accentColor.opacity(isHovered ? 0.115 : 0.09))
-                    shape.inset(by: 0.5).strokeBorder(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.96), Color.accentColor.opacity(0.24)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        ),
-                        lineWidth: 0.95
-                    )
-                    shape.strokeBorder(Color.accentColor.opacity(0.24), lineWidth: 0.65)
+                    shape.fill(Color.white.opacity(isHovered ? 0.90 : 0.84))
+                    shape.fill(Color.accentColor.opacity(isHovered ? 0.10 : 0.075))
+                    shape.strokeBorder(Color.accentColor.opacity(0.24), lineWidth: 0.75)
                 }
             } else if isHovered {
                 shape.fill(colorScheme == .dark ? Color.white.opacity(0.045) : Color.white.opacity(0.56))

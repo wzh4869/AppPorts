@@ -31,58 +31,33 @@ struct SidebarSplitView<Sidebar: View, Content: View>: View {
                             .fill(AppSurfaceColors.opaqueSidebar)
                             .overlay(shape.strokeBorder(AppPalette.controlBorder, lineWidth: 1))
                     } else {
-                        ZStack {
-                            SidebarGlassMaterial()
-                                .overlay(AppSurfaceColors.sidebarTint(for: colorScheme))
-                                .clipShape(shape)
-
-                            // 顶部至底部的柔和玻璃漫射光泽
-                            shape.fill(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white.opacity(colorScheme == .dark ? 0.07 : 0.36),
-                                        Color.clear,
-                                        Color.white.opacity(colorScheme == .dark ? 0.03 : 0.14)
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
+                        SidebarGlassMaterial()
+                            .overlay(AppSurfaceColors.sidebarTint(for: colorScheme))
+                            .clipShape(shape)
+                            .overlay(
+                                shape
+                                    .inset(by: 0.5)
+                                    .strokeBorder(
+                                        Color.white.opacity(colorScheme == .dark ? 0.16 : 0.78),
+                                        lineWidth: 0.8
+                                    )
+                            )
+                            .overlay(
+                                shape.strokeBorder(
+                                    colorScheme == .dark
+                                        ? Color.black.opacity(0.42)
+                                        : Color.black.opacity(0.075),
+                                    lineWidth: 0.65
                                 )
                             )
-                        }
-                        .overlay(
-                            // 内缘弯月面高光折射边
-                            shape
-                                .inset(by: 0.5)
-                                .strokeBorder(
-                                    LinearGradient(
-                                        colors: [
-                                            Color.white.opacity(colorScheme == .dark ? 0.26 : 0.90),
-                                            Color.white.opacity(colorScheme == .dark ? 0.07 : 0.32),
-                                            Color.white.opacity(colorScheme == .dark ? 0.16 : 0.58)
-                                        ],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    ),
-                                    lineWidth: 0.9
-                                )
-                        )
-                        .overlay(
-                            // 外缘微轮廓细线
-                            shape.strokeBorder(
-                                colorScheme == .dark
-                                    ? Color.black.opacity(0.42)
-                                    : Color.black.opacity(0.075),
-                                lineWidth: 0.65
+                            .shadow(
+                                color: Color.black.opacity(colorScheme == .dark ? 0.30 : 0.065),
+                                radius: 10,
+                                x: 0,
+                                y: 3
                             )
-                        )
-                        .shadow(
-                            color: Color.black.opacity(colorScheme == .dark ? 0.30 : 0.065),
-                            radius: 10,
-                            x: 0,
-                            y: 3
-                        )
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
                     }
                 }
                 .clipShape(shape)

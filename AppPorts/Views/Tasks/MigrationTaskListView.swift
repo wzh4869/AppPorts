@@ -376,15 +376,11 @@ private struct MigrationTaskRow: View {
             }
         }
         .padding(12)
-        .appLiquidGlassCard(
-            cornerRadius: 12,
-            tint: job.status == .attention ? AppPalette.warning : (selected ? .accentColor : nil),
-            isHovered: isHovered
-        )
+        .appLiquidGlassCard(cornerRadius: 12, isHovered: isHovered)
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(
-                    selected ? Color.accentColor.opacity(0.42) : Color.clear,
+                    selected ? Color.accentColor.opacity(0.38) : Color.clear,
                     lineWidth: 1
                 )
         )

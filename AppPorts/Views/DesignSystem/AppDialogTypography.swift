@@ -26,23 +26,15 @@ struct AppLiquidGlassFloatingPanelModifier: ViewModifier {
                 .glassEffect(.regular, in: shape)
                 .overlay(
                     shape.inset(by: 0.5).strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(colorScheme == .dark ? 0.28 : 0.88),
-                                Color.white.opacity(colorScheme == .dark ? 0.08 : 0.28),
-                                Color.white.opacity(colorScheme == .dark ? 0.18 : 0.54)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 0.85
+                        Color.white.opacity(colorScheme == .dark ? 0.16 : 0.76),
+                        lineWidth: 0.75
                     )
                     .allowsHitTesting(false)
                 )
                 .overlay(
                     shape.strokeBorder(
-                        colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.085),
-                        lineWidth: 0.65
+                        colorScheme == .dark ? Color.white.opacity(0.10) : Color.black.opacity(0.08),
+                        lineWidth: 0.6
                     )
                     .allowsHitTesting(false)
                 )
@@ -54,30 +46,22 @@ struct AppLiquidGlassFloatingPanelModifier: ViewModifier {
                         shape.fill(
                             colorScheme == .dark
                                 ? Color.white.opacity(0.05)
-                                : Color.white.opacity(0.58)
+                                : Color.white.opacity(0.62)
                         )
                     }
                 }
                 .clipShape(shape)
                 .overlay(
                     shape.inset(by: 0.5).strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(colorScheme == .dark ? 0.26 : 0.86),
-                                Color.white.opacity(colorScheme == .dark ? 0.07 : 0.28),
-                                Color.white.opacity(colorScheme == .dark ? 0.16 : 0.52)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 0.85
+                        Color.white.opacity(colorScheme == .dark ? 0.15 : 0.76),
+                        lineWidth: 0.75
                     )
                     .allowsHitTesting(false)
                 )
                 .overlay(
                     shape.strokeBorder(
-                        colorScheme == .dark ? Color.black.opacity(0.38) : Color.black.opacity(0.085),
-                        lineWidth: 0.65
+                        colorScheme == .dark ? Color.black.opacity(0.36) : Color.black.opacity(0.08),
+                        lineWidth: 0.6
                     )
                     .allowsHitTesting(false)
                 )
