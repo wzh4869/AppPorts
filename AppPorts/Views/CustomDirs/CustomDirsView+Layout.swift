@@ -145,7 +145,8 @@ extension CustomDirsView {
     var localPane: some View {
         let entries = localEntries
         let isFiltered = !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return VStack(spacing: 0) {
+        return AppAlignedTableContainer {
+            VStack(spacing: 0) {
             AppPaneHeader(
                 title: "本地文件夹".localized,
                 icon: "house",
@@ -224,13 +225,15 @@ extension CustomDirsView {
                     .disabled(migratablePairs.isEmpty)
                 }
             }
+            }
         }
     }
 
     var externalPane: some View {
         let entries = externalEntries
         let isFiltered = !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        return VStack(spacing: 0) {
+        return AppAlignedTableContainer {
+            VStack(spacing: 0) {
             AppPaneHeader(
                 title: "外部目录".localized,
                 icon: "server.rack",
@@ -315,6 +318,7 @@ extension CustomDirsView {
                     .buttonStyle(AppListPrimaryButtonStyle())
                     .disabled(relinkablePairs.isEmpty)
                 }
+            }
             }
         }
     }

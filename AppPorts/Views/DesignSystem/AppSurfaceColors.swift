@@ -416,6 +416,7 @@ struct AppRowSelectionBackground: View {
                 )
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.horizontal, horizontalInset)
         .padding(.vertical, verticalInset)
         .animation(reduceMotion ? nil : AppMotion.rowSelection, value: isSelected)

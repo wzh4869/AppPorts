@@ -183,8 +183,10 @@ struct DataDirsView: View {
     @State var showError = false
     @State var errorMessage = ""
 
-    // 选中项（用于高亮）
+    // 选中项（用于高亮与工具目录多选批量操作）
     @State var selectedItemID: String? = nil
+    @State var selectedToolDirIDs: Set<String> = []
+    @State var toolDirCarrierChoiceRequest: WarningSheetRequest?
     @State var dotFolderScanToken = UUID()
     @State var libraryScanToken = UUID()
     @State var directoryScanTask: Task<Void, Never>?

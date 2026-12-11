@@ -116,7 +116,9 @@ struct AppDataDirectoryRow<Actions: View>: View {
             HStack(spacing: 6) { actions }
                 .frame(width: DirectoryRowColumns.actionsWidth, alignment: .trailing)
         }
+        .appMeasureTableColumns()
         .frame(height: 50)
+        .padding(.horizontal, 8)
         .contentShape(Rectangle())
         .accessibilityElement(children: .contain)
     }

@@ -7,72 +7,64 @@ extension DataDirsView {
     var toolDirsContent: some View {
         let visibleItems = filteredDotFolderItems
         let hasActiveTasks = migrationTasks.hasUnfinishedJobs
-        return VStack(spacing: 0) {
-            // 统计栏
-            if !dotFolderItems.isEmpty {
-                statsBar(items: visibleItems)
-            }
-
-            AppTableColumnHeaderBar(
-                leadingInset: 12,
-                trailingInset: 12,
-                horizontalMargin: 8,
-                topPadding: dotFolderItems.isEmpty ? 8 : 2
-            ) {
-                ToolDirListColumns {
-                    AppSortableColumnButton(
-                        title: "名称".localized,
-                        isSelected: toolDirsSort.option == .name,
-                        ascending: toolDirsSort.ascending,
-                        alignment: .leading
-                    ) {
-                        toolDirsSort.select(.name)
-                    }
-                } size: {
-                    AppSortableColumnButton(
-                        title: "大小".localized,
-                        isSelected: toolDirsSort.option == .size,
-                        ascending: toolDirsSort.ascending,
-                        alignment: .trailing,
-                        showsLeadingDivider: true
-                    ) {
-                        toolDirsSort.select(.size)
-                    }
-                } actions: {
-                    Text("操作".localized)
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .overlay(alignment: .leading) {
-                            Rectangle()
-                                .fill(AppPalette.hairline)
-                                .frame(width: 1, height: 14)
-                                .offset(x: -10)
-                                .allowsHitTesting(false)
-                                .accessibilityHidden(true)
-                        }
+        return AppAlignedTableContainer {
+            VStack(spacing: 0) {
+                // 统计栏
+                if !dotFolderItems.isEmpty {
+                    statsBar(items: visibleItems)
                 }
-            }
 
-            // 列表
-            Group {
-                if isScanning && dotFolderItems.isEmpty {
-                    loadingView
-                } else if dotFolderItems.isEmpty {
-                    ContentView.EmptyStateView(icon: "folder.badge.questionmark", text: "未发现已知工具目录".localized)
-                } else if visibleItems.isEmpty {
-                    let isSearchEmpty = !toolDirsSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                    if !isSearchEmpty && toolDirsScopeFilter == .migrated {
-                        ContentView.EmptyStateView(icon: "server.rack", text: "暂无已迁出的工具目录".localized)
-                    } else {
-                        ContentView.EmptyStateView(icon: "line.3.horizontal.decrease.circle", text: "没有匹配当前筛选条件的数据目录".localized)
+                AppTableColumnHeaderBar(
+                    leadingInset: 20,
+                    trailingInset: 20,
+                    horizontalMargin: 8,
+                    topPadding: dotFolderItems.isEmpty ? 8 : 2
+                ) {
+                    ToolDirListColumns {
+                        AppSortableColumnButton(
+                            title: "名称".localized,
+                            isSelected: toolDirsSort.option == .name,
+                            ascending: toolDirsSort.ascending,
+                            alignment: .leading
+                        ) {
+                            toolDirsSort.select(.name)
+                        }
+                    } size: {
+                        AppSortableColumnButton(
+                            title: "大小".localized,
+                            isSelected: toolDirsSort.option == .size,
+                            ascending: toolDirsSort.ascending,
+                            alignment: .trailing,
+                            showsLeadingDivider: true
+                        ) {
+                            toolDirsSort.select(.size)
+                        }
+                    } actions: {
+                        Color.clear.frame(height: 1)
                     }
-                } else {
-                    ScrollView {
-                        LazyVStack(spacing: 3) {
-                            ForEach(visibleItems) { item in
+                }
+
+                // 列表
+                Group {
+                    if isScanning && dotFolderItems.isEmpty {
+                        loadingView
+                    } else if dotFolderItems.isEmpty {
+                        ContentView.EmptyStateView(icon: "folder.badge.questionmark", text: "未发现已知工具目录".localized)
+                    } else if visibleItems.isEmpty {
+                        let isSearchEmpty = !toolDirsSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        if !isSearchEmpty && toolDirsScopeFilter == .migrated {
+                            ContentView.EmptyStateView(icon: "server.rack", text: "暂无已迁出的工具目录".localized)
+                        } else {
+                            ContentView.EmptyStateView(icon: "line.3.horizontal.decrease.circle", text: "没有匹配当前筛选条件的数据目录".localized)
+                        }
+                    } else {
+                        List(selection: $selectedToolDirIDs) {
+                            ForEach(Array(visibleItems.enumerated()), id: \.element.id) { indexed in
+                                let item = indexed.element
                                 let activeJob = hasActiveTasks ? activeJob(for: item) : nil
                                 DataDirRowView(
                                     item: item,
-                                    isSelected: selectedItemID == item.id,
+                                    isSelected: selectedToolDirIDs.contains(item.id),
                                     onMigrate: { askMigrate($0) },
                                     onRestore: { askRestore($0) },
                                     onManageExistingLink: { askManageExistingLink($0) },
@@ -82,29 +74,58 @@ extension DataDirsView {
                                     onMount: { performMount($0) },
                                     onUnmount: { performUnmount($0) },
                                     onMountRestore: { askMountRestore($0) },
+                                    classicModeActive: classicModeActive,
                                     prefersMountMigration: externalDrivePrefersMountMigration,
                                     activeStatus: activeJob?.badgeStatus,
                                     onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
                                 )
-                                .onTapGesture {
-                                    withAnimation(AppMotion.rowSelection) {
-                                        selectedItemID = (selectedItemID == item.id) ? nil : item.id
-                                    }
-                                }
-                                .padding(.horizontal, 8)
+                                .tag(item.id)
+                                .listRowInsets(EdgeInsets(top: 3, leading: 4, bottom: 3, trailing: 4))
+                                .modifier(AppListRowAppearance(
+                                    isSelected: selectedToolDirIDs.contains(item.id),
+                                    index: indexed.offset
+                                ))
+                                .modifier(ContentView.RowSeparatorVisibility())
                             }
                         }
-                        .padding(.vertical, 4)
+                        .listStyle(.plain)
+                        .background(AppListSelectionAppearance(onClearSelection: {
+                            withAnimation(AppMotion.rowSelection) {
+                                selectedToolDirIDs.removeAll()
+                            }
+                        }))
+                        .modifier(ContentView.TransparentListBackground())
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    toolDirsFloatingActionBar(visibleItems: visibleItems)
+                }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .onAppear { publishToolDirCounts() }
-        .onChange(of: dotFolderItems) { _ in publishToolDirCounts() }
-        .onChange(of: toolDirsSearchText) { _ in publishToolDirCounts() }
-        .onChange(of: showZeroByteDirectories) { _ in publishToolDirCounts() }
-        .onChange(of: showNonMigratableToolDirectories) { _ in publishToolDirCounts() }
+        .onAppear {
+            pruneHiddenToolDirSelections()
+            publishToolDirCounts()
+        }
+        .onChange(of: dotFolderItems) { _ in
+            pruneHiddenToolDirSelections()
+            publishToolDirCounts()
+        }
+        .onChange(of: toolDirsScopeFilter) { _ in
+            pruneHiddenToolDirSelections()
+        }
+        .onChange(of: toolDirsSearchText) { _ in
+            pruneHiddenToolDirSelections()
+            publishToolDirCounts()
+        }
+        .onChange(of: showZeroByteDirectories) { _ in
+            pruneHiddenToolDirSelections()
+            publishToolDirCounts()
+        }
+        .onChange(of: showNonMigratableToolDirectories) { _ in
+            pruneHiddenToolDirSelections()
+            publishToolDirCounts()
+        }
         .onChange(of: isScanning) { _ in publishToolDirCounts() }
     }
 

@@ -156,10 +156,11 @@ struct AppDataDirectoryBrowser<Actions: View>: View {
             }
         )
 
-        return VStack(spacing: 0) {
-            columnHeader
+        return AppAlignedTableContainer {
+            VStack(spacing: 0) {
+                columnHeader
 
-            ScrollViewReader { proxy in
+                ScrollViewReader { proxy in
                 List(selection: $selectedItemID) {
                     ForEach(groups, id: \.type) { group in
                         let entry = rowsByGroup[group.type]
@@ -226,6 +227,7 @@ struct AppDataDirectoryBrowser<Actions: View>: View {
                 }
                 .onChange(of: selectedItemID) { id in
                     if id != nil { isOutlineFocused = true }
+                }
                 }
             }
         }

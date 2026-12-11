@@ -139,7 +139,8 @@ extension ContentView {
         let filteredApps = filteredLocalApps
         let entries = filteredApps.enumerated().map { AppListEntry(app: $0.element, index: $0.offset) }
         let sizeSummary: String? = AppListDisplaySizeSummary(apps: filteredApps).headerText
-        return VStack(spacing: 0) {
+        return AppAlignedTableContainer {
+            VStack(spacing: 0) {
             AppPaneHeader(
                 title: "Mac 本地应用".localized,
                 subtitle: localAppsSubtitle,
@@ -233,6 +234,7 @@ extension ContentView {
                     .disabled(!canMoveOut)
                 }
             }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -241,7 +243,8 @@ extension ContentView {
         let filteredApps = filteredExternalApps
         let entries = filteredApps.enumerated().map { AppListEntry(app: $0.element, index: $0.offset) }
         let sizeSummary: String? = externalDriveURL == nil ? nil : AppListDisplaySizeSummary(apps: filteredApps).headerText
-        return VStack(spacing: 0) {
+        return AppAlignedTableContainer {
+            VStack(spacing: 0) {
             AppPaneHeader(
                 title: "外部应用库".localized,
                 subtitle: externalDriveURL?.path ?? "未选择".localized,
@@ -367,6 +370,7 @@ extension ContentView {
                         .disabled(!canLinkIn)
                     }
                 }
+            }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

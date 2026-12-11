@@ -6,7 +6,7 @@
 import SwiftUI
 import AppKit
 
-/// 工具目录与通用数据目录列表行视图（分类线性 SF Symbols + 极简中性徽章 + 克制操作按钮）
+/// 工具目录与通用数据目录列表行视图（分类线性 SF Symbols + 极简中性徽章 + 行尾更多菜单）
 struct DataDirRowView: View {
     let item: DataDirItem
     let isSelected: Bool
@@ -25,13 +25,7 @@ struct DataDirRowView: View {
     var activeStatus: String? = nil
     var onViewTask: (() -> Void)? = nil
 
-    @State private var isHovered = false
-
     var body: some View {
-        content.onDisappear { PopupMenuPanel.shared.dismiss() }
-    }
-
-    private var content: some View {
         Group {
             if level == 0 {
                 ToolDirListColumns {
@@ -39,8 +33,9 @@ struct DataDirRowView: View {
                 } size: {
                     sizeColumn
                 } actions: {
-                    operationButtons
+                    rowActionsButton
                 }
+                .appMeasureTableColumns()
             } else {
                 HStack(spacing: 12) {
                     HStack(spacing: 0) {
@@ -55,29 +50,16 @@ struct DataDirRowView: View {
                     leadingNameColumn
                     Spacer(minLength: 8)
                     sizeColumn
-                    operationButtons
+                    rowActionsButton
                 }
             }
         }
-        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 7)
         .padding(.horizontal, 12)
-        .background(
-            AppRowSelectionBackground(
-                isSelected: isSelected,
-                isHovered: isHovered,
-                cornerRadius: 11,
-                horizontalInset: 0,
-                verticalInset: 0
-            )
-        )
         .contentShape(Rectangle())
-        .onHover { isHovered = $0 }
-        .accessibilityElement(children: .combine)
-        .contextMenu {
-            Button("在 Finder 中显示".localized) {
-                NSWorkspace.shared.activateFileViewerSelecting([item.linkedDestination ?? item.path])
-            }
-        }
+        .accessibilityElement(children: .contain)
+        .contextMenu { contextMenuItems }
     }
 
     private var leadingNameColumn: some View {
@@ -110,11 +92,26 @@ struct DataDirRowView: View {
                             .help(ManualMountPauseError.paused.localizedDescription)
                     }
 
-                    if item.requiresMountMigration {
+                    if !item.isMigratable || item.status == DataDirStatus.parentRestricted {
+                        Image(systemName: "lock")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundColor(.secondary.opacity(0.65))
+                            .help((item.nonMigratableReason ?? "此目录不支持迁移").localized)
+                    } else if item.requiresMountMigration {
                         Image(systemName: "lock.shield")
                             .font(.system(size: 10.5, weight: .medium))
                             .foregroundColor(.secondary)
                             .help("受保护应用数据：仅支持标准无缝模式迁出，快捷方式会被系统拒绝".localized)
+                    }
+
+                    if let onViewTask {
+                        AppRowActionButton(
+                            title: "查看进度".localized,
+                            icon: "clock.arrow.circlepath",
+                            role: .primary,
+                            helpText: "查看进度".localized,
+                            action: onViewTask
+                        )
                     }
                 }
 
@@ -145,8 +142,8 @@ struct DataDirRowView: View {
         Group {
             if let size = item.size {
                 Text(size)
-                    .font(AppTypography.secondaryMedium)
-                    .foregroundColor(size == "—" ? .secondary : .primary)
+                    .font(AppTypography.secondary)
+                    .foregroundColor(.secondary)
                     .monospacedDigit()
             } else {
                 Text("计算中...".localized)
@@ -157,22 +154,152 @@ struct DataDirRowView: View {
         .lineLimit(1)
     }
 
-    private var operationButtons: some View {
-        DataDirOperationButtons(
-            item: item,
-            onMigrate: onMigrate,
-            onRestore: onRestore,
-            onManageExistingLink: onManageExistingLink,
-            onNormalizeManagedLink: onNormalizeManagedLink,
-            onRelinkExternalData: onRelinkExternalData,
-            onMountMigrate: onMountMigrate,
-            onMount: onMount,
-            onUnmount: onUnmount,
-            onMountRestore: onMountRestore,
-            classicModeActive: classicModeActive,
-            prefersMountMigration: prefersMountMigration,
-            onViewTask: onViewTask
-        )
+    private var rowActionsButton: some View {
+        Button(action: presentRowActionMenu) {
+            Image(systemName: "ellipsis")
+                .font(AppIconMetrics.toolbar)
+                .foregroundColor(.secondary)
+                .frame(width: 28, height: 28)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("更多操作".localized)
+        .help("更多操作".localized)
+    }
+
+    private struct ResolvedAction {
+        let title: String
+        let handler: @MainActor () -> Void
+    }
+
+    private var resolvedOperations: [ResolvedAction] {
+        if let onViewTask {
+            return [ResolvedAction(title: "查看进度".localized, handler: onViewTask)]
+        }
+        var ops: [ResolvedAction] = []
+        if item.status == DataDirStatus.restored {
+            if item.isMigratable {
+                if prefersMountMigration, let onMountMigrate {
+                    ops.append(ResolvedAction(title: "迁移到外部".localized) { onMountMigrate(item) })
+                    if !item.requiresMountMigration && item.symlinkMigrationBlockedReason == nil {
+                        ops.append(ResolvedAction(title: "改用快捷方式迁出".localized) { onMigrate(item) })
+                    }
+                } else {
+                    ops.append(ResolvedAction(title: "迁移到外部".localized) { onMigrate(item) })
+                    if let onMountMigrate {
+                        ops.append(ResolvedAction(title: "改用标准无缝模式".localized) { onMountMigrate(item) })
+                    }
+                }
+            }
+            if let onMountRestore {
+                ops.append(ResolvedAction(title: "查看旧副本".localized) { onMountRestore(item) })
+            }
+            return ops
+        }
+        if DataDirStatus.mountStatuses.contains(item.status) {
+            if item.status == DataDirStatus.mounted, item.autoMountPaused, let onMount {
+                ops.append(ResolvedAction(title: "恢复自动挂载".localized) { onMount(item) })
+            } else if item.status == DataDirStatus.mounted, let onUnmount {
+                ops.append(ResolvedAction(title: "卸载".localized) { onUnmount(item) })
+            } else if [DataDirStatus.pendingMount, DataDirStatus.waitingForUnlock].contains(item.status), let onMount {
+                let title = item.status == DataDirStatus.waitingForUnlock ? "解锁".localized : "挂载".localized
+                ops.append(ResolvedAction(title: title) { onMount(item) })
+            }
+            if let onMountRestore {
+                ops.append(ResolvedAction(title: "还原到本地".localized) { onMountRestore(item) })
+            }
+            return ops
+        }
+        if !item.isMigratable, item.hasMountTransferRecord, let onMountRestore {
+            return [ResolvedAction(title: "还原到本地".localized) { onMountRestore(item) }]
+        }
+        if item.canRestore && (!item.isMigratable || item.status != DataDirStatus.needsNormalization) {
+            return [ResolvedAction(title: "还原到本地".localized) { onRestore(item) }]
+        }
+        if item.status == DataDirStatus.parentRestricted { return [] }
+        if item.status == "现有软链" && !item.isUserDirectoryLink {
+            if item.linkedDestination != nil {
+                ops.append(ResolvedAction(title: "查看位置".localized) { onManageExistingLink(item) })
+            }
+            return ops
+        }
+        guard item.isMigratable else { return [] }
+        if item.status == "待规范" {
+            if item.linkedDestination != nil {
+                ops.append(ResolvedAction(title: "整理".localized) { onNormalizeManagedLink(item) })
+            }
+            if item.canRestore {
+                ops.append(ResolvedAction(title: "还原到本地".localized) { onRestore(item) })
+            }
+            return ops
+        }
+        if item.status == "待接回", item.linkedDestination != nil {
+            return [ResolvedAction(title: "恢复连接".localized) { onRelinkExternalData(item) }]
+        }
+        if item.status == "本地" {
+            if item.requiresMountMigration {
+                if let onMountMigrate {
+                    ops.append(ResolvedAction(title: "迁移到外部".localized) { onMountMigrate(item) })
+                    if classicModeActive {
+                        ops.append(ResolvedAction(title: "改用快捷方式迁出".localized) { onMigrate(item) })
+                    }
+                }
+            } else if item.symlinkMigrationBlockedReason != nil {
+                if let onMountMigrate {
+                    ops.append(ResolvedAction(title: "迁移到外部".localized) { onMountMigrate(item) })
+                }
+            } else if let onMountMigrate {
+                if prefersMountMigration {
+                    ops.append(ResolvedAction(title: "迁移到外部".localized) { onMountMigrate(item) })
+                    ops.append(ResolvedAction(title: "改用快捷方式迁出".localized) { onMigrate(item) })
+                } else {
+                    ops.append(ResolvedAction(title: "迁移到外部".localized) { onMigrate(item) })
+                    ops.append(ResolvedAction(title: "改用标准无缝模式".localized) { onMountMigrate(item) })
+                }
+            } else {
+                ops.append(ResolvedAction(title: "迁移到外部".localized) { onMigrate(item) })
+            }
+        }
+        return ops
+    }
+
+    @ViewBuilder
+    private var contextMenuItems: some View {
+        Button("在 Finder 中显示".localized) {
+            NSWorkspace.shared.activateFileViewerSelecting([item.linkedDestination ?? item.path])
+        }
+        Button("复制路径".localized) {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(item.path.path, forType: .string)
+        }
+        let ops = resolvedOperations
+        if !ops.isEmpty {
+            Divider()
+            ForEach(Array(ops.enumerated()), id: \.offset) { _, op in
+                Button(op.title, action: op.handler)
+            }
+        }
+    }
+
+    @MainActor
+    private func presentRowActionMenu() {
+        var menuItems: [AppRowActionMenu.Item] = [
+            .action(title: "在 Finder 中显示".localized) {
+                NSWorkspace.shared.activateFileViewerSelecting([item.linkedDestination ?? item.path])
+            },
+            .action(title: "复制路径".localized) {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(item.path.path, forType: .string)
+            }
+        ]
+        let ops = resolvedOperations
+        if !ops.isEmpty {
+            menuItems.append(.divider)
+            for op in ops {
+                menuItems.append(.action(title: op.title, handler: op.handler))
+            }
+        }
+        AppRowActionMenu.present(menuItems)
     }
 }
 

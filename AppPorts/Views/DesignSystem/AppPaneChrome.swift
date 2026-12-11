@@ -160,14 +160,31 @@ struct AppTableColumnHeaderBar<Content: View>: View {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.appTableCoordinateSpace) private var tableSpaceName
+    @Environment(\.appMeasuredTableRowSpan) private var measuredRowSpan
+    @State private var headerOuterSpan: AppTableHorizontalSpan?
+
+    private var resolvedLeadingInset: CGFloat {
+        guard let rowSpan = measuredRowSpan, let barSpan = headerOuterSpan, barSpan.maxX > barSpan.minX else {
+            return leadingInset
+        }
+        return max(0, rowSpan.minX - (barSpan.minX + horizontalMargin))
+    }
+
+    private var resolvedTrailingInset: CGFloat {
+        guard let rowSpan = measuredRowSpan, let barSpan = headerOuterSpan, barSpan.maxX > barSpan.minX else {
+            return trailingInset
+        }
+        return max(0, (barSpan.maxX - horizontalMargin) - rowSpan.maxX)
+    }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
         content
             .font(AppTypography.captionMedium)
             .foregroundColor(.secondary)
-            .padding(.leading, leadingInset)
-            .padding(.trailing, trailingInset)
+            .padding(.leading, resolvedLeadingInset)
+            .padding(.trailing, resolvedTrailingInset)
             .frame(height: AppMetrics.tableHeaderHeight)
             .background {
                 if reduceTransparency {
@@ -194,83 +211,27 @@ struct AppTableColumnHeaderBar<Content: View>: View {
                     lineWidth: 0.7
                 )
             )
-            .overlay(
-                shape.strokeBorder(AppPalette.hairline, lineWidth: 0.6)
-            )
+            .overlay(shape.strokeBorder(AppPalette.hairline, lineWidth: 0.6))
             .padding(.horizontal, horizontalMargin)
             .padding(.top, topPadding)
             .padding(.bottom, 4)
-    }
-}
-
-// MARK: - 悬浮底栏已选计数与一键取消选中芯片
-
-struct AppPaneSelectionChip: View {
-    let text: String
-    let onClear: () -> Void
-
-    @State private var isClearHovered = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        HStack(spacing: 6) {
-            numericSummaryText
-                .font(AppTypography.secondaryMedium)
-                .foregroundColor(.primary)
-                .monospacedDigit()
-                .padding(.leading, 6)
-
-            Button {
-                if reduceMotion {
-                    onClear()
-                } else {
-                    withAnimation(AppMotion.rowSelection) {
-                        onClear()
+            .background {
+                if let tableSpaceName {
+                    GeometryReader { proxy in
+                        let rect = proxy.frame(in: .named(tableSpaceName))
+                        Color.clear
+                            .onAppear { updateOuterSpan(rect) }
+                            .onChange(of: rect.width) { _ in updateOuterSpan(proxy.frame(in: .named(tableSpaceName))) }
+                            .onChange(of: rect.minX) { _ in updateOuterSpan(proxy.frame(in: .named(tableSpaceName))) }
                     }
                 }
-            } label: {
-                HStack(spacing: 3) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 9, weight: .bold))
-                    Text("取消".localized)
-                        .font(AppTypography.captionMedium)
-                }
-                .foregroundColor(isClearHovered ? .primary : .secondary)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(
-                    Capsule()
-                        .fill(Color.primary.opacity(isClearHovered ? 0.11 : 0.065))
-                )
-                .contentShape(Capsule())
             }
-            .buttonStyle(AppPressButtonStyle())
-            .onHover { isClearHovered = $0 }
-            .accessibilityLabel("取消".localized)
-
-            Rectangle()
-                .fill(AppPalette.hairline)
-                .frame(width: 1, height: 16)
-                .padding(.horizontal, 2)
-                .accessibilityHidden(true)
-        }
-        .transition(
-            reduceMotion
-                ? .opacity
-                : .asymmetric(
-                    insertion: .opacity.combined(with: .scale(scale: 0.92, anchor: .trailing)),
-                    removal: .opacity.combined(with: .scale(scale: 0.94, anchor: .trailing))
-                )
-        )
     }
 
-    @ViewBuilder
-    private var numericSummaryText: some View {
-        if #available(macOS 13.0, *) {
-            Text(text).contentTransition(.numericText())
-        } else {
-            Text(text)
-        }
+    private func updateOuterSpan(_ rect: CGRect) {
+        guard rect.width > 1 else { return }
+        let next = AppTableHorizontalSpan(rect: rect)
+        if headerOuterSpan != next { headerOuterSpan = next }
     }
 }
 

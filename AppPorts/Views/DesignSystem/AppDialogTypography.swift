@@ -141,4 +141,150 @@ extension View {
     func appLiquidGlassFloatingPanel(cornerRadius: CGFloat = 12) -> some View {
         modifier(AppLiquidGlassFloatingPanelModifier(cornerRadius: cornerRadius))
     }
+
+    func appMeasureTableColumns() -> some View {
+        modifier(AppTableColumnsMeasureModifier())
+    }
+}
+
+// MARK: - 列表列头与 NSTableView 行内容实时水平像素对齐
+
+struct AppTableHorizontalSpan: Equatable {
+    let minX: CGFloat
+    let maxX: CGFloat
+
+    init(rect: CGRect) {
+        self.minX = (rect.minX * 2).rounded() / 2
+        self.maxX = (rect.maxX * 2).rounded() / 2
+    }
+}
+
+struct AppTableRowSpanPreferenceKey: PreferenceKey {
+    static var defaultValue: AppTableHorizontalSpan? = nil
+
+    static func reduce(value: inout AppTableHorizontalSpan?, nextValue: () -> AppTableHorizontalSpan?) {
+        if value == nil {
+            value = nextValue()
+        }
+    }
+}
+
+private struct AppTableCoordinateSpaceKey: EnvironmentKey {
+    static let defaultValue: String? = nil
+}
+
+private struct AppMeasuredTableRowSpanKey: EnvironmentKey {
+    static let defaultValue: AppTableHorizontalSpan? = nil
+}
+
+extension EnvironmentValues {
+    var appTableCoordinateSpace: String? {
+        get { self[AppTableCoordinateSpaceKey.self] }
+        set { self[AppTableCoordinateSpaceKey.self] = newValue }
+    }
+
+    var appMeasuredTableRowSpan: AppTableHorizontalSpan? {
+        get { self[AppMeasuredTableRowSpanKey.self] }
+        set { self[AppMeasuredTableRowSpanKey.self] = newValue }
+    }
+}
+
+private struct AppTableColumnsMeasureModifier: ViewModifier {
+    @Environment(\.appTableCoordinateSpace) private var spaceName
+
+    func body(content: Content) -> some View {
+        if let spaceName {
+            content.background(
+                GeometryReader { proxy in
+                    let frame = proxy.frame(in: .named(spaceName))
+                    Color.clear.preference(
+                        key: AppTableRowSpanPreferenceKey.self,
+                        value: frame.width > 1 ? AppTableHorizontalSpan(rect: frame) : nil
+                    )
+                }
+            )
+        } else {
+            content
+        }
+    }
+}
+
+struct AppAlignedTableContainer<Content: View>: View {
+    @State private var spaceName = "AppAlignedTable-\(UUID().uuidString)"
+    @State private var measuredSpan: AppTableHorizontalSpan?
+    @ViewBuilder let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        content
+            .coordinateSpace(name: spaceName)
+            .environment(\.appTableCoordinateSpace, spaceName)
+            .environment(\.appMeasuredTableRowSpan, measuredSpan)
+            .onPreferenceChange(AppTableRowSpanPreferenceKey.self) { updated in
+                if let updated, updated != measuredSpan {
+                    measuredSpan = updated
+                }
+            }
+    }
+}
+
+// MARK: - 悬浮底栏已选计数与一键取消选中芯片
+
+struct AppPaneSelectionChip: View {
+    let text: String
+    let onClear: () -> Void
+
+    @State private var isClearHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 6) {
+            numericSummaryText
+                .font(AppTypography.secondaryMedium)
+                .foregroundColor(.primary)
+                .monospacedDigit()
+                .padding(.leading, 6)
+
+            Button {
+                if reduceMotion { onClear() }
+                else { withAnimation(AppMotion.rowSelection) { onClear() } }
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
+                    Text("取消".localized).font(AppTypography.captionMedium)
+                }
+                .foregroundColor(isClearHovered ? .primary : .secondary)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background(Capsule().fill(Color.primary.opacity(isClearHovered ? 0.11 : 0.065)))
+                .contentShape(Capsule())
+            }
+            .buttonStyle(AppPressButtonStyle())
+            .onHover { isClearHovered = $0 }
+            .accessibilityLabel("取消".localized)
+
+            Rectangle()
+                .fill(AppPalette.hairline)
+                .frame(width: 1, height: 16)
+                .padding(.horizontal, 2)
+                .accessibilityHidden(true)
+        }
+        .transition(
+            reduceMotion
+                ? .opacity
+                : .asymmetric(
+                    insertion: .opacity.combined(with: .scale(scale: 0.92, anchor: .trailing)),
+                    removal: .opacity.combined(with: .scale(scale: 0.94, anchor: .trailing))
+                )
+        )
+    }
+
+    @ViewBuilder
+    private var numericSummaryText: some View {
+        if #available(macOS 13.0, *) { Text(text).contentTransition(.numericText()) }
+        else { Text(text) }
+    }
 }

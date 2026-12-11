@@ -23,7 +23,7 @@ struct AppListColumns<Name: View, Size: View, Actions: View>: View {
     var body: some View {
         HStack(spacing: 12) {
             name.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-            size.frame(width: 78, alignment: .trailing)
+            size.frame(width: 84, alignment: .trailing)
             actions.frame(width: 28, alignment: .trailing)
         }
     }
@@ -40,13 +40,13 @@ struct AppMigrationListColumns<Name: View, Status: View, Size: View, Actions: Vi
         HStack(spacing: 12) {
             name.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             status.frame(width: 108, alignment: .leading)
-            size.frame(width: 78, alignment: .trailing)
+            size.frame(width: 84, alignment: .trailing)
             actions.frame(width: 28, alignment: .trailing)
         }
     }
 }
 
-/// Shared column widths for the Tool Directories table (`名称 | 大小 | 操作`).
+/// Shared column widths for the Tool Directories table (`名称 | 大小 | 更多操作`).
 struct ToolDirListColumns<Name: View, Size: View, Actions: View>: View {
     @ViewBuilder var name: Name
     @ViewBuilder var size: Size
@@ -56,7 +56,7 @@ struct ToolDirListColumns<Name: View, Size: View, Actions: View>: View {
         HStack(spacing: 12) {
             name.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             size.frame(width: 84, alignment: .trailing)
-            actions.frame(width: 156, alignment: .trailing)
+            actions.frame(width: 28, alignment: .trailing)
         }
     }
 }
@@ -94,7 +94,7 @@ struct AppSortableColumnButton: View {
                 Rectangle()
                     .fill(AppPalette.hairline)
                     .frame(width: 1, height: 14)
-                    .offset(x: -10)
+                    .offset(x: -6)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }
@@ -117,25 +117,17 @@ struct AppLibraryPane<Content: View>: View {
 /// Hover updates stay within the row so scrolling cannot invalidate and sort lists.
 struct AppListRowAppearance: ViewModifier {
     let isSelected: Bool
-    let index: Int
-    var showsTopDivider: Bool = true
+    var index: Int = 0
+    var showsTopDivider: Bool = false
     @State private var isHovered = false
 
     func body(content: Content) -> some View {
         content
             .listRowBackground(
-                ZStack(alignment: .top) {
-                    if showsTopDivider && index > 0 && !isSelected {
-                        Divider()
-                            .opacity(0.45)
-                            .padding(.horizontal, 16)
-                            .allowsHitTesting(false)
-                    }
-                    AppRowSelectionBackground(
-                        isSelected: isSelected,
-                        isHovered: isHovered
-                    )
-                }
+                AppRowSelectionBackground(
+                    isSelected: isSelected,
+                    isHovered: isHovered
+                )
             )
             .onHover { hovering in
                 if isHovered != hovering { isHovered = hovering }
@@ -206,6 +198,7 @@ struct AppListSelectionAppearance: NSViewRepresentable {
         private func applyTableAppearance(_ table: NSTableView) {
             table.focusRingType = .none
             table.allowsEmptySelection = true
+            if !table.gridStyleMask.isEmpty { table.gridStyleMask = [] }
             if table.selectionHighlightStyle != .none { table.selectionHighlightStyle = .none }
             if table.backgroundColor != .clear { table.backgroundColor = .clear }
             if let scrollView = table.enclosingScrollView, scrollView.drawsBackground {

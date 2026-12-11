@@ -132,8 +132,7 @@ struct MigrationTaskList: View {
                 } else {
                     ScrollView {
                         LazyVStack(spacing: isEmbedded ? 4 : 6) {
-                            ForEach(Array(center.jobs.reversed().enumerated()), id: \.element.id) { indexed in
-                                let job = indexed.element
+                            ForEach(Array(center.jobs.reversed()), id: \.id) { job in
                                 let isRowSelected = selection.contains(job.id)
                                 MigrationTaskRow(job: job, center: center, selected: Binding(
                                     get: { isRowSelected },
@@ -142,9 +141,6 @@ struct MigrationTaskList: View {
                                             if value { selection.insert(job.id) } else { selection.remove(job.id) }
                                         }
                                     }), isEmbedded: isEmbedded)
-                                if isEmbedded && indexed.offset < center.jobs.count - 1 && !isRowSelected {
-                                    Divider().opacity(0.45).padding(.horizontal, 14)
-                                }
                             }
                         }
                         .padding(10)

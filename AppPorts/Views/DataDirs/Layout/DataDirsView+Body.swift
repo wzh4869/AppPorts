@@ -188,6 +188,7 @@ extension DataDirsView {
         }
         // 确认弹窗
         .warningSheet($confirmRequest)
+        .warningSheet($toolDirCarrierChoiceRequest)
         .warningSheet($managedLinkNormalizationRequest)
         .warningSheet($migrationRiskRequest)
         .warningSheet($mountMigrationRequest)

@@ -291,4 +291,101 @@ extension DataDirsView {
             .help(String(format: "排序：%@".localized, selectedMode.localizedTitle))
         }
     }
+
+    // MARK: - 工具目录悬浮底部操作栏
+
+    func pruneHiddenToolDirSelections() {
+        selectedToolDirIDs.formIntersection(Set(filteredDotFolderItems.map(\.id)))
+    }
+
+    func isToolDirItemMigratable(_ item: DataDirItem) -> Bool {
+        guard item.isMigratable,
+              item.status != DataDirStatus.parentRestricted,
+              item.status == DataDirStatus.local || item.status == DataDirStatus.restored,
+              activeJob(for: item) == nil else { return false }
+        return true
+    }
+
+    func isToolDirItemRestorable(_ item: DataDirItem) -> Bool {
+        guard activeJob(for: item) == nil else { return false }
+        if DataDirStatus.mountStatuses.contains(item.status) { return true }
+        if !item.isMigratable && item.hasMountTransferRecord { return true }
+        return item.canRestore
+    }
+
+    func isToolDirItemRelinkable(_ item: DataDirItem) -> Bool {
+        activeJob(for: item) == nil && item.status == "待接回" && item.linkedDestination != nil
+    }
+
+    @ViewBuilder
+    func toolDirsFloatingActionBar(visibleItems: [DataDirItem]) -> some View {
+        let selectedItems = visibleItems.filter { selectedToolDirIDs.contains($0.id) }
+        let migratable = selectedItems.filter(isToolDirItemMigratable)
+        let restorable = selectedItems.filter(isToolDirItemRestorable)
+        let relinkable = selectedItems.filter(isToolDirItemRelinkable)
+
+        AppPaneActionBar(animationToken: selectedToolDirIDs.count) {
+            if !selectedToolDirIDs.isEmpty {
+                AppPaneSelectionChip(
+                    text: "%lld 个目录".localizedFormat(Int64(selectedToolDirIDs.count)),
+                    onClear: { selectedToolDirIDs.removeAll() }
+                )
+            }
+        } trailing: {
+            switch toolDirsScopeFilter {
+            case .local:
+                Button {
+                    performSelectedToolDirsMigration(migratable)
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(toolDirsMigrateTitle(selected: selectedItems, migratable: migratable))
+                        Image(systemName: "arrow.right").font(AppIconMetrics.action)
+                    }
+                    .frame(minWidth: 108)
+                }
+                .buttonStyle(AppListPrimaryButtonStyle())
+                .disabled(migratable.isEmpty)
+            case .migrated:
+                Button {
+                    performSelectedToolDirsRestore(restorable)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrow.uturn.backward").font(AppIconMetrics.action)
+                        Text(restorable.count > 1
+                             ? "还原 %lld 个文件夹".localizedFormat(Int64(restorable.count))
+                             : "还原到本地".localized)
+                    }
+                    .frame(minWidth: 104)
+                }
+                .buttonStyle(AppListPrimaryButtonStyle())
+                .disabled(restorable.isEmpty)
+
+                if visibleItems.contains(where: { $0.status == "待接回" }) {
+                    Button {
+                        performSelectedToolDirsRelink(relinkable)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "link").font(AppIconMetrics.action)
+                            Text(relinkable.count > 1
+                                 ? "恢复 %lld 个目录连接".localizedFormat(Int64(relinkable.count))
+                                 : "恢复连接".localized)
+                        }
+                        .frame(minWidth: 96)
+                    }
+                    .buttonStyle(AppListPrimaryButtonStyle())
+                    .disabled(relinkable.isEmpty)
+                }
+            }
+        }
+    }
+
+    private func toolDirsMigrateTitle(selected: [DataDirItem], migratable: [DataDirItem]) -> String {
+        if selected.isEmpty { return "迁移到外部".localized }
+        if migratable.isEmpty {
+            if selected.contains(where: { activeJob(for: $0) != nil }) { return "查看进度".localized }
+            return "不可迁移".localized
+        }
+        if migratable.count == 1 { return "迁移到外部".localized }
+        return "迁移 %lld 个文件夹".localizedFormat(Int64(migratable.count))
+    }
 }

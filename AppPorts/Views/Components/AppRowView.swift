@@ -74,6 +74,7 @@ struct AppRowView: View {
         } actions: {
             rowActions
         }
+        .appMeasureTableColumns()
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.vertical, 6)
         .padding(.horizontal, 12)
