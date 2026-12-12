@@ -6,13 +6,24 @@ import Testing
 struct MountMigrationPreflightTests {
     private let destination = URL(fileURLWithPath: "/Volumes/hano/AppPorts")
     private let gigabyte: Int64 = 1_000_000_000
+    private let apfsRoute = BackingRouteDecision(strategy: .apfsSubvolume, reason: .defaultAPFS)
+    private let poolRoute = BackingRouteDecision(
+        strategy: .sharedPoolSparseBundle, reason: .nonAPFSFileSystem
+    )
+
+    private func preflight(_ probe: FakeProbe, classic: Bool = false) -> MountMigrationPreflight {
+        MountMigrationPreflight(
+            probe: probe.probe,
+            configuration: .init(isClassicModeEnabled: classic, poolPolicy: PoolPolicy())
+        )
+    }
 
     // MARK: 检查
 
     @Test("No destination is reported before any disk query")
     func noDestination() async {
         let probe = FakeProbe()
-        let outcome = await MountMigrationPreflight(probe: probe.probe).evaluate(destination: nil, dataBytes: gigabyte)
+        let outcome = await preflight(FakeProbe()).evaluate(destination: nil, dataBytes: gigabyte)
         #expect(outcome == .noDestination)
         #expect(probe.volumeQueries == 0)
     }
@@ -20,7 +31,7 @@ struct MountMigrationPreflightTests {
     @Test("A disconnected destination is reported without asking diskutil")
     func disconnectedDestination() async {
         let probe = FakeProbe(pathExists: false)
-        let outcome = await MountMigrationPreflight(probe: probe.probe).evaluate(destination: destination, dataBytes: gigabyte)
+        let outcome = await preflight(probe).evaluate(destination: destination, dataBytes: gigabyte)
         #expect(outcome == .destinationUnavailable)
         #expect(probe.volumeQueries == 0)
     }
@@ -32,24 +43,58 @@ struct MountMigrationPreflightTests {
         #expect(outcome == .destinationUnavailable)
     }
 
-    @Test("Non-APFS drives carry their file system back to the guidance", arguments: ["exfat", "ntfs", "hfs", "msdos"])
-    func nonAPFS(filesystem: String) async {
+    @Test("Non-APFS drives keep their file system for the guidance only while classic mode is on",
+          arguments: ["exfat", "ntfs", "hfs", "msdos"])
+    func nonAPFSInClassicMode(filesystem: String) async {
         let probe = FakeProbe(info: volume(filesystem: filesystem, container: nil))
-        let outcome = await MountMigrationPreflight(probe: probe.probe).evaluate(destination: destination, dataBytes: gigabyte)
+        let outcome = await preflight(probe, classic: true).evaluate(destination: destination, dataBytes: gigabyte)
         #expect(outcome == .notAPFS(filesystem: filesystem))
+    }
+
+    @Test("Non-APFS drives are ready through sparse bundles outside classic mode",
+          arguments: ["exfat", "ntfs", "hfs", "msdos"])
+    func nonAPFSRoutesToSparseBundle(filesystem: String) async {
+        let probe = FakeProbe(info: volume(filesystem: filesystem, container: nil), available: 100 * gigabyte)
+        let outcome = await preflight(probe).evaluate(destination: destination, dataBytes: gigabyte)
+        var expectedRoute = poolRoute
+        if filesystem == "hfs" {
+            expectedRoute = BackingRouteDecision(strategy: .sharedPoolSparseBundle, reason: .nonAPFSFileSystem,
+                                                 warnings: [.hfsPlusConvertibleToAPFS])
+        }
+        #expect(outcome == .ready(availableBytes: 100 * gigabyte, route: expectedRoute))
+    }
+
+    @Test("An exFAT drive uses a managed sparse image by default and an encrypted image when requested")
+    func nonAPFSStrategyFollowsEncryptionChoice() async {
+        let probe = FakeProbe(info: volume(filesystem: "exfat", container: nil))
+        let outcome = await preflight(probe).evaluate(destination: destination, dataBytes: gigabyte)
+        guard case .ready(_, let route) = outcome else {
+            Issue.record("expected a ready sparse bundle route, got \(outcome)")
+            return
+        }
+        #expect(route.strategy == .sharedPoolSparseBundle)
+        #expect(route.warnings.isEmpty)
+
+        let encrypted = await preflight(probe).evaluate(destination: destination, dataBytes: gigabyte, wantsPerAppEncryption: true)
+        guard case .ready(_, let encryptedRoute) = encrypted else {
+            Issue.record("expected a ready encrypted route, got \(encrypted)")
+            return
+        }
+        #expect(encryptedRoute.strategy == .encryptedStandaloneSparseBundle)
+        #expect(encryptedRoute.reason == .perAppEncryption)
     }
 
     @Test("Encrypted APFS is refused so data never silently loses its protection")
     func encryptedAPFS() async {
         let probe = FakeProbe(info: volume(encrypted: true))
-        let outcome = await MountMigrationPreflight(probe: probe.probe).evaluate(destination: destination, dataBytes: gigabyte)
+        let outcome = await preflight(probe).evaluate(destination: destination, dataBytes: gigabyte)
         #expect(outcome == .encrypted)
     }
 
     @Test("Too little free space is reported with the required and available sizes")
     func insufficientSpace() async {
         let probe = FakeProbe(available: gigabyte)
-        let outcome = await MountMigrationPreflight(probe: probe.probe).evaluate(destination: destination, dataBytes: 5 * gigabyte)
+        let outcome = await preflight(probe).evaluate(destination: destination, dataBytes: 5 * gigabyte)
         #expect(outcome == .insufficientSpace(
             requiredBytes: ContainerVolumeMigrator.requiredFreeBytes(forDataBytes: 5 * gigabyte),
             availableBytes: gigabyte
@@ -60,14 +105,98 @@ struct MountMigrationPreflightTests {
     func unknownSizeSkipsSpaceCheck() async {
         let probe = FakeProbe(available: 1)
         let outcome = await MountMigrationPreflight(probe: probe.probe).evaluate(destination: destination, dataBytes: 0)
-        #expect(outcome == .ready(availableBytes: 1))
+        #expect(outcome == .ready(availableBytes: 1, route: apfsRoute))
     }
 
     @Test("Unencrypted APFS with enough space is ready")
     func ready() async {
         let probe = FakeProbe(available: 100 * gigabyte)
         let outcome = await MountMigrationPreflight(probe: probe.probe).evaluate(destination: destination, dataBytes: gigabyte)
-        #expect(outcome == .ready(availableBytes: 100 * gigabyte))
+        #expect(outcome == .ready(availableBytes: 100 * gigabyte, route: apfsRoute))
+    }
+
+    // MARK: 与迁移器路由一致
+
+    @Test("The preflight reads the same storage preferences the migrator routes with")
+    func currentConfigurationMirrorsPreferences() {
+        // 其他测试套件可能正在改写并恢复这些设置，读到中间状态时重新读一遍再下结论。
+        var matches = false
+        for _ in 0..<5 {
+            matches = Self.sameStorageSettings(.current, as: preferenceSnapshot())
+            if matches { break }
+        }
+        #expect(matches)
+    }
+
+    private static func sameStorageSettings(
+        _ lhs: MountMigrationPreflight.Configuration,
+        as rhs: MountMigrationPreflight.Configuration
+    ) -> Bool {
+        lhs == rhs
+    }
+
+    @Test("Preflight and router agree on APFS, non-APFS disks, and per-app encryption",
+          arguments: RouteScenario.all)
+    func preflightMatchesRouter(scenario: RouteScenario) async {
+        let probe = FakeProbe(info: volume(filesystem: scenario.filesystem, container: scenario.container,
+                                           encrypted: scenario.encrypted))
+        let preflight = MountMigrationPreflight(
+            probe: probe.probe,
+            configuration: scenario.configuration
+        )
+        // 这个路径在磁盘上不存在，预检只能采用假探针给出的格式，结果不依赖运行测试的机器。
+        let outcome = await preflight.evaluate(
+            destination: URL(fileURLWithPath: "/Volumes/track-g-preflight-\(UUID().uuidString)"),
+            dataBytes: gigabyte, wantsPerAppEncryption: scenario.wantsPerAppEncryption)
+
+        let isAPFS = scenario.container != nil
+        let expected = BackingEngineRouter().resolve(BackingRouteInput(
+            destination: destination,
+            fileSystem: isAPFS ? .apfs : BackingEngineRouter.fileSystem(forType: scenario.filesystem),
+            dataBytes: gigabyte,
+            wantsPerAppEncryption: scenario.wantsPerAppEncryption,
+            isClassicModeEnabled: isAPFS ? false : scenario.configuration.isClassicModeEnabled,
+            poolPolicy: scenario.configuration.poolPolicy))
+
+        guard case .ready(_, let route) = outcome else {
+            #expect(expected.strategy == nil, "\(scenario.name): the router offered \(expected)")
+            return
+        }
+        #expect(route == expected, "\(scenario.name): preflight \(route), router \(expected)")
+        #expect(route.strategy?.engineKind == scenario.engine, "\(scenario.name)")
+    }
+
+    private func preferenceSnapshot() -> MountMigrationPreflight.Configuration {
+        MountMigrationPreflight.Configuration(
+            isClassicModeEnabled: MigrationPreferences.isClassicDataMigrationActive,
+            poolPolicy: PoolPolicy()
+        )
+    }
+
+    struct RouteScenario: Sendable {
+        let name: String
+        var filesystem = "apfs"
+        var container: String? = "disk7"
+        var encrypted = false
+        var wantsPerAppEncryption = false
+        var classic = false
+        var engine: BackingEngineKind = .apfsSubvolume
+
+        var configuration: MountMigrationPreflight.Configuration {
+            MountMigrationPreflight.Configuration(isClassicModeEnabled: classic, poolPolicy: PoolPolicy())
+        }
+
+        static let all: [RouteScenario] = [
+            RouteScenario(name: "exFAT", filesystem: "exfat", container: nil, engine: .sparseBundle),
+            RouteScenario(name: "HFS+", filesystem: "hfs", container: nil, engine: .sparseBundle),
+            RouteScenario(name: "NTFS", filesystem: "ntfs", container: nil, engine: .sparseBundle),
+            RouteScenario(name: "per-app encryption", wantsPerAppEncryption: true, engine: .sparseBundle),
+            RouteScenario(name: "per-app encryption on an encrypted disk",
+                          encrypted: true, wantsPerAppEncryption: true, engine: .sparseBundle),
+            RouteScenario(name: "APFS stays APFS", engine: .apfsSubvolume),
+            RouteScenario(name: "classic mode on APFS", classic: true),
+            RouteScenario(name: "classic mode on exFAT", filesystem: "exfat", container: nil, classic: true),
+        ]
     }
 
     // MARK: 引导
@@ -92,7 +221,7 @@ struct MountMigrationPreflightTests {
 
     @Test("A ready destination explains the change and offers one primary action")
     func readyGuidance() {
-        let guidance = makeGuidance(.ready(availableBytes: nil))
+        let guidance = makeGuidance(.ready(availableBytes: nil, route: apfsRoute))
         #expect(guidance.isReady)
         #expect(guidance.actions.map(\.kind) == [.migrate])
         #expect(guidance.actions.first?.isPrimary == true)
@@ -106,13 +235,27 @@ struct MountMigrationPreflightTests {
     @Test("Without a known size the ready guidance leaves out the space bullet")
     func readyGuidanceWithoutSize() {
         let guidance = MountMigrationGuidance.make(
-            outcome: .ready(availableBytes: nil),
+            outcome: .ready(availableBytes: nil, route: apfsRoute),
             appName: "WeChat",
             dataSize: nil,
             sourcePath: "~/Library/Containers/com.tencent.xinWeChat",
             destinationPath: destination.path
         )
         #expect(guidance.bullets.contains { $0.icon == "internaldrive" } == false)
+    }
+
+    @Test("A sparse bundle route explains the image file and offers encryption as a second choice")
+    func sparseBundleGuidance() {
+        let guidance = makeGuidance(.ready(availableBytes: nil, route: poolRoute))
+        #expect(guidance.isReady)
+        #expect(guidance.actions.map(\.kind) == [.migrate, .encryptedMigrate])
+        #expect(guidance.bullets.contains { $0.text == "数据保存在外部存储上的独立镜像文件里，按实际大小占用空间，平时不会出现在 Finder 边栏和桌面".localized })
+        #expect(guidance.detail?.hasSuffix("挂载迁移".localized + " · " + "APFS 镜像文件".localized) == true)
+
+        let encryptedRoute = BackingRouteDecision(strategy: .encryptedStandaloneSparseBundle, reason: .perAppEncryption)
+        let encrypted = makeGuidance(.ready(availableBytes: nil, route: encryptedRoute))
+        #expect(encrypted.actions.map(\.kind) == [.migrate])
+        #expect(encrypted.bullets.contains { $0.text == "数据保存在外部存储上的独立加密镜像里，没有密码无法读取".localized })
     }
 
     @Test("Drives that need changes lead with keeping things as they are", arguments: [
@@ -263,7 +406,8 @@ struct MountMigrationPreflightTests {
                     self.lock.lock(); self.queries += 1; self.lock.unlock()
                     return self.info
                 },
-                availableCapacity: { _ in self.available }
+                availableCapacity: { _ in self.available },
+                mountPoint: { _ in "/Volumes/hano" }
             )
         }
     }

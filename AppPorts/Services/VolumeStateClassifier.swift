@@ -102,8 +102,15 @@ struct VolumeStateClassifier: Sendable {
             remember(transfer.sourceIdentity.volumeUUID)
             remember(transfer.recoveryMountRecord?.volumeUUID)
         }
+        // An unmounted pool subvolume or an offline image host still carries the
+        // AppPorts name prefix; without its UUID it would read as unidentified.
+        for pool in records.pools {
+            pool.volumeUUIDs.forEach(remember)
+            remember(pool.backingVolumeUUID)
+        }
         for record in records.mounts {
             remember(record.volumeUUID)
+            remember(record.backingVolumeUUID)
             let volume = snapshot.volumes[record.volumeUUID.uppercased()]
             let entry = observe(record.mountPointURL)
             let state: VolumeStateClass

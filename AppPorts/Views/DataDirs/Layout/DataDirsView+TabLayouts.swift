@@ -23,21 +23,31 @@ extension DataDirsView {
                     ToolDirListColumns {
                         AppSortableColumnButton(
                             title: "名称".localized,
-                            isSelected: toolDirsSort.option == .name,
-                            ascending: toolDirsSort.ascending,
+                            isSelected: toolDirectorySortMode == .alphabetical,
+                            ascending: toolDirsSort != .nameDescending,
                             alignment: .leading
                         ) {
-                            toolDirsSort.select(.name)
+                            if toolDirectorySortMode == .alphabetical {
+                                toolDirsSort = toolDirsSort == .nameDescending ? .nameAscending : .nameDescending
+                            } else {
+                                toolDirectorySortMode = .alphabetical
+                                toolDirsSort = .nameAscending
+                            }
                         }
                     } size: {
                         AppSortableColumnButton(
                             title: "大小".localized,
-                            isSelected: toolDirsSort.option == .size,
-                            ascending: toolDirsSort.ascending,
+                            isSelected: toolDirectorySortMode == .size,
+                            ascending: toolDirsSort == .sizeAscending,
                             alignment: .trailing,
                             showsLeadingDivider: true
                         ) {
-                            toolDirsSort.select(.size)
+                            if toolDirectorySortMode == .size {
+                                toolDirsSort = toolDirsSort == .sizeAscending ? .sizeDescending : .sizeAscending
+                            } else {
+                                toolDirectorySortMode = .size
+                                toolDirsSort = .sizeDescending
+                            }
                         }
                     } actions: {
                         Color.clear.frame(height: 1)

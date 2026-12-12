@@ -94,9 +94,9 @@ struct CustomDirsView: View {
     @State var selectedLocalIDs: Set<String> = []
     @State var selectedExternalIDs: Set<String> = []
     @State var isScanning = false
+    @State var areMigrationRecordsReady = false
     @State var refreshRequestID: UUID?
     @State var directoryRefreshTask: Task<Void, Never>?
-    @State var recordRefreshTask: Task<Void, Never>?
     @State var isVisible = false
     @State var showAddSheet = false
     @State var showError = false

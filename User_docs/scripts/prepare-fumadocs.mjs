@@ -178,6 +178,7 @@ if (process.argv[1] === import.meta.filename) {
   }
   await writeFile(path.join(root, '.content/manifest.json'), JSON.stringify(manifest, null, 2));
   await cp(path.join(input, 'public'), path.join(root, 'public'), { recursive: true });
+  await cp(path.join(input, 'public/latest.json'), path.join(root, 'public/latest-feed.json'));
   await cp(path.join(root, '../sponsors.json'), path.join(root, 'public/sponsors.json'));
   console.log(`Prepared ${manifest.length} pages in ${languages.length} languages and public assets.`);
 }

@@ -34,4 +34,24 @@ struct MigrationPreferencesTests {
         #expect(MigrationPreferences.dismissedSignatureRepairApps == ["/Applications/A.app", "/Applications/B.app"])
         #expect(defaults.stringArray(forKey: MigrationPreferences.dismissedSignatureRepairKey) == ["/Applications/A.app", "/Applications/B.app"])
     }
+
+    @Test("Default launch page defaults to overview and round-trips all five pages")
+    func defaultLaunchPageRoundTrip() {
+        let defaults = UserDefaults.standard
+        let previous = defaults.object(forKey: MigrationPreferences.defaultLaunchPageKey)
+        defer {
+            if let previous { defaults.set(previous, forKey: MigrationPreferences.defaultLaunchPageKey) }
+            else { defaults.removeObject(forKey: MigrationPreferences.defaultLaunchPageKey) }
+        }
+
+        defaults.removeObject(forKey: MigrationPreferences.defaultLaunchPageKey)
+        #expect(MigrationPreferences.defaultLaunchPage == .overview)
+        #expect(MigrationPreferences.LaunchPagePreference.allCases == [.overview, .apps, .appDirs, .toolDirs, .customDirs])
+
+        for page in MigrationPreferences.LaunchPagePreference.allCases {
+            MigrationPreferences.defaultLaunchPage = page
+            #expect(MigrationPreferences.defaultLaunchPage == page)
+            #expect(defaults.string(forKey: MigrationPreferences.defaultLaunchPageKey) == page.rawValue)
+        }
+    }
 }

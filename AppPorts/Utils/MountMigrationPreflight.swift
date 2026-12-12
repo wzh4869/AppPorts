@@ -17,14 +17,35 @@ import Foundation
 /// 迁移器执行时仍会再查一遍，这里只负责提前告诉用户。
 struct MountMigrationPreflight: Sendable {
 
+    /// 预检与存储引擎路由所需的输入；默认读取当前设置。
+    struct Configuration: Equatable, Sendable {
+        var isClassicModeEnabled: Bool
+        var poolPolicy: PoolPolicy
+
+        init(isClassicModeEnabled: Bool = false, poolPolicy: PoolPolicy = PoolPolicy()) {
+            self.isClassicModeEnabled = isClassicModeEnabled
+            self.poolPolicy = poolPolicy
+        }
+
+        static var current: Configuration {
+            Configuration(
+                isClassicModeEnabled: MigrationPreferences.isClassicDataMigrationActive,
+                poolPolicy: PoolPolicy()
+            )
+        }
+
+        /// 旧行为：只允许 APFS 盘挂载迁移，不使用镜像文件。
+        static let physicalOnly = Configuration(isClassicModeEnabled: true, poolPolicy: PoolPolicy())
+    }
+
     enum Outcome: Equatable, Sendable {
-        /// 可以迁移；`availableBytes` 查不到时为 nil
-        case ready(availableBytes: Int64?)
+        /// 可以迁移；`availableBytes` 查不到时为 nil，`route` 说明数据会放在哪里
+        case ready(availableBytes: Int64?, route: BackingRouteDecision)
         /// 还没选外部存储
         case noDestination
         /// 选了但读不到（没连接、已推出）
         case destinationUnavailable
-        /// 不是 APFS（exFAT、NTFS、HFS+ 等）；`filesystem` 是 diskutil 给出的原始类型
+        /// 经典模式开启且不是 APFS：镜像文件不可用；`filesystem` 是 diskutil 给出的原始类型
         case notAPFS(filesystem: String?)
         /// 可以迁移到加密 APFS；开始前需为新数据卷设置密码
         case encrypted
@@ -37,23 +58,53 @@ struct MountMigrationPreflight: Sendable {
         var pathExists: @Sendable (URL) -> Bool
         var volumeInfo: @Sendable (URL) async -> DiskUtility.VolumeInfo?
         var availableCapacity: @Sendable (URL) -> Int64?
+        var mountPoint: @Sendable (URL) -> String?
+
+        init(
+            pathExists: @escaping @Sendable (URL) -> Bool,
+            volumeInfo: @escaping @Sendable (URL) async -> DiskUtility.VolumeInfo?,
+            availableCapacity: @escaping @Sendable (URL) -> Int64?,
+            mountPoint: @escaping @Sendable (URL) -> String? = { DiskUtility.mountedVolumePath(containing: $0) }
+        ) {
+            self.pathExists = pathExists
+            self.volumeInfo = volumeInfo
+            self.availableCapacity = availableCapacity
+            self.mountPoint = mountPoint
+        }
     }
 
     let probe: Probe
+    let configuration: Configuration
+    let router: any BackingRouteResolving
 
-    init(probe: Probe = .live) {
+    init(
+        probe: Probe = .live,
+        configuration: Configuration = .current,
+        router: any BackingRouteResolving = BackingEngineRouter()
+    ) {
         self.probe = probe
+        self.configuration = configuration
+        self.router = router
     }
 
     /// - Parameters:
     ///   - destination: 用户选择的外部存储路径
     ///   - dataBytes: 要迁移的数据大小；未知时传 0，此时不检查空间
-    func evaluate(destination: URL?, dataBytes: Int64) async -> Outcome {
+    ///   - wantsPerAppEncryption: 用户为这个应用选择了独立加密
+    func evaluate(destination: URL?, dataBytes: Int64, wantsPerAppEncryption: Bool = false) async -> Outcome {
         guard let destination else { return .noDestination }
         guard probe.pathExists(destination), let info = await probe.volumeInfo(destination) else {
             return .destinationUnavailable
         }
-        guard info.isAPFS, info.apfsContainerReference != nil else {
+        let isAPFS = info.isAPFS && info.apfsContainerReference != nil
+        var route = resolveRoute(destination: destination, info: info, dataBytes: dataBytes, isAPFS: isAPFS,
+                          classicEnabled: configuration.isClassicModeEnabled, wantsPerAppEncryption: wantsPerAppEncryption)
+        // 经典模式只影响非 APFS 盘：APFS 上的物理子卷迁移不受它限制。
+        if isAPFS, route.strategy == nil, route.reason == .classicModeActive {
+            route = resolveRoute(destination: destination, info: info, dataBytes: dataBytes, isAPFS: isAPFS,
+                          classicEnabled: false, wantsPerAppEncryption: wantsPerAppEncryption)
+        }
+        guard let strategy = route.strategy else {
             return .notAPFS(filesystem: info.filesystemType)
         }
         let available = probe.availableCapacity(destination)
@@ -63,7 +114,28 @@ struct MountMigrationPreflight: Sendable {
                 return .insufficientSpace(requiredBytes: required, availableBytes: available)
             }
         }
-        return info.isEncrypted ? .encrypted : .ready(availableBytes: available)
+        if info.isEncrypted, strategy.engineKind == .apfsSubvolume { return .encrypted }
+        return .ready(availableBytes: available, route: route)
+    }
+
+    private func resolveRoute(destination: URL, info: DiskUtility.VolumeInfo, dataBytes: Int64,
+                       isAPFS: Bool, classicEnabled: Bool, wantsPerAppEncryption: Bool) -> BackingRouteDecision {
+        let fileSystem: BackingDestinationFileSystem? = isAPFS
+            ? .apfs
+            : BackingEngineRouter.detectFileSystem(at: destination)
+                ?? info.filesystemType.map { BackingEngineRouter.fileSystem(forType: $0) }
+        let input = BackingRouteInput(
+            destination: destination,
+            fileSystem: fileSystem,
+            isSystemRoot: probe.mountPoint(destination) == "/",
+            dataBytes: dataBytes,
+            wantsPerAppEncryption: wantsPerAppEncryption,
+            isClassicModeEnabled: classicEnabled,
+            poolPolicy: configuration.poolPolicy
+        )
+        let decision = router.resolve(input)
+        BackingEngineRouter().log(decision, input: input)
+        return decision
     }
 }
 
@@ -132,6 +204,8 @@ struct MountMigrationGuidance: Equatable {
         enum Kind: Equatable {
             /// 开始迁移
             case migrate
+            /// 为这个应用启用独立加密后再迁移
+            case encryptedMigrate
             /// 选择（其他）外部存储
             case chooseDestination
             /// 打开文档里对应的说明（页面路径与页内锚点，见 `DocumentationLink`）
@@ -162,6 +236,13 @@ struct MountMigrationGuidance: Equatable {
     /// 取消按钮文案。不能迁移时是「保留现状」，强调什么都不做也可以。
     let cancelTitle: String
 
+    private static func storageBullet(for strategy: BackingStorageStrategy) -> String {
+        if strategy.isEncrypted {
+            return "数据保存在外部存储上的独立加密镜像里，没有密码无法读取".localized
+        }
+        return "数据保存在外部存储上的独立镜像文件里，按实际大小占用空间，平时不会出现在 Finder 边栏和桌面".localized
+    }
+
     /// 用户认得的是盘名（`/Volumes/hano/AppPorts` 里的 hano），不是其中的文件夹名。
     static func driveName(for path: String) -> String {
         let components = URL(fileURLWithPath: path).standardizedFileURL.pathComponents
@@ -189,20 +270,42 @@ struct MountMigrationGuidance: Equatable {
         )
 
         switch outcome {
-        case .ready:
-            var bullets = [
-                Bullet(icon: "checkmark.shield", text: "不会抹掉或重新分区外部存储，盘上现有文件保持不变".localized),
-                Bullet(icon: "eye.slash", text: "新建的数据卷与盘上其他内容共享剩余空间，平时不会出现在 Finder 边栏和桌面".localized),
-                Bullet(icon: "hand.raised", text: String(format: "迁移后第一次打开「%@」时，系统会询问是否允许访问可移动宗卷，请点「允许」".localized, appName)),
-                Bullet(icon: "cable.connector", text: String(format: "使用「%@」前先连接这块外部存储。未连接时应用可能无法访问数据，连接后 AppPorts 会尝试重新挂载。".localized, appName)),
-                Bullet(icon: "lock.open", text: "这块外部存储没有加密：盘丢失时，别人可以读取迁移过去的数据".localized)
-            ]
+        case .ready(_, let route):
+            let strategy = route.strategy ?? .apfsSubvolume
+            var bullets: [Bullet] = []
             if let dataSize {
-                bullets.insert(Bullet(icon: "internaldrive", text: String(format: "本机将释放约 %@ 空间".localized, dataSize)), at: 0)
+                bullets.append(Bullet(icon: "internaldrive", text: String(format: "本机将释放约 %@ 空间".localized, dataSize)))
+            }
+            bullets.append(Bullet(icon: "checkmark.shield", text: "不会抹掉或重新分区外部存储，盘上现有文件保持不变".localized))
+            if strategy.engineKind == .sparseBundle {
+                bullets.append(Bullet(icon: "externaldrive", text: Self.storageBullet(for: strategy)))
+            } else {
+                bullets.append(Bullet(icon: "eye.slash", text: "新建的数据卷与盘上其他内容共享剩余空间，平时不会出现在 Finder 边栏和桌面".localized))
+            }
+            if route.warnings.contains(.networkSingleMacWriterOnly) {
+                bullets.append(Bullet(icon: "network", text: "网络存储同一时间只能由一台 Mac 使用这些数据，其他电脑请不要同时打开".localized))
+            }
+            if route.warnings.contains(.heavyAppOnSparseBundlePerformance) {
+                bullets.append(Bullet(icon: "speedometer", text: "这个应用的数据较大，放在镜像文件里读写可能比 APFS 卷慢一些".localized))
+            }
+            bullets.append(Bullet(icon: "hand.raised", text: String(format: "迁移后第一次打开「%@」时，系统会询问是否允许访问可移动宗卷，请点「允许」".localized, appName)))
+            bullets.append(Bullet(icon: "cable.connector", text: String(format: "使用「%@」前先连接这块外部存储。未连接时应用可能无法访问数据，连接后 AppPorts 会尝试重新挂载。".localized, appName)))
+            if strategy.isEncrypted {
+                bullets.append(Bullet(icon: "key", text: "可以选择保存到本机钥匙串，以便登录或连接外置盘后自动解锁。".localized))
+            } else {
+                bullets.append(Bullet(icon: "lock.open", text: "这块外部存储没有加密：盘丢失时，别人可以读取迁移过去的数据".localized))
+            }
+            if route.warnings.contains(.hfsPlusConvertibleToAPFS) {
+                bullets.append(Bullet(icon: "arrow.triangle.2.circlepath", text: "想把这块盘改成 APFS：Mac OS 扩展（HFS+）可以用「磁盘工具」无损转换为 APFS，转换前请先备份".localized))
+            }
+            let engineLabel = strategy.engineKind == .sparseBundle ? "APFS 镜像文件".localized : "APFS"
+            var actions = [Action(kind: .migrate, title: "迁移数据".localized, isPrimary: true)]
+            if !strategy.isEncrypted, strategy.engineKind == .sparseBundle {
+                actions.append(Action(kind: .encryptedMigrate, title: "加密后迁移…".localized, isPrimary: false))
             }
             return MountMigrationGuidance(
                 title: String(format: "迁移「%@」的数据".localized, appName),
-                icon: "externaldrive.badge.plus",
+                icon: strategy.isEncrypted ? "lock.shield" : "externaldrive.badge.plus",
                 isReady: true,
                 intro: String(
                     format: "将「%@」的数据迁移到外部存储「%@」，保留原始签名。应用继续使用原来的数据位置。".localized,
@@ -210,8 +313,8 @@ struct MountMigrationGuidance: Equatable {
                     destinationName
                 ),
                 bullets: bullets,
-                detail: paths + "\n" + "挂载迁移".localized + " · APFS",
-                actions: [Action(kind: .migrate, title: "迁移数据".localized, isPrimary: true)],
+                detail: paths + "\n" + "挂载迁移".localized + " · " + engineLabel,
+                actions: actions,
                 cancelTitle: "取消".localized
             )
 

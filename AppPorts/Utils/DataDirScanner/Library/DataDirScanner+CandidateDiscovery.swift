@@ -219,7 +219,12 @@ extension DataDirScanner {
     }
 
     /// Discover at most two levels without letting a recursive enumerator open deeper nodes.
-    func findMatchingDirs(in baseURL: URL, matchProfile: AppMatchProfile) -> [URL] {
+    func findMatchingDirs(
+        in baseURL: URL,
+        type: DataDirType,
+        matchProfile: AppMatchProfile,
+        isExternalMirror: Bool = false
+    ) -> [URL] {
         guard !Task.isCancelled, fileManager.fileExists(atPath: baseURL.path) else { return [] }
         var matched: [URL] = []
 
@@ -250,32 +255,52 @@ extension DataDirScanner {
             }
         }
 
-        func inspect(_ url: URL, depth: Int, parentName: String?) -> Bool {
-            guard !Task.isCancelled else { return false }
+        func inspect(
+            _ url: URL,
+            depth: Int,
+            parentName: String?,
+            parentMatched: Bool
+        ) -> (shouldDescend: Bool, matched: Bool) {
+            guard !Task.isCancelled else { return (false, false) }
             // Read the entry itself without opening special files or following links.
             var metadata = stat()
             guard lstat(url.path, &metadata) == 0 else {
                 let error = NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
                 recordRelatedReadIssue(at: url, error: error, depth: depth, parentName: parentName)
-                return false
+                return (false, false)
             }
             let kind = metadata.st_mode & mode_t(S_IFMT)
-            guard kind == mode_t(S_IFDIR) || kind == mode_t(S_IFLNK) else { return false }
-            if kind == mode_t(S_IFLNK), isRuntimeMetadataSymlink(at: url) { return false }
-            if matchesCandidateDirectory(name: url.lastPathComponent, depth: depth, parentName: parentName, profile: matchProfile) {
+            guard kind == mode_t(S_IFDIR) || kind == mode_t(S_IFLNK) else { return (false, false) }
+            if kind == mode_t(S_IFLNK), isRuntimeMetadataSymlink(at: url) { return (false, false) }
+            if !isExternalMirror,
+               depth == 2,
+               kind == mode_t(S_IFLNK),
+               parentMatched,
+               isManagedLegacySymlink(at: url, type: type) {
+                matched.append(url)
+                return (false, true)
+            }
+            let isMatch = matchesCandidateDirectory(
+                name: url.lastPathComponent,
+                depth: depth,
+                parentName: parentName,
+                profile: matchProfile
+            )
+            if isMatch {
                 matched.append(url)
             }
-            return kind == mode_t(S_IFDIR)
+            return (kind == mode_t(S_IFDIR), isMatch)
         }
 
         for firstLevelURL in entries(in: baseURL, depth: 0, parentName: nil) {
             guard !Task.isCancelled else { return [] }
-            guard inspect(firstLevelURL, depth: 1, parentName: nil) else { continue }
+            let first = inspect(firstLevelURL, depth: 1, parentName: nil, parentMatched: false)
+            guard first.shouldDescend else { continue }
             let parentName = firstLevelURL.lastPathComponent
             guard shouldDescendIntoSecondLevel(firstLevelName: parentName) else { continue }
             for secondLevelURL in entries(in: firstLevelURL, depth: 1, parentName: nil) {
                 guard !Task.isCancelled else { return [] }
-                _ = inspect(secondLevelURL, depth: 2, parentName: parentName)
+                _ = inspect(secondLevelURL, depth: 2, parentName: parentName, parentMatched: first.matched)
             }
         }
         return deduplicate(urls: matched)

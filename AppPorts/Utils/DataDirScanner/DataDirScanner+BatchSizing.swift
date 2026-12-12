@@ -251,7 +251,9 @@ extension DataDirScanner {
                     url: standardized,
                     name: standardized.lastPathComponent,
                     depth: 1,
-                    parentName: nil
+                    parentPath: nil,
+                    parentName: nil,
+                    isSymlink: kind == mode_t(S_IFLNK)
                 ))
             }
         }
@@ -271,37 +273,41 @@ extension DataDirScanner {
         var entries: [IndexedDirectoryEntry] = []
         var seen = Set<String>()
 
-        func record(_ url: URL, depth: Int, parentName: String?) -> Bool {
+        func record(_ url: URL, depth: Int, parentPath: String?, parentName: String?) -> (shouldDescend: Bool, standardized: URL?) {
             var metadata = stat()
-            guard lstat(url.path, &metadata) == 0 else { return false }
+            guard lstat(url.path, &metadata) == 0 else { return (false, nil) }
             let kind = metadata.st_mode & mode_t(S_IFMT)
-            guard kind == mode_t(S_IFDIR) || kind == mode_t(S_IFLNK) else { return false }
-            if kind == mode_t(S_IFLNK), isRuntimeMetadataSymlink(at: url) { return false }
+            guard kind == mode_t(S_IFDIR) || kind == mode_t(S_IFLNK) else { return (false, nil) }
+            if kind == mode_t(S_IFLNK), isRuntimeMetadataSymlink(at: url) { return (false, nil) }
             let standardized = url.standardizedFileURL
             if seen.insert(standardized.path).inserted {
                 entries.append(IndexedDirectoryEntry(
                     url: standardized,
                     name: standardized.lastPathComponent,
                     depth: depth,
-                    parentName: parentName
+                    parentPath: parentPath,
+                    parentName: parentName,
+                    isSymlink: kind == mode_t(S_IFLNK)
                 ))
             }
-            return kind == mode_t(S_IFDIR)
+            return (kind == mode_t(S_IFDIR), standardized)
         }
 
         for firstURL in firstLevel {
             guard !Task.isCancelled else { break }
-            guard record(firstURL, depth: 1, parentName: nil) else { continue }
-            let parentName = firstURL.lastPathComponent
+            let first = record(firstURL, depth: 1, parentPath: nil, parentName: nil)
+            guard first.shouldDescend, let firstStandardized = first.standardized else { continue }
+            let parentName = firstStandardized.lastPathComponent
             guard shouldDescendIntoSecondLevel(firstLevelName: parentName) else { continue }
             guard let secondLevel = try? fileManager.contentsOfDirectory(
                 at: firstURL,
                 includingPropertiesForKeys: nil,
                 options: [.skipsHiddenFiles]
             ) else { continue }
+            let parentPath = firstStandardized.path
             for secondURL in secondLevel {
                 guard !Task.isCancelled else { break }
-                _ = record(secondURL, depth: 2, parentName: parentName)
+                _ = record(secondURL, depth: 2, parentPath: parentPath, parentName: parentName)
             }
         }
         return entries

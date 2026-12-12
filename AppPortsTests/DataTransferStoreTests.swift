@@ -72,7 +72,7 @@ struct DataTransferStoreTests {
         var object = try #require(try PropertyListSerialization.propertyList(from: PropertyListEncoder().encode(cleanup), format: nil) as? [String: Any])
         if scenario != "missing-count" { object["retryFailureCount"] = scenario == "negative" ? -1 : 1 }
         if scenario != "missing-date" { object["nextAutomaticRetryAt"] = Date() }
-        let bytes = try PropertyListSerialization.data(fromPropertyList: ["schemaVersion": scenario == "future" ? 14 : 11, "mounts": [], "cleanups": [object], "transfers": []], format: .binary, options: 0)
+        let bytes = try PropertyListSerialization.data(fromPropertyList: ["schemaVersion": scenario == "future" ? 15 : 11, "mounts": [], "cleanups": [object], "transfers": []], format: .binary, options: 0)
         try bytes.write(to: fixture.file)
         #expect(throws: (any Error).self) { try fixture.store.recordCleanupRetry(.legacy(cleanup.id), failed: true) }
         #expect(try Data(contentsOf: fixture.file) == bytes)

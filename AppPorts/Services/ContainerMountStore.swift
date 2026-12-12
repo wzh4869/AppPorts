@@ -58,13 +58,14 @@ final class ContainerMountStore: @unchecked Sendable {
         var remountInterventions: [String: String] = [:]
         var manualMountPauses: [String: String] = [:]
         var preservedMaterials: [DataTransferMaterial] = []
+        var pools: [BackingPoolRecord] = []
 
-        enum CodingKeys: String, CodingKey { case schemaVersion, mounts, cleanups, transfers, managedLinks, remountInterventions, preservedMaterials, manualMountPauses }
+        enum CodingKeys: String, CodingKey { case schemaVersion, mounts, cleanups, transfers, managedLinks, remountInterventions, preservedMaterials, manualMountPauses, pools }
         init(mounts: [ContainerMountRecord] = []) { self.mounts = mounts }
         init(from decoder: Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
             schemaVersion = try values.decode(Int.self, forKey: .schemaVersion)
-            guard (2...13).contains(schemaVersion) else { throw StoreError.unsupportedSchema(schemaVersion) }
+            guard (2...14).contains(schemaVersion) else { throw StoreError.unsupportedSchema(schemaVersion) }
             manualMountPauses = try values.decodeIfPresent([String: String].self, forKey: .manualMountPauses) ?? [:]
             mounts = try values.decode([ContainerMountRecord].self, forKey: .mounts)
             cleanups = try values.decode([ContainerCleanupRecord].self, forKey: .cleanups)
@@ -72,6 +73,7 @@ final class ContainerMountStore: @unchecked Sendable {
             managedLinks = schemaVersion == 2 ? [] : try values.decodeIfPresent([ManagedDataLinkRecord].self, forKey: .managedLinks) ?? []
             remountInterventions = schemaVersion == 2 ? [:] : try values.decodeIfPresent([String: String].self, forKey: .remountInterventions) ?? [:]
             preservedMaterials = try values.decodeIfPresent([DataTransferMaterial].self, forKey: .preservedMaterials) ?? []
+            pools = try values.decodeIfPresent([BackingPoolRecord].self, forKey: .pools) ?? []
         }
     }
 
@@ -115,6 +117,7 @@ final class ContainerMountStore: @unchecked Sendable {
         let managedLinks: [ManagedDataLinkRecord]
         let remountInterventions: [String: String]
         let preservedMaterials: [DataTransferMaterial]
+        let pools: [BackingPoolRecord]
         let validationError: StoreError?
     }
 
@@ -129,7 +132,7 @@ final class ContainerMountStore: @unchecked Sendable {
         catch let error as StoreError { failure = error }
         return Inspection(mounts: document.mounts, cleanups: document.cleanups, transfers: document.transfers,
                           managedLinks: document.managedLinks, remountInterventions: document.remountInterventions,
-                          preservedMaterials: document.preservedMaterials, validationError: failure)
+                          preservedMaterials: document.preservedMaterials, pools: document.pools, validationError: failure)
     }
 
     /// Display fallback only. A failed read must never authorize an operation.
@@ -184,6 +187,73 @@ final class ContainerMountStore: @unchecked Sendable {
     }
     func pendingCleanups() throws -> [ContainerCleanupRecord] { try read { $0.cleanups } }
     func preservedMaterials() throws -> [DataTransferMaterial] { try read { $0.preservedMaterials } }
+
+    // MARK: - Backing pools (shared APFS sparsebundle ledger)
+
+    func pools() throws -> [BackingPoolRecord] { try read { $0.pools.sorted { $0.poolIndex < $1.poolIndex } } }
+    func pool(id: UUID) throws -> BackingPoolRecord? { try read { $0.pools.first { $0.id == id } } }
+    func upsertPool(_ pool: BackingPoolRecord) throws {
+        try mutate { document in
+            if let index = document.pools.firstIndex(where: { $0.id == pool.id }) {
+                document.pools[index] = pool
+            } else {
+                document.pools.append(pool)
+            }
+        }
+    }
+    func removePool(id: UUID) throws {
+        try mutate { document in
+            guard document.pools.contains(where: { $0.id == id }) else { throw StoreError.conflict("No such backing pool") }
+            guard !document.mounts.contains(where: { $0.poolID == id }) else {
+                throw StoreError.conflict("Backing pool still owns a recorded volume")
+            }
+            document.pools.removeAll { $0.id == id }
+        }
+    }
+    func updateImageHealth(_ state: SparseBundleHealthState, forVolumeUUID uuid: String) throws {
+        try mutate { document in
+            guard let index = document.mounts.firstIndex(where: { self.sameUUID($0.volumeUUID, uuid) }) else {
+                throw StoreError.conflict("No recorded mount owns this image")
+            }
+            document.mounts[index].imageHealth = state
+        }
+    }
+    func updateLastKnownLogicalUsedBytes(_ bytes: Int64?, forVolumeUUID uuid: String) throws {
+        try mutate { document in
+            guard let index = document.mounts.firstIndex(where: { self.sameUUID($0.volumeUUID, uuid) }) else {
+                throw StoreError.conflict("No recorded mount owns this image")
+            }
+            document.mounts[index].lastKnownLogicalUsedBytes = bytes
+        }
+    }
+    /// A force-killed process leaves `.maintenance` behind without any record of
+    /// the operation that was running. Nothing can resume it, and the state
+    /// would keep the volume permanently offline. Reset every leftover to
+    /// `.dirty` so the next mount proves the image with a read-only `fsck_apfs`
+    /// before trusting it.
+    @discardableResult
+    func reconcileStaleMaintenanceStates() throws -> Int {
+        var reset = 0
+        try mutate { document in
+            for index in document.pools.indices where document.pools[index].healthState == .maintenance {
+                document.pools[index].healthState = .dirty
+                reset += 1
+            }
+            for index in document.mounts.indices where document.mounts[index].imageHealth == .maintenance {
+                document.mounts[index].imageHealth = .dirty
+                reset += 1
+            }
+        }
+        return reset
+    }
+    func updatePoolHealth(_ state: SparseBundleHealthState, forPoolID id: UUID) throws {
+        try mutate { document in
+            guard let index = document.pools.firstIndex(where: { $0.id == id }) else {
+                throw StoreError.conflict("No such backing pool")
+            }
+            document.pools[index].healthState = state
+        }
+    }
 
     /// Update retry metadata using the current journal rather than a stale
     /// pre-recovery record. Deleted records remain deleted.
@@ -903,7 +973,14 @@ final class ContainerMountStore: @unchecked Sendable {
         } || document.preservedMaterials.contains {
             $0.recoveryRecord?.candidateActivationAttempted != nil || $0.recoveryRecord?.candidateRemovalMountPointIdentity != nil
         }
-        document.schemaVersion = max(document.schemaVersion, !document.manualMountPauses.isEmpty ? 13 : needsActivationSchema ? 12 : needsRetrySchema ? 11 : needsCleanupDecisionSchema ? 10 : needsRollbackSchema ? 9 : needsLocationSchema || needsResourceForkSchema ? 8 : needsPreparationSchema ? 7 : needsCleanupSchema ? 6 : needsCompatibilitySchema ? 5 : needsOwnershipSchema ? 4 : 3)
+        // Only sparsebundle users may advance to 14; a pure physical APFS
+        // document must stay readable by every earlier client.
+        // A mid-migration journal names its image and pool before any mount
+        // record exists, and a schema-13 reader would drop both.
+        let needsBackingSchema = !document.pools.isEmpty
+            || document.mounts.contains { $0.effectiveBackingEngine == .sparseBundle }
+            || document.transfers.contains { $0.backingEngine == .sparseBundle || $0.poolID != nil }
+        document.schemaVersion = max(document.schemaVersion, needsBackingSchema ? 14 : !document.manualMountPauses.isEmpty ? 13 : needsActivationSchema ? 12 : needsRetrySchema ? 11 : needsCleanupDecisionSchema ? 10 : needsRollbackSchema ? 9 : needsLocationSchema || needsResourceForkSchema ? 8 : needsPreparationSchema ? 7 : needsCleanupSchema ? 6 : needsCompatibilitySchema ? 5 : needsOwnershipSchema ? 4 : 3)
         // Removing a mount also resolves its remount-only block; transfer recovery remains independent.
         let activeVolumes = Set(document.mounts.map { $0.volumeUUID.uppercased() })
         document.remountInterventions = document.remountInterventions.filter { activeVolumes.contains($0.key) }
@@ -1095,6 +1172,14 @@ final class ContainerMountStore: @unchecked Sendable {
         return !lhs.isEmpty && lhs.caseInsensitiveCompare(rhs) == .orderedSame
     }
     private func validPath(_ path: String) -> Bool { path.hasPrefix("/") && URL(fileURLWithPath: path).standardizedFileURL.path != "/" && !path.contains("\0") }
+
+    /// `imageRelativePath` is stored relative to the destination root, so it
+    /// must stay a clean relative path that can never escape that root.
+    private func validRelativePath(_ path: String) -> Bool {
+        guard !path.isEmpty, !path.hasPrefix("/"), !path.contains("\0") else { return false }
+        let components = URL(fileURLWithPath: path).standardizedFileURL.pathComponents
+        return !components.isEmpty && !components.contains("..") && components != ["/"]
+    }
 
     /// Ordinary records need only the exception marker, not a second in-memory copy of every entry.
     private struct LegacyOwnershipMarker: Decodable {
@@ -1397,12 +1482,53 @@ final class ContainerMountStore: @unchecked Sendable {
         for mount in document.mounts {
             guard mount.schemaVersion == ContainerMountRecord.currentSchemaVersion, validPath(mount.mountPointPath),
                   validPath(mount.externalRootPath), !mount.volumeUUID.isEmpty else { throw StoreError.invalidState("Invalid mount record") }
+            guard mount.effectiveBackingEngine == .sparseBundle else { continue }
+            guard document.schemaVersion >= 14,
+                  [mount.imagePath, mount.imageRelativePath].compactMap({ $0 }).contains(where: { !$0.isEmpty }),
+                  mount.imagePath.map(validPath) ?? true,
+                  mount.imageRelativePath.map(validRelativePath) ?? true,
+                  mount.backingVolumeUUID.map({ !$0.isEmpty }) ?? true else {
+                throw StoreError.invalidState("Invalid sparsebundle mount record")
+            }
+            if let poolID = mount.poolID {
+                guard let pool = document.pools.first(where: { $0.id == poolID }),
+                      pool.volumeUUIDs.contains(where: { sameUUID($0, mount.volumeUUID) }) else {
+                    throw StoreError.invalidState("Pool membership does not cover the recorded volume")
+                }
+            }
+        }
+        guard document.pools.isEmpty || document.schemaVersion >= 14,
+              Set(document.pools.map(\.id)).count == document.pools.count else {
+            throw StoreError.invalidState("Invalid backing pool set")
+        }
+        for pool in document.pools {
+            guard validPath(pool.imagePath), pool.imageRelativePath.map(validRelativePath) ?? true,
+                  pool.poolIndex > 0,
+                  pool.volumeUUIDs.allSatisfy({ !$0.isEmpty && $0 == $0.uppercased() }) else {
+                throw StoreError.invalidState("Invalid backing pool record")
+            }
+        }
+        for index in document.pools.indices {
+            for other in document.pools.indices where other > index {
+                let a = document.pools[index], b = document.pools[other]
+                guard !DataPathTopology.overlaps(DataPathTopology.relationship(a.imagePath, b.imagePath)),
+                      Set(a.volumeUUIDs.map { $0.uppercased() }).isDisjoint(with: Set(b.volumeUUIDs.map { $0.uppercased() })) else {
+                    throw StoreError.conflict("Conflicting backing pools")
+                }
+            }
         }
         for index in document.mounts.indices {
             for other in document.mounts.indices where other > index {
                 let a = document.mounts[index], b = document.mounts[other]
                 guard !DataPathTopology.overlaps(DataPathTopology.relationship(a.mountPointPath, b.mountPointPath)),
                       !sameUUID(a.volumeUUID, b.volumeUUID) else { throw StoreError.conflict("Conflicting mount records") }
+                // Two volumes may share one image only when the ledger says they
+                // are subvolumes of the same shared pool.
+                let samePool = a.poolID != nil && a.poolID == b.poolID
+                if !samePool, let first = a.imagePath, let second = b.imagePath, !first.isEmpty, !second.isEmpty,
+                   DataPathTopology.relationship(first, second) == .same {
+                    throw StoreError.conflict("One sparsebundle image is referenced by unrelated records")
+                }
             }
         }
         guard Set(document.cleanups.map(\.id)).count == document.cleanups.count,

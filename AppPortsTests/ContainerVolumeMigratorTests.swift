@@ -1058,7 +1058,11 @@ struct ContainerVolumeMigratorTests {
         let workspace = try Workspace()
         defer { workspace.cleanup() }
         let runner = FakeDiskCommandRunner(externalFilesystem: "exfat")
-        let migrator = workspace.makeMigrator(runner: runner)
+        // Pin the physical engine. A sparsebundle image is a legitimate non-APFS
+        // destination, so the default router no longer rejects exFAT; this case
+        // is about the physical path's own guard and must not depend on whether
+        // the process-wide runtime registry happens to hold a router.
+        let migrator = workspace.makeMigrator(runner: runner, backingStrategyOverride: .apfsSubvolume)
         let source = try workspace.makeContainerDirectory(named: "Payload")
 
         await #expect(throws: ContainerVolumeMigrator.MigrationError.self) {
@@ -3641,6 +3645,251 @@ struct ContainerVolumeMigratorTests {
         #expect(runner.isMounted(source))
     }
 
+    // MARK: - Sparsebundle routing, recovery, background remount and preferences
+
+    @Test("Every sparsebundle release reaches the sparsebundle engine with its real strategy",
+          arguments: ["standalone", "pool", "recovery-record", "physical"])
+    func releaseRoutesThroughTheOwningEngine(scenario: String) async throws {
+        let workspace = try Workspace()
+        defer { workspace.cleanup() }
+        let mountPoint = try workspace.makeContainerDirectory(named: "Release-\(scenario)")
+        let volumeUUID = "SPARSE-VOLUME-\(scenario)"
+        let record = workspace.sparseRecord(mountPoint: mountPoint, volumeUUID: volumeUUID,
+                                            poolID: scenario == "pool" ? UUID() : nil)
+        var transfer = DataTransferRecord(mode: .mount, direction: .restore,
+            appName: "Chat", bundleIdentifier: "com.example.chat", dataDirType: DataDirType.containers.rawValue,
+            originalPath: mountPoint.path, activePath: mountPoint.path, destinationPath: mountPoint.path,
+            backupPath: mountPoint.path + ".backup", sourceIdentity: DataPathIdentity(device: 1, inode: 2))
+        switch scenario {
+        case "standalone":
+            transfer.backingEngine = .sparseBundle
+        case "pool":
+            transfer.backingEngine = .sparseBundle
+            transfer.poolID = record.poolID
+        case "recovery-record":
+            transfer.recoveryMountRecord = record
+        default: break
+        }
+        let engine = RecordingBackingEngine()
+        let migrator = workspace.makeMigrator(runner: FakeDiskCommandRunner(), sparseBundleEngine: engine)
+
+        try? await migrator.releaseBackingVolume(uuid: volumeUUID, transfer: transfer, requireUnmounted: true)
+
+        guard scenario != "physical" else {
+            #expect(engine.releases.isEmpty)
+            return
+        }
+        #expect(engine.releases.count == 1)
+        #expect(engine.releases.first?.requireUnmounted == true)
+        #expect(engine.releases.first?.volume.volumeUUID == volumeUUID)
+        #expect(engine.releases.first?.volume.strategy
+            == (scenario == "pool" ? .sharedPoolSparseBundle : .standaloneSparseBundle))
+    }
+
+    @Test("A detached image is reattached before any step inspects its subvolume",
+          arguments: ["offline", "online", "physical"])
+    func rollbackBringsADetachedImageOnline(scenario: String) async throws {
+        let workspace = try Workspace()
+        defer { workspace.cleanup() }
+        let mountPoint = try workspace.makeContainerDirectory(named: "Rollback-\(scenario)")
+        let volumeUUID = "SPARSE-VOLUME-\(scenario)"
+        var record = workspace.sparseRecord(mountPoint: mountPoint, volumeUUID: volumeUUID)
+        if scenario == "physical" {
+            record.backingEngine = nil
+            record.imagePath = nil
+            record.imageRelativePath = nil
+            record.backingVolumeUUID = nil
+            record.imageHealth = nil
+        }
+        let runner = FakeDiskCommandRunner(onlineVolumes: scenario == "online" ? [volumeUUID] : [])
+        let engine = RecordingBackingEngine()
+        let migrator = workspace.makeMigrator(runner: runner, sparseBundleEngine: engine)
+
+        try await migrator.ensureSparseBundleOnline(record, interactive: false)
+
+        #expect(engine.attaches.map(\.volumeUUID) == (scenario == "offline" ? [volumeUUID] : []))
+        #expect(engine.attaches.allSatisfy { $0.passphrase == nil })
+    }
+
+    @Test("An interrupted sparsebundle migration leaves a journal that names its container and pool")
+    func interruptedSparseMigrationRecordsItsBackingIdentity() async throws {
+        let workspace = try Workspace()
+        defer { workspace.cleanup() }
+        let source = try workspace.makeContainerDirectory(named: "Interrupted")
+        let poolID = UUID()
+        let engine = RecordingBackingEngine()
+        engine.provisionResult = ProvisionedBackingVolume(engine: .sparseBundle, strategy: .sharedPoolSparseBundle,
+            volumeUUID: "NEW-SPARSE-VOLUME", volumeName: "AppPorts-test", containerUUID: "TEST-CONTAINER-UUID",
+            imagePath: workspace.sparseImageURL().path, imageRelativePath: "AppPorts-Demo.sparsebundle",
+            backingVolumeUUID: "HOST-UUID", poolID: poolID)
+        engine.attachError = BackingVolumeError.commandFailed("interrupted before activation")
+        let migrator = workspace.makeMigrator(runner: FakeDiskCommandRunner(), sparseBundleEngine: engine,
+            redLineValidator: BackingMountRedLines(homeDirectory: workspace.rootURL.appendingPathComponent("Home")),
+            backingStrategyOverride: .sharedPoolSparseBundle)
+
+        await #expect(throws: BackingVolumeError.self) {
+            _ = try await migrator.migrate(item: workspace.item(for: source), externalRootURL: workspace.externalRootURL,
+                appName: "Chat", bundleIdentifier: "com.example.chat", progressHandler: nil)
+        }
+
+        #expect(engine.provisions.map(\.strategy) == [.sharedPoolSparseBundle])
+        let transfer = try #require(try workspace.store.transfers().first)
+        #expect(transfer.phase == .needsRecovery)
+        #expect(transfer.backingEngine == .sparseBundle)
+        #expect(transfer.createdVolumeUUID == "NEW-SPARSE-VOLUME")
+        #expect(transfer.volumeCreationContainerUUID == "TEST-CONTAINER-UUID")
+        #expect(transfer.poolID == poolID)
+        #expect(transfer.candidateActivationAttempted == false)
+        #expect(transfer.recoveryMountRecord?.effectiveBackingEngine == .sparseBundle)
+        #expect(transfer.recoveryMountRecord?.poolID == poolID)
+        #expect(transfer.recoveryMountRecord?.imagePath == workspace.sparseImageURL().path)
+        // Nothing was activated, so the original local directory is untouched.
+        #expect(FileManager.default.fileExists(atPath: source.appendingPathComponent("payload.txt").path))
+    }
+
+    @Test("The background remount never prompts and reports a missing passphrase as an intervention")
+    func remountNeverPromptsForAKeychainPassphrase() async throws {
+        let workspace = try Workspace()
+        defer { workspace.cleanup() }
+        let mountPoint = try workspace.makeContainerDirectory(named: "Encrypted")
+        let record = workspace.sparseRecord(mountPoint: mountPoint, volumeUUID: "ENCRYPTED-VOLUME", encrypted: true)
+        try workspace.store.upsert(record)
+        let runner = FakeDiskCommandRunner()
+        let engine = RecordingBackingEngine()
+        let provider = RecordingPassphrases(supplied: nil)
+        let migrator = workspace.makeMigrator(runner: runner, sparseBundleEngine: engine, passphraseProvider: provider)
+
+        let outcomes = await migrator.remountAvailableRecords()
+
+        #expect(provider.requests.map(\.volumeUUID) == ["ENCRYPTED-VOLUME"])
+        #expect(provider.requests.map(\.interactive) == [false])
+        #expect(engine.attaches.isEmpty)
+        #expect(runner.commands(prefix: ["mount"]).isEmpty)
+        let failure = BackingVolumeError.passphraseRequired(volumeUUID: record.volumeUUID)
+        guard case .requiresIntervention(let reason)? = outcomes.first?.state else {
+            Issue.record("A missing keychain entry must stop the remount loop, got \(outcomes.map(\.state))")
+            return
+        }
+        #expect(reason == SparseBundleRecoveryAdvisor.advice(for: failure)?.message)
+        #expect(reason != failure.localizedDescription)
+    }
+
+    @Test("An explicit keychain opt-out is never overridden by the migrator")
+    func passphraseKeychainOptOutIsHonoured() async throws {
+        let workspace = try Workspace()
+        defer { workspace.cleanup() }
+        let source = try workspace.makeContainerDirectory(named: "OptOut")
+        let engine = RecordingBackingEngine()
+        engine.provisionResult = ProvisionedBackingVolume(engine: .sparseBundle,
+            strategy: .encryptedStandaloneSparseBundle, volumeUUID: "ENCRYPTED-NEW-VOLUME",
+            volumeName: "AppPorts-test", containerUUID: "TEST-CONTAINER-UUID",
+            imagePath: workspace.sparseImageURL().path, imageRelativePath: "AppPorts-Demo.sparsebundle",
+            backingVolumeUUID: "HOST-UUID", isEncrypted: true)
+        engine.attachError = BackingVolumeError.commandFailed("interrupted before activation")
+        let provider = RecordingPassphrases()
+        let migrator = workspace.makeMigrator(runner: FakeDiskCommandRunner(),
+            encryption: APFSVolumeEncryption.Credentials(passphrase: "correct horse battery staple", saveToKeychain: false),
+            sparseBundleEngine: engine, passphraseProvider: provider,
+            redLineValidator: BackingMountRedLines(homeDirectory: workspace.rootURL.appendingPathComponent("Home")),
+            backingStrategyOverride: .encryptedStandaloneSparseBundle)
+
+        _ = try? await migrator.migrate(item: workspace.item(for: source), externalRootURL: workspace.externalRootURL,
+            appName: "Chat", bundleIdentifier: "com.example.chat", progressHandler: nil)
+
+        #expect(provider.saves.map(\.passphrase) == ["correct horse battery staple"])
+        #expect(provider.saves.map(\.volumeUUID) == ["ENCRYPTED-NEW-VOLUME"])
+        #expect(provider.saves.map(\.saveToKeychain) == [false])
+    }
+
+    @Test("A sparsebundle migration without a red-line validator refuses before any external state exists")
+    func sparseMigrationRequiresARedLineValidator() async throws {
+        let workspace = try Workspace()
+        defer { workspace.cleanup() }
+        let source = try workspace.makeContainerDirectory(named: "NoRedLine")
+        let engine = RecordingBackingEngine()
+        let defaults = BackingEngineRuntimeDefaults.shared
+        let previous = (defaults.makeRouter(), defaults.makeRedLineValidator(), defaults.makePassphraseProvider(),
+                        defaults.makeSparseBundleEngine(store: workspace.store, disk: DiskUtility(administratorRunner: nil)))
+        func restoreDefaults() {
+            defaults.register(
+                router: previous.0.map { value -> @Sendable () -> any BackingRouteResolving in { value } },
+                redLineValidator: previous.1.map { value -> @Sendable () -> any BackingMountRedLineValidating in { value } },
+                passphraseProvider: previous.2.map { value -> @Sendable () -> any SparseBundlePassphraseProviding in { value } },
+                sparseBundleEngine: previous.3.map { value -> @Sendable (ContainerMountStore, DiskUtility) -> any BackingVolumeEngine in { _, _ in value } })
+        }
+        defaults.resetForTesting()
+        defer { restoreDefaults() }
+        let migrator = workspace.makeMigrator(runner: FakeDiskCommandRunner(), sparseBundleEngine: engine,
+                                              backingStrategyOverride: .standaloneSparseBundle)
+        restoreDefaults()
+
+        do {
+            _ = try await migrator.migrate(item: workspace.item(for: source), externalRootURL: workspace.externalRootURL,
+                appName: "Chat", bundleIdentifier: "com.example.chat", progressHandler: nil)
+            Issue.record("A sparsebundle migration must refuse to run without a red-line validator")
+        } catch let error as BackingVolumeError {
+            guard case .redLineViolation = error else {
+                Issue.record("Expected redLineViolation, got \(error)")
+                return
+            }
+        }
+
+        #expect(engine.provisions.isEmpty)
+        #expect(try workspace.store.transfers().isEmpty)
+        #expect(FileManager.default.fileExists(atPath: source.appendingPathComponent("payload.txt").path))
+    }
+
+    @Test("Filesystem routing sends APFS to physical subvolumes (even past 15 volumes) and non-APFS to sparse bundles",
+          arguments: ["apfs-crowded", "non-apfs", "apfs"])
+    func filesystemDrivesBackingStrategy(scenario: String) async throws {
+        let workspace = try Workspace()
+        defer { workspace.cleanup() }
+        let defaults = UserDefaults.standard
+        let previousClassic = defaults.object(forKey: MigrationPreferences.classicDataMigrationKey)
+        defer {
+            if let previousClassic { defaults.set(previousClassic, forKey: MigrationPreferences.classicDataMigrationKey) }
+            else { defaults.removeObject(forKey: MigrationPreferences.classicDataMigrationKey) }
+        }
+        defaults.removeObject(forKey: MigrationPreferences.classicDataMigrationKey)
+
+        if scenario == "apfs-crowded" {
+            for index in 0..<20 {
+                let seeded = try workspace.makeContainerDirectory(named: "Seeded-\(index)")
+                try workspace.store.upsert(workspace.record(mountPoint: seeded, volumeUUID: "SEEDED-\(index)"))
+            }
+        }
+        let source = try workspace.makeContainerDirectory(named: "Route-\(scenario)")
+        let router = RecordingRouter()
+        let engine = RecordingBackingEngine()
+        engine.provisionError = BackingVolumeError.commandFailed("stop before any external state")
+        let runner = FakeDiskCommandRunner(externalFilesystem: scenario == "non-apfs" ? "exfat" : "apfs")
+        runner.failWhen(prefix: ["apfs", "addVolume"])
+        let migrator = workspace.makeMigrator(runner: runner, backingRouter: router, sparseBundleEngine: engine,
+            redLineValidator: BackingMountRedLines(homeDirectory: workspace.rootURL.appendingPathComponent("Home")))
+
+        _ = try? await migrator.migrate(item: workspace.item(for: source), externalRootURL: workspace.externalRootURL,
+            appName: "Chat", bundleIdentifier: "com.example.chat", progressHandler: nil)
+
+        let input = try #require(router.inputs.first)
+        #expect(router.inputs.count == 1)
+        #expect(input.destination == workspace.externalRootURL.standardizedFileURL)
+        #expect(input.fileSystem == (scenario == "non-apfs" ? .exFAT : .apfs))
+        #expect(input.isSystemRoot == false)
+        #expect(input.bundleIdentifier == "com.example.chat")
+        #expect(input.directoryName == source.lastPathComponent)
+        #expect(input.wantsPerAppEncryption == false)
+        #expect(input.isClassicModeEnabled == false)
+
+        let expectedStrategy: BackingStorageStrategy = scenario == "non-apfs" ? .sharedPoolSparseBundle : .apfsSubvolume
+        #expect(router.decisions.first?.strategy == expectedStrategy)
+        if expectedStrategy.engineKind == .sparseBundle {
+            #expect(engine.provisions.map(\.strategy) == [expectedStrategy])
+            #expect(runner.commands(prefix: ["apfs", "addVolume"]).isEmpty)
+        } else {
+            #expect(engine.provisions.isEmpty)
+        }
+    }
+
     private final class Workspace {
         let rootURL: URL
         let externalRootURL: URL
@@ -3667,11 +3916,17 @@ struct ContainerVolumeMigratorTests {
             availableCapacity: @escaping @Sendable (URL) -> Int64? = { _ in nil },
             mountFlags: @escaping @Sendable (URL) -> UInt32? = { _ in UInt32(MNT_DONTBROWSE) },
             safetyRunner: any ShellCommandRunning = SyntheticNoWritersRunner(),
+            encryption: APFSVolumeEncryption.Credentials? = nil,
             makeMountPointLease: (@Sendable (URL) throws -> any MountPointLeasing)? = nil,
             homeDirectory: URL? = nil,
             partialWeChatMigrationEnabled: Bool? = nil,
             weChatContainerIdentifier: String? = nil,
-            synchronizeCleanupParent: @escaping @Sendable (URL) throws -> Void = { try DurableFileIO.syncDirectory(at: $0) }
+            synchronizeCleanupParent: @escaping @Sendable (URL) throws -> Void = { try DurableFileIO.syncDirectory(at: $0) },
+            backingRouter: (any BackingRouteResolving)? = nil,
+            sparseBundleEngine: (any BackingVolumeEngine)? = nil,
+            passphraseProvider: (any SparseBundlePassphraseProviding)? = nil,
+            redLineValidator: (any BackingMountRedLineValidating)? = nil,
+            backingStrategyOverride: BackingStorageStrategy? = nil
         ) -> ContainerVolumeMigrator {
             let counter = agentSyncCounter
             let externalRoot = externalRootURL.path
@@ -3691,8 +3946,14 @@ struct ContainerVolumeMigratorTests {
                 partialWeChatMigrationEnabled: partialWeChatMigrationEnabled ?? (weChatContainerIdentifier != nil),
                 weChatContainerIdentifier: weChatContainerIdentifier ?? PartialWeChatMigrationPolicy.bundleIdentifier,
                 safetyRunner: safetyRunner,
+                encryption: encryption,
                 makeMountPointLease: makeMountPointLease ?? { try runner.makeMountPointLease(at: $0) },
-                synchronizeCleanupParent: synchronizeCleanupParent
+                synchronizeCleanupParent: synchronizeCleanupParent,
+                backingRouter: backingRouter,
+                sparseBundleEngine: sparseBundleEngine,
+                passphraseProvider: passphraseProvider,
+                redLineValidator: redLineValidator,
+                backingStrategyOverride: backingStrategyOverride
             )
         }
 
@@ -3719,6 +3980,25 @@ struct ContainerVolumeMigratorTests {
             DataDirItem(name: url.lastPathComponent, path: url, type: .containers, priority: .critical, description: "fixture")
         }
 
+        func sparseRecord(mountPoint: URL, volumeUUID: String, encrypted: Bool = false,
+                          image: String = "AppPorts-Demo.sparsebundle",
+                          poolID: UUID? = nil,
+                          imageHealth: SparseBundleHealthState? = .clean) -> ContainerMountRecord {
+            var sparse = record(mountPoint: mountPoint, volumeUUID: volumeUUID)
+            sparse.isEncrypted = encrypted ? true : nil
+            sparse.backingEngine = .sparseBundle
+            sparse.imagePath = externalRootURL.appendingPathComponent(image).path
+            sparse.imageRelativePath = image
+            sparse.backingVolumeUUID = "HOST-UUID"
+            sparse.poolID = poolID
+            sparse.imageHealth = imageHealth
+            return sparse
+        }
+
+        func sparseImageURL(_ image: String = "AppPorts-Demo.sparsebundle") -> URL {
+            externalRootURL.appendingPathComponent(image)
+        }
+
         func cleanup() {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/chmod")
@@ -3735,6 +4015,120 @@ struct ContainerVolumeMigratorTests {
         private var count = 0
         var value: Int { lock.lock(); defer { lock.unlock() }; return count }
         func increment() { lock.lock(); count += 1; lock.unlock() }
+    }
+
+    /// Records every engine call a sparsebundle route makes, so a test can
+    /// prove the migrator used the sparsebundle engine at all and with what.
+    private final class RecordingBackingEngine: BackingVolumeEngine, @unchecked Sendable {
+        let kind = BackingEngineKind.sparseBundle
+        var provisionResult: ProvisionedBackingVolume?
+        var provisionError: (any Error)?
+        var attachError: (any Error)?
+        var verifyResult = BackingHealthReport(status: .clean, toolUsed: "fsck_apfs", summary: "")
+        private let lock = NSLock()
+        private var recordedProvisions: [BackingProvisionRequest] = []
+        private var recordedAttaches: [(volumeUUID: String, passphrase: String?)] = []
+        private var recordedReleases: [(volume: ProvisionedBackingVolume, requireUnmounted: Bool)] = []
+        private var recordedDetaches: [(volumeUUID: String, force: Bool)] = []
+
+        var provisions: [BackingProvisionRequest] { lock.lock(); defer { lock.unlock() }; return recordedProvisions }
+        var attaches: [(volumeUUID: String, passphrase: String?)] { lock.lock(); defer { lock.unlock() }; return recordedAttaches }
+        var releases: [(volume: ProvisionedBackingVolume, requireUnmounted: Bool)] { lock.lock(); defer { lock.unlock() }; return recordedReleases }
+        var detaches: [(volumeUUID: String, force: Bool)] { lock.lock(); defer { lock.unlock() }; return recordedDetaches }
+
+        func provision(_ request: BackingProvisionRequest) async throws -> ProvisionedBackingVolume {
+            lock.lock(); recordedProvisions.append(request); lock.unlock()
+            if let provisionError { throw provisionError }
+            guard let provisionResult else { throw BackingVolumeError.unsupportedStrategy(request.strategy) }
+            return provisionResult
+        }
+
+        func attach(_ volume: ProvisionedBackingVolume, passphrase: String?) async throws -> AttachedBackingVolume {
+            lock.lock(); recordedAttaches.append((volume.volumeUUID, passphrase)); lock.unlock()
+            if let attachError { throw attachError }
+            return AttachedBackingVolume(volumeUUID: volume.volumeUUID, wholeDiskDevice: "disk9",
+                                         physicalStoreDevice: "disk9s1", containerReference: "disk9",
+                                         volumeDevice: "disk9s2", existingMountPoint: nil, wasAlreadyAttached: false)
+        }
+
+        func verifyBeforeMount(_ volume: ProvisionedBackingVolume, device: String) async throws -> BackingHealthReport {
+            verifyResult
+        }
+
+        func mount(_ volume: ProvisionedBackingVolume, at mountPoint: URL, requireOwnership: Bool) async throws {}
+
+        func unmount(at mountPoint: URL, force: Bool) async throws {}
+
+        func detach(_ volume: ProvisionedBackingVolume, force: Bool) async throws {
+            lock.lock(); recordedDetaches.append((volume.volumeUUID, force)); lock.unlock()
+        }
+
+        func release(_ volume: ProvisionedBackingVolume, requireUnmounted: Bool,
+                     evidence: DiskUtility.DeletionAuthorizationEvidence?,
+                     beforeRelease: @escaping @Sendable () throws -> Void) async throws {
+            lock.lock(); recordedReleases.append((volume, requireUnmounted)); lock.unlock()
+            try beforeRelease()
+        }
+
+        func evaluateCompactNeed(_ volume: ProvisionedBackingVolume, logicalUsedBytes: Int64) async throws -> CompactEvaluation {
+            CompactEvaluation(logicalUsedBytes: logicalUsedBytes, bandsPhysicalBytes: logicalUsedBytes)
+        }
+
+        func reclaim(_ volume: ProvisionedBackingVolume, passphrase: String?,
+                     progress: (@Sendable (Int64, Int64) -> Void)?) async throws -> BackingReclaimReport {
+            BackingReclaimReport(imagePath: volume.imagePath ?? "", beforeBytes: 0, afterBytes: 0)
+        }
+
+        func repair(_ volume: ProvisionedBackingVolume, device: String) async throws -> BackingHealthReport {
+            BackingHealthReport(status: .clean, toolUsed: "fsck_apfs", summary: "")
+        }
+    }
+
+    /// Records the `interactive` flag of every passphrase lookup, which is the
+    /// only observable difference between a background and a foreground run.
+    private final class RecordingPassphrases: SparseBundlePassphraseProviding, @unchecked Sendable {
+        private let supplied: String?
+        private let lock = NSLock()
+        private var recordedRequests: [(volumeUUID: String, interactive: Bool)] = []
+        private var recordedSaves: [(passphrase: String, volumeUUID: String, saveToKeychain: Bool)] = []
+        private var recordedRemovals: [String] = []
+
+        init(supplied: String? = nil) { self.supplied = supplied }
+
+        var requests: [(volumeUUID: String, interactive: Bool)] { lock.lock(); defer { lock.unlock() }; return recordedRequests }
+        var saves: [(passphrase: String, volumeUUID: String, saveToKeychain: Bool)] { lock.lock(); defer { lock.unlock() }; return recordedSaves }
+        var removals: [String] { lock.lock(); defer { lock.unlock() }; return recordedRemovals }
+
+        func passphrase(forVolumeUUID uuid: String, interactive: Bool) throws -> String? {
+            lock.lock(); recordedRequests.append((uuid, interactive)); lock.unlock()
+            return supplied
+        }
+
+        func savePassphrase(_ passphrase: String, forVolumeUUID uuid: String, saveToKeychain: Bool) throws {
+            lock.lock(); recordedSaves.append((passphrase, uuid, saveToKeychain)); lock.unlock()
+        }
+
+        func removePassphrase(forVolumeUUID uuid: String) {
+            lock.lock(); recordedRemovals.append(uuid); lock.unlock()
+        }
+    }
+
+    /// Captures the exact `BackingRouteInput` the migrator builds, then lets the
+    /// real router decide so the assertions stay about wiring, not policy.
+    private final class RecordingRouter: BackingRouteResolving, @unchecked Sendable {
+        private let inner = BackingEngineRouter()
+        private let lock = NSLock()
+        private var recordedInputs: [BackingRouteInput] = []
+        private var recordedDecisions: [BackingRouteDecision] = []
+
+        var inputs: [BackingRouteInput] { lock.lock(); defer { lock.unlock() }; return recordedInputs }
+        var decisions: [BackingRouteDecision] { lock.lock(); defer { lock.unlock() }; return recordedDecisions }
+
+        func resolve(_ input: BackingRouteInput) -> BackingRouteDecision {
+            let decision = inner.resolve(input)
+            lock.lock(); recordedInputs.append(input); recordedDecisions.append(decision); lock.unlock()
+            return decision
+        }
     }
 
     private final class CleanupCheckpointMutationWriter: @unchecked Sendable {

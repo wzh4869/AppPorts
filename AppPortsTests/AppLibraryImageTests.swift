@@ -105,30 +105,24 @@ struct AppLibraryImageTests {
         }
     }
 
-    @Test func createsSparsebundleThroughModernBackendWithExactByteCapacity() async throws {
+    @Test func createsSparsebundleWith64MiBBandSizeAndWithoutOverwrite() async throws {
         let runner = ImageCreationRunner(modern: true)
         let service = AppLibraryImageService(runner: runner)
         try await service.createImage(at: URL(fileURLWithPath: "/fixture/NAS/My Disk.sparsebundle"),
             name: "My Disk", capacityGiB: 10)
         let calls = await runner.calls
-        #expect(calls.count == 2)
-        #expect(calls.last?.executable == "/usr/sbin/diskutil")
-        #expect(calls.last?.arguments == ["image", "create", "blank", "--plist", "--format", "UDSB",
-            "--size", "10737418240", "--fs", "APFS", "--volumeName", "My Disk", "/fixture/NAS/My Disk.sparsebundle"])
-    }
-
-    @Test func oldSystemsUseLegacyCreationWithoutOverwrite() async throws {
-        let runner = ImageCreationRunner(modern: false)
-        let service = AppLibraryImageService(runner: runner)
-        try await service.createImage(at: URL(fileURLWithPath: "/fixture/NAS/Apps.sparsebundle"),
-            name: "Apps", capacityGiB: 10)
-        let calls = await runner.calls
-        #expect(calls.count == 2)
+        #expect(calls.count == 1)
         #expect(calls.last?.executable == "/usr/bin/hdiutil")
+        #expect(calls.last?.arguments == [
+            "create", "-size", "10g",
+            "-type", "SPARSEBUNDLE", "-fs", "APFS", "-volname", "My Disk",
+            "-imagekey", "sparse-band-size=131072",
+            "/fixture/NAS/My Disk.sparsebundle"
+        ])
         #expect(calls.last?.arguments.contains("-ov") == false)
     }
 
-    @Test func failedModernCreationDoesNotRetryAnotherBackendAndPreservesActualError() async {
+    @Test func failedCreationDoesNotRetryAnotherBackendAndPreservesActualError() async {
         let runner = ImageCreationRunner(modern: true, creationFails: true)
         let service = AppLibraryImageService(runner: runner)
         do {
@@ -139,8 +133,8 @@ struct AppLibraryImageTests {
             #expect(error.localizedDescription.contains("RPC version mismatch"))
         }
         let calls = await runner.calls
-        #expect(calls.count == 2)
-        #expect(calls.allSatisfy { $0.executable == "/usr/sbin/diskutil" })
+        #expect(calls.count == 1)
+        #expect(calls.allSatisfy { $0.executable == "/usr/bin/hdiutil" })
     }
 
     private func inventory(_ images: [[String: Any]]) throws -> Data {

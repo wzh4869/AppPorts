@@ -2,6 +2,15 @@
 
 These entries describe changes at the time of each release. **Historical features may have been retired and should not be treated as current instructions.** Current guides describe the latest interface and behavior. Older behavior, versions, and alternatives remain in the [historical feature archive](/docs/archive/overview).
 
+## v2.6.2 {#v2-6-2}
+
+- Persistent global app icons and upgraded Liquid Glass refraction (#129, thanks to @trah01): enables native negative-curvature meniscus edge refraction and symmetric centering on the default **Liquid Glass** icon alongside re-centered **Azure** and **Frost** assets; selecting a non-default icon updates the `.app` bundle icon and persists in Finder and the Dock even after quitting or completing future in-app updates via a lightweight `DockTilePlugin`, automatically clears overrides when switching back to **Liquid Glass** to restore dynamic system compositing, and gracefully falls back to runtime-only behavior on read-only paths.
+- Size-based sorting in **Tool Directories**, defaulting to largest first (#127, thanks to @x22x22): adds a **By Size / Alphabetical / Default** sort menu to the stats bar (sharing a unified sorter with **App Data**), placing the largest tool caches at the top by default and persisting the selected mode.
+- Faster bulk directory scanning and stricter app-data matching (#129, thanks to @trah01): switches directory traversal to pure Swift `getattrlistbulk` batch metadata reads offloaded onto a bounded disk scheduler with 200ms throttled state updates and identity-token debouncing; tightens `Group Containers`, reverse-DNS, and word-boundary rules to eliminate cross-app and cross-channel mismatches while keeping restore entries for legacy AppPorts-managed symlinks under matched parents and isolating offline mount records.
+- Privacy Policy updated on December 8, 2026 to document anonymous launch update-check counts sent to self-hosted open-source Umami when fetching `latest.json` (no cookies, no raw IP addresses stored, zero client tracking SDKs, and blockable locally without affecting core migration features).
+
+[View v2.6.2](https://github.com/wzh4869/AppPorts/releases/tag/2.6.2) · Guides: [App Icon](/docs/settings#app-icon) · [Tool Directories & data migration](/docs/datamigrae/operation#linked) · [Privacy Policy](/docs/privacy)
+
 ## v2.6.1 {#v2-6-1}
 
 - Urgent hotfix immediately following v2.6.0: unify standalone modal dialogs onto asynchronous post-action presentation to fix an issue where opening **Export Diagnostics Package** from **Settings** or other views left buttons and `Esc` unresponsive and prevented the window from closing, while also eliminating the same modal-hang risk in the **Clear Log** confirmation dialog, the non-Applications folder launch warning, and the **Look Up Redacted Token…** panel.

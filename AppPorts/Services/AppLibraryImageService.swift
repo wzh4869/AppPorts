@@ -55,20 +55,16 @@ struct AppLibraryImageService: Sendable {
 
     func createImage(at image: URL, name: String, capacityGiB: Int) async throws {
         try Self.validate(name: name, capacityGiB: capacityGiB)
-        let support = try await AppLibraryImageFileAccess.readCommand(runner: runner, executable: "/usr/sbin/diskutil",
-            arguments: ["image", "create", "blank", "--help"], timeout: 10)
-        if support.runningProcess != nil { throw CocoaError(.fileReadUnknown) }
-        if support.status == 0, !support.timedOut, support.stdoutText.contains("UDSB") {
-            // Use an exact byte count: modern diskutil documents bytes as its
-            // default unit, unlike the legacy hdiutil size suffix.
-            let bytes = Int64(capacityGiB) * 1024 * 1024 * 1024
-            _ = try await command("/usr/sbin/diskutil", ["image", "create", "blank", "--plist",
-                "--format", "UDSB", "--size", String(bytes), "--fs", "APFS",
-                "--volumeName", name, image.path], timeout: 600)
-        } else {
-            _ = try await command("/usr/bin/hdiutil", ["create", "-size", "\(capacityGiB)g",
-                "-type", "SPARSEBUNDLE", "-fs", "APFS", "-volname", name, image.path], timeout: 600)
-        }
+        // Use hdiutil with an explicit 64 MiB band size so newly created images
+        // avoid 8 MiB band explosion on exFAT and NAS shares. Existing 8 MiB
+        // images remain fully supported on mount, unmount, and compaction.
+        // Do not retry another backend or pass -ov: never overwrite an existing bundle.
+        _ = try await command("/usr/bin/hdiutil", [
+            "create", "-size", "\(capacityGiB)g",
+            "-type", "SPARSEBUNDLE", "-fs", "APFS", "-volname", name,
+            "-imagekey", "sparse-band-size=\(PoolPolicy.defaultBandSizeSectors)",
+            image.path
+        ], timeout: 600)
     }
 
     func mount(_ record: Record) async throws -> (record: Record, libraryURL: URL) {

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, access, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { convert } from './prepare-fumadocs.mjs';
+import { onRequest as latestEdgeHandler } from '../edge-functions/latest.json.js';
 
 const root = path.resolve(import.meta.dirname, '..');
 const out = path.join(root, 'out');
@@ -118,6 +119,90 @@ assert.ok(navigation.main.find(entry => entry.name === '帮助与支持').childr
 for (const slug of ['settings', 'changelog', 'sponsor', 'licenses', 'privacy']) assert.ok(navigation.main.some(entry => entry.slug === slug));
 assert.deepEqual(JSON.parse(await readFile(path.join(out, 'sponsors.json'))), JSON.parse(await readFile(path.join(root, '../sponsors.json'))));
 for (const asset of ['latest.json', 'logo.png']) assert.deepEqual(await readFile(path.join(out, asset)), await readFile(path.join(root, 'docs/public', asset)));
+const latestRaw = await readFile(path.join(root, 'docs/public/latest.json'), 'utf8');
+assert.equal(await readFile(path.join(out, 'latest-feed.json'), 'utf8'), latestRaw);
+{
+  const env = {
+    UMAMI_INGEST_URL: 'https://umami-ingest.shimoko.com/api/send',
+    UMAMI_WEBSITE_ID: '00000000-0000-0000-0000-000000000001',
+    UMAMI_INGEST_SECRET: 'test-secret',
+  };
+  const ingestCalls = [];
+  const waitPromises = [];
+  const fakeFetch = async (target, init) => {
+    if (target === 'https://docs-appports.shimoko.com/latest-feed.json') {
+      return new Response(init?.method === 'HEAD' ? null : latestRaw, {
+        status: 200,
+        headers: { 'Content-Type': 'application/json', ETag: '"test-etag"' },
+      });
+    }
+    ingestCalls.push({ target, init });
+    return new Response('{}', { status: 200 });
+  };
+  const appResp = await latestEdgeHandler({
+    request: new Request('https://docs-appports.shimoko.com/latest.json', {
+      headers: { 'User-Agent': 'AppPorts-UpdateChecker', 'Accept-Language': 'zh-CN,zh;q=0.9' },
+    }),
+    clientIp: '203.0.113.42',
+    env,
+    waitUntil: promise => waitPromises.push(promise),
+    fetchImpl: fakeFetch,
+  });
+  await Promise.all(waitPromises);
+  assert.equal(appResp.status, 200);
+  assert.equal(appResp.headers.get('cache-control'), 'no-store');
+  assert.equal(await appResp.text(), latestRaw);
+  assert.equal(ingestCalls.length, 1);
+  assert.equal(ingestCalls[0].target, env.UMAMI_INGEST_URL);
+  assert.equal(ingestCalls[0].init.headers['X-Ingest-Secret'], env.UMAMI_INGEST_SECRET);
+  const sent = JSON.parse(ingestCalls[0].init.body);
+  assert.equal(sent.type, 'event');
+  assert.equal(sent.payload.website, env.UMAMI_WEBSITE_ID);
+  assert.equal(sent.payload.url, '/latest.json');
+  assert.equal(sent.payload.ip, '203.0.113.42');
+
+  const browserResp = await latestEdgeHandler({
+    request: new Request('https://docs-appports.shimoko.com/latest.json', {
+      headers: { 'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' },
+    }),
+    clientIp: '203.0.113.42',
+    env,
+    waitUntil: promise => waitPromises.push(promise),
+    fetchImpl: fakeFetch,
+  });
+  assert.equal(browserResp.status, 200);
+  assert.equal(ingestCalls.length, 1, 'Non-AppPorts UA must not trigger Umami ingest');
+
+  const headResp = await latestEdgeHandler({
+    request: new Request('https://docs-appports.shimoko.com/latest.json', {
+      method: 'HEAD',
+      headers: { 'User-Agent': 'AppPorts-UpdateChecker' },
+    }),
+    clientIp: '203.0.113.42',
+    env,
+    waitUntil: promise => waitPromises.push(promise),
+    fetchImpl: fakeFetch,
+  });
+  assert.equal(headResp.status, 200);
+  assert.equal(ingestCalls.length, 1, 'HEAD request must not trigger Umami ingest');
+
+  const failingWait = [];
+  const resilientResp = await latestEdgeHandler({
+    request: new Request('https://docs-appports.shimoko.com/latest.json', {
+      headers: { 'User-Agent': 'AppPorts-UpdateChecker' },
+    }),
+    clientIp: '203.0.113.42',
+    env,
+    waitUntil: promise => failingWait.push(promise),
+    fetchImpl: async target => {
+      if (target.endsWith('/latest-feed.json')) return new Response(latestRaw, { status: 200 });
+      throw new Error('NAS offline');
+    },
+  });
+  await Promise.all(failingWait);
+  assert.equal(resilientResp.status, 200);
+  assert.equal(await resilientResp.text(), latestRaw);
+}
 const sample = convert('# Test\n\n::: warning Important\n\nKeep {literal} and <path>.\n\n```sh\necho ":::"\n```\n\n:::\n\n::: details More\n\n[Link](/docs/faststart#install)\n\n:::\n', 'en');
 assert.match(sample.body, /<Callout type="warning" title="Important">/);
 assert.match(sample.body, /<details>/);

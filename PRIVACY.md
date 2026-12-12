@@ -6,9 +6,9 @@
 
 ## AppPorts 隐私政策
 
-**更新日期：** 2026 年 11 月 27 日
-**生效日期：** 2026 年 11 月 27 日
-**适用版本：** AppPorts 1.8.1 及后续版本
+**更新日期：** 2026 年 12 月 8 日
+**生效日期：** 2026 年 12 月 8 日
+**适用版本：** AppPorts 2.6.2 及后续版本
 
 AppPorts（以下称“本软件”）是一款运行于 macOS 平台的应用程序迁移工具。本隐私政策（以下称“本政策”）阐释我们如何收集、使用、共享与保护您的个人信息，以及您就此享有的权利。
 
@@ -40,7 +40,7 @@ AppPorts（以下称“本软件”）是一款运行于 macOS 平台的应用�
 
 ### 第四条  我们收集与使用的个人信息
 
-我们不收集、不使用、不对外提供您的任何个人信息，亦不在服务器端保留任何与您相关的数据。具体而言：
+我们不收集、不使用、不对外提供您的任何个人信息，亦不在服务器端保留任何可识别您个人身份的数据（版本检查接口的匿名汇总统计见第六条、第十条）。具体而言：
 
 - 本软件不设账号体系，不提供注册、登录功能，不收集手机号码、电子邮箱、姓名等身份信息；
 - 本软件不集成任何统计分析、行为追踪、A/B 测试或崩溃收集类软件开发工具包；
@@ -72,6 +72,8 @@ AppPorts（以下称“本软件”）是一款运行于 macOS 平台的应用�
 - **信息展示**：在您打开“关于 AppPorts”窗口时，本软件请求 GitHub 平台的贡献者名单，以及用户文档站的赞助者名单（`docs-appports.shimoko.com/sponsors.json`）。
 
 上述请求仅携带固定的 User-Agent 标识（`AppPorts`、`AppPorts-UpdateChecker` 或 `AppPorts-Updater`）。基于 HTTP 协议的固有属性，接收方服务器可获取您的 IP 地址与请求时间。前述接收方为 GitHub 平台及本项目官方网站、下载源与用户文档站的服务器，其个人信息处理行为分别适用其各自的隐私政策。
+
+针对本软件向 `docs-appports.shimoko.com/latest.json` 发起的版本检查请求，用户文档站边缘节点会在返回发布信息的同时，异步向我们自托管的 Umami 实例上报一次匿名汇总计数，仅用于统计每日活跃规模、累计访问规模及粗略国家/地区分布。该统计不交由第三方分析或广告平台，不存储您的原始 IP 地址（IP 仅在请求到达时于内存中用于解析国家/地区及匿名去重），不使用 Cookie，也不包含设备标识符或任何个人文件信息。如果您不希望发起该请求，可通过本地防火墙或网络过滤器屏蔽 `docs-appports.shimoko.com/latest.json`，核心本地迁移功能不受影响。
 
 打开官方网站、用户文档、代码仓库、赞助页等外部链接，或通过网页下载链接手动获取安装包时，不由本软件自行实施，而是交由您的默认浏览器完成。
 
@@ -127,6 +129,8 @@ AppPorts（以下称“本软件”）是一款运行于 macOS 平台的应用�
 - 不存储您的原始 IP 地址，该地址仅在请求发生时用于判断粗略地区并对访问去重；
 - 仅记录页面访问量、来源站点、浏览器与操作系统类型、粗略地区等汇总数据；
 - 您可以随时通过浏览器的内容拦截扩展或网络过滤器屏蔽统计请求，此举不影响页面的正常访问与阅读。
+
+本软件向 `docs-appports.shimoko.com/latest.json` 发起版本检查时的服务端匿名汇总统计由我们自托管的 Umami 实例完成，遵循上述同等无 Cookie、不存储原始 IP、仅保留汇总数据的规则。
 
 若您所在国家或地区的法律将 IP 地址或类似标识视为个人信息，我们将以同等标准对待此类标识。
 
@@ -190,9 +194,9 @@ AppPorts（以下称“本软件”）是一款运行于 macOS 平台的应用�
 
 ## AppPorts Privacy Policy
 
-**Last updated:** November 27, 2026
-**Effective date:** November 27, 2026
-**Applies to:** AppPorts 1.8.1 and later
+**Last updated:** December 8, 2026
+**Effective date:** December 8, 2026
+**Applies to:** AppPorts 2.6.2 and later
 
 AppPorts (the "Software") is an application migration tool for macOS. This Privacy Policy (the "Policy") explains how we collect, use, share, and protect your personal information, and the rights you have in that regard.
 
@@ -224,7 +228,7 @@ Consistent with that principle, we do not design features at the expense of your
 
 ### 4. Personal Information We Collect and Use
 
-We do not collect, use, or disclose any of your personal information, and we retain no data about you on any server. Specifically:
+We do not collect, use, or disclose any of your personal information, and we retain no personally identifiable data about you on any server (see Articles 6 and 10 for anonymous aggregate statistics on version-check requests). Specifically:
 
 - The Software has no account registration or sign-in and collects no identifiers such as phone numbers, email addresses, or names;
 - The Software includes no analytics, behavioural tracking, A/B testing, or crash-reporting SDKs;
@@ -256,6 +260,8 @@ The Software makes network requests only in the following cases, and request con
 - **Displayed information**: when you open "About AppPorts", the Software requests the contributor list from GitHub and the sponsor list from the documentation site (`docs-appports.shimoko.com/sponsors.json`).
 
 These requests carry only a fixed User-Agent string (`AppPorts`, `AppPorts-UpdateChecker`, or `AppPorts-Updater`). As an inherent property of HTTP, recipient servers can obtain your IP address and the time of the request. Recipients include GitHub and the servers of this project's official website, download mirror, and documentation site, each governed by its own privacy policy.
+
+For version-check requests made by the Software to `docs-appports.shimoko.com/latest.json`, the documentation site's edge node asynchronously reports an anonymous aggregate count to our self-hosted Umami instance while returning the release metadata, solely to understand daily active scale, cumulative reach, and approximate country/region distribution. This reporting is not shared with third-party analytics or advertising platforms, does not store your raw IP address (your IP is used only in memory at request time to infer country/region and deduplicate visits), sets no cookies, and contains no device identifiers or personal file data. If you prefer not to send this request, you may block `docs-appports.shimoko.com/latest.json` via a local firewall or network filter without affecting core local migration features.
 
 Opening the website, documentation, repository, sponsor page, or other external links, or manually downloading releases through web links, is handled by your default browser rather than performed by the Software itself.
 
@@ -311,6 +317,8 @@ The documentation site uses Umami Cloud to count page views and improve its cont
 - your raw IP address is not stored — it is used only at request time to infer an approximate region and deduplicate visits;
 - only aggregate data is recorded, such as page views, referring site, browser and operating system type, and approximate region;
 - you can block analytics requests at any time with a content blocker or network filter without affecting normal browsing or reading.
+
+Server-side anonymous aggregate statistics for version-check requests to `docs-appports.shimoko.com/latest.json` are processed by our self-hosted Umami instance under the same rules: no cookies, no raw IP storage, and aggregate counts only.
 
 If local law treats IP addresses or similar identifiers as personal information, we treat them to the same standard.
 

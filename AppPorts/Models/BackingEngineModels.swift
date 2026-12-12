@@ -1,0 +1,257 @@
+//
+//  BackingEngineModels.swift
+//  AppPorts
+//
+//  Frozen Stage 2 shared contract models for the dual-engine
+//  (Physical APFS Subvolume + Native APFS .sparsebundle) architecture.
+//
+
+import Foundation
+
+/// Underlying storage engine for a mounted container/data directory.
+/// Existing legacy `ContainerMountRecord` entries decode `backingEngine == nil`,
+/// which always resolves to `.apfsSubvolume`.
+enum BackingEngineKind: String, Codable, Equatable, Sendable, CaseIterable {
+    case apfsSubvolume
+    case sparseBundle
+}
+
+/// Concrete storage strategy chosen by `BackingEngineRouter`.
+enum BackingStorageStrategy: String, Codable, Equatable, Sendable, CaseIterable {
+    case apfsSubvolume
+    case standaloneSparseBundle
+    case encryptedStandaloneSparseBundle
+    case sharedPoolSparseBundle
+
+    var engineKind: BackingEngineKind {
+        switch self {
+        case .apfsSubvolume:
+            return .apfsSubvolume
+        case .standaloneSparseBundle, .encryptedStandaloneSparseBundle, .sharedPoolSparseBundle:
+            return .sparseBundle
+        }
+    }
+
+    var isEncrypted: Bool {
+        self == .encryptedStandaloneSparseBundle
+    }
+
+    var usesSharedPool: Bool {
+        self == .sharedPoolSparseBundle
+    }
+}
+
+/// Persisted health / lifecycle state for sparsebundle-backed volumes and shared pools.
+enum SparseBundleHealthState: String, Codable, Equatable, Sendable {
+    case clean
+    case dirty
+    case maintenance
+}
+
+/// Normalized filesystem classification of a destination external volume or network share.
+enum BackingDestinationFileSystem: Equatable, Sendable {
+    case apfs
+    case hfsPlus
+    case exFAT
+    case ntfs
+    case network(String)
+    case other(String)
+
+    var supportsPhysicalAPFSSubvolume: Bool {
+        if case .apfs = self { return true }
+        return false
+    }
+
+    var isNetworkFileSystem: Bool {
+        if case .network = self { return true }
+        return false
+    }
+
+    var displayName: String {
+        switch self {
+        case .apfs: return "APFS"
+        case .hfsPlus: return "HFS+"
+        case .exFAT: return "exFAT"
+        case .ntfs: return "NTFS"
+        case .network(let raw): return raw.uppercased()
+        case .other(let raw): return raw.isEmpty ? "Unknown" : raw
+        }
+    }
+}
+
+/// Rollover and creation parameters for shared sparsebundle pools (`AppPortsPool-N.sparsebundle`).
+struct PoolPolicy: Codable, Equatable, Sendable {
+    static let defaultMaxVolumes = 15
+    static let minimumMaxVolumes = 15
+    static let maximumMaxVolumes = 20
+    static let defaultMaxBytes: Int64 = 64 * 1024 * 1024 * 1024 // 64 GiB
+    static let minimumMaxBytes: Int64 = 50 * 1024 * 1024 * 1024 // 50 GiB
+    static let maximumMaxBytes: Int64 = 100 * 1024 * 1024 * 1024 // 100 GiB
+    static let defaultSparseCapacityGiB = 100
+    /// 131072 * 512 bytes = 64 MiB sparse band size to avoid 8 MiB band explosion.
+    static let defaultBandSizeSectors = 131_072
+    static let defaultBandSizeBytes: Int64 = 64 * 1024 * 1024
+
+    var maxVolumes: Int
+    var maxBytes: Int64
+    var sparseCapacityGiB: Int
+    var bandSizeSectors: Int
+
+    var bandSizeBytes: Int64 {
+        Int64(bandSizeSectors) * 512
+    }
+
+    init(
+        maxVolumes: Int = Self.defaultMaxVolumes,
+        maxBytes: Int64 = Self.defaultMaxBytes,
+        sparseCapacityGiB: Int = Self.defaultSparseCapacityGiB,
+        bandSizeSectors: Int = Self.defaultBandSizeSectors
+    ) {
+        self.maxVolumes = max(1, min(maxVolumes, Self.maximumMaxVolumes))
+        self.maxBytes = max(1 * 1024 * 1024 * 1024, maxBytes)
+        self.sparseCapacityGiB = max(1, sparseCapacityGiB)
+        self.bandSizeSectors = max(2048, bandSizeSectors)
+    }
+}
+
+/// Persisted ledger record for a shared APFS sparsebundle pool (`AppPortsPool-N.sparsebundle`).
+/// Shared pools strictly hold unencrypted APFS subvolumes; encrypted single-app migrations
+/// always use dedicated AES-256 standalone `.sparsebundle` images.
+struct BackingPoolRecord: Codable, Equatable, Identifiable, Sendable {
+    let id: UUID
+    var poolIndex: Int
+    var imagePath: String
+    var imageRelativePath: String?
+    var backingVolumeUUID: String?
+    var networkShareURL: String?
+    var containerUUID: String?
+    let createdAt: Date
+    /// Uppercased APFS subvolume UUIDs owned inside this pool.
+    var volumeUUIDs: [String]
+    var estimatedLogicalBytes: Int64
+    var lastKnownLogicalUsedBytes: Int64?
+    var lastCompactAt: Date?
+    var lastCompactBytesReclaimed: Int64?
+    var healthState: SparseBundleHealthState
+
+    init(
+        id: UUID = UUID(),
+        poolIndex: Int,
+        imagePath: String,
+        imageRelativePath: String? = nil,
+        backingVolumeUUID: String? = nil,
+        networkShareURL: String? = nil,
+        containerUUID: String? = nil,
+        createdAt: Date = Date(),
+        volumeUUIDs: [String] = [],
+        estimatedLogicalBytes: Int64 = 0,
+        lastKnownLogicalUsedBytes: Int64? = nil,
+        lastCompactAt: Date? = nil,
+        lastCompactBytesReclaimed: Int64? = nil,
+        healthState: SparseBundleHealthState = .clean
+    ) {
+        self.id = id
+        self.poolIndex = poolIndex
+        self.imagePath = imagePath
+        self.imageRelativePath = imageRelativePath
+        self.backingVolumeUUID = backingVolumeUUID
+        self.networkShareURL = networkShareURL
+        self.containerUUID = containerUUID
+        self.createdAt = createdAt
+        self.volumeUUIDs = volumeUUIDs
+        self.estimatedLogicalBytes = max(0, estimatedLogicalBytes)
+        self.lastKnownLogicalUsedBytes = lastKnownLogicalUsedBytes
+        self.lastCompactAt = lastCompactAt
+        self.lastCompactBytesReclaimed = lastCompactBytesReclaimed
+        self.healthState = healthState
+    }
+
+    func canAccept(additionalBytes: Int64, policy: PoolPolicy) -> Bool {
+        volumeUUIDs.count < policy.maxVolumes
+            && estimatedLogicalBytes + max(0, additionalBytes) <= policy.maxBytes
+    }
+}
+
+/// Deterministic input to `BackingEngineRouter`.
+struct BackingRouteInput: Equatable, Sendable {
+    static let defaultHeavyCoreBytesThreshold: Int64 = 8 * 1024 * 1024 * 1024 // 8 GiB
+
+    var destination: URL?
+    var fileSystem: BackingDestinationFileSystem?
+    var isSystemRoot: Bool
+    var dataBytes: Int64
+    var bundleIdentifier: String?
+    var directoryName: String?
+    var isHeavyCoreApp: Bool
+    var wantsPerAppEncryption: Bool
+    var isClassicModeEnabled: Bool
+    var poolPolicy: PoolPolicy
+
+    init(
+        destination: URL?,
+        fileSystem: BackingDestinationFileSystem?,
+        isSystemRoot: Bool = false,
+        dataBytes: Int64 = 0,
+        bundleIdentifier: String? = nil,
+        directoryName: String? = nil,
+        isHeavyCoreApp: Bool = false,
+        wantsPerAppEncryption: Bool = false,
+        isClassicModeEnabled: Bool = false,
+        poolPolicy: PoolPolicy = PoolPolicy()
+    ) {
+        self.destination = destination
+        self.fileSystem = fileSystem
+        self.isSystemRoot = isSystemRoot
+        self.dataBytes = max(0, dataBytes)
+        self.bundleIdentifier = bundleIdentifier
+        self.directoryName = directoryName
+        self.isHeavyCoreApp = isHeavyCoreApp
+        self.wantsPerAppEncryption = wantsPerAppEncryption
+        self.isClassicModeEnabled = isClassicModeEnabled
+        self.poolPolicy = poolPolicy
+    }
+}
+
+/// Explainable reason behind a `BackingRouteDecision` (for UI guidance and structured logs).
+enum BackingRouteReason: String, Codable, Equatable, Sendable {
+    case unavailableDestination
+    case classicModeActive
+    case nonAPFSFileSystem
+    case networkFileSystem
+    case perAppEncryption
+    case defaultAPFS
+}
+
+/// Non-blocking advisories attached to a `BackingRouteDecision`.
+enum BackingRouteWarning: String, Codable, Equatable, Sendable {
+    case networkSingleMacWriterOnly
+    case heavyAppOnSparseBundlePerformance
+    case hfsPlusConvertibleToAPFS
+}
+
+/// Output of `BackingEngineRouter.resolve(_:)`.
+struct BackingRouteDecision: Equatable, Sendable {
+    let strategy: BackingStorageStrategy?
+    let engine: BackingEngineKind?
+    let reason: BackingRouteReason
+    let encrypted: Bool
+    let usesSharedPool: Bool
+    let warnings: [BackingRouteWarning]
+
+    init(
+        strategy: BackingStorageStrategy?,
+        reason: BackingRouteReason,
+        warnings: [BackingRouteWarning] = []
+    ) {
+        self.strategy = strategy
+        self.engine = strategy?.engineKind
+        self.reason = reason
+        self.encrypted = strategy?.isEncrypted ?? false
+        self.usesSharedPool = strategy?.usesSharedPool ?? false
+        self.warnings = warnings
+    }
+
+    static func unavailable(reason: BackingRouteReason = .unavailableDestination) -> BackingRouteDecision {
+        BackingRouteDecision(strategy: nil, reason: reason, warnings: [])
+    }
+}

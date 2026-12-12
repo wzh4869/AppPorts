@@ -85,7 +85,16 @@ enum ContainerMountAgentInstaller {
                               imageSelected: Bool = AppLibraryImageRecovery.selectedRecord() != nil) throws -> Bool {
         if imageSelected { return true }
         if try !store.recordsStrict().isEmpty { return true }
+        // A pool with no live mount record still needs the agent to reclaim space.
+        if try !store.pools().isEmpty { return true }
         return try store.transfers().contains { $0.mode == .mount }
+    }
+
+    /// Sparsebundle images need the periodic StartInterval wake-up so idle
+    /// compaction can run even when `/Volumes` never changes.
+    static func requiresPeriodicMaintenance(store: ContainerMountStore = .shared) -> Bool {
+        guard let records = try? store.recordsStrict(), let pools = try? store.pools() else { return false }
+        return !pools.isEmpty || records.contains { $0.effectiveBackingEngine == .sparseBundle }
     }
 
     /// Keep an existing agent when the index is unreadable; absence must be proven.
@@ -257,7 +266,7 @@ enum ContainerMountAgentInstaller {
         return arguments.first
     }
 
-    static func install() throws {
+    static func install(store: ContainerMountStore = .shared) throws {
         let runningExecutable = Bundle.main.executableURL
             ?? Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/AppPorts")
         let existing = try? Data(contentsOf: agentPlistURL)
@@ -267,7 +276,8 @@ enum ContainerMountAgentInstaller {
         }
         let plist = launchAgentPayload(executablePath: executablePath,
                                       signatureIdentity: executableSignatureIdentity(at: executablePath),
-                                      recoverImages: AppLibraryImageRecovery.selectedRecord() != nil)
+                                      recoverImages: AppLibraryImageRecovery.selectedRecord() != nil
+                                          || requiresPeriodicMaintenance(store: store))
         let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
 
         let changed = try configureAgent(definitionMatches: existing == data, writeDefinition: {
@@ -401,6 +411,8 @@ enum ContainerMountAgentInstaller {
         }
         let semaphore = DispatchSemaphore(value: 0)
         Task.detached {
+            // 注册双引擎默认实现（路由、挂载红线、钥匙串只读密码提供者与稀疏包后端），使后台代理可恢复加密/池稀疏包。
+            BackingEngineWiring.registerRuntimeDefaults()
             // 后台代理没有界面，不能弹管理员授权框；旧系统上会以 privilegeRequired 失败并留给 AppPorts 启动时处理。
             let migrator = ContainerVolumeMigrator(disk: DiskUtility(administratorRunner: nil))
             var attemptIndex = 0
@@ -412,11 +424,17 @@ enum ContainerMountAgentInstaller {
                     // 免得代理和主应用互相让路谁都不动。
                     let timeout = attemptIndex == 0 ? OperationLock.agentWaitTimeout : Self.retryLockTimeout
                     let image = AppLibraryImageRecovery.selectedRecord()
-                    return await remountRecoveringLibraryImage(
+                    let attempt = await remountRecoveringLibraryImage(
                         libraryRoot: image.map { $0.libraryPath ?? $0.mountPath },
                         imageRecovered: &imageRecovered,
                         remount: { await remountAttempt(migrator: migrator, lockTimeout: timeout) },
                         recoverImage: { await recoverSelectedLibraryImage() })
+                    // The round already released the operation lock. Reclaim
+                    // sparsebundle space only inside this idle window.
+                    _ = await OperationMaintenance.runIdleSparseBundleCompactIfNeeded(
+                        store: .shared, engine: SparseBundleBackend(),
+                        passphraseProvider: BackingEngineRuntimeDefaults.shared.makePassphraseProvider())
+                    return attempt
                 },
                 waitForChange: { await monitor.waitForNextChange(timeout: $0) }
             )
@@ -493,6 +511,9 @@ enum ContainerMountAgentInstaller {
         }
         defer { lock.release() }
         guard BackgroundAgentPreferences.diskMaintenanceEnabled() else { return .deferred }
+        // A previous agent or app run may have been force-killed mid-maintenance.
+        // Nothing can resume that state, so reset it before deciding what to mount.
+        _ = try? ContainerMountStore.shared.reconcileStaleMaintenanceStates()
         await migrator.performAutomaticMaintenance()
         let outcomes = await migrator.remountAvailableRecords()
         if (try? requiresAgent(store: .shared)) == false {

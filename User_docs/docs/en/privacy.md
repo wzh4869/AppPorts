@@ -1,10 +1,10 @@
 # AppPorts Privacy Policy
 
-Updated: November 27, 2026
+Updated: December 8, 2026
 
-Effective: November 27, 2026
+Effective: December 8, 2026
 
-Applies to: AppPorts 1.8.1 and later
+Applies to: AppPorts 2.6.2 and later
 
 AppPorts (“the Software”) is an application migration tool for macOS. This Privacy Policy (“the Policy”) explains how we collect, use, share, and protect personal information and the rights you have in relation to it.
 
@@ -34,14 +34,14 @@ We do not design features at the expense of privacy. Core functionality runs ent
 
 ## Article 4. Personal information we collect and use {#section-4}
 
-We do not collect, use, or disclose your personal information, or retain data about you on our servers. Specifically:
+We do not collect, use, or disclose your personal information, or retain personally identifiable data about you on our servers (see Articles 6 and 10 for anonymous aggregate statistics on version-check requests). Specifically:
 
 - The Software has no account registration or login and does not collect phone numbers, email addresses, names, or similar identity information.
 - It includes no analytics, behavioral tracking, A/B testing, or crash-collection SDKs.
 - It includes no advertising or push-notification SDKs and serves no personalized advertising.
 - It does not generate or read device identifiers such as IDFA, IDFV, hardware serial numbers, or hardware UUIDs.
 - It requests no Contacts, Calendar, Reminders, Photos, microphone, camera, location, Bluetooth, Health, or similar permissions.
-- It accesses only its encrypted data-volume password items in the local login Keychain when you choose to save them; it does not read other apps’ passwords.
+- It accesses only its encrypted APFS data-volume password items (`com.appports.encrypted-apfs-volume`) in the local login Keychain when you choose to save them; it does not read other apps’ passwords.
 - It does not set or read cookies for analytics or advertising.
 
 ## Article 5. Information read locally {#section-5}
@@ -51,7 +51,7 @@ To migrate applications and their data to external storage, the Software reads t
 - Application bundles, icons, and code-signature information in app directories such as /Applications.
 - App-related directories under ~/Library, to identify migratable data and calculate sizes.
 - Custom scan paths you add.
-- External-storage paths you select, for destinations and link-state checks.
+- External-storage paths or APFS app library disk-image paths you select, for destinations and link-state checks.
 - Connected volumes' identifiers, connection types, writability, and free space, to verify locations and select a suitable external drive when saving signature originals.
 - Running applications, to check that a target is not running before migration and reduce the risk of data damage.
 - System App Store external-installation preferences (`PreferredVolume` in `com.apple.appstored`, read-only to check whether it matches the selected external drive) and local ShipIt update status and logs produced by migrated applications (used only when Application update guardian is enabled to identify explicitly failed updates and perform recovery or clean up retry state).
@@ -67,6 +67,8 @@ The Software makes network requests only in these circumstances. Request content
 
 These requests use a fixed User-Agent: `AppPorts`, `AppPorts-UpdateChecker`, or `AppPorts-Updater`. HTTP inherently allows recipient servers to see your IP address and request time. Recipients include GitHub and the servers of this project's official website, download mirror, and documentation site; their information processing follows their respective privacy policies.
 
+For version-check requests made by the Software to `docs-appports.shimoko.com/latest.json`, the documentation site's edge node asynchronously reports an anonymous aggregate count to our self-hosted Umami instance while returning the release metadata, solely to understand daily active scale, cumulative reach, and approximate country/region distribution. This reporting is not shared with third-party analytics or advertising platforms, does not store your raw IP address (your IP is used only in memory at request time to infer country/region and deduplicate visits), sets no cookies, and contains no device identifiers or personal file data. If you prefer not to send this request, you may block `docs-appports.shimoko.com/latest.json` via a local firewall or network filter without affecting core local migration features.
+
 Opening the website, documentation, repository, sponsor page, or other external links, or manually downloading releases through web links, is handled by your default browser rather than performed independently by the Software.
 
 ## Article 7. Local storage {#section-7}
@@ -74,8 +76,8 @@ Opening the website, documentation, repository, sponsor page, or other external 
 The Software stores these files and settings on your local devices without providing their contents externally:
 
 - Log files in the default folder (`~/Library/Application Support/AppPorts/`) or the custom log folder you select in Settings: `AppPorts_Log.txt`, `AppPorts_Trace.txt`, `*.1.txt` rollover volumes, `.AppPorts_Log.lock` concurrency lock file, and `.AppPorts_Log.operations.json` (retaining the latest 100 operation summaries) for operations and diagnostics.
-- Local login Keychain: passwords for encrypted data volumes only when you choose to save them, without syncing; passwords are not written to logs or migration records and otherwise remain temporary process credentials;
-- App and tool-directory size caches, application search-location records, and home-window local/external app-list, sort-order, and update-component inspection snapshots: used to restore lists on reopen, display sizes and cache times, and maintain app libraries and local entries; file inventories are not uploaded;
+- Local login Keychain: passwords for encrypted APFS data volumes (`com.appports.encrypted-apfs-volume`) only when you choose to save them, without syncing; passwords are not written to logs or migration records and otherwise remain temporary process credentials;
+- App and tool-directory size caches, application search-location records (`app-search-records.json`), and home-window local/external app-list, sort-order, and update-component inspection snapshots: used to restore lists on reopen, display sizes and cache timestamps, and maintain app libraries and local entries; file inventories are not uploaded;
 - `migration-task-history.json`: task names, categories, associated paths, times and display results; this is display history, not a queue that automatically repeats operations;
 - `disk-ejection-pauses.plist` and `launch-locks`: local mounting-pause information after an explicit physical-disk eject, app library image unmount, or individual data-volume unmount, and lock files used by local processes to coordinate launch protection during migration; these are not uploaded;
 - ~/Library/Application Support/AppPorts/contributors-cache.json: contributor cache to reduce repeated requests.
@@ -127,6 +129,8 @@ The documentation site uses Umami Cloud to count page views and improve its cont
 - Recorded aggregate information includes page views, referring sites, browser and OS types, and approximate regions.
 - You may block the script with a content-blocking extension or network filter without affecting normal reading or access.
 
+Server-side anonymous aggregate statistics for version-check requests to `docs-appports.shimoko.com/latest.json` are processed by our self-hosted Umami instance under the same rules: no cookies, no raw IP storage, and aggregate counts only.
+
 Where local law treats IP addresses or similar identifiers as personal information, we apply the same standard to them.
 
 Hosting providers may retain ordinary access logs for operations and security.
@@ -167,7 +171,7 @@ Where consent is required as a legal basis, you may withdraw it at any time with
 
 You can exercise rights by:
 
-- Managing or deleting local caches, logs, settings, and recovery material under Article 7, after resolving managed migrations. Uninstalling does not establish that external data has been deleted.
+- Managing or deleting local caches, logs, settings, LaunchAgents, and recovery material under Article 7 after completing restoration of any managed migrations. Uninstalling does not automatically delete external apps, data, or signature originals.
 - Requesting correction or deletion of published sponsor information using Article 18.
 - Complaining or reporting to the relevant regulator if you believe our processing infringes your lawful rights.
 

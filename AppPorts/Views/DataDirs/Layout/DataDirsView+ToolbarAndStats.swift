@@ -43,6 +43,21 @@ extension DataDirsView {
         AppDataInlineGlassSortMenu(selectedMode: $selectedAppDataSortMode)
     }
 
+    private var toolDirectorySortBinding: Binding<DataDirSortMode> {
+        Binding(
+            get: { toolDirectorySortMode },
+            set: { newMode in
+                toolDirectorySortMode = newMode
+                switch newMode {
+                case .alphabetical:
+                    toolDirsSort = .nameAscending
+                case .size, .defaultOrder:
+                    toolDirsSort = .sizeDescending
+                }
+            }
+        )
+    }
+
     var appDataFilterSummary: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
@@ -136,10 +151,13 @@ extension DataDirsView {
             VisibilityStatsAccessoryRow {
                 statsSummary(items: items, allItems: dotFolderItems, readIssues: dotFolderReadIssues)
             } trailing: {
-                ToolDirectoryVisibilityChips(
-                    showZeroByteDirectories: $showZeroByteDirectories,
-                    showNonMigratableDirectories: $showNonMigratableToolDirectories
-                )
+                HStack(spacing: 8) {
+                    AppDataInlineGlassSortMenu(selectedMode: toolDirectorySortBinding, compact: true)
+                    ToolDirectoryVisibilityChips(
+                        showZeroByteDirectories: $showZeroByteDirectories,
+                        showNonMigratableDirectories: $showNonMigratableToolDirectories
+                    )
+                }
             }
             .frame(minHeight: 24, alignment: .leading)
             if !dotFolderReadFailures.isEmpty {
@@ -249,14 +267,15 @@ extension DataDirsView {
     }
 
     private struct AppDataInlineGlassSortMenu: View {
-        @Binding var selectedMode: AppDataSortMode
+        @Binding var selectedMode: DataDirSortMode
+        var compact: Bool = false
         @State private var isHovered = false
         @Environment(\.isEnabled) private var isEnabled
 
         var body: some View {
             let fg: Color = isEnabled ? (isHovered ? .primary : .secondary) : .secondary.opacity(0.48)
             Menu {
-                ForEach(AppDataSortMode.allCases, id: \.self) { mode in
+                ForEach(DataDirSortMode.allCases, id: \.self) { mode in
                     Button(action: { selectedMode = mode }) {
                         HStack {
                             Text(mode.localizedTitle)
@@ -270,7 +289,7 @@ extension DataDirsView {
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "arrow.up.arrow.down")
-                        .font(AppIconMetrics.action)
+                        .font(compact ? AppIconMetrics.badge : AppIconMetrics.action)
                     Text(selectedMode.localizedTitle)
                         .font(AppTypography.secondaryMedium)
                 }
@@ -279,8 +298,8 @@ extension DataDirsView {
             .fixedSize()
             .foregroundColor(fg)
             .tint(fg)
-            .padding(.horizontal, 11)
-            .frame(height: 30)
+            .padding(.horizontal, compact ? 9 : 11)
+            .frame(height: compact ? 26 : 30)
             .appLiquidGlassCapsule(
                 interactive: true,
                 isHovered: isHovered,

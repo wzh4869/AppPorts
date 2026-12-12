@@ -1,0 +1,656 @@
+import Foundation
+import Testing
+@testable import AppPorts
+
+@Suite("Sparse bundle safety and fault handling")
+struct SparseBundleSafetyAndFaultTests {
+    private static let diskUUID = "EBDC9D56-CE50-4DB8-9013-A41D182DBC11"
+    private static let imageVolumeUUID = "9C35A76E-DB4B-47D6-BC7A-27C2FA6A057C"
+
+    // MARK: 红线
+
+    @Test("Business subdirectories inside sandbox containers stay eligible")
+    func businessSubdirectoriesAreEligible() throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let validator = BackingMountRedLines(homeDirectory: home)
+        for relative in [
+            "Library/Containers/com.example.app/Data/Documents/Notes",
+            "Library/Containers/com.example.app/Data/Library/Application Support/State",
+            "Library/Containers/com.example.app/Data/Library/Caches/com.example.app",
+            "Library/Group Containers/TEAM.com.example.app/Data/Cache",
+            "Documents/Project Files",
+        ] {
+            try validator.validateMountPoint(home.appendingPathComponent(relative), imageURL: nil, existingManagedPaths: [])
+        }
+    }
+
+    @Test("Container roots, group container roots and the Data directory are rejected exactly")
+    func lockedRootsAreRejected() throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let validator = BackingMountRedLines(homeDirectory: home)
+        for relative in [
+            "Library/Containers",
+            "Library/Group Containers",
+            "Library/Application Support",
+            "Library/Preferences",
+            "Library/Caches",
+            "Library/Logs",
+            "Library/Containers/com.example.app",
+            "Library/Containers/com.example.app/Data",
+            "Library/Group Containers/TEAM.com.example.app",
+        ] {
+            #expect(throws: BackingVolumeError.self, "expected a red line for \(relative)") {
+                try validator.validateMountPoint(home.appendingPathComponent(relative), imageURL: nil, existingManagedPaths: [])
+            }
+        }
+        #expect(throws: BackingVolumeError.self) {
+            try validator.validateMountPoint(home, imageURL: nil, existingManagedPaths: [])
+        }
+    }
+
+    @Test("Home itself, system roots, app bundles and non-file URLs are rejected")
+    func unsafeLocationsAreRejected() throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let validator = BackingMountRedLines(homeDirectory: home)
+        let bundle = home.appendingPathComponent("Documents/Example.app/Contents/Resources")
+        try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+        for url in [
+            home,
+            URL(fileURLWithPath: "/Applications/Utilities"),
+            URL(fileURLWithPath: "/Library/Caches"),
+            URL(fileURLWithPath: "/private/var/folders"),
+            URL(fileURLWithPath: "/usr/local"),
+            bundle,
+            URL(string: "https://example.com/Library/Containers/com.example.app/Data/Documents")!,
+        ] {
+            #expect(throws: BackingVolumeError.self, "expected a red line for \(url.path)") {
+                try validator.validateMountPoint(url, imageURL: nil, existingManagedPaths: [])
+            }
+        }
+    }
+
+    @Test("A mount point may not overlap a managed path in either direction")
+    func managedPathOverlap() throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let validator = BackingMountRedLines(homeDirectory: home)
+        let managed = home.appendingPathComponent("Documents/Managed").path
+        for relative in ["Documents/Managed", "Documents/Managed/Child", "Documents", "Documents/Managed/../Managed"] {
+            #expect(throws: BackingVolumeError.self, "expected an overlap for \(relative)") {
+                try validator.validateMountPoint(home.appendingPathComponent(relative), imageURL: nil, existingManagedPaths: [managed])
+            }
+        }
+        try validator.validateMountPoint(home.appendingPathComponent("Documents/Sibling"), imageURL: nil, existingManagedPaths: [managed])
+        try validator.validateMountPoint(
+            home.appendingPathComponent("Documents/Sibling"),
+            imageURL: URL(fileURLWithPath: "/Volumes/USB/AppPorts/Sibling.sparsebundle"),
+            existingManagedPaths: [managed]
+        )
+    }
+
+    @Test("An image may not sit inside the mount point it backs")
+    func imageOverlapsMountPoint() throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let validator = BackingMountRedLines(homeDirectory: home)
+        #expect(throws: BackingVolumeError.self) {
+            try validator.validateMountPoint(
+                URL(fileURLWithPath: "/Volumes/USB/AppPorts/Data"),
+                imageURL: URL(fileURLWithPath: "/Volumes/USB/AppPorts/Data/Image.sparsebundle"),
+                existingManagedPaths: []
+            )
+        }
+    }
+
+    @Test("Images stay outside the home folder and the managed data they back")
+    func imageLocations() throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let validator = BackingMountRedLines(homeDirectory: home)
+        let managed = home.appendingPathComponent("Documents/Managed").path
+        for image in [
+            home.appendingPathComponent("Documents/Image.sparsebundle"),
+            home.appendingPathComponent("Documents/Managed/Image.sparsebundle"),
+            URL(fileURLWithPath: "/Applications/Image.sparsebundle"),
+            URL(fileURLWithPath: "/Library/Image.sparsebundle"),
+            URL(string: "relative/Image.sparsebundle")!,
+        ] {
+            #expect(throws: BackingVolumeError.self, "expected an image red line for \(image.path)") {
+                try validator.validateMountPoint(home.appendingPathComponent("Documents/Sibling"), imageURL: image, existingManagedPaths: [managed])
+            }
+        }
+        try validator.validateMountPoint(
+            home.appendingPathComponent("Documents/Sibling"),
+            imageURL: URL(fileURLWithPath: "/Volumes/USB/AppPorts/Sibling.sparsebundle"),
+            existingManagedPaths: [managed]
+        )
+    }
+
+    @Test("A symbolic link back into the home folder does not hide an image location")
+    func symlinkedImageLocation() throws {
+        let home = try makeHome()
+        defer { try? FileManager.default.removeItem(at: home) }
+        let outside = FileManager.default.temporaryDirectory.appendingPathComponent("track-g-link-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: outside) }
+        let link = outside.appendingPathComponent("USB")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: home)
+        let validator = BackingMountRedLines(homeDirectory: home)
+        #expect(throws: BackingVolumeError.self) {
+            try validator.validateMountPoint(
+                home.appendingPathComponent("Documents/Sibling"),
+                imageURL: link.appendingPathComponent("Image.sparsebundle"),
+                existingManagedPaths: []
+            )
+        }
+    }
+
+    // MARK: 加密密码
+
+    @Test("Passphrases round-trip in memory under an uppercased volume account")
+    func passphraseRoundTrip() throws {
+        let service = SparseBundleEncryptionService(serviceName: "track-g-tests", inMemory: true)
+        let uuid = "9c35a76e-db4b-47d6-bc7a-27c2fa6a057c"
+        #expect(try service.passphrase(forVolumeUUID: uuid, interactive: true) == nil)
+        try service.savePassphrase("correct horse battery staple", forVolumeUUID: uuid, saveToKeychain: true)
+        #expect(try service.passphrase(forVolumeUUID: uuid, interactive: true) == "correct horse battery staple")
+        #expect(try service.passphrase(forVolumeUUID: uuid.uppercased(), interactive: false) == "correct horse battery staple")
+        #expect(try service.passphrase(forVolumeUUID: "OTHER-VOLUME", interactive: true) == nil)
+        service.removePassphrase(forVolumeUUID: uuid)
+        #expect(try service.passphrase(forVolumeUUID: uuid, interactive: true) == nil)
+    }
+
+    @Test("Weak passphrases are refused before they reach the keychain")
+    func weakPassphrasesAreRefused() throws {
+        let service = SparseBundleEncryptionService(serviceName: "track-g-tests", inMemory: true)
+        for weak in ["", "line\nbreak", "carriage\rreturn", "nul\0byte"] {
+            #expect(throws: APFSVolumeEncryption.Failure.self) {
+                try service.savePassphrase(weak, forVolumeUUID: "VOLUME", saveToKeychain: true)
+            }
+        }
+        #expect(try service.passphrase(forVolumeUUID: "VOLUME", interactive: true) == nil)
+    }
+
+    @Test("Generated passphrases are long, typeable Base32 and never repeat")
+    func generatedPassphrases() throws {
+        let first = try SparseBundleEncryptionService.generatePassphrase()
+        let second = try SparseBundleEncryptionService.generatePassphrase()
+        #expect(first.count == 39)
+        #expect(second.count == 39)
+        #expect(first != second)
+        #expect(first.allSatisfy { $0.isASCII && (($0.isLetter && $0.isUppercase) || ("2"..."7").contains(String($0))) })
+        #expect(throws: SparseBundleEncryptionService.Failure.self) {
+            try SparseBundleEncryptionService.generatePassphrase(byteCount: 0)
+        }
+        try APFSVolumeEncryption.validate(first)
+    }
+
+    // MARK: 恢复建议
+
+    @Test("Every engine failure maps to localized guidance without developer text")
+    func engineFailureAdvice() {
+        let cases: [(Error, String, Bool, Bool)] = [
+            (BackingVolumeError.passphraseRequired(volumeUUID: "VOLUME"), "需要加密密码", false, true),
+            (BackingVolumeError.foreignMountDetected(volumeUUID: "VOLUME", mountPoint: "/Volumes/Elsewhere"), "数据镜像已在别处使用", false, false),
+            (BackingVolumeError.dirtyImageBlocked(volumeUUID: "VOLUME", summary: "fsck failed"), "数据镜像需要检查", true, false),
+            (BackingVolumeError.imageUnderMaintenance("/Volumes/USB/a.sparsebundle"), "数据镜像正在维护", false, false),
+            (BackingVolumeError.imageStillAttached("/Volumes/USB/a.sparsebundle"), "数据镜像仍在使用中", false, false),
+            (BackingVolumeError.bandSizeMismatch(expectedBytes: 1, actualBytes: 2), "数据镜像参数不一致", false, false),
+            (BackingVolumeError.imageNotFound("/Volumes/USB/a.sparsebundle"), "找不到数据镜像", false, false),
+            (BackingVolumeError.missingImagePath, "找不到数据镜像", false, false),
+            (BackingVolumeError.redLineViolation("app bundle"), "位置不符合安全要求", false, false),
+            (BackingVolumeError.unsupportedStrategy(.apfsSubvolume), "数据镜像操作未完成", false, false),
+            (BackingVolumeError.commandFailed("hdiutil attach -stdinpass failed with exit 1"), "数据镜像操作未完成", false, false),
+        ]
+        for (error, title, canRepair, needsPassphrase) in cases {
+            let advice = SparseBundleRecoveryAdvisor.advice(for: error)
+            #expect(advice?.title == title.localized, "unexpected title for \(error)")
+            #expect(advice?.canRepair == canRepair)
+            #expect(advice?.needsPassphrase == needsPassphrase)
+            let message = SparseBundleRecoveryAdvisor.message(for: error)
+            #expect(message == advice?.message)
+            #expect(message.isEmpty == false)
+            let withoutProductName = message.replacingOccurrences(of: "AppPorts", with: "")
+            #expect(withoutProductName.range(of: "[A-Za-z]{4,}", options: .regularExpression) == nil,
+                    "developer text leaked: \(message)")
+        }
+    }
+
+    @Test("Health reports map to guidance and only damaged or unclean images offer repair")
+    func healthReportAdvice() {
+        func report(_ status: BackingHealthReport.Status) -> BackingHealthReport {
+            BackingHealthReport(status: status, toolUsed: "fsck_apfs", summary: "raw tool output")
+        }
+        let clean = SparseBundleRecoveryAdvisor.advice(for: report(.clean))
+        #expect(clean.title == "数据镜像状态正常".localized)
+        #expect(clean.canRepair == false)
+
+        let dirty = SparseBundleRecoveryAdvisor.advice(for: report(.dirty))
+        #expect(dirty.title == "数据镜像需要检查".localized)
+        #expect(dirty.canRepair)
+
+        let corrupt = SparseBundleRecoveryAdvisor.advice(for: report(.corrupt))
+        #expect(corrupt.title == "数据镜像已损坏".localized)
+        #expect(corrupt.canRepair)
+
+        let unreadable = SparseBundleRecoveryAdvisor.advice(for: report(.unreadable))
+        #expect(unreadable.title == "无法读取数据镜像".localized)
+        #expect(unreadable.canRepair == false)
+
+        let failure = NSError(domain: "track-g", code: 7, userInfo: [NSLocalizedDescriptionKey: "unrelated failure"])
+        #expect(SparseBundleRecoveryAdvisor.advice(for: failure) == nil)
+        #expect(SparseBundleRecoveryAdvisor.message(for: failure) == "unrelated failure")
+    }
+
+    @Test("The warning sheet offers only the actions the failure allows")
+    func recoveryRequestActions() {
+        func titles(_ request: WarningSheetRequest?) -> [String] {
+            request?.actions.map(\.title) ?? []
+        }
+        let repair = {}
+        let passphrase = {}
+
+        let dirty = SparseBundleRecoveryAdvisor.request(
+            for: BackingVolumeError.dirtyImageBlocked(volumeUUID: "VOLUME", summary: ""),
+            retry: {}, repair: repair, supplyPassphrase: passphrase
+        )
+        #expect(titles(dirty) == ["检查并修复数据镜像…".localized, "重试".localized])
+        #expect(dirty?.cancelTitle == "稍后".localized)
+        #expect(dirty?.title == "数据镜像需要检查".localized)
+
+        let locked = SparseBundleRecoveryAdvisor.request(
+            for: BackingVolumeError.passphraseRequired(volumeUUID: "VOLUME"),
+            retry: {}, repair: repair, supplyPassphrase: passphrase
+        )
+        #expect(titles(locked) == ["输入密码".localized, "重试".localized])
+
+        let attached = SparseBundleRecoveryAdvisor.request(
+            for: BackingVolumeError.imageStillAttached("/Volumes/USB/a.sparsebundle"),
+            retry: {}, repair: repair, supplyPassphrase: passphrase
+        )
+        #expect(titles(attached) == ["重试".localized])
+
+        let bare = SparseBundleRecoveryAdvisor.request(
+            for: BackingVolumeError.dirtyImageBlocked(volumeUUID: "VOLUME", summary: ""), retry: {}
+        )
+        #expect(titles(bare) == ["重试".localized])
+        #expect(SparseBundleRecoveryAdvisor.request(for: NSError(domain: "track-g", code: 1), retry: {}) == nil)
+    }
+
+    // MARK: 修复
+
+    @Test("A confirmed repair marks the image under maintenance, detaches it and records a clean state")
+    func repairSucceeds() async throws {
+        let f = try RepairFixture(); defer { f.remove() }
+        let engine = TrackGEngine()
+        engine.repairResult = BackingHealthReport(status: .clean, toolUsed: "fsck_apfs", summary: "")
+        let record = f.record(imageHealth: .dirty, encrypted: true)
+        try f.store.upsert(record)
+
+        let provider = TrackGPassphrases()
+        let report = try await SparseBundleRecoveryAdvisor.repair(
+            record: record, engine: engine, store: f.store, passphraseProvider: provider
+        )
+
+        #expect(report.status == .clean)
+        #expect(engine.attaches.map(\.volumeUUID) == [Self.imageVolumeUUID])
+        #expect(engine.attaches.first?.passphrase == "secret")
+        #expect(engine.repairs == ["disk9s2"])
+        #expect(engine.detaches.map(\.volume.volumeUUID) == [Self.imageVolumeUUID])
+        #expect(engine.detaches.allSatisfy { $0.force == false })
+        #expect(try f.store.recordsStrict().first?.imageHealth == .clean)
+    }
+
+    @Test("An image attached by someone else is repaired in place and left attached")
+    func repairKeepsForeignAttachment() async throws {
+        let f = try RepairFixture(); defer { f.remove() }
+        let engine = TrackGEngine()
+        engine.alreadyAttached = true
+        let record = f.record(imageHealth: .dirty, encrypted: false)
+        try f.store.upsert(record)
+
+        _ = try await SparseBundleRecoveryAdvisor.repair(record: record, engine: engine, store: f.store, passphraseProvider: nil)
+        #expect(engine.attaches.first?.passphrase == nil)
+        #expect(engine.detaches.isEmpty)
+        #expect(try f.store.recordsStrict().first?.imageHealth == .clean)
+    }
+
+    @Test("A failed repair releases maintenance but leaves the image marked dirty")
+    func repairFailureLeavesDirtyState() async throws {
+        let f = try RepairFixture(); defer { f.remove() }
+        let engine = TrackGEngine()
+        engine.repairError = BackingVolumeError.commandFailed("fsck failed")
+        let record = f.record(imageHealth: .dirty, encrypted: false)
+        try f.store.upsert(record)
+
+        await #expect(throws: BackingVolumeError.self) {
+            _ = try await SparseBundleRecoveryAdvisor.repair(record: record, engine: engine, store: f.store, passphraseProvider: nil)
+        }
+        #expect(engine.detaches.isEmpty)
+        #expect(try f.store.recordsStrict().first?.imageHealth == .dirty)
+    }
+
+    @Test("An image already under maintenance is never touched")
+    func repairSkipsMaintenance() async throws {
+        let f = try RepairFixture(); defer { f.remove() }
+        let engine = TrackGEngine()
+        let record = f.record(imageHealth: .maintenance, encrypted: false)
+        try f.store.upsert(record)
+
+        await #expect(throws: BackingVolumeError.imageUnderMaintenance(record.imagePath ?? "")) {
+            _ = try await SparseBundleRecoveryAdvisor.repair(record: record, engine: engine, store: f.store, passphraseProvider: nil)
+        }
+        #expect(engine.attaches.isEmpty)
+        #expect(try f.store.recordsStrict().first?.imageHealth == .maintenance)
+    }
+
+    // MARK: 弹出
+
+    @Test("Ejecting a disk with sparse bundles drains the images before Finder ejects")
+    func ejectDrainsSparseBundles() async throws {
+        let f = try EjectFixture(); defer { f.remove() }
+        let second = f.root.appendingPathComponent("container-2")
+        try f.store.upsert(f.record(volumeUUID: "VOLUME-B", imagePath: "/Volumes/USB/AppPorts/B.sparsebundle"))
+        try f.store.upsert(f.record(volumeUUID: "VOLUME-A", mountPoint: second,
+                                    imagePath: "/Volumes/USB/AppPorts/A.sparsebundle"))
+        f.mountState.mount(f.mountPoint, second)
+
+        let outcome = try await f.service().request(at: URL(fileURLWithPath: "/Volumes/USB"))
+
+        let pause = try #require(try f.pauses.snapshot().pauses.first)
+        #expect(outcome == .physicalDiskRequested(pause))
+        #expect(f.engine.events == [
+            "writer:\(f.mountPoint.path)", "writer:\(second.path)",
+            "unmount:\(f.mountPoint.path)", "unmount:\(second.path)",
+            "detach:/Volumes/USB/AppPorts/A.sparsebundle", "detach:/Volumes/USB/AppPorts/B.sparsebundle",
+        ], "\(f.engine.events)")
+        #expect(f.engine.unmounts.map(\.mountPoint.path) == [f.mountPoint.path, second.path])
+        #expect(f.engine.detaches.map(\.force) == [false, false])
+        #expect(f.engine.lockedPaths == [f.mountPoint.path, second.path])
+        #expect(f.engine.pauseCountAtUnmount == 1)
+        f.ejected.expect([URL(fileURLWithPath: "/Volumes/USB")])
+        #expect(try f.pauses.snapshot().pauses.count == 1)
+        #expect(try f.store.recordsStrict().map(\.imageHealth) == [.clean, .clean])
+    }
+
+    @Test("An image volume that is already unmounted is only detached")
+    func ejectDetachesUnmountedImages() async throws {
+        let f = try EjectFixture(); defer { f.remove() }
+        try f.store.upsert(f.record(volumeUUID: "VOLUME-A"))
+
+        _ = try await f.service().request(at: URL(fileURLWithPath: "/Volumes/USB"))
+
+        #expect(f.engine.events == ["detach:/Volumes/USB/AppPorts/Image.sparsebundle"])
+        #expect(f.engine.lockedPaths.isEmpty)
+        f.ejected.expect([URL(fileURLWithPath: "/Volumes/USB")])
+    }
+
+    @Test("An app still writing to an image volume stops the eject before anything changes")
+    func ejectStopsWhenWriterIsActive() async throws {
+        let f = try EjectFixture(); defer { f.remove() }
+        try f.store.upsert(f.record(volumeUUID: "VOLUME-A"))
+        f.mountState.mount(f.mountPoint)
+        f.writerError = DataOperationSafety.Failure.occupied(f.mountPoint.path)
+
+        let thrown = await catchError { try await f.service().request(at: URL(fileURLWithPath: "/Volumes/USB")) }
+
+        guard case .sparseBundleInUse(let path)? = thrown as? DiskEjectionError else {
+            Issue.record("expected sparseBundleInUse, got \(String(describing: thrown))")
+            return
+        }
+        #expect(path == f.mountPoint.path)
+        // Only the read-only writer check ran; nothing was unmounted or detached.
+        #expect(f.engine.events == ["writer:\(f.mountPoint.path)"])
+        #expect(f.engine.lockedPaths.isEmpty)
+        #expect(try f.pauses.snapshot().pauses.isEmpty)
+        f.ejected.expect([])
+    }
+
+    @Test("An unmount or detach failure never forces, keeps the pause and skips the eject",
+          arguments: ["unmount", "detach"])
+    func ejectNeverForcesAfterFailure(stage: String) async throws {
+        let f = try EjectFixture(); defer { f.remove() }
+        try f.store.upsert(f.record(volumeUUID: "VOLUME-A", imageHealth: .dirty))
+        f.mountState.mount(f.mountPoint)
+        let failure = BackingVolumeError.commandFailed("busy")
+        if stage == "unmount" { f.engine.unmountError = failure } else { f.engine.detachError = failure }
+
+        let thrown = await catchError { try await f.service().request(at: URL(fileURLWithPath: "/Volumes/USB")) }
+
+        guard case .sparseBundleBlocked? = thrown as? DiskEjectionError else {
+            Issue.record("expected sparseBundleBlocked, got \(String(describing: thrown))")
+            return
+        }
+        #expect(f.engine.unmounts.allSatisfy { $0.force == false })
+        #expect(f.engine.detaches.allSatisfy { $0.force == false })
+        #expect(try f.pauses.snapshot().pauses.count == 1)
+        f.ejected.expect([])
+        // A failed detach leaves the recorded health untouched rather than claiming a clean unmount.
+        #expect(try f.store.recordsStrict().first?.imageHealth == .dirty)
+    }
+
+    @Test("Disks without sparse bundles keep the plain Finder eject path")
+    func ejectWithoutSparseBundles() async throws {
+        let f = try EjectFixture(); defer { f.remove() }
+        _ = try await f.service().request(at: URL(fileURLWithPath: "/Volumes/USB"))
+        #expect(f.engine.events.isEmpty)
+        #expect(f.engine.lockedPaths.isEmpty)
+        f.ejected.expect([URL(fileURLWithPath: "/Volumes/USB")])
+    }
+
+    // MARK: 辅助
+
+    private func catchError(_ operation: () async throws -> Void) async -> (any Error)? {
+        do {
+            try await operation()
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    private func makeHome() throws -> URL {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("track-g-home-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        return home
+    }
+
+    private final class MountState: @unchecked Sendable {
+        private let lock = NSLock()
+        private var mounted: Set<String> = []
+        func mount(_ urls: URL...) {
+            lock.lock(); mounted.formUnion(urls.map(\.path)); lock.unlock()
+        }
+        func isMounted(_ url: URL) -> Bool {
+            lock.lock(); defer { lock.unlock() }; return mounted.contains(url.path)
+        }
+        func didUnmount(_ url: URL) {
+            lock.lock(); mounted.remove(url.path); lock.unlock()
+        }
+    }
+
+    private final class Ejected: @unchecked Sendable {
+        private let lock = NSLock()
+        private var urls: [URL] = []
+        func append(_ url: URL) { lock.lock(); urls.append(url); lock.unlock() }
+        func expect(_ expected: [URL]) {
+            lock.lock(); defer { lock.unlock() }
+            #expect(urls.map(\.path) == expected.map(\.path))
+        }
+    }
+
+    private struct RepairFixture {
+        let root: URL
+        let store: ContainerMountStore
+        init() throws {
+            root = FileManager.default.temporaryDirectory.appendingPathComponent("track-g-repair-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            store = ContainerMountStore(fileURL: root.appendingPathComponent("container-mounts.plist"))
+        }
+        func remove() { try? FileManager.default.removeItem(at: root) }
+        func record(imageHealth: SparseBundleHealthState, encrypted: Bool) -> ContainerMountRecord {
+            ContainerMountRecord(
+                appName: "Fixture", bundleIdentifier: "com.example.app", dataDirType: DataDirType.containers.rawValue,
+                mountPointPath: "/tmp/track-g-container", volumeUUID: SparseBundleSafetyAndFaultTests.imageVolumeUUID,
+                volumeName: "AppPorts-Fixture", externalRootPath: "/Volumes/USB",
+                isEncrypted: encrypted, backingEngine: .sparseBundle,
+                imagePath: "/Volumes/USB/AppPorts/Image.sparsebundle", backingVolumeUUID: SparseBundleSafetyAndFaultTests.diskUUID,
+                imageHealth: imageHealth
+            )
+        }
+    }
+
+    private final class EjectFixture: @unchecked Sendable {
+        let root: URL
+        let store: ContainerMountStore
+        let mountPoint: URL
+        let mountState = MountState()
+        let engine = TrackGEngine()
+        let ejected = Ejected()
+        var writerError: (any Error)?
+
+        init() throws {
+            root = FileManager.default.temporaryDirectory.appendingPathComponent("track-g-eject-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            store = ContainerMountStore(fileURL: root.appendingPathComponent("container-mounts.plist"))
+            mountPoint = root.appendingPathComponent("container")
+        }
+        func remove() { try? FileManager.default.removeItem(at: root) }
+        var pauses: DiskEjectionPauseStore { .init(directory: root) }
+
+        func record(volumeUUID: String, imageHealth: SparseBundleHealthState = .clean,
+                     mountPoint: URL? = nil, imagePath: String = "/Volumes/USB/AppPorts/Image.sparsebundle") -> ContainerMountRecord {
+            ContainerMountRecord(
+                appName: "Fixture", bundleIdentifier: "com.example.app", dataDirType: DataDirType.containers.rawValue,
+                mountPointPath: (mountPoint ?? self.mountPoint).path, volumeUUID: volumeUUID, volumeName: "AppPorts-Fixture",
+                externalRootPath: "/Volumes/USB", backingEngine: .sparseBundle,
+                imagePath: imagePath, backingVolumeUUID: SparseBundleSafetyAndFaultTests.diskUUID,
+                imageHealth: imageHealth
+            )
+        }
+
+        func service() -> DiskEjectionService {
+            let disk = DiskUtility(runner: TrackGInfoRunner(), ejectionInventory: {
+                .init(disks: [ExternalDiskInventory.Disk(
+                    deviceIdentifier: "disk6", connectionID: "boot:1", displayName: "USB",
+                    volumeUUIDs: [SparseBundleSafetyAndFaultTests.diskUUID], containerUUIDs: ["CONTAINER"],
+                    mountPaths: ["/Volumes/USB"]
+                )])
+            }, administratorRunner: nil)
+            let mountState = mountState
+            let ejected = ejected
+            let writerError = writerError
+            let pauses = pauses
+            engine.pauses = pauses
+            engine.mountState = mountState
+            return DiskEjectionService(
+                disk: disk, store: store,
+                mountedVolumePath: { _ in "/Volumes/USB" },
+                requestFinderEject: { ejected.append($0) },
+                sparseBundleEngine: engine,
+                writerCheck: { url, _ in
+                    self.engine.recordEvent("writer:\(url.path)")
+                    if let writerError { throw writerError }
+                },
+                lockOfflineMountPoint: { self.engine.recordLockedPath($0.path) },
+                isMountPoint: { mountState.isMounted($0) }
+            )
+        }
+    }
+
+    private final class TrackGEngine: BackingVolumeEngine, @unchecked Sendable {
+        let kind = BackingEngineKind.sparseBundle
+        var alreadyAttached = false
+        var repairResult = BackingHealthReport(status: .clean, toolUsed: "fsck_apfs", summary: "")
+        var repairError: Error?
+        var unmountError: Error?
+        var detachError: Error?
+        var mountState: MountState?
+        var pauses: DiskEjectionPauseStore?
+        private(set) var lockedPaths: [String] = []
+        private let lock = NSLock()
+        private func mutate(_ body: () -> Void) {
+            lock.lock()
+            body()
+            lock.unlock()
+        }
+        func recordLockedPath(_ path: String) { mutate { lockedPaths.append(path) } }
+        func recordEvent(_ event: String) { mutate { events.append(event) } }
+        private(set) var events: [String] = []
+        private(set) var unmounts: [(mountPoint: URL, force: Bool)] = []
+        private(set) var detaches: [(volume: ProvisionedBackingVolume, force: Bool)] = []
+        private(set) var attaches: [(volumeUUID: String, passphrase: String?)] = []
+        private(set) var repairs: [String] = []
+        private(set) var pauseCountAtUnmount = 0
+
+        func provision(_ request: BackingProvisionRequest) async throws -> ProvisionedBackingVolume {
+            throw BackingVolumeError.unsupportedStrategy(request.strategy)
+        }
+        func attach(_ volume: ProvisionedBackingVolume, passphrase: String?) async throws -> AttachedBackingVolume {
+            mutate { attaches.append((volume.volumeUUID, passphrase)) }
+            return AttachedBackingVolume(volumeUUID: volume.volumeUUID, wholeDiskDevice: nil, physicalStoreDevice: nil,
+                                         containerReference: "disk9", volumeDevice: "disk9s2", existingMountPoint: nil,
+                                         wasAlreadyAttached: alreadyAttached)
+        }
+        func verifyBeforeMount(_ volume: ProvisionedBackingVolume, device: String) async throws -> BackingHealthReport { repairResult }
+        func mount(_ volume: ProvisionedBackingVolume, at mountPoint: URL, requireOwnership: Bool) async throws {}
+        func unmount(at mountPoint: URL, force: Bool) async throws {
+            let pauseCount = (try? pauses?.snapshot().pauses.count) ?? 0
+            mutate {
+                events.append("unmount:\(mountPoint.path)")
+                unmounts.append((mountPoint, force))
+                pauseCountAtUnmount = pauseCount
+            }
+            if let unmountError { throw unmountError }
+            if let mountState { mountState.didUnmount(mountPoint) }
+        }
+        func detach(_ volume: ProvisionedBackingVolume, force: Bool) async throws {
+            mutate {
+                events.append("detach:\(volume.imagePath ?? "")")
+                detaches.append((volume, force))
+            }
+            if let detachError { throw detachError }
+        }
+        func release(
+            _ volume: ProvisionedBackingVolume,
+            requireUnmounted: Bool,
+            evidence: DiskUtility.DeletionAuthorizationEvidence?,
+            beforeRelease: @escaping @Sendable () throws -> Void
+        ) async throws {}
+        func evaluateCompactNeed(_ volume: ProvisionedBackingVolume, logicalUsedBytes: Int64) async throws -> CompactEvaluation {
+            CompactEvaluation(logicalUsedBytes: 0, bandsPhysicalBytes: 0)
+        }
+        func reclaim(
+            _ volume: ProvisionedBackingVolume,
+            passphrase: String?,
+            progress: (@Sendable (Int64, Int64) -> Void)?
+        ) async throws -> BackingReclaimReport {
+            throw BackingVolumeError.missingImagePath
+        }
+        func repair(_ volume: ProvisionedBackingVolume, device: String) async throws -> BackingHealthReport {
+            mutate { repairs.append(device) }
+            if let repairError { throw repairError }
+            return repairResult
+        }
+    }
+
+    private final class TrackGPassphrases: SparseBundlePassphraseProviding, @unchecked Sendable {
+        func passphrase(forVolumeUUID uuid: String, interactive: Bool) throws -> String? { "secret" }
+        func savePassphrase(_ passphrase: String, forVolumeUUID uuid: String, saveToKeychain: Bool) throws {}
+        func removePassphrase(forVolumeUUID uuid: String) {}
+    }
+
+    private struct TrackGInfoRunner: ShellCommandRunning {
+        func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+            let info: [String: Any] = ["DeviceIdentifier": "disk7s1", "VolumeUUID": SparseBundleSafetyAndFaultTests.diskUUID,
+                                       "VolumeName": "USB", "FilesystemType": "apfs", "APFSContainerReference": "disk7",
+                                       "MountPoint": "/Volumes/USB"]
+            return ShellCommandResult(status: 0,
+                standardOutput: try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0),
+                standardError: Data(), timedOut: false)
+        }
+    }
+}

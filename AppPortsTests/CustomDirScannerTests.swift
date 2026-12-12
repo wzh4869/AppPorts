@@ -67,6 +67,110 @@ final class CustomDirScannerTests: XCTestCase {
         XCTAssertEqual(pair.external.status, CustomDirStatus.linked)
     }
 
+    func testScannerReturnsStatusesBeforeMeasuringLinkedDirectoryOnce() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let localURL = workspace.homeURL.appendingPathComponent("develop")
+        let externalURL = workspace.externalBaseURL.appendingPathComponent("develop")
+        try createDirectoryWithPayload(at: externalURL)
+        try fileManager.createSymbolicLink(at: localURL, withDestinationURL: externalURL)
+        let config = CustomDirConfig(localPath: localURL.path, externalBasePath: workspace.externalBaseURL.path)
+        let traversal = SizeTraversalRecorder()
+        let cache = ToolDirectorySizeCacheStore(fileURL: workspace.rootURL.appendingPathComponent("sizes.json"))
+        let scanner = CustomDirScanner(
+            fileManager: fileManager,
+            isMountPoint: { _ in false },
+            volumeState: { _ in .init(isOnline: true, isLocked: false) },
+            sizeTraversal: { url, _ in
+                traversal.record(url)
+                return DirectorySizeResult(bytes: 7)
+            },
+            sizeCache: cache
+        )
+
+        let statusPairs = await scanner.scan(configs: [config], mountRecords: [])
+        let statusPair = try XCTUnwrap(statusPairs.first)
+        XCTAssertEqual(statusPair.local.status, CustomDirStatus.linked)
+        XCTAssertEqual(statusPair.external.status, CustomDirStatus.linked)
+        XCTAssertNil(statusPair.local.size)
+        XCTAssertNil(statusPair.external.size)
+
+        let measuredPairs = await scanner.measureSizes(for: statusPairs)
+        let measuredPair = try XCTUnwrap(measuredPairs.first)
+        XCTAssertEqual(measuredPair.local.sizeBytes, 7)
+        XCTAssertEqual(measuredPair.external.sizeBytes, 7)
+        XCTAssertEqual(traversal.paths, [externalURL.resolvingSymlinksInPath().standardizedFileURL.path])
+        XCTAssertEqual(traversal.mainThreadValues, [false])
+    }
+
+    func testScannerReusesFreshSizeCacheAndForceRefreshesSharedLinkedTargetOnce() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let localURL = workspace.homeURL.appendingPathComponent("develop")
+        let externalURL = workspace.externalBaseURL.appendingPathComponent("develop")
+        try createDirectoryWithPayload(at: externalURL)
+        try fileManager.createSymbolicLink(at: localURL, withDestinationURL: externalURL)
+        let config = CustomDirConfig(localPath: localURL.path, externalBasePath: workspace.externalBaseURL.path)
+        let traversal = SizeTraversalRecorder()
+        let cache = ToolDirectorySizeCacheStore(fileURL: workspace.rootURL.appendingPathComponent("sizes.json"))
+        let scanner = CustomDirScanner(
+            fileManager: fileManager,
+            isMountPoint: { _ in false },
+            volumeState: { _ in .init(isOnline: true, isLocked: false) },
+            sizeTraversal: { url, _ in
+                traversal.record(url)
+                return DirectorySizeResult(bytes: Int64(traversal.paths.count * 7))
+            },
+            sizeCache: cache
+        )
+
+        let statusPairs = await scanner.scan(configs: [config], mountRecords: [])
+        let firstMeasurement = await scanner.measureSizes(for: statusPairs)
+        XCTAssertEqual(firstMeasurement.first?.local.sizeBytes, 7)
+        XCTAssertEqual(firstMeasurement.first?.external.sizeBytes, 7)
+        XCTAssertEqual(traversal.paths.count, 1)
+
+        let cachedMeasurement = await scanner.measureSizes(for: statusPairs)
+        XCTAssertEqual(cachedMeasurement.first?.local.sizeBytes, 7)
+        XCTAssertEqual(cachedMeasurement.first?.external.sizeBytes, 7)
+        XCTAssertEqual(traversal.paths.count, 1)
+
+        let forcedMeasurement = await scanner.measureSizes(for: statusPairs, forceRefresh: true)
+        XCTAssertEqual(forcedMeasurement.first?.local.sizeBytes, 14)
+        XCTAssertEqual(forcedMeasurement.first?.external.sizeBytes, 14)
+        XCTAssertEqual(traversal.paths.count, 2)
+    }
+
+    func testScannerUsesSuppliedMountSnapshotInsteadOfReadingStorePerConfig() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let localURL = workspace.homeURL.appendingPathComponent("develop").standardizedFileURL
+        try createDirectoryWithPayload(at: localURL)
+        let config = CustomDirConfig(localPath: localURL.path, externalBasePath: workspace.externalBaseURL.path)
+        let mountRecord = ContainerMountRecord(
+            appName: "develop",
+            bundleIdentifier: nil,
+            dataDirType: DataDirType.custom.rawValue,
+            mountPointPath: localURL.path,
+            volumeUUID: "11111111-2222-3333-4444-555555555555",
+            volumeName: "AppPorts-develop-test",
+            externalRootPath: workspace.externalBaseURL.path
+        )
+        let scanner = CustomDirScanner(
+            fileManager: fileManager,
+            mountStore: try makeMountStore(in: workspace.rootURL),
+            isMountPoint: { _ in false },
+            volumeState: { _ in .init(isOnline: true, isLocked: false) }
+        )
+
+        let result = await scanner.scan(configs: [config], mountRecords: [mountRecord])
+
+        XCTAssertEqual(result.first?.local.status, CustomDirStatus.pendingMount)
+    }
+
     func testScannerReportsExternalPendingRelinkWhenLocalPathIsMissing() async throws {
         let workspace = try makeWorkspace()
         defer { cleanupWorkspace(workspace.rootURL) }
@@ -469,5 +573,21 @@ final class CustomDirScannerTests: XCTestCase {
             atomically: true,
             encoding: .utf8
         )
+    }
+
+    private final class SizeTraversalRecorder: @unchecked Sendable {
+        private let lock = NSLock()
+        private var recordedPaths: [String] = []
+        private var recordedMainThreadValues: [Bool] = []
+
+        var paths: [String] { lock.withLock { recordedPaths } }
+        var mainThreadValues: [Bool] { lock.withLock { recordedMainThreadValues } }
+
+        func record(_ url: URL) {
+            lock.withLock {
+                recordedPaths.append(url.standardizedFileURL.path)
+                recordedMainThreadValues.append(Thread.isMainThread)
+            }
+        }
     }
 }

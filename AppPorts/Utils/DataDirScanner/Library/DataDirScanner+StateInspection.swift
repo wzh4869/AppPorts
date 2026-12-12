@@ -172,6 +172,11 @@ extension DataDirScanner {
         return URL(fileURLWithPath: rawPath, relativeTo: url.deletingLastPathComponent()).standardizedFileURL
     }
 
+    func isManagedLegacySymlink(at url: URL, type: DataDirType) -> Bool {
+        guard let destination = resolveSymlinkDestination(at: url) else { return false }
+        return isAppPortsManagedLink(from: url, to: destination, type: type)
+    }
+
     /// AppPorts 管理的数据目录链接会落在：
     /// AppPorts 管理的数据目录链接必须命中目标目录中的元数据标记。
     ///

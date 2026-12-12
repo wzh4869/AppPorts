@@ -82,15 +82,17 @@ final class AppIconManagerTests: XCTestCase {
 
         var appliedImages: [NSImage?] = []
         var persistedCalls: [(hasImage: Bool, url: URL)] = []
-        var dockNotifications: [AppIconChoice] = []
+        var dockNotifications: [(choice: AppIconChoice, transientRestore: Bool)] = []
         var simulatedCustomIconOnDisk = false
         let fallbackIcon = NSImage(size: NSSize(width: 64, height: 64))
+        let restoredDefaultIcon = NSImage(size: NSSize(width: 128, height: 128))
 
         let manager = AppIconManager(
             defaults: defaults,
             bundle: fakeBundle,
             appliesInTests: true,
             defaultIconProvider: { fallbackIcon },
+            restoredRuntimeDefaultIconProvider: { restoredDefaultIcon },
             applyImage: { appliedImages.append($0) },
             persistBundleIcon: { image, url in
                 persistedCalls.append((image != nil, url))
@@ -104,7 +106,9 @@ final class AppIconManagerTests: XCTestCase {
                 }
                 return true
             },
-            notifyDockPlugin: { dockNotifications.append($0) }
+            notifyDockPlugin: { choice, transientRestore in
+                dockNotifications.append((choice, transientRestore))
+            }
         )
 
         XCTAssertEqual(manager.selectedChoice, .liquidGlass)
@@ -115,30 +119,34 @@ final class AppIconManagerTests: XCTestCase {
         XCTAssertEqual(manager.selectedChoice, .azure)
         XCTAssertNotNil(appliedImages.last ?? nil)
         XCTAssertTrue(simulatedCustomIconOnDisk)
-        XCTAssertEqual(dockNotifications.last, .azure)
+        XCTAssertEqual(dockNotifications.last?.choice, .azure)
+        XCTAssertEqual(dockNotifications.last?.transientRestore, false)
         XCTAssertNotNil(defaults.string(forKey: AppIconManager.persistedBundleMarkerKey))
 
         manager.select(.frost)
         XCTAssertEqual(defaults.string(forKey: AppIconManager.defaultsKey), "frost")
         XCTAssertEqual(manager.selectedChoice, .frost)
         XCTAssertNotNil(appliedImages.last ?? nil)
-        XCTAssertEqual(dockNotifications.last, .frost)
+        XCTAssertEqual(dockNotifications.last?.choice, .frost)
+        XCTAssertEqual(dockNotifications.last?.transientRestore, false)
 
         manager.select(.classic)
         XCTAssertEqual(defaults.string(forKey: AppIconManager.defaultsKey), "classic")
         XCTAssertEqual(manager.selectedChoice, .classic)
         XCTAssertNotNil(appliedImages.last ?? nil)
-        XCTAssertEqual(dockNotifications.last, .classic)
+        XCTAssertEqual(dockNotifications.last?.choice, .classic)
+        XCTAssertEqual(dockNotifications.last?.transientRestore, false)
 
         manager.select(.liquidGlass)
         XCTAssertEqual(defaults.string(forKey: AppIconManager.defaultsKey), "liquidGlass")
         XCTAssertEqual(manager.selectedChoice, .liquidGlass)
         XCTAssertEqual(appliedImages.count, 4)
-        XCTAssertNil(appliedImages[3])
+        XCTAssertTrue(appliedImages[3] === restoredDefaultIcon)
         XCTAssertFalse(simulatedCustomIconOnDisk)
         XCTAssertEqual(persistedCalls.last?.hasImage, false)
         XCTAssertNil(defaults.string(forKey: AppIconManager.persistedBundleMarkerKey))
-        XCTAssertEqual(dockNotifications, [.azure, .frost, .classic, .liquidGlass])
+        XCTAssertEqual(dockNotifications.map(\.choice), [.azure, .frost, .classic, .liquidGlass])
+        XCTAssertEqual(dockNotifications.map(\.transientRestore), [false, false, false, true])
         XCTAssertGreaterThan(manager.currentIconImage.size.width, fallbackIcon.size.width)
     }
 
@@ -180,7 +188,7 @@ final class AppIconManagerTests: XCTestCase {
                 }
                 return true
             },
-            notifyDockPlugin: { lastNotified = $0 }
+            notifyDockPlugin: { choice, _ in lastNotified = choice }
         )
 
         manager.applyStoredIconIfNeeded()
@@ -219,7 +227,7 @@ final class AppIconManagerTests: XCTestCase {
             defaultIconProvider: { NSImage(size: NSSize(width: 64, height: 64)) },
             applyImage: { runtimeApplied = $0 },
             persistBundleIcon: { _, _ in false },
-            notifyDockPlugin: { _ in }
+            notifyDockPlugin: { _, _ in }
         )
 
         manager.select(.azure)
@@ -268,5 +276,89 @@ final class AppIconManagerTests: XCTestCase {
         XCTAssertEqual(manager.selectedChoice, .azure)
         XCTAssertEqual(defaults.string(forKey: AppIconManager.defaultsKey), "azure")
         XCTAssertEqual(appliedCount, 0)
+    }
+
+    func testSwitchingBackToLiquidGlassClearsBundleIconBeforeResettingApplicationIconImage() throws {
+        let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("AppPortsIconOrder-\(UUID().uuidString)")
+        let fakeAppURL = tempRoot.appendingPathComponent("AppPorts.app")
+        try FileManager.default.createDirectory(
+            at: fakeAppURL.appendingPathComponent("Contents/Resources/AppIcons"),
+            withIntermediateDirectories: true
+        )
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        for choice in AppIconChoice.allCases {
+            let src = try XCTUnwrap(AppIconManager.previewResourceURL(for: choice, in: .main))
+            try FileManager.default.copyItem(
+                at: src,
+                to: fakeAppURL.appendingPathComponent("Contents/Resources/AppIcons/\(src.lastPathComponent)")
+            )
+        }
+        let fakeBundle = try XCTUnwrap(Bundle(url: fakeAppURL))
+
+        var events: [String] = []
+        var customIconPresentWhenRestoredIconRead: Bool?
+        var customIconPresentWhenApplyCalled: Bool?
+        let restoredLiquidGlassIcon = NSImage(size: NSSize(width: 256, height: 256))
+        let manager = AppIconManager(
+            defaults: defaults,
+            bundle: fakeBundle,
+            appliesInTests: true,
+            defaultIconProvider: { NSImage(size: NSSize(width: 64, height: 64)) },
+            restoredRuntimeDefaultIconProvider: {
+                customIconPresentWhenRestoredIconRead = AppIconManager.hasCustomFinderIcon(at: fakeAppURL)
+                events.append("readRestoredDefault")
+                return restoredLiquidGlassIcon
+            },
+            applyImage: { image in
+                if image === restoredLiquidGlassIcon {
+                    customIconPresentWhenApplyCalled = AppIconManager.hasCustomFinderIcon(at: fakeAppURL)
+                    events.append("applyImage:restoredDefault")
+                } else if image == nil {
+                    customIconPresentWhenApplyCalled = AppIconManager.hasCustomFinderIcon(at: fakeAppURL)
+                    events.append("applyImage:nil")
+                } else {
+                    events.append("applyImage:custom")
+                }
+            },
+            persistBundleIcon: { image, url in
+                let marker = url.appendingPathComponent("Icon\r")
+                if image != nil {
+                    FileManager.default.createFile(atPath: marker.path, contents: Data())
+                    events.append("persist:custom")
+                } else {
+                    try? FileManager.default.removeItem(at: marker)
+                    events.append("persist:nil")
+                }
+                return true
+            },
+            notifyDockPlugin: { choice, transientRestore in
+                events.append("notify:\(choice.rawValue):\(transientRestore)")
+            }
+        )
+
+        manager.select(.frost)
+        events.removeAll()
+
+        manager.select(.liquidGlass)
+        XCTAssertEqual(customIconPresentWhenRestoredIconRead, false)
+        XCTAssertEqual(customIconPresentWhenApplyCalled, false)
+        XCTAssertEqual(events, ["persist:nil", "readRestoredDefault", "applyImage:restoredDefault", "notify:liquidGlass:true"])
+
+        // Re-selecting liquidGlass while already clean does not trigger a transient cover.
+        events.removeAll()
+        manager.select(.liquidGlass)
+        XCTAssertEqual(events, ["applyImage:nil", "notify:liquidGlass:false"])
+
+        // Cold startup recovery clears stale Icon\r before resetting applicationIconImage to nil
+        // and notifies DockTilePlugin with transientRestore=false to relinquish native dynamic compositing.
+        FileManager.default.createFile(atPath: fakeAppURL.appendingPathComponent("Icon\r").path, contents: Data())
+        defaults.set("stale-marker", forKey: AppIconManager.persistedBundleMarkerKey)
+        events.removeAll()
+        customIconPresentWhenApplyCalled = nil
+
+        manager.applyStoredIconIfNeeded()
+        XCTAssertEqual(customIconPresentWhenApplyCalled, false)
+        XCTAssertEqual(events, ["persist:nil", "applyImage:nil", "notify:liquidGlass:false"])
     }
 }

@@ -293,6 +293,9 @@ extension ContainerVolumeMigrator {
     private func rollBackMountMigration(_ expected: DataTransferRecord) async throws -> AutomaticRecoveryResult {
         var transfer = expected
         try requireRecoveryJournal(transfer)
+        // A detached image keeps its candidate subvolume invisible to diskutil;
+        // nothing below can inspect or remove it until the image is back.
+        try await attachRecoveryBackingVolume(transfer)
         let local = URL(fileURLWithPath: transfer.originalPath)
         guard !isMountPoint(local) else { throw DataOperationSafety.Failure.conflict(local.path) }
         let originalIsLocal = !isSymbolicLink(at: local)
@@ -348,6 +351,7 @@ extension ContainerVolumeMigrator {
             throw DataOperationSafety.Failure.inspection(transfer.originalPath)
         }
         let baseline = try PropertyListDecoder().decode(TreeCopySnapshot.self, from: encoded)
+        try await attachRecoveryBackingVolume(transfer)
         let info = try await disk.volumeInfo(for: uuid)
         try requireRecoveryJournal(transfer)
         guard info.isAPFS, info.volumeUUID?.caseInsensitiveCompare(uuid) == .orderedSame else {
@@ -376,14 +380,40 @@ extension ContainerVolumeMigrator {
         if transfer.hasNeverActivatedMigrationCandidate {
             try requireExclusiveMigrationCandidate(transfer)
             guard DiskUtility.pathsMatch(candidate.path, stagingPath),
-                  let container = transfer.volumeCreationContainerUUID,
-                  try await disk.apfsContainerUUID(containingVolume: uuid).caseInsensitiveCompare(container) == .orderedSame,
                   let record = transfer.recoveryMountRecord else {
+                throw DataOperationSafety.Failure.inspection(candidate.path)
+            }
+            // A sparsebundle journal written before provisioning finished has no
+            // recorded container UUID; the attached image answers it. Refusing
+            // here would strand the original local directory forever.
+            let expectedContainer = try await resolvedCreationContainerUUID(transfer, uuid: uuid)
+            guard try await disk.apfsContainerUUID(containingVolume: uuid)
+                .caseInsensitiveCompare(expectedContainer) == .orderedSame else {
                 throw DataOperationSafety.Failure.inspection(candidate.path)
             }
             try requireVolumeMarker(at: candidate, record: record)
             try requireRecoveryJournal(transfer)
         } else { try TreeCopySession.verifyCopy(at: candidate, against: baseline) }
+    }
+
+    /// A detached sparsebundle image hides its APFS subvolume from `diskutil`.
+    /// Recovery must bring it back online before it inspects, unmounts or
+    /// releases that subvolume, or a rolled-back migration would deadlock and
+    /// the local directory would stay missing.
+    private func attachRecoveryBackingVolume(_ transfer: DataTransferRecord) async throws {
+        guard let record = transfer.recoveryMountRecord,
+              record.effectiveBackingEngine == .sparseBundle else { return }
+        try await ensureSparseBundleOnline(record, interactive: false)
+    }
+
+    private func resolvedCreationContainerUUID(_ transfer: DataTransferRecord, uuid: String) async throws -> String {
+        if let recorded = transfer.volumeCreationContainerUUID, !recorded.isEmpty { return recorded }
+        guard let record = transfer.recoveryMountRecord,
+              record.effectiveBackingEngine == .sparseBundle,
+              let derived = try? await disk.apfsContainerUUID(containingVolume: uuid) else {
+            throw DataOperationSafety.Failure.inspection(uuid)
+        }
+        return derived
     }
 
     private func prepareCandidateCleanupMountPoint(_ transfer: inout DataTransferRecord, at staging: URL) throws {
@@ -534,10 +564,12 @@ extension ContainerVolumeMigrator {
             }
             return
         }
-        guard let container = transfer.volumeCreationContainerUUID, let stagingPath = transfer.stagingPath,
+        guard let stagingPath = transfer.stagingPath,
               stagingPath == stagingMountRootURL.appendingPathComponent(transfer.operationID.uuidString).path else {
             throw DataOperationSafety.Failure.inspection(uuid)
         }
+        try await attachRecoveryBackingVolume(transfer)
+        let container = try await resolvedCreationContainerUUID(transfer, uuid: uuid)
         try requireExclusiveMigrationCandidate(transfer)
         let staging = URL(fileURLWithPath: stagingPath)
         let parent = staging.deletingLastPathComponent()
@@ -671,7 +703,8 @@ extension ContainerVolumeMigrator {
         let deleting = transfer
         let authorization = try DiskUtility.DeletionAuthorizationEvidence(
             ledger: store.fileURLForDeletionAuthorization, directories: [local, parent])
-        try await deleteAPFSVolume(uuid, requireUnmounted: true, authorizationEvidence: authorization) {
+        try await releaseBackingVolume(uuid: uuid, transfer: transfer, requireUnmounted: true,
+                                       authorizationEvidence: authorization) {
             try self.store.recheckWriterAdmission()
             try self.requireExclusiveMigrationCandidate(deleting)
             guard !self.isMountPoint(staging), !self.isSymbolicLink(at: local),

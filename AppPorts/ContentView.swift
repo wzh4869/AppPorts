@@ -208,13 +208,44 @@ struct ContentView: View {
     @AppStorage("homeExternalAppSort") var externalAppSort = AppListSort.nameAscending
 
     // MARK: - Tab
-    enum MainTab { case apps, dataDirs, customDirs, tasks, settings }
-    @State var mainTab: MainTab = .apps
-    @State var hasOpenedDataDirs = false
-    @State var hasOpenedCustomDirs = false
+    enum MainTab { case overview, apps, dataDirs, customDirs, tasks, settings }
+    @State var mainTab: MainTab
+    @State var hasOpenedDataDirs: Bool
+    @State var hasOpenedCustomDirs: Bool
     @State var operationTab: MainTab?
     @State var operationDataTab: DataDirsView.DataTab?
-    @State var selectedDataDirsTab: DataDirsView.DataTab = .appDirs
+    @State var selectedDataDirsTab: DataDirsView.DataTab
+
+    init() {
+        let launchPage = MigrationPreferences.defaultLaunchPage
+        switch launchPage {
+        case .overview:
+            _mainTab = State(initialValue: .overview)
+            _selectedDataDirsTab = State(initialValue: .appDirs)
+            _hasOpenedDataDirs = State(initialValue: false)
+            _hasOpenedCustomDirs = State(initialValue: false)
+        case .apps:
+            _mainTab = State(initialValue: .apps)
+            _selectedDataDirsTab = State(initialValue: .appDirs)
+            _hasOpenedDataDirs = State(initialValue: false)
+            _hasOpenedCustomDirs = State(initialValue: false)
+        case .appDirs:
+            _mainTab = State(initialValue: .dataDirs)
+            _selectedDataDirsTab = State(initialValue: .appDirs)
+            _hasOpenedDataDirs = State(initialValue: true)
+            _hasOpenedCustomDirs = State(initialValue: false)
+        case .toolDirs:
+            _mainTab = State(initialValue: .dataDirs)
+            _selectedDataDirsTab = State(initialValue: .toolDirs)
+            _hasOpenedDataDirs = State(initialValue: true)
+            _hasOpenedCustomDirs = State(initialValue: false)
+        case .customDirs:
+            _mainTab = State(initialValue: .customDirs)
+            _selectedDataDirsTab = State(initialValue: .appDirs)
+            _hasOpenedDataDirs = State(initialValue: false)
+            _hasOpenedCustomDirs = State(initialValue: true)
+        }
+    }
     @State var selectedDataDirsApp: AppItem? = nil
     @State var isDataDirsScanning = false
     @State var dataDirsRefreshTrigger = 0

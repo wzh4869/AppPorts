@@ -3,19 +3,21 @@ import AppKit
 
 extension DataDirsView {
     func performMountMigrate(_ item: DataDirItem, encryption: APFSVolumeEncryption.Credentials? = nil,
+                                     strategy: BackingStorageStrategy? = nil,
                                      retrying: MigrationJob.RetryToken? = nil) {
         // 与符号链接迁移同样要求目录安静：卷挂载同样要把内容整体搬走。
         // 重试路径跳过，避免用户重试时被再次拦住。
         if retrying == nil {
             guardNoWriters(at: item.path) {
-                performMountMigrateNow(item, encryption: encryption, retrying: nil)
+                performMountMigrateNow(item, encryption: encryption, strategy: strategy, retrying: nil)
             }
             return
         }
-        performMountMigrateNow(item, encryption: encryption, retrying: retrying)
+        performMountMigrateNow(item, encryption: encryption, strategy: strategy, retrying: retrying)
     }
 
     func performMountMigrateNow(_ item: DataDirItem, encryption: APFSVolumeEncryption.Credentials? = nil,
+                                        strategy: BackingStorageStrategy? = nil,
                                         retrying: MigrationJob.RetryToken? = nil) {
         if let retrying, !MigrationTaskCenter.shared.canRetry(retrying) { return }
         if retrying == nil, !AppInstallationLocation.confirmIfNeeded() { return }
@@ -25,8 +27,20 @@ extension DataDirsView {
         }
         guard let dest = externalDriveURL else { return }
         if requestAssociatedAppExit(for: item, retrying: retrying, continuing: {
-            performMountMigrate(item, encryption: encryption, retrying: retrying)
+            performMountMigrate(item, encryption: encryption, strategy: strategy, retrying: retrying)
         }) { return }
+        // 镜像文件迁移在复制前先核对挂载点红线，避免复制完才发现位置不合格。
+        if strategy?.engineKind == .sparseBundle {
+            do {
+                try BackingEngineWiring.redLineValidator().validateMountPoint(
+                    item.path, imageURL: nil,
+                    existingManagedPaths: try ContainerMountStore.shared.recordsStrict().map(\.mountPointPath))
+            } catch {
+                errorMessage = SparseBundleRecoveryAdvisor.message(for: error)
+                showError = true
+                return
+            }
+        }
         // 工具目录页也能走到这里。那边没有「当前应用」的概念，若沿用应用数据页
         // 选中的应用，会为它建 AppDataMigrationPreparation，随后 refresh 找不到
         // 这个工具目录而抛 Failure.changed。只有应用数据页才使用 selectedApp。
@@ -40,11 +54,11 @@ extension DataDirsView {
         submitDataTask(item, title: "挂载迁移「%@」".localizedFormat(item.name),
                        mount: true, retrying: retrying, recovery: { error, retry in
             presentAPFSFailure(error, item: item, retryToken: retry, retry: {
-                performMountMigrate(item, encryption: encryption, retrying: retry)
+                performMountMigrate(item, encryption: encryption, strategy: strategy, retrying: retry)
             })
         }) { progress in
             let fresh = try await preparation?.refresh(item, progress: progress) ?? item
-            let result = try await ContainerVolumeMigrator(encryption: encryption).migrateAndComplete(
+            let result = try await BackingEngineWiring.migrator(encryption: encryption, strategy: strategy).migrateAndComplete(
                 item: fresh, externalRootURL: dest, appName: name, bundleIdentifier: bundleID,
                 progressHandler: { progress.update($0) })
             return result.cleanupWarning?.message
@@ -66,7 +80,7 @@ extension DataDirsView {
             presentAPFSFailure(error, item: item, retryToken: retry, retry: { performMount(item, retrying: retry) })
         }) { progress in
             progress.configureUnits(records.map { URL(fileURLWithPath: $0.mountPointPath) })
-            let migrator = ContainerVolumeMigrator()
+            let migrator = BackingEngineWiring.migrator()
             for record in records {
                 try await MigrationExecution.control?.checkpointAsync()
                 try Task.checkCancellation()
@@ -87,7 +101,7 @@ extension DataDirsView {
         }
         guardNoWriters(at: item.path) {
             submitDataTask(item, title: "卸载「%@」".localizedFormat(item.name), mount: true) { _ in
-                try await ContainerVolumeMigrator().unmount(record: record)
+                try await BackingEngineWiring.migrator().unmount(record: record)
                 return nil
             }
         }
@@ -158,7 +172,7 @@ extension DataDirsView {
             presentAPFSFailure(error, item: item, retryToken: retry,
                 retry: { performMountRestoreNow(item, record: record, retrying: retry) })
         }) { progress in
-            try await ContainerVolumeMigrator().restoreAndComplete(record: record,
+            try await BackingEngineWiring.migrator().restoreAndComplete(record: record,
                 estimatedTotalBytes: item.sizeBytes, progressHandler: { progress.update($0) })?.message
         }
     }
@@ -242,6 +256,14 @@ extension DataDirsView {
                 }])
             return
         }
+        if let request = SparseBundleRecoveryAdvisor.request(
+            for: error, retry: retry,
+            repair: { presentSparseBundleRepair(for: item, error: error) },
+            supplyPassphrase: { presentSparsePassphraseEntry(for: error, retry: retry) }
+        ) {
+            confirmRequest = request
+            return
+        }
         var actions: [WarningAction] = []
         if DataOperationIssue.needsAccessPermission(error) {
             actions.append(WarningAction("访问权限设置".localized) {
@@ -254,6 +276,51 @@ extension DataDirsView {
         actions.append(WarningAction("重试".localized, style: .preferred, handler: retry))
         confirmRequest = WarningSheetRequest(title: "数据操作未完成".localized, tint: AppPalette.danger,
             intro: error.localizedDescription, cancelTitle: "稍后".localized, actions: actions)
+    }
+
+    /// 修复前再确认一次：修复期间目录保持离线，结果不一定能找回全部文件。
+    func presentSparseBundleRepair(for item: DataDirItem, error: Error) {
+        guard let advice = SparseBundleRecoveryAdvisor.advice(for: error) else { return }
+        confirmRequest = makeConfirmRequest(
+            title: advice.title, actionTitle: "修复数据镜像".localized,
+            message: advice.message + "\n\n" + "修复会检查并修正镜像里的文件系统错误，需要一点时间。修复期间这个目录保持离线，请先结束正在使用它的应用。".localized
+        ) {
+            DispatchQueue.main.async { performSparseBundleRepair(item) }
+        }
+    }
+
+    func performSparseBundleRepair(_ item: DataDirItem) {
+        guard let record = ContainerMountStore.shared.record(forMountPoint: item.path) else {
+            errorMessage = "找不到该目录的挂载记录".localized
+            showError = true
+            return
+        }
+        submitDataTask(item, title: "修复数据镜像「%@」".localizedFormat(item.name), mount: true) { _ in
+            let store = ContainerMountStore.shared
+            let report = try await SparseBundleRecoveryAdvisor.repair(
+                record: record, engine: SparseBundleBackend(store: store, disk: DiskUtility()),
+                store: store, passphraseProvider: SparseBundleEncryptionService.shared)
+            guard report.status == .clean else {
+                throw DataOperationSafety.Failure.inspection(SparseBundleRecoveryAdvisor.advice(for: report).message)
+            }
+            return SparseBundleRecoveryAdvisor.advice(for: report).message
+        }
+    }
+
+    /// 钥匙串里没有密码时，由用户输入一次并保存，然后重试。
+    func presentSparsePassphraseEntry(for error: Error, retry: @escaping () -> Void) {
+        guard case BackingVolumeError.passphraseRequired(let volumeUUID)? = error as? BackingVolumeError else { return }
+        SparseBundleRecoveryAdvisor.presentPassphraseSheet(purpose: .unlock) { result in
+            guard case .passphrase(let passphrase) = result, !operationState.blocksInteraction else { return }
+            do {
+                try SparseBundleEncryptionService.shared.savePassphrase(passphrase, forVolumeUUID: volumeUUID, saveToKeychain: true)
+            } catch {
+                errorMessage = error.localizedDescription
+                showError = true
+                return
+            }
+            retry()
+        }
     }
 
 }

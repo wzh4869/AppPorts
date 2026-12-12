@@ -6,9 +6,16 @@ extension DataDirScanner {
         "mac", "macos", "osx", "desktop", "client", "helper", "dmg", "pkg", "free", "pro", "lite", "beta", "ide"
     ]
 
+    /// 纯平台/打包后缀（不含区分发行渠道、版本或地区的词如 beta/pro/lite/cn，避免跨渠道剥离基准）。
     static let stripBundleSuffixTerms: Set<String> = [
-        "mac", "macos", "osx", "desktop", "client", "app", "helper", "dmg", "pkg",
-        "beta", "lite", "pro", "free", "cn", "us"
+        "mac", "macos", "osx", "darwin", "desktop", "client", "app", "helper", "dmg", "pkg"
+    ]
+
+    /// 区分独立发行渠道、版本或地区的 Bundle ID 后继段：主渠道应用（如 `com.google.Chrome`）
+    /// 不得通过前缀把另一渠道目录（如 `com.google.Chrome.beta`）归入自己。
+    static let distinctBundleChannelTerms: Set<String> = [
+        "beta", "canary", "dev", "nightly", "insiders", "alpha", "preview", "rc",
+        "pro", "lite", "free", "enterprise", "education", "cn", "intl", "global"
     ]
 
     static let genericVendorTerms: Set<String> = [
@@ -275,6 +282,24 @@ extension DataDirScanner {
         return next.isUppercase && (prev.isLowercase || prev.isNumber)
     }
 
+    func startsWithDistinctChannelSegment(_ rawTail: String) -> Bool {
+        let trimmed = rawTail.drop { $0 == "." || $0 == "-" || $0 == "_" || $0 == " " }
+        guard !trimmed.isEmpty else { return false }
+        var end = trimmed.index(after: trimmed.startIndex)
+        while end < trimmed.endIndex {
+            let ch = trimmed[end]
+            if ch == "." || ch == "-" || ch == "_" || ch == " " {
+                break
+            }
+            if ch.isUppercase && trimmed[trimmed.index(before: end)].isLowercase {
+                break
+            }
+            end = trimmed.index(after: end)
+        }
+        let firstToken = String(trimmed[..<end]).lowercased()
+        return Self.distinctBundleChannelTerms.contains(firstToken)
+    }
+
     func matchesGroupContainer(
         folderName: String,
         bundleID: String?,
@@ -288,19 +313,24 @@ extension DataDirScanner {
             return false
         }
         let lowerID = bundleID.lowercased()
-        if lowerFolder == lowerID
-            || lowerFolder == "group." + lowerID
-            || lowerFolder.hasPrefix("group." + lowerID + ".") {
+        func matchesBundlePrefix(_ candidate: Substring) -> Bool {
+            if candidate == lowerID { return true }
+            if candidate.hasPrefix(lowerID + ".") {
+                let tail = String(candidate.dropFirst(lowerID.count + 1))
+                return !startsWithDistinctChannelSegment(tail)
+            }
+            return false
+        }
+        if matchesBundlePrefix(lowerFolder[...])
+            || (lowerFolder.hasPrefix("group.") && matchesBundlePrefix(lowerFolder.dropFirst("group.".count))) {
             return true
         }
         if let dotIndex = lowerFolder.firstIndex(of: ".") {
             let team = lowerFolder[..<dotIndex]
             let rest = lowerFolder[lowerFolder.index(after: dotIndex)...]
             if !team.isEmpty, !team.contains(" "),
-               (rest == lowerID
-                || rest.hasPrefix(lowerID + ".")
-                || rest == "group." + lowerID
-                || rest.hasPrefix("group." + lowerID + ".")) {
+               (matchesBundlePrefix(rest)
+                || (rest.hasPrefix("group.") && matchesBundlePrefix(rest.dropFirst("group.".count)))) {
                 return true
             }
         }
@@ -317,9 +347,12 @@ extension DataDirScanner {
         if isReverseDNSDirectoryName(rawName) {
             guard depth == 1, !profile.reverseDNSPrefixes.isEmpty else { return false }
             return profile.reverseDNSPrefixes.contains { prefix in
-                lowerName == prefix
-                    || lowerName.hasPrefix(prefix + ".")
-                    || lowerName.hasPrefix(prefix + "-")
+                if lowerName == prefix { return true }
+                if lowerName.hasPrefix(prefix + ".") || lowerName.hasPrefix(prefix + "-") {
+                    let tail = String(lowerName.dropFirst(prefix.count + 1))
+                    return !startsWithDistinctChannelSegment(tail)
+                }
+                return false
             }
         }
 
@@ -336,9 +369,16 @@ extension DataDirScanner {
                     return true
                 }
             }
-            for prefix in profile.levelOnePrefixNames
-            where lowerName.hasPrefix(prefix) && hasTokenRightBoundary(in: lowerName, afterMatchLength: prefix.count) {
-                return true
+            for prefix in profile.levelOnePrefixNames {
+                if let matchRange = rawName.range(of: prefix, options: [.anchored, .caseInsensitive]) {
+                    let prefixLength = rawName.distance(from: rawName.startIndex, to: matchRange.upperBound)
+                    if hasTokenRightBoundary(in: lowerName, afterMatchLength: prefixLength) {
+                        let tail = String(rawName[matchRange.upperBound...])
+                        if !startsWithDistinctChannelSegment(tail) {
+                            return true
+                        }
+                    }
+                }
             }
             return false
         }
@@ -356,7 +396,10 @@ extension DataDirScanner {
                     if let matchRange = rawName.range(of: product, options: [.anchored, .caseInsensitive]) {
                         let prefixLength = rawName.distance(from: rawName.startIndex, to: matchRange.upperBound)
                         if hasVendorChildBoundary(in: rawName, afterBoundary: matchRange.upperBound, prefixLength: prefixLength) {
-                            return true
+                            let tail = String(rawName[matchRange.upperBound...])
+                            if !startsWithDistinctChannelSegment(tail) {
+                                return true
+                            }
                         }
                     }
                 }

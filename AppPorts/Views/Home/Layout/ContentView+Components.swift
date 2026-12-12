@@ -55,6 +55,7 @@ extension ContentView {
     }
 
     enum SidebarNavID: Hashable {
+        case overview
         case apps
         case appDirs
         case toolDirs

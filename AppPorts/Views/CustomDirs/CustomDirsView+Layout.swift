@@ -20,7 +20,7 @@ extension CustomDirsView {
         }
         .frame(maxWidth: isActive ? .infinity : 0, maxHeight: isActive ? .infinity : 0, alignment: .topLeading)
         .transaction { $0.animation = nil }
-        .disabled(operationState.blocksInteraction)
+        .disabled(operationState.blocksInteraction || !areMigrationRecordsReady)
         .onAppear {
             isVisible = isActive
             publishCounts()
@@ -64,8 +64,12 @@ extension CustomDirsView {
             }) else { return }
             invalidateRefresh()
         }
-        .onChange(of: operationState.recordsRevision) { _ in refresh() }
+        .onChange(of: operationState.recordsRevision) { _ in
+            areMigrationRecordsReady = false
+            refresh()
+        }
         .onChange(of: configStore.configs) { _ in
+            areMigrationRecordsReady = false
             publishCounts()
             refresh()
         }

@@ -17,6 +17,11 @@ struct DiskEjectionService: Sendable {
     let requestFinderEject: @Sendable (URL) async throws -> Void
     let selectedImage: @Sendable () -> AppLibraryImageService.Record?
     let imageService: AppLibraryImageService
+    let mountStore: ContainerMountStore
+    let sparseBundleEngine: any BackingVolumeEngine
+    let sparseWriterCheck: @Sendable (URL, String?) async throws -> Void
+    let lockOfflineMountPoint: @Sendable (URL) throws -> Void
+    let isMountPoint: @Sendable (URL) -> Bool
 
     init(disk: DiskUtility = DiskUtility(administratorRunner: nil), store: ContainerMountStore = .shared,
          lockWaitTimeout: TimeInterval = DiskEjectionService.defaultLockWaitTimeout,
@@ -26,7 +31,16 @@ struct DiskEjectionService: Sendable {
          mountedVolumePath: @escaping @Sendable (URL) -> String? = { DiskUtility.mountedVolumePath(containing: $0) },
          requestFinderEject: @escaping @Sendable (URL) async throws -> Void = { try await Self.ejectUsingFinder($0) },
          selectedImage: @escaping @Sendable () -> AppLibraryImageService.Record? = { AppLibraryImageRecovery.selectedRecord() },
-         imageService: AppLibraryImageService = AppLibraryImageService()) {
+         imageService: AppLibraryImageService = AppLibraryImageService(),
+         sparseBundleEngine: (any BackingVolumeEngine)? = nil,
+         writerCheck: @escaping @Sendable (URL, String?) async throws -> Void = { url, bundleIdentifier in
+             try await DataOperationSafety().requireNoKnownWriters(at: url, bundleIdentifier: bundleIdentifier,
+                                                                   preferWholeVolumeInspection: true, mode: .anyVolumeReference)
+         },
+         lockOfflineMountPoint: @escaping @Sendable (URL) throws -> Void = {
+             try MountPointLease.lockOfflineMountPoint(at: $0, engine: .sparseBundle)
+         },
+         isMountPoint: @escaping @Sendable (URL) -> Bool = { DiskUtility.isMountPoint($0) }) {
         self.disk = disk
         self.lockWaitTimeout = max(0, lockWaitTimeout)
         self.physicalState = physicalState
@@ -39,6 +53,105 @@ struct DiskEjectionService: Sendable {
         self.requestFinderEject = requestFinderEject
         self.selectedImage = selectedImage
         self.imageService = imageService
+        self.mountStore = store
+        self.sparseBundleEngine = sparseBundleEngine ?? SparseBundleBackend(store: store, disk: disk)
+        self.sparseWriterCheck = writerCheck
+        self.lockOfflineMountPoint = lockOfflineMountPoint
+        self.isMountPoint = isMountPoint
+    }
+
+    /// Sparsebundle images whose host volume belongs to the disk about to be ejected.
+    struct SparseBundleImages: Sendable {
+        var records: [ContainerMountRecord] = []
+        /// Pools no longer referenced by a mount record; nothing else would detach them.
+        var orphanPools: [BackingPoolRecord] = []
+    }
+
+    func sparseBundleImages(on target: ExternalDiskInventory.Disk) throws -> SparseBundleImages {
+        let uuids = Set(target.volumeUUIDs.map { $0.uppercased() })
+        func hosted(backingVolumeUUID: String?, imagePath: String?) -> Bool {
+            if let backingVolumeUUID, uuids.contains(backingVolumeUUID.uppercased()) { return true }
+            guard let imagePath, imagePath.hasPrefix("/") else { return false }
+            let path = URL(fileURLWithPath: imagePath).standardizedFileURL.path
+            return target.mountPaths.contains { path == $0 || path.hasPrefix($0 + "/") }
+        }
+        let records = try mountStore.recordsStrict().filter {
+            $0.effectiveBackingEngine == .sparseBundle
+                && hosted(backingVolumeUUID: $0.backingVolumeUUID, imagePath: $0.imagePath)
+        }
+        let recordedPoolIDs = Set(try mountStore.recordsStrict().compactMap(\.poolID))
+        let orphans = try mountStore.pools().filter {
+            hosted(backingVolumeUUID: $0.backingVolumeUUID, imagePath: $0.imagePath) && !recordedPoolIDs.contains($0.id)
+        }
+        return SparseBundleImages(records: records, orphanPools: orphans)
+    }
+
+    /// Unmounts every sparsebundle subvolume and detaches the images before
+    /// Finder ejects the disk. Any failure keeps the pause and skips the eject.
+    private func drainSparseBundleImages(_ images: SparseBundleImages,
+                                         persistPause: () throws -> Void) async throws {
+        let ordered = images.records.sorted { $0.mountPointPath < $1.mountPointPath }
+        let mounted = ordered.filter { isMountPoint($0.mountPointURL) }
+        for record in mounted {
+            do {
+                try await sparseWriterCheck(record.mountPointURL, record.bundleIdentifier)
+            } catch {
+                AppLogger.shared.logError("弹出前检查镜像数据卷占用失败，未弹出磁盘", error: error,
+                                          context: [("mount_point", record.mountPointPath)])
+                throw DiskEjectionError.sparseBundleInUse(record.mountPointPath)
+            }
+        }
+        try persistPause()
+        var drained: Set<String> = []
+        for record in ordered {
+            if isMountPoint(record.mountPointURL) {
+                do {
+                    try await sparseBundleEngine.unmount(at: record.mountPointURL, force: false)
+                    try lockOfflineMountPoint(record.mountPointURL)
+                } catch {
+                    AppLogger.shared.logError("弹出前卸载镜像数据卷失败，保留暂停且未弹出磁盘", error: error,
+                                              context: [("mount_point", record.mountPointPath)])
+                    throw DiskEjectionError.sparseBundleBlocked
+                }
+            }
+            drained.insert(record.volumeUUID.uppercased())
+        }
+        var grouped: [String: [ContainerMountRecord]] = [:]
+        for record in ordered {
+            grouped[record.imagePath ?? record.volumeUUID.uppercased(), default: []].append(record)
+        }
+        for (_, members) in grouped.sorted(by: { $0.key < $1.key }) {
+            guard members.allSatisfy({ drained.contains($0.volumeUUID.uppercased()) }) else { continue }
+            let volume = members[0].provisionedBackingVolume
+            try await detachSparseBundleImage(volume, members: members)
+        }
+        for pool in images.orphanPools {
+            try await detachSparseBundleImage(ProvisionedBackingVolume(
+                engine: .sparseBundle, strategy: .sharedPoolSparseBundle,
+                volumeUUID: pool.volumeUUIDs.first ?? pool.id.uuidString, volumeName: "AppPortsPool-\(pool.poolIndex)",
+                imagePath: pool.imagePath, imageRelativePath: pool.imageRelativePath,
+                backingVolumeUUID: pool.backingVolumeUUID, poolID: pool.id
+            ), members: [])
+        }
+    }
+
+    private func detachSparseBundleImage(_ volume: ProvisionedBackingVolume,
+                                         members: [ContainerMountRecord]) async throws {
+        do {
+            try await sparseBundleEngine.detach(volume, force: false)
+        } catch {
+            AppLogger.shared.logError("弹出前断开数据镜像失败，保留暂停且未弹出磁盘", error: error,
+                                      context: [("image_path", volume.imagePath ?? "")])
+            throw DiskEjectionError.sparseBundleBlocked
+        }
+        for member in members {
+            do { try mountStore.updateImageHealth(.clean, forVolumeUUID: member.volumeUUID) }
+            catch { AppLogger.shared.logError("更新镜像健康状态失败", error: error) }
+        }
+        if let poolID = volume.poolID {
+            do { try mountStore.updatePoolHealth(.clean, forPoolID: poolID) }
+            catch { AppLogger.shared.logError("更新共享池健康状态失败", error: error) }
+        }
     }
 
     private func resolvedVolumeTarget(for url: URL, in inventory: ExternalDiskInventory) -> String {
@@ -106,6 +219,11 @@ struct DiskEjectionService: Sendable {
             }
         }
         guard let member else { throw DiskEjectionError.unavailable }
+        let sparseImages = try sparseBundleImages(on: target)
+        if !sparseImages.records.isEmpty || !sparseImages.orphanPools.isEmpty {
+            try await drainSparseBundleImages(sparseImages) { _ = try self.pauses.pause(target) }
+            AppLogger.shared.log("镜像数据卷已全部卸载并断开，继续弹出磁盘", level: "INFO")
+        }
         let pause = try pauses.pause(target)
         let rechecked = try await self.inventory().disk(volumeUUID: member.uuid)
         let info = try await disk.volumeInfo(for: member.path)

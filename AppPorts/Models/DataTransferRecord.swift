@@ -145,6 +145,9 @@ struct DataTransferRecord: Codable, Equatable, Identifiable, Sendable {
     /// Keep this claim separate from the immutable preparation placeholder.
     var candidateRemovalMountPointIdentity: DataPathIdentity? = nil
     var recoverableReason: String?
+    /// Absent means the legacy physical APFS subvolume engine.
+    var backingEngine: BackingEngineKind? = nil
+    var poolID: UUID? = nil
 
     init(operationID: UUID = UUID(), mode: Mode, direction: Direction, sourceID: String? = nil,
          appName: String, bundleIdentifier: String? = nil, dataDirType: String,

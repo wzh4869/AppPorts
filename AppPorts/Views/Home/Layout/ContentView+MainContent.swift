@@ -20,7 +20,7 @@ extension ContentView {
 
     var mainPageContent: some View {
         VStack(spacing: 0) {
-            if mainTab != .tasks && mainTab != .settings {
+            if mainTab != .overview && mainTab != .tasks && mainTab != .settings {
                 unifiedPageToolbar
                     .disabled(operationState.blocksInteraction)
             }
@@ -54,6 +54,24 @@ extension ContentView {
 
             // MARK: - 主内容区（按需挂载当前页列表视图树，保留已访问页的内存状态）
             ZStack(alignment: .topLeading) {
+                if mainTab == .overview {
+                    OverviewDashboardView(
+                        externalDriveURL: externalDriveURL,
+                        externalApps: externalApps,
+                        onSelectExternalDrive: { _ = openPanelForExternalDrive() },
+                        onOpenAppsTab: { mainTab = .apps },
+                        onOpenSettingsTab: { mainTab = .settings },
+                        onRemountLibraryImage: {
+                            AppLibraryImageController.shared.remount { mountedURL in
+                                externalDriveURL = mountedURL
+                            }
+                        },
+                        onRefreshAll: {
+                            scanBothApps()
+                            remountContainerVolumes(trigger: "overview-recheck")
+                        }
+                    )
+                }
                 if mainTab == .settings {
                     AppStoreSettingsView(
                         canOpenSearchExclusion: externalDriveURL != nil,
@@ -217,7 +235,7 @@ extension ContentView {
                     toolbarRefreshButton(isRefreshing: isCustomDirsScanning) {
                         customDirsRefreshTrigger += 1
                     }
-                case .settings, .tasks:
+                case .overview, .settings, .tasks:
                     EmptyView()
                 }
             }
@@ -233,6 +251,8 @@ extension ContentView {
 
     var activeSidebarNavID: SidebarNavID? {
         switch mainTab {
+        case .overview:
+            return .overview
         case .apps:
             return .apps
         case .dataDirs:
@@ -330,11 +350,21 @@ extension ContentView {
     func primaryNavigation(hasMeasuredActiveFrame: Bool, coordinateSpaceName: String) -> some View {
         VStack(spacing: 4) {
             TabButton(
+                navID: .overview,
+                coordinateSpaceName: coordinateSpaceName,
+                showsFallbackSelectedBackground: !hasMeasuredActiveFrame,
+                title: "总览".localized,
+                systemImage: "square.grid.2x2",
+                isSelected: mainTab == .overview
+            ) {
+                mainTab = .overview
+            }
+            TabButton(
                 navID: .apps,
                 coordinateSpaceName: coordinateSpaceName,
                 showsFallbackSelectedBackground: !hasMeasuredActiveFrame,
                 title: "应用迁移".localized,
-                systemImage: "square.grid.2x2",
+                systemImage: "cube",
                 isSelected: mainTab == .apps
             ) {
                 mainTab = .apps

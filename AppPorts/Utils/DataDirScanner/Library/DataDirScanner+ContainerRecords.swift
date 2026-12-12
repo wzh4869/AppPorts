@@ -1,8 +1,9 @@
 import Foundation
 
 extension DataDirScanner {
-    func refreshMountRecords(for bundleID: String?) {
+    func refreshMountRecords(scope: MountRecordScope) {
         mountRecordsByPath = [:]
+        ownedMountRecords = []
         pausedMountDirectories = []
         recoveryInspection = nil
         let records: [ContainerMountRecord]
@@ -18,59 +19,58 @@ extension DataDirScanner {
             recordReadIssue(at: homeDir.appendingPathComponent("Library/Application Support/AppPorts/container-mounts.plist"), error: error)
             return
         }
+        let containerBases = ["Library/Containers", "Library/Group Containers"].map {
+            homeDir.appendingPathComponent($0).standardizedFileURL
+        }
         for record in records {
             let url = record.mountPointURL.standardizedFileURL
             let path = url.resolvingSymlinksInPath().path
 
-            // 挂载账本按路径生效，与目录类型、位置无关。
-            // 工具目录扫描传 nil：这一类目录本来就不在容器里，若沿用容器过滤则永远认不出挂载态。
-            guard let bundleID else {
+            switch scope {
+            case .allPaths, .application(bundleID: nil):
+                // 挂载账本按路径生效：工具目录扫描以及身份解析失败时的名称回退目录
+                // 都需要按路径识别挂载态与离线保护，但应用身份未知时绝不把记录归为 ownedMountRecords。
                 mountRecordsByPath[url.path] = record
                 mountRecordsByPath[path] = record
-                // 工具目录同样要离线保护：卷没挂上时原路径只是只读占位，
-                // 把它当成本地数据统计只会得到 0，还会让用户以为数据丢了。
                 if recoveryInspection?.validationError == nil,
                    !isMountPoint(url) || (try? mountStore.isManuallyUnmounted(record)) == true {
                     pausedMountDirectories.insert(url)
                     pausedMountDirectories.insert(url.deletingLastPathComponent().resolvingSymlinksInPath()
                         .appendingPathComponent(url.lastPathComponent).standardizedFileURL)
                 }
-                continue
-            }
-
-            let containerBases = ["Library/Containers", "Library/Group Containers"].map {
-                homeDir.appendingPathComponent($0).standardizedFileURL
-            }
-            let insideContainerBase = containerBases.contains { base in
-                let canonical = base.resolvingSymlinksInPath().path
-                let source = url.resolvingSymlinksInPath().path
-                return url.path.hasPrefix(base.path + "/") || source.hasPrefix(canonical + "/")
-            }
-            if insideContainerBase {
-                let root = homeDir.appendingPathComponent("Library/Containers/" + bundleID).standardizedFileURL.path
-                let canonicalRoot = URL(fileURLWithPath: root).resolvingSymlinksInPath().path
-                let legacyIdentityMatches = record.bundleIdentifier == nil
-                    && (url.path == root || url.path.hasPrefix(root + "/")
-                        || path == canonicalRoot || path.hasPrefix(canonicalRoot + "/"))
-                guard record.bundleIdentifier == bundleID || legacyIdentityMatches else { continue }
-            } else {
-                // 非容器挂载（Application Support、Caches 等）按归属信息校验：
-                // 没有归属信息的旧记录一律不归到具体应用，避免串目录。
-                guard record.bundleIdentifier == bundleID else { continue }
-            }
-            mountRecordsByPath[url.path] = record
-            mountRecordsByPath[path] = record
-            // Offline guards hide external data even when automatic mounting is not paused.
-            if recoveryInspection?.validationError == nil,
-               !isMountPoint(url) || (try? mountStore.isManuallyUnmounted(record)) == true {
-                pausedMountDirectories.insert(url)
-                // Foundation may report the /private/var spelling for a /var fixture.
-                // Resolve only the parent so the leaf cannot become a symlink exemption.
-                pausedMountDirectories.insert(url.deletingLastPathComponent().resolvingSymlinksInPath()
-                    .appendingPathComponent(url.lastPathComponent).standardizedFileURL)
-                if let issue = DataDirReadIssue.pausedMountIssue(at: url, pausedMountDirectories: pausedMountDirectories,
-                                                               isMountPoint: isMountPoint) {
-                    readIssues.append(issue)
+            case .application(bundleID: let bundleID?):
+                let insideContainerBase = containerBases.contains { base in
+                    let canonical = base.resolvingSymlinksInPath().path
+                    let source = url.resolvingSymlinksInPath().path
+                    return url.path.hasPrefix(base.path + "/") || source.hasPrefix(canonical + "/")
+                }
+                if insideContainerBase {
+                    let root = homeDir.appendingPathComponent("Library/Containers/" + bundleID).standardizedFileURL.path
+                    let canonicalRoot = URL(fileURLWithPath: root).resolvingSymlinksInPath().path
+                    let legacyIdentityMatches = record.bundleIdentifier == nil
+                        && (url.path == root || url.path.hasPrefix(root + "/")
+                            || path == canonicalRoot || path.hasPrefix(canonicalRoot + "/"))
+                    guard record.bundleIdentifier == bundleID || legacyIdentityMatches else { continue }
+                } else {
+                    // 非容器挂载（Application Support、Caches 等）按归属信息校验：
+                    // 没有归属信息的旧记录一律不归到具体应用，避免串目录。
+                    guard record.bundleIdentifier == bundleID else { continue }
+                }
+                mountRecordsByPath[url.path] = record
+                mountRecordsByPath[path] = record
+                ownedMountRecords.append(record)
+                // Offline guards hide external data even when automatic mounting is not paused.
+                if recoveryInspection?.validationError == nil,
+                   !isMountPoint(url) || (try? mountStore.isManuallyUnmounted(record)) == true {
+                    pausedMountDirectories.insert(url)
+                    // Foundation may report the /private/var spelling for a /var fixture.
+                    // Resolve only the parent so the leaf cannot become a symlink exemption.
+                    pausedMountDirectories.insert(url.deletingLastPathComponent().resolvingSymlinksInPath()
+                        .appendingPathComponent(url.lastPathComponent).standardizedFileURL)
+                    if let issue = DataDirReadIssue.pausedMountIssue(at: url, pausedMountDirectories: pausedMountDirectories,
+                                                                   isMountPoint: isMountPoint) {
+                        readIssues.append(issue)
+                    }
                 }
             }
         }
