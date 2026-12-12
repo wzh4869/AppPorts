@@ -252,7 +252,9 @@ struct AppListPrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
     @State private var isHovered = false
 
     func makeBody(configuration: Configuration) -> some View {
@@ -260,31 +262,70 @@ struct AppListPrimaryButtonStyle: ButtonStyle {
         let slideMotion = reduceMotion ? nil : AppMotion.liquidSlide
         let pressMotion = reduceMotion ? nil : AppMotion.interaction
 
-        numericTransitionLabel(configuration.label)
-            .font(AppTypography.bodyMedium)
-            .foregroundColor(
-                isEnabled
-                    ? (isSecondary ? .primary : glassTheme.primaryCTAForeground(for: colorScheme))
-                    : .secondary.opacity(0.58)
-            )
-            .padding(.horizontal, 16)
-            .frame(height: 36)
-            .appLiquidGlassCapsule(
-                tint: isPrimaryActive ? glassTheme.primaryCTAGlassTint(for: colorScheme) : nil,
-                lightTintOpacity: isPrimaryActive ? glassTheme.primaryCTAOpacity(for: .light, isHovered: isHovered) : nil,
-                darkTintOpacity: isPrimaryActive ? glassTheme.primaryCTAOpacity(for: .dark, isHovered: isHovered) : nil,
-                usesClearGlass: isPrimaryActive,
-                interactive: isEnabled,
-                isHovered: isEnabled && isHovered,
-                isEnabled: isEnabled
-            )
-            .opacity(isEnabled && configuration.isPressed ? 0.88 : 1)
-            .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.975 : 1)
-            .animation(slideMotion, value: isPrimaryActive)
-            .animation(pressMotion, value: isHovered)
-            .animation(pressMotion, value: configuration.isPressed)
-            .contentShape(Capsule())
-            .onHover { isHovered = $0 }
+        styledSurface(
+            numericTransitionLabel(configuration.label)
+                .font(AppTypography.bodyMedium)
+                .foregroundColor(
+                    isEnabled
+                        ? (isSecondary ? .primary : glassTheme.primaryCTAForeground(for: colorScheme, visualStyle: visualStyle))
+                        : .secondary.opacity(0.58)
+                )
+                .padding(.horizontal, 16)
+                .frame(height: 36),
+            isPrimaryActive: isPrimaryActive
+        )
+        .opacity(isEnabled && configuration.isPressed ? 0.88 : 1)
+        .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.975 : 1)
+        .animation(slideMotion, value: isPrimaryActive)
+        .animation(pressMotion, value: isHovered)
+        .animation(pressMotion, value: configuration.isPressed)
+        .contentShape(Capsule())
+        .onHover { isHovered = $0 }
+    }
+
+    @ViewBuilder
+    private func styledSurface<Content: View>(_ content: Content, isPrimaryActive: Bool) -> some View {
+        if visualStyle == .classic || reduceTransparency {
+            let fillColor: Color = {
+                if isPrimaryActive {
+                    return glassTheme.classicPrimaryButtonFill(for: colorScheme, isHovered: isHovered)
+                }
+                if !isEnabled {
+                    return Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.045)
+                }
+                return colorScheme == .dark
+                    ? Color.white.opacity(isHovered ? 0.14 : 0.09)
+                    : Color.white.opacity(isHovered ? 0.96 : 0.88)
+            }()
+            let borderColor: Color = {
+                if isPrimaryActive {
+                    return colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.06)
+                }
+                return Color.primary.opacity(!isEnabled ? 0.07 : (isHovered ? 0.16 : 0.12))
+            }()
+            let shadowColor: Color = {
+                guard isEnabled, !reduceTransparency else { return .clear }
+                if isPrimaryActive {
+                    return Color.black.opacity(colorScheme == .dark ? 0.24 : 0.085)
+                }
+                return Color.black.opacity(colorScheme == .dark ? 0.18 : 0.045)
+            }()
+            content
+                .background(Capsule().fill(fillColor))
+                .overlay(Capsule().strokeBorder(borderColor, lineWidth: 0.75).allowsHitTesting(false))
+                .shadow(color: shadowColor, radius: isPrimaryActive ? 3 : 2.5, x: 0, y: 1)
+        } else {
+            content
+                .appLiquidGlassCapsule(
+                    tint: isPrimaryActive ? glassTheme.primaryCTAGlassTint(for: colorScheme) : nil,
+                    lightTintOpacity: isPrimaryActive ? glassTheme.primaryCTAOpacity(for: .light, isHovered: isHovered) : nil,
+                    darkTintOpacity: isPrimaryActive ? glassTheme.primaryCTAOpacity(for: .dark, isHovered: isHovered) : nil,
+                    usesClearGlass: isPrimaryActive,
+                    interactive: isEnabled,
+                    isHovered: isEnabled && isHovered,
+                    isEnabled: isEnabled
+                )
+        }
     }
 
     @ViewBuilder

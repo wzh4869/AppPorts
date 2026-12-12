@@ -31,6 +31,7 @@ enum AppSurfaceColors {
 struct AppThemedCanvasBackground: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -38,7 +39,7 @@ struct AppThemedCanvasBackground: View {
             colorScheme == .dark
                 ? Color(.sRGB, red: 24 / 255, green: 25 / 255, blue: 28 / 255)
                 : Color(.sRGB, white: 0.968)
-            glassTheme.canvasTintOverlay(for: colorScheme)
+            glassTheme.canvasTintOverlay(for: colorScheme, visualStyle: visualStyle)
         }
         .animation(reduceMotion ? nil : AppMotion.interaction, value: glassTheme)
     }
@@ -50,6 +51,7 @@ struct AppThemedCanvasBackground: View {
 struct AppLiquidGlassGroup<Content: View>: View {
     var spacing: CGFloat = 10
     @ViewBuilder let content: Content
+    @Environment(\.appVisualStyle) private var visualStyle
 
     init(spacing: CGFloat = 10, @ViewBuilder content: () -> Content) {
         self.spacing = spacing
@@ -57,7 +59,7 @@ struct AppLiquidGlassGroup<Content: View>: View {
     }
 
     var body: some View {
-        if #available(macOS 26.0, *) {
+        if visualStyle.usesNativeLiquidGlass, #available(macOS 26.0, *) {
             GlassEffectContainer(spacing: spacing) {
                 content
             }
@@ -82,6 +84,7 @@ struct AppLiquidGlassShapeModifier<S: InsettableShape>: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
 
     private var isThemeAccentTint: Bool {
         tint == .accentColor && lightTintOpacity == nil && darkTintOpacity == nil
@@ -89,7 +92,7 @@ struct AppLiquidGlassShapeModifier<S: InsettableShape>: ViewModifier {
 
     private var resolvedTintColor: Color? {
         guard let tint else { return nil }
-        return isThemeAccentTint ? glassTheme.surfaceGlassTint(for: colorScheme) : tint
+        return isThemeAccentTint ? glassTheme.surfaceGlassTint(for: colorScheme, visualStyle: visualStyle) : tint
     }
 
     private var resolvedTintOpacity: Double {
@@ -118,8 +121,8 @@ struct AppLiquidGlassShapeModifier<S: InsettableShape>: ViewModifier {
     }
 
     private var outerContourColor: Color {
-        if let tint {
-            return tint.opacity(isProminentTint ? (colorScheme == .dark ? 0.55 : 0.46) : (colorScheme == .dark ? 0.42 : 0.28))
+        if let resolvedTintColor {
+            return resolvedTintColor.opacity(isProminentTint ? (colorScheme == .dark ? 0.55 : 0.46) : (colorScheme == .dark ? 0.42 : 0.28))
         }
         return colorScheme == .dark
             ? Color.white.opacity(isHovered ? 0.18 : 0.11)
@@ -128,8 +131,8 @@ struct AppLiquidGlassShapeModifier<S: InsettableShape>: ViewModifier {
 
     private var shadowColor: Color {
         guard showsShadow else { return .clear }
-        if isProminentTint, let tint {
-            return tint.opacity(colorScheme == .dark ? 0.28 : 0.20)
+        if isProminentTint, let resolvedTintColor {
+            return resolvedTintColor.opacity(colorScheme == .dark ? 0.28 : 0.20)
         }
         return colorScheme == .dark
             ? Color.black.opacity(0.28)
@@ -143,7 +146,7 @@ struct AppLiquidGlassShapeModifier<S: InsettableShape>: ViewModifier {
             content
                 .background(shape.fill(resolvedTintColor.map { $0.opacity(reducedOpacity) } ?? AppSurfaceColors.content))
                 .overlay(shape.strokeBorder(resolvedTintColor.map { $0.opacity(isProminentTint ? 0.55 : 0.32) } ?? AppPalette.controlBorder, lineWidth: 1))
-        } else if #available(macOS 26.0, *) {
+        } else if visualStyle.usesNativeLiquidGlass, #available(macOS 26.0, *) {
             let styleBase: Glass = usesClearGlass ? .clear : .regular
             let baseGlass: Glass = resolvedTintColor.map { styleBase.tint($0.opacity(resolvedTintOpacity)) } ?? styleBase
             let glass = (interactive && isEnabled) ? baseGlass.interactive() : baseGlass
@@ -180,17 +183,18 @@ struct AppLiquidGlassCardModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
 
     @ViewBuilder
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         let isThemeTint = tint == .accentColor
-        let resolvedTint = isThemeTint ? glassTheme.surfaceGlassTint(for: colorScheme) : tint
+        let resolvedTint = isThemeTint ? glassTheme.surfaceGlassTint(for: colorScheme, visualStyle: visualStyle) : tint
         if reduceTransparency {
             content
                 .background(shape.fill(resolvedTint.map { $0.opacity(0.12) } ?? AppSurfaceColors.content))
                 .overlay(shape.strokeBorder(resolvedTint.map { $0.opacity(0.32) } ?? AppPalette.controlBorder, lineWidth: 1))
-        } else if #available(macOS 26.0, *) {
+        } else if visualStyle.usesNativeLiquidGlass, #available(macOS 26.0, *) {
             let glass: Glass = {
                 guard let resolvedTint else { return .regular }
                 let opacity = isThemeTint
@@ -234,6 +238,7 @@ struct AppLiquidGlassSlidingThumb: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
 
     var body: some View {
         if let cornerRadius {
@@ -253,7 +258,7 @@ struct AppLiquidGlassSlidingThumb: View {
                         : (style == .segmentedTrack ? Color.primary.opacity(0.10) : AppSurfaceColors.content)
                 )
                 .overlay(shape.strokeBorder(AppPalette.controlBorder, lineWidth: 1))
-        } else if #available(macOS 26.0, *), style == .sidebarNavigation {
+        } else if visualStyle.usesNativeLiquidGlass, #available(macOS 26.0, *), style == .sidebarNavigation {
             let isSliding = dropletEnergy > 0.15
             let tintColor = glassTheme.surfaceGlassTint(for: colorScheme)
             let baseOpacity = glassTheme.surfaceGlassOpacity(for: colorScheme)
@@ -419,12 +424,22 @@ extension View {
         modifier(AppLiquidGlassCardModifier(cornerRadius: cornerRadius, tint: tint, isHovered: isHovered))
     }
 
-    @ViewBuilder
     func appGlassEffectID<ID: Hashable & Sendable>(_ id: ID, in namespace: Namespace.ID) -> some View {
-        if #available(macOS 26.0, *) {
-            glassEffectID(id, in: namespace)
+        modifier(AppGlassEffectIDModifier(id: id, namespace: namespace))
+    }
+}
+
+private struct AppGlassEffectIDModifier<ID: Hashable & Sendable>: ViewModifier {
+    let id: ID
+    let namespace: Namespace.ID
+    @Environment(\.appVisualStyle) private var visualStyle
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if visualStyle.usesNativeLiquidGlass, #available(macOS 26.0, *) {
+            content.glassEffectID(id, in: namespace)
         } else {
-            self
+            content
         }
     }
 }

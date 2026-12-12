@@ -85,13 +85,13 @@ struct AppDataDirectoryRow<Actions: View>: View {
                 HStack(spacing: 4) {
                     if !row.item.weChatSplitMembers.isEmpty || row.item.isUserDirectoryLink {
                         Text(row.item.sizeScopeLabel)
-                            .font(.system(size: 10))
+                            .font(AppTypography.caption)
                             .foregroundColor(isEmphasized ? .white.opacity(0.85) : .secondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.85)
                             .help(row.item.sizeScopeExplanation)
                         Text(verbatim: "·")
-                            .font(.system(size: 10))
+                            .font(AppTypography.caption)
                             .foregroundColor(.secondary.opacity(0.45))
                     }
                     Text(row.item.size ?? "计算中...".localized)

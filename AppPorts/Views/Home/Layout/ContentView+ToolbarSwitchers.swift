@@ -135,7 +135,7 @@ extension ContentView {
         ) {
             HStack(spacing: 5) {
                 Image(systemName: "line.3.horizontal.decrease")
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(AppIconMetrics.toolbar)
                 Text("筛选".localized)
                     .font(AppTypography.bodyMedium)
                     .lineLimit(1)
@@ -246,7 +246,7 @@ extension ContentView {
                         .controlSize(.mini)
                 } else {
                     Image(systemName: "arrow.up.arrow.down")
-                        .font(.system(size: 12.5, weight: .medium))
+                        .font(AppIconMetrics.toolbar)
                 }
                 Text(currentSortMode.localizedTitle)
                     .font(AppTypography.bodyMedium)
@@ -274,10 +274,11 @@ struct ToolbarGlassMenuCapsule<MenuItems: View, LabelContent: View>: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
 
     private var foregroundColor: Color {
         guard isEnabled else { return .secondary.opacity(0.48) }
-        if isHighlighted { return glassTheme.accentColor(for: colorScheme) }
+        if isHighlighted { return glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle) }
         return isHovered ? .primary : .secondary
     }
 

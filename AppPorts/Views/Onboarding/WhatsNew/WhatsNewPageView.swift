@@ -25,12 +25,12 @@ struct WhatsNewPageView: View {
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(page.title)
-                    .font(.system(size: 19, weight: .bold))
+                    .font(AppTypography.heroTitle)
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(page.detail)
-                    .font(.system(size: 13.5))
+                    .font(AppTypography.body)
                     .foregroundStyle(.secondary)
                     .lineSpacing(4)
                     .fixedSize(horizontal: false, vertical: true)
@@ -151,7 +151,7 @@ struct WhatsNewPageView: View {
             .frame(width: 64, height: 64)
             .overlay {
                 Image(systemName: symbol)
-                    .font(.system(size: 28, weight: .medium))
+                    .font(AppIconMetrics.hero)
                     .foregroundStyle(color)
             }
             .accessibilityHidden(true)
@@ -170,11 +170,11 @@ struct WhatsNewNotificationToggleCard: View {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("迁移结果系统通知".localized)
-                        .font(.system(size: 13.5, weight: .semibold))
+                        .font(AppTypography.cardTitle)
                         .foregroundStyle(.primary)
 
                     Text("迁移完成或遇到异常需要处理时，通过 macOS 系统通知提醒你。".localized)
-                        .font(.system(size: 12))
+                        .font(AppTypography.secondary)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -190,7 +190,7 @@ struct WhatsNewNotificationToggleCard: View {
                 Divider()
                 HStack(alignment: .center, spacing: 10) {
                     Text("系统通知权限未开启，请前往系统设置允许 AppPorts 发送通知。".localized)
-                        .font(.system(size: 12))
+                        .font(AppTypography.secondary)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -292,7 +292,7 @@ struct AppIconShowcaseStage: View {
                 .frame(width: 28, height: 28)
                 .overlay {
                     Image(systemName: symbol)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(AppIconMetrics.action)
                         .foregroundStyle(.secondary.opacity(0.65))
                 }
             Color.clear.frame(width: 3.5, height: 3.5)

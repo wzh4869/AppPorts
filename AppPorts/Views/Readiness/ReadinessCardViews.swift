@@ -81,7 +81,7 @@ struct ReadinessCard: View {
                     HStack(spacing: 3) {
                         Text("打开系统设置".localized)
                         Image(systemName: "arrow.up.right")
-                            .font(.system(size: 9, weight: .bold))
+                            .font(AppIconMetrics.micro)
                     }
                     .font(isEmbedded ? AppSettingsStyle.bodyFont
                         : AppDialogTypography.body.weight(.semibold))
@@ -179,7 +179,7 @@ struct SettingsStyleCard<Accessory: View>: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 6) {
                     Image(systemName: icon)
-                        .font(.system(size: AppIconMetrics.sectionHeader))
+                        .font(AppIconMetrics.row)
                         .foregroundColor(iconColor)
 
                     Text(title)

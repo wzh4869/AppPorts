@@ -349,7 +349,7 @@ extension DataDirsView {
             Text(app.signatureCheckUnavailable
                  ? "暂时无法检查签名。请连接外置盘后重新检查；恢复备份已保留。".localized
                  : "此应用的签名曾被 AppPorts 替换，在 macOS 27 上可能无法正常启动。如果它现在能正常启动，可以暂不处理；无法打开请点击右侧「查看修复步骤」按引导恢复。".localized)
-                .font(.system(size: 12))
+                .font(AppTypography.secondary)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer()

@@ -91,7 +91,6 @@ struct DiagnosticRedactionStage: View {
     var body: some View {
         GeometryReader { geo in
             let isCompact = geo.size.width < 535
-            let logFontSize: CGFloat = isCompact ? 9 : 10
             let horizontalInset: CGFloat = isCompact ? 12 : 18
 
             VStack(spacing: 0) {
@@ -99,7 +98,7 @@ struct DiagnosticRedactionStage: View {
                 Divider().opacity(0.7)
 
                 Spacer(minLength: 0)
-                logLines(fontSize: logFontSize)
+                logLines()
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, horizontalInset)
                 Spacer(minLength: 0)
@@ -161,10 +160,10 @@ struct DiagnosticRedactionStage: View {
     private func titleBar(horizontalInset: CGFloat) -> some View {
         HStack(spacing: 6) {
             Image(systemName: "doc.text")
-                .font(.system(size: 10.5, weight: .medium))
+                .font(AppIconMetrics.badge)
                 .foregroundStyle(.secondary)
             Text(verbatim: "AppPorts_Log.txt")
-                .font(.system(size: 11, weight: .semibold))
+                .font(AppTypography.captionSemibold)
                 .foregroundStyle(.primary)
 
             Spacer(minLength: 0)
@@ -173,17 +172,17 @@ struct DiagnosticRedactionStage: View {
         .frame(height: 26)
     }
 
-    private func logLines(fontSize: CGFloat) -> some View {
+    private func logLines() -> some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(Self.lines) { line in
-                lineRow(line, fontSize: fontSize)
+                lineRow(line)
                     .opacity(line.id < visibleLines ? 1 : 0)
                     .offset(y: line.id < visibleLines ? 0 : 4)
             }
         }
     }
 
-    private func lineRow(_ line: LogLine, fontSize: CGFloat) -> some View {
+    private func lineRow(_ line: LogLine) -> some View {
         let paddedLevel = line.level.padding(toLength: 5, withPad: " ", startingAt: 0)
         return HStack(spacing: 0) {
             Text(verbatim: line.time)
@@ -199,7 +198,8 @@ struct DiagnosticRedactionStage: View {
 
             Spacer(minLength: 0)
         }
-        .font(.system(size: fontSize, design: .monospaced))
+        .font(AppTypography.monoCaption)
+        .minimumScaleFactor(0.85)
         .lineLimit(1)
     }
 
@@ -242,7 +242,7 @@ struct DiagnosticRedactionStage: View {
     private func statusBar(horizontalInset: CGFloat) -> some View {
         HStack(spacing: 6) {
             Text(verbatim: "1.2 MB · 7 lines · 20261205-101508-3f8a")
-                .font(.system(size: 9.5, design: .monospaced))
+                .font(AppTypography.monoCaption)
                 .foregroundStyle(.tertiary)
 
             Spacer(minLength: 0)

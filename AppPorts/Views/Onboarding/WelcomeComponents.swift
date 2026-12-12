@@ -14,7 +14,7 @@ struct FeatureCard: View {
                 .frame(width: 34, height: 34)
                 .overlay {
                     Image(systemName: icon)
-                        .font(.system(size: 15.5, weight: .medium))
+                        .font(AppIconMetrics.paneHeader)
                         .foregroundStyle(color)
                 }
                 .padding(.top, 1)
@@ -161,7 +161,7 @@ struct LanguageSwitcher: View {
                         .font(AppTypography.secondary)
                 } else {
                     Image(systemName: "globe")
-                        .font(.system(size: AppIconMetrics.inlineControl, weight: .medium))
+                        .font(AppIconMetrics.action)
                         .foregroundStyle(.secondary)
                 }
                 Text(currentLanguageName)

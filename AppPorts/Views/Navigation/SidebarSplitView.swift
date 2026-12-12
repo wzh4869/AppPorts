@@ -10,6 +10,7 @@ struct SidebarSplitView<Sidebar: View, Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
     @State private var sidebarWidth: CGFloat = 212
     @State private var dragStartWidth: CGFloat?
 
@@ -31,7 +32,7 @@ struct SidebarSplitView<Sidebar: View, Content: View>: View {
                         shape
                             .fill(AppSurfaceColors.opaqueSidebar)
                             .overlay(shape.strokeBorder(AppPalette.controlBorder, lineWidth: 1))
-                    } else if #available(macOS 26.0, *) {
+                    } else if visualStyle.usesNativeLiquidGlass, #available(macOS 26.0, *) {
                         ZStack {
                             SidebarGlassMaterial()
                                 .overlay(

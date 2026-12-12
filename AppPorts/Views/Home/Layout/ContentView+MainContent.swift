@@ -207,7 +207,7 @@ extension ContentView {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "plus")
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .font(AppIconMetrics.toolbarSemibold)
                             Text("添加目录迁移".localized)
                         }
                     }

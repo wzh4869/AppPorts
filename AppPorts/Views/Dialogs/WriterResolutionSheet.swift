@@ -156,14 +156,14 @@ struct WriterResolutionSheet: View {
                     .font(AppDialogTypography.body)
                 if let path = process.paths.first {
                     Text(verbatim: path)
-                        .font(.system(size: 11))
+                        .font(AppTypography.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
                 if let parent = process.parentName, process.isManagedByAnotherProcess {
                     Text(String(format: "由 %@ 启动".localized, parent))
-                        .font(.system(size: 11))
+                        .font(AppTypography.caption)
                         .foregroundStyle(.secondary)
                 }
             }

@@ -146,6 +146,7 @@ extension ContentView {
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
         @Environment(\.colorScheme) private var colorScheme
         @Environment(\.appGlassTheme) private var glassTheme
+        @Environment(\.appVisualStyle) private var visualStyle
 
         var body: some View {
             Button {
@@ -161,11 +162,11 @@ extension ContentView {
                     if let systemImage {
                         Image(systemName: systemImage)
                             .font(AppIconMetrics.sidebar)
-                            .foregroundColor(isSelected ? glassTheme.accentColor(for: colorScheme) : (isHovered ? .primary : .secondary))
+                            .foregroundColor(isSelected ? glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle) : (isHovered ? .primary : .secondary))
                             .frame(width: 18)
                     }
                     Text(title)
-                        .font(isSelected ? .system(size: 13, weight: .semibold) : AppTypography.rowTitle)
+                        .font(isSelected ? AppTypography.cardTitle : AppTypography.rowTitle)
                         .foregroundColor(isSelected ? .primary : (isHovered ? .primary.opacity(0.88) : .secondary))
                         .lineLimit(1)
                     Spacer(minLength: 0)
@@ -183,7 +184,7 @@ extension ContentView {
                             .foregroundStyle(glassTheme.solidAccentForeground(for: colorScheme))
                             .padding(.horizontal, 6)
                             .padding(.vertical, 1.5)
-                            .background(glassTheme.accentColor(for: colorScheme), in: Capsule())
+                            .background(glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle), in: Capsule())
                     }
                 }
                 .padding(.horizontal, 9)

@@ -68,7 +68,7 @@ struct DemoPointerView: View {
                 .offset(x: isTapping ? -11 : -3, y: isTapping ? -11 : -3)
 
             Image(systemName: "cursorarrow")
-                .font(.system(size: 16, weight: .semibold))
+                .font(AppIconMetrics.sheetHeader)
                 .foregroundStyle(.primary)
                 .shadow(color: .black.opacity(0.25), radius: 2, x: 0, y: 1)
                 .scaleEffect(isTapping ? 0.9 : 1.0)
@@ -156,14 +156,14 @@ struct WhatsNewSheet: View {
                     .accessibilityHidden(true)
 
                 Text(String(format: "AppPorts %@ 更新内容".localized, release.version))
-                    .font(.system(size: 17, weight: .bold))
+                    .font(AppTypography.heroTitle)
                     .foregroundStyle(.primary)
 
                 Spacer(minLength: 0)
 
                 Button(action: { dismiss() }) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(AppIconMetrics.actionSemibold)
                         .foregroundStyle(.secondary)
                         .frame(width: 28, height: 28)
                         .background(Circle().fill(Color.primary.opacity(0.06)))

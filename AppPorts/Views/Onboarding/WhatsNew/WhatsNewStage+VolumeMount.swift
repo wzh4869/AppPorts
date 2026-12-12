@@ -41,14 +41,14 @@ struct VolumeMountDropdownStage: View {
                     .frame(width: 34, height: 34)
                     .overlay {
                         Image(systemName: "folder.fill")
-                            .font(.system(size: 15))
+                            .font(AppIconMetrics.paneHeader)
                             .foregroundStyle(BoundaryConsensusStyle.mutedSlateBlue)
                     }
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Text(verbatim: "Homebrew")
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(AppTypography.cardTitle)
                             .foregroundStyle(.primary)
                             .lineLimit(1)
 
@@ -57,7 +57,7 @@ struct VolumeMountDropdownStage: View {
                     }
 
                     Text(verbatim: "~/Library/Caches/Homebrew · 12.4 GB")
-                        .font(.system(size: 11))
+                        .font(AppTypography.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
@@ -69,10 +69,10 @@ struct VolumeMountDropdownStage: View {
                     HStack(spacing: 6) {
                         HStack(spacing: 4) {
                             Image(systemName: "eject.fill")
-                                .font(.system(size: 10.5))
+                                .font(AppIconMetrics.badge)
                             Text("卸载".localized).lineLimit(1)
                         }
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(AppTypography.captionMedium)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5)
@@ -80,10 +80,10 @@ struct VolumeMountDropdownStage: View {
 
                         HStack(spacing: 4) {
                             Image(systemName: "arrow.uturn.backward.circle.fill")
-                                .font(.system(size: 11))
+                                .font(AppIconMetrics.badge)
                             Text("还原".localized).lineLimit(1)
                         }
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(AppTypography.captionMedium)
                         .foregroundStyle(.white)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 5)
@@ -105,7 +105,7 @@ struct VolumeMountDropdownStage: View {
                             Image(systemName: effectiveAPFS ? "externaldrive.badge.plus" : "arrow.right")
                             Text("迁移到外部".localized).lineLimit(1)
                         }
-                        .font(.system(size: 12, weight: .medium))
+                        .font(AppTypography.secondaryMedium)
                         .foregroundStyle(.white)
                         .padding(.leading, 10)
                         .padding(.trailing, 6)
@@ -118,7 +118,7 @@ struct VolumeMountDropdownStage: View {
                             .frame(width: 1, height: 14)
 
                         Image(systemName: "chevron.down")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(AppIconMetrics.chevron)
                             .foregroundStyle(.white.opacity(0.95))
                             .frame(width: 22, height: 26)
                             .background(effectiveMenuOpen ? Color.white.opacity(0.20) : Color.clear)
@@ -144,13 +144,13 @@ struct VolumeMountDropdownStage: View {
             if effectiveMenuOpen {
                 HStack(alignment: .top, spacing: 10) {
                     Image(systemName: effectiveAPFS ? "link" : "externaldrive.fill.badge.plus")
-                        .font(.system(size: 13))
+                        .font(AppIconMetrics.toolbar)
                         .foregroundStyle(Color.accentColor)
                         .frame(width: 20, height: 20)
 
                     VStack(alignment: .leading, spacing: 3) {
                         Text(effectiveAPFS ? "快捷方式模式".localized : "标准无缝模式".localized)
-                            .font(.system(size: 12.5, weight: .semibold))
+                            .font(AppTypography.groupHeader)
                             .foregroundStyle(.primary)
 
                         Text(
@@ -158,7 +158,7 @@ struct VolumeMountDropdownStage: View {
                                 ? "不新建 APFS 卷，用快捷方式指向外置存储；轻量且不挑硬盘格式".localized
                                 : "在外置存储上创建 APFS 卷并无缝接管到此目录（需 APFS 外置盘）".localized
                         )
-                        .font(.system(size: 11))
+                        .font(AppTypography.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(4)
                         .fixedSize(horizontal: false, vertical: true)
@@ -280,9 +280,9 @@ struct VolumeMountDropdownStage: View {
     private func driveBadge(name: String, format: String, active: Bool) -> some View {
         HStack(spacing: 5) {
             Image(systemName: "externaldrive.fill")
-                .font(.system(size: 10.5))
+                .font(AppIconMetrics.badge)
             Text(verbatim: "\(name) · \(format)")
-                .font(.system(size: 11, weight: active ? .semibold : .medium))
+                .font(active ? AppTypography.captionSemibold : AppTypography.captionMedium)
         }
         .foregroundStyle(active ? Color.accentColor : Color.secondary)
         .padding(.horizontal, 9)
@@ -302,9 +302,9 @@ struct VolumeMountDropdownStage: View {
         if effectiveMounted {
             HStack(spacing: 4) {
                 Image(systemName: "externaldrive.badge.checkmark")
-                    .font(.system(size: 9))
+                    .font(AppIconMetrics.chevron)
                 Text("已迁出".localized)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(AppTypography.captionSemibold)
             }
             .foregroundStyle(AppPalette.success)
             .padding(.horizontal, 6)
@@ -313,9 +313,9 @@ struct VolumeMountDropdownStage: View {
         } else {
             HStack(spacing: 4) {
                 Image(systemName: "internaldrive")
-                    .font(.system(size: 9))
+                    .font(AppIconMetrics.chevron)
                 Text("本地".localized)
-                    .font(.system(size: 10.5, weight: .medium))
+                    .font(AppTypography.captionMedium)
             }
             .foregroundStyle(.secondary)
             .padding(.horizontal, 6)

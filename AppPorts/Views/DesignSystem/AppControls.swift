@@ -12,6 +12,7 @@ struct AppSegmentedPillOption<Value: Hashable>: Identifiable {
     var help: String? = nil
     var shortcutKey: KeyEquivalent? = nil
     var shortcutLabel: String? = nil
+    var isDisabled: Bool = false
 
     var id: Value { value }
 }
@@ -30,6 +31,7 @@ struct AppSegmentedPillPicker<Value: Hashable>: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
     @State private var hoveredID: Value?
     @State private var segmentFrames: [Value: CGRect] = [:]
     @State private var dropletEnergy: CGFloat = 0
@@ -94,23 +96,33 @@ struct AppSegmentedPillPicker<Value: Hashable>: View {
         for option: AppSegmentedPillOption<Value>,
         hasMeasuredActiveFrame: Bool
     ) -> some View {
+        let isDisabled = option.isDisabled
         let isSelected = selection == option.value
-        let isHovered = hoveredID == option.value
+        let isHovered = !isDisabled && hoveredID == option.value
         let baseHelp = option.help ?? option.title
         let tooltip = option.shortcutLabel.map { "\(baseHelp) (\($0))" } ?? baseHelp
 
         let button = Button {
+            guard !isDisabled else { return }
             selectOption(option.value)
         } label: {
             HStack(spacing: 6) {
                 if let icon = option.icon {
                     Image(systemName: icon)
-                        .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
-                        .foregroundColor(isSelected ? glassTheme.accentColor(for: colorScheme) : (isHovered ? .primary : .secondary))
+                        .font(isSelected ? AppIconMetrics.toolbarSemibold : AppIconMetrics.toolbar)
+                        .foregroundColor(
+                            isDisabled
+                                ? .secondary.opacity(0.42)
+                                : (isSelected ? glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle) : (isHovered ? .primary : .secondary))
+                        )
                 }
                 Text(option.title)
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
-                    .foregroundColor(isSelected ? .primary : (isHovered ? .primary.opacity(0.88) : .secondary))
+                    .font(isSelected ? AppTypography.cardTitle : AppTypography.rowTitle)
+                    .foregroundColor(
+                        isDisabled
+                            ? .secondary.opacity(0.42)
+                            : (isSelected ? .primary : (isHovered ? .primary.opacity(0.88) : .secondary))
+                    )
                     .lineLimit(1)
                 if let attentionLevel = option.attentionLevel, !isSelected {
                     PermissionAttentionDot(level: attentionLevel)
@@ -119,7 +131,7 @@ struct AppSegmentedPillPicker<Value: Hashable>: View {
                     Text(count, format: .number)
                         .font(AppTypography.captionSemibold)
                         .monospacedDigit()
-                        .foregroundColor(isSelected ? .primary.opacity(0.86) : .secondary)
+                        .foregroundColor(isDisabled ? .secondary.opacity(0.42) : (isSelected ? .primary.opacity(0.86) : .secondary))
                         .padding(.horizontal, 5.5)
                         .padding(.vertical, 1)
                         .background(
@@ -137,7 +149,7 @@ struct AppSegmentedPillPicker<Value: Hashable>: View {
             .background {
                 if !hasMeasuredActiveFrame && isSelected {
                     AppLiquidGlassSlidingThumb(style: .segmentedTrack, dropletEnergy: 0)
-                } else if !isSelected && isHovered {
+                } else if !isDisabled && !isSelected && isHovered {
                     Capsule()
                         .fill(Color.primary.opacity(colorScheme == .dark ? 0.06 : 0.035))
                 }
@@ -153,13 +165,18 @@ struct AppSegmentedPillPicker<Value: Hashable>: View {
             .contentShape(Capsule())
         }
         .buttonStyle(AppPressButtonStyle())
+        .disabled(isDisabled)
         .onHover { hovering in
+            guard !isDisabled else {
+                if hoveredID == option.value { hoveredID = nil }
+                return
+            }
             hoveredID = hovering ? option.value : (hoveredID == option.value ? nil : hoveredID)
         }
         .help(tooltip)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
 
-        if let key = option.shortcutKey {
+        if !isDisabled, let key = option.shortcutKey {
             button.keyboardShortcut(key, modifiers: .command)
         } else {
             button
@@ -196,6 +213,8 @@ struct AppSegmentedPillPicker<Value: Hashable>: View {
     }
 
     private func handleDragChanged(at location: CGPoint) {
+        let enabledOptions = options.filter { !$0.isDisabled }
+        guard enabledOptions.count > 1 else { return }
         if !isDragging {
             isDragging = true
             settleTask?.cancel()
@@ -206,7 +225,7 @@ struct AppSegmentedPillPicker<Value: Hashable>: View {
             }
         }
         guard !segmentFrames.isEmpty else { return }
-        let hitOption = options.min { lhs, rhs in
+        let hitOption = enabledOptions.min { lhs, rhs in
             let lhsMid = segmentFrames[lhs.value]?.midX ?? .greatestFiniteMagnitude
             let rhsMid = segmentFrames[rhs.value]?.midX ?? .greatestFiniteMagnitude
             return abs(lhsMid - location.x) < abs(rhsMid - location.x)
@@ -236,31 +255,55 @@ struct AppToolbarCapsuleButtonStyle: ButtonStyle {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
     @State private var isHovered = false
+
+    private var usesClassicSolidAccent: Bool {
+        visualStyle == .classic && isAccent && isEnabled
+    }
 
     private var foregroundColor: Color {
         guard isEnabled else { return .secondary.opacity(0.48) }
-        if isAccent { return glassTheme.accentColor(for: colorScheme) }
+        if usesClassicSolidAccent { return glassTheme.primaryCTAForeground(for: colorScheme, visualStyle: .classic) }
+        if isAccent { return glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle) }
         return isHovered ? .primary : .secondary
     }
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(AppTypography.bodyMedium)
-            .foregroundColor(foregroundColor)
-            .padding(.horizontal, 13)
-            .frame(height: AppMetrics.toolbarControlHeight)
-            .appLiquidGlassCapsule(
-                tint: isAccent ? .accentColor : nil,
-                interactive: true,
-                isHovered: isHovered,
-                isEnabled: isEnabled
-            )
-            .opacity(isEnabled && configuration.isPressed ? 0.86 : 1)
-            .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.975 : 1)
-            .animation(reduceMotion ? nil : AppMotion.interaction, value: configuration.isPressed)
-            .contentShape(Capsule())
-            .onHover { isHovered = $0 }
+        styledSurface(
+            configuration.label
+                .font(AppTypography.bodyMedium)
+                .foregroundColor(foregroundColor)
+                .padding(.horizontal, 13)
+                .frame(height: AppMetrics.toolbarControlHeight)
+        )
+        .opacity(isEnabled && configuration.isPressed ? 0.86 : 1)
+        .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.975 : 1)
+        .animation(reduceMotion ? nil : AppMotion.interaction, value: configuration.isPressed)
+        .contentShape(Capsule())
+        .onHover { isHovered = $0 }
+    }
+
+    @ViewBuilder
+    private func styledSurface<Content: View>(_ content: Content) -> some View {
+        if usesClassicSolidAccent {
+            content
+                .background(Capsule().fill(glassTheme.classicPrimaryButtonFill(for: colorScheme, isHovered: isHovered)))
+                .overlay(
+                    Capsule()
+                        .strokeBorder(colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.06), lineWidth: 0.75)
+                        .allowsHitTesting(false)
+                )
+                .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.22 : 0.08), radius: 2.5, x: 0, y: 1)
+        } else {
+            content
+                .appLiquidGlassCapsule(
+                    tint: isAccent ? .accentColor : nil,
+                    interactive: true,
+                    isHovered: isHovered,
+                    isEnabled: isEnabled
+                )
+        }
     }
 }
 
@@ -285,12 +328,22 @@ struct AppRowActionButton: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
+
+    private var isClassicSolidPrimary: Bool {
+        visualStyle == .classic && role == .primary && isEnabled
+    }
 
     private var foregroundColor: Color {
         guard isEnabled else { return .secondary.opacity(0.5) }
         switch role {
         case .primary:
-            return isHovered ? glassTheme.solidAccentForeground(for: colorScheme) : glassTheme.accentColor(for: colorScheme)
+            if isClassicSolidPrimary {
+                return glassTheme.primaryCTAForeground(for: colorScheme, visualStyle: .classic)
+            }
+            return isHovered
+                ? glassTheme.solidAccentForeground(for: colorScheme)
+                : glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle)
         case .secondary:
             return .primary
         }
@@ -315,7 +368,7 @@ struct AppRowActionButton: View {
             .frame(height: AppMetrics.rowActionHeight)
             .appVectorGlassCapsule(
                 tint: role == .primary ? .accentColor : nil,
-                isProminent: role == .primary && isHovered && isEnabled,
+                isProminent: isClassicSolidPrimary || (role == .primary && isHovered && isEnabled),
                 isHovered: isHovered,
                 isEnabled: isEnabled
             )

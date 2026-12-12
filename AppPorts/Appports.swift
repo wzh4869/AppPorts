@@ -196,7 +196,7 @@ struct AppMoverApp: App {
 
                 Divider()
                 Text(AppLanguageCatalog.aiSectionTitle)
-                    .font(.caption)
+                    .font(AppTypography.caption)
                     .foregroundColor(.secondary)
                 
                 ForEach(AppLanguageCatalog.aiTranslatedLanguages) { option in
@@ -263,7 +263,7 @@ struct AppMoverApp: App {
                 Divider()
                 
                 Text(String(format: "当前大小: %@".localized, logMenuState.size))
-                    .font(.caption)
+                    .font(AppTypography.caption)
                 
                 Button("清空日志".localized) {
                     AppLogger.shared.confirmAndClearLog {

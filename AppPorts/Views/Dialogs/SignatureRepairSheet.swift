@@ -217,11 +217,11 @@ struct SignatureRepairSheet: View {
                     .frame(width: 22, height: 22)
                 if done {
                     Image(systemName: "checkmark")
-                        .font(.system(size: 11, weight: .bold))
+                        .font(AppIconMetrics.actionSemibold)
                         .foregroundColor(.green)
                 } else {
                     Text("\(number)")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(AppTypography.captionSemibold)
                         .foregroundColor(.secondary)
                 }
             }

@@ -225,6 +225,7 @@ struct DataDirsView: View {
     @State var isCheckingMountDestination = false
     @Environment(\.colorScheme) var colorScheme
     @Environment(\.appGlassTheme) var glassTheme
+    @Environment(\.appVisualStyle) var visualStyle
     /// 目标外部存储在线且为原生 APFS 时，非容器目录主按钮默认走「挂载迁移」。
     @State var externalDrivePrefersMountMigration = false
     @State var pendingCleanups: [ContainerCleanupRecord] = []

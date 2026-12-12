@@ -28,6 +28,7 @@ struct MigrationTaskLiquidGlassCardModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
 
     private var verticalMeniscusSheen: LinearGradient {
         let topOpacity: Double = colorScheme == .dark
@@ -69,7 +70,7 @@ struct MigrationTaskLiquidGlassCardModifier: ViewModifier {
 
     private var outerContourColor: Color {
         if isSelected {
-            return Color.accentColor.opacity(colorScheme == .dark ? 0.42 : 0.30)
+            return glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle).opacity(colorScheme == .dark ? 0.42 : 0.30)
         }
         return colorScheme == .dark
             ? Color.white.opacity(isHovered ? 0.17 : 0.11)
@@ -92,7 +93,7 @@ struct MigrationTaskLiquidGlassCardModifier: ViewModifier {
                         lineWidth: 1
                     )
                 )
-        } else if #available(macOS 26.0, *) {
+        } else if visualStyle.usesNativeLiquidGlass, #available(macOS 26.0, *) {
             let glass: Glass = isSelected
                 ? Glass.regular.tint(
                     glassTheme.surfaceGlassTint(for: colorScheme)

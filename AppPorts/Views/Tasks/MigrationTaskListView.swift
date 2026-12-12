@@ -269,7 +269,7 @@ private struct MigrationTaskRow: View {
                 selected.toggle()
             } label: {
                 Image(systemName: selected ? "checkmark.square.fill" : "square")
-                    .font(.system(size: 15))
+                    .font(AppIconMetrics.paneHeader)
                     .foregroundStyle(selected ? Color.accentColor : Color.secondary)
                     .frame(width: 24, height: 24)
                     .contentShape(Rectangle())
@@ -284,7 +284,7 @@ private struct MigrationTaskRow: View {
                         AppIconView(url: appIconURL, size: 20)
                     } else {
                         Image(systemName: fallbackIcon)
-                            .font(.system(size: AppIconMetrics.sectionHeader, weight: .medium))
+                            .font(AppIconMetrics.row)
                             .foregroundStyle(.secondary)
                             .frame(width: 20, height: 20)
                             .accessibilityHidden(true)
@@ -348,7 +348,7 @@ private struct MigrationTaskRow: View {
                     center.detailID = job.id
                 } label: {
                     Image(systemName: job.status == .attention ? "exclamationmark.circle.fill" : "chevron.right")
-                        .font(.system(size: 14, weight: .medium))
+                        .font(AppIconMetrics.row)
                         .foregroundStyle(job.status == .attention ? AppPalette.danger : Color.secondary)
                         .frame(width: 26, height: 26)
                 }
@@ -362,7 +362,7 @@ private struct MigrationTaskRow: View {
                         if paused { center.resume([job.id]) } else { center.pause([job.id]) }
                     } label: {
                         Image(systemName: paused ? "play.fill" : "pause.fill")
-                            .font(.system(size: 12))
+                            .font(AppIconMetrics.action)
                             .frame(width: 24, height: 24)
                     }
                     .buttonStyle(.plain)
@@ -374,7 +374,7 @@ private struct MigrationTaskRow: View {
                         center.removeFinished([job.id])
                     } label: {
                         Image(systemName: "trash")
-                            .font(.system(size: 13))
+                            .font(AppIconMetrics.toolbar)
                             .foregroundStyle(.secondary)
                             .frame(width: 26, height: 26)
                     }

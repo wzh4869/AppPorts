@@ -41,7 +41,7 @@ struct MigrationDirectorySteps: View {
                         tint: isActive ? .accentColor : .accentColor.opacity(0.55)
                     )
                     Text(stages[index])
-                        .font(.system(size: 10, weight: isActive ? .semibold : .regular))
+                        .font(isActive ? AppTypography.captionSemibold : AppTypography.caption)
                         .foregroundStyle(isActive ? Color.accentColor : Color.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.65)

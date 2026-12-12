@@ -13,8 +13,9 @@ struct AppTagBadge: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
 
-    private var themeAccent: Color { glassTheme.accentColor(for: colorScheme) }
+    private var themeAccent: Color { glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle) }
 
     private var foregroundColor: Color {
         if isEmphasized { return .white }
@@ -96,9 +97,10 @@ struct AppLiquidGlassProgressBar: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
 
     private var resolvedTint: Color {
-        tint == .accentColor ? glassTheme.swiftUITint(for: colorScheme) : tint
+        tint == .accentColor ? glassTheme.progressTint(for: colorScheme, visualStyle: visualStyle) : tint
     }
 
     private var clampedFraction: CGFloat {
@@ -142,10 +144,11 @@ struct AppVectorGlassCapsuleModifier: ViewModifier {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
 
     private var resolvedTint: Color? {
         guard let tint else { return nil }
-        return tint == .accentColor ? glassTheme.accentColor(for: colorScheme) : tint
+        return tint == .accentColor ? glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle) : tint
     }
 
     @ViewBuilder
@@ -158,7 +161,9 @@ struct AppVectorGlassCapsuleModifier: ViewModifier {
                         !isEnabled
                             ? AppPalette.subtleFill
                             : (isProminent && tint != nil
-                                ? (tint ?? .accentColor)
+                                ? (self.tint == .accentColor
+                                    ? glassTheme.classicPrimaryButtonFill(for: colorScheme, isHovered: isHovered)
+                                    : (tint ?? .accentColor))
                                 : (tint.map { $0.opacity(0.14) } ?? AppSurfaceColors.content))
                     )
                 )
@@ -170,6 +175,55 @@ struct AppVectorGlassCapsuleModifier: ViewModifier {
                         lineWidth: 1
                     )
                 )
+        } else if visualStyle == .classic {
+            if isProminent, let tint, isEnabled {
+                let fill = self.tint == .accentColor
+                    ? glassTheme.classicPrimaryButtonFill(for: colorScheme, isHovered: isHovered)
+                    : tint
+                content
+                    .background(Capsule().fill(fill))
+                    .overlay(
+                        Capsule().strokeBorder(
+                            colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.06),
+                            lineWidth: 0.75
+                        )
+                    )
+                    .shadow(
+                        color: Color.black.opacity(colorScheme == .dark ? 0.22 : 0.08),
+                        radius: 2,
+                        x: 0,
+                        y: 0.75
+                    )
+            } else {
+                content
+                    .background {
+                        ZStack {
+                            Capsule().fill(
+                                colorScheme == .dark
+                                    ? Color.white.opacity(!isEnabled ? 0.04 : (isHovered ? 0.14 : 0.08))
+                                    : (!isEnabled
+                                        ? Color.primary.opacity(0.04)
+                                        : (isHovered ? Color(.sRGB, white: 0.955) : Color.white))
+                            )
+                            if let tint, isEnabled {
+                                Capsule().fill(
+                                    tint.opacity(
+                                        colorScheme == .dark
+                                            ? (isHovered ? 0.22 : 0.14)
+                                            : (isHovered ? 0.14 : 0.09)
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    .overlay(
+                        Capsule().strokeBorder(
+                            (isEnabled ? tint : nil).map { $0.opacity(colorScheme == .dark ? 0.38 : 0.30) }
+                                ?? Color.primary.opacity(!isEnabled ? 0.07 : (isHovered ? 0.18 : 0.13)),
+                            lineWidth: 0.75
+                        )
+                    )
+            }
         } else if isProminent, let tint, isEnabled {
             content
                 .background {

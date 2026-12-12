@@ -42,6 +42,7 @@ struct AppIconPickerView: View {
     @ObservedObject private var languageManager = LanguageManager.shared
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
     @State private var hoveredChoice: AppIconChoice?
     private let showsFootnote: Bool
 
@@ -82,7 +83,7 @@ struct AppIconPickerView: View {
                     .accessibilityHidden(true)
 
                 Text(choice.localizedTitle(for: glassTheme))
-                    .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                    .font(isSelected ? AppTypography.groupHeader : AppTypography.secondaryMedium)
                     .foregroundStyle(isSelected ? Color.primary : Color.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -98,8 +99,8 @@ struct AppIconPickerView: View {
             .overlay(alignment: .topTrailing) {
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(glassTheme.accentColor(for: colorScheme))
+                        .font(AppIconMetrics.toolbarSemibold)
+                        .foregroundStyle(glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle))
                         .padding(7)
                         .accessibilityHidden(true)
                 }
@@ -119,13 +120,19 @@ struct AppIconPickerView: View {
 @MainActor
 struct AppGlassThemeSettingsSection: View {
     @AppStorage(AppGlassTheme.defaultsKey) private var selectedThemeRaw = AppGlassTheme.blue.rawValue
+    @AppStorage(AppVisualStyle.defaultsKey) private var visualStyleRaw = AppVisualStyle.defaultStyle.rawValue
     @ObservedObject private var languageManager = LanguageManager.shared
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.appVisualStyle) private var visualStyle
     @State private var hoveredTheme: AppGlassTheme?
 
     private var selectedTheme: AppGlassTheme {
         AppGlassTheme(rawValue: selectedThemeRaw) ?? .blue
+    }
+
+    private var selectedVisualStyle: AppVisualStyle {
+        (AppVisualStyle(rawValue: visualStyleRaw) ?? AppVisualStyle.defaultStyle).effective
     }
 
     var body: some View {
@@ -136,6 +143,37 @@ struct AppGlassThemeSettingsSection: View {
                 }
             }
             .padding(AppSettingsStyle.panelInset)
+
+            Divider()
+            AppSettingsRow(
+                title: "界面风格".localized,
+                detail: AppVisualStyle.supportsLiquidGlass ? "" : "仅支持 macOS 26 及以上系统。".localized
+            ) {
+                AppSegmentedPillPicker(
+                    options: AppVisualStyle.allCases.map { style in
+                        let isDisabled = style == .liquidGlass && !AppVisualStyle.supportsLiquidGlass
+                        return AppSegmentedPillOption(
+                            value: style,
+                            title: style.localizedTitle,
+                            help: isDisabled ? "仅支持 macOS 26 及以上系统。".localized : style.localizedTitle,
+                            isDisabled: isDisabled
+                        )
+                    },
+                    selection: Binding(
+                        get: { selectedVisualStyle },
+                        set: { next in
+                            guard next == .classic || AppVisualStyle.supportsLiquidGlass else { return }
+                            if reduceMotion {
+                                visualStyleRaw = next.rawValue
+                            } else {
+                                withAnimation(AppMotion.interaction) {
+                                    visualStyleRaw = next.rawValue
+                                }
+                            }
+                        }
+                    )
+                )
+            }
         }
     }
 
@@ -155,7 +193,7 @@ struct AppGlassThemeSettingsSection: View {
             VStack(spacing: 8) {
                 themeSwatch(for: theme)
                 Text(theme.localizedTitle)
-                    .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                    .font(isSelected ? AppTypography.groupHeader : AppTypography.secondaryMedium)
                     .foregroundStyle(isSelected ? Color.primary : Color.secondary)
                     .lineLimit(1)
             }
@@ -170,8 +208,8 @@ struct AppGlassThemeSettingsSection: View {
             .overlay(alignment: .topTrailing) {
                 if isSelected {
                     Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(selectedTheme.accentColor(for: colorScheme))
+                        .font(AppIconMetrics.toolbarSemibold)
+                        .foregroundStyle(selectedTheme.accentColor(for: colorScheme, visualStyle: visualStyle))
                         .padding(6)
                         .accessibilityHidden(true)
                 }
@@ -192,7 +230,7 @@ struct AppGlassThemeSettingsSection: View {
                 .fill(
                     theme == .clear
                         ? (colorScheme == .dark ? Color.white.opacity(0.24) : Color.white.opacity(0.92))
-                        : theme.swatchColor
+                        : theme.swatchColor(for: visualStyle)
                 )
             Circle()
                 .strokeBorder(

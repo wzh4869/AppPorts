@@ -68,7 +68,7 @@ struct AppSortableColumnButton: View {
                 Text(title)
                 if isSelected {
                     Image(systemName: ascending ? "chevron.up" : "chevron.down")
-                        .font(.system(size: 8.5, weight: .semibold))
+                        .font(AppIconMetrics.micro)
                 }
                 if alignment == .leading { Spacer(minLength: 0) }
             }

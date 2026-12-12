@@ -23,6 +23,7 @@ struct PermissionSettingsButton: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
 
     var body: some View {
         Button {
@@ -37,7 +38,7 @@ struct PermissionSettingsButton: View {
             Label("设置".localized, systemImage: "gearshape")
                 .labelStyle(.iconOnly)
                 .font(AppIconMetrics.sidebar)
-                .foregroundColor(isSelected ? glassTheme.accentColor(for: colorScheme) : (isHovered ? .primary : .secondary))
+                .foregroundColor(isSelected ? glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle) : (isHovered ? .primary : .secondary))
                 .frame(width: 32, height: 30)
                 .background {
                     if isSelected {
@@ -108,12 +109,18 @@ struct SidebarAppearanceButton: View {
 /// 侧栏底部快捷液态玻璃主题切换菜单（与设置页共享 `@AppStorage` 状态）。
 struct SidebarGlassThemeButton: View {
     @AppStorage(AppGlassTheme.defaultsKey) private var selectedThemeRaw = AppGlassTheme.blue.rawValue
+    @AppStorage(AppVisualStyle.defaultsKey) private var visualStyleRaw = AppVisualStyle.defaultStyle.rawValue
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.appVisualStyle) private var visualStyle
     @State private var isHovered = false
 
     private var currentTheme: AppGlassTheme {
         AppGlassTheme(rawValue: selectedThemeRaw) ?? .blue
+    }
+
+    private var currentVisualStyle: AppVisualStyle {
+        (AppVisualStyle(rawValue: visualStyleRaw) ?? AppVisualStyle.defaultStyle).effective
     }
 
     var body: some View {
@@ -135,13 +142,37 @@ struct SidebarGlassThemeButton: View {
                     }
                 }
             }
+            Divider()
+            ForEach(AppVisualStyle.allCases) { style in
+                let isDisabled = style == .liquidGlass && !AppVisualStyle.supportsLiquidGlass
+                Button {
+                    guard !isDisabled else { return }
+                    if reduceMotion {
+                        visualStyleRaw = style.rawValue
+                    } else {
+                        withAnimation(AppMotion.interaction) {
+                            visualStyleRaw = style.rawValue
+                        }
+                    }
+                } label: {
+                    if style == currentVisualStyle {
+                        Label(style.localizedTitle, systemImage: "checkmark")
+                    } else {
+                        Text(style.localizedTitle)
+                    }
+                }
+                .disabled(isDisabled)
+            }
+            if !AppVisualStyle.supportsLiquidGlass {
+                Text("仅支持 macOS 26 及以上系统。".localized)
+            }
         } label: {
             ZStack {
                 Circle()
                     .fill(
                         currentTheme == .clear
                             ? (colorScheme == .dark ? Color.white.opacity(0.28) : Color.white.opacity(0.92))
-                            : currentTheme.swatchColor
+                            : currentTheme.swatchColor(for: visualStyle)
                     )
                     .frame(width: 13, height: 13)
                 Circle()

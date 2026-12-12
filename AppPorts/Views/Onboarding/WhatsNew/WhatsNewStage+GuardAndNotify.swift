@@ -20,11 +20,11 @@ struct ProcessOccupationGuardStage: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
                     Image(systemName: effectivePhase == 3 ? "checkmark.circle.fill" : "hand.raised.circle.fill")
-                        .font(.system(size: 15))
+                        .font(AppIconMetrics.paneHeader)
                         .foregroundStyle(effectivePhase == 3 ? BoundaryConsensusStyle.mutedTeal : AppPalette.danger)
 
                     Text(effectivePhase == 3 ? "当前没有进程占用这个目录。".localized : "以下进程正在使用这个目录".localized)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(AppTypography.cardTitle)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.9)
@@ -33,7 +33,7 @@ struct ProcessOccupationGuardStage: View {
                 }
 
                 Text(verbatim: "~/Library/Caches/dev-workspace")
-                    .font(.system(size: 11))
+                    .font(AppTypography.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -43,10 +43,10 @@ struct ProcessOccupationGuardStage: View {
                 if effectivePhase == 3 {
                     HStack(spacing: 8) {
                         Image(systemName: "checkmark.shield.fill")
-                            .font(.system(size: 14))
+                            .font(AppIconMetrics.row)
                             .foregroundStyle(BoundaryConsensusStyle.mutedTeal)
                         Text("继续迁移".localized)
-                            .font(.system(size: 12, weight: .medium))
+                            .font(AppTypography.secondaryMedium)
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                         Spacer(minLength: 0)
@@ -82,7 +82,7 @@ struct ProcessOccupationGuardStage: View {
                 Spacer(minLength: 0)
 
                 Text("取消".localized)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(AppTypography.captionMedium)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
@@ -99,12 +99,12 @@ struct ProcessOccupationGuardStage: View {
                             .environment(\.colorScheme, .dark)
                     } else if effectivePhase == 3 {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 11))
+                            .font(AppIconMetrics.badge)
                     }
                     Text(primaryButtonTitle)
                         .lineLimit(1)
                 }
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(AppTypography.captionSemibold)
                 .foregroundStyle(.white)
                 .padding(.horizontal, 11)
                 .padding(.vertical, 5)
@@ -182,15 +182,15 @@ struct ProcessOccupationGuardStage: View {
     private func demoProcessRow(name: String, path: String) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "checkmark.square.fill")
-                .font(.system(size: 13))
+                .font(AppIconMetrics.toolbar)
                 .foregroundStyle(Color.accentColor)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text(verbatim: name)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(AppTypography.secondaryMedium)
                     .foregroundStyle(.primary)
                 Text(verbatim: path)
-                    .font(.system(size: 10.5))
+                    .font(AppTypography.caption)
                     .foregroundStyle(.secondary)
             }
 
@@ -234,21 +234,21 @@ struct MigrationNotificationStage: View {
             VStack(alignment: .leading, spacing: 7) {
                 HStack(spacing: 6) {
                     Image(systemName: "checklist")
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(AppIconMetrics.actionSemibold)
                         .foregroundStyle(effectiveDetailFocused ? Color.accentColor : .secondary)
                     Text("任务中心".localized)
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .font(AppTypography.captionSemibold)
                         .foregroundStyle(effectiveDetailFocused ? Color.accentColor : .secondary)
                     Spacer(minLength: 0)
                     if effectiveCompleted {
                         Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 12))
+                            .font(AppIconMetrics.action)
                             .foregroundStyle(BoundaryConsensusStyle.mutedTeal)
                     }
                 }
 
                 Text(verbatim: "Xcode · 14.2 GB")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(AppTypography.cardTitle)
                     .foregroundStyle(.primary)
 
                 GeometryReader { proxy in
@@ -264,16 +264,16 @@ struct MigrationNotificationStage: View {
 
                 HStack(spacing: 6) {
                     Text("已完成".localized)
-                        .font(.system(size: 10.5, weight: .semibold))
+                        .font(AppTypography.captionSemibold)
                         .foregroundStyle(BoundaryConsensusStyle.mutedTeal)
                     Spacer(minLength: 0)
                     HStack(spacing: 3) {
                         Text("查看任务详情".localized)
                             .lineLimit(1)
                         Image(systemName: "chevron.right")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(AppIconMetrics.chevron)
                     }
-                    .font(.system(size: 10.5, weight: .medium))
+                    .font(AppTypography.captionMedium)
                     .foregroundStyle(Color.accentColor)
                 }
                 .opacity(effectiveDetailFocused ? 1 : 0)
@@ -304,7 +304,7 @@ struct MigrationNotificationStage: View {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(alignment: .firstTextBaseline, spacing: 6) {
                             Text("迁移任务已完成".localized)
-                                .font(.system(size: 12.5, weight: .semibold))
+                                .font(AppTypography.groupHeader)
                                 .foregroundStyle(.primary)
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.88)
@@ -312,13 +312,13 @@ struct MigrationNotificationStage: View {
                             Spacer(minLength: 4)
 
                             Text(verbatim: "10:15")
-                                .font(.system(size: 10))
+                                .font(AppTypography.caption)
                                 .foregroundStyle(.tertiary)
                                 .monospacedDigit()
                         }
 
                         Text(verbatim: "Xcode · 14.2 GB")
-                            .font(.system(size: 11.5))
+                            .font(AppTypography.caption)
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }

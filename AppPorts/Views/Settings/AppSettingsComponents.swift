@@ -77,7 +77,7 @@ struct AppSettingsGroup<HeaderAccessory: View, Content: View>: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: AppSettingsStyle.rowGap) {
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(AppTypography.groupHeader)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                 headerAccessory
@@ -128,7 +128,7 @@ struct AppSettingsRow<Control: View>: View {
                     Text(title).font(AppSettingsStyle.rowFont)
                     if let badge, !badge.isEmpty {
                         Text(verbatim: badge)
-                            .font(.system(size: 9.5, weight: .semibold))
+                            .font(AppTypography.captionSemibold)
                             .tracking(0.4)
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 6.5)

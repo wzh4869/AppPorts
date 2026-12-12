@@ -23,11 +23,11 @@ extension DataDirsView {
         ) {
             HStack(spacing: 5) {
                 Image(systemName: "line.3.horizontal.decrease")
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(AppIconMetrics.action)
                 Text("筛选".localized)
                 if hasActiveAppDataFilters {
                     Text("\(activeAppDataFilterCount)")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(AppTypography.captionSemibold)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(Color.accentColor.opacity(0.14))
@@ -47,13 +47,13 @@ extension DataDirsView {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Text(String(format: "排序：%@".localized, selectedAppDataSortMode.localizedTitle))
-                    .font(.system(size: 11))
+                    .font(AppTypography.caption)
                     .foregroundColor(.secondary)
 
                 if hasActiveAppDataFilters {
                     Button("清除筛选".localized, action: clearAppDataFilters)
                         .buttonStyle(.link)
-                        .font(.system(size: 11))
+                        .font(AppTypography.caption)
                 }
 
                 Spacer()
@@ -64,7 +64,7 @@ extension DataDirsView {
                     HStack(spacing: 8) {
                         ForEach(Array(activeAppDataFilterLabels.enumerated()), id: \.offset) { _, label in
                             Text(label)
-                                .font(.system(size: 11, weight: .medium))
+                                .font(AppTypography.captionMedium)
                                 .foregroundColor(.secondary)
                                 .padding(.horizontal, 9)
                                 .padding(.vertical, 3.5)
@@ -80,12 +80,12 @@ extension DataDirsView {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Text("筛选应用数据".localized)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(AppTypography.cardTitle)
                 Spacer()
                 if hasActiveAppDataFilters {
                     Button("清除筛选".localized, action: clearAppDataFilters)
                         .buttonStyle(.link)
-                        .font(.system(size: 11))
+                        .font(AppTypography.caption)
                 }
             }
 
@@ -95,7 +95,7 @@ extension DataDirsView {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("迁移建议".localized)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(AppTypography.captionSemibold)
                             .foregroundColor(.secondary)
                         ForEach(DataDirPriority.allCases, id: \.self) { priority in
                             Toggle(priority.localizedTitle, isOn: priorityFilterBinding(priority))
@@ -105,7 +105,7 @@ extension DataDirsView {
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text("迁移状态".localized)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(AppTypography.captionSemibold)
                             .foregroundColor(.secondary)
                         ForEach(appDataStatusOrder, id: \.self) { status in
                             Toggle(filterStatusTitle(for: status), isOn: statusFilterBinding(status))
@@ -115,7 +115,7 @@ extension DataDirsView {
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text("数据类型".localized)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(AppTypography.captionSemibold)
                             .foregroundColor(.secondary)
                         ForEach(appDataFilterTypes, id: \.self) { type in
                             Toggle(type.localizedTitle, isOn: typeFilterBinding(type))
@@ -223,7 +223,7 @@ extension DataDirsView {
                 .help("AppPorts 读取邮件、信息等受保护的应用数据目录需要它。请在「系统设置 › 隐私与安全性 › 完全磁盘访问权限」里勾选 AppPorts。".localized)
             }
         }
-        .font(.system(size: 12))
+        .font(AppTypography.secondary)
     }
 
     func appIdentityWarning(issue: AppIdentityIssue) -> some View {
@@ -240,7 +240,7 @@ extension DataDirsView {
             .foregroundColor(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.system(size: 12))
+        .font(AppTypography.secondary)
         .padding(.horizontal, 10)
         .padding(.vertical, 7)
         .appLiquidGlassCard(cornerRadius: 9, tint: AppPalette.danger)
@@ -270,9 +270,9 @@ extension DataDirsView {
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "arrow.up.arrow.down")
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(AppIconMetrics.action)
                     Text(selectedMode.localizedTitle)
-                        .font(.system(size: 12.5, weight: .medium))
+                        .font(AppTypography.secondaryMedium)
                 }
             }
             .menuStyle(.borderlessButton)

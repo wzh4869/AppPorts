@@ -142,7 +142,7 @@ private struct ExclusionColumn: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 8) {
                 Image(systemName: completed ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
-                    .font(.system(size: AppIconMetrics.sectionHeader))
+                    .font(AppIconMetrics.row)
                     .foregroundStyle(tone.foreground)
                     .accessibilityHidden(true)
                 Text(title)
@@ -186,7 +186,7 @@ private struct ExclusionColumn: View {
     private var emptyState: some View {
         VStack(spacing: 10) {
             Image(systemName: hasResults && !completed && allCompleted ? "checkmark.seal" : "tray")
-                .font(.system(size: AppIconMetrics.emptyState, weight: .light))
+                .font(AppIconMetrics.hero)
                 .foregroundStyle(.secondary.opacity(0.65))
                 .accessibilityHidden(true)
             Text(emptyTitle)

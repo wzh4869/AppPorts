@@ -332,7 +332,7 @@ struct WarningBanner: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Image(systemName: icon)
-                .font(.system(size: AppIconMetrics.inlineControl))
+                .font(AppIconMetrics.action)
                 .foregroundColor(color)
             Text(text)
                 .font(AppTypography.meta)

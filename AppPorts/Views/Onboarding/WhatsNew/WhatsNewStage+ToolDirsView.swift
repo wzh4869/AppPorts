@@ -134,17 +134,17 @@ extension ToolDirsCatalogStage {
     private var titleBar: some View {
         HStack(spacing: 6) {
             Image(systemName: "terminal")
-                .font(.system(size: 10.5, weight: .medium))
+                .font(AppIconMetrics.badge)
                 .foregroundStyle(.secondary)
 
             Text("工具目录".localized)
-                .font(.system(size: 11, weight: .semibold))
+                .font(AppTypography.captionSemibold)
                 .foregroundStyle(.primary)
 
             Spacer(minLength: 0)
 
             Text(verbatim: "\(catalogCount)")
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .font(AppTypography.monoCaptionSemibold)
                 .foregroundStyle(catalogCount == 53 ? Color.accentColor : Color.secondary)
                 .monospacedDigit()
                 .animation(reduceMotion ? nil : .easeInOut(duration: 0.14), value: catalogCount)
@@ -160,14 +160,14 @@ extension ToolDirsCatalogStage {
                 .frame(width: 28, height: 28)
                 .overlay {
                     Image(systemName: row.status == .nonMigratable ? "lock.fill" : "folder.fill")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(AppIconMetrics.action)
                         .foregroundStyle(row.iconColor)
                 }
 
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(row.name)
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(AppTypography.groupHeader)
                         .foregroundStyle(row.status == .nonMigratable ? .secondary : .primary)
                         .lineLimit(1)
                         .layoutPriority(1)
@@ -176,7 +176,7 @@ extension ToolDirsCatalogStage {
                 }
 
                 Text(verbatim: row.path)
-                    .font(.system(size: 10.5))
+                    .font(AppTypography.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
@@ -186,7 +186,7 @@ extension ToolDirsCatalogStage {
 
             HStack(spacing: 8) {
                 Text(verbatim: row.size)
-                    .font(.system(size: 11, weight: .medium))
+                    .font(AppTypography.captionMedium)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
                     .lineLimit(1)
@@ -218,7 +218,7 @@ extension ToolDirsCatalogStage {
                     .fill(AppPalette.warning)
                     .frame(width: 5, height: 5)
                 Text("推荐".localized)
-                    .font(.system(size: 9.5, weight: .semibold))
+                    .font(AppTypography.captionSemibold)
                     .foregroundStyle(AppPalette.warning)
                     .lineLimit(1)
             }
@@ -232,7 +232,7 @@ extension ToolDirsCatalogStage {
                     .fill(BoundaryConsensusStyle.mutedSlateBlue)
                     .frame(width: 5, height: 5)
                 Text("可选".localized)
-                    .font(.system(size: 9.5, weight: .semibold))
+                    .font(AppTypography.captionSemibold)
                     .foregroundStyle(BoundaryConsensusStyle.mutedSlateBlue)
                     .lineLimit(1)
             }
@@ -249,9 +249,9 @@ extension ToolDirsCatalogStage {
         case .nonMigratable:
             HStack(spacing: 4) {
                 Image(systemName: "lock")
-                    .font(.system(size: 8.5))
+                    .font(AppIconMetrics.micro)
                 Text("不可迁移".localized)
-                    .font(.system(size: 10, weight: .medium))
+                    .font(AppTypography.captionMedium)
                     .lineLimit(1)
             }
             .foregroundStyle(.secondary)
@@ -261,9 +261,9 @@ extension ToolDirsCatalogStage {
         case .mountAction:
             HStack(spacing: 4) {
                 Image(systemName: "arrow.right")
-                    .font(.system(size: 9.5))
+                    .font(AppIconMetrics.chevron)
                 Text("迁移到外部".localized)
-                    .font(.system(size: 10.5, weight: .medium))
+                    .font(AppTypography.captionMedium)
                     .lineLimit(1)
             }
             .foregroundStyle(.white)
@@ -273,9 +273,9 @@ extension ToolDirsCatalogStage {
         case .local:
             HStack(spacing: 4) {
                 Image(systemName: "internaldrive")
-                    .font(.system(size: 8.5))
+                    .font(AppIconMetrics.micro)
                 Text("本地".localized)
-                    .font(.system(size: 10, weight: .medium))
+                    .font(AppTypography.captionMedium)
                     .lineLimit(1)
             }
             .foregroundStyle(.secondary)

@@ -13,6 +13,7 @@ struct AppLiquidGlassFloatingPanelModifier: ViewModifier {
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.appVisualStyle) private var visualStyle
 
     @ViewBuilder
     func body(content: Content) -> some View {
@@ -21,7 +22,7 @@ struct AppLiquidGlassFloatingPanelModifier: ViewModifier {
             content
                 .background(shape.fill(AppSurfaceColors.content))
                 .overlay(shape.strokeBorder(AppPalette.controlBorder, lineWidth: 1))
-        } else if #available(macOS 26.0, *) {
+        } else if visualStyle.usesNativeLiquidGlass, #available(macOS 26.0, *) {
             content
                 .glassEffect(.regular, in: shape)
         } else {
@@ -86,7 +87,7 @@ struct AppEmptyStateView<Actions: View>: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: icon)
-                .font(.system(size: 30, weight: .regular))
+                .font(AppIconMetrics.hero)
                 .symbolRenderingMode(.hierarchical)
                 .foregroundColor(.secondary.opacity(0.55))
 
@@ -204,7 +205,7 @@ struct AppPaneSelectionChip: View {
                 else { withAnimation(AppMotion.rowSelection) { onClear() } }
             } label: {
                 HStack(spacing: 3) {
-                    Image(systemName: "xmark").font(.system(size: 9, weight: .bold))
+                    Image(systemName: "xmark").font(AppIconMetrics.micro)
                     Text("取消".localized).font(AppTypography.captionMedium)
                 }
                 .foregroundColor(isClearHovered ? .primary : .secondary)

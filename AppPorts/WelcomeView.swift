@@ -173,11 +173,11 @@ struct WelcomeView: View {
 
                 VStack(spacing: 6) {
                     Text("欢迎使用 AppPorts".localized)
-                        .font(.system(size: 26, weight: .bold))
+                        .font(AppTypography.heroTitle)
                         .foregroundStyle(.primary)
 
                     Text("大应用，搬出去。好空间，留给你。".localized)
-                        .font(.system(size: 14, weight: .medium))
+                        .font(AppTypography.subtitleMedium)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -312,7 +312,7 @@ struct WelcomeView: View {
                     HStack(spacing: 6) {
                         Text(primaryButtonTitle)
                         Image(systemName: "arrow.right")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(AppIconMetrics.actionSemibold)
                     }
                     .font(AppTypography.cardTitle)
                     .padding(.horizontal, 6)

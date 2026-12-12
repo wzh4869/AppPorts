@@ -35,7 +35,7 @@ extension DataDirsView {
                     Text("目录大小：".localized + visibleSize.sizeText)
                         .fontWeight(.medium)
                         .monospacedDigit()
-                        .foregroundColor(visibleSize.isIncomplete ? AppPalette.warning : glassTheme.accentColor(for: colorScheme))
+                        .foregroundColor(visibleSize.isIncomplete ? AppPalette.warning : glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle))
                 }
                 if linked > 0 {
                     statsDotSeparator()
@@ -98,7 +98,7 @@ extension DataDirsView {
                         Text(LocalizedByteCountFormatter.string(fromByteCount: summary.reclaimableBytes, allowedUnits: [.mb, .gb]) + " 可释放".localized)
                             .fontWeight(.medium)
                             .monospacedDigit()
-                            .foregroundColor(glassTheme.accentColor(for: colorScheme))
+                            .foregroundColor(glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle))
                             .help("原件仍保留，清理后才会释放空间。".localized)
                     }
                 }
@@ -437,7 +437,7 @@ extension DataDirsView {
         VStack(spacing: 12) {
             ProgressView()
             Text("扫描中...".localized)
-                .font(.subheadline)
+                .font(AppTypography.secondary)
                 .foregroundColor(.secondary)
         }
     }

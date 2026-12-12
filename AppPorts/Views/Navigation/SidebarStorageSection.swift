@@ -34,6 +34,7 @@ struct SidebarTargetSection: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
     @State private var isChooseHovered = false
     @State private var isCardHovered = false
 
@@ -56,13 +57,13 @@ struct SidebarTargetSection: View {
                 HStack(alignment: .center, spacing: 4) {
                     HStack(spacing: 5) {
                         Image(systemName: selectedImage != nil ? "opticaldiscdrive" : "server.rack")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(glassTheme.accentColor(for: colorScheme))
+                            .font(AppIconMetrics.actionSemibold)
+                            .foregroundStyle(glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle))
                         Text("目标存储".localized)
                             .fontWeight(.medium)
                             .lineLimit(1)
                     }
-                    .font(.system(size: 11))
+                    .font(AppTypography.caption)
                     .foregroundStyle(.secondary)
                     Spacer(minLength: 4)
                     HStack(spacing: 3) {
@@ -81,12 +82,12 @@ struct SidebarTargetSection: View {
                 if let directory {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(verbatim: displayName)
-                            .font(.system(size: 13.5, weight: .semibold))
+                            .font(AppTypography.cardTitle)
                             .foregroundStyle(.primary)
                             .lineLimit(1)
                             .truncationMode(.middle)
                         Text(verbatim: directory.path)
-                            .font(.system(size: 11))
+                            .font(AppTypography.caption)
                             .foregroundStyle(.secondary.opacity(0.88))
                             .lineLimit(1)
                             .truncationMode(.middle)
@@ -105,19 +106,19 @@ struct SidebarTargetSection: View {
                             Image(systemName: "folder.badge.plus")
                                 .font(AppIconMetrics.action)
                             Text("选择文件夹".localized)
-                                .font(.system(size: 12, weight: .medium))
+                                .font(AppTypography.secondaryMedium)
                         }
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)
-                        .appLiquidGlassCapsule(
-                            tint: .accentColor,
-                            interactive: true,
-                            isHovered: isChooseHovered
-                        )
+                        .modifier(SidebarChooseButtonSurface(isClassic: visualStyle == .classic, isHovered: isChooseHovered))
                         .contentShape(Capsule())
                     }
                     .buttonStyle(AppPressButtonStyle())
-                    .foregroundStyle(glassTheme.accentColor(for: colorScheme))
+                    .foregroundStyle(
+                        visualStyle == .classic
+                            ? glassTheme.primaryCTAForeground(for: colorScheme, visualStyle: .classic)
+                            : glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle)
+                    )
                     .onHover { isChooseHovered = $0 }
                 }
             }
@@ -135,6 +136,20 @@ struct SidebarTargetSection: View {
             )
             .animation(reduceMotion ? nil : AppMotion.interaction, value: isCardHovered)
             .onHover { isCardHovered = $0 }
+        }
+    }
+}
+
+private struct SidebarChooseButtonSurface: ViewModifier {
+    let isClassic: Bool
+    let isHovered: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if isClassic {
+            content.appVectorGlassCapsule(tint: .accentColor, isProminent: true, isHovered: isHovered)
+        } else {
+            content.appLiquidGlassCapsule(tint: .accentColor, interactive: true, isHovered: isHovered)
         }
     }
 }
@@ -204,7 +219,7 @@ struct SidebarStorageSection: View {
                 spaceUsage(title: "目标存储".localized, icon: "server.rack", snapshot: targetSpace, hasRead: hasReadTarget)
             }
         }
-        .font(.system(size: 11))
+        .font(AppTypography.caption)
         .padding(.horizontal, 3)
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willUnmountNotification)) { notification in
             guard let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
@@ -286,7 +301,7 @@ struct SidebarStorageSection: View {
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 10.5, weight: .medium))
+                    .font(AppIconMetrics.badge)
                     .foregroundStyle(.secondary)
                 Text(title).fontWeight(.medium)
                 Spacer(minLength: 4)

@@ -262,7 +262,7 @@ struct BoundaryConsensusContentView: View {
 
         VStack(alignment: .leading, spacing: 13) {
             Text("AppPorts 做的，是改变 macOS 与许多应用在设计上的默认前提——在尽量不破坏原有签名与沙盒机制的前提下，将原本默认驻留在内置盘的应用本体与数据，通过启动壳、符号链接或 APFS 卷挂载等方式迁移到你指定的外部存储。".localized)
-                .font(.system(size: 13))
+                .font(AppTypography.body)
                 .foregroundStyle(.secondary)
                 .lineSpacing(4)
                 .fixedSize(horizontal: false, vertical: true)
@@ -274,7 +274,7 @@ struct BoundaryConsensusContentView: View {
                     .accessibilityHidden(true)
 
                 Text("但请记住：AppPorts 不是神，它只是一把精密的手术刀。".localized)
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(AppTypography.cardTitle)
                     .foregroundStyle(.primary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -340,7 +340,7 @@ struct BoundaryConsensusContentView: View {
             .padding(.top, 1)
 
             Text("AppPorts 赋予你掌控存储空间的自由，但数据的最终安全，永远掌握在你自己手中。".localized)
-                .font(.system(size: 13.5, weight: .semibold))
+                .font(AppTypography.cardTitle)
                 .foregroundStyle(.primary)
                 .lineSpacing(3.5)
                 .fixedSize(horizontal: false, vertical: true)
@@ -361,7 +361,7 @@ private struct EditorialBoundaryCard: View {
                 .frame(width: 28, height: 28)
                 .overlay {
                     Image(systemName: icon)
-                        .font(.system(size: 13.5, weight: .medium))
+                        .font(AppIconMetrics.row)
                         .foregroundStyle(color)
                 }
                 .padding(.top, 1)
@@ -390,14 +390,14 @@ struct BoundaryConsensusSheet: View {
                     .accessibilityHidden(true)
 
                 Text("关于 AppPorts 的边界与共识".localized)
-                    .font(.system(size: 18, weight: .bold))
+                    .font(AppTypography.heroTitle)
                     .foregroundStyle(.primary)
 
                 Spacer(minLength: 0)
 
                 Button(action: { dismiss() }) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(AppIconMetrics.actionSemibold)
                         .foregroundStyle(.secondary)
                         .frame(width: 28, height: 28)
                         .background(Circle().fill(Color.primary.opacity(0.06)))

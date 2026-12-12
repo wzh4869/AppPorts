@@ -137,12 +137,13 @@ struct AppPopoverButton<Label: View, PopoverContent: View>: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
 
     private var isActive: Bool { controller.isShown || isHighlighted }
 
     private var foregroundColor: Color {
         guard isEnabled else { return .secondary.opacity(0.48) }
-        if isActive { return glassTheme.accentColor(for: colorScheme) }
+        if isActive { return glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle) }
         return isHovered ? .primary : .secondary
     }
 
@@ -153,7 +154,7 @@ struct AppPopoverButton<Label: View, PopoverContent: View>: View {
             }
         } label: {
             label()
-                .font(.system(size: 12.5, weight: .medium))
+                .font(AppTypography.secondaryMedium)
                 .foregroundColor(foregroundColor)
                 .padding(.horizontal, 11)
                 .frame(height: 30)
@@ -200,12 +201,13 @@ struct ToolbarGlassPopoverCapsule<Label: View, PopoverContent: View>: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
 
     private var isActive: Bool { controller.isShown || isHighlighted }
 
     private var foregroundColor: Color {
         guard isEnabled else { return .secondary.opacity(0.48) }
-        if isActive { return glassTheme.accentColor(for: colorScheme) }
+        if isActive { return glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle) }
         return isHovered ? .primary : .secondary
     }
 

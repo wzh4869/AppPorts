@@ -99,12 +99,12 @@ struct DataDirRowView: View {
 
                     if !item.isMigratable || item.status == DataDirStatus.parentRestricted {
                         Image(systemName: "lock")
-                            .font(.system(size: 10.5, weight: .medium))
+                            .font(AppIconMetrics.badge)
                             .foregroundColor(.secondary.opacity(0.65))
                             .help((item.nonMigratableReason ?? "此目录不支持迁移").localized)
                     } else if item.requiresMountMigration {
                         Image(systemName: "lock.shield")
-                            .font(.system(size: 10.5, weight: .medium))
+                            .font(AppIconMetrics.badge)
                             .foregroundColor(.secondary)
                             .help("受保护应用数据：仅支持标准无缝模式迁出，快捷方式会被系统拒绝".localized)
                     }
@@ -332,7 +332,7 @@ private struct DirectoryExplanationHelpIcon: View {
             isPresented.toggle()
         } label: {
             Image(systemName: "questionmark.circle")
-                .font(.system(size: 13, weight: .regular))
+                .font(AppIconMetrics.toolbar)
                 .foregroundColor((overIcon || isPresented) ? .primary.opacity(0.88) : .secondary.opacity(0.65))
                 .frame(width: 24, height: 28)
                 .contentShape(Rectangle())

@@ -109,7 +109,7 @@ struct ReadinessCheckView: View {
             Button(action: model.refresh) {
                 HStack(spacing: 4) {
                     Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(AppIconMetrics.badge)
                     Text("重新检查".localized)
                 }
                 .font(AppDialogTypography.body)
@@ -244,7 +244,7 @@ struct ReadinessCheckSheet: View {
 
                 Button(action: { dismiss() }) {
                     Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(AppIconMetrics.actionSemibold)
                         .foregroundColor(.secondary)
                         .frame(width: 26, height: 26)
                         .background(Circle().fill(Color.primary.opacity(0.06)))
