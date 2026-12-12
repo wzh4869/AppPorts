@@ -3,6 +3,10 @@ import Foundation
 
 enum DiskEjectionError: LocalizedError {
     case unavailable, busy, paused, invalidState, finder(String)
+    /// An app still holds a sparsebundle-backed data volume on the disk.
+    case sparseBundleInUse(String)
+    /// An image could not be unmounted or detached; the pause is kept and the disk stays online.
+    case sparseBundleBlocked
 
     var errorDescription: String? {
         switch self {
@@ -10,6 +14,10 @@ enum DiskEjectionError: LocalizedError {
         case .busy: return "应用操作正在进行，请稍后重试。".localized
         case .paused: return "此磁盘的自动挂载已暂停。请重新插入设备以恢复自动挂载。".localized
         case .invalidState: return "无法读取弹出状态，已暂停自动恢复。请重试或检查日志。".localized
+        case .sparseBundleInUse(let path):
+            return "有应用正在使用这块外部存储上的数据，磁盘未弹出。请结束相关应用后重试。".localized + "\n" + path
+        case .sparseBundleBlocked:
+            return "外部存储上的数据镜像未能安全卸载，自动挂载保持暂停，磁盘未弹出。请稍后重试或查看日志。".localized
         case .finder(let detail): return "无法请求 Finder 弹出磁盘。请检查自动化权限后重试。".localized + "\n" + detail
         }
     }

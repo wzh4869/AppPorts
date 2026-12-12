@@ -23,7 +23,7 @@ struct VolumeStateClassifierTests {
         let mount = ContainerMountRecord(appName: "Fixture", bundleIdentifier: nil, dataDirType: "fixture",
             mountPointPath: record.originalPath, volumeUUID: "LOCAL", volumeName: "AppPorts-test", externalRootPath: "/external")
         let records = ContainerMountStore.Inspection(mounts: [mount], cleanups: [], transfers: [], managedLinks: [],
-            remountInterventions: [:], preservedMaterials: [], validationError: nil)
+            remountInterventions: [:], preservedMaterials: [], pools: [], validationError: nil)
         #expect(classifier.inventory(records, snapshot: foreign).findings.first?.state == .unreadable)
     }
 
@@ -105,7 +105,7 @@ struct VolumeStateClassifierTests {
         let cleanup = ContainerCleanupRecord(kind: .migrationBackup, mountRecord: mount, localPath: "/Fixture/backup")
         let material = DataTransferMaterial(transfer: transfer(), reason: "preserved")
         let records = ContainerMountStore.Inspection(mounts: [mount], cleanups: [cleanup], transfers: [],
-            managedLinks: [], remountInterventions: [:], preservedMaterials: [material], validationError: nil)
+            managedLinks: [], remountInterventions: [:], preservedMaterials: [material], pools: [], validationError: nil)
         let snapshot = VolumeStateClassifier.Snapshot(volumes: [
             "EXTERNAL": .init(uuid: "EXTERNAL", name: "AppPorts-test", mountPoint: "/Fixture/data", locked: false),
             "ORPHAN": .init(uuid: "ORPHAN", name: "AppPorts-orphan", mountPoint: "/Fixture/orphan", locked: false),

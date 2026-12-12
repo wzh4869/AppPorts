@@ -31,6 +31,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     fileprivate static weak var mainWindow: NSWindow?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        BackingEngineWiring.registerRuntimeDefaults()
         MainWindowAppearance.applyStoredAppearanceIfNeeded()
         AppIconManager.shared.applyStoredIconIfNeeded()
     }

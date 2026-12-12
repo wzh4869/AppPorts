@@ -200,6 +200,11 @@ extension DataDirsView {
             sourcePath: item.path.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
             destinationPath: destination?.path
         )
+        // 确认框里写明的存储方式随「迁移数据」原样交给迁移器，只属于这一次检查结果：
+        // 换目录、换目标盘或重新检查都会得到各自的方案，弹窗之间互不串扰。
+        // 独立加密不经过这里，由「加密后迁移…」收齐密码后直接开始。
+        let confirmedStrategy: BackingStorageStrategy?
+        if case .ready(_, let route) = outcome { confirmedStrategy = route.strategy } else { confirmedStrategy = nil }
         mountMigrationRequest = WarningSheetRequest(
             title: guidance.title,
             icon: guidance.icon,
@@ -216,11 +221,15 @@ extension DataDirsView {
                             DispatchQueue.main.async {
                                 encryptedMigrationRequest = EncryptedMigrationRequest(item: item)
                             }
-                        } else { performMountMigrate(item) }
+                        } else if confirmedStrategy?.isEncrypted == true {
+                            DispatchQueue.main.async { presentSparseEncryptionSheet(for: item) }
+                        } else { performMountMigrate(item, strategy: confirmedStrategy) }
                     case .chooseDestination:
                         if let chosenDestination = onSelectExternalDrive() {
                             checkMountMigrationDestination(for: item, destination: chosenDestination)
                         }
+                    case .encryptedMigrate:
+                        DispatchQueue.main.async { presentSparseEncryptionSheet(for: item) }
                     case .openGuide(let page, let anchor):
                         NSWorkspace.shared.open(DocumentationLink.url(page: page, anchor: anchor))
                     case .recheck:
@@ -235,6 +244,35 @@ extension DataDirsView {
                 }
             }
         )
+    }
+    /// 可选的独立加密：输入密码或留空自动生成，密码只保存到本机钥匙串。
+    func presentSparseEncryptionSheet(for item: DataDirItem) {
+        SparseBundleRecoveryAdvisor.presentPassphraseSheet(purpose: .migrate) { result in
+            guard !operationState.blocksInteraction else { return }
+            switch result {
+            case .notEncrypted:
+                checkMountMigrationDestination(for: item, destination: externalDriveURL)
+            case .generated, .passphrase:
+                performEncryptedSparseMigrate(item, supplied: result)
+            }
+        }
+    }
+
+    private func performEncryptedSparseMigrate(_ item: DataDirItem,
+                                               supplied: SparseBundlePassphraseSheet.Result) {
+        let passphrase: String
+        do {
+            if case .passphrase(let value) = supplied { passphrase = value }
+            else { passphrase = try SparseBundleEncryptionService.generatePassphrase() }
+            try APFSVolumeEncryption.validate(passphrase)
+        } catch {
+            errorMessage = error.localizedDescription
+            showError = true
+            return
+        }
+        performMountMigrate(item,
+                            encryption: APFSVolumeEncryption.Credentials(passphrase: passphrase, saveToKeychain: true),
+                            strategy: .encryptedStandaloneSparseBundle)
     }
 
 }

@@ -44,7 +44,23 @@ struct ContainerMountRecord: Codable, Equatable, Identifiable, Sendable {
     /// Missing means noowners, the normal application-data policy used in 1.9.0.
     /// Keep decoding owners for interrupted operations from earlier 1.9.1 builds.
     var ownershipPolicy: OwnershipPolicy?
+    /// In `.sparseBundle` mode this means the standalone AES-256 image is
+    /// encrypted. Shared pools are always unencrypted.
     var isEncrypted: Bool?
+    /// Absent means the legacy physical APFS subvolume engine.
+    var backingEngine: BackingEngineKind?
+    var imagePath: String?
+    var imageRelativePath: String?
+    /// Volume UUID of the external disk that holds the `.sparsebundle`.
+    var backingVolumeUUID: String?
+    /// Sanitized `smb://host/share` URL when the `.sparsebundle` lives on a network share.
+    var networkShareURL: String? = nil
+    var poolID: UUID?
+    var imageHealth: SparseBundleHealthState?
+    /// Real APFS `CapacityUsed` of this volume, measured while it was still
+    /// mounted. Idle compaction needs it because a detached image reports no
+    /// usage at all; `nil` means "never measured" and must never be read as 0.
+    var lastKnownLogicalUsedBytes: Int64? = nil
 
     init(
         appName: String,
@@ -56,7 +72,14 @@ struct ContainerMountRecord: Codable, Equatable, Identifiable, Sendable {
         externalRootPath: String,
         createdAt: Date = Date(),
         ownershipPolicy: OwnershipPolicy? = nil,
-        isEncrypted: Bool? = nil
+        isEncrypted: Bool? = nil,
+        backingEngine: BackingEngineKind? = nil,
+        imagePath: String? = nil,
+        imageRelativePath: String? = nil,
+        backingVolumeUUID: String? = nil,
+        networkShareURL: String? = nil,
+        poolID: UUID? = nil,
+        imageHealth: SparseBundleHealthState? = nil
     ) {
         self.schemaVersion = Self.currentSchemaVersion
         self.appName = appName
@@ -69,10 +92,46 @@ struct ContainerMountRecord: Codable, Equatable, Identifiable, Sendable {
         self.createdAt = createdAt
         self.ownershipPolicy = ownershipPolicy
         self.isEncrypted = isEncrypted
+        self.backingEngine = backingEngine
+        self.imagePath = imagePath
+        self.imageRelativePath = imageRelativePath
+        self.backingVolumeUUID = backingVolumeUUID
+        self.networkShareURL = networkShareURL
+        self.poolID = poolID
+        self.imageHealth = imageHealth
     }
 
     var mountPointURL: URL {
         URL(fileURLWithPath: mountPointPath)
+    }
+
+    /// Legacy records decode without a backing engine and always resolve to a
+    /// physical APFS subvolume.
+    var effectiveBackingEngine: BackingEngineKind { backingEngine ?? .apfsSubvolume }
+
+    var provisionedBackingVolume: ProvisionedBackingVolume {
+        let isSparse = effectiveBackingEngine == .sparseBundle
+        let strategy: BackingStorageStrategy
+        if isSparse {
+            if isEncrypted == true { strategy = .encryptedStandaloneSparseBundle }
+            else if poolID != nil { strategy = .sharedPoolSparseBundle }
+            else { strategy = .standaloneSparseBundle }
+        } else {
+            strategy = .apfsSubvolume
+        }
+        return ProvisionedBackingVolume(
+            engine: effectiveBackingEngine,
+            strategy: strategy,
+            volumeUUID: volumeUUID,
+            volumeName: volumeName,
+            containerUUID: nil,
+            imagePath: imagePath,
+            imageRelativePath: imageRelativePath,
+            backingVolumeUUID: backingVolumeUUID,
+            networkShareURL: networkShareURL,
+            poolID: poolID,
+            isEncrypted: isSparse && isEncrypted == true
+        )
     }
 }
 

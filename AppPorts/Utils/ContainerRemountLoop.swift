@@ -56,10 +56,13 @@ enum ContainerRemountLoop {
     }
 
     /// 还需要继续等的记录：卷没上线，或者这一轮挂载没成功。
+    /// An image or pool under maintenance is deliberately offline, so it is
+    /// never retried and never keeps the window open.
     static func pendingRecords(
         in outcomes: [ContainerVolumeMigrator.RemountOutcome]
     ) -> [ContainerVolumeMigrator.RemountOutcome] {
         outcomes.filter {
+            guard $0.record.imageHealth != .maintenance else { return false }
             switch $0.state {
             case .mounted, .alreadyMounted, .requiresIntervention: return false
             case .unavailable, .failed: return true

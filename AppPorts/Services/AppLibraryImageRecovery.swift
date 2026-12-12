@@ -231,7 +231,7 @@ enum AppLibraryImageRecovery {
         return try await service.currentMountedUUID(at: library)?.caseInsensitiveCompare(uuid) == .orderedSame
     }
 
-    private static func connectShare(_ remote: URL) async throws {
+    static func connectShare(_ remote: URL) async throws {
         guard let executable = Bundle.main.executableURL else { throw CocoaError(.executableNotLoadable) }
         let result = try await ProcessCommandRunner().run(executable: executable.path,
             arguments: [networkMountArgument, remote.absoluteString], timeout: 30)

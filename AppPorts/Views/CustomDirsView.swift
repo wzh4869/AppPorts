@@ -807,7 +807,8 @@ struct CustomDirsView: View {
                     target = pair.config.externalBaseURL
                 }
             }
-            let result = try await ContainerVolumeMigrator().migrateAndComplete(
+            // 存储方式交给迁移器按目标盘格式自动路由：APFS 盘使用 APFS 卷，非 APFS 盘与网络存储使用稀疏磁盘映像。
+            let result = try await BackingEngineWiring.migrator().migrateAndComplete(
                 item: item,
                 externalRootURL: target,
                 appName: item.name,
@@ -907,7 +908,7 @@ struct CustomDirsView: View {
                 }
             }
         ) { _, _ in
-            try await ContainerVolumeMigrator().mount(record: record, resumingManualPause: true)
+            try await BackingEngineWiring.migrator().mount(record: record, resumingManualPause: true)
             return nil
         }
     }
@@ -924,7 +925,7 @@ struct CustomDirsView: View {
                 retry: retry
             )
         } else {
-            errorMessage = error.localizedDescription
+            errorMessage = SparseBundleRecoveryAdvisor.message(for: error)
             showError = true
         }
     }
@@ -952,7 +953,7 @@ struct CustomDirsView: View {
                 }
             }
         ) { _, handler in
-            try await ContainerVolumeMigrator().restoreAndComplete(
+            try await BackingEngineWiring.migrator().restoreAndComplete(
                 record: record,
                 estimatedTotalBytes: pair.local.sizeBytes,
                 progressHandler: handler
@@ -969,7 +970,7 @@ struct CustomDirsView: View {
         }
         guard let pair = pairs.first(where: { $0.config.id == entry.config.id }) else { return }
         submitDirectoryTasks(title: "卸载卷".localized, pairs: [pair]) { _, _ in
-            try await ContainerVolumeMigrator().unmount(record: record)
+            try await BackingEngineWiring.migrator().unmount(record: record)
             return nil
         }
     }
