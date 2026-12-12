@@ -166,6 +166,21 @@ enum AppDataAppListSortMode: String, CaseIterable {
     }
 }
 
+/// 应用数据顶栏范围筛选（未迁移 / 已迁移）。
+enum AppDataScopeFilter: String, CaseIterable, Hashable, Sendable {
+    case unmigrated
+    case migrated
+
+    var title: String {
+        switch self {
+        case .unmigrated:
+            return "未迁移".localized
+        case .migrated:
+            return "已迁移".localized
+        }
+    }
+}
+
 /// 应用数据左侧应用列表排序器：始终将已迁移应用置顶，并在组内按所选排序规则排列。
 enum AppDataAppListSorter {
     static func isPinnedMigrated(
@@ -174,6 +189,61 @@ enum AppDataAppListSorter {
         summaries: [String: AppDataRowSizeSummary]
     ) -> Bool {
         migratedAppDataIDs.contains(app.id) || (summaries[app.id]?.hasMigratedItems == true)
+    }
+
+    static func matchesSearch(_ app: AppItem, query: String) -> Bool {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return true }
+        return app.displayName.localizedCaseInsensitiveContains(trimmed)
+            || app.name.localizedCaseInsensitiveContains(trimmed)
+    }
+
+    static func matchesScope(
+        _ app: AppItem,
+        scope: AppDataScopeFilter,
+        migratedAppDataIDs: Set<String>,
+        summaries: [String: AppDataRowSizeSummary]
+    ) -> Bool {
+        let migrated = isPinnedMigrated(app, migratedAppDataIDs: migratedAppDataIDs, summaries: summaries)
+        switch scope {
+        case .unmigrated:
+            return !migrated
+        case .migrated:
+            return migrated
+        }
+    }
+
+    static func scopeCounts(
+        for apps: [AppItem],
+        searchText: String,
+        migratedAppDataIDs: Set<String>,
+        summaries: [String: AppDataRowSizeSummary]
+    ) -> (unmigrated: Int, migrated: Int) {
+        var migrated = 0
+        var unmigrated = 0
+        for app in apps where matchesSearch(app, query: searchText) {
+            if isPinnedMigrated(app, migratedAppDataIDs: migratedAppDataIDs, summaries: summaries) {
+                migrated += 1
+            } else {
+                unmigrated += 1
+            }
+        }
+        return (unmigrated, migrated)
+    }
+
+    static func filteredAndOrdered(
+        _ apps: [AppItem],
+        searchText: String,
+        scope: AppDataScopeFilter,
+        mode: AppDataAppListSortMode,
+        migratedAppDataIDs: Set<String>,
+        summaries: [String: AppDataRowSizeSummary]
+    ) -> [AppItem] {
+        let filtered = apps.filter {
+            matchesSearch($0, query: searchText)
+                && matchesScope($0, scope: scope, migratedAppDataIDs: migratedAppDataIDs, summaries: summaries)
+        }
+        return ordered(filtered, mode: mode, migratedAppDataIDs: migratedAppDataIDs, summaries: summaries)
     }
 
     static func ordered(

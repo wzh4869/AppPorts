@@ -3,15 +3,13 @@ import AppKit
 
 // MARK: - 应用选择列表行
 
-/// 左侧应用列表行视图（带 Hover、选中态及应用数据汇总大小）
+/// 左侧应用列表行视图（悬停与选中背景由外层 List 的 `AppListRowAppearance` 承载，避免悬停重算行体）
 struct AppListRow: View {
     let app: AppItem
     let isSelected: Bool
     let hasMigratedData: Bool
     let sizeSummary: AppDataRowSizeSummary?
     let isSizing: Bool
-
-    @State var isHovered = false
 
     var showsMigratedBreakdown: Bool {
         hasMigratedData || (sizeSummary?.hasMigratedItems == true)
@@ -40,16 +38,20 @@ struct AppListRow: View {
             return LocalizedByteCountFormatter.string(fromByteCount: bytes)
         }
         return (
-            "已迁移".localized + " " + sizeText(summary?.migratedBytes),
+            "已迁出".localized + " " + sizeText(summary?.migratedBytes),
             "本地".localized + " " + sizeText(summary?.localBytes)
         )
     }
 
-    static func accessibilitySizeDescription(for sizeSummary: AppDataRowSizeSummary?, hasMigratedData: Bool) -> String {
+    static func accessibilitySizeDescription(
+        for sizeSummary: AppDataRowSizeSummary?,
+        hasMigratedData: Bool,
+        breakdown: (migrated: String, local: String)? = nil
+    ) -> String {
         guard let sizeSummary else { return "" }
         var text: String
         if hasMigratedData || sizeSummary.hasMigratedItems {
-            let labels = breakdownLabels(for: sizeSummary)
+            let labels = breakdown ?? breakdownLabels(for: sizeSummary)
             text = labels.migrated + " · " + labels.local
         } else if sizeSummary.isCalculating && sizeSummary.totalBytes == 0 {
             text = "计算中...".localized
@@ -65,7 +67,12 @@ struct AppListRow: View {
     }
 
     var body: some View {
-        let sizeDescription = Self.accessibilitySizeDescription(for: sizeSummary, hasMigratedData: hasMigratedData)
+        let breakdown = migratedBreakdown
+        let sizeDescription = Self.accessibilitySizeDescription(
+            for: sizeSummary,
+            hasMigratedData: hasMigratedData,
+            breakdown: breakdown
+        )
 
         HStack(spacing: 8) {
             AppIconView(url: app.displayURL, size: 32)
@@ -73,17 +80,17 @@ struct AppListRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(app.displayName)
-                        .font(.system(size: 13, weight: isSelected ? .medium : .regular))
+                        .font(AppTypography.rowTitle)
                         .foregroundColor(.primary)
                         .lineLimit(1)
                         .truncationMode(.tail)
 
-                    // 已重签名标记
+                    // 已本地签名标记（统一去杂色）
                     if app.isResigned {
-                        Image(systemName: "seal.fill")
-                            .font(.system(size: 9))
-                            .foregroundColor(.teal)
-                            .help("此应用已被 Ad-hoc 重签名".localized)
+                        Image(systemName: "checkmark.seal")
+                            .font(AppIconMetrics.badge)
+                            .foregroundColor(.secondary)
+                            .help("此应用已使用本地签名".localized)
                     }
 
                     Spacer(minLength: 4)
@@ -92,55 +99,42 @@ struct AppListRow: View {
                         HStack(spacing: 3) {
                             if sizeSummary?.isIncomplete == true {
                                 Image(systemName: "exclamationmark.circle")
-                                    .font(.system(size: 10))
-                                    .foregroundColor(.orange)
+                                    .font(AppIconMetrics.badge)
+                                    .foregroundColor(AppPalette.warning)
                             }
                             Text(totalSizeText)
-                                .font(.system(size: 11, weight: .medium))
+                                .font(AppTypography.secondary)
                                 .monospacedDigit()
-                                .foregroundColor(sizeSummary?.isIncomplete == true ? .orange : .secondary)
+                                .foregroundColor(sizeSummary?.isIncomplete == true ? AppPalette.warning : .secondary)
                                 .lineLimit(1)
                         }
                         .fixedSize()
                     }
                 }
 
-                if let migratedBreakdown {
-                    breakdownView(migrated: migratedBreakdown.migrated, local: migratedBreakdown.local)
-                        .font(.system(size: 10))
+                if let breakdown {
+                    breakdownView(migrated: breakdown.migrated, local: breakdown.local)
+                        .font(AppTypography.caption)
                         .foregroundColor(.secondary)
                         .monospacedDigit()
                 }
             }
         }
-        .padding(.vertical, 7)
         .padding(.horizontal, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(isSelected
-                      ? Color.accentColor.opacity(0.12)
-                      : (isHovered ? Color.primary.opacity(0.04) : .clear))
-        )
+        .frame(height: 52)
         .contentShape(Rectangle())
         .help(sizeDescription.isEmpty ? app.displayName : sizeDescription)
-        .onHover { isHovered = $0 }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(app.displayName)
+        .accessibilityValue(sizeDescription)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     @ViewBuilder
     func breakdownView(migrated: String, local: String) -> some View {
-        let inlineText = Text(verbatim: migrated + " · " + local)
-        if #available(macOS 13.0, *) {
-            ViewThatFits(in: .horizontal) {
-                inlineText.fixedSize()
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: migrated)
-                    Text(verbatim: local)
-                }
-                .lineLimit(1)
-            }
-        } else {
-            inlineText.lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-        }
+        Text(verbatim: migrated + " · " + local)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .minimumScaleFactor(0.85)
     }
 }

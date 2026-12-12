@@ -245,7 +245,7 @@ extension DataDirsView {
                                     retry: @escaping () -> Void) {
         if let retryToken, !MigrationTaskCenter.shared.canRetry(retryToken) { return }
         if case APFSVolumeEncryption.Failure.waitingForUnlock(let uuid) = error {
-            confirmRequest = WarningSheetRequest(title: "等待解锁".localized, tint: .orange,
+            confirmRequest = WarningSheetRequest(title: "等待解锁".localized, tint: .accentColor,
                 intro: error.localizedDescription, cancelTitle: "稍后".localized,
                 actions: [WarningAction("解锁数据卷".localized, style: .preferred) {
                     if let retryToken, !MigrationTaskCenter.shared.canRetry(retryToken) { return }
@@ -274,7 +274,7 @@ extension DataDirsView {
             })
         }
         actions.append(WarningAction("重试".localized, style: .preferred, handler: retry))
-        confirmRequest = WarningSheetRequest(title: "数据操作未完成".localized, tint: .orange,
+        confirmRequest = WarningSheetRequest(title: "数据操作未完成".localized, tint: AppPalette.danger,
             intro: error.localizedDescription, cancelTitle: "稍后".localized, actions: actions)
     }
 

@@ -134,25 +134,17 @@ struct AppPopoverButton<Label: View, PopoverContent: View>: View {
 
     @StateObject private var controller = AppPopoverController()
     @State private var isHovered = false
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
 
-    private var backgroundOpacity: Double {
-        if controller.isShown { return 0.12 }
-        if isHovered { return 0.07 }
-        return 0.035
-    }
+    private var isActive: Bool { controller.isShown || isHighlighted }
 
-    private var fillColor: Color {
-        if controller.isShown || isHighlighted {
-            return Color.accentColor.opacity(controller.isShown ? 0.14 : (isHovered ? 0.11 : 0.08))
-        }
-        return Color.primary.opacity(backgroundOpacity)
-    }
-
-    private var borderColor: Color {
-        if controller.isShown || isHighlighted {
-            return Color.accentColor.opacity(controller.isShown ? 0.28 : 0.18)
-        }
-        return Color.primary.opacity(controller.isShown ? 0.14 : 0.08)
+    private var foregroundColor: Color {
+        guard isEnabled else { return .secondary.opacity(0.48) }
+        if isActive { return glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle) }
+        return isHovered ? .primary : .secondary
     }
 
     var body: some View {
@@ -162,19 +154,17 @@ struct AppPopoverButton<Label: View, PopoverContent: View>: View {
             }
         } label: {
             label()
-                .font(.system(size: 12, weight: .medium))
-                .foregroundColor(controller.isShown || isHighlighted ? .accentColor : .secondary)
-                .padding(.horizontal, 9)
-                .frame(height: 26)
-                .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(fillColor)
+                .font(AppTypography.secondaryMedium)
+                .foregroundColor(foregroundColor)
+                .padding(.horizontal, 11)
+                .frame(height: 30)
+                .appLiquidGlassCapsule(
+                    tint: isActive ? .accentColor : nil,
+                    interactive: true,
+                    isHovered: isHovered,
+                    isEnabled: isEnabled
                 )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(borderColor, lineWidth: 0.5)
-                )
-                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
@@ -189,6 +179,66 @@ struct AppPopoverButton<Label: View, PopoverContent: View>: View {
             button.help(help)
         } else if let accessibilityLabel {
             button.accessibilityLabel(accessibilityLabel)
+        } else {
+            button
+        }
+    }
+}
+
+/// 顶栏液态玻璃浮层胶囊按钮，对齐 `ToolbarGlassMenuCapsule` 视觉规格并支持多选浮层保活刷新。
+@MainActor
+struct ToolbarGlassPopoverCapsule<Label: View, PopoverContent: View>: View {
+    var preferredEdge: NSRectEdge = .maxY
+    var isHighlighted: Bool = false
+    let help: String
+    let accessibilityLabel: String
+    var accessibilityValue: String? = nil
+    @ViewBuilder let label: () -> Label
+    @ViewBuilder let popoverContent: () -> PopoverContent
+
+    @StateObject private var controller = AppPopoverController()
+    @State private var isHovered = false
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.appGlassTheme) private var glassTheme
+    @Environment(\.appVisualStyle) private var visualStyle
+
+    private var isActive: Bool { controller.isShown || isHighlighted }
+
+    private var foregroundColor: Color {
+        guard isEnabled else { return .secondary.opacity(0.48) }
+        if isActive { return glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle) }
+        return isHovered ? .primary : .secondary
+    }
+
+    var body: some View {
+        let button = Button {
+            controller.toggle(preferredEdge: preferredEdge) {
+                AnyView(popoverContent())
+            }
+        } label: {
+            label()
+                .foregroundColor(foregroundColor)
+                .padding(.horizontal, 12)
+                .frame(height: AppMetrics.toolbarControlHeight)
+                .appLiquidGlassCapsule(
+                    tint: isActive ? .accentColor : nil,
+                    interactive: true,
+                    isHovered: isHovered,
+                    isEnabled: isEnabled
+                )
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .onHover { isHovered = $0 }
+        .onDisappear { controller.closeImmediately() }
+        .background(AppPopoverAnchorView(controller: controller, content: AnyView(popoverContent())))
+        .help(help)
+        .accessibilityLabel(accessibilityLabel)
+
+        if let accessibilityValue {
+            button.accessibilityValue(accessibilityValue)
         } else {
             button
         }

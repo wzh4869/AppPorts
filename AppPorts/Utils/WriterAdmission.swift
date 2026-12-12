@@ -101,64 +101,43 @@ final class WriterAdmission {
                                       capabilities: [Self.requiredCapability])
         try preparePresenceDirectory()
         if (try? readPresence(processID: process.processID)) == presence { return }
-        let encoder = PropertyListEncoder()
-        encoder.outputFormat = .binary
+        let encoder = PropertyListEncoder(); encoder.outputFormat = .binary
         try DurableFileIO.write(try encoder.encode(presence), to: presenceURL(processID: process.processID))
     }
 
-    /// Claim an entry by atomic rename before deleting it. A publisher can replace
-    /// the public name, but can never replace our private, unpredictable claim.
-    /// Changed entries are restored without overwriting a concurrent publication.
-    /// A brief missing registration still fails closed in checkCurrentWriters.
     func pruneExitedPresences(maximumScanned: Int = 256, maximumRemoved: Int = 64,
-                              timeBudget: TimeInterval = 0.02,
-                              continueInBatches: Bool = false,
+                              timeBudget: TimeInterval = 0.02, continueInBatches: Bool = false,
                               hasExited: (Int32) -> Bool = { processHasExited($0) },
                               beforeClaim: (() -> Void)? = nil) {
         guard maximumScanned > 0, maximumRemoved > 0, timeBudget > 0 else { return }
         var started = ProcessInfo.processInfo.systemUptime
         let directory = open(presenceDirectory.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
-        guard directory >= 0 else { return }
-        defer { _ = close(directory) }
+        guard directory >= 0 else { return }; defer { _ = close(directory) }
         var directoryInfo = stat()
         guard fstat(directory, &directoryInfo) == 0, directoryInfo.st_uid == getuid(),
               directoryInfo.st_mode & 0o077 == 0 else { return }
-        // A separate nonblocking maintenance lock serializes collectors only.
-        // Legacy publishers need not participate in this protocol.
         let lock = openat(directory, ".collection-lock", O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
-        guard lock >= 0 else { return }
-        defer { _ = close(lock) }
+        guard lock >= 0 else { return }; defer { _ = close(lock) }
         var lockInfo = stat()
         guard fstat(lock, &lockInfo) == 0, lockInfo.st_mode & S_IFMT == S_IFREG,
               lockInfo.st_uid == getuid(), flock(lock, LOCK_EX | LOCK_NB) == 0 else { return }
         defer { _ = flock(lock, LOCK_UN) }
-        let enumerationDescriptor = dup(directory)
-        guard enumerationDescriptor >= 0 else { return }
-        guard let stream = fdopendir(enumerationDescriptor) else {
-            _ = close(enumerationDescriptor)
-            return
-        }
+        let enumerationDescriptor = dup(directory); guard enumerationDescriptor >= 0 else { return }
+        guard let stream = fdopendir(enumerationDescriptor) else { _ = close(enumerationDescriptor); return }
         defer { closedir(stream) }
-        var scanned = 0
-        var removed = 0
-        var attempted = 0
+        var scanned = 0; var removed = 0; var attempted = 0
         while true {
             if scanned >= maximumScanned || attempted >= maximumRemoved
                 || ProcessInfo.processInfo.systemUptime - started >= timeBudget {
                 guard continueInBatches else { break }
-                // Keep the same directory stream so retained entries cannot
-                // starve the tail. Only the utility worker opts into a full sweep.
                 Thread.sleep(forTimeInterval: 0.01)
-                scanned = 0
-                attempted = 0
-                started = ProcessInfo.processInfo.systemUptime
+                scanned = 0; attempted = 0; started = ProcessInfo.processInfo.systemUptime
             }
             guard let entry = readdir(stream) else { break }
             scanned += 1
             let name = withUnsafePointer(to: &entry.pointee.d_name) {
                 $0.withMemoryRebound(to: CChar.self, capacity: Int(MAXPATHLEN)) { String(cString: $0) }
             }
-            // Interrupted claims are restored first, including malformed contents.
             if name.hasPrefix(".claim-"), let pid = Self.claimPID(name) {
                 _ = renameatx_np(directory, name, directory, String(pid) + ".plist", UInt32(RENAME_EXCL))
                 continue
@@ -169,8 +148,7 @@ final class WriterAdmission {
             guard fstatat(directory, name, &observed, AT_SYMLINK_NOFOLLOW) == 0,
                   observed.st_mode & S_IFMT == S_IFREG, observed.st_uid == getuid(),
                   observed.st_nlink == 1 else { continue }
-            attempted += 1
-            beforeClaim?()
+            attempted += 1; beforeClaim?()
             let claim = ".claim-" + String(pid) + "-" + UUID().uuidString
             guard renameatx_np(directory, name, directory, claim, UInt32(RENAME_EXCL)) == 0 else { continue }
             var claimed = stat()
@@ -183,8 +161,6 @@ final class WriterAdmission {
                 if unlinkat(directory, claim, 0) == 0 { removed += 1 }
                 else { _ = renameatx_np(directory, claim, directory, name, UInt32(RENAME_EXCL)) }
             } else {
-                // EEXIST preserves both copies. The next collection retries the
-                // claim; it never replaces a newer public registration.
                 _ = renameatx_np(directory, claim, directory, name, UInt32(RENAME_EXCL))
             }
         }
@@ -269,19 +245,14 @@ final class WriterAdmission {
         guard directory >= 0 else { throw CocoaError(.fileReadNoSuchFile) }
         defer { _ = close(directory) }
         var directoryInfo = stat()
-        guard fstat(directory, &directoryInfo) == 0, directoryInfo.st_uid == getuid() else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
+        guard fstat(directory, &directoryInfo) == 0, directoryInfo.st_uid == getuid() else { throw CocoaError(.fileReadCorruptFile) }
         let descriptor = openat(directory, url.lastPathComponent, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
         guard descriptor >= 0 else { throw CocoaError(.fileReadNoSuchFile) }
         defer { _ = close(descriptor) }
         var info = stat()
         guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
-              info.st_uid == getuid(), info.st_size > 0, info.st_size <= 65_536 else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        var bytes = [UInt8](repeating: 0, count: Int(info.st_size))
-        var offset = 0
+              info.st_uid == getuid(), info.st_size > 0, info.st_size <= 65_536 else { throw CocoaError(.fileReadCorruptFile) }
+        var bytes = [UInt8](repeating: 0, count: Int(info.st_size)); var offset = 0
         try bytes.withUnsafeMutableBytes { buffer in
             while offset < buffer.count {
                 let count = Darwin.read(descriptor, buffer.baseAddress!.advanced(by: offset), buffer.count - offset)
@@ -293,9 +264,7 @@ final class WriterAdmission {
         return try PropertyListDecoder().decode(WriterPresence.self, from: Data(bytes))
     }
 
-    static func currentProcessIdentity() throws -> WriterProcessIdentity {
-        try identity(processID: getpid())
-    }
+    static func currentProcessIdentity() throws -> WriterProcessIdentity { try identity(processID: getpid()) }
 
     /// Display status can confirm its publisher without inferring any write authority.
     static func matchesRunningProcess(_ process: WriterProcessIdentity) -> Bool {
@@ -305,18 +274,13 @@ final class WriterAdmission {
     /// Checks whether a running background agent PID still executes `expectedExecutablePath`
     /// and holds a valid, up-to-date writer presence for `dataDirectory`.
     static func isProcessCompliantWriter(
-        pid: Int32,
-        expectedExecutablePath: String,
-        dataDirectory: URL = defaultDataDirectory
+        pid: Int32, expectedExecutablePath: String, dataDirectory: URL = defaultDataDirectory
     ) -> Bool {
-        guard let live = try? identity(processID: pid) else { return false }
-        let liveCanonical = canonical(URL(fileURLWithPath: live.executablePath)).path
-        let expectedCanonical = canonical(URL(fileURLWithPath: expectedExecutablePath)).path
-        guard liveCanonical == expectedCanonical else { return false }
+        guard let live = try? identity(processID: pid),
+              canonical(URL(fileURLWithPath: live.executablePath)).path == canonical(URL(fileURLWithPath: expectedExecutablePath)).path else { return false }
         let admission = WriterAdmission(dataDirectory: dataDirectory)
         guard let presence = try? admission.readPresence(processID: pid) else { return false }
-        return presence.process == live
-            && presence.dataDirectoryPath == admission.dataDirectory.path
+        return presence.process == live && presence.dataDirectoryPath == admission.dataDirectory.path
             && presence.capabilities.contains(Self.requiredCapability)
     }
 
@@ -338,7 +302,7 @@ final class WriterAdmission {
                 path = observed.1
             } else {
                 infoResult = proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size)
-                path = executablePath(processID: pid)
+                path = rawExecutablePath(processID: pid)
             }
             if infoResult != size, processHasExited(pid) { continue }
             let name = withUnsafeBytes(of: info.pbi_name) { bytes in
@@ -351,12 +315,13 @@ final class WriterAdmission {
             // participate in writer admission; unknown system activity must
             // not abort a transfer or prevent its journal from being saved.
             guard relevant else { continue }
-            guard infoResult == size, let path else {
+            guard infoResult == size, let rawPath = path else {
                 if processHasExited(pid) { continue }
                 throw WriterAdmissionError.inspectionFailed(pid, "运行实例的启动时间或可执行文件路径暂不可读".localized)
             }
+            let canonicalPath = inspect == nil ? URL(fileURLWithPath: rawPath).standardizedFileURL.path : rawPath
             // Detect a PID disappearing/reappearing while it is inspected.
-            let observed = makeIdentity(processID: pid, info: info, path: path)
+            let observed = makeIdentity(processID: pid, info: info, path: canonicalPath)
             do {
                 guard try identity(processID: pid) == observed else {
                     throw WriterAdmissionError.inspectionFailed(pid, "检查期间进程身份发生变化".localized)
@@ -404,25 +369,75 @@ final class WriterAdmission {
                               executablePath: path)
     }
 
+    private struct BundleIDCacheEntry: Equatable {
+        let dev: dev_t; let ino: ino_t; let mtimeSec: Int; let mtimeNsec: Int; let size: off_t; let isAppPorts: Bool
+    }
+    private static let bundleCacheLock = NSLock()
+    private static var bundleIDCache: [String: BundleIDCacheEntry] = [:]
+
+    private static func rawExecutablePath(processID: Int32) -> String? {
+        withUnsafeTemporaryAllocation(of: CChar.self, capacity: 4 * Int(MAXPATHLEN)) { buffer in
+            buffer.initialize(repeating: 0)
+            guard proc_pidpath(processID, buffer.baseAddress, UInt32(buffer.count)) > 0,
+                  let base = buffer.baseAddress else { return nil }
+            return String(cString: base)
+        }
+    }
+
     static func executablePath(processID: Int32) -> String? {
-        // PROC_PIDPATHINFO_MAXSIZE is a C expression macro not imported by Swift.
-        var buffer = [CChar](repeating: 0, count: 4 * Int(MAXPATHLEN))
-        let length = buffer.withUnsafeMutableBytes { proc_pidpath(processID, $0.baseAddress, UInt32($0.count)) }
-        guard length > 0 else { return nil }
-        return URL(fileURLWithPath: String(cString: buffer)).standardizedFileURL.path
+        rawExecutablePath(processID: processID).map { URL(fileURLWithPath: $0).standardizedFileURL.path }
     }
 
     private static func isAppPortsExecutable(_ path: String) -> Bool {
-        let executable = URL(fileURLWithPath: path)
-        if executable.lastPathComponent.caseInsensitiveCompare("AppPorts") == .orderedSame { return true }
-        var ancestor = executable.deletingLastPathComponent()
-        while ancestor.path != "/" {
-            if ancestor.pathExtension.lowercased() == "app" {
-                return Bundle(url: ancestor)?.bundleIdentifier == "com.shimoko.AppPorts"
+        let normalized = (path.contains("/../") || path.contains("/./") || path.hasSuffix("/..") || path.hasSuffix("/."))
+            ? URL(fileURLWithPath: path).standardizedFileURL.path : path
+        var slice = normalized[...]
+        while slice.count > 1 && slice.last == "/" { slice.removeLast() }
+        let lastComponent = slice.lastIndex(of: "/").map { slice[slice.index(after: $0)...] } ?? slice
+        if lastComponent.caseInsensitiveCompare("AppPorts") == .orderedSame { return true }
+        guard slice.range(of: ".app/", options: .caseInsensitive) != nil
+                || (slice.count > 4 && slice.suffix(4).caseInsensitiveCompare(".app") == .orderedSame) else { return false }
+        var cursor = slice
+        while let slash = cursor.lastIndex(of: "/"), slash > cursor.startIndex {
+            cursor = cursor[..<slash]
+            let compStart = cursor.lastIndex(of: "/").map { cursor.index(after: $0) } ?? cursor.startIndex
+            let component = cursor[compStart...]
+            if component.count > 4 && component.suffix(4).caseInsensitiveCompare(".app") == .orderedSame {
+                return isAppPortsBundle(at: String(cursor))
             }
-            ancestor.deleteLastPathComponent()
         }
         return false
+    }
+
+    private static func isAppPortsBundle(at appPath: String) -> Bool {
+        let plistPath = appPath + "/Contents/Info.plist"
+        var st = stat()
+        guard stat(plistPath, &st) == 0 else {
+            return Bundle(url: URL(fileURLWithPath: appPath))?.bundleIdentifier == "com.shimoko.AppPorts"
+        }
+        bundleCacheLock.lock()
+        if let cached = bundleIDCache[appPath],
+           cached.dev == st.st_dev, cached.ino == st.st_ino,
+           cached.mtimeSec == st.st_mtimespec.tv_sec, cached.mtimeNsec == st.st_mtimespec.tv_nsec,
+           cached.size == st.st_size {
+            bundleCacheLock.unlock(); return cached.isAppPorts
+        }
+        bundleCacheLock.unlock()
+        let isMatch: Bool
+        if let data = try? Data(contentsOf: URL(fileURLWithPath: plistPath)),
+           let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any],
+           let bundleID = plist["CFBundleIdentifier"] as? String {
+            isMatch = bundleID == "com.shimoko.AppPorts"
+        } else {
+            isMatch = Bundle(url: URL(fileURLWithPath: appPath))?.bundleIdentifier == "com.shimoko.AppPorts"
+        }
+        bundleCacheLock.lock()
+        bundleIDCache[appPath] = BundleIDCacheEntry(
+            dev: st.st_dev, ino: st.st_ino, mtimeSec: st.st_mtimespec.tv_sec,
+            mtimeNsec: st.st_mtimespec.tv_nsec, size: st.st_size, isAppPorts: isMatch
+        )
+        bundleCacheLock.unlock()
+        return isMatch
     }
 
     private static func processHasExited(_ pid: Int32) -> Bool { kill(pid, 0) != 0 && errno == ESRCH }

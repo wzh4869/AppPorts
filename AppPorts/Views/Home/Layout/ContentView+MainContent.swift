@@ -29,33 +29,30 @@ extension ContentView {
                mainTab != operationTab || (mainTab == .dataDirs && selectedDataDirsTab != operationDataTab) {
                 HStack(spacing: 10) {
                     Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(AppIconMetrics.toolbar)
                         .foregroundStyle(Color.accentColor)
                     Text("任务正在处理中".localized)
-                        .font(.system(size: 12, weight: .medium))
+                        .font(AppTypography.secondaryMedium)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button("查看进度".localized) {
+                    AppRowActionButton(
+                        title: "查看进度".localized,
+                        icon: "clock.arrow.circlepath",
+                        role: .primary
+                    ) {
                         if let operationDataTab { selectedDataDirsTab = operationDataTab }
                         mainTab = operationTab
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 8)
-                .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(Color.accentColor.opacity(0.20), lineWidth: 1)
-                )
-                .padding(.horizontal, 8)
-                .padding(.top, 8)
+                .appLiquidGlassCard(cornerRadius: AppMetrics.cardCornerRadius, tint: .accentColor)
+                .padding(.leading, AppMetrics.pageLeadingInset)
+                .padding(.trailing, AppMetrics.pageTrailingInset)
+                .padding(.top, 2)
             }
 
-            // MARK: - 主内容区（Tab 切换）
-            // Keep visited pages alive so switching tabs cannot discard an active
-            // operation's progress, result alerts, or batch state. Hidden pages
-            // suspend their list scans through isActive.
+            // MARK: - 主内容区（按需挂载当前页列表视图树，保留已访问页的内存状态）
             ZStack(alignment: .topLeading) {
                 if mainTab == .overview {
                     OverviewDashboardView(
@@ -96,15 +93,26 @@ extension ContentView {
                         classicModeActive: classicModeActive,
                         refreshTrigger: dataDirsRefreshTrigger,
                         toolDirsSearchText: $toolDirsSearchText,
+                        toolDirsScopeFilter: toolDirsScopeFilter,
                         appSearchText: $appDataSearchText,
+                        appDataScopeFilter: appDataScopeFilter,
                         onBatchSizingChanged: { isAppDataBatchSizing = $0 },
+                        onToolDirCountsChanged: { localCount, migratedCount in
+                            toolDirsLocalCount = localCount
+                            toolDirsMigratedCount = migratedCount
+                        },
+                        onAppDataCountsChanged: { unmigratedCount, migratedCount in
+                            appDataUnmigratedCount = unmigratedCount
+                            appDataMigratedCount = migratedCount
+                        },
                         onSelectExternalDrive: openPanelForExternalDrive,
                         onRepairSignature: { app in signatureRepairApp = app },
                         onResignApp: { app in performSingleResign(app: app) },
                         onRestoreSignature: { app in performRestoreSignature(app: app) },
                         resolveRealAppURL: resolveRealAppURL(for:)
                     )
-                    .modifier(AppPageVisibility(isActive: mainTab == .dataDirs))
+                    .allowsHitTesting(mainTab == .dataDirs)
+                    .accessibilityHidden(mainTab != .dataDirs)
                 }
                 if mainTab == .customDirs || hasOpenedCustomDirs {
                     CustomDirsView(
@@ -112,51 +120,60 @@ extension ContentView {
                         refreshTrigger: customDirsRefreshTrigger,
                         addTrigger: customDirsAddTrigger,
                         searchText: $customDirsSearchText,
-                        onScanningChanged: { isCustomDirsScanning = $0 }
+                        selectedPane: $selectedCustomDirsPane,
+                        onScanningChanged: { isCustomDirsScanning = $0 },
+                        onCountsChanged: { localCount, externalCount in
+                            customDirsLocalCount = localCount
+                            customDirsExternalCount = externalCount
+                        }
                     )
-                        .disabled(operationState.blocksInteraction)
-                        .modifier(AppPageVisibility(isActive: mainTab == .customDirs))
+                    .disabled(operationState.blocksInteraction)
+                    .allowsHitTesting(mainTab == .customDirs)
+                    .accessibilityHidden(mainTab != .customDirs)
                 }
-                EquatableAppsPage(key: appsPageRenderKey) {
-                    HStack(spacing: 10) {
-                        AppLibraryPane(content: localAppsPane)
-                        AppLibraryPane(content: externalAppsPane)
+                if mainTab == .apps {
+                    EquatableAppsPage(key: appsPageRenderKey) {
+                        Group {
+                            if selectedAppsPane == .local {
+                                AppLibraryPane(content: localAppsPane)
+                            } else {
+                                AppLibraryPane(content: externalAppsPane)
+                            }
+                        }
+                        .transaction { $0.animation = nil }
+                        .padding(.leading, AppMetrics.pageLeadingInset)
+                        .padding(.trailing, AppMetrics.pageTrailingInset)
+                        .padding(.bottom, AppMetrics.pageBottomInset)
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.bottom, 10)
-                    .padding(.top, 2)
+                    .equatable()
+                    .disabled(operationState.blocksInteraction)
                 }
-                .equatable()
-                .disabled(operationState.blocksInteraction)
-                .modifier(AppPageVisibility(isActive: mainTab == .apps))
             }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .clipped()
+            .transaction { $0.animation = nil }
         }
-        .background(AppSurfaceColors.canvas)
+        .background(AppThemedCanvasBackground())
     }
 
     var appsPageRenderKey: AppsPageRenderKey {
+        let isLocal = selectedAppsPane == .local
         let activeJobs: [ActiveJobSignature] = migrationTasks.hasUnfinishedJobs
             ? migrationTasks.jobs.filter { !$0.status.isFinished }.map {
                 ActiveJobSignature(id: $0.id, status: $0.status, badgeStatus: $0.badgeStatus)
             }
             : []
         return AppsPageRenderKey(
-            localApps: localApps,
-            localPreview: localScanState.preview,
-            localPendingIDs: localScanState.pendingIDs,
-            localIsScanning: localScanState.isScanning,
-            externalApps: externalApps,
-            externalPreview: externalScanState.preview,
-            externalPendingIDs: externalScanState.pendingIDs,
-            externalIsScanning: externalScanState.isScanning,
-            selectedLocalApps: selectedLocalApps,
-            selectedExternalApps: selectedExternalApps,
+            selectedAppsPane: selectedAppsPane,
+            apps: isLocal ? localApps : externalApps,
+            preview: isLocal ? localScanState.preview : externalScanState.preview,
+            pendingIDs: isLocal ? localScanState.pendingIDs : externalScanState.pendingIDs,
+            isScanning: isLocal ? localScanState.isScanning : externalScanState.isScanning,
+            selectedApps: isLocal ? selectedLocalApps : selectedExternalApps,
             searchText: searchText,
-            appConnectionFilter: appConnectionFilter,
-            localAppFilter: localAppFilter,
-            localAppSort: localAppSort,
-            externalAppSort: externalAppSort,
+            appFilterState: appFilterState,
+            localAppFilter: isLocal ? localAppFilter : .all,
+            appSort: isLocal ? localAppSort : externalAppSort,
             externalDriveURL: externalDriveURL,
             customLocalScanPaths: customLocalScanPaths,
             activeJobSignatures: activeJobs,
@@ -171,175 +188,111 @@ extension ContentView {
 
     @ViewBuilder
     var unifiedPageToolbar: some View {
-        HStack(spacing: 12) {
-            switch mainTab {
-            case .apps:
-                toolbarSearchField(target: .apps, placeholder: "搜索应用 (本地 / 外部)...".localized, text: $searchText)
-                Spacer(minLength: 8)
-                appListTrailingControls
-            case .dataDirs:
-                if selectedDataDirsTab == .toolDirs {
-                    toolbarSearchField(target: .toolDirs, placeholder: "搜索目录或路径…".localized, text: $toolDirsSearchText)
-                    Spacer(minLength: 8)
-                    toolbarRefreshButton(isRefreshing: isDataDirsScanning) {
-                        dataDirsRefreshTrigger += 1
+        AppLiquidGlassGroup(spacing: 10) {
+            HStack(spacing: 10) {
+                switch mainTab {
+                case .apps:
+                    appsPaneSwitcher
+                    Spacer(minLength: 10)
+                    toolbarSearchField(target: .apps, placeholder: "搜索应用 (本地 / 外部)...".localized, text: $searchText)
+                    appListTrailingControls
+                    toolbarRefreshButton(isRefreshing: localScanState.isScanning || externalScanState.isScanning) {
+                        scanBothApps(forceSizeRefresh: true)
                     }
-                } else {
-                    toolbarSearchField(target: .appDirs, placeholder: "搜索应用...".localized, text: $appDataSearchText)
-                    if let app = selectedDataDirsApp {
-                        Text(verbatim: app.displayName)
-                            .font(.system(size: 12))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.tail)
-                    }
-                    Spacer(minLength: 8)
-                    appDataSortMenu
-                    toolbarRefreshButton(isRefreshing: isDataDirsScanning) {
-                        dataDirsRefreshTrigger += 1
-                    }
-                }
-            case .customDirs:
-                toolbarSearchField(target: .customDirs, placeholder: "搜索目录或路径…".localized, text: $customDirsSearchText)
-                Spacer(minLength: 8)
-                Button {
-                    customDirsAddTrigger += 1
-                } label: {
-                    Label("添加目录迁移".localized, systemImage: "plus")
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.regular)
-                .fixedSize()
-                toolbarRefreshButton(isRefreshing: isCustomDirsScanning) {
-                    customDirsRefreshTrigger += 1
-                }
-            case .overview, .settings, .tasks:
-                EmptyView()
-            }
-        }
-        .padding(.horizontal, 10)
-        .frame(height: 48)
-        .background(AppSurfaceColors.canvas)
-    }
-
-    func toolbarSearchField(target: ToolbarSearchTarget, placeholder: String, text: Binding<String>) -> some View {
-        HStack(spacing: 8) {
-            Button { focusedToolbarSearch = target } label: {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 12.5))
-                    .foregroundColor(.secondary.opacity(0.85))
-            }
-            .buttonStyle(AppPressButtonStyle())
-            .keyboardShortcut("f", modifiers: .command)
-            .accessibilityLabel(placeholder)
-            TextField(placeholder, text: text)
-                .textFieldStyle(.plain)
-                .font(.system(size: 12.5))
-                .focused($focusedToolbarSearch, equals: target)
-                .onExitCommand { text.wrappedValue = "" }
-            if text.wrappedValue.isEmpty {
-                Text(verbatim: "⌘F")
-                    .font(.system(size: 10.5))
-                    .foregroundColor(.secondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.primary.opacity(0.055))
-                    .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 4.5, style: .continuous)
-                            .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-                    )
-                    .accessibilityHidden(true)
-            } else {
-                Button { text.wrappedValue = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundColor(.secondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("清除搜索".localized)
-            }
-        }
-        .padding(.horizontal, 10)
-        .frame(width: 300, height: 28)
-        .background(AppSurfaceColors.content)
-        .clipShape(Capsule())
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
-    }
-
-    func toolbarRefreshButton(isRefreshing: Bool, action: @escaping () -> Void) -> some View {
-        ToolbarIconButton(
-            help: "刷新".localized,
-            accessibilityLabel: "刷新".localized,
-            isDisabled: isRefreshing,
-            action: action
-        ) {
-            if isRefreshing {
-                ProgressView().controlSize(.small)
-            } else {
-                Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 13, weight: .medium))
-            }
-        }
-    }
-
-    var appDataSortMenu: some View {
-        let currentSortMode = AppDataAppListSortMode(rawValue: appDataAppListSortModeRaw) ?? .size
-        return Menu {
-            ForEach(AppDataAppListSortMode.allCases, id: \.self) { mode in
-                Button(action: { appDataAppListSortModeRaw = mode.rawValue }) {
-                    HStack {
-                        Text(mode.localizedTitle)
-                        Spacer()
-                        if currentSortMode == mode {
-                            Image(systemName: "checkmark")
+                case .dataDirs:
+                    if selectedDataDirsTab == .toolDirs {
+                        toolDirsScopeSwitcher
+                        Spacer(minLength: 10)
+                        toolbarSearchField(target: .toolDirs, placeholder: "搜索目录或路径…".localized, text: $toolDirsSearchText)
+                        toolbarRefreshButton(isRefreshing: isDataDirsScanning) {
+                            dataDirsRefreshTrigger += 1
+                        }
+                    } else {
+                        appDataScopeSwitcher
+                        Spacer(minLength: 10)
+                        toolbarSearchField(target: .appDirs, placeholder: "搜索应用...".localized, text: $appDataSearchText)
+                        appDataSortMenu
+                        toolbarRefreshButton(isRefreshing: isDataDirsScanning) {
+                            dataDirsRefreshTrigger += 1
                         }
                     }
+                case .customDirs:
+                    customDirsPaneSwitcher
+                    Spacer(minLength: 10)
+                    toolbarSearchField(target: .customDirs, placeholder: "搜索目录或路径…".localized, text: $customDirsSearchText)
+                    Button {
+                        customDirsAddTrigger += 1
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "plus")
+                                .font(AppIconMetrics.toolbarSemibold)
+                            Text("添加目录迁移".localized)
+                        }
+                    }
+                    .buttonStyle(AppToolbarCapsuleButtonStyle(isAccent: true))
+                    .fixedSize()
+
+                    toolbarRefreshButton(isRefreshing: isCustomDirsScanning) {
+                        customDirsRefreshTrigger += 1
+                    }
+                case .overview, .settings, .tasks:
+                    EmptyView()
                 }
-            }
-        } label: {
-            HStack(spacing: 5) {
-                if isAppDataBatchSizing {
-                    ProgressView()
-                        .controlSize(.mini)
-                } else {
-                    Image(systemName: "arrow.up.arrow.down")
-                        .font(.system(size: 11, weight: .medium))
-                }
-                Text(currentSortMode.localizedTitle)
-                    .font(.system(size: 12, weight: .medium))
-                    .lineLimit(1)
             }
         }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .foregroundColor(.secondary)
-        .tint(.secondary)
-        .padding(.horizontal, 10)
-        .frame(height: 28)
-        .background(AppSurfaceColors.content)
-        .clipShape(Capsule())
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
-        .help(String(format: "排序：%@".localized, currentSortMode.localizedTitle))
-        .accessibilityLabel(String(format: "排序：%@".localized, currentSortMode.localizedTitle))
+        .padding(.leading, AppMetrics.pageLeadingInset)
+        .padding(.trailing, AppMetrics.pageTrailingInset)
+        .padding(.top, AppMetrics.toolbarTopPadding)
+        .padding(.bottom, AppMetrics.toolbarBottomPadding)
+        .background(AppThemedCanvasBackground())
     }
 
     // MARK: - 侧边栏
 
+    var activeSidebarNavID: SidebarNavID? {
+        switch mainTab {
+        case .overview:
+            return .overview
+        case .apps:
+            return .apps
+        case .dataDirs:
+            return selectedDataDirsTab == .appDirs ? .appDirs : .toolDirs
+        case .customDirs:
+            return .customDirs
+        case .tasks:
+            return .tasks
+        case .settings:
+            return nil
+        }
+    }
+
     var sidebar: some View {
         VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
-                primaryNavigation
-                Divider()
-                    .padding(.vertical, 4)
-                TabButton(title: "任务中心".localized, systemImage: "list.bullet",
-                          isSelected: mainTab == .tasks,
-                          badgeCount: migrationTasks.unfinishedCount,
-                          needsAttention: migrationTasks.hasAttention) {
-                    mainTab = .tasks
+            SidebarNavigationTrack(activeID: activeSidebarNavID) { hasMeasuredActiveFrame, spaceName in
+                VStack(alignment: .leading, spacing: 4) {
+                    primaryNavigation(
+                        hasMeasuredActiveFrame: hasMeasuredActiveFrame,
+                        coordinateSpaceName: spaceName
+                    )
+                    sidebarGlassHairline
+                        .padding(.vertical, 4)
+                    TabButton(
+                        navID: .tasks,
+                        coordinateSpaceName: spaceName,
+                        showsFallbackSelectedBackground: !hasMeasuredActiveFrame,
+                        title: "任务中心".localized,
+                        systemImage: "checklist",
+                        isSelected: mainTab == .tasks,
+                        badgeCount: migrationTasks.unfinishedCount,
+                        needsAttention: migrationTasks.hasAttention
+                    ) {
+                        mainTab = .tasks
+                    }
                 }
-                Divider()
-                    .padding(.vertical, 4)
             }
+            .padding(.horizontal, 2)
+            sidebarGlassHairline
+                .padding(.vertical, 2)
             SidebarTargetSection(
                 directory: externalDriveURL,
                 showsTarget: true,
@@ -352,40 +305,38 @@ extension ContentView {
                 directory: externalDriveURL,
                 showsTarget: true
             )
-            Divider()
+            sidebarGlassHairline
             HStack(spacing: 6) {
-                PermissionSettingsButton(level: permissionReadiness.level, attentionText: permissionReadiness.attentionText,
-                                         isSelected: mainTab == .settings) {
+                PermissionSettingsButton(
+                    level: permissionReadiness.level,
+                    attentionText: permissionReadiness.attentionText,
+                    isSelected: mainTab == .settings
+                ) {
                     mainTab = .settings
                 }
                 .disabled(operationState.blocksInteraction)
                 Spacer(minLength: 0)
-                Button {
-                    switch appAppearance {
-                    case "system": appAppearance = "light"
-                    case "light": appAppearance = "dark"
-                    default: appAppearance = "system"
-                    }
-                } label: {
-                    Image(systemName: appAppearance == "system"
-                          ? "circle.lefthalf.filled"
-                          : (appAppearance == "dark" ? "moon" : "sun.max"))
-                        .frame(width: 32, height: 30)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .help("外观".localized + " · " + appearanceTitle)
-                .accessibilityLabel("外观".localized)
-                .accessibilityValue(appearanceTitle)
+                SidebarGlassThemeButton()
+                SidebarAppearanceButton(
+                    appAppearance: $appAppearance,
+                    appearanceTitle: appearanceTitle
+                )
             }
-            .font(.system(size: 14))
+            .padding(.horizontal, 2)
+            .font(AppIconMetrics.sidebar)
             .foregroundColor(.primary)
         }
-        .padding(.leading, 10)
-        .padding(.trailing, 6)
-        .padding(.vertical, 12)
-        .padding(.top, 32)
+        .padding(.horizontal, 5)
+        .padding(.bottom, 10)
+        .padding(.top, 38)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var sidebarGlassHairline: some View {
+        Rectangle()
+            .fill(Color.primary.opacity(0.055))
+            .frame(height: 0.75)
+            .padding(.horizontal, 4)
     }
 
     var appearanceTitle: String {
@@ -396,26 +347,60 @@ extension ContentView {
         }
     }
 
-    var primaryNavigation: some View {
+    func primaryNavigation(hasMeasuredActiveFrame: Bool, coordinateSpaceName: String) -> some View {
         VStack(spacing: 4) {
-            TabButton(title: "总览".localized, systemImage: "square.grid.2x2", isSelected: mainTab == .overview) {
+            TabButton(
+                navID: .overview,
+                coordinateSpaceName: coordinateSpaceName,
+                showsFallbackSelectedBackground: !hasMeasuredActiveFrame,
+                title: "总览".localized,
+                systemImage: "square.grid.2x2",
+                isSelected: mainTab == .overview
+            ) {
                 mainTab = .overview
             }
-            TabButton(title: "应用迁移".localized, systemImage: "cube", isSelected: mainTab == .apps) {
+            TabButton(
+                navID: .apps,
+                coordinateSpaceName: coordinateSpaceName,
+                showsFallbackSelectedBackground: !hasMeasuredActiveFrame,
+                title: "应用迁移".localized,
+                systemImage: "cube",
+                isSelected: mainTab == .apps
+            ) {
                 mainTab = .apps
             }
-            TabButton(title: "应用数据".localized, systemImage: "cylinder", isSelected: mainTab == .dataDirs && selectedDataDirsTab == .appDirs) {
+            TabButton(
+                navID: .appDirs,
+                coordinateSpaceName: coordinateSpaceName,
+                showsFallbackSelectedBackground: !hasMeasuredActiveFrame,
+                title: "应用数据".localized,
+                systemImage: "cylinder.split.1x2",
+                isSelected: mainTab == .dataDirs && selectedDataDirsTab == .appDirs
+            ) {
                 selectedDataDirsTab = .appDirs
                 mainTab = .dataDirs
             }
-            TabButton(title: "工具目录".localized, systemImage: "wrench.and.screwdriver", isSelected: mainTab == .dataDirs && selectedDataDirsTab == .toolDirs) {
+            TabButton(
+                navID: .toolDirs,
+                coordinateSpaceName: coordinateSpaceName,
+                showsFallbackSelectedBackground: !hasMeasuredActiveFrame,
+                title: "工具目录".localized,
+                systemImage: "terminal",
+                isSelected: mainTab == .dataDirs && selectedDataDirsTab == .toolDirs
+            ) {
                 selectedDataDirsTab = .toolDirs
                 mainTab = .dataDirs
             }
-            TabButton(title: "目录迁移".localized, systemImage: "folder.badge.gearshape", isSelected: mainTab == .customDirs) {
+            TabButton(
+                navID: .customDirs,
+                coordinateSpaceName: coordinateSpaceName,
+                showsFallbackSelectedBackground: !hasMeasuredActiveFrame,
+                title: "目录迁移".localized,
+                systemImage: "folder",
+                isSelected: mainTab == .customDirs
+            ) {
                 mainTab = .customDirs
             }
         }
     }
-
 }

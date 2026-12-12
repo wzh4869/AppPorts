@@ -51,22 +51,9 @@ enum DataDirType: String, CaseIterable, Sendable {
         ExternalDirectorySlot.slot(for: self)?.defaultName ?? rawValue
     }
 
-    /// 显示用图标
+    /// 显示用图标（统一使用线性 SF Symbols）
     var icon: String {
-        switch self {
-        case .applicationSupport: return "doc.fill"
-        case .preferences:        return "slider.horizontal.3"
-        case .containers:         return "shippingbox.fill"
-        case .groupContainers:    return "square.grid.2x2.fill"
-        case .caches:             return "arrow.2.circlepath"
-        case .webKit:             return "globe"
-        case .httpStorages:       return "network"
-        case .applicationScripts: return "scroll.fill"
-        case .logs:               return "text.justify.left"
-        case .savedState:         return "clock.arrow.circlepath"
-        case .dotFolder:          return "wrench.fill"
-        case .custom:             return "folder.badge.plus"
-        }
+        ToolDirectorySymbolCatalog.symbol(for: self)
     }
 
     var localizedTitle: String {
@@ -165,15 +152,15 @@ enum DataDirStatus {
         case local:
             return "本地".localized
         case linked:
-            return "已链接".localized
+            return "已迁出".localized
         case needsNormalization:
-            return "待规范".localized
+            return "位置待整理".localized
         case existingSymlink:
-            return "现有软链".localized
+            return "已有快捷指向".localized
         case "用户目录入口":
             return "用户目录入口".localized
         case pendingRelink:
-            return "待接回".localized
+            return "待恢复连接".localized
         case missing:
             return "未找到".localized
         case parentRestricted:
@@ -183,7 +170,7 @@ enum DataDirStatus {
         case restored:
             return "已还原到本地".localized
         case mounted:
-            return "已挂载".localized
+            return "已迁出".localized
         case waitingForUnlock:
             return "等待解锁".localized
         case mountPaused:
@@ -230,14 +217,36 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     /// 显示名称（如 "npm 缓存", "Application Support"）
     var name: String
 
-    /// 目录实际路径
-    var path: URL
+    private static let homeDirectoryPath = NSHomeDirectory()
 
-    /// 基于路径的稳定 ID，避免每次扫描重建列表
-    nonisolated var id: String { path.standardizedFileURL.path }
+    nonisolated static func abbreviatedDisplayPath(for url: URL) -> String {
+        let raw = url.path
+        if raw == homeDirectoryPath { return "~" }
+        if raw.hasPrefix(homeDirectoryPath + "/") {
+            return "~" + raw.dropFirst(homeDirectoryPath.count)
+        }
+        return raw
+    }
+
+    /// 目录实际路径
+    var path: URL {
+        didSet {
+            id = path.standardizedFileURL.path
+            displayPath = Self.abbreviatedDisplayPath(for: path)
+            refreshSandboxLinkFlags()
+        }
+    }
+
+    /// 基于路径的稳定 ID，在构造和路径变更时预计算，避免滚动 diff 期间反复标准化 URL。
+    private(set) var id: String
+
+    /// 预缩略后的展示路径（将宿主主目录替换为 `~`）。
+    private(set) var displayPath: String
 
     /// 目录类型
-    var type: DataDirType
+    var type: DataDirType {
+        didSet { refreshSandboxLinkFlags() }
+    }
 
     /// 迁移优先级建议
     var priority: DataDirPriority
@@ -259,7 +268,9 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     /// - "待接回"：本地路径缺失，但外部已存在可直接接回的目录
     /// - "未找到"：路径不存在
     /// - "已挂载" / "待挂载" / "卷丢失"：由挂载迁移管理，见 `ContainerVolumeMigrator`
-    var status: String = "本地"
+    var status: String = "本地" {
+        didSet { refreshSandboxLinkFlags() }
+    }
 
     /// User intent is independent from whether the volume is mounted or online.
     var autoMountPaused = false
@@ -295,8 +306,12 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     var nonMigratableReason: String? = nil
 
     var pathPolicy: DataPathPolicy.Decision? = nil
-    var hasManagedLinkRecord = false
-    var recoveryOperationID: UUID? = nil
+    var hasManagedLinkRecord = false {
+        didSet { refreshSandboxLinkFlags() }
+    }
+    var recoveryOperationID: UUID? = nil {
+        didSet { refreshSandboxLinkFlags() }
+    }
     var hasMountTransferRecord = false
     var hasCompletedRestore = false
     var weChatSplitMembers: [DataDirItem] = []
@@ -360,11 +375,12 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
         }
 
         let expectedLexical = dataRelative.reduce(home) { $0.appendingPathComponent($1) }.standardizedFileURL.path
-        let expectedResolved = dataRelative.reduce(home.resolvingSymlinksInPath()) { $0.appendingPathComponent($1) }.standardizedFileURL.path
         let targetLexical = target.standardizedFileURL.path
+        if targetLexical == expectedLexical { return true }
+        let expectedResolved = dataRelative.reduce(home.resolvingSymlinksInPath()) { $0.appendingPathComponent($1) }.standardizedFileURL.path
+        if targetLexical == expectedResolved { return true }
         let targetResolved = target.resolvingSymlinksInPath().path
-        return targetLexical == expectedLexical || targetLexical == expectedResolved
-            || targetResolved == expectedLexical || targetResolved == expectedResolved
+        return targetResolved == expectedLexical || targetResolved == expectedResolved
     }
 
     /// Identifies only the five top-level personal folder shortcuts (`Data/Desktop`, etc.).
@@ -389,19 +405,43 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     }
 
     /// Standard container shortcuts are user-folder / system Library entry points, not app-owned data.
-    var isUserDirectoryLink: Bool {
-        guard type == .containers, status == DataDirStatus.existingSymlink,
-              !hasManagedLinkRecord, recoveryOperationID == nil,
-              let target = linkedDestination else { return false }
-        return Self.isSandboxHomeEntryLink(source: path, target: target)
-    }
+    /// 预计算存储属性，避免渲染与滚动期在主线程调用 `resolvingSymlinksInPath()`。
+    private(set) var isUserDirectoryLink: Bool
 
     /// Top-level personal folder shortcuts (`Data/Desktop`, etc.) kept as hidden non-actionable rows.
-    var isPersonalFolderShortcut: Bool {
+    private(set) var isPersonalFolderShortcut: Bool
+
+    nonisolated private static func computeSandboxLinkFlags(
+        path: URL,
+        type: DataDirType,
+        status: String,
+        hasManagedLinkRecord: Bool,
+        recoveryOperationID: UUID?,
+        linkedDestination: URL?
+    ) -> (isUserLink: Bool, isPersonalShortcut: Bool) {
         guard type == .containers, status == DataDirStatus.existingSymlink,
               !hasManagedLinkRecord, recoveryOperationID == nil,
-              let target = linkedDestination else { return false }
-        return Self.isSandboxPersonalFolderLink(source: path, target: target)
+              let target = linkedDestination else {
+            return (false, false)
+        }
+        guard isSandboxHomeEntryLink(source: path, target: target) else {
+            return (false, false)
+        }
+        let isPersonal = isSandboxPersonalFolderLink(source: path, target: target)
+        return (true, isPersonal)
+    }
+
+    private mutating func refreshSandboxLinkFlags() {
+        let flags = Self.computeSandboxLinkFlags(
+            path: path,
+            type: type,
+            status: status,
+            hasManagedLinkRecord: hasManagedLinkRecord,
+            recoveryOperationID: recoveryOperationID,
+            linkedDestination: linkedDestination
+        )
+        isUserDirectoryLink = flags.isUserLink
+        isPersonalFolderShortcut = flags.isPersonalShortcut
     }
 
     var sizeMeasurementURL: URL? {
@@ -471,7 +511,9 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     // MARK: - 符号链接信息
 
     /// 如果已链接，链接指向的外部路径
-    var linkedDestination: URL? = nil
+    var linkedDestination: URL? = nil {
+        didSet { refreshSandboxLinkFlags() }
+    }
 
     // MARK: - 树形结构
 
@@ -481,6 +523,81 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     /// 是否由 AppPorts 专属外置槽位（如 `AppPorts_Tools` / `AppPorts_Custom`）管理目录级 `README.md`。
     /// 侧边栏「目录迁移」页由用户自选任意外置基目录的通用自定义迁移设为 `false`。
     var managesExternalSlotDirectory: Bool = true
+
+    /// 工具目录是否属于不建议整体迁移的配置或运行环境耦合目录（界面仅在此为 `true` 时显示「不推荐」标签）。
+    var isMigrationDiscouraged: Bool = false
+
+    nonisolated init(
+        name: String,
+        path: URL,
+        type: DataDirType,
+        priority: DataDirPriority,
+        description: String,
+        associatedAppName: String? = nil,
+        associatedBundleIdentifier: String? = nil,
+        status: String = "本地",
+        autoMountPaused: Bool = false,
+        size: String? = nil,
+        sizeBytes: Int64 = 0,
+        sizeIsIncomplete: Bool = false,
+        isMigratable: Bool = true,
+        nonMigratableReason: String? = nil,
+        pathPolicy: DataPathPolicy.Decision? = nil,
+        hasManagedLinkRecord: Bool = false,
+        recoveryOperationID: UUID? = nil,
+        hasMountTransferRecord: Bool = false,
+        hasCompletedRestore: Bool = false,
+        weChatSplitMembers: [DataDirItem] = [],
+        weChatExpectedMemberCount: Int = PartialWeChatMigrationPolicy.memberNames.count,
+        migrationWarning: String? = nil,
+        requiresMountMigration: Bool = false,
+        symlinkMigrationBlockedReason: String? = nil,
+        linkedDestination: URL? = nil,
+        children: [DataDirItem] = [],
+        managesExternalSlotDirectory: Bool = true,
+        isMigrationDiscouraged: Bool = false
+    ) {
+        self.name = name
+        self.path = path
+        self.id = path.standardizedFileURL.path
+        self.displayPath = Self.abbreviatedDisplayPath(for: path)
+        self.type = type
+        self.priority = priority
+        self.description = description
+        self.associatedAppName = associatedAppName
+        self.associatedBundleIdentifier = associatedBundleIdentifier
+        self.status = status
+        self.autoMountPaused = autoMountPaused
+        self.size = size
+        self.sizeBytes = sizeBytes
+        self.sizeIsIncomplete = sizeIsIncomplete
+        self.isMigratable = isMigratable
+        self.nonMigratableReason = nonMigratableReason
+        self.pathPolicy = pathPolicy
+        self.hasManagedLinkRecord = hasManagedLinkRecord
+        self.recoveryOperationID = recoveryOperationID
+        self.hasMountTransferRecord = hasMountTransferRecord
+        self.hasCompletedRestore = hasCompletedRestore
+        self.weChatSplitMembers = weChatSplitMembers
+        self.weChatExpectedMemberCount = weChatExpectedMemberCount
+        self.migrationWarning = migrationWarning
+        self.requiresMountMigration = requiresMountMigration
+        self.symlinkMigrationBlockedReason = symlinkMigrationBlockedReason
+        self.linkedDestination = linkedDestination
+        self.children = children
+        self.managesExternalSlotDirectory = managesExternalSlotDirectory
+        self.isMigrationDiscouraged = isMigrationDiscouraged
+        let flags = Self.computeSandboxLinkFlags(
+            path: path,
+            type: type,
+            status: status,
+            hasManagedLinkRecord: hasManagedLinkRecord,
+            recoveryOperationID: recoveryOperationID,
+            linkedDestination: linkedDestination
+        )
+        self.isUserDirectoryLink = flags.isUserLink
+        self.isPersonalFolderShortcut = flags.isPersonalShortcut
+    }
 
     /// 是否为叶子节点（无子目录）
     var isLeaf: Bool { children.isEmpty }
@@ -505,6 +622,7 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
         lhs.weChatExpectedMemberCount == rhs.weChatExpectedMemberCount &&
         lhs.children == rhs.children &&
         lhs.managesExternalSlotDirectory == rhs.managesExternalSlotDirectory &&
+        lhs.isMigrationDiscouraged == rhs.isMigrationDiscouraged &&
         lhs.migrationWarning == rhs.migrationWarning &&
         lhs.requiresMountMigration == rhs.requiresMountMigration &&
         lhs.symlinkMigrationBlockedReason == rhs.symlinkMigrationBlockedReason

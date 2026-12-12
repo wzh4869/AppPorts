@@ -362,12 +362,12 @@ final class AppLogger: @unchecked Sendable {
     static func makeClearLogConfirmationRequest(onConfirm: @escaping () -> Void) -> WarningSheetRequest {
         WarningSheetRequest(
             title: "确定要清空日志吗？".localized,
-            icon: "trash.fill",
+            icon: "trash",
             tint: .red,
             intro: "将清空主日志、追踪日志、滚动备份与近期操作摘要缓存。".localized,
             bullets: [
                 WarningBullet("trash", "现有日志文件将移至废纸篓，可在需要时从废纸篓恢复。".localized),
-                WarningBullet("key.slash", "同时会清除本机保存的脱敏代号对照表，旧诊断包将无法再在本机反查".localized)
+                WarningBullet("lock.slash", "同时会清除本机保存的脱敏代号对照表，旧诊断包将无法再在本机反查".localized)
             ],
             actions: [
                 WarningAction("清空日志".localized, style: .destructive, isDefault: false, handler: onConfirm)

@@ -16,6 +16,7 @@ import Foundation
 public final class AppPortsDockTilePlugin: NSObject, NSDockTilePlugIn {
     private static let appDomain = "com.shimoko.AppPorts" as CFString
     private static let defaultsKey = "appIconChoice" as CFString
+    private static let themeDefaultsKey = "appGlassTheme" as CFString
     private static let iconDidChangeNotification = Notification.Name("com.shimoko.AppPorts.iconDidChange")
     private static let transientRestoreKey = "transientRestore"
 
@@ -32,7 +33,7 @@ public final class AppPortsDockTilePlugin: NSObject, NSDockTilePlugIn {
 
         guard let dockTile else { return }
 
-        applyChoice(Self.readStoredChoice(), transientRestore: false, to: dockTile)
+        applyChoice(Self.readStoredChoice(), theme: Self.readStoredTheme(), transientRestore: false, to: dockTile)
 
         notificationObserver = DistributedNotificationCenter.default().addObserver(
             forName: Self.iconDidChangeNotification,
@@ -41,8 +42,9 @@ public final class AppPortsDockTilePlugin: NSObject, NSDockTilePlugIn {
         ) { [weak self] notification in
             guard let self, let tile = self.currentDockTile else { return }
             let rawChoice = (notification.userInfo?["choice"] as? String) ?? Self.readStoredChoice()
+            let rawTheme = (notification.userInfo?["theme"] as? String) ?? Self.readStoredTheme()
             let transientRestore = (notification.userInfo?[Self.transientRestoreKey] as? NSNumber)?.boolValue ?? false
-            self.applyChoice(rawChoice, transientRestore: transientRestore, to: tile)
+            self.applyChoice(rawChoice, theme: rawTheme, transientRestore: transientRestore, to: tile)
         }
     }
 
@@ -57,7 +59,13 @@ public final class AppPortsDockTilePlugin: NSObject, NSDockTilePlugIn {
         return CFPreferencesCopyAppValue(defaultsKey, appDomain) as? String
     }
 
-    static func customResourceName(for rawChoice: String?) -> String? {
+    static func readStoredTheme() -> String? {
+        _ = CFPreferencesAppSynchronize(appDomain)
+        return CFPreferencesCopyAppValue(themeDefaultsKey, appDomain) as? String
+    }
+
+    static func customResourceName(for rawChoice: String?, theme rawTheme: String? = nil) -> String? {
+        let isNonBlueTheme = rawTheme != nil && rawTheme != "blue"
         switch rawChoice {
         case "azure":
             return "app_icon_azure"
@@ -65,16 +73,19 @@ public final class AppPortsDockTilePlugin: NSObject, NSDockTilePlugIn {
             return "app_icon_frost"
         case "classic":
             return "app_icon_classic"
+        case "liquidGlass", nil:
+            return isNonBlueTheme ? "app_icon_liquid_glass" : nil
         default:
-            return nil
+            return isNonBlueTheme ? "app_icon_liquid_glass" : nil
         }
     }
 
-    static func resolveIconImage(for rawChoice: String?, pluginBundleURL: URL) -> NSImage? {
-        guard let resourceName = customResourceName(for: rawChoice) else {
+    static func resolveIconImage(for rawChoice: String?, theme rawTheme: String? = nil, pluginBundleURL: URL) -> NSImage? {
+        guard let resourceName = customResourceName(for: rawChoice, theme: rawTheme),
+              let image = resolveBundledPNG(named: resourceName, pluginBundleURL: pluginBundleURL) else {
             return nil
         }
-        return resolveBundledPNG(named: resourceName, pluginBundleURL: pluginBundleURL)
+        return rawChoice == "classic" ? image : tintedImage(image, theme: rawTheme)
     }
 
     static func resolveTransientDefaultIcon(pluginBundleURL: URL) -> NSImage? {
@@ -98,10 +109,74 @@ public final class AppPortsDockTilePlugin: NSObject, NSDockTilePlugIn {
         return nil
     }
 
-    private func applyChoice(_ rawChoice: String?, transientRestore: Bool, to dockTile: NSDockTile) {
+    private struct IconRGB {
+        let r: Double, g: Double, b: Double
+        static func lerp(_ a: IconRGB, _ b: IconRGB, _ t: Double) -> IconRGB {
+            let u = min(1.0, max(0.0, t))
+            return IconRGB(r: a.r + (b.r - a.r) * u, g: a.g + (b.g - a.g) * u, b: a.b + (b.b - a.b) * u)
+        }
+    }
+
+    private static func tintedImage(_ source: NSImage, theme rawTheme: String?) -> NSImage {
+        let stops: (IconRGB, IconRGB, IconRGB, IconRGB)
+        switch rawTheme {
+        case "pink":
+            stops = (IconRGB(r: 0.46, g: 0.04, b: 0.27), IconRGB(r: 0.95, g: 0.18, b: 0.50),
+                     IconRGB(r: 1.00, g: 0.46, b: 0.72), IconRGB(r: 1.00, g: 0.88, b: 0.95))
+        case "green":
+            stops = (IconRGB(r: 0.02, g: 0.28, b: 0.16), IconRGB(r: 0.05, g: 0.67, b: 0.35),
+                     IconRGB(r: 0.20, g: 0.86, b: 0.50), IconRGB(r: 0.78, g: 0.99, b: 0.89))
+        case "purple":
+            stops = (IconRGB(r: 0.20, g: 0.06, b: 0.46), IconRGB(r: 0.48, g: 0.23, b: 0.94),
+                     IconRGB(r: 0.66, g: 0.46, b: 1.00), IconRGB(r: 0.91, g: 0.85, b: 1.00))
+        case "clear":
+            stops = (IconRGB(r: 0.29, g: 0.32, b: 0.37), IconRGB(r: 0.65, g: 0.68, b: 0.74),
+                     IconRGB(r: 0.84, g: 0.86, b: 0.90), IconRGB(r: 0.97, g: 0.98, b: 0.99))
+        default:
+            return source
+        }
+        guard let cgImage = source.cgImage(forProposedRect: nil, context: nil, hints: nil) else { return source }
+        let width = cgImage.width, height = cgImage.height, bytesPerRow = width * 4
+        var pixels = [UInt8](repeating: 0, count: height * bytesPerRow)
+        guard let cs = CGColorSpace(name: CGColorSpace.sRGB),
+              let ctx = CGContext(data: &pixels, width: width, height: height, bitsPerComponent: 8,
+                                  bytesPerRow: bytesPerRow, space: cs,
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return source }
+        ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: width, height: height))
+
+        let (s0, s1, s2, s3) = stops
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            let aByte = pixels[i + 3]
+            if aByte == 0 { continue }
+            let a = Double(aByte) / 255.0
+            let r = min(1.0, (Double(pixels[i]) / 255.0) / a)
+            let g = min(1.0, (Double(pixels[i + 1]) / 255.0) / a)
+            let b = min(1.0, (Double(pixels[i + 2]) / 255.0) / a)
+            let maxC = max(r, max(g, b)), minC = min(r, min(g, b)), chroma = maxC - minC
+            guard chroma > 0.004, b >= r else { continue }
+
+            let gray = 0.26 * r + 0.54 * g + 0.20 * b
+            let tone = min(1.0, max(0.0, (0.22 * r + 0.52 * g + 0.26 * b - 0.05) / 0.82))
+            let sampled: IconRGB = tone < 0.36
+                ? IconRGB.lerp(s0, s1, tone / 0.36)
+                : (tone < 0.66 ? IconRGB.lerp(s1, s2, (tone - 0.36) / 0.30) : IconRGB.lerp(s2, s3, (tone - 0.66) / 0.34))
+            let strength = min(1.0, max(0.0, (chroma / max(0.001, maxC) - 0.16) / 0.22))
+            let whiteMix = min(1.0, max(0.0, (minC - 0.64) / 0.32))
+            let outR = (gray * (1.0 - strength) + sampled.r * strength) * (1.0 - whiteMix) + maxC * whiteMix
+            let outG = (gray * (1.0 - strength) + sampled.g * strength) * (1.0 - whiteMix) + maxC * whiteMix
+            let outB = (gray * (1.0 - strength) + sampled.b * strength) * (1.0 - whiteMix) + maxC * whiteMix
+            pixels[i]     = UInt8(min(255.0, max(0.0, round(outR * a * 255.0))))
+            pixels[i + 1] = UInt8(min(255.0, max(0.0, round(outG * a * 255.0))))
+            pixels[i + 2] = UInt8(min(255.0, max(0.0, round(outB * a * 255.0))))
+        }
+        guard let outCG = ctx.makeImage() else { return source }
+        return NSImage(cgImage: outCG, size: source.size)
+    }
+
+    private func applyChoice(_ rawChoice: String?, theme rawTheme: String?, transientRestore: Bool, to dockTile: NSDockTile) {
         let pluginURL = Bundle(for: Self.self).bundleURL
         let image: NSImage?
-        if let customImage = Self.resolveIconImage(for: rawChoice, pluginBundleURL: pluginURL) {
+        if let customImage = Self.resolveIconImage(for: rawChoice, theme: rawTheme, pluginBundleURL: pluginURL) {
             image = customImage
         } else if transientRestore, (rawChoice == nil || rawChoice == "liquidGlass") {
             image = Self.resolveTransientDefaultIcon(pluginBundleURL: pluginURL)

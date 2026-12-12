@@ -3,41 +3,14 @@ import AppKit
 
 extension DataDirsView {
     var directorySearchField: some View {
-        HStack(spacing: 7) {
-            Image(systemName: "magnifyingglass")
-                .font(.system(size: 11.5))
-                .foregroundColor(.secondary.opacity(0.8))
-            TextField(
-                "搜索目录或路径…".localized,
-                text: $directorySearchText,
-                prompt: Text("搜索目录或路径…".localized).foregroundColor(.secondary.opacity(0.75))
-            )
-                .textFieldStyle(.plain)
-                .font(.system(size: 12))
-                .foregroundColor(.primary)
-                .onExitCommand { directorySearchText = "" }
-            if !directorySearchText.isEmpty {
-                Button { directorySearchText = "" } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.system(size: 12))
-                        .foregroundColor(.secondary)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("清除搜索".localized)
-            }
-            Text(String(format: "显示 %lld / %lld".localized, Int64(visibleLibraryItemCount), Int64(libraryItems.count)))
-                .font(.system(size: 11))
-                .monospacedDigit()
-                .foregroundColor(.secondary.opacity(0.8))
-                .fixedSize()
-        }
-        .padding(.horizontal, 10)
-        .frame(height: 28)
-        .background(Color.primary.opacity(0.03))
-        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.09), lineWidth: 0.5)
+        directorySearchField(visibleCount: visibleLibraryItemCount)
+    }
+
+    func directorySearchField(visibleCount: Int) -> some View {
+        AppInlineSearchField(
+            placeholder: "搜索目录或路径…".localized,
+            text: $directorySearchText,
+            trailingSummary: String(format: "显示 %lld / %lld".localized, Int64(visibleCount), Int64(libraryItems.count))
         )
     }
 
@@ -50,11 +23,11 @@ extension DataDirsView {
         ) {
             HStack(spacing: 5) {
                 Image(systemName: "line.3.horizontal.decrease")
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(AppIconMetrics.action)
                 Text("筛选".localized)
                 if hasActiveAppDataFilters {
                     Text("\(activeAppDataFilterCount)")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(AppTypography.captionSemibold)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(Color.accentColor.opacity(0.14))
@@ -67,44 +40,21 @@ extension DataDirsView {
     }
 
     var appDataSortMenu: some View {
-        sortMenu(selection: selectedAppDataSortMode) { selectedAppDataSortMode = $0 }
+        AppDataInlineGlassSortMenu(selectedMode: $selectedAppDataSortMode)
     }
 
-    private func sortMenu(selection: DataDirSortMode,
-                          onSelect: @escaping (DataDirSortMode) -> Void) -> some View {
-        Menu {
-            ForEach(DataDirSortMode.allCases, id: \.self) { mode in
-                Button(action: { onSelect(mode) }) {
-                    HStack {
-                        Text(mode.localizedTitle)
-                        Spacer()
-                        if selection == mode {
-                            Image(systemName: "checkmark")
-                        }
-                    }
+    private var toolDirectorySortBinding: Binding<DataDirSortMode> {
+        Binding(
+            get: { toolDirectorySortMode },
+            set: { newMode in
+                toolDirectorySortMode = newMode
+                switch newMode {
+                case .alphabetical:
+                    toolDirsSort = .nameAscending
+                case .size, .defaultOrder:
+                    toolDirsSort = .sizeDescending
                 }
             }
-        } label: {
-            HStack(spacing: 5) {
-                Image(systemName: "arrow.up.arrow.down")
-                    .font(.system(size: 11, weight: .medium))
-                Text(selection.localizedTitle)
-                    .font(.system(size: 12, weight: .medium))
-            }
-        }
-        .menuStyle(.borderlessButton)
-        .fixedSize()
-        .foregroundColor(.secondary)
-        .tint(.secondary)
-        .padding(.horizontal, 9)
-        .frame(height: 26)
-        .background(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(Color.primary.opacity(0.035))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
         )
     }
 
@@ -112,13 +62,13 @@ extension DataDirsView {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Text(String(format: "排序：%@".localized, selectedAppDataSortMode.localizedTitle))
-                    .font(.system(size: 11))
+                    .font(AppTypography.caption)
                     .foregroundColor(.secondary)
 
                 if hasActiveAppDataFilters {
                     Button("清除筛选".localized, action: clearAppDataFilters)
                         .buttonStyle(.link)
-                        .font(.system(size: 11))
+                        .font(AppTypography.caption)
                 }
 
                 Spacer()
@@ -127,14 +77,13 @@ extension DataDirsView {
             if hasActiveAppDataFilters {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        ForEach(activeAppDataFilterLabels, id: \.self) { label in
+                        ForEach(Array(activeAppDataFilterLabels.enumerated()), id: \.offset) { _, label in
                             Text(label)
-                                .font(.system(size: 11, weight: .medium))
+                                .font(AppTypography.captionMedium)
                                 .foregroundColor(.secondary)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(Color.primary.opacity(0.06))
-                                .clipShape(Capsule())
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 3.5)
+                                .appVectorGlassCapsule()
                         }
                     }
                 }
@@ -146,12 +95,12 @@ extension DataDirsView {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Text("筛选应用数据".localized)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(AppTypography.cardTitle)
                 Spacer()
                 if hasActiveAppDataFilters {
                     Button("清除筛选".localized, action: clearAppDataFilters)
                         .buttonStyle(.link)
-                        .font(.system(size: 11))
+                        .font(AppTypography.caption)
                 }
             }
 
@@ -161,7 +110,7 @@ extension DataDirsView {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("迁移建议".localized)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(AppTypography.captionSemibold)
                             .foregroundColor(.secondary)
                         ForEach(DataDirPriority.allCases, id: \.self) { priority in
                             Toggle(priority.localizedTitle, isOn: priorityFilterBinding(priority))
@@ -170,18 +119,18 @@ extension DataDirsView {
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("链接状态".localized)
-                            .font(.system(size: 11, weight: .semibold))
+                        Text("迁移状态".localized)
+                            .font(AppTypography.captionSemibold)
                             .foregroundColor(.secondary)
                         ForEach(appDataStatusOrder, id: \.self) { status in
-                            Toggle(DataDirStatus.localized(status), isOn: statusFilterBinding(status))
+                            Toggle(filterStatusTitle(for: status), isOn: statusFilterBinding(status))
                                 .toggleStyle(.checkbox)
                         }
                     }
 
                     VStack(alignment: .leading, spacing: 10) {
                         Text("数据类型".localized)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(AppTypography.captionSemibold)
                             .foregroundColor(.secondary)
                         ForEach(appDataFilterTypes, id: \.self) { type in
                             Toggle(type.localizedTitle, isOn: typeFilterBinding(type))
@@ -203,7 +152,7 @@ extension DataDirsView {
                 statsSummary(items: items, allItems: dotFolderItems, readIssues: dotFolderReadIssues)
             } trailing: {
                 HStack(spacing: 8) {
-                    sortMenu(selection: toolDirectorySortMode) { toolDirectorySortMode = $0 }
+                    AppDataInlineGlassSortMenu(selectedMode: toolDirectorySortBinding, compact: true)
                     ToolDirectoryVisibilityChips(
                         showZeroByteDirectories: $showZeroByteDirectories,
                         showNonMigratableDirectories: $showNonMigratableToolDirectories
@@ -215,9 +164,9 @@ extension DataDirsView {
                 directoryReadWarning(issues: dotFolderReadFailures)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 12)
-        .padding(.bottom, 8)
+        .padding(.horizontal, 8)
+        .padding(.top, 3)
+        .padding(.bottom, 5)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -292,13 +241,13 @@ extension DataDirsView {
                 .help("AppPorts 读取邮件、信息等受保护的应用数据目录需要它。请在「系统设置 › 隐私与安全性 › 完全磁盘访问权限」里勾选 AppPorts。".localized)
             }
         }
-        .font(.system(size: 12))
+        .font(AppTypography.secondary)
     }
 
     func appIdentityWarning(issue: AppIdentityIssue) -> some View {
         HStack(alignment: .top, spacing: 8) {
             Image(systemName: "exclamationmark.circle")
-                .foregroundColor(.orange)
+                .foregroundColor(AppPalette.danger)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text("应用信息读取失败，以下结果可能不完整。".localized)
@@ -309,9 +258,153 @@ extension DataDirsView {
             .foregroundColor(.secondary)
             .fixedSize(horizontal: false, vertical: true)
         }
-        .font(.system(size: 12))
+        .font(AppTypography.secondary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .appLiquidGlassCard(cornerRadius: 9, tint: AppPalette.danger)
         .help(issue.url.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
         .accessibilityElement(children: .combine)
     }
 
+    private struct AppDataInlineGlassSortMenu: View {
+        @Binding var selectedMode: DataDirSortMode
+        var compact: Bool = false
+        @State private var isHovered = false
+        @Environment(\.isEnabled) private var isEnabled
+
+        var body: some View {
+            let fg: Color = isEnabled ? (isHovered ? .primary : .secondary) : .secondary.opacity(0.48)
+            Menu {
+                ForEach(DataDirSortMode.allCases, id: \.self) { mode in
+                    Button(action: { selectedMode = mode }) {
+                        HStack {
+                            Text(mode.localizedTitle)
+                            Spacer()
+                            if selectedMode == mode {
+                                Image(systemName: "checkmark")
+                            }
+                        }
+                    }
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(compact ? AppIconMetrics.badge : AppIconMetrics.action)
+                    Text(selectedMode.localizedTitle)
+                        .font(AppTypography.secondaryMedium)
+                }
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .foregroundColor(fg)
+            .tint(fg)
+            .padding(.horizontal, compact ? 9 : 11)
+            .frame(height: compact ? 26 : 30)
+            .appLiquidGlassCapsule(
+                interactive: true,
+                isHovered: isHovered,
+                isEnabled: isEnabled
+            )
+            .contentShape(Capsule())
+            .onHover { isHovered = $0 }
+            .help(String(format: "排序：%@".localized, selectedMode.localizedTitle))
+        }
+    }
+
+    // MARK: - 工具目录悬浮底部操作栏
+
+    func pruneHiddenToolDirSelections() {
+        selectedToolDirIDs.formIntersection(Set(filteredDotFolderItems.map(\.id)))
+    }
+
+    func isToolDirItemMigratable(_ item: DataDirItem) -> Bool {
+        guard item.isMigratable,
+              item.status != DataDirStatus.parentRestricted,
+              item.status == DataDirStatus.local || item.status == DataDirStatus.restored,
+              activeJob(for: item) == nil else { return false }
+        return true
+    }
+
+    func isToolDirItemRestorable(_ item: DataDirItem) -> Bool {
+        guard activeJob(for: item) == nil else { return false }
+        if DataDirStatus.mountStatuses.contains(item.status) { return true }
+        if !item.isMigratable && item.hasMountTransferRecord { return true }
+        return item.canRestore
+    }
+
+    func isToolDirItemRelinkable(_ item: DataDirItem) -> Bool {
+        activeJob(for: item) == nil && item.status == "待接回" && item.linkedDestination != nil
+    }
+
+    @ViewBuilder
+    func toolDirsFloatingActionBar(visibleItems: [DataDirItem]) -> some View {
+        let selectedItems = visibleItems.filter { selectedToolDirIDs.contains($0.id) }
+        let migratable = selectedItems.filter(isToolDirItemMigratable)
+        let restorable = selectedItems.filter(isToolDirItemRestorable)
+        let relinkable = selectedItems.filter(isToolDirItemRelinkable)
+
+        AppPaneActionBar(animationToken: selectedToolDirIDs.count) {
+            if !selectedToolDirIDs.isEmpty {
+                AppPaneSelectionChip(
+                    text: "%lld 个目录".localizedFormat(Int64(selectedToolDirIDs.count)),
+                    onClear: { selectedToolDirIDs.removeAll() }
+                )
+            }
+        } trailing: {
+            switch toolDirsScopeFilter {
+            case .local:
+                Button {
+                    performSelectedToolDirsMigration(migratable)
+                } label: {
+                    HStack(spacing: 6) {
+                        Text(toolDirsMigrateTitle(selected: selectedItems, migratable: migratable))
+                        Image(systemName: "arrow.right").font(AppIconMetrics.action)
+                    }
+                    .frame(minWidth: 108)
+                }
+                .buttonStyle(AppListPrimaryButtonStyle())
+                .disabled(migratable.isEmpty)
+            case .migrated:
+                Button {
+                    performSelectedToolDirsRestore(restorable)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "arrow.uturn.backward").font(AppIconMetrics.action)
+                        Text(restorable.count > 1
+                             ? "还原 %lld 个文件夹".localizedFormat(Int64(restorable.count))
+                             : "还原到本地".localized)
+                    }
+                    .frame(minWidth: 104)
+                }
+                .buttonStyle(AppListPrimaryButtonStyle())
+                .disabled(restorable.isEmpty)
+
+                if visibleItems.contains(where: { $0.status == "待接回" }) {
+                    Button {
+                        performSelectedToolDirsRelink(relinkable)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "link").font(AppIconMetrics.action)
+                            Text(relinkable.count > 1
+                                 ? "恢复 %lld 个目录连接".localizedFormat(Int64(relinkable.count))
+                                 : "恢复连接".localized)
+                        }
+                        .frame(minWidth: 96)
+                    }
+                    .buttonStyle(AppListPrimaryButtonStyle())
+                    .disabled(relinkable.isEmpty)
+                }
+            }
+        }
+    }
+
+    private func toolDirsMigrateTitle(selected: [DataDirItem], migratable: [DataDirItem]) -> String {
+        if selected.isEmpty { return "迁移到外部".localized }
+        if migratable.isEmpty {
+            if selected.contains(where: { activeJob(for: $0) != nil }) { return "查看进度".localized }
+            return "不可迁移".localized
+        }
+        if migratable.count == 1 { return "迁移到外部".localized }
+        return "迁移 %lld 个文件夹".localizedFormat(Int64(migratable.count))
+    }
 }

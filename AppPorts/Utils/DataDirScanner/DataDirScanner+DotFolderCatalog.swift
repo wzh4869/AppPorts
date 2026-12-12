@@ -209,7 +209,8 @@ extension DataDirScanner {
             name: "Docker CLI 配置",
             relativePath: ".docker",
             priority: .optional,
-            description: "Docker Desktop CLI 配置和上下文"
+            description: "Docker Desktop CLI 配置和上下文",
+            isMigrationDiscouraged: true
         ),
         KnownDotFolder(
             name: "OpenClaw 数据",
@@ -342,7 +343,8 @@ extension DataDirScanner {
             priority: .optional,
             description: ".local 下的库与共享数据",
             isMigratable: false,
-            nonMigratableReason: "该目录与工具运行环境耦合，整体迁移可能导致命令行工具失效"
+            nonMigratableReason: "该目录与工具运行环境耦合，整体迁移可能导致命令行工具失效",
+            isMigrationDiscouraged: true
         ),
         KnownDotFolder(
             name: ".config（工具配置）",
@@ -350,7 +352,8 @@ extension DataDirScanner {
             priority: .critical,
             description: "多个命令行工具的配置目录，包含硬编码路径",
             isMigratable: false,
-            nonMigratableReason: "该目录包含绝对路径配置，整体迁移可能导致工具配置失效"
+            nonMigratableReason: "该目录包含绝对路径配置，整体迁移可能导致工具配置失效",
+            isMigrationDiscouraged: true
         ),
     ]
 

@@ -1,0 +1,176 @@
+import SwiftUI
+
+enum AppSettingsStyle {
+    static let canvasBackground = AppSurfaceColors.canvas
+    static let background = AppSurfaceColors.content
+    static let border = Color(nsColor: .separatorColor).opacity(0.7)
+    static let success = AppPalette.success
+    static let warning = AppPalette.warning
+    static let error = AppPalette.danger
+    static let gap: CGFloat = 16
+    static let contentInset: CGFloat = 24
+    static let panelInset: CGFloat = 16
+    static let sectionGap: CGFloat = 12
+    static let rowGap: CGFloat = 8
+    static let relatedGap: CGFloat = 4
+    static let minimumColumnWidth: CGFloat = 350
+    static let maxContentWidth: CGFloat = 760
+    static let groupSpacing: CGFloat = 18
+    static let rowHorizontalPadding: CGFloat = 16
+    static let rowVerticalPadding: CGFloat = 11
+    static let minimumRowHeight: CGFloat = 48
+    static let applicationIconSize: CGFloat = 48
+    static let bodyFont = AppTypography.body
+    static let controlSize = ControlSize.regular
+    static let sectionFont = AppTypography.paneTitle
+    static let rowFont = AppTypography.rowTitle
+    static let secondaryFont = AppTypography.secondary
+}
+
+struct AppSettingsPanelStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(AppSettingsStyle.bodyFont)
+            .controlSize(AppSettingsStyle.controlSize)
+            .buttonStyle(.bordered)
+            .padding(AppSettingsStyle.panelInset)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .appLiquidGlassCard(cornerRadius: 12)
+    }
+}
+
+struct AppSettingsCard<Content: View>: View {
+    let content: Content
+
+    init(@ViewBuilder content: () -> Content) {
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            content
+        }
+        .font(AppSettingsStyle.bodyFont)
+        .controlSize(AppSettingsStyle.controlSize)
+        .buttonStyle(.bordered)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .appLiquidGlassCard(cornerRadius: 12)
+    }
+}
+
+struct AppSettingsGroup<HeaderAccessory: View, Content: View>: View {
+    let title: String
+    let headerAccessory: HeaderAccessory
+    let content: Content
+
+    init(
+        title: String,
+        @ViewBuilder headerAccessory: () -> HeaderAccessory,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.title = title
+        self.headerAccessory = headerAccessory()
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: AppSettingsStyle.rowGap) {
+                Text(title)
+                    .font(AppTypography.groupHeader)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                headerAccessory
+            }
+            .padding(.horizontal, 4)
+
+            AppSettingsCard {
+                content
+            }
+        }
+        .font(AppSettingsStyle.bodyFont)
+        .controlSize(AppSettingsStyle.controlSize)
+        .buttonStyle(.bordered)
+    }
+}
+
+extension AppSettingsGroup where HeaderAccessory == EmptyView {
+    init(title: String, @ViewBuilder content: () -> Content) {
+        self.init(title: title, headerAccessory: { EmptyView() }, content: content)
+    }
+}
+
+struct AppSettingsRow<Control: View>: View {
+    let title: String
+    var badge: String? = nil
+    let detail: String
+    var alignment: VerticalAlignment = .center
+    let control: Control
+
+    init(
+        title: String,
+        badge: String? = nil,
+        detail: String = "",
+        alignment: VerticalAlignment = .center,
+        @ViewBuilder control: () -> Control
+    ) {
+        self.title = title
+        self.badge = badge
+        self.detail = detail
+        self.alignment = alignment
+        self.control = control()
+    }
+
+    var body: some View {
+        HStack(alignment: alignment, spacing: AppSettingsStyle.gap) {
+            VStack(alignment: .leading, spacing: AppSettingsStyle.relatedGap) {
+                HStack(alignment: .center, spacing: 6) {
+                    Text(title).font(AppSettingsStyle.rowFont)
+                    if let badge, !badge.isEmpty {
+                        Text(verbatim: badge)
+                            .font(AppTypography.captionSemibold)
+                            .tracking(0.4)
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6.5)
+                            .padding(.vertical, 2)
+                            .appVectorGlassCapsule()
+                    }
+                }
+                if !detail.isEmpty {
+                    Text(detail)
+                        .font(AppSettingsStyle.secondaryFont)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            control
+                .fixedSize()
+        }
+        .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+        .padding(.vertical, AppSettingsStyle.rowVerticalPadding)
+        .frame(minHeight: AppSettingsStyle.minimumRowHeight)
+    }
+}
+
+struct AppSettingsToggle: View {
+    let title: String
+    var badge: String? = nil
+    let detail: String
+    @Binding var isOn: Bool
+
+    private var accessibilityTitle: String {
+        guard let badge, !badge.isEmpty else { return title }
+        return "\(title) (\(badge))"
+    }
+
+    var body: some View {
+        AppSettingsRow(title: title, badge: badge, detail: detail) {
+            Toggle(accessibilityTitle, isOn: $isOn)
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .accessibilityHint(detail)
+        }
+    }
+}

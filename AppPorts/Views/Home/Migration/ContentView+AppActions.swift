@@ -41,7 +41,7 @@ extension ContentView {
                 onChoice(ordinary, [])
             })
         }
-        return WarningSheetRequest(title: "应用本体迁移需要确认".localized, tint: .orange,
+        return WarningSheetRequest(title: "应用本体迁移需要确认".localized, tint: AppPalette.danger,
             intro: String(format: "以下应用默认保留在本机。迁出后，应用或依赖它的工具可能无法正常工作。\n\n%@".localized, names),
             actions: actions)
     }
@@ -62,7 +62,7 @@ extension ContentView {
     func executeBatchLinkIn(apps: [AppItem], lockExternal: Bool) {
         for (index, app) in apps.enumerated() {
             let destination = localAppsURL.appendingPathComponent(app.path.lastPathComponent)
-            MigrationTaskCenter.shared.submit(title: "链接回本地".localized + " · " + app.displayName,
+            MigrationTaskCenter.shared.submit(title: "创建本地入口".localized + " · " + app.displayName,
                 category: .apps,
                 resources: MigrationResources.application(paths: [app.path, app.displayURL, destination], appURL: app.displayURL),
                 presentDetails: index == 0, operation: { progress in
@@ -78,6 +78,21 @@ extension ContentView {
         selectedExternalApps.removeAll()
     }
     
+    func confirmDeleteLink(app: AppItem) {
+        let deleteTitle = app.status == AppStatus.orphanedLink ? "清理失效本地入口".localized : "删除本地入口".localized
+        deleteLinkConfirmationRequest = WarningSheetRequest(
+            title: deleteTitle,
+            icon: "trash",
+            tint: AppPalette.danger,
+            intro: String(format: "确定删除「%@」的本地入口吗？外部应用文件会保留。".localized, app.displayName),
+            actions: [
+                WarningAction("直接删除".localized, style: .destructive) {
+                    performDeleteLink(app: app)
+                }
+            ]
+        )
+    }
+
     func performDeleteLink(app: AppItem) {
         if let job = activeJob(for: app) { migrationTasks.openJobDetail(job); return }
         guard let activityToken = operationState.begin() else { return }
@@ -228,7 +243,7 @@ extension ContentView {
         if validCount <= 1 {
             return "迁移回本地".localized
         }
-        return "迁移 %lld 个应用".localizedFormat(Int64(validCount))
+        return "迁回 %lld 个应用".localizedFormat(Int64(validCount))
     }
     
     // MARK: - 独立签名与官方修复

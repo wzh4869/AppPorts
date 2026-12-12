@@ -5,48 +5,76 @@ extension DataDirsView {
     // MARK: - 工具目录 Tab
 
     var toolDirsContent: some View {
-        VStack(spacing: 0) {
-            // 统计栏
-            if !dotFolderItems.isEmpty {
-                statsBar(items: filteredDotFolderItems)
-            }
+        let visibleItems = filteredDotFolderItems
+        let hasActiveTasks = migrationTasks.hasUnfinishedJobs
+        return AppAlignedTableContainer {
+            VStack(spacing: 0) {
+                // 统计栏
+                if !dotFolderItems.isEmpty {
+                    statsBar(items: visibleItems)
+                }
 
-            HStack(spacing: 12) {
-                Text("名称".localized)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Text("大小".localized + " · " + "状态".localized)
-                    .frame(width: 110, alignment: .trailing)
-                Text("操作".localized)
-                    .frame(width: 96, alignment: .trailing)
-            }
-            .font(.system(size: 11, weight: .medium))
-            .foregroundColor(.secondary)
-            .padding(.horizontal, 16)
-            .frame(height: 30)
-            .background(Color.primary.opacity(0.03))
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .padding(.horizontal, 12)
-            .padding(.top, dotFolderItems.isEmpty ? 10 : 0)
-            .padding(.bottom, 4)
+                AppTableColumnHeaderBar(
+                    leadingInset: 20,
+                    trailingInset: 20,
+                    horizontalMargin: 4,
+                    topPadding: dotFolderItems.isEmpty ? 4 : 2
+                ) {
+                    ToolDirListColumns {
+                        AppSortableColumnButton(
+                            title: "名称".localized,
+                            isSelected: toolDirectorySortMode == .alphabetical,
+                            ascending: toolDirsSort != .nameDescending,
+                            alignment: .leading
+                        ) {
+                            if toolDirectorySortMode == .alphabetical {
+                                toolDirsSort = toolDirsSort == .nameDescending ? .nameAscending : .nameDescending
+                            } else {
+                                toolDirectorySortMode = .alphabetical
+                                toolDirsSort = .nameAscending
+                            }
+                        }
+                    } size: {
+                        AppSortableColumnButton(
+                            title: "大小".localized,
+                            isSelected: toolDirectorySortMode == .size,
+                            ascending: toolDirsSort == .sizeAscending,
+                            alignment: .trailing,
+                            showsLeadingDivider: true
+                        ) {
+                            if toolDirectorySortMode == .size {
+                                toolDirsSort = toolDirsSort == .sizeAscending ? .sizeDescending : .sizeAscending
+                            } else {
+                                toolDirectorySortMode = .size
+                                toolDirsSort = .sizeDescending
+                            }
+                        }
+                    } actions: {
+                        Color.clear.frame(height: 1)
+                    }
+                }
 
-            // 列表
-            ZStack {
-                AppSurfaceColors.content.ignoresSafeArea()
-
-                if isScanning && dotFolderItems.isEmpty {
-                    loadingView
-                } else if dotFolderItems.isEmpty {
-                    ContentView.EmptyStateView(icon: "folder.badge.questionmark", text: "未发现已知工具目录".localized)
-                } else if filteredDotFolderItems.isEmpty {
-                    ContentView.EmptyStateView(icon: "line.3.horizontal.decrease.circle", text: "没有匹配当前筛选条件的数据目录".localized)
-                } else {
-                    ScrollView {
-                        LazyVStack(spacing: 4) {
-                            ForEach(filteredDotFolderItems) { item in
-                                let activeJob = activeJob(for: item)
+                // 列表
+                Group {
+                    if isScanning && dotFolderItems.isEmpty {
+                        loadingView
+                    } else if dotFolderItems.isEmpty {
+                        ContentView.EmptyStateView(icon: "folder.badge.questionmark", text: "未发现已知工具目录".localized)
+                    } else if visibleItems.isEmpty {
+                        let isSearchEmpty = !toolDirsSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        if !isSearchEmpty && toolDirsScopeFilter == .migrated {
+                            ContentView.EmptyStateView(icon: "server.rack", text: "暂无已迁出的工具目录".localized)
+                        } else {
+                            ContentView.EmptyStateView(icon: "line.3.horizontal.decrease.circle", text: "没有匹配当前筛选条件的数据目录".localized)
+                        }
+                    } else {
+                        List(selection: $selectedToolDirIDs) {
+                            ForEach(Array(visibleItems.enumerated()), id: \.element.id) { indexed in
+                                let item = indexed.element
+                                let activeJob = hasActiveTasks ? activeJob(for: item) : nil
                                 DataDirRowView(
                                     item: item,
-                                    isSelected: selectedItemID == item.id,
+                                    isSelected: selectedToolDirIDs.contains(item.id),
                                     onMigrate: { askMigrate($0) },
                                     onRestore: { askRestore($0) },
                                     onManageExistingLink: { askManageExistingLink($0) },
@@ -56,27 +84,79 @@ extension DataDirsView {
                                     onMount: { performMount($0) },
                                     onUnmount: { performUnmount($0) },
                                     onMountRestore: { askMountRestore($0) },
+                                    classicModeActive: classicModeActive,
                                     prefersMountMigration: externalDrivePrefersMountMigration,
                                     activeStatus: activeJob?.badgeStatus,
                                     onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
                                 )
-                                .onTapGesture { selectedItemID = item.id }
-                                .padding(.horizontal, 12)
+                                .tag(item.id)
+                                .listRowInsets(EdgeInsets(top: 3, leading: 4, bottom: 3, trailing: 4))
+                                .modifier(AppListRowAppearance(
+                                    isSelected: selectedToolDirIDs.contains(item.id),
+                                    index: indexed.offset
+                                ))
+                                .modifier(ContentView.RowSeparatorVisibility())
                             }
                         }
-                        .padding(.vertical, 4)
+                        .listStyle(.plain)
+                        .background(AppListSelectionAppearance(onClearSelection: {
+                            withAnimation(AppMotion.rowSelection) {
+                                selectedToolDirIDs.removeAll()
+                            }
+                        }))
+                        .modifier(ContentView.TransparentListBackground())
                     }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    toolDirsFloatingActionBar(visibleItems: visibleItems)
                 }
             }
         }
-        .modifier(AppListPanelStyle())
+        .onAppear {
+            pruneHiddenToolDirSelections()
+            publishToolDirCounts()
+        }
+        .onChange(of: dotFolderItems) { _ in
+            pruneHiddenToolDirSelections()
+            publishToolDirCounts()
+        }
+        .onChange(of: toolDirsScopeFilter) { _ in
+            pruneHiddenToolDirSelections()
+        }
+        .onChange(of: toolDirsSearchText) { _ in
+            pruneHiddenToolDirSelections()
+            publishToolDirCounts()
+        }
+        .onChange(of: showZeroByteDirectories) { _ in
+            pruneHiddenToolDirSelections()
+            publishToolDirCounts()
+        }
+        .onChange(of: showNonMigratableToolDirectories) { _ in
+            pruneHiddenToolDirSelections()
+            publishToolDirCounts()
+        }
+        .onChange(of: isScanning) { _ in publishToolDirCounts() }
     }
 
     // MARK: - 应用数据 Tab
 
+    private var selectedAppIDBinding: Binding<String?> {
+        Binding(
+            get: { selectedApp?.id },
+            set: { nextID in
+                guard nextID != selectedApp?.id else { return }
+                let resolved = nextID.flatMap { id in localApps.first(where: { $0.id == id }) }
+                withAnimation(AppMotion.rowSelection) {
+                    selectedApp = resolved
+                }
+            }
+        )
+    }
+
     var appDirsContent: some View {
         HSplitView {
-            // 左侧：应用选择列表
+            // 左侧：应用选择列表（原生单元格回收 List + 缓存排序结果）
             VStack(spacing: 0) {
                 if localApps.isEmpty {
                     if isScanningApps {
@@ -85,73 +165,59 @@ extension DataDirsView {
                         ContentView.EmptyStateView(icon: "app.dashed", text: "无本地应用".localized)
                     }
                 } else {
-                    let filteredApps = localApps.filter { app in
-                        appSearchText.isEmpty || app.displayName.localizedCaseInsensitiveContains(appSearchText) || app.name.localizedCaseInsensitiveContains(appSearchText)
-                    }
-                    let orderedApps = AppDataAppListSorter.ordered(
-                        filteredApps,
-                        mode: appListSortMode,
-                        migratedAppDataIDs: migratedAppDataIDs,
-                        summaries: appDataSizeSummaries
-                    )
-                    ScrollView {
-                        LazyVStack(spacing: 4) {
+                    let orderedApps = cachedOrderedLeftPaneApps
+                    if orderedApps.isEmpty {
+                        let hasSearch = !appSearchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        if hasSearch {
+                            ContentView.EmptyStateView(icon: "doc.text.magnifyingglass", text: "未找到匹配应用".localized)
+                        } else if appDataScopeFilter == .migrated {
+                            ContentView.EmptyStateView(icon: "server.rack", text: "暂无已迁移数据的应用".localized)
+                        } else {
+                            ContentView.EmptyStateView(icon: "app.dashed", text: "无本地应用".localized)
+                        }
+                    } else {
+                        List(selection: selectedAppIDBinding) {
                             ForEach(orderedApps, id: \.id) { app in
                                 let rowSummary = appDataSizeSummaries[app.id]
-                                Button {
-                                    selectedApp = app
-                                } label: {
-                                    AppListRow(
-                                        app: app,
-                                        isSelected: selectedApp?.id == app.id,
-                                        hasMigratedData: migratedAppDataIDs.contains(app.id),
-                                        sizeSummary: rowSummary,
-                                        isSizing: isBatchSizingApps
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(app.displayName)
-                                .accessibilityValue(AppListRow.accessibilitySizeDescription(for: rowSummary, hasMigratedData: migratedAppDataIDs.contains(app.id)))
-                                .accessibilityAddTraits(selectedApp?.id == app.id ? .isSelected : [])
+                                let isRowSelected = selectedApp?.id == app.id
+                                AppListRow(
+                                    app: app,
+                                    isSelected: isRowSelected,
+                                    hasMigratedData: migratedAppDataIDs.contains(app.id),
+                                    sizeSummary: rowSummary,
+                                    isSizing: isBatchSizingApps
+                                )
+                                .tag(app.id)
+                                .listRowInsets(EdgeInsets(top: 2, leading: 2, bottom: 2, trailing: 6))
+                                .modifier(AppListRowAppearance(
+                                    isSelected: isRowSelected,
+                                    cornerRadius: 10,
+                                    horizontalInset: 2,
+                                    verticalInset: 2
+                                ))
+                                .modifier(ContentView.RowSeparatorVisibility())
                             }
                         }
-                        .padding(.top, 10)
-                        .padding(.bottom, 12)
-                        .padding(.horizontal, 12)
+                        .listStyle(.plain)
+                        .padding(.top, 2)
+                        .background(AppListSelectionAppearance(onClearSelection: {
+                            withAnimation(AppMotion.rowSelection) {
+                                selectedApp = nil
+                            }
+                        }))
+                        .modifier(ContentView.TransparentListBackground())
                     }
                 }
             }
             .frame(minWidth: 200, maxWidth: 280)
             .frame(maxHeight: .infinity, alignment: .top)
-            .onChange(of: selectedApp?.path) { _ in
-                requestedRestoredPaths = nil
-                selectedAppIsWeChat = false
-                directorySearchText = ""
-                directoryRevealRequest = nil
-                summaryFilter = nil
-                if let app = selectedApp { scanLibraryDirs(for: app) }
-                else { clearAppDataSelection() }
-            }
-            .onChange(of: localApps) { newApps in
-                let tokens = newApps.map(LocalAppIdentityToken.init)
-                guard tokens != lastObservedAppIdentities else { return }
-                lastObservedAppIdentities = tokens
-                // 重签名/迁移后刷新 selectedApp，避免持有旧的 isResigned 等字段
-                // 更新应用展示信息和迁移标记，不因后台列表更新重新扫描数据目录。
-                refreshOperationRecords()
-                if let selected = selectedApp,
-                   let refreshed = newApps.first(where: { $0.path == selected.path }) {
-                    selectedApp = refreshed
-                }
-                let currentIDs = Set(newApps.map(\.id))
-                if currentIDs != completedBatchSizedAppIDs,
-                   !(isBatchSizingApps && currentIDs == inFlightBatchSizedAppIDs),
-                   isVisible, selectedTab == .appDirs {
-                    scanAppListSizes(forceSizeRefresh: false)
-                }
-            }
 
             // 右侧：关联数据目录
+            let hasSelection = selectedApp != nil
+            let matchingIDs = hasSelection && !libraryItems.isEmpty ? Set(filteredLibraryItems.map(\.id)) : []
+            let groups = hasSelection && !libraryItems.isEmpty ? makeGroupedLibraryItems(matchingIDs: matchingIDs) : []
+            let visibleCount = groups.reduce(0) { $0 + DataDirTree.rows(in: $1.items).count }
+            let hasActiveTasks = migrationTasks.hasUnfinishedJobs
             VStack(spacing: 0) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(spacing: 10) {
@@ -164,34 +230,40 @@ extension DataDirsView {
                                 Text("请从左侧选择应用".localized)
                             }
                         }
-                        .font(.system(size: 14, weight: .semibold))
+                        .font(AppTypography.paneTitle)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         if selectedAppIsWeChat {
-                            Toggle("微信账号拆分迁移".localized, isOn: partialWeChatMigrationBinding)
+                            Toggle("按微信账号单独迁移".localized, isOn: partialWeChatMigrationBinding)
                                 .toggleStyle(.switch)
                                 .controlSize(.small)
-                                .font(.system(size: 12))
+                                .font(AppTypography.secondary)
                                 .fixedSize()
                         }
                         Spacer(minLength: 8)
                         if let app = selectedApp {
-                            if app.isResigned, !app.needsSignatureAttention, let onRestoreSignature {
-                                Button(action: { onRestoreSignature(app) }) {
-                                    Label("恢复原始签名".localized, systemImage: "arrow.counterclockwise")
+                            AppLiquidGlassGroup(spacing: 6) {
+                                HStack(spacing: 6) {
+                                    if app.isResigned, !app.needsSignatureAttention, let onRestoreSignature {
+                                        AppRowActionButton(
+                                            title: "恢复原始签名".localized,
+                                            icon: "arrow.counterclockwise",
+                                            role: .secondary,
+                                            helpText: "恢复选中应用的原始代码签名".localized
+                                        ) {
+                                            onRestoreSignature(app)
+                                        }
+                                    }
+                                    appDataSortMenu
+                                    appDataVisibilityButton
+                                    appDataFilterButton
                                 }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                                .help("恢复选中应用的原始代码签名".localized)
                             }
-                            appDataSortMenu
-                            appDataVisibilityButton
-                            appDataFilterButton
                         }
                     }
 
                     if selectedApp != nil {
-                        directorySearchField
+                        directorySearchField(visibleCount: visibleCount)
                         if hasActiveAppDataFilters { appDataFilterSummary }
                         if !libraryItems.isEmpty || !libraryReadIssues.isEmpty || libraryIdentityIssue != nil {
                             appDataStatsRow
@@ -204,9 +276,9 @@ extension DataDirsView {
                         }
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 14)
-                .padding(.bottom, 10)
+                .padding(.horizontal, 10)
+                .padding(.top, 4)
+                .padding(.bottom, 8)
 
                 Divider()
                     .opacity(0.6)
@@ -215,9 +287,7 @@ extension DataDirsView {
                     signatureReplacedBanner(for: app)
                 }
 
-                ZStack {
-                    AppSurfaceColors.content.ignoresSafeArea()
-
+                Group {
                     if selectedApp == nil {
                         if isScanningApps {
                             ContentView.EmptyStateView(icon: "magnifyingglass", text: "正在扫描...".localized)
@@ -229,7 +299,7 @@ extension DataDirsView {
                             Text("权限不完整".localized)
                                 .foregroundColor(.secondary)
                             Button("检查访问权限".localized) { showReadinessCheck = true }
-                                .buttonStyle(.bordered)
+                                .buttonStyle(AppToolbarCapsuleButtonStyle())
                         }
                     } else if isScanning && libraryItems.isEmpty {
                         loadingView
@@ -241,56 +311,80 @@ extension DataDirsView {
                         } else {
                             ContentView.EmptyStateView(icon: "folder.badge.questionmark", text: "未找到关联数据目录".localized)
                         }
-                    } else if sortedFilteredLibraryItems.isEmpty {
+                    } else if matchingIDs.isEmpty {
                         ContentView.EmptyStateView(icon: "line.3.horizontal.decrease.circle", text: "没有匹配当前筛选条件的数据目录".localized)
                     } else {
                         AppDataDirectoryBrowser(
-                            groups: groupedLibraryItems,
-                            matchingItemIDs: Set(filteredLibraryItems.map(\.id)),
+                            groups: groups,
+                            matchingItemIDs: matchingIDs,
                             isFiltering: hasActiveAppDataFilters || !directorySearchText.isEmpty,
                             showLockedStructure: showLockedDirectoryStructure,
                             revealRequest: directoryRevealRequest,
-                            statusOverride: { activeJob(for: $0)?.badgeStatus },
+                            statusOverride: hasActiveTasks ? { activeJob(for: $0)?.badgeStatus } : nil,
                             actions: directoryOperationButtons
                         )
                     }
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .frame(minWidth: 340, maxWidth: .infinity)
             .frame(maxHeight: .infinity, alignment: .top)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(AppSurfaceColors.content)
+        .onAppear { publishAppDataCounts() }
+    }
+
+    func publishAppDataCounts() {
+        guard !(isScanningApps && localApps.isEmpty) else {
+            onAppDataCountsChanged?(nil, nil)
+            return
+        }
+        let counts = AppDataAppListSorter.scopeCounts(
+            for: localApps,
+            searchText: appSearchText,
+            migratedAppDataIDs: migratedAppDataIDs,
+            summaries: appDataSizeSummaries
+        )
+        onAppDataCountsChanged?(counts.unmigrated, counts.migrated)
     }
 
     // MARK: - 辅助子视图
 
     func signatureReplacedBanner(for app: AppItem) -> some View {
-        HStack(spacing: 10) {
-            Image(systemName: "exclamationmark.shield.fill")
-                .foregroundColor(app.signatureCheckUnavailable ? .orange : .red)
+        let accentColor = app.signatureCheckUnavailable ? AppPalette.warning : AppPalette.danger
+        return HStack(spacing: 10) {
+            Image(systemName: "exclamationmark.shield")
+                .font(AppIconMetrics.toolbar)
+                .foregroundColor(accentColor)
             Text(app.signatureCheckUnavailable
                  ? "暂时无法检查签名。请连接外置盘后重新检查；恢复备份已保留。".localized
-                 : "此应用的签名曾被 AppPorts 替换，在 macOS 27 上可能无法正常启动。如果它现在能正常启动，可以暂不处理；无法打开请根据右侧修复步骤恢复。".localized)
-                .font(.system(size: 12))
+                 : "此应用的签名曾被 AppPorts 替换，在 macOS 27 上可能无法正常启动。如果它现在能正常启动，可以暂不处理；无法打开请点击右侧「查看修复步骤」按引导恢复。".localized)
+                .font(AppTypography.secondary)
                 .foregroundColor(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer()
             if app.isResigned, let onRestoreSignature {
-                Button("恢复原始签名".localized) { onRestoreSignature(app) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .help("恢复选中应用的原始代码签名".localized)
+                AppRowActionButton(
+                    title: "恢复原始签名".localized,
+                    role: .secondary,
+                    helpText: "恢复选中应用的原始代码签名".localized
+                ) {
+                    onRestoreSignature(app)
+                }
             }
             if let onRepairSignature {
-                Button(app.signatureCheckUnavailable ? "检查签名".localized : "查看修复步骤".localized) { onRepairSignature(app) }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                AppRowActionButton(
+                    title: app.signatureCheckUnavailable ? "检查签名".localized : "查看修复步骤".localized,
+                    role: .primary
+                ) {
+                    onRepairSignature(app)
+                }
             }
         }
         .padding(10)
-        .background((app.signatureCheckUnavailable ? Color.orange : .red).opacity(0.06))
-        .overlay(Rectangle().frame(height: 1).foregroundColor((app.signatureCheckUnavailable ? Color.orange : .red).opacity(0.2)), alignment: .bottom)
+        .appLiquidGlassCard(cornerRadius: 10, tint: accentColor)
+        .padding(.horizontal, 12)
+        .padding(.top, 8)
     }
 
 }

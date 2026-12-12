@@ -50,20 +50,60 @@ struct ContentView: View {
         case apps, appDirs, toolDirs, customDirs
     }
     @FocusState var focusedToolbarSearch: ToolbarSearchTarget?
-    @State var appConnectionFilter: AppConnectionFilter = .all
+    @State var appFilterState = AppListFilterState()
+    @State var selectedAppsPane: AppsPaneMode = .local
+    @State var selectedCustomDirsPane: CustomDirsPaneMode = .local
+    @State var toolDirsScopeFilter: ToolDirsScopeFilter = .local
+    @State var appDataScopeFilter: AppDataScopeFilter = .unmigrated
 
-    enum AppConnectionFilter: CaseIterable {
-        case all, linked, unlinked
+    enum AppsPaneMode: String, CaseIterable, Hashable {
+        case local, external
 
         var title: String {
             switch self {
-            case .all: return "全部".localized
-            case .linked: return "已链接".localized
-            case .unlinked: return "未链接".localized
+            case .local: return "本地".localized
+            case .external: return "外部".localized
+            }
+        }
+
+        var helpText: String {
+            switch self {
+            case .local: return "Mac 本地应用".localized
+            case .external: return "外部应用库".localized
             }
         }
     }
-    
+
+    enum CustomDirsPaneMode: String, CaseIterable, Hashable {
+        case local, external
+
+        var title: String {
+            switch self {
+            case .local: return "本地".localized
+            case .external: return "外部".localized
+            }
+        }
+
+        var helpText: String {
+            switch self {
+            case .local: return "本地文件夹".localized
+            case .external: return "外部目录".localized
+            }
+        }
+    }
+
+    enum ToolDirsScopeFilter: String, CaseIterable, Hashable {
+        case local, migrated
+
+        var title: String {
+            switch self {
+            case .local: return "本地".localized
+            case .migrated: return "已迁出".localized
+            }
+        }
+    }
+
+
     let localAppsURL = URL(fileURLWithPath: "/Applications")
     @State var externalDriveURL: URL?
     @State var customLocalScanPaths: [String] = UserDefaults.standard.stringArray(forKey: "customLocalScanPaths") ?? []
@@ -99,6 +139,8 @@ struct ContentView: View {
     // 自更新应用迁移确认（Sparkle/Electron，锁定模式保护）
     @State var updateProtectionSelection: UpdateProtectionSelection?
     @State var appReplacementRequest: WarningSheetRequest?
+    @State var deleteLinkConfirmationRequest: WarningSheetRequest?
+    @StateObject var homeListRenderCache = HomeListRenderCache()
 
     
     // 进度弹窗状态
@@ -133,24 +175,30 @@ struct ContentView: View {
     @State var libraryVolumeObserver: AppLibraryVolumeObserver?
 
     enum SortOption {
-        case name, size
+        case name, status, size
     }
 
     enum AppListSort: String {
-        case nameAscending, nameDescending, sizeAscending, sizeDescending
+        case nameAscending, nameDescending
+        case statusAscending, statusDescending
+        case sizeAscending, sizeDescending
 
         var option: SortOption {
             switch self {
             case .nameAscending, .nameDescending: return .name
+            case .statusAscending, .statusDescending: return .status
             case .sizeAscending, .sizeDescending: return .size
             }
         }
 
-        var ascending: Bool { self == .nameAscending || self == .sizeAscending }
+        var ascending: Bool {
+            self == .nameAscending || self == .statusAscending || self == .sizeAscending
+        }
 
         mutating func select(_ option: SortOption) {
             switch option {
             case .name: self = self == .nameAscending ? .nameDescending : .nameAscending
+            case .status: self = self == .statusAscending ? .statusDescending : .statusAscending
             case .size: self = self == .sizeDescending ? .sizeAscending : .sizeDescending
             }
         }
@@ -209,6 +257,12 @@ struct ContentView: View {
     @AppStorage("appDataAppListSortMode") var appDataAppListSortModeRaw = AppDataAppListSortMode.size.rawValue
     @State var customDirsSearchText = ""
     @State var isCustomDirsScanning = false
+    @State var customDirsLocalCount: Int? = nil
+    @State var customDirsExternalCount: Int? = nil
+    @State var toolDirsLocalCount: Int? = nil
+    @State var toolDirsMigratedCount: Int? = nil
+    @State var appDataUnmigratedCount: Int? = nil
+    @State var appDataMigratedCount: Int? = nil
     @AppStorage(MigrationPreferences.classicDataMigrationKey) var classicDataMigrationEnabled = false
 
     // 签名被替换的应用：启动提醒与修复面板

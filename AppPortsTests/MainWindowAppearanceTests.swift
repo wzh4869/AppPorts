@@ -45,6 +45,32 @@ final class MainWindowAppearanceTests: XCTestCase {
         XCTAssertFalse(window.isMovableByWindowBackground)
     }
 
+    func testTrafficLightButtonsStayInsetInsideFloatingSidebarFrame() throws {
+        let window = makeWindow()
+        defer { window.close() }
+        window.contentView = MainWindowAppearance.WindowView()
+
+        func assertTrafficLightsInset() throws {
+            let close = try XCTUnwrap(window.standardWindowButton(.closeButton))
+            let miniaturize = try XCTUnwrap(window.standardWindowButton(.miniaturizeButton))
+            let zoom = try XCTUnwrap(window.standardWindowButton(.zoomButton))
+            let titlebar = try XCTUnwrap(close.superview)
+            for (index, button) in [close, miniaturize, zoom].enumerated() {
+                let expectedX = MainWindowTrafficLightLayout.leadingInset + CGFloat(index) * MainWindowTrafficLightLayout.buttonStride
+                let topDistance = titlebar.isFlipped
+                    ? button.frame.minY
+                    : (titlebar.bounds.height - button.frame.maxY)
+                XCTAssertEqual(button.frame.minX, expectedX, accuracy: 1.0)
+                XCTAssertEqual(topDistance, MainWindowTrafficLightLayout.topInset, accuracy: 1.0)
+            }
+        }
+
+        try assertTrafficLightsInset()
+        window.setContentSize(NSSize(width: 1080, height: 700))
+        window.layoutIfNeeded()
+        try assertTrafficLightsInset()
+    }
+
     func testAppearanceMappingCoversSystemLightDarkAndFallback() {
         XCTAssertNil(MainWindowAppearance.nsAppearance(for: "system"))
         XCTAssertNil(MainWindowAppearance.nsAppearance(for: nil))

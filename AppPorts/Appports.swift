@@ -10,21 +10,7 @@ import Combine
 
 // MARK: - 应用入口
 
-/// AppPorts 应用的主入口点
-///
-/// 负责应用的初始化和主窗口配置。主要功能：
-/// - 🚀 应用启动时记录系统诊断信息
-/// - 🌐 全局语言管理（20+ 语言支持）
-/// - 📝 自定义菜单栏（关于、语言、日志）
-/// - 👋 首次启动欢迎界面
-///
-/// ## 应用流程
-/// 1. 启动 -> 记录系统信息
-/// 2. 显示欢迎界面（首次启动）
-/// 3. 用户确认权限 -> 进入主界面
-///
-/// - Note: 使用 `@main` 标记为 SwiftUI 应用的入口点
-/// App 生命周期代理
+/// AppPorts 应用的主入口点与生命周期代理
 @MainActor
 class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var aboutWindowController = AboutWindowController.shared
@@ -175,6 +161,7 @@ struct AppMoverApp: App {
 
             .environment(\.locale, languageManager.locale)
             .environment(\.layoutDirection, languageManager.layoutDirection)
+            .modifier(AppGlassThemeEnvironmentModifier())
 
             .id(languageManager.language)
             .frame(idealWidth: initialSize.width, idealHeight: initialSize.height)
@@ -210,7 +197,7 @@ struct AppMoverApp: App {
 
                 Divider()
                 Text(AppLanguageCatalog.aiSectionTitle)
-                    .font(.caption)
+                    .font(AppTypography.caption)
                     .foregroundColor(.secondary)
                 
                 ForEach(AppLanguageCatalog.aiTranslatedLanguages) { option in
@@ -231,7 +218,7 @@ struct AppMoverApp: App {
                     AppLogger.shared.exportDiagnosticPackageInteractively()
                 }
 
-                Button("查找脱敏代号（菜单）".localized) {
+                Button("查看日志真实路径…".localized) {
                     DiagnosticTokenLookupDialog.present(mapStore: AppLogger.shared.diagnosticRedactionMapStore)
                 }
                 
@@ -277,7 +264,7 @@ struct AppMoverApp: App {
                 Divider()
                 
                 Text(String(format: "当前大小: %@".localized, logMenuState.size))
-                    .font(.caption)
+                    .font(AppTypography.caption)
                 
                 Button("清空日志".localized) {
                     AppLogger.shared.confirmAndClearLog {
@@ -389,6 +376,7 @@ struct MainWindowAppearance: NSViewRepresentable {
     final class WindowView: NSView {
         var appearanceMode: String
         var appliesAppearanceInTests: Bool
+        private let trafficLightObserver = MainWindowTrafficLightLayout.Observer()
 
         init(appearance: String = "system", appliesAppearanceInTests: Bool = false) {
             self.appearanceMode = appearance
@@ -424,6 +412,14 @@ struct MainWindowAppearance: NSViewRepresentable {
             if let closeButton = window.standardWindowButton(.closeButton) {
                 closeButton.target = self
                 closeButton.action = #selector(hideMainWindow)
+            }
+            trafficLightObserver.attach(to: window)
+        }
+
+        override func layout() {
+            super.layout()
+            if let window {
+                trafficLightObserver.applyIfNeeded(to: window)
             }
         }
 

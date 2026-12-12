@@ -4,33 +4,31 @@ import AppKit
 extension DataDirsView {
     var body: some View {
         VStack(spacing: 0) {
-            // ── 主内容区（保留已访问子页面实例，避免切换重建 HSplitView 与目录树）────────
+            // ── 主内容区（仅挂载当前激活的子页面视图树，内存扫描数据与选中态保留在 DataDirsView）────────
             ZStack(alignment: .topLeading) {
-                if selectedTab == .toolDirs || hasOpenedToolDirs {
-                    toolDirsContent
-                        .padding(.horizontal, 10)
-                        .padding(.bottom, 10)
-                        .padding(.top, 2)
-                        .modifier(AppPageVisibility(isActive: isActive && selectedTab == .toolDirs))
-                }
-                if selectedTab == .appDirs || hasOpenedAppDirs {
-                    appDirsContent
-                        .modifier(AppListPanelStyle())
-                        .padding(.horizontal, 10)
-                        .padding(.bottom, 10)
-                        .padding(.top, 2)
-                        .modifier(AppPageVisibility(isActive: isActive && selectedTab == .appDirs))
+                if isActive {
+                    Group {
+                        switch selectedTab {
+                        case .toolDirs:
+                            toolDirsContent
+                        case .appDirs:
+                            appDirsContent
+                        }
+                    }
+                    .padding(.leading, AppMetrics.pageLeadingInset)
+                    .padding(.trailing, AppMetrics.pageTrailingInset)
+                    .padding(.bottom, AppMetrics.pageBottomInset)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(maxWidth: isActive ? .infinity : 0, maxHeight: isActive ? .infinity : 0, alignment: .topLeading)
             .transaction { $0.animation = nil }
         }
         .disabled(operationState.blocksInteraction)
         .onAppear {
             isVisible = isActive
-            markSubTabOpened(selectedTab)
             lastObservedTab = selectedTab
             refreshExternalDriveMountPreference()
+            publishAppDataCounts()
             guard !hasLoadedDirectories else { return }
             hasLoadedDirectories = true
             reloadCurrentTab(useCachedAppData: true)
@@ -43,7 +41,6 @@ extension DataDirsView {
         .onChange(of: activeTabKey) { next in
             isVisible = next.isActive
             if next.isActive {
-                markSubTabOpened(next.tab)
                 if lastObservedTab != next.tab {
                     directoryRevealRequest = nil
                     summaryFilter = nil
@@ -55,8 +52,62 @@ extension DataDirsView {
                 suspendDirectoryScans()
             }
         }
+        .onChange(of: selectedApp?.path) { _ in
+            requestedRestoredPaths = nil
+            selectedAppIsWeChat = false
+            directorySearchText = ""
+            directoryRevealRequest = nil
+            summaryFilter = nil
+            if let app = selectedApp, isVisible, selectedTab == .appDirs {
+                scanLibraryDirs(for: app)
+            } else {
+                clearAppDataSelection()
+            }
+        }
+        .onChange(of: localApps) { newApps in
+            publishAppDataCounts()
+            let tokens = newApps.map(LocalAppIdentityToken.init)
+            guard tokens != lastObservedAppIdentities else { return }
+            lastObservedAppIdentities = tokens
+            // 重签名/迁移后刷新 selectedApp，避免持有旧的 isResigned 等字段
+            // 更新应用展示信息和迁移标记，不因后台列表更新重新扫描数据目录。
+            refreshOperationRecords()
+            if let selected = selectedApp,
+               let refreshed = newApps.first(where: { $0.path == selected.path }) {
+                selectedApp = refreshed
+            }
+            let currentIDs = Set(newApps.map(\.id))
+            if currentIDs != completedBatchSizedAppIDs,
+               !(isBatchSizingApps && currentIDs == inFlightBatchSizedAppIDs),
+               isVisible, selectedTab == .appDirs {
+                scanAppListSizes(forceSizeRefresh: false)
+            }
+        }
         .onChange(of: isBatchSizingApps) { sizing in
             onBatchSizingChanged?(sizing)
+        }
+        .onChange(of: isScanningApps) { _ in
+            publishAppDataCounts()
+        }
+        .onChange(of: appSearchText) { _ in
+            publishAppDataCounts()
+        }
+        .onChange(of: migratedAppDataIDs) { _ in
+            publishAppDataCounts()
+        }
+        .onChange(of: appDataSizeSummaries) { _ in
+            publishAppDataCounts()
+        }
+        .onChange(of: appDataScopeFilter) { newScope in
+            if let selected = selectedApp,
+               !AppDataAppListSorter.matchesScope(
+                selected,
+                scope: newScope,
+                migratedAppDataIDs: migratedAppDataIDs,
+                summaries: appDataSizeSummaries
+               ) {
+                selectedApp = nil
+            }
         }
         .onChange(of: operationState.recordsRevision) { _ in
             invalidateAppDataCaches()
@@ -189,6 +240,7 @@ extension DataDirsView {
         }
         // 确认弹窗
         .warningSheet($confirmRequest)
+        .warningSheet($toolDirCarrierChoiceRequest)
         .warningSheet($managedLinkNormalizationRequest)
         .warningSheet($migrationRiskRequest)
         .warningSheet($mountMigrationRequest)

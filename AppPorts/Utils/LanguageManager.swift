@@ -45,18 +45,27 @@ class LanguageManager: ObservableObject {
     /// - Note: 变更时自动保存到 UserDefaults 并触发 UI 更新
     @Published var language: String {
         didSet {
+            Self.mainBundleCache.setCurrentLanguage(language)
             // 保存到用户偏好设置
             UserDefaults.standard.set(language, forKey: "selectedLanguage")
         }
     }
-    
+
+    nonisolated private static let mainBundleCache = MainBundleLocalizationCache()
+
     // MARK: - 初始化
-    
+
     /// 私有初始化（单例模式）
     ///
     /// 从 UserDefaults 加载上次保存的语言设置，默认为 "system"
     private init() {
-        self.language = UserDefaults.standard.string(forKey: "selectedLanguage") ?? "system"
+        let initial = UserDefaults.standard.string(forKey: "selectedLanguage") ?? "system"
+        Self.mainBundleCache.setCurrentLanguage(initial)
+        self.language = initial
+    }
+
+    nonisolated static var currentLanguageSnapshot: String {
+        mainBundleCache.getCurrentLanguage()
     }
     
     // MARK: - 计算属性
@@ -90,6 +99,14 @@ class LanguageManager: ObservableObject {
     }
 
     static func formattingLocale(for language: String, bundle: Bundle = .main) -> Locale {
+        if bundle === Bundle.main {
+            if language == "system" { return Locale.current }
+            return mainBundleCache.formattingLocale(for: language)
+        }
+        return uncachedFormattingLocale(for: language, bundle: bundle)
+    }
+
+    private static func uncachedFormattingLocale(for language: String, bundle: Bundle) -> Locale {
         let effective = effectiveLanguageCode(for: language, bundle: bundle)
         if effective == "br" {
             return Locale(identifier: "en")
@@ -105,6 +122,13 @@ class LanguageManager: ObservableObject {
 
     /// 与实际加载的 `.lproj` 对齐的复数规则 Locale。
     static func pluralLocale(for language: String, bundle: Bundle = .main) -> Locale {
+        if bundle === Bundle.main {
+            return mainBundleCache.pluralLocale(for: language)
+        }
+        return uncachedPluralLocale(for: language, bundle: bundle)
+    }
+
+    private static func uncachedPluralLocale(for language: String, bundle: Bundle) -> Locale {
         let effective = effectiveLanguageCode(for: language, bundle: bundle)
         if effective == "br" {
             return Locale(identifier: "en")
@@ -131,6 +155,9 @@ class LanguageManager: ObservableObject {
     }
 
     static func effectiveLanguageCode(for language: String, bundle: Bundle = .main) -> String {
+        if bundle === Bundle.main {
+            return mainBundleCache.effectiveLanguageCode(for: language)
+        }
         if language == "system" {
             return bundle.preferredLocalizations.first ?? Locale.current.identifier
         }
@@ -139,6 +166,162 @@ class LanguageManager: ObservableObject {
         }
         let preferred = Bundle.preferredLocalizations(from: bundle.localizations, forPreferences: [language])
         return preferred.first ?? language
+    }
+
+    nonisolated static func cachedLocalizedString(forKey key: String, language: String? = nil) -> String {
+        mainBundleCache.localizedString(forKey: key, language: language ?? currentLanguageSnapshot)
+    }
+}
+
+private final class MainBundleLocalizationCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var currentLanguage = "system"
+    private var effectiveCodes: [String: String] = [:]
+    private var formattingLocales: [String: Locale] = [:]
+    private var pluralLocales: [String: Locale] = [:]
+    private var lprojBundles: [String: Bundle?] = [:]
+    private var stringsByLanguage: [String: [String: String]] = [:]
+
+    func setCurrentLanguage(_ language: String) {
+        lock.lock()
+        currentLanguage = language
+        lock.unlock()
+    }
+
+    func getCurrentLanguage() -> String {
+        lock.lock()
+        let value = currentLanguage
+        lock.unlock()
+        return value
+    }
+
+    func effectiveLanguageCode(for language: String) -> String {
+        lock.lock()
+        if let cached = effectiveCodes[language] {
+            lock.unlock()
+            return cached
+        }
+        lock.unlock()
+
+        let resolved: String
+        if language == "system" {
+            resolved = Bundle.main.preferredLocalizations.first ?? Locale.current.identifier
+        } else if Bundle.main.path(forResource: language, ofType: "lproj") != nil {
+            resolved = language
+        } else {
+            let preferred = Bundle.preferredLocalizations(from: Bundle.main.localizations, forPreferences: [language])
+            resolved = preferred.first ?? language
+        }
+
+        lock.lock()
+        effectiveCodes[language] = resolved
+        lock.unlock()
+        return resolved
+    }
+
+    func formattingLocale(for language: String) -> Locale {
+        lock.lock()
+        if let cached = formattingLocales[language] {
+            lock.unlock()
+            return cached
+        }
+        lock.unlock()
+
+        let effective = effectiveLanguageCode(for: language)
+        let locale: Locale
+        if effective == "br" {
+            locale = Locale(identifier: "en")
+        } else if effective == "zh-martian" {
+            locale = Locale(identifier: "zh-Hans")
+        } else {
+            locale = Locale(identifier: language)
+        }
+
+        lock.lock()
+        formattingLocales[language] = locale
+        lock.unlock()
+        return locale
+    }
+
+    func pluralLocale(for language: String) -> Locale {
+        lock.lock()
+        if let cached = pluralLocales[language] {
+            lock.unlock()
+            return cached
+        }
+        lock.unlock()
+
+        let effective = effectiveLanguageCode(for: language)
+        let locale: Locale
+        if effective == "br" {
+            locale = Locale(identifier: "en")
+        } else if effective == "zh-martian" {
+            locale = Locale(identifier: "zh-Hans")
+        } else {
+            locale = Locale(identifier: effective)
+        }
+
+        lock.lock()
+        pluralLocales[language] = locale
+        lock.unlock()
+        return locale
+    }
+
+    private func resolvedBundle(for language: String) -> Bundle? {
+        lock.lock()
+        if let cached = lprojBundles[language] {
+            lock.unlock()
+            return cached
+        }
+        lock.unlock()
+
+        let bundle: Bundle?
+        if let path = Bundle.main.path(forResource: language, ofType: "lproj"),
+           let exact = Bundle(path: path) {
+            bundle = exact
+        } else {
+            let preferred = Bundle.preferredLocalizations(from: Bundle.main.localizations, forPreferences: [language])
+            if let best = preferred.first,
+               best != language,
+               let path = Bundle.main.path(forResource: best, ofType: "lproj"),
+               let fallback = Bundle(path: path) {
+                bundle = fallback
+            } else {
+                bundle = nil
+            }
+        }
+
+        lock.lock()
+        lprojBundles[language] = bundle
+        lock.unlock()
+        return bundle
+    }
+
+    func localizedString(forKey key: String, language: String) -> String {
+        lock.lock()
+        if let cached = stringsByLanguage[language]?[key] {
+            lock.unlock()
+            return cached
+        }
+        lock.unlock()
+
+        let resolved: String
+        if language == "system" {
+            resolved = NSLocalizedString(key, comment: "")
+        } else if let bundle = resolvedBundle(for: language),
+                  let translated = key.localizedValue(in: bundle) {
+            resolved = translated
+        } else {
+            resolved = NSLocalizedString(key, comment: "")
+        }
+
+        lock.lock()
+        if (stringsByLanguage[language]?.count ?? 0) >= 4096 {
+            stringsByLanguage[language]?.removeAll(keepingCapacity: true)
+        }
+        stringsByLanguage[language, default: [:]][key] = resolved
+        lock.unlock()
+        return resolved
     }
 }
 
@@ -162,6 +345,9 @@ extension String {
     }
 
     private func localizedTemplate(language: String, bundle: Bundle) -> String {
+        if bundle === Bundle.main {
+            return LanguageManager.cachedLocalizedString(forKey: self, language: language)
+        }
         if language == "system" {
             return bundle.localizedString(forKey: self, value: nil, table: nil)
         }
@@ -195,27 +381,7 @@ extension String {
     ///   "Welcome".localized  // 返回 "欢迎"（如果当前语言是中文）
     ///   ```
     var localized: String {
-        let selectedLang = LanguageManager.shared.language
-        if selectedLang == "system" {
-            return NSLocalizedString(self, comment: "")
-        }
-        // 1. 精确匹配 .lproj
-        if let path = Bundle.main.path(forResource: selectedLang, ofType: "lproj"),
-           let bundle = Bundle(path: path),
-           let result = localizedValue(in: bundle) {
-            return result
-        }
-        // 2. 模糊匹配（通过 preferredLocalizations）
-        let preferred = Bundle.preferredLocalizations(from: Bundle.main.localizations, forPreferences: [selectedLang])
-        if let best = preferred.first,
-           best != selectedLang,
-           let path = Bundle.main.path(forResource: best, ofType: "lproj"),
-           let bundle = Bundle(path: path),
-           let result = localizedValue(in: bundle) {
-            return result
-        }
-        // 3. 系统默认回退
-        return NSLocalizedString(self, comment: "")
+        LanguageManager.cachedLocalizedString(forKey: self)
     }
 
     /// Deferred translations use the requested fallback, independently of the system language.

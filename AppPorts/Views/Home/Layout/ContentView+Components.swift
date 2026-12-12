@@ -2,138 +2,6 @@ import SwiftUI
 import AppKit
 
 extension ContentView {
-    struct HeaderView: View {
-        let title: String
-        let subtitle: String // subtitle 可能是路径，也可能是 "未选择"
-        let icon: String
-        var iconColumnWidth: CGFloat = 32
-        var appCount: Int? = nil
-        var sizeSummary: String? = nil
-        var tint: Color = .accentColor
-        var actionButtonText: String? = nil
-        var onAction: (() -> Void)? = nil
-        var onRefresh: (() -> Void)? = nil
-        var isRefreshing = false
-        var accessory: AnyView? = nil
-        
-        var body: some View {
-            HStack(spacing: 10) {
-                Image(systemName: icon)
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundColor(tint)
-                    .frame(width: 28, height: 28)
-                    .frame(width: iconColumnWidth, height: 34)
-
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 8) {
-                        Text(title)
-                            .font(.system(size: 14, weight: .semibold))
-                            .lineLimit(1)
-                            .layoutPriority(1)
-                        Spacer(minLength: 8)
-
-                        HStack(spacing: 8) {
-                            if let btnText = actionButtonText, let action = onAction {
-                                Button(action: action) {
-                                    Text(btnText)
-                                        .font(.system(size: btnText == "＋" ? 18 : 13, weight: .medium))
-                                        .foregroundColor(.accentColor)
-                                        .padding(.horizontal, 10)
-                                        .frame(minWidth: 36, minHeight: 34)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(AppPressButtonStyle())
-                            }
-
-                            if let accessory {
-                                accessory
-                            }
-
-                            if let onRefresh {
-                                Button(action: onRefresh) {
-                                    Group {
-                                        if isRefreshing {
-                                            ProgressView()
-                                                .controlSize(.small)
-                                        } else {
-                                            Image(systemName: "arrow.clockwise")
-                                                .font(.system(size: 16, weight: .medium))
-                                                .foregroundColor(.secondary)
-                                        }
-                                    }
-                                    .frame(width: 34, height: 34)
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(AppPressButtonStyle())
-                                .disabled(isRefreshing)
-                                .accessibilityLabel(isRefreshing ? "正在扫描...".localized : "刷新列表".localized)
-                                .help(isRefreshing ? "正在扫描...".localized : "刷新列表".localized)
-                            }
-                        }
-                        .fixedSize()
-                    }
-                    .frame(minHeight: 24)
-
-                    HStack(spacing: 6) {
-                        if !subtitle.isEmpty {
-                            Text(subtitle)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                                .help(subtitle)
-                        }
-                        if let appCount {
-                            if !subtitle.isEmpty { Text(verbatim: "·") }
-                            Text("%lld 个应用".localizedFormat(Int64(appCount)))
-                                .fixedSize()
-                        }
-                        if let sizeSummary, !sizeSummary.isEmpty {
-                            if !subtitle.isEmpty || appCount != nil { Text(verbatim: "·") }
-                            Text(sizeSummary)
-                                .lineLimit(1)
-                                .truncationMode(.tail)
-                                .help(sizeSummary)
-                        }
-                    }
-                    .font(.system(size: 11))
-                    .foregroundColor(.primary.opacity(0.65))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-            // 与列表行图标对齐：系统外边距 8 + 行 inset 4 + 行内边距 12。
-            .padding(.leading, 12)
-            .padding(.trailing, 8)
-            .padding(.vertical, 6)
-            .frame(minHeight: 56)
-            .overlay(alignment: .bottom) { Divider() }
-            .padding(.horizontal, 12)
-            .padding(.bottom, 4)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-        }
-    }
-    
-    struct ActionFooter: View {
-        let title: String
-        let icon: String
-        let isEnabled: Bool
-        var columnTrailingInset: CGFloat? = nil
-        let action: () -> Void
-
-        var body: some View {
-                Button(action: action) {
-                    HStack(spacing: 6) {
-                        Text(title)
-                        Image(systemName: icon)
-                    }
-                    .frame(minWidth: 112, minHeight: 22)
-                }
-                .buttonStyle(AppListPrimaryButtonStyle())
-                .disabled(!isEnabled)
-
-            .modifier(AppListFooterStyle(columnTrailingInset: columnTrailingInset))
-        }
-    }
-
     struct RowSeparatorVisibility: ViewModifier {
         @ViewBuilder
         func body(content: Content) -> some View {
@@ -159,23 +27,115 @@ extension ContentView {
     struct EmptyStateView: View {
         let icon: String
         let text: String
-        
-        var body: some View {
-            VStack(spacing: 10) {
-                Image(systemName: icon)
-                .font(.largeTitle)
-                .foregroundColor(.secondary.opacity(0.3))
 
-                Text(text)
-                .foregroundColor(.secondary.opacity(0.7))
-            }
-            .accessibilityElement(children: .combine)
+        var body: some View {
+            AppEmptyStateView(icon: icon, title: text)
         }
     }
 
+    struct HeaderView: View {
+        let title: String
+        var subtitle: String = ""
+        let icon: String
+        var tint: Color = .accentColor
+        var actionButtonText: String? = nil
+        var onAction: (() -> Void)? = nil
+        var onRefresh: (() -> Void)? = nil
+        var accessory: AnyView? = nil
 
-    /// 侧栏页面切换按钮。
+        var body: some View {
+            AppPaneHeader(
+                title: title,
+                subtitle: subtitle,
+                icon: icon,
+                onRefresh: onRefresh,
+                accessory: accessory
+            )
+        }
+    }
+
+    enum SidebarNavID: Hashable {
+        case overview
+        case apps
+        case appDirs
+        case toolDirs
+        case customDirs
+        case tasks
+    }
+
+    struct SidebarNavFramesKey: PreferenceKey {
+        static var defaultValue: [SidebarNavID: CGRect] = [:]
+
+        static func reduce(value: inout [SidebarNavID: CGRect], nextValue: () -> [SidebarNavID: CGRect]) {
+            value.merge(nextValue(), uniquingKeysWith: { _, latest in latest })
+        }
+    }
+
+    /// 承载侧栏五大主导航与任务中心的共享液态玻璃滑动轨道。
+    struct SidebarNavigationTrack<Content: View>: View {
+        let activeID: SidebarNavID?
+        @ViewBuilder let content: (_ hasMeasuredActiveFrame: Bool, _ coordinateSpaceName: String) -> Content
+
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @State private var frames: [SidebarNavID: CGRect] = [:]
+        @State private var dropletEnergy: CGFloat = 0
+        @State private var settleTask: Task<Void, Never>?
+        @State private var coordinateSpaceName = "SidebarNavTrack-\(UUID().uuidString)"
+
+        var body: some View {
+            let activeRect = activeID.flatMap { frames[$0] }
+
+            content(activeRect != nil, coordinateSpaceName)
+                .background(alignment: .topLeading) {
+                    if let rect = activeRect {
+                        let energy = reduceMotion ? 0 : dropletEnergy
+                        AppLiquidGlassSlidingThumb(
+                            style: .sidebarNavigation,
+                            cornerRadius: 9,
+                            dropletEnergy: energy
+                        )
+                        .frame(width: rect.width, height: rect.height)
+                        .scaleEffect(
+                            x: 1.0 + 0.016 * energy,
+                            y: 1.0 + 0.05 * energy
+                        )
+                        .offset(x: rect.minX, y: rect.minY)
+                        .allowsHitTesting(false)
+                    }
+                }
+                .coordinateSpace(name: coordinateSpaceName)
+                .onPreferenceChange(SidebarNavFramesKey.self) { updated in
+                    frames = updated
+                }
+                .onChange(of: activeID) { newValue in
+                    guard newValue != nil, !reduceMotion else {
+                        dropletEnergy = 0
+                        return
+                    }
+                    settleTask?.cancel()
+                    withAnimation(AppMotion.liquidDroplet) {
+                        dropletEnergy = 0.9
+                    }
+                    settleTask = Task { @MainActor in
+                        try? await Task.sleep(nanoseconds: 185_000_000)
+                        guard !Task.isCancelled else { return }
+                        withAnimation(AppMotion.liquidSlide) {
+                            dropletEnergy = 0
+                        }
+                    }
+                }
+                .onDisappear {
+                    settleTask?.cancel()
+                    settleTask = nil
+                }
+        }
+    }
+
+    /// 侧栏页面切换按钮（支持共享液态玻璃滑块连续移动动画）。
     struct TabButton: View {
+        var navID: SidebarNavID? = nil
+        var coordinateSpaceName: String? = nil
+        var showsFallbackSelectedBackground: Bool = true
         let title: String
         var systemImage: String? = nil
         let isSelected: Bool
@@ -185,48 +145,70 @@ extension ContentView {
 
         @State private var isHovered = false
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @Environment(\.colorScheme) private var colorScheme
+        @Environment(\.appGlassTheme) private var glassTheme
+        @Environment(\.appVisualStyle) private var visualStyle
 
         var body: some View {
-            Button(action: action) {
-                HStack(spacing: 6) {
+            Button {
+                if reduceMotion {
+                    action()
+                } else {
+                    withAnimation(AppMotion.liquidSlide) {
+                        action()
+                    }
+                }
+            } label: {
+                HStack(spacing: 8) {
                     if let systemImage {
                         Image(systemName: systemImage)
-                            .font(.system(size: 14, weight: .medium))
-                            .frame(width: 20)
+                            .font(AppIconMetrics.sidebar)
+                            .foregroundColor(isSelected ? glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle) : (isHovered ? .primary : .secondary))
+                            .frame(width: 18)
                     }
                     Text(title)
-                        .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                        .font(isSelected ? AppTypography.cardTitle : AppTypography.rowTitle)
+                        .foregroundColor(isSelected ? .primary : (isHovered ? .primary.opacity(0.88) : .secondary))
                         .lineLimit(1)
                     Spacer(minLength: 0)
                     if needsAttention {
                         Image(systemName: "exclamationmark.circle.fill")
-                            .foregroundStyle(Color.orange)
+                            .font(AppIconMetrics.action)
+                            .foregroundStyle(AppPalette.danger)
                             .accessibilityLabel("需要处理".localized)
                             .help("需要处理".localized)
                     }
                     if badgeCount > 0 {
                         Text(badgeCount, format: .number)
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(AppTypography.captionSemibold)
                             .monospacedDigit()
-                            .foregroundStyle(Color.white)
+                            .foregroundStyle(glassTheme.solidAccentForeground(for: colorScheme))
                             .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.accentColor, in: Capsule())
+                            .padding(.vertical, 1.5)
+                            .background(glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle), in: Capsule())
                     }
                 }
-                .foregroundColor(isSelected ? .accentColor : .secondary)
-                .padding(.horizontal, 6)
-                .frame(maxWidth: .infinity, minHeight: 32)
+                .padding(.horizontal, 9)
+                .frame(maxWidth: .infinity, minHeight: 33)
                 .background {
-                    if isSelected {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Color.accentColor.opacity(0.12))
-                    } else {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(isHovered ? Color.primary.opacity(0.04) : .clear)
+                    if isSelected && showsFallbackSelectedBackground {
+                        AppLiquidGlassSlidingThumb(style: .sidebarNavigation, cornerRadius: 9, dropletEnergy: 0)
+                    } else if !isSelected && isHovered {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(Color.primary.opacity(0.045))
                     }
                 }
-                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background {
+                    if let navID, let coordinateSpaceName {
+                        GeometryReader { proxy in
+                            Color.clear.preference(
+                                key: SidebarNavFramesKey.self,
+                                value: [navID: proxy.frame(in: .named(coordinateSpaceName))]
+                            )
+                        }
+                    }
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
             }
             .buttonStyle(.plain)
             .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -239,24 +221,38 @@ extension ContentView {
         let help: String
         let accessibilityLabel: String
         let isDisabled: Bool
+        var usesLiquidGlass: Bool = false
         let action: () -> Void
         @ViewBuilder let label: () -> Label
         @State private var isHovered = false
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
             Button(action: action) {
-                label()
-                    .frame(width: 28, height: 28)
-                    .background(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(!isDisabled && isHovered ? Color.primary.opacity(0.08) : .clear)
-                    )
-                    .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                if usesLiquidGlass {
+                    label()
+                        .frame(width: AppMetrics.toolbarControlHeight, height: AppMetrics.toolbarControlHeight)
+                        .appLiquidGlassCapsule(
+                            interactive: true,
+                            isHovered: !isDisabled && isHovered,
+                            isEnabled: !isDisabled
+                        )
+                        .contentShape(Capsule())
+                } else {
+                    label()
+                        .frame(width: AppMetrics.toolbarControlHeight, height: AppMetrics.toolbarControlHeight)
+                        .background(
+                            RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous)
+                                .fill(!isDisabled && isHovered ? Color.primary.opacity(0.07) : .clear)
+                        )
+                        .contentShape(RoundedRectangle(cornerRadius: AppMetrics.controlCornerRadius, style: .continuous))
+                }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(AppPressButtonStyle())
             .foregroundColor(isDisabled ? .secondary.opacity(0.45) : (isHovered ? .primary : .secondary))
             .disabled(isDisabled)
             .onHover { isHovered = $0 }
+            .animation(reduceMotion ? nil : AppMotion.interaction, value: isHovered)
             .help(help)
             .accessibilityLabel(accessibilityLabel)
         }
@@ -269,21 +265,16 @@ extension ContentView {
     }
 
     struct AppsPageRenderKey: Equatable {
-        let localApps: [AppItem]
-        let localPreview: [AppItem]
-        let localPendingIDs: Set<String>
-        let localIsScanning: Bool
-        let externalApps: [AppItem]
-        let externalPreview: [AppItem]
-        let externalPendingIDs: Set<String>
-        let externalIsScanning: Bool
-        let selectedLocalApps: Set<String>
-        let selectedExternalApps: Set<String>
+        let selectedAppsPane: AppsPaneMode
+        let apps: [AppItem]
+        let preview: [AppItem]
+        let pendingIDs: Set<String>
+        let isScanning: Bool
+        let selectedApps: Set<String>
         let searchText: String
-        let appConnectionFilter: AppConnectionFilter
+        let appFilterState: AppListFilterState
         let localAppFilter: LocalAppFilter
-        let localAppSort: AppListSort
-        let externalAppSort: AppListSort
+        let appSort: AppListSort
         let externalDriveURL: URL?
         let customLocalScanPaths: [String]
         let activeJobSignatures: [ActiveJobSignature]
@@ -309,7 +300,7 @@ extension ContentView {
     }
 
     // MARK: - 逻辑函数
-    
+
     func activeJob(for app: AppItem) -> MigrationJob? {
         migrationTasks.activeJob(overlappingAllPaths: [app.path, app.displayURL], includeObserved: true)
     }
@@ -320,30 +311,27 @@ extension ContentView {
 
     func getMoveButtonTitle() -> String {
         if localMoveSelection.contains(where: { $0.bodyMigrationPolicy == .localOnly }) { return "迁移到外部".localized }
-        // 获取所有选中且可迁移的应用
         let validApps = selectedLocalApps.compactMap { id in
             localApps.first { $0.id == id }
         }.filter { !$0.isSystemApp && !$0.isRunning && $0.status != AppStatus.linked && activeJob(for: $0) == nil }
-        
+
         if selectedLocalApps.isEmpty {
             return "迁移到外部".localized
         }
 
         if validApps.isEmpty {
-            // 检查是否全是不可迁移的
             let selectedAppsData = selectedLocalApps.compactMap { id in localApps.first { $0.id == id } }
             if selectedAppsData.contains(where: { activeJob(for: $0) != nil }) { return "查看进度".localized }
             if selectedAppsData.contains(where: { $0.isSystemApp }) { return "含系统应用".localized }
             if selectedAppsData.contains(where: { $0.isRunning }) { return "含运行中应用".localized }
-            if selectedAppsData.contains(where: { $0.status == AppStatus.linked }) { return "已链接".localized }
+            if selectedAppsData.contains(where: { $0.status == AppStatus.linked }) { return "已迁出".localized }
             return "迁移到外部".localized
         }
 
         if validApps.count == 1 {
             return "迁移到外部".localized
         }
-        
+
         return "迁移 %lld 个应用".localizedFormat(Int64(validApps.count))
     }
-    
 }

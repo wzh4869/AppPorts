@@ -149,13 +149,6 @@ extension DataDirsView {
         }
     }
 
-    func markSubTabOpened(_ tab: DataTab) {
-        switch tab {
-        case .toolDirs: hasOpenedToolDirs = true
-        case .appDirs: hasOpenedAppDirs = true
-        }
-    }
-
     func invalidateAppDataCaches() {
         appDataScanCache.removeAll()
         completedBatchSizedAppIDs.removeAll()

@@ -4,25 +4,15 @@
 //
 //  全应用统一的警示弹窗样式：图标 + 标题、要点列表、勾选确认、右下角按钮组。
 //
-//  取代此前散落的系统 `.alert`。相比 alert：
-//  - 内容长时正文内部滚动，标题和按钮永远可见；
-//  - Esc 一律等于取消；
-//  - 不可逆操作可以要求先勾选「我已了解以上风险」才解锁。
-//
 
 import AppKit
 import SwiftUI
 
-/// 警示弹窗里的一个要点
 struct WarningBullet: Identifiable {
     let id = UUID()
     let icon: String
     let text: String
-
-    init(_ icon: String, _ text: String) {
-        self.icon = icon
-        self.text = text
-    }
+    init(_ icon: String, _ text: String) { self.icon = icon; self.text = text }
 }
 
 /// 警示弹窗底部的一个操作
@@ -65,7 +55,7 @@ struct WarningAction {
 /// 统一的警示弹窗
 struct WarningSheet: View {
     let title: String
-    var icon: String = "exclamationmark.triangle.fill"
+    var icon: String = "exclamationmark.triangle"
     var tint: Color = .red
     /// 标题下的引言
     var intro: String?
@@ -173,7 +163,7 @@ struct WarningSheet: View {
     private var header: some View {
         HStack(spacing: 8) {
             Image(systemName: icon)
-                .font(.title2)
+                .font(AppIconMetrics.sheetHeader)
                 .foregroundColor(tint)
 
             Text(title)
@@ -249,7 +239,7 @@ struct WarningSheet: View {
 struct WarningSheetRequest: Identifiable {
     let id = UUID()
     var title: String
-    var icon: String = "exclamationmark.triangle.fill"
+    var icon: String = "exclamationmark.triangle"
     var tint: Color = .red
     var intro: String?
     var introText: Text?
@@ -418,12 +408,8 @@ enum AppModalPanel {
         layoutDirection: NSUserInterfaceLayoutDirection = .leftToRight
     ) -> NSHostingView<AnyView> {
         let cardSurface = rootView
-            .background(Color(nsColor: .windowBackgroundColor))
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
-            )
+            .appLiquidGlassFloatingPanel(cornerRadius: 16)
+            .modifier(AppGlassThemeEnvironmentModifier())
         let hostingView = NSHostingView(rootView: AnyView(cardSurface))
         hostingView.userInterfaceLayoutDirection = layoutDirection
         if #available(macOS 13.3, *) {

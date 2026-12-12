@@ -305,7 +305,7 @@ struct MountMigrationGuidance: Equatable {
             }
             return MountMigrationGuidance(
                 title: String(format: "迁移「%@」的数据".localized, appName),
-                icon: strategy.isEncrypted ? "lock.shield" : "externaldrive.fill.badge.plus",
+                icon: strategy.isEncrypted ? "lock.shield" : "externaldrive.badge.plus",
                 isReady: true,
                 intro: String(
                     format: "将「%@」的数据迁移到外部存储「%@」，保留原始签名。应用继续使用原来的数据位置。".localized,

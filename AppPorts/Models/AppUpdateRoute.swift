@@ -154,14 +154,14 @@ enum UpdateAvailability {
 
     var explanation: String {
         switch self {
-        case .appPorts: return "AppPorts 使用自有更新机制，不支持迁移到外部存储。请将它保留在本机的“应用程序”文件夹中。".localized
-        case .inApp: return "可在应用内更新外盘副本。".localized
-        case .shipIt: return "可在应用内更新。安装失败时，守护可尝试接手。".localized
-        case .store: return "通过 App Store 更新外盘副本。".localized
-        case .moveOut: return "更新到本机后，请将新版再次迁出。".localized
-        case .guardianDisabled: return "更新守护已关闭，仍可尝试应用内更新。".localized
-        case .guardianUnavailable: return "当前版本的更新守护尚未就绪。".localized
-        case .unknown: return "尚未确认此应用迁移后的更新方式。".localized
+        case .appPorts: return "AppPorts 自身不支持迁移到外部存储，请保留在本机“应用程序”文件夹中。".localized
+        case .inApp: return "迁出后仍可直接在应用内更新。".localized
+        case .shipIt: return "迁出后可直接在应用内更新；若更新受阻，AppPorts 会在后台自动辅助完成。".localized
+        case .store: return "迁出后仍可直接通过 App Store 更新。".localized
+        case .moveOut: return "检测到本机安装了更新版本，可再次迁出替换外置盘旧版本。".localized
+        case .guardianDisabled: return "已在设置中关闭“应用更新守护”，迁出后暂不支持自动辅助更新。".localized
+        case .guardianUnavailable: return "后台更新辅助服务未运行，当前暂不支持迁出后直接在应用内更新。".localized
+        case .unknown: return "暂不支持迁出后直接在应用内更新。如需更新，请先迁回本机，或安装新版后再次迁出。".localized
         }
     }
 }

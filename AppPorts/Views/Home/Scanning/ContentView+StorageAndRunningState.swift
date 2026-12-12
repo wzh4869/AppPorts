@@ -58,9 +58,9 @@ extension ContentView {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: "folder.badge.plus")
-                    .font(.system(size: 12, weight: .medium))
+                    .font(AppIconMetrics.action)
                 Text("\(customLocalScanPaths.count)")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(AppTypography.captionSemibold)
                     .monospacedDigit()
             }
             .foregroundColor(.secondary)

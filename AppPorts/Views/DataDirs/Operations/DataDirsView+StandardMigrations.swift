@@ -62,7 +62,7 @@ extension DataDirsView {
         let execute = { performMigrate(item, to: destinationPath.deletingLastPathComponent(), associatedApp: associatedApp) }
         if classicModeActive, item.requiresMountMigration {
             var actions: [WarningAction] = [
-                WarningAction("改用挂载迁移".localized) {
+                WarningAction("改用标准无缝模式".localized) {
                     DispatchQueue.main.async { askMountMigrate(item) }
                 }
             ]
@@ -71,7 +71,7 @@ extension DataDirsView {
             }
             actions.append(WarningAction("仅迁移数据".localized, style: .preferred, handler: execute))
             migrationRiskRequest = WarningSheetRequest(
-                title: "经典模式迁移".localized, tint: .orange,
+                title: "经典模式迁移".localized, tint: AppPalette.danger,
                 intro: detail + "\n\n" + "仍受沙盒限制的应用可能无法读取链接位置。迁移不会自动重签；仅搬完数据不代表应用兼容性已验证。".localized
                     + ownershipNote,
                 actions: actions)
@@ -108,8 +108,8 @@ extension DataDirsView {
     ) -> WarningSheetRequest {
         WarningSheetRequest(
             title: title,
-            icon: "questionmark.circle.fill",
-            tint: .blue,
+            icon: "questionmark.circle",
+            tint: .accentColor,
             intro: message,
             actions: [WarningAction(actionTitle, style: .preferred, handler: action)]
         )
@@ -208,7 +208,7 @@ extension DataDirsView {
         mountMigrationRequest = WarningSheetRequest(
             title: guidance.title,
             icon: guidance.icon,
-            tint: guidance.isReady ? .blue : .orange,
+            tint: guidance.isReady ? .accentColor : AppPalette.danger,
             intro: guidance.intro,
             bullets: guidance.bullets.map { WarningBullet($0.icon, $0.text) },
             detail: guidance.detail,
@@ -273,6 +273,187 @@ extension DataDirsView {
         performMountMigrate(item,
                             encryption: APFSVolumeEncryption.Credentials(passphrase: passphrase, saveToKeychain: true),
                             strategy: .encryptedStandaloneSparseBundle)
+    }
+
+    // MARK: - 工具目录多选批量操作执行
+
+    /// 行内单一「迁移」入口：支持双模式迁出时弹出迁移方式选择弹窗，由用户明确选择无缝挂载或快捷方式。
+    func askChooseMigrationMode(_ item: DataDirItem) {
+        if let job = activeJob(for: item) { migrationTasks.openJobDetail(job); return }
+        if selectedTab == .appDirs, !AppInstallationLocation.confirmIfNeeded() { return }
+        if !item.weChatSplitMembers.isEmpty, item.hasMountTransferRecord {
+            askMigrate(item)
+            return
+        }
+        if partialWeChatMigrationEnabled, selectedWeChatPolicy.isAccount(item.path) {
+            askMountMigrate(item)
+            return
+        }
+        if item.requiresMountMigration || item.symlinkMigrationBlockedReason != nil {
+            askMountMigrate(item)
+            return
+        }
+        guard externalDriveURL != nil else { askMigrate(item); return }
+        toolDirCarrierChoiceRequest = CustomDirsView.makeCarrierChoiceRequest(
+            onLink: { askMigrate(item) },
+            onVolume: { askMountMigrate(item) }
+        )
+    }
+
+    func performSelectedToolDirsMigration(_ items: [DataDirItem]) {
+        guard !items.isEmpty else { return }
+        if items.count == 1, let single = items.first {
+            if single.requiresMountMigration || single.symlinkMigrationBlockedReason != nil {
+                askMountMigrate(single)
+            } else {
+                guard externalDriveURL != nil else { askMigrate(single); return }
+                toolDirCarrierChoiceRequest = CustomDirsView.makeCarrierChoiceRequest(
+                    onLink: { askMigrate(single) },
+                    onVolume: { askMountMigrate(single) }
+                )
+            }
+            return
+        }
+
+        guard let dest = externalDriveURL else {
+            errorMessage = "请先选择外部存储路径".localized
+            showError = true
+            return
+        }
+        let requiresMountOnly = items.contains { $0.requiresMountMigration || $0.symlinkMigrationBlockedReason != nil }
+        if requiresMountOnly {
+            askBatchMountMigrateToolDirs(items, destination: dest)
+        } else {
+            toolDirCarrierChoiceRequest = CustomDirsView.makeCarrierChoiceRequest(
+                onLink: { askBatchSymlinkMigrateToolDirs(items, to: dest) },
+                onVolume: { askBatchMountMigrateToolDirs(items, destination: dest) }
+            )
+        }
+    }
+
+    private func askBatchSymlinkMigrateToolDirs(_ items: [DataDirItem], to dest: URL) {
+        if let runningName = items.compactMap({ runningAssociatedAppName(for: $0) }).first {
+            errorMessage = String(format: "「%@」正在运行中，请先关闭该应用后再迁移其数据目录。".localized, runningName)
+            showError = true
+            return
+        }
+        for item in items {
+            let destPath = suggestedDestinationPath(for: item, under: dest)
+            guard validateDestinationParent(destPath, under: dest) else { return }
+        }
+        let sampleDestination = suggestedDestinationPath(for: items[0], under: dest).deletingLastPathComponent()
+        let names = items.map(\.name).joined(separator: "、")
+        let note = ownershipStorageNote(for: sampleDestination)
+        confirmRequest = makeConfirmRequest(
+            title: "迁移数据目录".localized,
+            actionTitle: "继续".localized,
+            message: "%lld 个目录".localizedFormat(Int64(items.count)) + "（\(names)）\n\n" + sampleDestination.path + note
+        ) {
+            selectedToolDirIDs.removeAll()
+            for item in items {
+                let targetParent = suggestedDestinationPath(for: item, under: dest).deletingLastPathComponent()
+                performMigrate(item, to: targetParent)
+            }
+        }
+    }
+
+    private func askBatchMountMigrateToolDirs(_ items: [DataDirItem], destination: URL?) {
+        guard AppInstallationLocation.confirmIfNeeded() else { return }
+        guard !isCheckingMountDestination else { return }
+        isCheckingMountDestination = true
+        let totalBytes = items.reduce(Int64(0)) { $0 + max(0, $1.sizeBytes) }
+        Task { @MainActor in
+            let outcome = await MountMigrationPreflight().evaluate(destination: destination, dataBytes: totalBytes)
+            isCheckingMountDestination = false
+            guard !operationState.blocksInteraction else { return }
+            let summaryName = "%lld 个目录".localizedFormat(Int64(items.count))
+            let totalText = totalBytes > 0 ? LocalizedByteCountFormatter.string(fromByteCount: totalBytes) : nil
+            let guidance = MountMigrationGuidance.make(
+                outcome: outcome,
+                appName: summaryName,
+                dataSize: totalText,
+                sourcePath: items.map { $0.path.path.replacingOccurrences(of: NSHomeDirectory(), with: "~") }.joined(separator: ", "),
+                destinationPath: destination?.path
+            )
+            mountMigrationRequest = WarningSheetRequest(
+                title: guidance.title,
+                icon: guidance.icon,
+                tint: guidance.isReady ? .accentColor : AppPalette.danger,
+                intro: guidance.intro,
+                bullets: guidance.bullets.map { WarningBullet($0.icon, $0.text) },
+                detail: guidance.detail,
+                cancelTitle: guidance.cancelTitle,
+                actions: guidance.actions.map { action in
+                    WarningAction(action.title, style: action.isPrimary ? .preferred : .normal) {
+                        switch action.kind {
+                        case .migrate:
+                            selectedToolDirIDs.removeAll()
+                            for item in items { performMountMigrate(item) }
+                        case .chooseDestination:
+                            if let chosen = onSelectExternalDrive() {
+                                askBatchMountMigrateToolDirs(items, destination: chosen)
+                            }
+                        case .openGuide(let page, let anchor):
+                            NSWorkspace.shared.open(DocumentationLink.url(page: page, anchor: anchor))
+                        case .recheck:
+                            DispatchQueue.main.async {
+                                askBatchMountMigrateToolDirs(items, destination: externalDriveURL)
+                            }
+                        }
+                    }
+                }
+            )
+        }
+    }
+
+    func performSelectedToolDirsRestore(_ items: [DataDirItem]) {
+        guard !items.isEmpty else { return }
+        if items.count == 1, let single = items.first {
+            if DataDirStatus.mountStatuses.contains(single.status) || (!single.isMigratable && single.hasMountTransferRecord) {
+                askMountRestore(single)
+            } else {
+                askRestore(single)
+            }
+            return
+        }
+        let names = items.map(\.name).joined(separator: "、")
+        confirmRequest = makeConfirmRequest(
+            title: "还原数据目录".localized,
+            actionTitle: "继续".localized,
+            message: "%lld 个目录".localizedFormat(Int64(items.count)) + "（\(names)）"
+        ) {
+            selectedToolDirIDs.removeAll()
+            for item in items {
+                if DataDirStatus.mountStatuses.contains(item.status) || (!item.isMigratable && item.hasMountTransferRecord) {
+                    if let record = try? ContainerMountStore.shared.recordForRestore(at: item.path) {
+                        performMountRestore(item, record: record)
+                    }
+                } else {
+                    performRestore(item)
+                }
+            }
+        }
+    }
+
+    func performSelectedToolDirsRelink(_ items: [DataDirItem]) {
+        guard !items.isEmpty else { return }
+        if items.count == 1, let single = items.first {
+            askRelinkExternalData(single)
+            return
+        }
+        let names = items.map(\.name).joined(separator: "、")
+        confirmRequest = makeConfirmRequest(
+            title: "恢复连接".localized,
+            actionTitle: "恢复连接".localized,
+            message: "%lld 个目录".localizedFormat(Int64(items.count)) + "（\(names)）"
+        ) {
+            selectedToolDirIDs.removeAll()
+            for item in items {
+                if let target = item.linkedDestination {
+                    performRelinkExternalData(item, target: target)
+                }
+            }
+        }
     }
 
 }

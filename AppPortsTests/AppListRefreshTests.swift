@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import AppPorts
 
@@ -351,5 +353,120 @@ struct AppListRestoreTests {
         #expect(sort == .nameAscending)
         sort.select(.name)
         #expect(sort == .nameDescending)
+    }
+}
+
+@MainActor
+struct ListScrollHotPathTests {
+    @Test func precomputedIdentifiersAndDisplayPathUpdateOnMutation() throws {
+        var app = AppItem(name: "Test.app", path: URL(fileURLWithPath: "/Applications/../Applications/Test.app"), status: AppStatus.local)
+        #expect(app.id == "/Applications/Test.app")
+        app.path = URL(fileURLWithPath: "/Volumes/Work/Test.app")
+        #expect(app.id == "/Volumes/Work/Test.app")
+
+        let homeChild = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".npm")
+        var item = DataDirItem(name: "npm", path: homeChild, type: .dotFolder, priority: .recommended, description: "")
+        #expect(item.displayPath == "~/.npm")
+        #expect(item.id == homeChild.standardizedFileURL.path)
+        item.path = URL(fileURLWithPath: "/tmp/../tmp/custom-cache")
+        #expect(item.id == "/tmp/custom-cache")
+        #expect(item.displayPath == "/tmp/../tmp/custom-cache")
+    }
+
+    @Test func iconLoaderCachesSynchronouslyAndInvalidatesOnNotification() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("AppIconScrollTest-\(UUID().uuidString)")
+        let appURL = root.appendingPathComponent("Sample.app")
+        try FileManager.default.createDirectory(at: appURL.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        var invalidated = false
+        let token = AppIconLoader.shared.registerInvalidationListener(for: appURL) {
+            invalidated = true
+        }
+        defer { AppIconLoader.shared.unregisterInvalidationListener(token) }
+
+        let loaded = await AppIconLoader.shared.load(appURL)
+        #expect(loaded != nil)
+        #expect(AppIconLoader.shared.cachedIcon(for: appURL) != nil)
+
+        NotificationCenter.default.post(name: .appPortalPresentationDidChange, object: appURL)
+        #expect(AppIconLoader.shared.cachedIcon(for: appURL) == nil)
+        for _ in 0..<40 where !invalidated {
+            try await Task.sleep(nanoseconds: 25_000_000)
+        }
+        #expect(invalidated)
+    }
+
+    @Test func productionHotPathBenchmarkExecutesWithinBudget() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("AppRowBench-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let apps = (0..<120).map { idx -> AppItem in
+            let url = root.appendingPathComponent("App_\(idx).app")
+            return AppItem(
+                name: "App_\(idx).app",
+                path: url,
+                status: idx % 3 == 0 ? AppStatus.linked : AppStatus.local,
+                isRunning: idx % 4 == 0,
+                updateRoute: .independent,
+                bundleIsLocked: false,
+                size: "1.54 GB",
+                sizeBytes: Int64(idx + 1) * 12_345_678
+            )
+        }
+
+        // Warm caches once before steady-state scroll measurements
+        _ = await AppIconLoader.shared.load(apps[0].displayURL)
+        let keys = ["自更新", "支持自更新", "不支持自更新", "已迁出", "运行中", "商店", "在 Finder 中显示", "重签名此应用", "删除本地入口", "更多操作", "计算中..."]
+        _ = keys.map { $0.localized }
+        _ = LocalizedByteCountFormatter.string(fromByteCount: 12_345_678)
+
+        let t0 = CFAbsoluteTimeGetCurrent()
+        var sink = 0
+        for _ in 0..<20 {
+            for app in apps { sink &+= app.id.utf8.count }
+        }
+        let idMs = (CFAbsoluteTimeGetCurrent() - t0) * 1000.0
+
+        let t1 = CFAbsoluteTimeGetCurrent()
+        for _ in 0..<60 {
+            for key in keys { sink &+= key.localized.utf8.count }
+        }
+        let locMs = (CFAbsoluteTimeGetCurrent() - t1) * 1000.0
+
+        let t2 = CFAbsoluteTimeGetCurrent()
+        for idx in 0..<200 {
+            let formatted = LocalizedByteCountFormatter.string(fromByteCount: Int64((idx % 20 + 1) * 12_345_678))
+            sink &+= formatted.utf8.count
+        }
+        let byteMs = (CFAbsoluteTimeGetCurrent() - t2) * 1000.0
+
+        // Seed AppIconLoader for all 25 rows like AppScanning prewarm does
+        for app in apps.prefix(25) {
+            _ = await AppIconLoader.shared.load(app.displayURL)
+        }
+        let sampleRow = AppRowView(app: apps[0], showsStatus: true, showDeleteLinkButton: true,
+                                   onDeleteLink: { _ in }, onResign: nil, onRestoreSignature: nil)
+        let warmupHost = NSHostingView(rootView: sampleRow)
+        warmupHost.frame = NSRect(x: 0, y: 0, width: 700, height: 56)
+        warmupHost.layoutSubtreeIfNeeded()
+
+        let t3 = CFAbsoluteTimeGetCurrent()
+        for app in apps.prefix(25) {
+            let row = AppRowView(app: app, showsStatus: true, showDeleteLinkButton: true,
+                                 onDeleteLink: { _ in }, onResign: { _ in }, onRestoreSignature: { _ in })
+            let host = NSHostingView(rootView: row)
+            host.frame = NSRect(x: 0, y: 0, width: 700, height: 56)
+            host.layoutSubtreeIfNeeded()
+            sink &+= Int(host.fittingSize.height)
+        }
+        let rowsMs = (CFAbsoluteTimeGetCurrent() - t3) * 1000.0
+
+        print(String(format: "SCROLL_BENCH id_x2400=%.3fms loc_x600=%.3fms bytes_x200=%.3fms appRow_x25=%.3fms sink=%d",
+                     idMs, locMs, byteMs, rowsMs, sink))
+        #expect(idMs < 5.0)
+        #expect(locMs < 5.0)
+        #expect(byteMs < 5.0)
     }
 }

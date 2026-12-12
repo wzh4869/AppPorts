@@ -25,7 +25,7 @@ extension DataDirsView {
                 Text("应用数据：".localized + totalSize.sizeText)
                     .fontWeight(.medium)
                     .monospacedDigit()
-                    .foregroundColor(totalSize.isIncomplete ? .orange : .primary.opacity(0.82))
+                    .foregroundColor(totalSize.isIncomplete ? AppPalette.warning : .primary.opacity(0.85))
                 statsDotSeparator()
                 Text("%lld 个目录".localizedFormat(Int64(visibleItems.count)))
                     .monospacedDigit()
@@ -35,38 +35,40 @@ extension DataDirsView {
                     Text("目录大小：".localized + visibleSize.sizeText)
                         .fontWeight(.medium)
                         .monospacedDigit()
-                        .foregroundColor(visibleSize.isIncomplete ? .orange : .accentColor)
+                        .foregroundColor(visibleSize.isIncomplete ? AppPalette.warning : glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle))
                 }
                 if linked > 0 {
                     statsDotSeparator()
-                    summaryNavigationLabel("%lld 个已链接".localizedFormat(Int64(linked)),
-                        color: .green,
+                    summaryNavigationLabel("%lld 个已迁出".localizedFormat(Int64(linked)),
+                        color: AppPalette.success,
                         filter: .linked, onSelect: onSelectSummary)
                 }
                 if mounted > 0 {
                     statsDotSeparator()
-                    summaryNavigationLabel("%lld 个挂载迁移".localizedFormat(Int64(mounted)),
-                        color: .purple,
+                    summaryNavigationLabel("%lld 个已无缝迁出".localizedFormat(Int64(mounted)),
+                        color: AppPalette.success,
                         filter: .mounted, onSelect: onSelectSummary)
                 }
                 if needsNormalization > 0 {
                     statsDotSeparator()
-                    toolDirStatusBadge("%lld 个待整理".localizedFormat(Int64(needsNormalization)), color: .mint)
+                    toolDirStatusBadge("%lld 个待整理".localizedFormat(Int64(needsNormalization)), color: AppPalette.warning)
                 }
                 if existingSymlinks > 0 {
                     statsDotSeparator()
-                    summaryNavigationLabel("%lld 个现有软链".localizedFormat(Int64(existingSymlinks)),
-                        color: .teal,
+                    summaryNavigationLabel("%lld 个已有快捷指向".localizedFormat(Int64(existingSymlinks)),
+                        color: .secondary,
                         filter: .existingSymlink, onSelect: onSelectSummary)
                 }
                 if relinkable > 0 {
                     statsDotSeparator()
-                    toolDirStatusBadge("%lld 个待接回".localizedFormat(Int64(relinkable)), color: .indigo)
+                    toolDirStatusBadge("%lld 个待恢复连接".localizedFormat(Int64(relinkable)), color: AppPalette.warning)
                 }
                 Spacer()
             }
-            .font(.system(size: 12))
+            .font(AppTypography.secondary)
         } else {
+            let migratedCount = linked + mounted
+            let visibleSize = DataDirDisplaySizeSummary(items: visibleItems, hasReadIssues: !readIssues.isEmpty)
             HStack(spacing: 8) {
                 Text("%lld 个目录".localizedFormat(Int64(visibleItems.count)))
                     .monospacedDigit()
@@ -74,43 +76,52 @@ extension DataDirsView {
 
                 if summary.isIncomplete {
                     statsDotSeparator()
-                    toolDirStatusBadge("空间统计不完整".localized, color: .orange)
+                    toolDirStatusBadge("空间统计不完整".localized, color: AppPalette.warning)
                 } else if summary.isCalculating {
                     statsDotSeparator()
                     Text("计算中...".localized)
                         .foregroundColor(.secondary)
-                } else if summary.reclaimableBytes > 0 {
-                    statsDotSeparator()
-                    Text(LocalizedByteCountFormatter.string(fromByteCount: summary.reclaimableBytes, allowedUnits: [.mb, .gb]) + " 可释放".localized)
-                        .fontWeight(.medium)
-                        .monospacedDigit()
-                        .foregroundColor(.accentColor)
-                        .help("原件仍保留，清理后才会释放空间。".localized)
+                } else if !visibleItems.isEmpty {
+                    if visibleSize.isCalculating && visibleSize.bytes == 0 {
+                        statsDotSeparator()
+                        Text("计算中...".localized)
+                            .foregroundColor(.secondary)
+                    } else {
+                        statsDotSeparator()
+                        Text(visibleSize.sizeText)
+                            .fontWeight(.medium)
+                            .monospacedDigit()
+                            .foregroundColor(.primary.opacity(0.85))
+                    }
+                    if summary.reclaimableBytes > 0 {
+                        statsDotSeparator()
+                        Text(LocalizedByteCountFormatter.string(fromByteCount: summary.reclaimableBytes, allowedUnits: [.mb, .gb]) + " 可释放".localized)
+                            .fontWeight(.medium)
+                            .monospacedDigit()
+                            .foregroundColor(glassTheme.accentColor(for: colorScheme, visualStyle: visualStyle))
+                            .help("原件仍保留，清理后才会释放空间。".localized)
+                    }
                 }
 
-                if linked > 0 {
+                if migratedCount > 0 {
                     statsDotSeparator()
-                    toolDirStatusBadge("%lld 个已链接".localizedFormat(Int64(linked)), color: .green)
-                }
-                if mounted > 0 {
-                    statsDotSeparator()
-                    toolDirStatusBadge("%lld 个挂载迁移".localizedFormat(Int64(mounted)), color: .purple)
+                    toolDirStatusBadge("%lld 个已迁出".localizedFormat(Int64(migratedCount)), color: AppPalette.success)
                 }
                 if needsNormalization > 0 {
                     statsDotSeparator()
-                    toolDirStatusBadge("%lld 个待整理".localizedFormat(Int64(needsNormalization)), color: .mint)
+                    toolDirStatusBadge("%lld 个待整理".localizedFormat(Int64(needsNormalization)), color: AppPalette.warning)
                 }
                 if existingSymlinks > 0 {
                     statsDotSeparator()
-                    toolDirStatusBadge("%lld 个现有软链".localizedFormat(Int64(existingSymlinks)), color: .teal)
+                    toolDirStatusBadge("%lld 个已有快捷指向".localizedFormat(Int64(existingSymlinks)), color: .secondary)
                 }
                 if relinkable > 0 {
                     statsDotSeparator()
-                    toolDirStatusBadge("%lld 个待接回".localizedFormat(Int64(relinkable)), color: .indigo)
+                    toolDirStatusBadge("%lld 个待恢复连接".localizedFormat(Int64(relinkable)), color: AppPalette.warning)
                 }
                 Spacer()
             }
-            .font(.system(size: 12))
+            .font(AppTypography.secondary)
         }
     }
 
@@ -173,6 +184,7 @@ extension DataDirsView {
             onMount: { performMount($0) },
             onUnmount: performUnmount,
             onMountRestore: askMountRestore,
+            onChooseMigrationMode: askChooseMigrationMode,
             classicModeActive: classicModeActive,
             prefersMountMigration: externalDrivePrefersMountMigration,
             inline: true,
@@ -195,17 +207,95 @@ extension DataDirsView {
         summaryBaseLibraryItems.filter { summaryFilter?.matches($0) ?? true }
     }
 
-    var filteredDotFolderItems: [DataDirItem] {
+    func isToolDirMigrated(_ item: DataDirItem) -> Bool {
+        item.status == DataDirStatus.linked
+            || DataDirStatus.mountStatuses.contains(item.status)
+            || item.status == DataDirStatus.needsNormalization
+            || (item.status == DataDirStatus.existingSymlink && !item.isUserDirectoryLink)
+            || item.status == DataDirStatus.pendingRelink
+    }
+
+    var baseVisibleDotFolderItems: [DataDirItem] {
         let query = toolDirsSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let visible = dotFolderItems.filter {
-            $0.matchesToolDirectoryVisibility(showZeroByteDirectories: showZeroByteDirectories,
-                                               showNonMigratableDirectories: showNonMigratableToolDirectories)
-                && (query.isEmpty
-                    || $0.name.localizedCaseInsensitiveContains(query)
-                    || $0.path.path.localizedCaseInsensitiveContains(query)
-                    || $0.description.localizedCaseInsensitiveContains(query))
+        return dotFolderItems.filter { item in
+            item.matchesToolDirectoryVisibility(
+                showZeroByteDirectories: showZeroByteDirectories,
+                showNonMigratableDirectories: showNonMigratableToolDirectories
+            )
+            && (query.isEmpty
+                || item.name.localizedCaseInsensitiveContains(query)
+                || item.path.path.localizedCaseInsensitiveContains(query)
+                || item.description.localizedCaseInsensitiveContains(query))
         }
-        return DataDirItemSorter.ordered(visible, mode: toolDirectorySortMode, statusPriority: statusPriority)
+    }
+
+    func publishToolDirCounts() {
+        guard !(isScanning && dotFolderItems.isEmpty) else {
+            onToolDirCountsChanged?(nil, nil)
+            return
+        }
+        let visible = baseVisibleDotFolderItems
+        let migrated = visible.filter(isToolDirMigrated).count
+        let local = visible.count - migrated
+        onToolDirCountsChanged?(local, migrated)
+    }
+
+    var cachedOrderedLeftPaneApps: [AppItem] {
+        let migratedFromSummaries = Set(appDataSizeSummaries.compactMap { $0.value.hasMigratedItems ? $0.key : nil })
+        let key = DataDirsRenderCache.LeftAppsKey(
+            localApps: localApps, searchText: appSearchText, scope: appDataScopeFilter,
+            mode: appListSortMode, migratedIDs: migratedAppDataIDs,
+            sizeSummaries: appListSortMode == .size ? appDataSizeSummaries : nil,
+            migratedFromSummaries: migratedFromSummaries, localeIdentifier: locale.identifier
+        )
+        return renderCache.resolveLeftApps(key: key) {
+            AppDataAppListSorter.filteredAndOrdered(
+                localApps, searchText: appSearchText, scope: appDataScopeFilter,
+                mode: appListSortMode, migratedAppDataIDs: migratedAppDataIDs, summaries: appDataSizeSummaries
+            )
+        }
+    }
+
+    var filteredDotFolderItems: [DataDirItem] {
+        let key = DataDirsRenderCache.DotFoldersKey(
+            items: dotFolderItems, searchText: toolDirsSearchText, scope: toolDirsScopeFilter,
+            sortMode: toolDirectorySortMode, sort: toolDirsSort, showZero: showZeroByteDirectories,
+            showNonMigratable: showNonMigratableToolDirectories, localeIdentifier: locale.identifier
+        )
+        return renderCache.resolveDotFolders(key: key) {
+            let scoped = baseVisibleDotFolderItems.filter { item in
+                toolDirsScopeFilter == .local ? !isToolDirMigrated(item) : isToolDirMigrated(item)
+            }
+            return sortDotFolderItems(scoped, mode: toolDirectorySortMode, sorting: toolDirsSort)
+        }
+    }
+
+    func sortDotFolderItems(
+        _ items: [DataDirItem],
+        mode: DataDirSortMode,
+        sorting: ToolDirListSort
+    ) -> [DataDirItem] {
+        switch mode {
+        case .defaultOrder:
+            return DataDirItemSorter.ordered(items, mode: .defaultOrder, statusPriority: statusPriority)
+        case .size:
+            if sorting == .sizeAscending {
+                return items.sorted { lhs, rhs in
+                    let lhsMeasured = lhs.size != nil; let rhsMeasured = rhs.size != nil
+                    if lhsMeasured != rhsMeasured { return lhsMeasured }
+                    if lhs.sizeBytes != rhs.sizeBytes { return lhs.sizeBytes < rhs.sizeBytes }
+                    return lhs.path.lastPathComponent.localizedStandardCompare(rhs.path.lastPathComponent) == .orderedAscending
+                }
+            }
+            return DataDirItemSorter.ordered(items, mode: .size, statusPriority: statusPriority)
+        case .alphabetical:
+            if sorting == .nameDescending {
+                return items.sorted { lhs, rhs in
+                    lhs.path.lastPathComponent.localizedStandardCompare(rhs.path.lastPathComponent) == .orderedDescending
+                }
+            }
+            return DataDirItemSorter.ordered(items, mode: .alphabetical, statusPriority: statusPriority)
+        }
     }
 
     /// 链接状态优先级：已链接、挂载迁移、待规范、现有软链优先展示
@@ -216,11 +306,20 @@ extension DataDirsView {
     }
 
     var sortedLibraryItems: [DataDirItem] {
-        DataDirItemSorter.ordered(libraryItems, mode: selectedAppDataSortMode, statusPriority: statusPriority)
+        let key = DataDirsRenderCache.LibraryKey(
+            items: libraryItems, sortMode: selectedAppDataSortMode, localeIdentifier: locale.identifier
+        )
+        return renderCache.resolveLibrary(key: key) {
+            DataDirItemSorter.ordered(libraryItems, mode: selectedAppDataSortMode, statusPriority: statusPriority)
+        }
     }
 
     var groupedLibraryItems: [DataDirGroup] {
         let matchingIDs = Set(filteredLibraryItems.map(\.id))
+        return makeGroupedLibraryItems(matchingIDs: matchingIDs)
+    }
+
+    func makeGroupedLibraryItems(matchingIDs: Set<String>) -> [DataDirGroup] {
         let groups = Dictionary(grouping: sortedLibraryItems, by: \.type)
         return DataDirType.allCases.compactMap { type in
             guard let items = groups[type] else { return nil }
@@ -253,15 +352,23 @@ extension DataDirsView {
         var labels: [String] = []
         if let summaryFilter {
             switch summaryFilter {
-            case .linked: labels.append("已链接".localized)
-            case .mounted: labels.append("挂载迁移".localized)
-            case .existingSymlink: labels.append("现有软链".localized)
+            case .linked: labels.append("已迁出".localized)
+            case .mounted: labels.append("标准无缝模式".localized)
+            case .existingSymlink: labels.append("已有快捷指向".localized)
             }
         }
         labels.append(contentsOf: DataDirPriority.allCases.filter(selectedPriorityFilters.contains).map(\.localizedTitle))
-        labels.append(contentsOf: appDataStatusOrder.filter(selectedStatusFilters.contains).map(DataDirStatus.localized))
+        labels.append(contentsOf: appDataStatusOrder.filter(selectedStatusFilters.contains).map(filterStatusTitle(for:)))
         labels.append(contentsOf: appDataFilterTypes.filter(selectedTypeFilters.contains).map(\.localizedTitle))
         return labels
+    }
+
+    func filterStatusTitle(for status: String) -> String {
+        switch status {
+        case "已挂载": return "已迁出（无缝模式）".localized
+        case "已链接": return "已迁出（快捷方式）".localized
+        default: return DataDirStatus.localized(status)
+        }
     }
 
     var appDataFilterTypes: [DataDirType] {
@@ -292,39 +399,21 @@ extension DataDirsView {
     func priorityFilterBinding(_ priority: DataDirPriority) -> Binding<Bool> {
         Binding(
             get: { selectedPriorityFilters.contains(priority) },
-            set: { isSelected in
-                if isSelected {
-                    selectedPriorityFilters.insert(priority)
-                } else {
-                    selectedPriorityFilters.remove(priority)
-                }
-            }
+            set: { if $0 { selectedPriorityFilters.insert(priority) } else { selectedPriorityFilters.remove(priority) } }
         )
     }
 
     func statusFilterBinding(_ status: String) -> Binding<Bool> {
         Binding(
             get: { selectedStatusFilters.contains(status) },
-            set: { isSelected in
-                if isSelected {
-                    selectedStatusFilters.insert(status)
-                } else {
-                    selectedStatusFilters.remove(status)
-                }
-            }
+            set: { if $0 { selectedStatusFilters.insert(status) } else { selectedStatusFilters.remove(status) } }
         )
     }
 
     func typeFilterBinding(_ type: DataDirType) -> Binding<Bool> {
         Binding(
             get: { selectedTypeFilters.contains(type) },
-            set: { isSelected in
-                if isSelected {
-                    selectedTypeFilters.insert(type)
-                } else {
-                    selectedTypeFilters.remove(type)
-                }
-            }
+            set: { if $0 { selectedTypeFilters.insert(type) } else { selectedTypeFilters.remove(type) } }
         )
     }
 
@@ -332,7 +421,7 @@ extension DataDirsView {
         VStack(spacing: 12) {
             ProgressView()
             Text("扫描中...".localized)
-                .font(.subheadline)
+                .font(AppTypography.secondary)
                 .foregroundColor(.secondary)
         }
     }

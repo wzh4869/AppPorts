@@ -524,7 +524,7 @@ final class LocalizationAuditTests: XCTestCase {
     func testNoSharedUntranslatedEnglishPhraseAcrossManyLocales() throws {
         let strings = try stringCatalog()
         let auditedLocales = ["es", "fr", "pt", "it", "de", "ru", "ar", "hi", "vi", "th", "tr", "nl", "pl", "id", "eo"]
-        let allowedSharedWords: Set<String> = ["Autor", "App Store"]
+        let allowedSharedWords: Set<String> = ["Autor", "App Store", "Rosa"]
         var findings: [String] = []
 
         for key in strings.keys.sorted() {

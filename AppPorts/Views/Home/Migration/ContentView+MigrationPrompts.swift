@@ -59,8 +59,8 @@ extension ContentView {
 
         return WarningSheetRequest(
             title: "需要重新授予系统权限".localized,
-            icon: "checkmark.shield.fill",
-            tint: .orange,
+            icon: "checkmark.shield",
+            tint: .accentColor,
             intro: "检测到 AppPorts 的签名证书已更新，旧版本留下的系统权限记录已不再适用。AppPorts 已尝试自动清理失效的旧记录，请前往系统设置重新授予以下权限：".localized,
             bullets: bullets,
             detail: detail,
@@ -105,7 +105,7 @@ extension ContentView {
             return WarningSheetRequest(
                 title: pendingProtectedApps.isEmpty ? "需要「App 管理」权限".localized : "受保护的应用".localized,
                 icon: "app.badge.checkmark",
-                tint: .orange,
+                tint: .accentColor,
                 intro: intro,
                 onCancel: clearPending,
                 actions: [
@@ -117,7 +117,7 @@ extension ContentView {
 
         return WarningSheetRequest(
             title: "受保护的应用".localized,
-            tint: .orange,
+            tint: .accentColor,
             intro: String(format: "以下应用来自 App Store 或归属系统（root），受 macOS 保护：\n\n%@\n\n迁移时 AppPorts 会先将应用完整复制到外部存储并核验签名，再切换本地入口并清理旧副本。\n\n切换本地入口和清理旧副本时，系统可能会请求输入管理员密码，确认后 AppPorts 会自动完成后续步骤。".localized, names),
             onCancel: clearPending,
             actions: [
@@ -141,7 +141,7 @@ extension ContentView {
         )
         return WarningSheetRequest(
             title: "迁移目标无法保存部分应用信息".localized,
-            tint: .orange,
+            tint: AppPalette.danger,
             intro: String(format: "目标磁盘「%@」不支持以下项目：\n\n%@\n\n迁移后应用仍可正常打开和使用，应用签名校验也仍然通过。但上面这些信息无法保留：文件权限会变成磁盘的固定默认值，部分应用内部共用的文件会各存一份（占用更多空间），少数应用的自定义图标等资源可能缺失。\n\n如果这个应用带有需要管理员权限的后台服务，迁移后可能无法正常工作。这种情况建议改用 APFS 格式的磁盘。".localized, driveName, items),
             documentationURL: DocumentationLink.url(page: "storage-capabilities", anchor: "summary"),
             onCancel: { pendingStorageLimitationApps = [] },
@@ -188,7 +188,7 @@ extension ContentView {
         )
         return WarningSheetRequest(
             title: "外部存储上的应用包可能已降级".localized,
-            tint: .orange,
+            tint: AppPalette.danger,
             intro: String(format: "以下应用目前存放在「%@」上，这块磁盘不支持以下项目：\n\n%@\n\n这些应用是在迁出时被复制到这里的，当时就已经无法保留上述信息。还原会把这份副本复制回本机，但无法补回已经丢失的部分——还原完成后，外部原件会被删除，这些缺失将变成永久的。\n\n如果这些应用对权限或访问控制有要求，建议不要在此时还原，而是重新安装官方版本。".localized, driveName, items),
             documentationURL: DocumentationLink.url(page: "storage-capabilities", anchor: "degraded"),
             onCancel: { pendingDegradedRestoreApps = [] },
@@ -260,17 +260,17 @@ extension ContentView {
         }
         let introduction = updateMigrationIntroduction(names: selection.names)
         return WarningSheetRequest(
-            title: "自更新应用迁移".localized,
+            title: "选择迁移后的更新方式".localized,
             icon: "arrow.triangle.2.circlepath",
-            tint: .orange,
+            tint: .accentColor,
             intro: introduction.plain,
             introText: introduction.text,
             documentationURL: DocumentationLink.url(page: "blog/how-updates-work", anchor: "migration"),
             actions: [
-                WarningAction("锁定迁移".localized) {
+                WarningAction("禁止应用内更新".localized) {
                     selection.onChoice(true)
                 },
-                WarningAction(recommended ? "非锁定迁移（推荐）".localized : "非锁定迁移".localized,
+                WarningAction(recommended ? "允许应用内更新（推荐）".localized : "允许应用内更新".localized,
                               style: recommended ? .preferred : .normal, isDefault: recommended) {
                     selection.onChoice(false)
                 }
@@ -279,7 +279,7 @@ extension ContentView {
     }
 
     static func updateMigrationIntroduction(names: String) -> (plain: String, text: Text) {
-        let template = "以下应用的更新方式可能受到迁移影响：\n\n%@\n\n• 非锁定迁移：不对应用包加锁，可尝试继续使用应用内更新。在%@中开启“应用更新守护”后，AppPorts 可协助处理更新异常，但无法保证所有应用都能处理成功。\n\n• 锁定迁移：对应用包加锁，应用内更新可能受限。需要更新时，可先通过 AppPorts 迁回本机。\n\n实际更新效果取决于应用自身的更新方式。".localized
+        let template = "以下应用的更新方式可能受到迁移影响：\n\n%@\n\n• 允许应用内更新：保留应用自身的更新功能。在%@中开启“应用更新守护”后，AppPorts 可在更新异常时协助恢复。\n\n• 禁止应用内更新：固定当前应用版本，防止更新写坏外置盘文件。需要更新时，请先通过 AppPorts 迁回本机。\n\n实际更新效果取决于应用自身的更新方式。".localized
         let settings = "设置".localized
         let marker = UUID().uuidString
         let parts = String(format: template, names, marker).components(separatedBy: marker)
@@ -331,7 +331,7 @@ extension ContentView {
             let confirmedChoices = choices
             appReplacementRequest = WarningSheetRequest(
                 title: "选择要保留的应用版本".localized,
-                icon: "arrow.triangle.swap", tint: .orange,
+                icon: "arrow.triangle.swap", tint: .accentColor,
                 intro: "以下位置已有同一应用，但无法自动比较版本。继续会使用本地版本；新副本校验完成后才替换并清理外盘旧版。".localized,
                 detail: paths.joined(separator: "\n\n"),
                 actions: [WarningAction("使用本地版本并继续".localized, style: .preferred) {

@@ -20,7 +20,7 @@ enum AppPortalMaintenance {
            let children = try? fm.contentsOfDirectory(at: localURL, includingPropertiesForKeys: nil) {
             return children.filter { $0.pathExtension == "app" }.flatMap { entries(at: $0) }
         }
-        guard localURL.pathExtension == "app", AppMigrationService().isManagedPortal(at: localURL) else { return [] }
+        guard localURL.pathExtension == "app", AppMigrationService.isManagedPortal(at: localURL) else { return [] }
         let target: URL?
         if let raw = try? String(contentsOf: localURL.appendingPathComponent("Contents/Resources/real_app_path.txt"), encoding: .utf8)
             .trimmingCharacters(in: .whitespacesAndNewlines), raw.hasPrefix("/") {
@@ -99,7 +99,8 @@ enum AppPortalMaintenance {
     }
 
     static func refreshEntries(at localURL: URL, expectedGeneration: UInt64, force: Bool = false,
-                               store: AppSearchRecordStore = .shared) -> (updated: Int, skipped: Int) {
+                               store: AppSearchRecordStore = .shared,
+                               service: AppMigrationService? = nil) -> (updated: Int, skipped: Int) {
         var updated = 0
         var skipped = 0
         for entry in entries(at: localURL) {
@@ -116,7 +117,7 @@ enum AppPortalMaintenance {
                 skipped += 1
                 continue
             }
-            if AppMigrationService().refreshStubPortal(at: entry.localURL, from: entry.externalURL,
+            if (service ?? AppMigrationService()).refreshStubPortal(at: entry.localURL, from: entry.externalURL,
                     force: force, expectedGeneration: expectedGeneration) {
                 updated += 1
                 NotificationCenter.default.post(name: .appPortalPresentationDidChange, object: entry.localURL)

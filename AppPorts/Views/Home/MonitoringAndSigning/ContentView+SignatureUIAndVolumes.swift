@@ -8,9 +8,9 @@ extension ContentView {
         let names = signatureRepairReminderApps.map(\.displayName).localizedListJoined
         let count = Int64(signatureRepairReminderApps.count)
         if !MigrationPreferences.isMacOS27OrLater {
-            return "AppPorts 曾用 Ad-hoc 签名替换了 %lld 个应用的开发者签名：\n\n%@\n\n升级到 macOS 27 后它们可能无法打开。建议升级前检查一遍：点这些应用右侧的「修复」按钮。".localizedFormat(count, names)
+            return "AppPorts 曾用 Ad-hoc 签名替换了 %lld 个应用的开发者签名：\n\n%@\n\n升级到 macOS 27 后它们可能无法打开。建议升级前检查一遍：点这些应用下方的「修复」按钮。".localizedFormat(count, names)
         }
-        return "AppPorts 曾用 Ad-hoc 签名替换了 %lld 个应用的开发者签名：\n\n%@\n\n在 macOS 27 上它们可能无法打开。能正常打开的可以先不处理；打不开的点右侧的「修复」按钮。".localizedFormat(count, names)
+        return "AppPorts 曾用 Ad-hoc 签名替换了 %lld 个应用的开发者签名：\n\n%@\n\n在 macOS 27 上它们可能无法打开。能正常打开的可以先不处理；打不开的点下方的「修复」按钮。".localizedFormat(count, names)
     }
 
     var manualResignConfirmMessage: String {
@@ -82,7 +82,7 @@ extension ContentView {
         )
         signatureRepairReminderRequest = WarningSheetRequest(
             title: "检测到签名已被替换的应用".localized,
-            icon: "exclamationmark.shield.fill",
+            icon: "exclamationmark.shield",
             tint: .red,
             intro: signatureRepairReminderMessage,
             cancelTitle: "以后再说".localized,
@@ -90,6 +90,7 @@ extension ContentView {
             actions: [
                 WarningAction("查看".localized, style: .preferred) {
                     localAppFilter = .signatureReplaced
+                    selectedAppsPane = .local
                     mainTab = .apps
                 }
             ]
