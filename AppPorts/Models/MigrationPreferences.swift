@@ -42,6 +42,39 @@ enum MigrationPreferences {
         isClassicModeSupported && UserDefaults.standard.bool(forKey: classicDataMigrationKey)
     }
 
+    /// 启动时默认打开的页面（总览、应用迁移、应用数据、工具目录、目录迁移）。
+    enum LaunchPagePreference: String, CaseIterable, Identifiable, Sendable {
+        case overview
+        case apps
+        case appDirs
+        case toolDirs
+        case customDirs
+
+        var id: String { rawValue }
+
+        var localizedTitle: String {
+            switch self {
+            case .overview: return "总览".localized
+            case .apps: return "应用迁移".localized
+            case .appDirs: return "应用数据".localized
+            case .toolDirs: return "工具目录".localized
+            case .customDirs: return "目录迁移".localized
+            }
+        }
+    }
+
+    static let defaultLaunchPageKey = "defaultLaunchPage"
+
+    static var defaultLaunchPage: LaunchPagePreference {
+        get {
+            let raw = UserDefaults.standard.string(forKey: defaultLaunchPageKey)
+            return raw.flatMap(LaunchPagePreference.init(rawValue:)) ?? .overview
+        }
+        set {
+            UserDefaults.standard.set(newValue.rawValue, forKey: defaultLaunchPageKey)
+        }
+    }
+
     static var dismissedSignatureRepairApps: Set<String> {
         get { Set(UserDefaults.standard.stringArray(forKey: dismissedSignatureRepairKey) ?? []) }
         set { UserDefaults.standard.set(Array(newValue).sorted(), forKey: dismissedSignatureRepairKey) }

@@ -26,6 +26,7 @@ struct AppStoreSettingsView: View {
     @AppStorage("LogEnabled") private var isLoggingEnabled = true
     @AppStorage("MaxLogSizeBytes") private var maxLogSize = Int(AppLogger.defaultMaxLogSizeBytes)
     @AppStorage(AutoResignInstaller.policyErrorDefaultsKey) private var autoResignPolicyError = ""
+    @AppStorage(MigrationPreferences.defaultLaunchPageKey) private var defaultLaunchPageRaw = MigrationPreferences.LaunchPagePreference.overview.rawValue
     @AppStorage(MigrationPreferences.classicDataMigrationKey) private var classicDataMigrationEnabled = false
     @AppStorage(BackgroundAgentPreferences.diskMaintenanceKey) private var diskMaintenanceEnabled = true
     @AppStorage(BackgroundAgentPreferences.updateGuardianKey) private var updateGuardianEnabled = true
@@ -82,6 +83,7 @@ struct AppStoreSettingsView: View {
             ZStack(alignment: .topLeading) {
                 tabScrollPage {
                     readinessSection
+                    launchPageSection
                     appIconSection
                     backgroundAgentsSection
                     taskCenterSection
@@ -219,6 +221,30 @@ struct AppStoreSettingsView: View {
             .disabled(readiness.isChecking)
         }) {
             ReadinessCheckView(refreshPlacement: .hidden, isEmbedded: true, model: readiness)
+        }
+    }
+
+    private var launchPageSection: some View {
+        AppSettingsGroup(title: "启动设置".localized) {
+            AppSettingsRow(
+                title: "启动时默认页面".localized,
+                detail: "每次打开 AppPorts 时自动进入的页面".localized
+            ) {
+                Picker(
+                    "启动时默认页面".localized,
+                    selection: Binding(
+                        get: { MigrationPreferences.LaunchPagePreference(rawValue: defaultLaunchPageRaw) ?? .overview },
+                        set: { defaultLaunchPageRaw = $0.rawValue }
+                    )
+                ) {
+                    ForEach(MigrationPreferences.LaunchPagePreference.allCases) { page in
+                        Text(page.localizedTitle).tag(page)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(maxWidth: 180)
+            }
         }
     }
 

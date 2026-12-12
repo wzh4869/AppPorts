@@ -20,7 +20,7 @@ extension ContentView {
 
     var mainPageContent: some View {
         VStack(spacing: 0) {
-            if mainTab != .tasks && mainTab != .settings {
+            if mainTab != .overview && mainTab != .tasks && mainTab != .settings {
                 unifiedPageToolbar
                     .disabled(operationState.blocksInteraction)
             }
@@ -57,6 +57,24 @@ extension ContentView {
             // operation's progress, result alerts, or batch state. Hidden pages
             // suspend their list scans through isActive.
             ZStack(alignment: .topLeading) {
+                if mainTab == .overview {
+                    OverviewDashboardView(
+                        externalDriveURL: externalDriveURL,
+                        externalApps: externalApps,
+                        onSelectExternalDrive: { _ = openPanelForExternalDrive() },
+                        onOpenAppsTab: { mainTab = .apps },
+                        onOpenSettingsTab: { mainTab = .settings },
+                        onRemountLibraryImage: {
+                            AppLibraryImageController.shared.remount { mountedURL in
+                                externalDriveURL = mountedURL
+                            }
+                        },
+                        onRefreshAll: {
+                            scanBothApps()
+                            remountContainerVolumes(trigger: "overview-recheck")
+                        }
+                    )
+                }
                 if mainTab == .settings {
                     AppStoreSettingsView(
                         canOpenSearchExclusion: externalDriveURL != nil,
@@ -195,7 +213,7 @@ extension ContentView {
                 toolbarRefreshButton(isRefreshing: isCustomDirsScanning) {
                     customDirsRefreshTrigger += 1
                 }
-            case .settings, .tasks:
+            case .overview, .settings, .tasks:
                 EmptyView()
             }
         }
@@ -380,6 +398,9 @@ extension ContentView {
 
     var primaryNavigation: some View {
         VStack(spacing: 4) {
+            TabButton(title: "总览".localized, systemImage: "square.grid.2x2", isSelected: mainTab == .overview) {
+                mainTab = .overview
+            }
             TabButton(title: "应用迁移".localized, systemImage: "cube", isSelected: mainTab == .apps) {
                 mainTab = .apps
             }

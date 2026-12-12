@@ -1,0 +1,191 @@
+//
+//  ExternalDriveSpeedBenchmark.swift
+//  AppPorts
+//
+//  On-demand sequential write/read benchmark for external storage.
+//  Never runs automatically in the background; always removes its temporary file.
+//
+
+import Darwin
+import Foundation
+
+struct ExternalDriveSpeedBenchmark: Sendable {
+    struct Result: Codable, Equatable, Sendable {
+        let writeBytesPerSecond: Double
+        let readBytesPerSecond: Double
+        let sampleBytes: Int64
+        let measuredAt: Date
+
+        var writeMBPerSecond: Double { writeBytesPerSecond / 1_000_000 }
+        var readMBPerSecond: Double { readBytesPerSecond / 1_000_000 }
+
+        var formattedSummary: String {
+            String(
+                format: "写 %@ · 读 %@".localized,
+                Self.formatRate(writeMBPerSecond),
+                Self.formatRate(readMBPerSecond)
+            )
+        }
+
+        static func formatRate(_ mbPerSecond: Double) -> String {
+            if mbPerSecond >= 100 {
+                return String(format: "%.0f MB/s", mbPerSecond)
+            }
+            return String(format: "%.1f MB/s", max(0, mbPerSecond))
+        }
+    }
+
+    enum BenchmarkError: LocalizedError {
+        case directoryUnavailable
+        case insufficientFreeSpace(requiredBytes: Int64, availableBytes: Int64)
+        case ioFailed(String)
+
+        var errorDescription: String? {
+            switch self {
+            case .directoryUnavailable:
+                return "外部存储未连接或不可写，无法测速。".localized
+            case .insufficientFreeSpace(let required, let available):
+                return String(
+                    format: "外部存储剩余空间不足（需要 %@，当前可用 %@），无法进行读写测速。".localized,
+                    LocalizedByteCountFormatter.string(fromByteCount: required),
+                    LocalizedByteCountFormatter.string(fromByteCount: available)
+                )
+            case .ioFailed(let detail):
+                return String(format: "读写测速失败：%@".localized, detail)
+            }
+        }
+    }
+
+    static let localSampleBytes: Int64 = 256 * 1024 * 1024
+    static let networkSampleBytes: Int64 = 64 * 1024 * 1024
+    static let chunkSize = 1024 * 1024
+
+    static func recommendedSampleBytes(for fileSystem: BackingDestinationFileSystem?) -> Int64 {
+        if let fileSystem, fileSystem.isNetworkFileSystem {
+            return networkSampleBytes
+        }
+        return localSampleBytes
+    }
+
+    static func sampleSizeLabel(for fileSystem: BackingDestinationFileSystem?) -> String {
+        if let fileSystem, fileSystem.isNetworkFileSystem {
+            return "64 MB"
+        }
+        return "256 MB"
+    }
+
+    /// Runs a single sequential write followed by an uncached sequential read.
+    /// Deletes the temporary file before returning on every path (success, error, or cancellation).
+    func measure(in directory: URL, sampleBytes: Int64? = nil) async throws -> Result {
+        let targetDir = directory.standardizedFileURL
+        var isDir: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: targetDir.path, isDirectory: &isDir),
+              isDir.boolValue else {
+            throw BenchmarkError.directoryUnavailable
+        }
+        let detectedFS = BackingEngineRouter.detectFileSystem(at: targetDir)
+        let bytesToTest = max(Int64(Self.chunkSize), sampleBytes ?? Self.recommendedSampleBytes(for: detectedFS))
+        // Require at least 2x sample size free so testing never pushes a drive to 100%.
+        let requiredFree = bytesToTest * 2
+        if let available = DiskUtility.availableCapacity(at: targetDir), available < requiredFree {
+            throw BenchmarkError.insufficientFreeSpace(requiredBytes: requiredFree, availableBytes: available)
+        }
+
+        let tempFile = targetDir.appendingPathComponent(".appports-speed-test-\(UUID().uuidString).tmp")
+        AppLogger.shared.logContext("开始按需读写测速", details: [
+            ("directory", targetDir.path),
+            ("sample_bytes", String(bytesToTest)),
+            ("filesystem", detectedFS?.displayName ?? "unknown")
+        ])
+
+        return try await Task.detached(priority: .userInitiated) {
+            defer { try? FileManager.default.removeItem(at: tempFile) }
+
+            let writeDuration = try Self.runWritePass(at: tempFile, totalBytes: bytesToTest)
+            try Task.checkCancellation()
+            let readDuration = try Self.runReadPass(at: tempFile, totalBytes: bytesToTest)
+
+            let writeRate = Double(bytesToTest) / max(writeDuration, 0.001)
+            let readRate = Double(bytesToTest) / max(readDuration, 0.001)
+            let result = Result(
+                writeBytesPerSecond: writeRate,
+                readBytesPerSecond: readRate,
+                sampleBytes: bytesToTest,
+                measuredAt: Date()
+            )
+            AppLogger.shared.logContext("按需读写测速完成", details: [
+                ("directory", targetDir.path),
+                ("write_mbps", String(format: "%.1f", result.writeMBPerSecond)),
+                ("read_mbps", String(format: "%.1f", result.readMBPerSecond))
+            ])
+            return result
+        }.value
+    }
+
+    private static func runWritePass(at fileURL: URL, totalBytes: Int64) throws -> TimeInterval {
+        let fd = open(fileURL.path, O_CREAT | O_EXCL | O_WRONLY, S_IRUSR | S_IWUSR)
+        guard fd >= 0 else {
+            throw BenchmarkError.ioFailed(String(cString: strerror(errno)))
+        }
+        defer { close(fd) }
+        _ = fcntl(fd, F_NOCACHE, 1)
+
+        // Non-zero deterministic pattern prevents sparse/zero-page compression shortcuts.
+        var pattern = [UInt8](repeating: 0, count: chunkSize)
+        for index in pattern.indices {
+            pattern[index] = UInt8((index &* 31 &+ 17) & 0xFF)
+        }
+
+        let start = CFAbsoluteTimeGetCurrent()
+        var remaining = totalBytes
+        try pattern.withUnsafeBytes { rawBuffer in
+            guard let base = rawBuffer.baseAddress else { return }
+            while remaining > 0 {
+                try Task.checkCancellation()
+                let step = Int(min(Int64(chunkSize), remaining))
+                var written = 0
+                while written < step {
+                    let count = write(fd, base.advanced(by: written), step - written)
+                    if count < 0 {
+                        if errno == EINTR { continue }
+                        throw BenchmarkError.ioFailed(String(cString: strerror(errno)))
+                    }
+                    written += count
+                }
+                remaining -= Int64(step)
+            }
+        }
+        if fsync(fd) != 0 {
+            throw BenchmarkError.ioFailed(String(cString: strerror(errno)))
+        }
+        return CFAbsoluteTimeGetCurrent() - start
+    }
+
+    private static func runReadPass(at fileURL: URL, totalBytes: Int64) throws -> TimeInterval {
+        let fd = open(fileURL.path, O_RDONLY)
+        guard fd >= 0 else {
+            throw BenchmarkError.ioFailed(String(cString: strerror(errno)))
+        }
+        defer { close(fd) }
+        _ = fcntl(fd, F_NOCACHE, 1)
+
+        var buffer = [UInt8](repeating: 0, count: chunkSize)
+        let start = CFAbsoluteTimeGetCurrent()
+        var remaining = totalBytes
+        try buffer.withUnsafeMutableBytes { rawBuffer in
+            guard let base = rawBuffer.baseAddress else { return }
+            while remaining > 0 {
+                try Task.checkCancellation()
+                let step = Int(min(Int64(chunkSize), remaining))
+                let count = read(fd, base, step)
+                if count < 0 {
+                    if errno == EINTR { continue }
+                    throw BenchmarkError.ioFailed(String(cString: strerror(errno)))
+                }
+                if count == 0 { break }
+                remaining -= Int64(count)
+            }
+        }
+        return CFAbsoluteTimeGetCurrent() - start
+    }
+}
