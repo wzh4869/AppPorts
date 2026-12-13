@@ -28,13 +28,13 @@ Status: implemented
 
 - 名称候选发现的两层访问限制与取消检查见[应用数据发现限制层级并响应取消](../bug-fix/2026-10-26-应用数据发现限制层级并响应取消.md)，不改变本篇普通容器的精确身份范围。
 
-- 状态统计与精确可见行的交集见[状态统计切换为精确目录筛选](2026-10-01-directory-status-filtering.md)。
+- 状态统计与精确可见行取交集，不改变目录发现与迁移权限。
 - 隐藏临时数据的推荐边界见[临时目录的结构资格与迁移推荐分开](../../proposed/feature/2026-10-01-temporary-directory-migration-policy.md)。
 
 - 容器发现依赖真实应用身份，见[应用数据扫描使用真实应用身份](../bug-fix/2026-09-29-app-data-identity.md)。
 - 目录开关与归属呈现不绕过执行层，见[目录显示、执行权限与严格数据复制分开约束](../architecture/2026-10-01-data-path-copy-safety.md)。
 - 微信容器内 `Data/Library/*` 沙盒系统软链的扫描过滤与执行层拦截见[过滤微信容器内沙盒系统软链并禁止还原](../bug-fix/2026-11-20-过滤微信容器内沙盒系统软链并禁止还原.md)。
-- 统一向导若采用本呈现规则仍须保留归属限制，见[统一应用级迁移与修复引导](../../proposed/feature/2026-09-26-unified-migration-guidance.md)。
+- 统一向导若采用本呈现规则仍须保留归属限制，见[统一应用级迁移与修复引导](../../rejected/feature/2026-09-26-unified-migration-guidance.md)。
 
 ## Alternatives considered
 

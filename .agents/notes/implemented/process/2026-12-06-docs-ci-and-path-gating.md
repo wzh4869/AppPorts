@@ -23,8 +23,9 @@ Status: implemented
 ## Existing note audit
 
 - [贡献流程入口](2026-10-25-contributor-workflow-entrypoints.md)：部分重叠；该篇确立了“纯文档改动不需要应用构建、共用脚本作为 Xcode 检查唯一入口”的原则，本篇将“纯文档不跑 Xcode CI、改跑文档检查”落地到 GitHub Actions 并同步更新 `CONTRIBUTING.md` 与 `CLAUDE.md`，互相引用。
-- [合并后验证并行执行测试和构建](2026-11-19-post-merge-parallel-validation.md)：部分重叠；该篇保留 `Post-merge Tests`、`Post-merge Release Build` 与 `Post-merge Validation` 的并行结构与产物门禁，本篇仅为其前置添加 `changes` 路径门控，不改动各 macOS 验证步骤与产物名称。
+- [合并后验证并行执行测试和构建](../../archived/process/2026-11-19-post-merge-parallel-validation.md)：部分重叠；该篇保留 `Post-merge Tests`、`Post-merge Release Build` 与 `Post-merge Validation` 的并行结构与产物门禁，本篇仅为其前置添加 `changes` 路径门控，不改动各 macOS 验证步骤与产物名称。
 - [决策笔记集中维护](2026-10-14-agent-notes-adoption.md)：部分重叠；该篇约定笔记检验命令，本篇将其正式接入 CI 的 `docs-check.yml`，笔记存放位置与格式规则不变。
+- [升级 Agent Notes 门槛、目录护栏、源码锚点与 CI 防删门禁](2026-12-13-升级AgentNotes门槛与防删锚点门禁.md)：部分重叠；该篇在 `docs-check.yml` 的 `Verify Agent Notes` 步骤继续补强目录防删检查与源码 `// Note:` 锚点无死链检查。
 - 检索 `proposed/` 与 `rejected/` 中关于 CI、workflow 与 docs check 的记录，未命中同题提案或已否决记录。
 
 ## Alternatives considered

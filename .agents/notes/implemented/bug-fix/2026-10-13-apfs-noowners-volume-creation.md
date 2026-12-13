@@ -31,7 +31,7 @@ owners 挂载会暴露 root 所有、0755 的新卷根，普通用户即使具�
 
 - 已有的窄重挂兼容继续独立约束，见[旧容器重连保持原有所有权语义](../../implemented/bug-fix/2026-10-07-legacy-container-remount.md)。
 - 普通入口的自动恢复与清理见[由持久化事务自动完成 APFS 恢复与清理](../architecture/2026-10-12-apfs-automatic-recovery.md)。
-- 本篇改变已提交的建卷选择，两篇保留各自理由，见[专用 APFS 卷通过真实所有权保留源元数据](../../implemented/architecture/2026-10-01-apfs-owners-volume-creation.md)。
+- 本篇改变已提交的建卷选择，两篇保留各自理由，见[专用 APFS 卷通过真实所有权保留源元数据](../../archived/architecture/2026-10-01-apfs-owners-volume-creation.md)。
 - 普通树复制的两侧所有权语义不等于专用卷默认，见[普通数据复制分别遵守源与目标所有权语义](../../implemented/architecture/2026-10-09-data-ownership-compatibility.md)。
 - 本篇与已提交相反路线并存的迁移依据见[将决策笔记集中到随仓库维护的 Agent Notes](../../implemented/process/2026-10-14-agent-notes-adoption.md)。
 

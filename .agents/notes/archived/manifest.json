@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "files": {
+    "archived/architecture/2026-10-01-apfs-owners-volume-creation.md": "sha256:5c637aaf4a9893698e3d9a09e9551f1ac96fea3c563b154be0fba453bc16f50b",
+    "archived/architecture/2026-10-15-fumadocs-local-preview.md": "sha256:36966b3e023735bd4b015ab5ae9b9f1146b8199c538f4d5a2579b3438e73aeca",
+    "archived/architecture/2026-10-15-reader-first-docs-structure.md": "sha256:708a86e5eec8c2918697872d4fbe02678b1dc19bc9c93626a6663f0cb47a2755",
+    "archived/architecture/2026-10-15-three-language-docs-replacement.md": "sha256:56bc81443f6a4c25d3ea0b56fc5f3ee6787caf12c835ed18b8b7966176351f40",
+    "archived/architecture/2026-10-29-页面目录大小扫描优化.md": "sha256:561e29716d3e03504f26762e716d91def318c215778faf56ba43e02a6725a01e",
+    "archived/architecture/2026-11-22-首页应用体积使用原生遍历.md": "sha256:2d685eb401246b6906f6f2ae005371683fe921bd7ee634181a1fc01cffc89e0d",
+    "archived/bug-fix/2026-10-22-locked-structure-shows-actionable-ancestors.md": "sha256:553de69c4a800356af0c1711952a5f4d956bc21b1e9c20117b084e939bb6f4fb",
+    "archived/bug-fix/2026-10-29-微信离线媒体入口只读保护.md": "sha256:aa8eebc0b34670691881338736631654a9cf6bc9c38d78ab305ebb78e2480b50",
+    "archived/feature/2026-10-26-设置中的关于与更新渠道.md": "sha256:db6047a980f7bcc3b7b774568c293dbce4c78fa412a82c477288dddb910cb4a6",
+    "archived/feature/2026-10-29-侧栏导航与存储空间展示.md": "sha256:bf783c8378a7f1fb25531b307e6fa56f4dbe6d6a6ad2ba41e59aa1bb3bb177ce",
+    "archived/feature/2026-11-16-就绪权限展示与默认窗口尺寸.md": "sha256:49bfb99ca7285d971cf57ef700f312de8de38624382f58525e4491dbb43c80cc",
+    "archived/feature/2026-11-16-设置内嵌准备检查与AppStore引导状态.md": "sha256:8c80563be724be14f588d5d9156fba2343ca860ae5de49536fc4e130ffe0dce2",
+    "archived/feature/2026-11-30-设置页单栏三标签布局.md": "sha256:d2ba13fe81f21daddffe41fd83c3e3aea5ed183cc791d377cd345f77313feba5",
+    "archived/feature/2026-12-02-应用内图标切换与默认液态玻璃图标.md": "sha256:b37ad8ab48cae1dd76a784ecb725c5ea65f0a105bb62e2f4fc8a4b278aef0c95",
+    "archived/feature/2026-12-05-工具目录补充开发相关目录.md": "sha256:f1da230f0abed420a99e5c168c4fbf5916f7bee5a2e5d79900073dc779f801ac",
+    "archived/process/2026-10-24-bug-report-form.md": "sha256:7c996c0a87e63e912d3f31830f28300e3cc5d5ef973277497df051ac4be7a259",
+    "archived/process/2026-11-19-post-merge-parallel-validation.md": "sha256:dd912c34318d69548047deda1c273621e8b8235c8b81ad826111c94e3a448e25",
+    "archived/simplification/2026-11-18-历史死代码与过期资产清理.md": "sha256:131d6f2f0b2deca50f367f4e327b627a2428da875ab71eb73398740b1dd3aae2",
+    "archived/simplification/2026-11-20-停用微信仅大文件与视频新迁移.md": "sha256:a6a802ee6972f9cf5da3d27fe37ae8381a261c69e17fc8b2d5a994ae7a52cbf2",
+    "archived/testing/2026-10-23-finder-apfs-eject-baseline.md": "sha256:759b98fe1a2437b5d885efa783327f7070ea376dfb6240debbaab2f16d7e2500"
+  }
+}

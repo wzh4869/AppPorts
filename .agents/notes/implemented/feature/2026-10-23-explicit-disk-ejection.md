@@ -53,7 +53,7 @@ AppPorts 的结果显示独立于 Finder。`PhysicalDiskMonitor` 只注册 Disk 
 
 ## Existing-note audit
 
-- [Finder 基线](../../implemented/testing/2026-10-23-finder-apfs-eject-baseline.md)：部分重叠，提供原生整盘和占用提示证据，本篇增加产品行为。
+- [Finder 基线](../../archived/testing/2026-10-23-finder-apfs-eject-baseline.md)：部分重叠，提供原生整盘和占用提示证据，本篇增加产品行为。
 - [重挂事件](../../implemented/bug-fix/2026-09-23-event-driven-container-remount.md)与[自动恢复](../../implemented/architecture/2026-10-12-apfs-automatic-recovery.md)：部分重叠；主动暂停是新的准入条件，不放宽原有身份与内容证明。
 - [写入者身份](../../implemented/bug-fix/2026-10-13-background-writer-identity.md)：部分重叠；沿用能力登记和锁，不以安装版本号证明运行进程支持暂停。
 - 没有既有主动弹出实现需要替代或归档。
@@ -98,7 +98,7 @@ EFI FAT UUID 在本机两块无关外盘上实际相同，因此只保留物理�
 
 原生夹具最初因 Foundation 将 `/private/tmp` 规范化成 `/tmp`、以及 URL 目录尾斜杠影响 URL 相等性而在首次安全校验处拒绝；修改为规范化父路径字符串校验后通过。拒绝发生在写账本和派发弹出之前。原始测试日志和图片位于 `/tmp/AppPorts-eject-*` 与 `/tmp/AppPortsEjectNative-*`，属于本机临时证据，不提交包含真实挂载表的原始内容。
 
-原生测试的记录是隔离的合成受管记录，并未迁移真实沙盒应用、安装新版登录代理或覆盖 TCC 容器；不据此宣称真实业务应用全链路验收、Intel、最低 macOS、加密卷或物理强拔已经验证。Finder 忙碌提示由私有映像原型和[Finder 基线](../testing/2026-10-23-finder-apfs-eject-baseline.md)验证，产品调用保持同一脚本接口；不再次人为占用生产磁盘。
+原生测试的记录是隔离的合成受管记录，并未迁移真实沙盒应用、安装新版登录代理或覆盖 TCC 容器；不据此宣称真实业务应用全链路验收、Intel、最低 macOS、加密卷或物理强拔已经验证。Finder 忙碌提示由私有映像原型和[Finder 基线](../../archived/testing/2026-10-23-finder-apfs-eject-baseline.md)验证，产品调用保持同一脚本接口；不再次人为占用生产磁盘。
 
 ## Consequences
 

@@ -25,7 +25,7 @@ PR 自动门槛继续只有 Release 编译，外部贡献者的相关模块测�
 ## Existing note audit
 
 - [决策笔记集中维护](2026-10-14-agent-notes-adoption.md)：部分重叠；本篇补公开贡献入口，不改变笔记目录、技能单一来源或生命周期决定。
-- [三语文档替代旧站](../architecture/2026-10-15-three-language-docs-replacement.md)：部分重叠；本篇遵循三语与固定章节契约，不改变站点结构、路由或部署方式。
+- [三语文档替代旧站](../../archived/architecture/2026-10-15-three-language-docs-replacement.md)：部分重叠；本篇遵循三语与固定章节契约，不改变站点结构、路由或部署方式。
 - [本地化覆盖守卫](../testing/2026-10-23-本地化覆盖与英文占位守卫.md)：部分重叠；本篇澄清未完成翻译的提交说明，不改变翻译质量或审计规则。
 - proposed 与 rejected 按贡献、测试策略及 Advisory 关键词检索未命中同题决定；没有完全吸收或需要归档的笔记。
 

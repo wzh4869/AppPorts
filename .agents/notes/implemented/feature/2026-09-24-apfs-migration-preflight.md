@@ -27,7 +27,7 @@ Status: implemented
 - 登录、解锁与实际挂载时机见[按卷事件重试并核实实际挂载位置](../bug-fix/2026-09-23-event-driven-container-remount.md)。
 
 - 预检与签名诊断部分重叠；签名未知状态及恢复依赖由[签名恢复引导必须区分异常与无法检查](../bug-fix/2026-09-26-signature-repair-guidance.md)。
-- 连续应用级流程尚未实施，扩展提案见[统一应用级迁移与修复引导](../../proposed/feature/2026-09-26-unified-migration-guidance.md)。
+- 连续应用级流程尚未实施，扩展提案见[统一应用级迁移与修复引导](../../rejected/feature/2026-09-26-unified-migration-guidance.md)。
 
 ## Alternatives considered
 

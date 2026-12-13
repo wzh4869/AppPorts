@@ -10,7 +10,7 @@ AppPorts 客户端在每次启动时都会静默请求 `https://docs-appports.sh
 
 在 `User_docs` 的 EdgeOne Pages 部署层增加边缘函数 `User_docs/edge-functions/latest.json.js`，直接按文件路由接管 `/latest.json`，在不改动 AppPorts 客户端的前提下完成匿名汇总统计，并将事件异步上报至维护者自托管的 Umami 实例（NAS Docker 经既有 frp + 1Panel HTTPS 反代暴露 `/api/send`）。
 
-历史审计中，[三语文档站替代旧站](../architecture/2026-10-15-three-language-docs-replacement.md)确立了 `docs/public/latest.json` 根路径静态输出的契约，本次保留 `out/latest.json` 原样输出以确保纯静态托管和 `docs:check` 不受影响；[恢复文档站 Umami 页面统计](../bug-fix/2026-11-20-restore-docs-umami.md)覆盖的是文档站浏览器页面 PV（上报至 Umami Cloud），本次启动统计独立上报至自托管 Umami，避免两类指标混淆。其余活跃笔记未涉及 `/latest.json` 统计架构，无过时或需归档提案。
+历史审计中，[三语文档站替代旧站](../../archived/architecture/2026-10-15-three-language-docs-replacement.md)确立了 `docs/public/latest.json` 根路径静态输出的契约，本次保留 `out/latest.json` 原样输出以确保纯静态托管和 `docs:check` 不受影响；文档站浏览器页面 PV 则独立上报至 Umami Cloud，本次启动统计单独上报至自托管 Umami，避免两类指标混淆。其余活跃笔记未涉及 `/latest.json` 统计架构，无过时或需归档提案。
 
 ## Contract and runtime invariants
 
