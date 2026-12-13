@@ -11,14 +11,14 @@ description: Use when a change is non-trivial by DSH standards (behavior, archit
 
 模型有迎合强迫症，动不动就想立 Note。先过这道闸：
 
-**快速返回——以下属于 DSH 定义的"纯机械或局部改动"，严禁立 Note，直接改代码：**
+**快速返回——以下属于 DSH 定义的"机械或局部改动"，严禁立 Note，直接改代码：**
 
 - 纯排版格式化、错别字、无歧义重命名
-- 样式调整（不改行为）
+- 局部 UI 展示与交互微调（不改变持久契约、跨模块架构或安全边界）
 - 依赖补丁（不改行为）、版本发布打标（RC/Release tag）
-- 常规 CRUD、单模块内看 diff 即懂的显式逻辑修复（无跨文件影响）
+- 常规 CRUD、单模块内看 diff 与测试即懂的显式逻辑修复（无跨文件影响）
 
-**判定对齐 DSH：非平凡改动必须写。** 命中以下任何一项即非平凡——改了**行为**、改了**架构**、改了**跨文件契约**、改了**流程与工具链**、改了**测试策略**、改了**落盘 / 网络 / 配置格式**——或其他维护者日后可能重访的决定。
+**判定对齐 DSH 最新标准：仅为「代码、测试与既有文档说不清的长期决策理由」写或改 Note。** 命中以下任何一项即非平凡——改了**持久行为或安全边界**、改了**架构**、改了**跨文件契约**、改了**流程与工具链**、改了**测试策略**、改了**落盘 / 网络 / 配置格式**——或其他维护者日后可能重访的决定。若某项约束可以直接用自动化测试或静态审计锁死，**优先写成测试**；Note 只承接测试和代码表达不了的理由、边界与被否决方案。
 
 **写之前，对照三个方向想清楚这篇笔记守住什么：**
 
@@ -42,7 +42,7 @@ description: Use when a change is non-trivial by DSH standards (behavior, archit
 - **优先就地同步，非必要不新建**：在 DeepSeek 的公开演进历史里，Note 的变更大头是原地修改现有 Note 的事实（路径、类名、默认参数），而不是开新文件。已有归属的改动直接更新那篇！
 - **禁止把一篇 Note 改成另一个决定**：事实（路径、符号、默认值）就地改；决定或理由翻转 → 新开一篇并互链。禁止把 `## Decision` 改写成反面，禁止只靠 git 当旧理由的唯一副本。
 - **写新篇当场审计，不准推迟**：按模块名/关键词搜 proposed + implemented + rejected；每篇命中当场分类：无关 / 部分重叠（互链）/ 完全吸收（删或归档）/ 过时提案（reject 或删）。分类结果和这篇新 Note 一起落盘。
-- **垃圾不进归档**：过时提案转 `Status: rejected — <原因>`（严禁归档）；无防坑价值的被否记录直接物理删除。
+- **垃圾不进归档**：过时提案转 `Status: rejected — <原因>`（严禁归档）；仅描述小型 UI 调整或纯机械改动的已实现记录，以及无防坑价值的被否记录，均直接物理删除（并修复入站链接），不进 `archived/`。
 
 > 「决定」不重——个人项目里就是「为什么选 A 没选 B」。选型、取舍、踩过的坑，都值得写下。
 
@@ -78,6 +78,8 @@ description: Use when a change is non-trivial by DSH standards (behavior, archit
 
 ## 2. 文件格式（检查脚本会核对）
 
+正文一律用简体中文撰写（代码、命令、专有名词除外），与触发任务的输入语言无关。
+
 前三行固定：
 
 ```markdown
@@ -92,7 +94,7 @@ Status: <状态>
 - `implemented`：`## Problem` → `## Decision`（现在时） → …自由节… → `## Alternatives considered` → `## Consequences`
 - `rejected`：冻结的 proposal 形态，结论在 `Status:` 行
 
-> 备选方案必填：只记录真实考虑过的对手方案，先写它最强的理由再否定。没有过的选项不要编。「不做 / 复用现状」仅当当时真的权衡过才写。脚本只检查有没有 `## Alternatives considered`。
+> 备选方案必填：只记录真实考虑过的对手方案，先写它最强的理由再否定。没有过的选项不要编。「不做 / 复用现状」仅当当时真的权衡过才写。脚本只检查有没有 `## Alternatives considered`。确实没有真实备选时，保留节标题、正文写「无」即可过检，不要为凑数编造。
 > `implemented` 的 `## Decision` 用现在时；门禁只拒提案标题（`## Proposal` / `## Plan` / `## Migration plan` / `## Acceptance criteria` 及其中文别名）。展开见 `references/note-format.md`。
 
 模板见 `templates/`。
@@ -163,6 +165,8 @@ npm run bundle-board               # 打包内嵌全量数据的自包含 demo.h
 ```
 
 脚本位于本 Skill 的 `scripts/`，从**宿主项目根目录**调用，默认检查当前目录下的 `.agents/notes/`。先根据已加载的 `SKILL.md` 路径确定 Skill 位置，不要假定宿主根目录存在 `scripts/`，也不要切换到 Skill 目录执行。安装不会自动配置宿主的 npm scripts。
+
+写完或改完任何笔记后必须运行验证：有 npm script 用 `npm run verify-notes`，没有就用下方 `node`（Node 24+ 原生支持直接执行 `.ts`）或 `npx tsx` 命令——不得以「未配置校验入口」为由跳过。
 
 项目级安装到 `.agents/skills/` 时，可直接执行：
 

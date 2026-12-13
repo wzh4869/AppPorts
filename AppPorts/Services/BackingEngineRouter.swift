@@ -5,6 +5,8 @@
 //  Pure, side-effect free routing between the physical APFS subvolume engine
 //  and the native APFS sparsebundle engine.
 //
+// Note: APFS 卷与 64 MiB 稀疏映像双引擎路由及安全退盘闭环 — 见 .agents/notes/implemented/architecture/2026-12-12-dual-engine-apfs-and-sparsebundle.md
+//
 
 import Darwin
 import Foundation

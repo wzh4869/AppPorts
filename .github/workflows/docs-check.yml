@@ -64,9 +64,23 @@ jobs:
         env:
           AGENT_NOTE_ARCHIVE_BASE_REF: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
+          test -f .agents/notes/AGENTS.md || { echo "error: .agents/notes/AGENTS.md is missing; do not delete .agents/notes/" >&2; exit 1; }
+          test -f .agents/notes/README.md || { echo "error: .agents/notes/README.md is missing; do not delete .agents/notes/" >&2; exit 1; }
+          test -d .agents/notes/implemented || { echo "error: .agents/notes/implemented/ is missing; do not delete .agents/notes/" >&2; exit 1; }
+          note_count=$(find .agents/notes/implemented -type f -name '20*.md' | wc -l | tr -d ' ')
+          if [ "$note_count" -lt 1 ]; then
+            echo "error: .agents/notes/implemented/ contains no active Agent Notes" >&2
+            exit 1
+          fi
           node .claude/skills/write-notes-like-deepseek/scripts/verify-agent-note-tree.ts
           node .claude/skills/write-notes-like-deepseek/scripts/verify-agent-note-format.ts
           node .claude/skills/write-notes-like-deepseek/scripts/verify-archived-agent-notes.ts
+          anchor_report=$(node .claude/skills/write-notes-like-deepseek/scripts/check-note-anchors.ts)
+          printf '%s\n' "$anchor_report"
+          if ! printf '%s\n' "$anchor_report" | grep -qx '\[dangling anchors\] none'; then
+            echo "error: dangling // Note: anchor detected in source code" >&2
+            exit 1
+          fi
 
       - name: Verify Cross-File Markdown Sync
         run: node .github/scripts/check-markdown-sync.mjs

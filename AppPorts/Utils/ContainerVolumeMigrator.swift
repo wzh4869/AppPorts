@@ -2,6 +2,9 @@
 //  ContainerVolumeMigrator.swift
 //  AppPorts
 //
+// Note: 容器卷挂载与 noowners 建卷边界 — 见 .agents/notes/implemented/bug-fix/2026-10-13-apfs-noowners-volume-creation.md
+// Note: APFS 卷与稀疏映像双引擎边界 — 见 .agents/notes/implemented/architecture/2026-12-12-dual-engine-apfs-and-sparsebundle.md
+//
 
 import Darwin
 import Foundation

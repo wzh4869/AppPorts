@@ -1,3 +1,5 @@
+// Note: 持久化记录写入前并发安全重检契约（不可跳过 mutate 入口重检）— 见 .agents/notes/implemented/bug-fix/2026-10-13-background-writer-identity.md
+
 import Foundation
 
 /// Persistent portal identity and lifecycle, independent of Spotlight observations.

@@ -127,8 +127,11 @@ The vendored `write-notes-like-deepseek` skill is the authority for when to writ
 required sections, lifecycle transitions, archiving, and verification gates. Before starting work, load
 `.claude/skills/write-notes-like-deepseek/SKILL.md`; do not rely on memory.
 
-Only two conventions are specific to this project; follow the skill for everything else:
+Only a few conventions are specific to this project; follow the skill for everything else:
 
-- `.agents/notes/` is the only location for decision notes. `User_docs/` is the documentation site; do not write decision notes there.
-- Verification command (the script is vendored with the skill):
-  `npx tsx .claude/skills/write-notes-like-deepseek/scripts/verify-agent-note-tree.ts`
+- `.agents/notes/` is the only location for decision notes (`User_docs/` is the documentation site; never write decision notes there, and never delete `.agents/notes/`). Project-local write/skip examples, test-first preference, and `// Note:` code anchor conventions live in [.agents/notes/AGENTS.md](.agents/notes/AGENTS.md) and [.agents/notes/README.md](.agents/notes/README.md).
+- Verification commands (Node 24+ runs `.ts` directly, matching `.github/workflows/docs-check.yml`):
+  - `node .claude/skills/write-notes-like-deepseek/scripts/verify-agent-note-tree.ts`
+  - `node .claude/skills/write-notes-like-deepseek/scripts/verify-agent-note-format.ts`
+  - `node .claude/skills/write-notes-like-deepseek/scripts/verify-archived-agent-notes.ts`
+  - `node .claude/skills/write-notes-like-deepseek/scripts/check-note-anchors.ts` (verify zero dangling source anchors)

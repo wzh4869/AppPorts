@@ -61,3 +61,5 @@ Codex 的发现入口与项目使用要求分别明确，减少仅写在 CLAUDE.
 公开贡献入口中的验证责任与同步要求见[贡献流程入口](2026-10-25-contributor-workflow-entrypoints.md)；本篇原有决定保持适用。
 
 AI 指令入口的内容范围见[精简 AI 指南](2026-10-25-concise-ai-guide.md)，架构与历史事实按需查源码和既有笔记。
+
+后续对 vendored skill 上游同步、目录级 `AGENTS.md` 护栏、写入/删除门槛收紧、源码 `// Note:` 锚点与 CI 防删门禁的升级见[升级 Agent Notes 门槛、目录护栏、源码锚点与 CI 防删门禁](2026-12-13-升级AgentNotes门槛与防删锚点门禁.md)。

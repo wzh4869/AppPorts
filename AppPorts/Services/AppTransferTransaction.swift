@@ -1,3 +1,6 @@
+// Note: 已校验迁移事务与崩溃可恢复生命周期 — 见 .agents/notes/implemented/architecture/2026-10-10-verified-transfer-lifecycle.md
+// Note: 迁移副本隔离与清理安全边界 — 见 .agents/notes/implemented/bug-fix/2026-11-01-migration-replica-quarantine.md
+
 import AppKit
 import Darwin
 import Foundation

@@ -1,3 +1,6 @@
+// Note: 数据路径复制与目标目录安全红线 — 见 .agents/notes/implemented/architecture/2026-10-01-data-path-copy-safety.md
+// Note: 离线挂载点只读保护与防误写守卫 — 见 .agents/notes/implemented/bug-fix/2026-10-30-readable-offline-mount-guards.md
+
 import AppKit
 import Darwin
 import Foundation

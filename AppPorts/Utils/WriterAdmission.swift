@@ -1,3 +1,6 @@
+// Note: 多实例并发写入安全边界（修改前必读，不可随意删减重检或安全约束）— 见 .agents/notes/implemented/bug-fix/2026-10-13-background-writer-identity.md
+// Note: 退出进程 presence 原子认领与回收边界 — 见 .agents/notes/implemented/bug-fix/2026-10-28-writer-presence-collection.md
+
 import Darwin
 import Foundation
 

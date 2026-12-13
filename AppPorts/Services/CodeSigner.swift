@@ -1,3 +1,6 @@
+// Note: 可恢复原始签名备份与禁止静默降级重签契约 — 见 .agents/notes/implemented/architecture/2026-10-12-recoverable-signature-backups.md
+// Note: 签名备份卷与独立签名存储边界 — 见 .agents/notes/implemented/architecture/2026-10-15-signature-backup-volume.md
+
 import AppKit
 import Darwin
 import Foundation
