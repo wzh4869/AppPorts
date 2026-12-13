@@ -192,30 +192,54 @@ struct SparseBundleSafetyAndFaultTests {
 
     @Test("Every engine failure maps to localized guidance without developer text")
     func engineFailureAdvice() {
-        let cases: [(Error, String, Bool, Bool)] = [
-            (BackingVolumeError.passphraseRequired(volumeUUID: "VOLUME"), "需要加密密码", false, true),
-            (BackingVolumeError.foreignMountDetected(volumeUUID: "VOLUME", mountPoint: "/Volumes/Elsewhere"), "数据镜像已在别处使用", false, false),
-            (BackingVolumeError.dirtyImageBlocked(volumeUUID: "VOLUME", summary: "fsck failed"), "数据镜像需要检查", true, false),
-            (BackingVolumeError.imageUnderMaintenance("/Volumes/USB/a.sparsebundle"), "数据镜像正在维护", false, false),
-            (BackingVolumeError.imageStillAttached("/Volumes/USB/a.sparsebundle"), "数据镜像仍在使用中", false, false),
-            (BackingVolumeError.bandSizeMismatch(expectedBytes: 1, actualBytes: 2), "数据镜像参数不一致", false, false),
-            (BackingVolumeError.imageNotFound("/Volumes/USB/a.sparsebundle"), "找不到数据镜像", false, false),
-            (BackingVolumeError.missingImagePath, "找不到数据镜像", false, false),
-            (BackingVolumeError.redLineViolation("app bundle"), "位置不符合安全要求", false, false),
-            (BackingVolumeError.unsupportedStrategy(.apfsSubvolume), "数据镜像操作未完成", false, false),
-            (BackingVolumeError.commandFailed("hdiutil attach -stdinpass failed with exit 1"), "数据镜像操作未完成", false, false),
+        let cases: [(Error, String, String, Bool, Bool)] = [
+            (BackingVolumeError.passphraseRequired(volumeUUID: "VOLUME"), "需要加密密码",
+             "这个数据镜像受密码保护。密码通常保存在本机钥匙串；换过 Mac 或删除了钥匙串条目后，需要重新输入原来的密码。", false, true),
+            (BackingVolumeError.foreignMountDetected(volumeUUID: "VOLUME", mountPoint: "/Volumes/Elsewhere"), "数据镜像已在别处使用",
+             "这个数据镜像已经挂载在另一台 Mac 或另一个位置。请先在那边卸载，再回到这里重试。没有做任何改动。", false, false),
+            (BackingVolumeError.dirtyImageBlocked(volumeUUID: "VOLUME", summary: "fsck failed"), "数据镜像需要检查",
+             "完整性检查没有通过。为避免损坏数据，AppPorts 没有挂载它。请先备份外部存储上的镜像文件，再尝试修复。", true, false),
+            (BackingVolumeError.imageUnderMaintenance("/Volumes/USB/a.sparsebundle"), "数据镜像正在维护",
+             "上一次镜像操作还没有结束，修复或整理期间不会挂载。请稍后重试；如果长时间没有变化，请重新打开 AppPorts。", false, false),
+            (BackingVolumeError.imageStillAttached("/Volumes/USB/a.sparsebundle"), "数据镜像仍在使用中",
+             "镜像还挂载着，暂时不能执行这个操作。请先卸载对应的数据目录，或稍后重试。", false, false),
+            (BackingVolumeError.bandSizeMismatch(expectedBytes: 1, actualBytes: 2), "数据镜像参数不一致",
+             "镜像的条带大小与当前设置不一致，无法安全挂载。请不要手动修改镜像文件，并保留外部存储上的原文件。", false, false),
+            (BackingVolumeError.imageNotFound("/Volumes/USB/a.sparsebundle"), "找不到数据镜像",
+             "读不到外部存储上的数据镜像。请确认外部存储已连接，镜像文件没有被移动或改名，然后重试。", false, false),
+            (BackingVolumeError.missingImagePath, "找不到数据镜像",
+             "读不到外部存储上的数据镜像。请确认外部存储已连接，镜像文件没有被移动或改名，然后重试。", false, false),
+            (BackingVolumeError.redLineViolation("app bundle"), "位置不符合安全要求",
+             "为保护系统和应用数据，这个目录或镜像的位置不能用于挂载迁移。没有做任何改动。", false, false),
+            (BackingVolumeError.unsupportedStrategy(.apfsSubvolume), "数据镜像操作未完成",
+             "外部存储上的镜像操作没有成功。请确认外部存储已连接并且可以写入，然后重试。", false, false),
+            (BackingVolumeError.commandFailed("hdiutil attach -stdinpass failed with exit 1"), "数据镜像操作未完成",
+             "外部存储上的镜像操作没有成功。请确认外部存储已连接并且可以写入，然后重试。", false, false),
         ]
-        for (error, title, canRepair, needsPassphrase) in cases {
+        let forbiddenDeveloperTokens = [
+            "hdiutil", "fsck", "sparsebundle", "/volumes/", "volume",
+            "-stdinpass", "app bundle", "exit 1", "apfssubvolume",
+        ]
+        for (error, title, messageKey, canRepair, needsPassphrase) in cases {
             let advice = SparseBundleRecoveryAdvisor.advice(for: error)
             #expect(advice?.title == title.localized, "unexpected title for \(error)")
             #expect(advice?.canRepair == canRepair)
             #expect(advice?.needsPassphrase == needsPassphrase)
             let message = SparseBundleRecoveryAdvisor.message(for: error)
             #expect(message == advice?.message)
+            #expect(message == messageKey.localized)
             #expect(message.isEmpty == false)
-            let withoutProductName = message.replacingOccurrences(of: "AppPorts", with: "")
-            #expect(withoutProductName.range(of: "[A-Za-z]{4,}", options: .regularExpression) == nil,
-                    "developer text leaked: \(message)")
+            #expect(message != error.localizedDescription, "raw engine error leaked: \(message)")
+
+            let lowered = message.lowercased()
+            for token in forbiddenDeveloperTokens {
+                #expect(!lowered.contains(token), "developer token '\(token)' leaked in \(message)")
+            }
+
+            // Source Chinese copy itself must not embed raw English developer jargon.
+            let chineseSourceWithoutProductName = messageKey.replacingOccurrences(of: "AppPorts", with: "")
+            #expect(chineseSourceWithoutProductName.range(of: "[A-Za-z]{4,}", options: .regularExpression) == nil,
+                    "developer text leaked in source key: \(messageKey)")
         }
     }
 
