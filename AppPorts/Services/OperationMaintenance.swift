@@ -206,6 +206,13 @@ actor OperationMaintenance {
             } catch { return [error.localizedDescription] }
         }
         warnings += await migrator.performAutomaticMaintenance(ignoresRetryBackoff: interactive)
+        // 台账丢失后已在线的卷没有记录可挂，维护代理也会因为看不到记录而把自己卸载。
+        // 先从卷根标记把记录补回来，再交给常规重挂载走完整的安全检查。
+        let adoption = OrphanedVolumeAdoption.adopt(store: store, ejection: ejection)
+        if !adoption.adopted.isEmpty,
+           ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            ContainerMountAgentInstaller.installIfNeeded(store: store)
+        }
         let outcomes = await migrator.remountAvailableRecords()
         for outcome in outcomes {
             switch outcome.state {

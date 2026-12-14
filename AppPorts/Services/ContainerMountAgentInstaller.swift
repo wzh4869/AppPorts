@@ -515,14 +515,41 @@ enum ContainerMountAgentInstaller {
         // Nothing can resume that state, so reset it before deciding what to mount.
         _ = try? ContainerMountStore.shared.reconcileStaleMaintenanceStates()
         await migrator.performAutomaticMaintenance()
+        // 台账若被外部工具误删，代理在判定是否卸载自身之前必须先尝试从卷根标记认领，
+        // 否则见到 0 条记录就会直接 bootout 自删，令后续插盘/重启彻底无人接回。
+        let ejection = try? await DiskEjectionPauseStore(store: .shared)
+            .refreshed(using: DiskUtility(administratorRunner: nil))
+        let adoption = ejection.map { OrphanedVolumeAdoption.adopt(store: .shared, ejection: $0) }
         let outcomes = await migrator.remountAvailableRecords()
-        if (try? requiresAgent(store: .shared)) == false {
+        if shouldRetireAgentAfterPass(store: .shared, adoption: adoption, ejectionResolved: ejection != nil) {
             // All filesystem work and journal writes are complete. Remove the
             // persisted definition before bootout can terminate this process.
             try? FileManager.default.removeItem(at: agentPlistURL)
             runLaunchctl(["bootout", "gui/\(getuid())/\(label)"])
         }
         return .results(outcomes)
+    }
+
+    /// 只有当弹出暂停态可读、不存在因暂停或本地冲突被跳过的孤儿卷、且台账确认不再需要代理时，
+    /// 后台挂载代理才允许自动卸载自己。
+    static func shouldRetireAgentAfterPass(
+        store: ContainerMountStore,
+        adoption: OrphanedVolumeAdoption.Outcome?,
+        ejectionResolved: Bool,
+        imageSelected: Bool = AppLibraryImageRecovery.selectedRecord() != nil
+    ) -> Bool {
+        guard ejectionResolved else { return false }
+        if let adoption, adoption.skipped.contains(where: { skip in
+            switch skip.reason {
+            case .blockedByEjection, .mountPointRejected, .inventoryUnavailable, .ledgerUnreadable:
+                return true
+            default:
+                return false
+            }
+        }) {
+            return false
+        }
+        return (try? requiresAgent(store: store, imageSelected: imageSelected)) == false
     }
 
     /// 代理一轮运行的收尾日志。空跑只留一行，逐条详单只在真的动过盘子（或读不到卷）时才写。
