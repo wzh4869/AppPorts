@@ -72,7 +72,8 @@ extension ContentView {
                         onRefreshAll: {
                             scanBothApps()
                             remountContainerVolumes(trigger: "overview-recheck")
-                        }
+                        },
+                        onRepairSignature: { signatureRepairApp = $0 }
                     )
                 }
                 if mainTab == .settings {

@@ -166,30 +166,16 @@ struct ManualSparseCompactService: Sendable {
         return matched.values.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    /// Requests graceful termination (`NSRunningApplication.terminate()`) and waits briefly.
-    /// Never force-kills an application with unsaved work.
+    /// Requests graceful termination and waits briefly.
+    /// Regular GUI apps strictly receive `NSRunningApplication.terminate()` (never force-killed),
+    /// while stateless headless `.appex` system extensions use `SIGTERM` with bounded fallback.
     @MainActor
     func requestGracefulQuit(for apps: [RunningApp], timeout: TimeInterval = 10) async throws {
         guard !apps.isEmpty else { return }
-        let targetPIDs = Set(apps.map(\.pid))
-        for app in NSWorkspace.shared.runningApplications where targetPIDs.contains(app.processIdentifier) {
-            _ = app.terminate()
-        }
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            try Task.checkCancellation()
-            let stillAlive = NSWorkspace.shared.runningApplications.filter {
-                targetPIDs.contains($0.processIdentifier) && !$0.isTerminated
-            }
-            if stillAlive.isEmpty { return }
-            try await Task.sleep(nanoseconds: 200_000_000)
-        }
-        let remaining = NSWorkspace.shared.runningApplications
-            .filter { targetPIDs.contains($0.processIdentifier) && !$0.isTerminated }
-            .map { $0.localizedName ?? String($0.processIdentifier) }
-        if !remaining.isEmpty {
-            throw CompactError.appsStillRunning(remaining)
-        }
+        try await OverviewDashboardModel.terminateApplicationsGracefully(
+            targetPIDs: Set(apps.map(\.pid)),
+            timeout: timeout
+        )
     }
 
     /// Executes full unmount -> detach -> compact -> remount inside a Task Center job (which holds OperationLock).
