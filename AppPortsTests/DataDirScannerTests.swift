@@ -3020,4 +3020,100 @@ final class DataDirScannerTests: XCTestCase {
         XCTAssertNil(batchByPath[foreignCodeCache.standardizedFileURL])
     }
 
+    func testCrossCorroboratedShortProductExactMatchRequiresBothAppNameAndBundleID() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let jx3URL = try createAppBundle(named: "JX3_Client.app", bundleID: "com.seasun.jx3", in: workspace.appsURL)
+        let jx3MacURL = try createAppBundle(named: "JX3_Client_Mac.app", bundleID: "com.seasun.jx3.client", in: workspace.appsURL)
+        let jx3BetaURL = try createAppBundle(named: "JX3_Beta_Client.app", bundleID: "com.seasun.jx3.beta", in: workspace.appsURL)
+        let sshClientURL = try createAppBundle(named: "SSH Client.app", bundleID: "com.vendor.sshclient", in: workspace.appsURL)
+        let foreignShortURL = try createAppBundle(named: "OtherApp.app", bundleID: "com.vendor.jx3", in: workspace.appsURL)
+        let twoCharURL = try createAppBundle(named: "My_App.app", bundleID: "com.vendor.my", in: workspace.appsURL)
+
+        let jx3 = AppItem(name: "JX3_Client.app", path: jx3URL, status: AppStatus.local)
+        let jx3Mac = AppItem(name: "JX3_Client_Mac.app", path: jx3MacURL, status: AppStatus.local)
+        let jx3Beta = AppItem(name: "JX3_Beta_Client.app", path: jx3BetaURL, status: AppStatus.local)
+        let sshClient = AppItem(name: "SSH Client.app", path: sshClientURL, status: AppStatus.local)
+        let foreignShort = AppItem(name: "OtherApp.app", path: foreignShortURL, status: AppStatus.local)
+        let twoChar = AppItem(name: "My_App.app", path: twoCharURL, status: AppStatus.local)
+
+        let library = workspace.homeURL.appendingPathComponent("Library")
+        let jx3Support = library.appendingPathComponent("Application Support/JX3")
+        let jx3Cache = library.appendingPathComponent("Caches/com.seasun.jx3")
+        let jx3TestSupport = library.appendingPathComponent("Application Support/JX3_Test")
+        let jx3HelperSupport = library.appendingPathComponent("Application Support/JX3 Helper")
+        let jx3BetaSupport = library.appendingPathComponent("Application Support/JX3Beta")
+        let sshSupport = library.appendingPathComponent("Application Support/SSH")
+        let mySupport = library.appendingPathComponent("Application Support/My")
+
+        for dir in [
+            jx3Support, jx3Cache, jx3TestSupport, jx3HelperSupport, jx3BetaSupport, sshSupport, mySupport
+        ] {
+            try createDirectoryWithPayload(at: dir)
+        }
+
+        let scanner = DataDirScanner(
+            homeDir: workspace.homeURL,
+            mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("corroborated-records.plist")),
+            isSandboxedApplication: { _ in false },
+            applicationGroups: { _ in [] }
+        )
+
+        let apps = [jx3, jx3Mac, jx3Beta, sshClient, foreignShort, twoChar]
+        let plan = await scanner.buildAppDataBatchPlan(for: apps, externalRootURL: nil)
+
+        func verify(
+            _ app: AppItem,
+            expectedIncluded: [URL],
+            expectedExcluded: [URL],
+            line: UInt = #line
+        ) async {
+            let detailPaths = Set(await scanner.scanLibraryDirs(for: app).map { $0.path.standardizedFileURL.path })
+            let batchPaths = Set((plan.targetsByAppID[app.id] ?? []).map { $0.item.path.standardizedFileURL.path })
+
+            for url in expectedIncluded {
+                let path = url.standardizedFileURL.path
+                XCTAssertTrue(detailPaths.contains(path), "\(app.name) detail scan missing \(path)", line: line)
+                XCTAssertTrue(batchPaths.contains(path), "\(app.name) batch plan missing \(path)", line: line)
+            }
+            for url in expectedExcluded {
+                let path = url.standardizedFileURL.path
+                XCTAssertFalse(detailPaths.contains(path), "\(app.name) detail scan unexpectedly matched \(path)", line: line)
+                XCTAssertFalse(batchPaths.contains(path), "\(app.name) batch plan unexpectedly matched \(path)", line: line)
+            }
+        }
+
+        await verify(
+            jx3,
+            expectedIncluded: [jx3Support, jx3Cache],
+            expectedExcluded: [jx3TestSupport, jx3HelperSupport, jx3BetaSupport, sshSupport, mySupport]
+        )
+        await verify(
+            jx3Mac,
+            expectedIncluded: [jx3Support, jx3Cache],
+            expectedExcluded: [jx3TestSupport, jx3HelperSupport, jx3BetaSupport]
+        )
+        await verify(
+            jx3Beta,
+            expectedIncluded: [],
+            expectedExcluded: [jx3Support, jx3Cache, jx3TestSupport, jx3BetaSupport]
+        )
+        await verify(
+            sshClient,
+            expectedIncluded: [],
+            expectedExcluded: [sshSupport]
+        )
+        await verify(
+            foreignShort,
+            expectedIncluded: [],
+            expectedExcluded: [jx3Support]
+        )
+        await verify(
+            twoChar,
+            expectedIncluded: [],
+            expectedExcluded: [mySupport]
+        )
+    }
+
 }

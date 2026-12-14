@@ -152,6 +152,9 @@ extension DataDirScanner {
                     }
                     if lowerProduct.count >= 5 || lowerProduct.contains("-") || lowerProduct.contains("_") {
                         levelOnePrefixNames.append(lowerProduct)
+                    } else if lowerProduct.count >= 3,
+                              packagingSuffixStrippedLowerBases(for: strippedVariants).contains(lowerProduct) {
+                        exactLowerNames.insert(lowerProduct)
                     }
                 }
             }
@@ -215,6 +218,31 @@ extension DataDirScanner {
         }
 
         return variants.filter { !$0.isEmpty }
+    }
+
+    /// 剥离应用名末尾带分隔符（`_`/`-`/空白）的纯平台或打包后缀（如 `JX3_Client` → `jx3`），
+    /// 仅用于与 `bundleID` 末段产品词交叉印证精确同名目录，不参与单边前缀扩散。
+    func packagingSuffixStrippedLowerBases(for variants: [String]) -> Set<String> {
+        let trimChars = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "_-"))
+        var bases = Set<String>()
+        for variant in variants {
+            var current = variant.trimmingCharacters(in: .whitespacesAndNewlines)
+            var strippedAny = false
+            while let sep = current.lastIndex(where: { $0 == "_" || $0 == "-" || $0.isWhitespace }) {
+                let suffix = current[current.index(after: sep)...].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                guard Self.stripBundleSuffixTerms.contains(suffix) else { break }
+                let prefix = current[..<sep].trimmingCharacters(in: trimChars)
+                guard !prefix.isEmpty else { break }
+                current = prefix
+                strippedAny = true
+            }
+            if strippedAny {
+                bases.insert(current.lowercased())
+                let compact = compactName(current).lowercased()
+                if !compact.isEmpty { bases.insert(compact) }
+            }
+        }
+        return bases
     }
 
     func compactName(_ rawName: String) -> String {
