@@ -56,6 +56,13 @@ struct ManualSparseCompactService: Sendable {
         var reclaimedBytes: Int64 { max(0, beforeBytes - afterBytes) }
     }
 
+    struct ResizeOutcome: Equatable, Sendable {
+        let imagePath: String
+        let beforeCapacityBytes: Int64
+        let afterCapacityBytes: Int64
+        let remountedCount: Int
+    }
+
     enum CompactError: LocalizedError {
         case appsStillRunning([String])
         case imageNotFound(String)
@@ -85,6 +92,7 @@ struct ManualSparseCompactService: Sendable {
     let imageService: AppLibraryImageService
     let sparseBackend: SparseBundleBackend
     let passphraseProvider: any SparseBundlePassphraseProviding
+    let isMountPoint: @Sendable (URL) -> Bool
 
     init(
         store: ContainerMountStore = .shared,
@@ -92,7 +100,8 @@ struct ManualSparseCompactService: Sendable {
         runner: any ShellCommandRunning = ProcessCommandRunner(),
         imageService: AppLibraryImageService = AppLibraryImageService(),
         sparseBackend: SparseBundleBackend? = nil,
-        passphraseProvider: any SparseBundlePassphraseProviding = SparseBundleEncryptionService.shared
+        passphraseProvider: any SparseBundlePassphraseProviding = SparseBundleEncryptionService.shared,
+        isMountPoint: @escaping @Sendable (URL) -> Bool = { DiskUtility.isMountPoint($0) }
     ) {
         self.store = store
         self.disk = disk
@@ -100,6 +109,20 @@ struct ManualSparseCompactService: Sendable {
         self.imageService = imageService
         self.sparseBackend = sparseBackend ?? SparseBundleBackend(store: store, disk: disk, runner: runner)
         self.passphraseProvider = passphraseProvider
+        self.isMountPoint = isMountPoint
+    }
+
+    /// A mounted sparsebundle carries `.dirty` as its active-write flag until it is
+    /// cleanly detached, so the flag on a mounted member says nothing about prior
+    /// health. Only an unmounted member that was already `.dirty` before maintenance
+    /// records a genuinely unclean detachment and must stay dirty.
+    static func postMaintenanceHealth(
+        members: [ContainerMountRecord],
+        mountedMemberIDs: Set<String>
+    ) -> SparseBundleHealthState {
+        members.contains { !mountedMemberIDs.contains($0.id) && $0.imageHealth == .dirty }
+            ? .dirty
+            : .clean
     }
 
     /// Finds running apps that currently use data volumes or app bundles inside `target`.
@@ -178,14 +201,72 @@ struct ManualSparseCompactService: Sendable {
         )
     }
 
+    /// Runs the unified open-file probe (`lsof +f`) against only the mount points
+    /// owned by `target`, so CLI processes holding files inside the image are found
+    /// before unmounting while unrelated pools are never touched.
+    @MainActor
+    func inspectBlockingApps(
+        for target: Target,
+        timeout: TimeInterval = 3
+    ) async -> [OverviewDashboardModel.ActiveExternalApp] {
+        let initialApps = runningApps(for: target).map { app in
+            OverviewDashboardModel.ActiveExternalApp(
+                pid: app.pid,
+                name: app.name,
+                bundleIdentifier: app.bundleIdentifier,
+                bundlePath: NSRunningApplication(processIdentifier: app.pid)?.bundleURL?.path,
+                detail: app.detail
+            )
+        }
+        let records = (try? store.recordsStrict()) ?? []
+        var targetRoots: [String] = []
+        switch target {
+        case .managedDataImage(_, let poolID, let volumeUUIDs, _):
+            let uuidSet = Set(volumeUUIDs.map { $0.uppercased() })
+            for record in records where (poolID != nil && record.poolID == poolID)
+                || uuidSet.contains(record.volumeUUID.uppercased()) {
+                guard isMountPoint(record.mountPointURL) else { continue }
+                targetRoots.append(DiskEjectionController.standardizedPath(record.mountPointPath))
+            }
+        case .appLibraryImage(let imageRecord):
+            let libraryRoot = imageRecord.libraryPath ?? imageRecord.mountPath
+            if isMountPoint(URL(fileURLWithPath: libraryRoot)) {
+                targetRoots.append(DiskEjectionController.standardizedPath(libraryRoot))
+            }
+            for record in records where PortalImageLaunchPreparation.contains(record.externalRootPath, in: libraryRoot) {
+                guard isMountPoint(record.mountPointURL) else { continue }
+                targetRoots.append(DiskEjectionController.standardizedPath(record.mountPointPath))
+            }
+        }
+        let roots = Array(Set(targetRoots)).sorted()
+        guard !roots.isEmpty else { return initialApps }
+        return await OverviewDashboardModel.probeOpenFileHoldingApps(
+            targetRoots: roots,
+            runningDescriptors: OverviewDashboardModel.snapshotRunningProcessDescriptors(),
+            existingApps: initialApps,
+            runner: runner,
+            timeout: timeout,
+            ownPID: ProcessInfo.processInfo.processIdentifier,
+            ownBundleID: Bundle.main.bundleIdentifier
+        )
+    }
+
+    @MainActor
+    func requestGracefulQuit(
+        for apps: [OverviewDashboardModel.ActiveExternalApp],
+        timeout: TimeInterval = 10
+    ) async throws {
+        try await OverviewDashboardModel.requestGracefulQuit(for: apps, timeout: timeout)
+    }
+
     /// Executes full unmount -> detach -> compact -> remount inside a Task Center job (which holds OperationLock).
     func compact(
         _ target: Target,
         progress: DataTransferProgress? = nil
     ) async throws -> Outcome {
-        let running = await MainActor.run { runningApps(for: target) }
-        guard running.isEmpty else {
-            throw CompactError.appsStillRunning(running.map(\.name))
+        let blocking = await inspectBlockingApps(for: target)
+        guard blocking.isEmpty else {
+            throw CompactError.appsStillRunning(blocking.map(\.name))
         }
 
         switch target {
@@ -202,6 +283,150 @@ struct ManualSparseCompactService: Sendable {
         }
     }
 
+    /// Grows the virtual capacity of `target` after a clean unmount/detach and remounts it.
+    func expand(
+        _ target: Target,
+        newCapacityGiB: Int,
+        progress: DataTransferProgress? = nil
+    ) async throws -> ResizeOutcome {
+        let blocking = await inspectBlockingApps(for: target)
+        guard blocking.isEmpty else {
+            throw CompactError.appsStillRunning(blocking.map(\.name))
+        }
+        switch target {
+        case .managedDataImage(let imagePath, let poolID, let volumeUUIDs, let isEncrypted):
+            return try await expandManagedDataImage(
+                imagePath: imagePath,
+                poolID: poolID,
+                volumeUUIDs: volumeUUIDs,
+                isEncrypted: isEncrypted,
+                newCapacityGiB: newCapacityGiB,
+                progress: progress
+            )
+        case .appLibraryImage(let record):
+            return try await expandAppLibraryImage(record, newCapacityGiB: newCapacityGiB, progress: progress)
+        }
+    }
+
+    private func expandManagedDataImage(
+        imagePath: String,
+        poolID: UUID?,
+        volumeUUIDs: [String],
+        isEncrypted: Bool,
+        newCapacityGiB: Int,
+        progress: DataTransferProgress?
+    ) async throws -> ResizeOutcome {
+        let allRecords = try store.recordsStrict()
+        let uuidSet = Set(volumeUUIDs.map { $0.uppercased() })
+        let members = allRecords.filter { rec in
+            (poolID != nil && rec.poolID == poolID)
+                || uuidSet.contains(rec.volumeUUID.uppercased())
+        }
+        guard let representative = members.first else {
+            throw CompactError.imageNotFound(imagePath)
+        }
+        let imageURL = SparseBundleBackend.resolveLocalImageURL(
+            imagePath: representative.imagePath ?? imagePath,
+            backingVolumeUUID: representative.backingVolumeUUID,
+            imageRelativePath: representative.imageRelativePath
+        ) ?? URL(fileURLWithPath: imagePath)
+        guard FileManager.default.fileExists(atPath: imageURL.path) else {
+            throw CompactError.imageNotFound(imagePath)
+        }
+
+        let passphrase: String?
+        if isEncrypted {
+            passphrase = try passphraseProvider.passphrase(forVolumeUUID: representative.volumeUUID, interactive: true)
+            if passphrase?.isEmpty != false {
+                throw CompactError.passphraseUnavailable
+            }
+        } else {
+            passphrase = nil
+        }
+
+        let beforeCapacity = SparseBundleCommandSet.readVirtualCapacityBytes(bundleURL: imageURL) ?? 0
+        let targetBytes = Int64(max(1, newCapacityGiB)) * 1_073_741_824
+        guard targetBytes > beforeCapacity else {
+            throw CompactError.commandFailed("新的容量上限必须大于当前容量上限".localized)
+        }
+
+        let mountedMembers = members.filter { isMountPoint($0.mountPointURL) }
+        let postHealth = Self.postMaintenanceHealth(
+            members: members,
+            mountedMemberIDs: Set(mountedMembers.map(\.id))
+        )
+        let migrator = BackingEngineWiring.migrator()
+
+        // 1. Unmount mounted subvolumes non-forced and seal offline mount points.
+        progress?.begin(.preparing, detail: "正在卸载映像内的数据卷…".localized)
+        for member in mountedMembers {
+            try await disk.unmount(mountPoint: member.mountPointURL, force: false)
+            try MountPointLease.lockOfflineMountPoint(at: member.mountPointURL, engine: .sparseBundle)
+        }
+
+        // 2. Detach image non-forced.
+        let backingVolume = representative.provisionedBackingVolume
+        try await sparseBackend.detach(backingVolume, force: false)
+
+        // 3. Mark maintenance and grow the virtual capacity.
+        for member in members {
+            try? store.updateImageHealth(.maintenance, forVolumeUUID: member.volumeUUID)
+        }
+        if let poolID {
+            try? store.updatePoolHealth(.maintenance, forPoolID: poolID)
+        }
+
+        progress?.begin(.cleaning, detail: "正在扩大稀疏磁盘映像容量上限…".localized)
+        let report: BackingResizeReport
+        do {
+            report = try await sparseBackend.resize(
+                backingVolume,
+                newCapacityGiB: newCapacityGiB,
+                passphrase: passphrase
+            )
+        } catch {
+            for member in members {
+                try? store.updateImageHealth(.dirty, forVolumeUUID: member.volumeUUID)
+            }
+            if let poolID {
+                try? store.updatePoolHealth(.dirty, forPoolID: poolID)
+            }
+            throw error
+        }
+
+        // 4. Restore health (never mask `.dirty` as `.clean`).
+        for member in members {
+            try? store.updateImageHealth(postHealth, forVolumeUUID: member.volumeUUID)
+        }
+        if let poolID, var pool = try? store.pool(id: poolID) {
+            pool.healthState = postHealth
+            try? store.upsertPool(pool)
+        }
+
+        // 5. Remount previously mounted subvolumes automatically.
+        progress?.begin(.switching, detail: "正在重新挂载数据卷…".localized)
+        var remounted = 0
+        for member in mountedMembers {
+            var refreshed = member
+            refreshed.imageHealth = postHealth
+            try await migrator.mount(record: refreshed, resumingManualPause: false)
+            remounted += 1
+        }
+
+        AppLogger.shared.logContext("手动扩大数据稀疏映像容量上限完成", details: [
+            ("image", imageURL.path),
+            ("before_capacity", String(report.beforeCapacityBytes)),
+            ("after_capacity", String(report.afterCapacityBytes)),
+            ("remounted", String(remounted))
+        ])
+        return ResizeOutcome(
+            imagePath: imageURL.path,
+            beforeCapacityBytes: report.beforeCapacityBytes,
+            afterCapacityBytes: report.afterCapacityBytes,
+            remountedCount: remounted
+        )
+    }
+
     private func compactManagedDataImage(
         imagePath: String,
         poolID: UUID?,
@@ -209,11 +434,6 @@ struct ManualSparseCompactService: Sendable {
         isEncrypted: Bool,
         progress: DataTransferProgress?
     ) async throws -> Outcome {
-        let imageURL = URL(fileURLWithPath: imagePath)
-        guard FileManager.default.fileExists(atPath: imageURL.path) else {
-            throw CompactError.imageNotFound(imagePath)
-        }
-
         let migrator = BackingEngineWiring.migrator()
         let allRecords = try store.recordsStrict()
         let uuidSet = Set(volumeUUIDs.map { $0.uppercased() })
@@ -222,6 +442,14 @@ struct ManualSparseCompactService: Sendable {
                 || uuidSet.contains(rec.volumeUUID.uppercased())
         }
         guard let representative = members.first else {
+            throw CompactError.imageNotFound(imagePath)
+        }
+        let imageURL = SparseBundleBackend.resolveLocalImageURL(
+            imagePath: representative.imagePath ?? imagePath,
+            backingVolumeUUID: representative.backingVolumeUUID,
+            imageRelativePath: representative.imageRelativePath
+        ) ?? URL(fileURLWithPath: imagePath)
+        guard FileManager.default.fileExists(atPath: imageURL.path) else {
             throw CompactError.imageNotFound(imagePath)
         }
 
@@ -237,13 +465,14 @@ struct ManualSparseCompactService: Sendable {
 
         // Track which members were mounted so we restore the exact previous state afterward.
         var mountedMembers: [ContainerMountRecord] = []
-        for member in members where DiskUtility.isMountPoint(member.mountPointURL) {
+        for member in members where isMountPoint(member.mountPointURL) {
             mountedMembers.append(member)
         }
 
-        let priorHealth = members.contains { $0.imageHealth == .dirty }
-            ? SparseBundleHealthState.dirty
-            : .clean
+        let postHealth = Self.postMaintenanceHealth(
+            members: members,
+            mountedMemberIDs: Set(mountedMembers.map(\.id))
+        )
 
         let logicalBefore = await migrator.apfsContainerCapacityUsed(containing: representative.volumeUUID)
 
@@ -281,7 +510,6 @@ struct ManualSparseCompactService: Sendable {
         }
 
         // 4. Restore health (never mask `.dirty` as `.clean`) and persist reclaim stats.
-        let postHealth: SparseBundleHealthState = priorHealth == .dirty ? .dirty : .clean
         for member in members {
             try? store.updateImageHealth(postHealth, forVolumeUUID: member.volumeUUID)
             if poolID == nil, let logicalBefore {
@@ -300,7 +528,9 @@ struct ManualSparseCompactService: Sendable {
         progress?.begin(.switching, detail: "正在重新挂载数据卷…".localized)
         var remounted = 0
         for member in mountedMembers {
-            try await migrator.mount(record: member, resumingManualPause: false)
+            var refreshed = member
+            refreshed.imageHealth = postHealth
+            try await migrator.mount(record: refreshed, resumingManualPause: false)
             remounted += 1
         }
 
@@ -323,6 +553,7 @@ struct ManualSparseCompactService: Sendable {
         _ record: AppLibraryImageService.Record,
         progress: DataTransferProgress?
     ) async throws -> Outcome {
+        let record = (try? AppLibraryImageRecovery.resolveLocalImage(record)) ?? record
         let imageURL = URL(fileURLWithPath: record.imagePath)
         guard FileManager.default.fileExists(atPath: imageURL.path) else {
             throw CompactError.imageNotFound(record.imagePath)
@@ -332,7 +563,7 @@ struct ManualSparseCompactService: Sendable {
         let allRecords = try store.recordsStrict()
         let childMounts = allRecords.filter {
             PortalImageLaunchPreparation.contains($0.externalRootPath, in: libraryRoot)
-                && DiskUtility.isMountPoint($0.mountPointURL)
+                && isMountPoint($0.mountPointURL)
         }
 
         // 1. Unmount any container subvolumes hosted inside this App Library Image first.
@@ -386,8 +617,84 @@ struct ManualSparseCompactService: Sendable {
         )
     }
 
+    private func expandAppLibraryImage(
+        _ record: AppLibraryImageService.Record,
+        newCapacityGiB: Int,
+        progress: DataTransferProgress?
+    ) async throws -> ResizeOutcome {
+        let resolvedRecord = (try? AppLibraryImageRecovery.resolveLocalImage(record)) ?? record
+        let imageURL = URL(fileURLWithPath: resolvedRecord.imagePath)
+        guard FileManager.default.fileExists(atPath: imageURL.path) else {
+            throw CompactError.imageNotFound(resolvedRecord.imagePath)
+        }
+        let beforeCapacity = SparseBundleCommandSet.readVirtualCapacityBytes(bundleURL: imageURL) ?? 0
+        let targetBytes = Int64(max(1, newCapacityGiB)) * 1_073_741_824
+        guard targetBytes > beforeCapacity else {
+            throw CompactError.commandFailed("新的容量上限必须大于当前容量上限".localized)
+        }
+        let libraryRoot = resolvedRecord.libraryPath ?? resolvedRecord.mountPath
+        let migrator = BackingEngineWiring.migrator()
+        let allRecords = try store.recordsStrict()
+        let childMounts = allRecords.filter {
+            PortalImageLaunchPreparation.contains($0.externalRootPath, in: libraryRoot)
+                && isMountPoint($0.mountPointURL)
+        }
+
+        // 1. Unmount any container subvolumes hosted inside this App Library Image first.
+        progress?.begin(.preparing, detail: "正在卸载应用库映像内的数据卷…".localized)
+        for child in childMounts {
+            try await disk.unmount(mountPoint: child.mountPointURL, force: false)
+        }
+
+        // 2. Detach the App Library Image non-forced before resizing.
+        try await detachAppLibraryImage(imageURL: imageURL, mountPath: libraryRoot)
+
+        // 3. Grow the virtual capacity with hdiutil resize.
+        progress?.begin(.cleaning, detail: "正在扩大稀疏磁盘映像容量上限…".localized)
+        let result = try await runner.run(
+            executable: SparseBundleCommandSet.hdiutilPath,
+            arguments: SparseBundleCommandSet().resizeArguments(
+                imagePath: imageURL.path,
+                newCapacityGiB: newCapacityGiB,
+                encrypted: false
+            ),
+            timeout: 600
+        )
+        if let running = result.runningProcess {
+            throw ShellCommandUnconfirmedTermination(process: running)
+        }
+        guard result.status == 0, !result.timedOut else {
+            throw CompactError.commandFailed(result.combinedText)
+        }
+        let afterCapacity = SparseBundleCommandSet.readVirtualCapacityBytes(bundleURL: imageURL) ?? targetBytes
+
+        // 4. Automatically remount the App Library Image and any child container subvolumes.
+        progress?.begin(.switching, detail: "正在重新挂载应用库映像与数据卷…".localized)
+        let mounted = try await imageService.mount(resolvedRecord)
+        try? AppLibraryImageRecovery.save(mounted.record)
+
+        var remounted = 0
+        for child in childMounts {
+            try await migrator.mount(record: child, resumingManualPause: false)
+            remounted += 1
+        }
+
+        AppLogger.shared.logContext("手动扩大应用库映像容量上限完成", details: [
+            ("image", imageURL.path),
+            ("before_capacity", String(beforeCapacity)),
+            ("after_capacity", String(afterCapacity)),
+            ("remounted", String(remounted))
+        ])
+        return ResizeOutcome(
+            imagePath: imageURL.path,
+            beforeCapacityBytes: beforeCapacity,
+            afterCapacityBytes: afterCapacity,
+            remountedCount: remounted
+        )
+    }
+
     private func detachAppLibraryImage(imageURL: URL, mountPath: String) async throws {
-        if DiskUtility.isMountPoint(URL(fileURLWithPath: mountPath)) {
+        if isMountPoint(URL(fileURLWithPath: mountPath)) {
             try await disk.unmount(mountPoint: URL(fileURLWithPath: mountPath), force: false)
         }
         let info = try await runner.run(

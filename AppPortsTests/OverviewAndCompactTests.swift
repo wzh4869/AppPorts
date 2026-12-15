@@ -705,6 +705,49 @@ struct OverviewAndCompactTests {
         #expect(entries[3] == .volume(volumes[0]))
     }
 
+    @Test("Online mounted volumes float active-app volumes first and online icon cluster deduplicates active apps")
+    func onlineVolumesAndClusterPrioritization() {
+        let wechatApp = OverviewDashboardModel.ActiveExternalApp(
+            pid: 4201,
+            name: "微信",
+            bundleIdentifier: "com.tencent.xinWeChat",
+            bundlePath: "/Applications/WeChat.app",
+            detail: "正在使用外置数据目录「file、video」"
+        )
+        let volumes = [
+            OverviewDashboardModel.OfflineVolumeEntry(id: "v-android", appName: "Android", bundleIdentifier: nil, directoryName: ".android", mountPointPath: "/Users/t/.android", engineLabel: "物理 APFS", isMounted: true),
+            OverviewDashboardModel.OfflineVolumeEntry(id: "v-gradle", appName: "Gradle", bundleIdentifier: nil, directoryName: ".gradle", mountPointPath: "/Users/t/.gradle", engineLabel: "物理 APFS", isMounted: true),
+            OverviewDashboardModel.OfflineVolumeEntry(id: "v-unmounted", appName: "Docker", bundleIdentifier: "com.docker.docker", directoryName: "data", mountPointPath: "/Users/t/Docker", engineLabel: "物理 APFS", isMounted: false),
+            OverviewDashboardModel.OfflineVolumeEntry(id: "v-wework", appName: "WeWork", bundleIdentifier: "com.tencent.WeWorkMac", directoryName: "cefcache", mountPointPath: "/Users/t/WeWork/cefcache", engineLabel: "物理 APFS", isMounted: true),
+            OverviewDashboardModel.OfflineVolumeEntry(id: "v-wechat-video", appName: "微信", bundleIdentifier: "COM.TENCENT.XINWECHAT", directoryName: "video", mountPointPath: "/Users/t/WeChat/video", engineLabel: "物理 APFS", isMounted: true),
+            OverviewDashboardModel.OfflineVolumeEntry(id: "v-wechat-file", appName: "微信", bundleIdentifier: "com.tencent.xinWeChat", directoryName: "file", mountPointPath: "/Users/t/WeChat/file", engineLabel: "物理 APFS", isMounted: true)
+        ]
+
+        let sortedOnline = OverviewDashboardModel.prioritizedOnlineVolumes(
+            volumes: volumes,
+            activeApps: [wechatApp]
+        )
+        #expect(sortedOnline.map(\.id) == [
+            "v-wechat-file",
+            "v-wechat-video",
+            "v-android",
+            "v-gradle",
+            "v-wework"
+        ])
+
+        let cluster = OverviewDashboardModel.prioritizedOnlineClusterEntries(
+            apps: [wechatApp],
+            volumes: sortedOnline,
+            limit: 6
+        )
+        // Active WeChat + WeWork volume (WeChat volumes deduped, unmounted Docker ignored) + at most 1 generic folder (Android)
+        #expect(cluster == [
+            .app(wechatApp),
+            .volume(volumes[3]),
+            .volume(volumes[0])
+        ])
+    }
+
     @Test("Misplaced /Volumes/AppPorts-* volumes are excluded from healthy APFS counts and surfaced as orphaned attention")
     @MainActor
     func misplacedAutoMountVolumesSurfaceAsOrphanedAttention() async throws {
@@ -916,6 +959,565 @@ struct OverviewAndCompactTests {
         #expect(!args.contains(unmountedSubvol.standardizedFileURL.path))
     }
 
+    @Test("Cold-open enters reconnect window while operation.lock is held and extends past initial grace while mounting")
+    @MainActor
+    func coldOpenEntersReconnectWindowWhileRemountLockIsHeld() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewColdReconnect-\(UUID().uuidString)", isDirectory: true)
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let m1 = root.appendingPathComponent("Vol1")
+        let m2 = root.appendingPathComponent("Vol2")
+        let m3 = root.appendingPathComponent("Vol3")
+        for (name, mp) in [("Vol1", m1), ("Vol2", m2), ("Vol3", m3)] {
+            try store.upsert(ContainerMountRecord(
+                appName: name,
+                bundleIdentifier: nil,
+                dataDirType: "tools",
+                mountPointPath: mp.path,
+                volumeUUID: UUID().uuidString.uppercased(),
+                volumeName: "AppPorts-\(name)",
+                externalRootPath: drive.path
+            ))
+        }
+
+        let mounted = MountedPathBox()
+        mounted.set([m1.standardizedFileURL.path])
+        let lockHeld = LockedBox<Bool>(true)
+
+        let model = OverviewDashboardModel(
+            store: store,
+            isMountPoint: { mounted.contains($0.standardizedFileURL.path) },
+            agentReadyProvider: { true },
+            remountActiveProvider: { lockHeld.value },
+            reconnectGraceDuration: 0.2,
+            initialReconnectProbeDuration: 0.1,
+            reconnectPostLockGraceDuration: 0.12,
+            reconnectMaxDuration: 5,
+            reconnectPollInterval: 0.03
+        )
+
+        // Drive is ALREADY online on first observation (cold open while agent is mounting).
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+
+        let progress = try #require(model.reconnectProgress)
+        #expect(progress.mountedCount == 1)
+        #expect(progress.totalCount == 3)
+        #expect(!model.attentionItems.map(\.kind).contains(.unmountedVolumes))
+
+        // Wait longer than reconnectGraceDuration (0.2s) while lock is still held: must NOT time out prematurely.
+        try await Task.sleep(nanoseconds: 320_000_000)
+        #expect(model.reconnectProgress != nil)
+        #expect(!model.attentionItems.map(\.kind).contains(.unmountedVolumes))
+
+        // Mount remaining volumes and release lock -> completes cleanly with full-reconnect notice.
+        mounted.set([m1.standardizedFileURL.path, m2.standardizedFileURL.path, m3.standardizedFileURL.path])
+        lockHeld.set(false)
+        for _ in 0..<200 where model.reconnectNotice == nil {
+            try await Task.sleep(nanoseconds: 25_000_000)
+        }
+        let notice = try #require(model.reconnectNotice)
+        #expect(!notice.isPartial)
+        #expect(model.reconnectProgress == nil)
+        try await waitForRefresh(model)
+        #expect(!model.attentionItems.map(\.kind).contains(.unmountedVolumes))
+    }
+
+    @Test("Cold-open with agent ready probes briefly, then shows unmounted attention without re-looping if stalled")
+    @MainActor
+    func coldOpenWithAgentReadyProbesBrieflyThenReportsFailureIfStalled() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewColdProbe-\(UUID().uuidString)", isDirectory: true)
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let m1 = root.appendingPathComponent("MountedVol")
+        let m2 = root.appendingPathComponent("FailedVol")
+        for (name, mp) in [("MountedVol", m1), ("FailedVol", m2)] {
+            try store.upsert(ContainerMountRecord(
+                appName: name,
+                bundleIdentifier: nil,
+                dataDirType: "tools",
+                mountPointPath: mp.path,
+                volumeUUID: UUID().uuidString.uppercased(),
+                volumeName: "AppPorts-\(name)",
+                externalRootPath: drive.path
+            ))
+        }
+
+        let mounted = MountedPathBox()
+        mounted.set([m1.standardizedFileURL.path])
+
+        let model = OverviewDashboardModel(
+            store: store,
+            isMountPoint: { mounted.contains($0.standardizedFileURL.path) },
+            agentReadyProvider: { true },
+            remountActiveProvider: { false },
+            reconnectGraceDuration: 1.0,
+            initialReconnectProbeDuration: 0.14,
+            reconnectPostLockGraceDuration: 0.1,
+            reconnectMaxDuration: 5,
+            reconnectPollInterval: 0.03
+        )
+
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+        #expect(model.reconnectProgress != nil)
+        #expect(!model.attentionItems.map(\.kind).contains(.unmountedVolumes))
+
+        // Wait for brief initial probe to expire with zero progress.
+        for _ in 0..<200 where model.reconnectProgress != nil {
+            try await Task.sleep(nanoseconds: 25_000_000)
+        }
+        try await waitForRefresh(model)
+        #expect(model.reconnectProgress == nil)
+        #expect(model.reconnectNotice == nil)
+        #expect(model.attentionItems.map(\.kind).contains(.unmountedVolumes))
+
+        // A subsequent refresh must NOT re-enter the cold-open probe loop when nothing changed.
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+        #expect(model.reconnectProgress == nil)
+        #expect(model.attentionItems.map(\.kind).contains(.unmountedVolumes))
+    }
+
+    @Test("OperationLock.isCurrentlyHeld probes flock without creating files")
+    func operationLockNonBlockingProbe() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-LockProbe-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let lockURL = root.appendingPathComponent("operation.lock")
+        #expect(!OperationLock.isCurrentlyHeld(fileURL: lockURL))
+        #expect(!FileManager.default.fileExists(atPath: lockURL.path))
+
+        let lock = OperationLock(fileURL: lockURL, writerAdmissionCheck: {})
+        #expect(lock.tryAcquire())
+        #expect(OperationLock.isCurrentlyHeld(fileURL: lockURL))
+
+        lock.release()
+        #expect(!OperationLock.isCurrentlyHeld(fileURL: lockURL))
+    }
+
+    @Test("Workspace willUnmount only yields for the external drive root, ignoring sibling AppPorts-* relocations")
+    func willUnmountFilterIgnoresSiblingSubvolumeRelocations() {
+        let externalDrive = URL(fileURLWithPath: "/Volumes/hano/appdisks")
+        #expect(OverviewDashboardModel.shouldYieldForWillUnmount(
+            unmountingVolumeURL: URL(fileURLWithPath: "/Volumes/hano"),
+            externalDriveURL: externalDrive
+        ))
+        #expect(!OverviewDashboardModel.shouldYieldForWillUnmount(
+            unmountingVolumeURL: URL(fileURLWithPath: "/Volumes/AppPorts-Antigravity_IDE_数据-antigravity-ide-ce2003"),
+            externalDriveURL: externalDrive
+        ))
+        #expect(!OverviewDashboardModel.shouldYieldForWillUnmount(
+            unmountingVolumeURL: URL(fileURLWithPath: "/Volumes/OtherDisk"),
+            externalDriveURL: externalDrive
+        ))
+        #expect(!OverviewDashboardModel.shouldYieldForWillUnmount(
+            unmountingVolumeURL: nil,
+            externalDriveURL: externalDrive
+        ))
+    }
+
+    @Test("Orphan background CLI processes are surfaced as blockers while system daemons and Finder children are filtered out")
+    func resolveHoldingAppsSurfacesOrphanBackgroundCLIProcessesAndFiltersSystemDaemons() {
+        let lsofOutput = """
+        p101
+        cAppPorts
+        p202
+        cFinder
+        p203
+        cquicklookd
+        p305
+        crg
+        p701
+        cnode
+        p702
+        cjava
+        p801
+        cmds_stores
+        p802
+        clsof
+        p803
+        cfseventsd
+        """
+        let entries = OverviewDashboardModel.parseLsofEntries(from: lsofOutput, excludingPID: 101)
+        let commandNames = Dictionary(uniqueKeysWithValues: entries.map { ($0.pid, $0.command) })
+
+        let runningApps: [pid_t: OverviewDashboardModel.RunningProcessDescriptor] = [
+            101: .init(pid: 101, name: "AppPorts", bundleIdentifier: "com.shimoko.AppPorts", bundlePath: "/Applications/AppPorts.app", isUserFacing: true),
+            202: .init(pid: 202, name: "Finder", bundleIdentifier: "com.apple.finder", bundlePath: "/System/Library/CoreServices/Finder.app", isUserFacing: true),
+            301: .init(pid: 301, name: "Code", bundleIdentifier: "com.microsoft.VSCode", bundlePath: "/Applications/Visual Studio Code.app", isUserFacing: true)
+        ]
+        let parents: [pid_t: pid_t] = [
+            203: 202, // child of Finder -> excluded
+            305: 301, // child of VS Code -> collapses to VS Code
+            701: 1,   // orphan node daemon -> surfaced as background process
+            702: 1,   // orphan Gradle java daemon -> surfaced as background process
+            801: 1,   // Spotlight mds_stores -> filtered out
+            802: 1,   // concurrent lsof -> filtered out
+            803: 1    // fseventsd -> filtered out
+        ]
+        let execPaths: [pid_t: String] = [
+            701: "/opt/homebrew/bin/node",
+            702: "/Library/Java/JavaVirtualMachines/temurin.jdk/Contents/Home/bin/java",
+            801: "/System/Library/Frameworks/CoreServices.framework/Frameworks/Metadata.framework/Versions/A/Support/mds_stores",
+            802: "/usr/sbin/lsof",
+            803: "/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/FSEvents.framework/Versions/A/Support/fseventsd"
+        ]
+
+        let resolved = OverviewDashboardModel.resolveHoldingApps(
+            lsofPIDs: entries.map(\.pid),
+            runningApps: runningApps,
+            parentLookup: { parents[$0] },
+            existingApps: [],
+            ownPID: 101,
+            ownBundleIdentifier: "com.shimoko.AppPorts",
+            commandNames: commandNames,
+            executablePathLookup: { execPaths[$0] }
+        )
+
+        #expect(resolved.map(\.name) == ["Code", "java", "node"])
+        let code = resolved.first { $0.name == "Code" }
+        #expect(code?.isBackgroundProcess == false)
+        let node = resolved.first { $0.name == "node" }
+        #expect(node?.isBackgroundProcess == true)
+        #expect(node?.pid == 701)
+        let java = resolved.first { $0.name == "java" }
+        #expect(java?.isBackgroundProcess == true)
+        #expect(java?.pid == 702)
+    }
+
+    @Test("Container sibling mount discovery covers every mounted volume in the same APFS container")
+    func containerSiblingMountPathsCoversAllVolumesInSameAPFSContainer() {
+        let mountTable: [String: String] = [
+            "/dev/disk3s1": "/",
+            "/dev/disk3s5": "/System/Volumes/Data",
+            "/dev/disk7s1": "/Volumes/hano",
+            "/dev/disk7s2": "/Users/test/.gradle",
+            "/dev/disk7s9": "/Volumes/UnrecordedSibling",
+            "/dev/disk8s1": "/Volumes/OtherExternal"
+        ]
+        let siblings = OverviewDashboardModel.containerSiblingMountPaths(
+            for: "/Volumes/hano",
+            in: mountTable
+        )
+        #expect(siblings == ["/Users/test/.gradle", "/Volumes/UnrecordedSibling", "/Volumes/hano"])
+    }
+
+    @Test("Background CLI processes receive POSIX SIGTERM only and never forceTerminate")
+    @MainActor
+    func backgroundCLIProcessesReceiveSigtermOnlyNeverForceTerminate() async throws {
+        // Case 1: CLI daemon exits cleanly on SIGTERM.
+        var alive1: Set<pid_t> = [7001]
+        var sigtermed1: [pid_t] = []
+        var forced1: [pid_t] = []
+        try await OverviewDashboardModel.terminateApplicationsGracefully(
+            targetPIDs: [7001],
+            backgroundProcessNames: [7001: "node"],
+            timeout: 1.0,
+            extensionForceGracePeriod: 0.08,
+            pollIntervalNanoseconds: 20_000_000,
+            runningSnapshot: { [] },
+            sendTerminate: { _ in Issue.record("CLI process must not use AppleEvent terminate()") },
+            sendSigterm: {
+                sigtermed1.append($0)
+                alive1.remove($0)
+            },
+            sendForceTerminate: { forced1.append($0) },
+            isKernelAlive: { alive1.contains($0) }
+        )
+        #expect(sigtermed1 == [7001])
+        #expect(forced1.isEmpty)
+
+        // Case 2: Stubborn CLI daemon ignores SIGTERM -> must NEVER SIGKILL, must throw appsStillRunning.
+        var sigtermed2: [pid_t] = []
+        var forced2: [pid_t] = []
+        do {
+            try await OverviewDashboardModel.terminateApplicationsGracefully(
+                targetPIDs: [7002],
+                backgroundProcessNames: [7002: "java"],
+                timeout: 0.14,
+                extensionForceGracePeriod: 0.04,
+                pollIntervalNanoseconds: 20_000_000,
+                runningSnapshot: { [] },
+                sendTerminate: { _ in Issue.record("CLI process must not use AppleEvent terminate()") },
+                sendSigterm: { sigtermed2.append($0) },
+                sendForceTerminate: { forced2.append($0) },
+                isKernelAlive: { $0 == 7002 }
+            )
+            Issue.record("Expected appsStillRunning when background CLI ignores SIGTERM")
+        } catch ManualSparseCompactService.CompactError.appsStillRunning(let names) {
+            #expect(names == ["java"])
+        }
+        #expect(sigtermed2 == [7002])
+        #expect(forced2.isEmpty)
+    }
+
+    @Test("Standalone blocker inspection used by sidebar eject button probes ledger and live APFS volumes in one lsof call")
+    @MainActor
+    func standaloneInspectAppsBlockingEjectionCoversLedgerAndLiveVolumes() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-SidebarEjectProbe-\(UUID().uuidString)", isDirectory: true)
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        let ledgerVol = root.appendingPathComponent("LedgerVol", isDirectory: true)
+        let liveVol = root.appendingPathComponent("LiveVol", isDirectory: true)
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: ledgerVol, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: liveVol, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        try store.upsert(ContainerMountRecord(
+            appName: "LedgerTool",
+            bundleIdentifier: nil,
+            dataDirType: "tools",
+            mountPointPath: ledgerVol.path,
+            volumeUUID: UUID().uuidString.uppercased(),
+            volumeName: "AppPorts-LedgerTool",
+            externalRootPath: drive.path
+        ))
+        let liveEntry = OverviewDashboardModel.LiveMountedAPFSVolume(
+            volumeUUID: UUID().uuidString.uppercased(),
+            volumeName: "AppPorts-LiveTool",
+            mountPointPath: liveVol.path,
+            appName: "LiveTool",
+            bundleIdentifier: nil,
+            directoryName: "LiveVol"
+        )
+
+        let ledgerPath = ledgerVol.standardizedFileURL.path
+        let livePath = liveVol.standardizedFileURL.path
+        let recordedArgs = LockedBox<[[String]]>([])
+        let stubRunner = RecordingLsofRunner(recordedArgs: recordedArgs)
+
+        _ = await OverviewDashboardModel.inspectAppsBlockingEjection(
+            externalDriveURL: drive,
+            legacyImageRecord: nil,
+            store: store,
+            isMountPoint: {
+                let p = $0.standardizedFileURL.path
+                return p == ledgerPath || p == livePath
+            },
+            liveAPFSVolumeDiscoverer: { _ in [liveEntry] },
+            kernelMountTableProvider: { [:] },
+            runner: stubRunner
+        )
+
+        #expect(recordedArgs.value.count == 1)
+        let args = try #require(recordedArgs.value.first)
+        #expect(args.prefix(5) == ["-nP", "-F", "pc", "+f", "--"])
+        #expect(args.contains(ledgerPath))
+        #expect(args.contains(livePath))
+    }
+
+    @Test("Active mounted sparsebundle with normal dirty write-flag does not false-alarm as uncleanly detached")
+    @MainActor
+    func mountedSparsebundleWithDirtyFlagDoesNotFalseAlarm() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewMountedDirty-\(UUID().uuidString)", isDirectory: true)
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        let mountedMountPoint = root.appendingPathComponent("MountedData", isDirectory: true)
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: mountedMountPoint, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("container-mounts.plist"))
+        try store.upsert(ContainerMountRecord(
+            appName: "WeChat.app",
+            bundleIdentifier: "com.tencent.xinWeChat",
+            dataDirType: "containers",
+            mountPointPath: mountedMountPoint.path,
+            volumeUUID: UUID().uuidString.uppercased(),
+            volumeName: "AppPorts-WeChat",
+            externalRootPath: drive.path,
+            backingEngine: .sparseBundle,
+            imagePath: drive.appendingPathComponent("AppPorts-Pool-1.sparsebundle").path,
+            imageHealth: .dirty
+        ))
+
+        let mountedPath = mountedMountPoint.standardizedFileURL.path
+        let model = OverviewDashboardModel(
+            store: store,
+            isMountPoint: { $0.standardizedFileURL.path == mountedPath },
+            agentReadyProvider: { true }
+        )
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+
+        #expect(!model.attentionItems.map(\.kind).contains(.dirtySparseImage))
+        let sparseCategory = try #require(model.categories.first { $0.kind == .sparseImages })
+        #expect(sparseCategory.badge == nil)
+        #expect(sparseCategory.items.first?.status == "在线".localized)
+    }
+
+    @Test("Overview enumerates every sparsebundle image, flags capacity near ceiling, and surfaces direct unlock and repair actions")
+    @MainActor
+    func overviewMultiSparseImagesCapacityUnlockAndRepair() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewMultiSparse-\(UUID().uuidString)", isDirectory: true)
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        let pool1URL = drive.appendingPathComponent("AppPortsPool-1.sparsebundle", isDirectory: true)
+        let pool2URL = drive.appendingPathComponent("AppPortsPool-2.sparsebundle", isDirectory: true)
+        let encryptedURL = drive.appendingPathComponent("AppPorts-Secret.sparsebundle", isDirectory: true)
+        for url in [pool1URL, pool2URL, encryptedURL] {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        }
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        // Write Info.plist with virtual size = 100 GiB on pool1 (near ceiling via logical used = 90 GiB)
+        // and 200 GiB on pool2 (comfortable).
+        let gib: Int64 = 1_073_741_824
+        func writeInfoPlist(at bundleURL: URL, sizeBytes: Int64) throws {
+            let plist: [String: Any] = ["band-size": 67_108_864, "size": sizeBytes]
+            let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            try data.write(to: bundleURL.appendingPathComponent("Info.plist"))
+        }
+        try writeInfoPlist(at: pool1URL, sizeBytes: 100 * gib)
+        try writeInfoPlist(at: pool2URL, sizeBytes: 200 * gib)
+        try writeInfoPlist(at: encryptedURL, sizeBytes: 100 * gib)
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("container-mounts.plist"))
+        let pool1UUID = UUID().uuidString.uppercased()
+        let pool2UUID = UUID().uuidString.uppercased()
+        let encUUID = UUID().uuidString.uppercased()
+
+        var pool1 = BackingPoolRecord(
+            poolIndex: 1,
+            imagePath: pool1URL.path,
+            volumeUUIDs: [pool1UUID],
+            estimatedLogicalBytes: 90 * gib,
+            lastKnownLogicalUsedBytes: 90 * gib,
+            healthState: .clean
+        )
+        pool1.lastKnownLogicalUsedBytes = 90 * gib
+        let pool2 = BackingPoolRecord(
+            poolIndex: 2,
+            imagePath: pool2URL.path,
+            volumeUUIDs: [pool2UUID],
+            estimatedLogicalBytes: 20 * gib,
+            lastKnownLogicalUsedBytes: 20 * gib,
+            healthState: .dirty
+        )
+        try store.upsertPool(pool1)
+        try store.upsertPool(pool2)
+
+        let pool1Mount = root.appendingPathComponent("Pool1Mount")
+        let pool2Mount = root.appendingPathComponent("Pool2Mount")
+        let encMount = root.appendingPathComponent("EncMount")
+        try store.upsert(ContainerMountRecord(
+            appName: "WeChat.app",
+            bundleIdentifier: "com.tencent.xinWeChat",
+            dataDirType: "containers",
+            mountPointPath: pool1Mount.path,
+            volumeUUID: pool1UUID,
+            volumeName: "AppPorts-WeChat",
+            externalRootPath: drive.path,
+            backingEngine: .sparseBundle,
+            imagePath: pool1URL.path,
+            poolID: pool1.id,
+            imageHealth: .dirty
+        ))
+        try store.upsert(ContainerMountRecord(
+            appName: "Slack.app",
+            bundleIdentifier: "com.tinyspeck.slackmacgap",
+            dataDirType: "containers",
+            mountPointPath: pool2Mount.path,
+            volumeUUID: pool2UUID,
+            volumeName: "AppPorts-Slack",
+            externalRootPath: drive.path,
+            backingEngine: .sparseBundle,
+            imagePath: pool2URL.path,
+            poolID: pool2.id,
+            imageHealth: .dirty
+        ))
+        try store.upsert(ContainerMountRecord(
+            appName: "Notes.app",
+            bundleIdentifier: "com.apple.Notes",
+            dataDirType: "containers",
+            mountPointPath: encMount.path,
+            volumeUUID: encUUID,
+            volumeName: "AppPorts-Notes",
+            externalRootPath: drive.path,
+            isEncrypted: true,
+            backingEngine: .sparseBundle,
+            imagePath: encryptedURL.path,
+            imageHealth: .dirty
+        ))
+
+        // Record a dirtyImageBlocked intervention on pool2 (failed read-only fsck_apfs).
+        let dirtyBlockedMessage = try #require(
+            SparseBundleRecoveryAdvisor.advice(for: BackingVolumeError.dirtyImageBlocked(volumeUUID: pool2UUID, summary: "corrupt"))?.message
+        )
+        try store.setRemountIntervention(volumeUUID: pool2UUID, reason: dirtyBlockedMessage)
+
+        let mountedPool1Path = pool1Mount.standardizedFileURL.path
+        let model = OverviewDashboardModel(
+            store: store,
+            isMountPoint: { $0.standardizedFileURL.path == mountedPool1Path },
+            agentReadyProvider: { true },
+            hasStoredPassphrase: { uuid in uuid.caseInsensitiveCompare(encUUID) != .orderedSame }
+        )
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+
+        // 1. All 3 distinct sparsebundles are enumerated with per-image targets & ceiling info.
+        let sparseCategory = try #require(model.categories.first { $0.kind == .sparseImages })
+        #expect(sparseCategory.sparseImages.count == 3)
+        let pool1Entry = try #require(sparseCategory.sparseImages.first { $0.displayName == "AppPortsPool-1.sparsebundle" })
+        #expect(pool1Entry.virtualCapacityBytes == 100 * gib)
+        #expect(pool1Entry.isNearCapacityCeiling)
+        let expectedRecommended = SparseBundleCommandSet.recommendedExpandedCapacityGiB(
+            currentCapacityBytes: 100 * gib,
+            usedBytes: pool1Entry.usedBytesForCeiling,
+            bandsPhysicalBytes: pool1Entry.bandsBytes,
+            host: SparseBundleCommandSet.hostStorageCapacity(for: pool1URL)
+        )
+        #expect(pool1Entry.recommendedExpandedGiB == expectedRecommended)
+        #expect((pool1Entry.recommendedExpandedGiB ?? 0) > 100)
+        let pool2Entry = try #require(sparseCategory.sparseImages.first { $0.displayName == "AppPortsPool-2.sparsebundle" })
+        #expect(pool2Entry.virtualCapacityBytes == 200 * gib)
+        #expect(!pool2Entry.isNearCapacityCeiling)
+        let encEntry = try #require(sparseCategory.sparseImages.first { $0.displayName == "AppPorts-Secret.sparsebundle" })
+        #expect(encEntry.isEncrypted)
+
+        // 2. Attention items surface direct unlock, direct repair, and capacity-near-limit without duplicating pendingLedger or dirtySparseImage.
+        let kinds = model.attentionItems.map(\.kind)
+        #expect(kinds.contains(.sparsePassphraseRequired))
+        #expect(kinds.contains(.sparseRepairNeeded))
+        #expect(kinds.contains(.sparseCapacityNearLimit))
+        #expect(!kinds.contains(.pendingLedger))
+        #expect(!kinds.contains(.dirtySparseImage))
+        #expect(!kinds.contains(.unmountedVolumes))
+
+        let unlockItem = try #require(model.attentionItems.first { $0.kind == .sparsePassphraseRequired })
+        if case .unlockSparseImage(let rec) = unlockItem.action {
+            #expect(rec.volumeUUID == encUUID)
+        } else {
+            Issue.record("Expected unlockSparseImage action")
+        }
+        let repairItem = try #require(model.attentionItems.first { $0.kind == .sparseRepairNeeded })
+        if case .repairSparseImage(let rec) = repairItem.action {
+            #expect(rec.volumeUUID == pool2UUID)
+        } else {
+            Issue.record("Expected repairSparseImage action")
+        }
+        let expandItem = try #require(model.attentionItems.first { $0.kind == .sparseCapacityNearLimit })
+        if case .expandSparseImage(let entry) = expandItem.action {
+            #expect(entry.displayName == "AppPortsPool-1.sparsebundle")
+        } else {
+            Issue.record("Expected expandSparseImage action")
+        }
+    }
+
     @MainActor
     private func waitForRefresh(_ model: OverviewDashboardModel) async throws {
         for _ in 0..<400 where model.isRefreshing {
@@ -929,6 +1531,7 @@ private final class LockedBox<Value>: @unchecked Sendable {
     private var storage: Value
     init(_ value: Value) { self.storage = value }
     var value: Value { lock.withLock { storage } }
+    func set(_ newValue: Value) { lock.withLock { storage = newValue } }
     func append<Element>(_ element: Element) where Value == [Element] {
         lock.withLock { storage.append(element) }
     }

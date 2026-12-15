@@ -34,6 +34,19 @@ final class OperationLock: @unchecked Sendable {
             .appendingPathComponent("AppPorts/operation.lock")
     }
 
+    /// Non-blocking, read-only probe that returns `true` when another process or an in-process
+    /// maintenance task currently holds `LOCK_EX` on `operation.lock`. Never creates files.
+    static func isCurrentlyHeld(fileURL: URL = OperationLock.defaultFileURL) -> Bool {
+        let fd = open(fileURL.path, O_RDONLY | O_NONBLOCK)
+        guard fd >= 0 else { return false }
+        defer { _ = close(fd) }
+        if flock(fd, LOCK_EX | LOCK_NB) == 0 {
+            _ = flock(fd, LOCK_UN)
+            return false
+        }
+        return errno == EWOULDBLOCK || errno == EAGAIN
+    }
+
     private let fileURL: URL
     private let writerAdmissionCheck: () throws -> Void
     private let stateLock = NSLock()

@@ -21,6 +21,7 @@ struct AppStoreSettingsView: View {
 
     @AppStorage(MigrationTaskHistoryStore.clearCompletedOnExitKey) private var clearCompletedTasksOnExit = true
     @AppStorage(MigrationNotificationService.enabledDefaultsKey) private var migrationNotificationsEnabled = true
+    @AppStorage(RemountNotificationService.enabledDefaultsKey) private var remountNotificationsEnabled = true
     @AppStorage("allowAppStoreMigration") private var allowAppStoreMigration = false
     @AppStorage("allowIOSAppMigration") private var allowIOSAppMigration = false
     @AppStorage("LogEnabled") private var isLoggingEnabled = true
@@ -134,6 +135,10 @@ struct AppStoreSettingsView: View {
             notifications.refreshAuthorizationStatus()
         }
         .onChange(of: migrationNotificationsEnabled) { enabled in
+            guard enabled else { return }
+            Task { _ = await notifications.requestAuthorizationIfNeeded() }
+        }
+        .onChange(of: remountNotificationsEnabled) { enabled in
             guard enabled else { return }
             Task { _ = await notifications.requestAuthorizationIfNeeded() }
         }
@@ -263,7 +268,14 @@ struct AppStoreSettingsView: View {
                 detail: "迁移完成或遇到异常需要处理时，通过 macOS 系统通知提醒你。".localized,
                 isOn: $migrationNotificationsEnabled
             )
-            if migrationNotificationsEnabled, notifications.authorizationStatus == .denied {
+            Divider()
+            AppSettingsToggle(
+                title: "数据卷接回系统通知".localized,
+                detail: "插入外置盘开始接回 APFS 数据卷、稀疏映像或应用库映像，以及接回完成或遇到问题时，通过 macOS 系统通知提醒你（未打开主程序时也可由后台代理发送）。".localized,
+                isOn: $remountNotificationsEnabled
+            )
+            if (migrationNotificationsEnabled || remountNotificationsEnabled),
+               notifications.authorizationStatus == .denied {
                 Divider()
                 HStack(alignment: .center, spacing: AppSettingsStyle.gap) {
                     Text("系统通知权限未开启，请前往系统设置允许 AppPorts 发送通知。".localized)

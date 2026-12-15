@@ -1,4 +1,5 @@
 import AppKit
+import Darwin
 import Foundation
 
 struct DiskEjectionService: Sendable {
@@ -13,7 +14,9 @@ struct DiskEjectionService: Sendable {
     let inventory: @Sendable () async throws -> ExternalDiskInventory
     let physicalState: @Sendable (String) -> PhysicalDiskState
     let mountedDevices: @Sendable () throws -> Set<String>
+    let networkMountSessions: @Sendable () throws -> [DiskUtility.NetworkMountSession]
     let mountedVolumePath: @Sendable (URL) -> String?
+    let networkShareRoot: @Sendable (URL) -> String?
     let requestFinderEject: @Sendable (URL) async throws -> Void
     let selectedImage: @Sendable () -> AppLibraryImageService.Record?
     let imageService: AppLibraryImageService
@@ -28,7 +31,13 @@ struct DiskEjectionService: Sendable {
          inventory: (@Sendable () async throws -> ExternalDiskInventory)? = nil,
          physicalState: @escaping @Sendable (String) -> PhysicalDiskState = { PhysicalDiskState.query($0) },
          mountedDevices: @escaping @Sendable () throws -> Set<String> = { Set(try DiskUtility.kernelMountTable().keys) },
+         networkMountSessions: @escaping @Sendable () throws -> [DiskUtility.NetworkMountSession] = {
+             try DiskUtility.kernelNetworkMountSessions()
+         },
          mountedVolumePath: @escaping @Sendable (URL) -> String? = { DiskUtility.mountedVolumePath(containing: $0) },
+         networkShareRoot: @escaping @Sendable (URL) -> String? = {
+             DiskEjectionService.defaultNetworkShareRoot(for: $0)
+         },
          requestFinderEject: @escaping @Sendable (URL) async throws -> Void = { try await Self.ejectUsingFinder($0) },
          selectedImage: @escaping @Sendable () -> AppLibraryImageService.Record? = { AppLibraryImageRecovery.selectedRecord() },
          imageService: AppLibraryImageService = AppLibraryImageService(),
@@ -45,7 +54,9 @@ struct DiskEjectionService: Sendable {
         self.lockWaitTimeout = max(0, lockWaitTimeout)
         self.physicalState = physicalState
         self.mountedDevices = mountedDevices
+        self.networkMountSessions = networkMountSessions
         self.mountedVolumePath = mountedVolumePath
+        self.networkShareRoot = networkShareRoot
         self.pauses = DiskEjectionPauseStore(store: store)
         let lockURL = store.fileURLForDeletionAuthorization.deletingLastPathComponent().appendingPathComponent("operation.lock")
         self.makeLock = { OperationLock(fileURL: lockURL) }
@@ -86,6 +97,38 @@ struct DiskEjectionService: Sendable {
         return SparseBundleImages(records: records, orphanPools: orphans)
     }
 
+    /// Detects a mounted network share via `statfs` without touching the network.
+    static func defaultNetworkShareRoot(for url: URL) -> String? {
+        var info = statfs()
+        guard statfs(url.standardizedFileURL.path, &info) == 0,
+              (info.f_flags & UInt32(MNT_LOCAL)) == 0 else { return nil }
+        let mountName = withUnsafePointer(to: &info.f_mntonname) {
+            $0.withMemoryRebound(to: CChar.self, capacity: Int(MNAMELEN)) { String(cString: $0) }
+        }
+        let candidate = mountName.isEmpty ? DiskEjectionController.mountedExternalVolumeRoot(for: url) : mountName
+        guard let candidate else { return nil }
+        let root = DiskEjectionController.standardizedPath(candidate)
+        guard root.hasPrefix("/"), root != "/", root != "/System/Volumes/Data" else { return nil }
+        return root
+    }
+
+    /// Sparsebundle images whose image file or root directory belongs to the network share.
+    func sparseBundleImages(onNetworkShare shareRoot: String) throws -> SparseBundleImages {
+        func hosted(_ path: String?) -> Bool {
+            guard let path, path.hasPrefix("/") else { return false }
+            return DiskEjectionController.path(path, isWithin: shareRoot)
+        }
+        let records = try mountStore.recordsStrict().filter {
+            $0.effectiveBackingEngine == .sparseBundle
+                && (hosted($0.imagePath) || DiskEjectionController.path($0.externalRootPath, isWithin: shareRoot))
+        }
+        let recordedPoolIDs = Set(try mountStore.recordsStrict().compactMap(\.poolID))
+        let orphans = try mountStore.pools().filter {
+            hosted($0.imagePath) && !recordedPoolIDs.contains($0.id)
+        }
+        return SparseBundleImages(records: records, orphanPools: orphans)
+    }
+
     /// Unmounts every sparsebundle subvolume and detaches the images before
     /// Finder ejects the disk. Any failure keeps the pause and skips the eject.
     private func drainSparseBundleImages(_ images: SparseBundleImages,
@@ -103,8 +146,21 @@ struct DiskEjectionService: Sendable {
         }
         try persistPause()
         var drained: Set<String> = []
+        // Sample live APFS container logical usage right before unmounting so both
+        // idle compaction and detached pre-mount auto-expansion have an accurate baseline.
+        var sampledLogicalUsedByGroup: [String: Int64] = [:]
         for record in ordered {
             if isMountPoint(record.mountPointURL) {
+                let groupKey = record.imagePath ?? record.volumeUUID.uppercased()
+                if sampledLogicalUsedByGroup[groupKey] == nil,
+                   let values = try? record.mountPointURL.resourceValues(
+                       forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey]
+                   ),
+                   let total = values.volumeTotalCapacity,
+                   let available = values.volumeAvailableCapacity,
+                   total > 0 {
+                    sampledLogicalUsedByGroup[groupKey] = Int64(max(0, total - available))
+                }
                 do {
                     try await sparseBundleEngine.unmount(at: record.mountPointURL, force: false)
                     try lockOfflineMountPoint(record.mountPointURL)
@@ -120,10 +176,14 @@ struct DiskEjectionService: Sendable {
         for record in ordered {
             grouped[record.imagePath ?? record.volumeUUID.uppercased(), default: []].append(record)
         }
-        for (_, members) in grouped.sorted(by: { $0.key < $1.key }) {
+        for (groupKey, members) in grouped.sorted(by: { $0.key < $1.key }) {
             guard members.allSatisfy({ drained.contains($0.volumeUUID.uppercased()) }) else { continue }
             let volume = members[0].provisionedBackingVolume
-            try await detachSparseBundleImage(volume, members: members)
+            try await detachSparseBundleImage(
+                volume,
+                members: members,
+                sampledLogicalUsedBytes: sampledLogicalUsedByGroup[groupKey]
+            )
         }
         for pool in images.orphanPools {
             try await detachSparseBundleImage(ProvisionedBackingVolume(
@@ -131,18 +191,29 @@ struct DiskEjectionService: Sendable {
                 volumeUUID: pool.volumeUUIDs.first ?? pool.id.uuidString, volumeName: "AppPortsPool-\(pool.poolIndex)",
                 imagePath: pool.imagePath, imageRelativePath: pool.imageRelativePath,
                 backingVolumeUUID: pool.backingVolumeUUID, poolID: pool.id
-            ), members: [])
+            ), members: [], sampledLogicalUsedBytes: nil)
         }
     }
 
     private func detachSparseBundleImage(_ volume: ProvisionedBackingVolume,
-                                         members: [ContainerMountRecord]) async throws {
+                                         members: [ContainerMountRecord],
+                                         sampledLogicalUsedBytes: Int64?) async throws {
         do {
             try await sparseBundleEngine.detach(volume, force: false)
         } catch {
             AppLogger.shared.logError("弹出前断开数据镜像失败，保留暂停且未弹出磁盘", error: error,
                                       context: [("image_path", volume.imagePath ?? "")])
             throw DiskEjectionError.sparseBundleBlocked
+        }
+        if let sampledLogicalUsedBytes {
+            if let poolID = volume.poolID, var pool = try? mountStore.pool(id: poolID) {
+                pool.lastKnownLogicalUsedBytes = sampledLogicalUsedBytes
+                do { try mountStore.upsertPool(pool) }
+                catch { AppLogger.shared.logError("记录共享池逻辑用量失败", error: error) }
+            } else if let primary = members.first {
+                do { try mountStore.updateLastKnownLogicalUsedBytes(sampledLogicalUsedBytes, forVolumeUUID: primary.volumeUUID) }
+                catch { AppLogger.shared.logError("记录镜像逻辑用量失败", error: error) }
+            }
         }
         for member in members {
             do { try mountStore.updateImageHealth(.clean, forVolumeUUID: member.volumeUUID) }
@@ -173,6 +244,7 @@ struct DiskEjectionService: Sendable {
 
     enum RequestOutcome: Equatable, Sendable {
         case imageUnmounted
+        case networkShareRequested(String)
         case physicalDiskRequested(DiskEjectionPauseStore.Pause)
     }
 
@@ -191,6 +263,27 @@ struct DiskEjectionService: Sendable {
             try await imageService.unmount(image, pauses: pauses)
             AppLogger.shared.log("应用库映像已卸载，自动挂载保持暂停", level: "INFO")
             return .imageUnmounted
+        }
+        if pauseID == nil, let url, let shareRoot = networkShareRoot(url) {
+            let sparseImages = try sparseBundleImages(onNetworkShare: shareRoot)
+            if !sparseImages.records.isEmpty || !sparseImages.orphanPools.isEmpty {
+                let normalizedShareRoot = DiskEjectionController.standardizedPath(shareRoot)
+                let activeSession = (try? networkMountSessions())?.first {
+                    DiskEjectionController.standardizedPath($0.mountPath) == normalizedShareRoot
+                }
+                try await drainSparseBundleImages(sparseImages) {
+                    try self.pauses.pauseManagedImages(
+                        shareRoot: shareRoot,
+                        records: sparseImages.records,
+                        mountSessionID: activeSession?.sessionID,
+                        networkShareURL: activeSession?.sanitizedShareURL
+                    )
+                }
+                AppLogger.shared.log("网络共享上的镜像数据卷已全部卸载并断开，继续推出共享", level: "INFO")
+            }
+            try await requestFinderEject(URL(fileURLWithPath: shareRoot))
+            AppLogger.shared.log("已向 Finder 请求推出网络共享", level: "INFO")
+            return .networkShareRequested(shareRoot)
         }
         let inventory = try await inventory()
         let current = try pauses.reconcile(inventory)
@@ -249,6 +342,7 @@ final class DiskEjectionController: ObservableObject {
     @Published private(set) var pauses: [DiskEjectionPauseStore.Pause] = []
     @Published private(set) var imagePauses: [DiskEjectionPauseStore.ImagePause] = []
     @Published private(set) var connectionStates: [String: PhysicalDiskState] = [:]
+    @Published private(set) var networkSharePauseStates: [String: DiskEjectionPauseStore.NetworkSharePauseState] = [:]
     @Published private(set) var isRequestingEjection = false
     /// Volume or directory roots currently being ejected so UI monitors, scans,
     /// and storage polling yield immediately before Finder unmounts the volume.
@@ -263,13 +357,43 @@ final class DiskEjectionController: ObservableObject {
     @Published var errorMessage: String?
     private let service: DiskEjectionService
     private let operationState: AppOperationState
+    private let onNetworkShareAutoResumed: @MainActor () -> Void
     private var revision: UInt64 = 0
     private var lastRefreshError: String?
 
     init(service: DiskEjectionService = DiskEjectionService(),
-         operationState: AppOperationState? = nil) {
+         operationState: AppOperationState? = nil,
+         onNetworkShareAutoResumed: (@MainActor () -> Void)? = nil) {
         self.service = service
         self.operationState = operationState ?? .shared
+        self.onNetworkShareAutoResumed = onNetworkShareAutoResumed ?? {
+            guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+            NotificationCenter.default.post(name: .appPortsRecordsDidChange, object: nil)
+            Task { _ = await OperationMaintenance.shared.run() }
+        }
+    }
+
+    var hasSessionNetworkImagePause: Bool {
+        imagePauses.contains { $0.shareMountSessionID != nil }
+    }
+
+    /// Observed state of a network-share-bound managed image pause matching `url`, if any.
+    func managedImagePauseState(at url: URL?) -> DiskEjectionPauseStore.NetworkSharePauseState? {
+        guard let url else { return nil }
+        let path = Self.standardizedPath(url.path)
+        let matching = imagePauses.filter { image in
+            image.shareMountSessionID != nil && (
+                Self.path(path, isWithin: image.imagePath)
+                    || image.mountPaths.contains { Self.path(path, isWithin: $0) }
+            )
+        }
+        guard !matching.isEmpty else { return nil }
+        let states = matching.map { networkSharePauseStates[$0.imagePath] ?? .unknown }
+        if states.contains(.sameSessionOnline) { return .sameSessionOnline }
+        if states.contains(.unknown) { return .unknown }
+        if states.allSatisfy({ $0 == .offline }) { return .offline }
+        if states.contains(.reconnected) { return .reconnected }
+        return .unknown
     }
 
     private var refreshing = false
@@ -375,16 +499,71 @@ final class DiskEjectionController: ObservableObject {
         }
     }
 
+    private func isSelectedLegacyImage(_ path: String) -> Bool {
+        guard let record = service.selectedImage() else { return false }
+        return PortalImageLaunchPreparation.contains(path, in: record.libraryPath ?? record.mountPath)
+    }
+
+    /// True while the volume or share containing `url` has a paused managed image.
+    func hasManagedImagePause(at url: URL?) -> Bool {
+        guard let url else { return false }
+        let path = Self.standardizedPath(url.path)
+        return imagePauses.contains { image in
+            Self.path(path, isWithin: image.imagePath)
+                || image.mountPaths.contains { Self.path(path, isWithin: $0) }
+        }
+    }
+
     /// One eject action per disk. A replacement mounted at the same path is a
     /// different target and may still have its own initial eject action.
     func offersInitialEjection(at url: URL?) -> Bool {
         guard let url else { return false }
         let path = Self.standardizedPath(url.path)
+        if !isSelectedLegacyImage(path), hasManagedImagePause(at: url) { return false }
         if let selected = uniqueAvailableDisk(containing: path) {
             return !pauses.contains { $0.connectionID == selected.connectionID
                 || !$0.volumeUUIDs.isDisjoint(with: selected.volumeUUIDs) }
         }
         return !pauses.contains { $0.mountPaths.contains { Self.path(path, isWithin: $0) } }
+    }
+
+    func resumePausedImages(under url: URL, onResumed: (() -> Void)? = nil) {
+        guard !isWorking, let token = operationState.begin() else { return }
+        revision &+= 1
+        isWorking = true
+        let service = service
+        let operationState = operationState
+        operationState.startTask(for: token) { [weak self] in
+            let shareRoot = service.networkShareRoot(url)
+                ?? DiskEjectionController.mountedExternalVolumeRoot(for: url)
+                ?? url.path
+            var didResume = false
+            var failure: Error?
+            do {
+                let lock = service.makeLock()
+                guard await lock.acquire(timeout: service.lockWaitTimeout) else {
+                    try Task.checkCancellation()
+                    throw lock.admissionFailureReason.map { DiskEjectionError.finder($0) } ?? DiskEjectionError.busy
+                }
+                defer { lock.release() }
+                didResume = try service.pauses.resumeManagedImages(under: shareRoot)
+            } catch is CancellationError {
+            } catch {
+                failure = error
+            }
+            if let snapshot = try? service.pauses.snapshot() {
+                self?.pauses = snapshot.pauses
+                self?.imagePauses = snapshot.images
+            }
+            if let failure {
+                self?.errorMessage = failure.localizedDescription
+                AppLogger.shared.logError("恢复自动挂载未完成", error: failure, errorCode: "DISK-EJECT-FAILED")
+            }
+            self?.isWorking = false
+            operationState.finish(token, publishRecordsChange: didResume)
+            if didResume { onResumed?() }
+            await self?.refresh()
+        }
     }
 
     func observeDisks() async {
@@ -402,7 +581,9 @@ final class DiskEjectionController: ObservableObject {
         let pauses: [DiskEjectionPauseStore.Pause]
         let imagePauses: [DiskEjectionPauseStore.ImagePause]
         let states: [String: PhysicalDiskState]
+        let networkShareStates: [String: DiskEjectionPauseStore.NetworkSharePauseState]
         let disks: [ExternalDiskInventory.Disk]
+        let reconnectedNetworkShares: Bool
         let needsRetry: Bool
         let error: String?
     }
@@ -423,6 +604,7 @@ final class DiskEjectionController: ObservableObject {
                     var saved = try service.pauses.snapshot()
                     var inventory: ExternalDiskInventory?
                     var errorMessage: String?
+                    var reconnectedNetworkShares = false
                     // Never reconcile a new intent against a pre-lock inventory.
                     // A busy writer only prevents reconciliation, not observation.
                     if acquired, !saved.pauses.isEmpty {
@@ -431,6 +613,23 @@ final class DiskEjectionController: ObservableObject {
                             inventory = current
                             saved = try service.pauses.reconcile(current)
                         } catch { errorMessage = error.localizedDescription }
+                    }
+                    var networkSessions: [DiskUtility.NetworkMountSession]?
+                    let hasNetworkImagePauses = saved.images.contains { $0.shareMountSessionID != nil }
+                    if hasNetworkImagePauses {
+                        do {
+                            let sessions = try service.networkMountSessions()
+                            networkSessions = sessions
+                            if acquired {
+                                let beforeCount = saved.images.count
+                                saved = try service.pauses.reconcileNetworkShares(sessions)
+                                if saved.images.count < beforeCount {
+                                    reconnectedNetworkShares = true
+                                }
+                            }
+                        } catch {
+                            errorMessage = errorMessage ?? error.localizedDescription
+                        }
                     }
                     var mounts: Set<String>?
                     if !saved.pauses.isEmpty {
@@ -443,22 +642,44 @@ final class DiskEjectionController: ObservableObject {
                         let physical = direct == .unknown && disk != nil ? PhysicalDiskState.online : direct
                         return (pause.connectionID, PhysicalDiskState.observed(physical: physical, disk: disk, mountedDevices: mounts))
                     })
-                    return Observation(pauses: saved.pauses, imagePauses: saved.images, states: states, disks: inventory?.disks ?? [],
-                        needsRetry: !acquired || errorMessage != nil || states.values.contains(.unknown), error: errorMessage)
+                    var networkShareStates: [String: DiskEjectionPauseStore.NetworkSharePauseState] = [:]
+                    for image in saved.images {
+                        if let observed = DiskEjectionPauseStore.observeNetworkSharePause(image, in: networkSessions) {
+                            networkShareStates[image.imagePath] = observed
+                        }
+                    }
+                    let networkNeedsRetry = networkShareStates.values.contains(.unknown)
+                        || networkShareStates.values.contains(.reconnected)
+                    return Observation(
+                        pauses: saved.pauses,
+                        imagePauses: saved.images,
+                        states: states,
+                        networkShareStates: networkShareStates,
+                        disks: inventory?.disks ?? [],
+                        reconnectedNetworkShares: reconnectedNetworkShares,
+                        needsRetry: !acquired || errorMessage != nil || states.values.contains(.unknown) || networkNeedsRetry,
+                        error: errorMessage
+                    )
                 }.value
                 guard revision == self.revision else { refreshAgain = true; continue }
                 pauses = result.pauses
                 imagePauses = result.imagePauses
                 connectionStates = result.states
+                networkSharePauseStates = result.networkShareStates
                 availableDisks = result.disks
                 needsRefresh = result.needsRetry
                 if let message = result.error, message != lastRefreshError {
                     AppLogger.shared.log("外盘状态查询失败，保留暂停并等待设备重新连接：\(message)", level: "WARN")
                 }
                 lastRefreshError = result.error
+                if result.reconnectedNetworkShares {
+                    AppLogger.shared.log("检测到网络共享已在新会话中重新连接，已自动恢复数据卷挂载", level: "INFO")
+                    onNetworkShareAutoResumed()
+                }
             } catch {
                 guard revision == self.revision else { refreshAgain = true; continue }
                 connectionStates = [:]
+                networkSharePauseStates = [:]
                 needsRefresh = true
                 errorMessage = error.localizedDescription
             }
@@ -487,6 +708,14 @@ final class DiskEjectionController: ObservableObject {
                 switch outcome {
                 case .imageUnmounted:
                     publishRecordsChange = true
+                case .networkShareRequested:
+                    // Finder's eject event is asynchronous: do not publish recordsRevision here,
+                    // or UI observers will immediately rescan the share Finder is unmounting.
+                    publishRecordsChange = false
+                    if let snapshot = try? service.pauses.snapshot() {
+                        self?.pauses = snapshot.pauses
+                        self?.imagePauses = snapshot.images
+                    }
                 case .physicalDiskRequested(let pause):
                     // Finder's eject event is asynchronous: do not publish recordsRevision here,
                     // or UI observers will immediately rescan the volume Finder is unmounting.

@@ -226,6 +226,25 @@ final class ContainerMountStore: @unchecked Sendable {
             document.mounts[index].lastKnownLogicalUsedBytes = bytes
         }
     }
+    /// Persist a relocated `.sparsebundle` path after its host disk was renamed
+    /// (`/Volumes/USB` -> `/Volumes/USB 1`). Only the path changes; identity and
+    /// relative-location facts stay untouched.
+    func updateImagePath(_ newPath: String, forVolumeUUID uuid: String) throws {
+        try mutate { document in
+            guard let index = document.mounts.firstIndex(where: { self.sameUUID($0.volumeUUID, uuid) }) else {
+                throw StoreError.conflict("No recorded mount owns this image")
+            }
+            document.mounts[index].imagePath = newPath
+        }
+    }
+    func updatePoolImagePath(_ newPath: String, forPoolID id: UUID) throws {
+        try mutate { document in
+            guard let index = document.pools.firstIndex(where: { $0.id == id }) else {
+                throw StoreError.conflict("No such backing pool")
+            }
+            document.pools[index].imagePath = newPath
+        }
+    }
     /// A force-killed process leaves `.maintenance` behind without any record of
     /// the operation that was running. Nothing can resume it, and the state
     /// would keep the volume permanently offline. Reset every leftover to

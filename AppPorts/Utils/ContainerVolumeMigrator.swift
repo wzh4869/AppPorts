@@ -2002,7 +2002,10 @@ actor ContainerVolumeMigrator {
     }
 
     /// 重挂载所有在线但尚未挂载的记录。启动、插盘和后台代理都走这里。
-    func remountAvailableRecords() async -> [RemountOutcome] {
+    func remountAvailableRecords(
+        notificationSession: RemountNotificationSession? = nil,
+        flushNotificationIfSettled: Bool = true
+    ) async -> [RemountOutcome] {
         var outcomes: [RemountOutcome] = []
         let records: [ContainerMountRecord]
         let ejection: DiskEjectionPauseStore.Snapshot
@@ -2013,6 +2016,37 @@ actor ContainerVolumeMigrator {
         catch {
             AppLogger.shared.logError("无法读取挂载记录，自动挂载已停止", error: error)
             return []
+        }
+
+        // Pre-screen unmounted records whose external backing volume is actually online right now
+        // so system notifications announce the batch once up front without firing while offline.
+        var onlinePending: [ContainerMountRecord] = []
+        var onlineTargetNames: [String] = []
+        for record in records {
+            guard record.imageHealth != .maintenance,
+                  !isMountPoint(record.mountPointURL),
+                  (try? store.isManuallyUnmounted(record)) != true,
+                  !ejection.blocks(volumeUUIDs: [record.volumeUUID], paths: [record.mountPointPath, record.externalRootPath]),
+                  let targetName = Self.onlineBackingTargetName(for: record) else {
+                continue
+            }
+            onlinePending.append(record)
+            if !targetName.isEmpty, !onlineTargetNames.contains(targetName) {
+                onlineTargetNames.append(targetName)
+            }
+        }
+        let attemptedIDs = Set(onlinePending.map(\.id))
+        let ownsSession = (notificationSession == nil)
+        let activeSession: RemountNotificationSession? = notificationSession ?? (
+            onlinePending.isEmpty
+                ? nil
+                : RemountNotificationSession(allowsAuthorizationPrompt: !ContainerMountAgentInstaller.isRunningAsAgent)
+        )
+        if let activeSession, !onlinePending.isEmpty {
+            await activeSession.beginPassIfNeeded(
+                onlinePendingRecords: onlinePending,
+                targetNames: onlineTargetNames
+            )
         }
         for record in records {
             if record.imageHealth == .maintenance {
@@ -2086,7 +2120,44 @@ actor ContainerVolumeMigrator {
         if outcomes.contains(where: { $0.state == .mounted }) {
             NotificationCenter.default.post(name: .appPortsRecordsDidChange, object: store)
         }
+        if let activeSession {
+            await activeSession.recordPassOutcomes(
+                outcomes,
+                attemptedRecordIDs: attemptedIDs,
+                flushImmediatelyIfSettled: !ownsSession && flushNotificationIfSettled
+            )
+            if ownsSession {
+                await activeSession.finishIfStarted()
+            }
+        }
         return outcomes
+    }
+
+    private static func onlineBackingTargetName(for record: ContainerMountRecord) -> String? {
+        if record.effectiveBackingEngine == .sparseBundle,
+           let imagePath = record.imagePath, !imagePath.isEmpty {
+            // A Finder rename moves `/Volumes/USB` to `/Volumes/USB 1`; resolve
+            // by host-disk identity so the volume still reports as online and
+            // remount notifications keep firing.
+            let resolvedPath = FileManager.default.fileExists(atPath: imagePath)
+                ? imagePath
+                : SparseBundleBackend.resolveLocalImageURL(imagePath: imagePath,
+                                                           backingVolumeUUID: record.backingVolumeUUID,
+                                                           imageRelativePath: record.imageRelativePath)?.path ?? imagePath
+            if FileManager.default.fileExists(atPath: resolvedPath) {
+                if let mountRoot = DiskUtility.mountedVolumePath(containing: URL(fileURLWithPath: resolvedPath)),
+                   mountRoot != "/", mountRoot != "/System/Volumes/Data" {
+                    return URL(fileURLWithPath: mountRoot).lastPathComponent
+                }
+                return URL(fileURLWithPath: resolvedPath).deletingPathExtension().lastPathComponent
+            }
+        }
+        let externalURL = URL(fileURLWithPath: record.externalRootPath)
+        guard let mountRoot = DiskUtility.mountedVolumePath(containing: externalURL),
+              mountRoot != "/", mountRoot != "/System/Volumes/Data" else {
+            return nil
+        }
+        return URL(fileURLWithPath: mountRoot).lastPathComponent
     }
 
     // MARK: - 稀疏包后端
@@ -2188,8 +2259,27 @@ actor ContainerVolumeMigrator {
             }
             passphrase = supplied
         }
+        var needsVerify = record.imageHealth == .dirty
+        if !needsVerify {
+            // While the sparsebundle is still detached and provably clean, quietly
+            // grow its virtual capacity if pressure reached >= 80% (or < 20 GiB free).
+            // Never blocks mounting: a failed resize marks `.dirty` so the immediately
+            // following attach proves integrity with read-only `fsck_apfs -n`.
+            let expandOutcome = await SparseBundleAutoExpander.expandDetachedIfNeeded(
+                for: record,
+                volume: volume,
+                store: store,
+                engine: engine,
+                passphrase: passphrase,
+                passphraseProvider: passphraseProvider,
+                isMountPoint: isMountPoint
+            )
+            if expandOutcome == .failedMarkedDirty {
+                needsVerify = true
+            }
+        }
         let attached = try await engine.attach(volume, passphrase: passphrase)
-        if record.imageHealth == .dirty {
+        if needsVerify {
             let report = try await engine.verifyBeforeMount(volume, device: attached.volumeDevice)
             guard report.status == .clean else {
                 let failure = BackingVolumeError.dirtyImageBlocked(volumeUUID: volume.volumeUUID, summary: report.summary)
@@ -2260,8 +2350,12 @@ actor ContainerVolumeMigrator {
             guard let container = transfer.cleanupVolumeContainerUUID else { return false }
             return try await !disk.apfsVolumeIsPresent(uuid, inContainer: container)
         }
-        guard let imagePath = record.imagePath, !imagePath.isEmpty else { return false }
-        let imageURL = URL(fileURLWithPath: imagePath)
+        guard let rawImagePath = record.imagePath, !rawImagePath.isEmpty else { return false }
+        let imageURL = SparseBundleBackend.resolveLocalImageURL(
+            imagePath: rawImagePath,
+            backingVolumeUUID: record.backingVolumeUUID,
+            imageRelativePath: record.imageRelativePath
+        ) ?? URL(fileURLWithPath: rawImagePath)
         guard let poolID = record.poolID else {
             // A standalone bundle is the whole volume: its file is the proof.
             return !SparseBundleBackend.isBundleDirectory(imageURL)

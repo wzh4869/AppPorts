@@ -30,6 +30,23 @@ struct DiskEjectionPauseStore: Sendable {
         let imagePath: String
         let volumeUUIDs: Set<String>
         let mountPaths: Set<String>
+        /// Kernel mount session fingerprint (`<bootSession>:<fsid0>:<fsid1>`) for
+        /// managed data sparsebundles hosted on a network share. Always `nil` for
+        /// legacy App Library Image explicit unmounts, which only resume manually.
+        var shareMountSessionID: String? = nil
+        var shareRoot: String? = nil
+        var networkShareURL: String? = nil
+    }
+
+    enum NetworkSharePauseState: Equatable, Sendable {
+        /// Share is still mounted under the exact same kernel mount session (eject blocked/pending).
+        case sameSessionOnline
+        /// Share is no longer mounted; pause stays active to prevent NetFS auto-reconnect.
+        case offline
+        /// Share is mounted under a brand-new mount session; eligible for locked reconcile.
+        case reconnected
+        /// Mount inventory unavailable or ambiguous match; stay paused fail-closed.
+        case unknown
     }
 
     struct Pause: Codable, Equatable, Identifiable, Sendable {
@@ -132,7 +149,9 @@ struct DiskEjectionPauseStore: Sendable {
                   Set(images.map(\.imagePath)).count == images.count,
                   images.allSatisfy({ $0.imagePath.hasPrefix("/") && !$0.volumeUUIDs.isEmpty
                     && $0.volumeUUIDs.allSatisfy { UUID(uuidString: $0) != nil }
-                    && $0.mountPaths.allSatisfy { $0.hasPrefix("/") && $0 != "/" } }),
+                    && $0.mountPaths.allSatisfy { $0.hasPrefix("/") && $0 != "/" }
+                    && ($0.shareMountSessionID == nil || $0.shareMountSessionID?.isEmpty == false)
+                    && ($0.shareRoot == nil || ($0.shareRoot!.hasPrefix("/") && $0.shareRoot != "/")) }),
                   Set(document.pauses.map(\.id)).count == document.pauses.count,
                   Set(document.pauses.map(\.connectionID)).count == document.pauses.count,
                   document.pauses.allSatisfy({ !$0.connectionID.isEmpty && !$0.volumeUUIDs.isEmpty
@@ -178,6 +197,115 @@ struct DiskEjectionPauseStore: Sendable {
         if images != current.images { try save(current.pauses, images: images) }
     }
 
+    /// Persists pauses for managed data sparsebundles on a network share. The
+    /// share root joins every mount path so remount agents and UI access are
+    /// both blocked for the whole share, not just individual subvolumes.
+    func pauseManagedImages(
+        shareRoot: String,
+        records: [ContainerMountRecord],
+        mountSessionID: String? = nil,
+        networkShareURL: String? = nil
+    ) throws {
+        let normalizedShareRoot = DiskEjectionController.standardizedPath(shareRoot)
+        guard normalizedShareRoot.hasPrefix("/"), normalizedShareRoot != "/" else {
+            throw DiskEjectionError.invalidState
+        }
+        let cleanedSessionID = mountSessionID?.isEmpty == false ? mountSessionID : nil
+        var grouped: [String: [ContainerMountRecord]] = [:]
+        for record in records {
+            guard let imagePath = record.imagePath, imagePath.hasPrefix("/") else { continue }
+            grouped[imagePath, default: []].append(record)
+        }
+        guard !grouped.isEmpty else { return }
+        let current = try snapshot()
+        var images = current.images
+        var changed = false
+        for (imagePath, members) in grouped.sorted(by: { $0.key < $1.key }) {
+            let uuids = Set(members.map { $0.volumeUUID.uppercased() }
+                .filter { UUID(uuidString: $0) != nil })
+            guard !uuids.isEmpty else { continue }
+            let mountPaths = Set(Set(members.map(\.mountPointPath)).union([normalizedShareRoot])
+                .filter { $0.hasPrefix("/") && $0 != "/" })
+            guard !mountPaths.isEmpty else { continue }
+            let previous = images.first { $0.imagePath == imagePath }
+            let resolvedShareURL = networkShareURL
+                ?? members.compactMap(\.networkShareURL).first
+                ?? previous?.networkShareURL
+            let merged = ImagePause(
+                imagePath: imagePath,
+                volumeUUIDs: uuids.union(previous?.volumeUUIDs ?? []),
+                mountPaths: mountPaths.union(previous?.mountPaths ?? []),
+                shareMountSessionID: cleanedSessionID ?? previous?.shareMountSessionID,
+                shareRoot: normalizedShareRoot,
+                networkShareURL: resolvedShareURL
+            )
+            guard previous != merged else { continue }
+            images.removeAll { $0.imagePath == imagePath }
+            images.append(merged)
+            changed = true
+        }
+        if changed { try save(current.pauses, images: images) }
+    }
+
+    /// Observes a network-share-bound `ImagePause` against live kernel network mounts.
+    /// Returns `nil` for legacy App Library Image pauses (`shareMountSessionID == nil`).
+    static func observeNetworkSharePause(
+        _ image: ImagePause,
+        in sessions: [DiskUtility.NetworkMountSession]?
+    ) -> NetworkSharePauseState? {
+        guard let pausedSession = image.shareMountSessionID, !pausedSession.isEmpty else { return nil }
+        guard let sessions else { return .unknown }
+        let normalizedRoot = image.shareRoot.map(DiskEjectionController.standardizedPath)
+        let normalizedURL = image.networkShareURL?.lowercased()
+        let matches = sessions.filter { session in
+            let rootMatch = normalizedRoot.map {
+                DiskEjectionController.standardizedPath(session.mountPath) == $0
+            } == true
+            let urlMatch = normalizedURL.map { expected in
+                session.sanitizedShareURL?.lowercased() == expected
+            } == true
+            return rootMatch || urlMatch
+        }
+        let uniqueSessions = Set(matches.map(\.sessionID))
+        if uniqueSessions.isEmpty { return .offline }
+        if uniqueSessions.count > 1 { return .unknown }
+        return uniqueSessions.first == pausedSession ? .sameSessionOnline : .reconnected
+    }
+
+    /// Clears network-share `ImagePause` records only when the share is observed
+    /// mounted again under a new kernel mount session. Offline shares remain paused
+    /// so background agents never silently reconnect an intentionally ejected NAS via NetFS.
+    /// Legacy App Library Image pauses (`shareMountSessionID == nil`) are never touched.
+    @discardableResult
+    func reconcileNetworkShares(_ sessions: [DiskUtility.NetworkMountSession]) throws -> Snapshot {
+        let current = try snapshot()
+        let before = current.images
+        let after = before.filter { image in
+            Self.observeNetworkSharePause(image, in: sessions) != .reconnected
+        }
+        if before != after { try save(current.pauses, images: after) }
+        return Snapshot(pauses: current.pauses, images: after)
+    }
+
+    /// Clears pauses for managed images hosted under a network share root.
+    @discardableResult
+    func resumeManagedImages(under shareRoot: String) throws -> Bool {
+        let normalizedShareRoot = DiskEjectionController.standardizedPath(shareRoot)
+        guard normalizedShareRoot.hasPrefix("/"), normalizedShareRoot != "/" else { return false }
+        let current = try snapshot()
+        let images = current.images.filter { image in
+            let imageIsWithinShare = DiskEjectionController.path(image.imagePath, isWithin: normalizedShareRoot)
+            let mountMatchesShare = image.mountPaths.contains { mountPath in
+                DiskEjectionController.path(mountPath, isWithin: normalizedShareRoot)
+                    || DiskEjectionController.path(normalizedShareRoot, isWithin: mountPath)
+            }
+            return !imageIsWithinShare && !mountMatchesShare
+        }
+        guard images != current.images else { return false }
+        try save(current.pauses, images: images)
+        return images.count != current.images.count
+    }
+
     @discardableResult
     func pause(_ disk: ExternalDiskInventory.Disk) throws -> Pause {
         let current = try snapshot()
@@ -204,10 +332,21 @@ struct DiskEjectionPauseStore: Sendable {
         return Snapshot(pauses: after, images: current.images)
     }
 
-    func refreshed(using disk: DiskUtility) async throws -> Snapshot {
-        let current = try snapshot()
-        guard !current.pauses.isEmpty else { return current }
-        return try reconcile(await disk.ejectionInventory())
+    func refreshed(
+        using disk: DiskUtility,
+        networkSessions: @Sendable () throws -> [DiskUtility.NetworkMountSession] = {
+            try DiskUtility.kernelNetworkMountSessions()
+        }
+    ) async throws -> Snapshot {
+        var current = try snapshot()
+        if !current.pauses.isEmpty {
+            current = try reconcile(await disk.ejectionInventory())
+        }
+        if current.images.contains(where: { $0.shareMountSessionID != nil }) {
+            let sessions = try networkSessions()
+            current = try reconcileNetworkShares(sessions)
+        }
+        return current
     }
 }
 

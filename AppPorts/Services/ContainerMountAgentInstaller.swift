@@ -415,6 +415,7 @@ enum ContainerMountAgentInstaller {
             BackingEngineWiring.registerRuntimeDefaults()
             // 后台代理没有界面，不能弹管理员授权框；旧系统上会以 privilegeRequired 失败并留给 AppPorts 启动时处理。
             let migrator = ContainerVolumeMigrator(disk: DiskUtility(administratorRunner: nil))
+            let notificationSession = RemountNotificationSession(allowsAuthorizationPrompt: false)
             var attemptIndex = 0
             var imageRecovered = false
             let result = await ContainerRemountLoop.run(
@@ -427,8 +428,16 @@ enum ContainerMountAgentInstaller {
                     let attempt = await remountRecoveringLibraryImage(
                         libraryRoot: image.map { $0.libraryPath ?? $0.mountPath },
                         imageRecovered: &imageRecovered,
-                        remount: { await remountAttempt(migrator: migrator, lockTimeout: timeout) },
-                        recoverImage: { await recoverSelectedLibraryImage() })
+                        remount: {
+                            await remountAttempt(
+                                migrator: migrator,
+                                lockTimeout: timeout,
+                                notificationSession: notificationSession
+                            )
+                        },
+                        recoverImage: {
+                            await recoverSelectedLibraryImage(notificationSession: notificationSession)
+                        })
                     // The round already released the operation lock. Reclaim
                     // sparsebundle space only inside this idle window.
                     _ = await OperationMaintenance.runIdleSparseBundleCompactIfNeeded(
@@ -436,10 +445,17 @@ enum ContainerMountAgentInstaller {
                         passphraseProvider: BackingEngineRuntimeDefaults.shared.makePassphraseProvider())
                     return attempt
                 },
-                waitForChange: { await monitor.waitForNextChange(timeout: $0) }
+                waitForChange: { timeout in
+                    // Flush any already-settled online batch before sleeping to wait for an unrelated offline disk.
+                    await notificationSession.flushIfSettled()
+                    return await monitor.waitForNextChange(timeout: timeout)
+                }
             )
             // A slow/offline NAS must not delay the existing container recovery.
-            if !imageRecovered { await recoverSelectedLibraryImage() }
+            if !imageRecovered {
+                await recoverSelectedLibraryImage(notificationSession: notificationSession)
+            }
+            await notificationSession.finishIfStarted()
             reportAgentResult(result)
             semaphore.signal()
         }
@@ -475,14 +491,19 @@ enum ContainerMountAgentInstaller {
     }
 
     /// Hold OperationLock only around recovery of the selected library image.
-    private static func recoverSelectedLibraryImage() async {
+    private static func recoverSelectedLibraryImage(
+        notificationSession: RemountNotificationSession? = nil
+    ) async {
         let imageLock = OperationLock()
         guard await imageLock.acquire(timeout: OperationLock.agentWaitTimeout) else { return }
         defer { imageLock.release() }
         guard BackgroundAgentPreferences.diskMaintenanceEnabled() else { return }
         do {
             let ejection = try DiskEjectionPauseStore().snapshot()
-            await AppLibraryImageRecovery.recoverSelected(ejection: ejection)
+            await AppLibraryImageRecovery.recoverSelected(
+                ejection: ejection,
+                notificationSession: notificationSession
+            )
         } catch {
             AppLogger.shared.logError("读取弹出暂停状态失败，跳过映像恢复", error: error)
         }
@@ -497,7 +518,8 @@ enum ContainerMountAgentInstaller {
     /// 用户在 AppPorts 里做迁移/还原不会被代理卡住。
     private static func remountAttempt(
         migrator: ContainerVolumeMigrator,
-        lockTimeout: TimeInterval
+        lockTimeout: TimeInterval,
+        notificationSession: RemountNotificationSession
     ) async -> ContainerRemountLoop.Attempt {
         let lock = OperationLock()
         // 插盘本身就会触发 `/Volumes` 变化，如果这时用户正在 AppPorts 里做挂载迁移或还原，
@@ -520,7 +542,10 @@ enum ContainerMountAgentInstaller {
         let ejection = try? await DiskEjectionPauseStore(store: .shared)
             .refreshed(using: DiskUtility(administratorRunner: nil))
         let adoption = ejection.map { OrphanedVolumeAdoption.adopt(store: .shared, ejection: $0) }
-        let outcomes = await migrator.remountAvailableRecords()
+        let outcomes = await migrator.remountAvailableRecords(
+            notificationSession: notificationSession,
+            flushNotificationIfSettled: false
+        )
         if shouldRetireAgentAfterPass(store: .shared, adoption: adoption, ejectionResolved: ejection != nil) {
             // All filesystem work and journal writes are complete. Remove the
             // persisted definition before bootout can terminate this process.

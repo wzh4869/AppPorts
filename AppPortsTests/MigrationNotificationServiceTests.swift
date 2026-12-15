@@ -153,4 +153,315 @@ struct MigrationNotificationServiceTests {
         #expect(delivered.map(\.jobID) == [okID, failID])
         #expect(delivered.map(\.outcome) == [.completed, .attention])
     }
+
+    // MARK: - Remount System Notifications
+
+    private actor FakeRemountDeliverer: RemountNotificationDelivering {
+        var status: MigrationNotificationService.AuthorizationStatus
+        var grantOnRequest: Bool
+        private(set) var requestCount = 0
+        private(set) var delivered: [RemountNotificationService.Payload] = []
+        private(set) var removedIdentifiers: [String] = []
+
+        init(status: MigrationNotificationService.AuthorizationStatus = .authorized, grantOnRequest: Bool = true) {
+            self.status = status
+            self.grantOnRequest = grantOnRequest
+        }
+
+        func authorizationStatus() async -> MigrationNotificationService.AuthorizationStatus { status }
+        func requestAuthorization() async -> Bool {
+            requestCount += 1
+            if grantOnRequest { status = .authorized }
+            return grantOnRequest
+        }
+        func deliver(_ payload: RemountNotificationService.Payload) async throws {
+            delivered.append(payload)
+        }
+        func removeDelivered(identifiers: [String]) async {
+            removedIdentifiers.append(contentsOf: identifiers)
+        }
+    }
+
+    private func makeMountRecord(name: String, mountPoint: String, externalRoot: String = "/Volumes/hano") -> ContainerMountRecord {
+        ContainerMountRecord(
+            appName: name,
+            bundleIdentifier: nil,
+            dataDirType: "tools",
+            mountPointPath: mountPoint,
+            volumeUUID: UUID().uuidString.uppercased(),
+            volumeName: "AppPorts-\(name)",
+            externalRootPath: externalRoot
+        )
+    }
+
+    @Test("Remount session sends strictly two notifications across multiple volumes and retries")
+    func remountSessionSendsStrictlyTwoNotificationsAcrossRetries() async {
+        let deliverer = FakeRemountDeliverer(status: .authorized)
+        let service = RemountNotificationService(deliverer: deliverer, isEnabledProvider: { true })
+        let session = RemountNotificationSession(service: service, allowsAuthorizationPrompt: false)
+
+        let r1 = makeMountRecord(name: "WeChat.app", mountPoint: "/Users/t/WeChat")
+        let r2 = makeMountRecord(name: "Android 开发数据", mountPoint: "/Users/t/.android")
+        let attempted = Set([r1.id, r2.id])
+
+        // Cycle 1: announces start once, mounts r1, r2 transiently fails -> waits for retry without duplicate start.
+        await session.beginPassIfNeeded(onlinePendingRecords: [r1, r2], targetNames: ["hano"])
+        await session.recordPassOutcomes([
+            .init(record: r1, state: .mounted),
+            .init(record: r2, state: .failed("busy"))
+        ], attemptedRecordIDs: attempted, flushImmediatelyIfSettled: true)
+
+        var delivered = await deliverer.delivered
+        #expect(delivered.count == 1)
+        #expect(delivered[0].playSound == false)
+        #expect(delivered[0].body.contains("hano"))
+        #expect(delivered[0].body.contains("2"))
+
+        // Cycle 2: r2 mounts -> immediately flushes single completion notification (replaces same ID).
+        await session.beginPassIfNeeded(onlinePendingRecords: [r2], targetNames: ["hano"])
+        await session.recordPassOutcomes([
+            .init(record: r1, state: .alreadyMounted),
+            .init(record: r2, state: .mounted)
+        ], attemptedRecordIDs: Set([r2.id]), flushImmediatelyIfSettled: true)
+        await session.finishIfStarted()
+
+        delivered = await deliverer.delivered
+        #expect(delivered.count == 2)
+        #expect(delivered[0].identifier == delivered[1].identifier)
+        #expect(delivered[1].playSound == true)
+        #expect(delivered[1].title == "外置数据已接回".localized)
+        #expect(delivered[1].body.contains("hano"))
+        #expect(delivered[1].body.contains("2"))
+    }
+
+    @Test("Remount session reports partial failure and names problematic volumes")
+    func remountSessionReportsPartialFailure() async {
+        let deliverer = FakeRemountDeliverer(status: .authorized)
+        let service = RemountNotificationService(deliverer: deliverer, isEnabledProvider: { true })
+        let session = RemountNotificationSession(service: service, allowsAuthorizationPrompt: false)
+
+        let r1 = makeMountRecord(name: "WeChat.app", mountPoint: "/Users/t/WeChat")
+        let r2 = makeMountRecord(name: "QQ.app", mountPoint: "/Users/t/QQ")
+        await session.beginPassIfNeeded(onlinePendingRecords: [r1, r2], targetNames: ["hano"])
+        await session.recordPassOutcomes([
+            .init(record: r1, state: .mounted),
+            .init(record: r2, state: .requiresIntervention("conflict"))
+        ], attemptedRecordIDs: Set([r1.id, r2.id]), flushImmediatelyIfSettled: true)
+
+        let delivered = await deliverer.delivered
+        #expect(delivered.count == 2)
+        #expect(delivered[1].title == "外置数据接回有待处理项".localized)
+        #expect(delivered[1].body.contains("1/2"))
+        #expect(delivered[1].body.contains("QQ"))
+    }
+
+    @Test("Headless mount agent never prompts for notification authorization and clears stale start if drive vanishes")
+    func headlessAgentNeverPromptsAndClearsWhenNothingMounted() async {
+        // Case 1: .notDetermined under headless agent -> never prompts, 0 deliveries.
+        let unauthed = FakeRemountDeliverer(status: .notDetermined)
+        let unauthedService = RemountNotificationService(deliverer: unauthed, isEnabledProvider: { true })
+        await unauthedService.notifyStarting(targetNames: ["hano"], volumeCount: 3, allowsAuthorizationPrompt: false)
+        #expect(await unauthed.requestCount == 0)
+        #expect(await unauthed.delivered.isEmpty)
+
+        // Case 2: Drive vanishes before any mount succeeds -> removes starting notification instead of reporting success.
+        let authed = FakeRemountDeliverer(status: .authorized)
+        let authedService = RemountNotificationService(deliverer: authed, isEnabledProvider: { true })
+        let session = RemountNotificationSession(service: authedService, allowsAuthorizationPrompt: false)
+        let r1 = makeMountRecord(name: "WeChat.app", mountPoint: "/Users/t/WeChat")
+        await session.beginPassIfNeeded(onlinePendingRecords: [r1], targetNames: ["hano"])
+        await session.recordPassOutcomes([.init(record: r1, state: .unavailable)], attemptedRecordIDs: Set([r1.id]), flushImmediatelyIfSettled: true)
+
+        #expect(await authed.delivered.count == 1)
+        #expect(await authed.removedIdentifiers == [RemountNotificationService.notificationIdentifier])
+    }
+
+    @Test("Remount notification setting defaults to enabled and suppresses delivery when turned off")
+    func remountNotificationSettingDefaultsOnAndRespectsToggle() async {
+        let suiteName = "com.shimoko.AppPorts.RemountNotifPrefTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let defaultEnabled = defaults.object(forKey: RemountNotificationService.enabledDefaultsKey) as? Bool ?? true
+        #expect(defaultEnabled == true)
+
+        let deliverer = FakeRemountDeliverer(status: .authorized)
+        defaults.set(false, forKey: RemountNotificationService.enabledDefaultsKey)
+        let disabledService = RemountNotificationService(
+            deliverer: deliverer,
+            isEnabledProvider: { defaults.object(forKey: RemountNotificationService.enabledDefaultsKey) as? Bool ?? true }
+        )
+        await disabledService.notifyStarting(targetNames: ["hano"], volumeCount: 2, allowsAuthorizationPrompt: false)
+        await disabledService.notifyCompleted(targetNames: ["hano"], mountedCount: 2, totalCount: 2, problemNames: [], allowsAuthorizationPrompt: false)
+        #expect(await deliverer.delivered.isEmpty)
+    }
+
+    @Test("Pure App Library image recovery sends strictly two notifications on success and failure")
+    func pureLibraryImageSessionSendsTwoNotifications() async {
+        // Success path
+        let successDeliverer = FakeRemountDeliverer(status: .authorized)
+        let successService = RemountNotificationService(deliverer: successDeliverer, isEnabledProvider: { true })
+        let successSession = RemountNotificationSession(service: successService, allowsAuthorizationPrompt: false)
+
+        await successSession.beginLibraryImageIfNeeded(imageName: "AppPortsLib")
+        await successSession.recordLibraryImageOutcome(imageName: "AppPortsLib", succeeded: true)
+        await successSession.finishIfStarted()
+
+        let successPayloads = await successDeliverer.delivered
+        #expect(successPayloads.count == 2)
+        #expect(successPayloads[0].identifier == successPayloads[1].identifier)
+        #expect(successPayloads[0].playSound == false)
+        #expect(successPayloads[0].title == "正在接回外置数据".localized)
+        #expect(successPayloads[0].body.contains("AppPortsLib"))
+        #expect(successPayloads[1].playSound == true)
+        #expect(successPayloads[1].title == "外置数据已接回".localized)
+        #expect(successPayloads[1].body.contains("AppPortsLib"))
+
+        // Failure path
+        let failDeliverer = FakeRemountDeliverer(status: .authorized)
+        let failService = RemountNotificationService(deliverer: failDeliverer, isEnabledProvider: { true })
+        let failSession = RemountNotificationSession(service: failService, allowsAuthorizationPrompt: false)
+
+        await failSession.beginLibraryImageIfNeeded(imageName: "AppPortsLib")
+        await failSession.recordLibraryImageOutcome(imageName: "AppPortsLib", succeeded: false)
+        await failSession.finishIfStarted()
+
+        let failPayloads = await failDeliverer.delivered
+        #expect(failPayloads.count == 2)
+        #expect(failPayloads[1].title == "外置数据接回有待处理项".localized)
+        #expect(failPayloads[1].body.contains("AppPortsLib"))
+    }
+
+    @Test("Mixed App Library image and data volumes combine into strictly two notifications without duplicates")
+    func mixedLibraryImageAndDataVolumesCombineIntoTwoNotifications() async {
+        // Case 1: Library image recovered first, then data volumes inside it mount.
+        let deliverer1 = FakeRemountDeliverer(status: .authorized)
+        let service1 = RemountNotificationService(deliverer: deliverer1, isEnabledProvider: { true })
+        let session1 = RemountNotificationSession(service: service1, allowsAuthorizationPrompt: false)
+
+        let r1 = makeMountRecord(name: "WeChat.app", mountPoint: "/Users/t/WeChat", externalRoot: "/Volumes/AppPortsLib")
+        let r2 = makeMountRecord(name: "QQ.app", mountPoint: "/Users/t/QQ", externalRoot: "/Volumes/AppPortsLib")
+        await session1.beginLibraryImageIfNeeded(imageName: "AppPortsLib")
+        await session1.recordLibraryImageOutcome(imageName: "AppPortsLib", succeeded: true, flushImmediately: false)
+        await session1.beginPassIfNeeded(onlinePendingRecords: [r1, r2], targetNames: ["AppPortsLib"])
+        await session1.recordPassOutcomes([
+            .init(record: r1, state: .mounted),
+            .init(record: r2, state: .mounted)
+        ], attemptedRecordIDs: Set([r1.id, r2.id]), flushImmediatelyIfSettled: false)
+        await session1.finishIfStarted()
+
+        let delivered1 = await deliverer1.delivered
+        #expect(delivered1.count == 2)
+        #expect(delivered1[0].playSound == false)
+        #expect(delivered1[1].playSound == true)
+        #expect(delivered1[1].title == "外置数据已接回".localized)
+        #expect(delivered1[1].body.contains("AppPortsLib"))
+        #expect(delivered1[1].body.contains("2"))
+
+        // Case 2: Data volumes mount first, then separate library image mounts before finish -> still strictly 2.
+        let deliverer2 = FakeRemountDeliverer(status: .authorized)
+        let service2 = RemountNotificationService(deliverer: deliverer2, isEnabledProvider: { true })
+        let session2 = RemountNotificationSession(service: service2, allowsAuthorizationPrompt: false)
+
+        await session2.beginPassIfNeeded(onlinePendingRecords: [r1], targetNames: ["ExFATDisk"])
+        await session2.recordPassOutcomes([.init(record: r1, state: .mounted)],
+                                          attemptedRecordIDs: Set([r1.id]),
+                                          flushImmediatelyIfSettled: false)
+        await session2.beginLibraryImageIfNeeded(imageName: "AppPortsLib")
+        await session2.recordLibraryImageOutcome(imageName: "AppPortsLib", succeeded: true, flushImmediately: false)
+        await session2.finishIfStarted()
+
+        let delivered2 = await deliverer2.delivered
+        #expect(delivered2.count == 2)
+        #expect(delivered2[0].body.contains("ExFATDisk"))
+        #expect(delivered2[1].body.contains("AppPortsLib"))
+        #expect(delivered2[1].body.contains("1"))
+    }
+
+    @Test("AppLibraryImageRecovery.recoverSelected stays silent when offline or already mounted and notifies when mounting online")
+    func libraryImageRecoveryNotificationContract() async throws {
+        let suite = "AppPortsTests.LibraryImageNotif.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        var record = AppLibraryImageService.Record(imageURL: URL(fileURLWithPath: "/Volumes/USB/MyLibrary.sparsebundle"))
+        let volumeUUID = UUID().uuidString.uppercased()
+        record.volumeUUID = volumeUUID
+        record.backingVolumeUUID = "USB-BACKING-UUID"
+        record.imageRelativePath = "MyLibrary.sparsebundle"
+        try AppLibraryImageRecovery.save(record, defaults: defaults)
+        defaults.set(record.mountPath, forKey: "ExternalDrivePath")
+
+        // 1. Offline USB disk -> 0 notifications.
+        let offlineDeliverer = FakeRemountDeliverer(status: .authorized)
+        let offlineSession = RemountNotificationSession(
+            service: RemountNotificationService(deliverer: offlineDeliverer, isEnabledProvider: { true }),
+            allowsAuthorizationPrompt: false
+        )
+        let offlineService = AppLibraryImageService(
+            mountedUUID: { _ in nil },
+            files: AppLibraryImageFileAccess(inspect: { request in
+                switch request {
+                case .resolve: throw CocoaError(.fileNoSuchFile)
+                default: return .init(value: false)
+                }
+            })
+        )
+        await AppLibraryImageRecovery.recoverSelected(
+            defaults: defaults,
+            service: offlineService,
+            notificationSession: offlineSession
+        )
+        await offlineSession.finishIfStarted()
+        #expect(await offlineDeliverer.delivered.isEmpty)
+
+        // 2. Already mounted -> 0 notifications.
+        let mountedDeliverer = FakeRemountDeliverer(status: .authorized)
+        let mountedSession = RemountNotificationSession(
+            service: RemountNotificationService(deliverer: mountedDeliverer, isEnabledProvider: { true }),
+            allowsAuthorizationPrompt: false
+        )
+        let mountedService = AppLibraryImageService(
+            mountedUUID: { _ in volumeUUID },
+            files: AppLibraryImageFileAccess(inspect: { _ in .init(value: true) })
+        )
+        await AppLibraryImageRecovery.recoverSelected(
+            defaults: defaults,
+            service: mountedService,
+            notificationSession: mountedSession
+        )
+        await mountedSession.finishIfStarted()
+        #expect(await mountedDeliverer.delivered.isEmpty)
+
+        // 3. Online backing image, unmounted, mount fails -> strictly 2 notifications (start + attention).
+        let onlineFailDeliverer = FakeRemountDeliverer(status: .authorized)
+        let onlineFailSession = RemountNotificationSession(
+            service: RemountNotificationService(deliverer: onlineFailDeliverer, isEnabledProvider: { true }),
+            allowsAuthorizationPrompt: false
+        )
+        let failingService = AppLibraryImageService(
+            mountedUUID: { _ in nil },
+            files: AppLibraryImageFileAccess(inspect: { request in
+                switch request {
+                case .resolve(let rec): return .init(record: rec)
+                case .source: return .init(uuid: "USB-BACKING-UUID", value: true)
+                case .occupied: return .init(value: true) // causes mount to fail with occupied mount point
+                default: return .init(value: false)
+                }
+            })
+        )
+        await AppLibraryImageRecovery.recoverSelected(
+            defaults: defaults,
+            service: failingService,
+            notificationSession: onlineFailSession
+        )
+        await onlineFailSession.finishIfStarted()
+        let failDelivered = await onlineFailDeliverer.delivered
+        #expect(failDelivered.count == 2)
+        #expect(failDelivered[0].playSound == false)
+        #expect(failDelivered[0].body.contains("MyLibrary"))
+        #expect(failDelivered[1].playSound == true)
+        #expect(failDelivered[1].title == "外置数据接回有待处理项".localized)
+        #expect(failDelivered[1].body.contains("MyLibrary"))
+    }
 }

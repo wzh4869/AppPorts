@@ -465,7 +465,171 @@ struct SparseBundleSafetyAndFaultTests {
         f.ejected.expect([URL(fileURLWithPath: "/Volumes/USB")])
     }
 
+    // MARK: 手动维护
+
+    @Test("Post-maintenance health clears a mounted active-write flag but preserves a pre-existing unmounted dirty state")
+    func postMaintenanceHealthRule() {
+        let mounted = sparseRecord(volumeUUID: "MOUNTED", mountPoint: "/tmp/track-g-mounted", imageHealth: .dirty)
+        let clean = sparseRecord(volumeUUID: "CLEAN", mountPoint: "/tmp/track-g-clean", imageHealth: .clean)
+        #expect(ManualSparseCompactService.postMaintenanceHealth(
+            members: [mounted, clean],
+            mountedMemberIDs: [mounted.id]
+        ) == .clean)
+
+        let unmountedDirty = sparseRecord(volumeUUID: "DIRTY", mountPoint: "/tmp/track-g-dirty", imageHealth: .dirty)
+        #expect(ManualSparseCompactService.postMaintenanceHealth(
+            members: [mounted, unmountedDirty],
+            mountedMemberIDs: [mounted.id]
+        ) == .dirty)
+
+        #expect(ManualSparseCompactService.postMaintenanceHealth(
+            members: [clean],
+            mountedMemberIDs: []
+        ) == .clean)
+    }
+
+    @Test("Expanding to a capacity that does not exceed the current capacity is refused without running hdiutil")
+    func expandRefusesNonGrowingCapacity() async throws {
+        let root = try makeHome()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let bundle = root.appendingPathComponent("Test.sparsebundle", isDirectory: true)
+        try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+        let plist: [String: Any] = ["size": Int64(10) * 1_073_741_824]
+        let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        try data.write(to: bundle.appendingPathComponent("Info.plist"))
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let record = sparseRecord(
+            volumeUUID: Self.imageVolumeUUID,
+            mountPoint: root.appendingPathComponent("mount").path,
+            imagePath: bundle.path
+        )
+        try store.upsert(record)
+        let runner = SparseTestRunner()
+        let service = ManualSparseCompactService(
+            store: store,
+            runner: runner,
+            isMountPoint: { _ in false }
+        )
+        let target = ManualSparseCompactService.Target.managedDataImage(
+            imagePath: bundle.path,
+            poolID: nil,
+            volumeUUIDs: [record.volumeUUID],
+            isEncrypted: false
+        )
+
+        for attempt in [10, 5] {
+            do {
+                _ = try await service.expand(target, newCapacityGiB: attempt)
+                Issue.record("Expected capacity refusal for \(attempt) GiB")
+            } catch ManualSparseCompactService.CompactError.commandFailed(let detail) {
+                #expect(detail == "新的容量上限必须大于当前容量上限".localized)
+            }
+        }
+        #expect(runner.calls.isEmpty)
+    }
+
+    @Test("Blocking-app inspection probes only mounted subvolumes owned by the target image")
+    @MainActor
+    func inspectBlockingAppsScopesLsofToTarget() async throws {
+        let root = try makeHome()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let targetPool = UUID()
+        let otherPool = UUID()
+        let mounted = root.appendingPathComponent("mounted")
+        let unmounted = root.appendingPathComponent("unmounted")
+        let otherMounted = root.appendingPathComponent("other-mounted")
+        for url in [mounted, unmounted, otherMounted] {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let imagePath = "/Volumes/USB/AppPorts/Pool.sparsebundle"
+        try store.upsertPool(BackingPoolRecord(
+            id: targetPool, poolIndex: 1, imagePath: imagePath,
+            volumeUUIDs: ["VOL-MOUNTED", "VOL-UNMOUNTED"]
+        ))
+        try store.upsertPool(BackingPoolRecord(
+            id: otherPool, poolIndex: 2, imagePath: "/Volumes/USB/AppPorts/Other.sparsebundle",
+            volumeUUIDs: ["VOL-OTHER"]
+        ))
+        let member = sparseRecord(volumeUUID: "VOL-MOUNTED", mountPoint: mounted.path, imagePath: imagePath, poolID: targetPool)
+        let unmountedMember = sparseRecord(volumeUUID: "VOL-UNMOUNTED", mountPoint: unmounted.path, imagePath: imagePath, poolID: targetPool)
+        let otherMember = sparseRecord(volumeUUID: "VOL-OTHER", mountPoint: otherMounted.path, imagePath: "/Volumes/USB/AppPorts/Other.sparsebundle", poolID: otherPool)
+        try store.upsert(member)
+        try store.upsert(unmountedMember)
+        try store.upsert(otherMember)
+
+        let mountedPaths: Set<String> = [mounted.path, otherMounted.path]
+        let runner = SparseTestRunner()
+        let service = ManualSparseCompactService(
+            store: store,
+            runner: runner,
+            isMountPoint: { mountedPaths.contains($0.standardizedFileURL.path) }
+        )
+        let target = ManualSparseCompactService.Target.managedDataImage(
+            imagePath: imagePath,
+            poolID: targetPool,
+            volumeUUIDs: [member.volumeUUID, unmountedMember.volumeUUID],
+            isEncrypted: false
+        )
+
+        let apps = await service.inspectBlockingApps(for: target)
+        #expect(apps.isEmpty)
+        let lsofCalls = runner.calls.filter { $0.executable == "/usr/sbin/lsof" }
+        #expect(lsofCalls.count == 1)
+        let expectedPath = DiskEjectionController.standardizedPath(mounted.path)
+        #expect(lsofCalls.first?.arguments == ["-nP", "-F", "pc", "+f", "--", expectedPath])
+        #expect(lsofCalls.first?.arguments.contains(DiskEjectionController.standardizedPath(unmounted.path)) == false)
+        #expect(lsofCalls.first?.arguments.contains(DiskEjectionController.standardizedPath(otherMounted.path)) == false)
+    }
+
     // MARK: 辅助
+
+    private func sparseRecord(
+        volumeUUID: String,
+        mountPoint: String,
+        imagePath: String? = nil,
+        imageHealth: SparseBundleHealthState? = nil,
+        poolID: UUID? = nil
+    ) -> ContainerMountRecord {
+        ContainerMountRecord(
+            appName: "Fixture",
+            bundleIdentifier: nil,
+            dataDirType: DataDirType.containers.rawValue,
+            mountPointPath: mountPoint,
+            volumeUUID: volumeUUID,
+            volumeName: "AppPorts-Fixture",
+            externalRootPath: "/Volumes/USB",
+            isEncrypted: false,
+            backingEngine: .sparseBundle,
+            imagePath: imagePath,
+            poolID: poolID,
+            imageHealth: imageHealth
+        )
+    }
+
+    private final class SparseTestRunner: ShellCommandRunning, @unchecked Sendable {
+        struct Call: Sendable {
+            let executable: String
+            let arguments: [String]
+        }
+
+        private let lock = NSLock()
+        private var recorded: [Call] = []
+
+        var calls: [Call] {
+            lock.lock(); defer { lock.unlock() }
+            return recorded
+        }
+
+        func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+            lock.lock()
+            recorded.append(Call(executable: executable, arguments: arguments))
+            lock.unlock()
+            return ShellCommandResult(status: 0, standardOutput: Data(), standardError: Data(), timedOut: false)
+        }
+    }
 
     private func catchError(_ operation: () async throws -> Void) async -> (any Error)? {
         do {

@@ -251,7 +251,7 @@ struct SparseBundleBackendTests {
         let volume = try await engine.provision(BackingProvisionRequest(
             operationID: UUID(), volumeName: "AppPortsPooled", dataBytes: 64 * 1024 * 1024,
             strategy: .sharedPoolSparseBundle, destination: fixture.external,
-            backingVolumeUUID: "HOST-UUID", poolPolicy: PoolPolicy(sparseCapacityGiB: 1)))
+            backingVolumeUUID: "HOST-UUID", poolPolicy: PoolPolicy(sparseCapacityGiB: 2)))
         defer { fixture.detachAll(attachedTo: volume) }
 
         #expect(volume.engine == .sparseBundle)
@@ -333,20 +333,43 @@ struct SparseBundleBackendTests {
         #expect(report.afterBytes == SparseBundleCommandSet.bandsPhysicalBytes(bundleURL: URL(fileURLWithPath: imagePath)))
         #expect(report.reclaimedBytes == max(0, report.beforeBytes - report.afterBytes))
 
-        // Releasing a pool subvolume deletes only the subvolume, never the pool image.
+        // Growing the detached image's virtual ceiling succeeds and updates Info.plist size.
+        let beforeCeiling = try #require(SparseBundleCommandSet.readVirtualCapacityBytes(bundleURL: URL(fileURLWithPath: imagePath)))
+        let resized = try await engine.resize(volume, newCapacityGiB: 4, passphrase: nil)
+        #expect(resized.beforeCapacityBytes == beforeCeiling)
+        #expect(resized.afterCapacityBytes > beforeCeiling)
+        #expect(SparseBundleCommandSet.readVirtualCapacityBytes(bundleURL: URL(fileURLWithPath: imagePath)) == resized.afterCapacityBytes)
+
+        // Releasing a pool subvolume while a sibling still lives in the pool deletes only that
+        // subvolume and retains the shared pool image; releasing the final subvolume cleans up
+        // the empty pool image and removes its ledger entry.
+        let sibling = try await engine.provision(BackingProvisionRequest(
+            operationID: UUID(), volumeName: "AppPortsPooledSibling", dataBytes: 16 * 1024 * 1024,
+            strategy: .sharedPoolSparseBundle, destination: fixture.external,
+            backingVolumeUUID: "HOST-UUID", poolPolicy: PoolPolicy(sparseCapacityGiB: 2)))
+        #expect(sibling.poolID == poolID)
         let poolURL = URL(fileURLWithPath: imagePath)
         #expect(try await engine.verifySubvolumeAbsent(inPoolImage: poolURL,
                                                        volumeUUID: volume.volumeUUID,
                                                        expectedContainerUUID: volume.containerUUID) == false)
         try await engine.release(volume, requireUnmounted: true, evidence: nil, beforeRelease: {})
         #expect(FileManager.default.fileExists(atPath: imagePath))
-        #expect(try fixture.store.pool(id: pool.id)?.volumeUUIDs.isEmpty == true)
+        #expect(try fixture.store.pool(id: pool.id)?.volumeUUIDs == [sibling.volumeUUID.uppercased()])
         #expect(try fixture.store.pools().count == 1)
         // Confirming absence after release must attach the pool image cleanly without
         // failing just because the deleted subvolume no longer exists.
         #expect(try await engine.verifySubvolumeAbsent(inPoolImage: poolURL,
                                                        volumeUUID: volume.volumeUUID,
                                                        expectedContainerUUID: volume.containerUUID) == true)
+
+        // Releasing the last remaining subvolume removes the now-empty pool bundle and ledger.
+        try await engine.release(sibling, requireUnmounted: true, evidence: nil, beforeRelease: {})
+        #expect(!FileManager.default.fileExists(atPath: imagePath))
+        #expect(try fixture.store.pool(id: pool.id) == nil)
+        #expect(try fixture.store.pools().isEmpty)
+        #expect(try await engine.verifySubvolumeAbsent(inPoolImage: poolURL,
+                                                       volumeUUID: sibling.volumeUUID,
+                                                       expectedContainerUUID: sibling.containerUUID) == true)
     }
 
     @Test("A standalone AES-256 image attaches only with the right passphrase and is removed only after the barrier")

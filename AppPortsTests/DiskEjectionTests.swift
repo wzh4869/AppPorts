@@ -556,6 +556,244 @@ struct DiskEjectionTests {
         #expect(!description.contains("<plist"))
     }
 
+    @Test("Default network share detection ignores local volumes")
+    func defaultNetworkShareRootIgnoresLocalVolumes() {
+        #expect(DiskEjectionService.defaultNetworkShareRoot(for: FileManager.default.temporaryDirectory) == nil)
+        #expect(DiskEjectionService.defaultNetworkShareRoot(for: URL(fileURLWithPath: "/")) == nil)
+    }
+
+    @Test("Ejecting an SMB share drains managed data sparsebundles before Finder eject")
+    func networkShareEjectDrainsManagedImages() async throws {
+        let f = try ShareFixture(); defer { f.remove() }
+        let state = ShareMountState()
+        let engine = ShareEngine()
+        let calls = Calls()
+        engine.pauses = f.pauses
+        engine.mountState = state
+        let secondUUID = "EA5A45C7-E35A-458D-830F-090D74C68888"
+        let firstImage = "/Volumes/NAS/AppPorts/A.sparsebundle"
+        let secondImage = "/Volumes/NAS/AppPorts/B.sparsebundle"
+        try f.store.upsert(f.record(volumeUUID: Self.data, mountPoint: f.mountPoint, imagePath: firstImage))
+        try f.store.upsert(f.record(volumeUUID: secondUUID, mountPoint: f.secondMountPoint, imagePath: secondImage))
+        state.mount(f.mountPoint, f.secondMountPoint)
+
+        let outcome = try await f.service(engine: engine, state: state, calls: calls)
+            .request(at: URL(fileURLWithPath: "/Volumes/NAS/Projects"))
+
+        #expect(outcome == .networkShareRequested("/Volumes/NAS"))
+        #expect(engine.events == [
+            "writer:\(f.mountPoint.path)", "writer:\(f.secondMountPoint.path)",
+            "unmount:\(f.mountPoint.path)", "unmount:\(f.secondMountPoint.path)",
+            "detach:\(firstImage)", "detach:\(secondImage)",
+            "finder:/Volumes/NAS",
+        ], "\(engine.events)")
+        #expect(engine.unmounts.map(\.mountPoint.path) == [f.mountPoint.path, f.secondMountPoint.path])
+        #expect(engine.unmounts.allSatisfy { !$0.force })
+        #expect(engine.detaches.allSatisfy { !$0.force })
+        #expect(engine.lockedPaths == [f.mountPoint.path, f.secondMountPoint.path])
+        #expect(engine.blockedAtUnmount == [true, true])
+        #expect(engine.pausedAtWriterCheck == [false, false])
+        #expect(await calls.paths == ["/Volumes/NAS"])
+
+        let snapshot = try DiskEjectionPauseStore(directory: f.root).snapshot()
+        #expect(snapshot.images.map(\.imagePath) == [firstImage, secondImage])
+        #expect(snapshot.images.allSatisfy { $0.shareMountSessionID == "boot-1:50:1" })
+        #expect(snapshot.images.allSatisfy { $0.shareRoot == "/Volumes/NAS" })
+        #expect(snapshot.images.allSatisfy { $0.networkShareURL == "smb://alice@nas.local/Share" })
+        #expect(snapshot.blocks(volumeUUIDs: [Self.data]))
+        #expect(snapshot.blocks(volumeUUIDs: [secondUUID]))
+        #expect(snapshot.blocks(paths: ["/Volumes/NAS/Projects", "/Volumes/NAS/Anything.sparsebundle"]))
+        #expect(snapshot.blocks(paths: [f.mountPoint.path, f.secondMountPoint.path]))
+        #expect(!snapshot.blocks(paths: ["/Volumes/NAS2/Anything.sparsebundle"]))
+        #expect(try f.store.recordsStrict().allSatisfy { $0.imageHealth == .clean })
+    }
+
+    @Test("An active writer on an SMB sparsebundle stops eject before pausing, unmounting, detaching or Finder eject")
+    func networkShareEjectStopsForActiveWriter() async throws {
+        let f = try ShareFixture(); defer { f.remove() }
+        let state = ShareMountState()
+        let engine = ShareEngine()
+        let calls = Calls()
+        engine.pauses = f.pauses
+        engine.mountState = state
+        try f.store.upsert(f.record(volumeUUID: Self.data, mountPoint: f.mountPoint,
+                                    imagePath: "/Volumes/NAS/AppPorts/Image.sparsebundle"))
+        state.mount(f.mountPoint)
+
+        let thrown = await catchError {
+            try await f.service(engine: engine, state: state, calls: calls,
+                                writerError: DataOperationSafety.Failure.occupied(f.mountPoint.path))
+                .request(at: URL(fileURLWithPath: "/Volumes/NAS"))
+        }
+
+        guard case .sparseBundleInUse(let path)? = thrown as? DiskEjectionError else {
+            Issue.record("expected sparseBundleInUse, got \(String(describing: thrown))")
+            return
+        }
+        #expect(path == f.mountPoint.path)
+        #expect(engine.events == ["writer:\(f.mountPoint.path)"])
+        #expect(engine.lockedPaths.isEmpty)
+        #expect(engine.unmounts.isEmpty)
+        #expect(engine.detaches.isEmpty)
+        #expect(try f.pauses.snapshot().images.isEmpty)
+        #expect(await calls.paths.isEmpty)
+    }
+
+    @Test("An SMB unmount or detach failure never forces, keeps the pause and skips Finder eject",
+          arguments: ["unmount", "detach"])
+    func networkShareFailureKeepsPause(stage: String) async throws {
+        let f = try ShareFixture(); defer { f.remove() }
+        let state = ShareMountState()
+        let engine = ShareEngine()
+        let calls = Calls()
+        engine.pauses = f.pauses
+        engine.mountState = state
+        try f.store.upsert(f.record(volumeUUID: Self.data, mountPoint: f.mountPoint,
+                                    imagePath: "/Volumes/NAS/AppPorts/Image.sparsebundle", imageHealth: .dirty))
+        state.mount(f.mountPoint)
+        let failure = BackingVolumeError.commandFailed("busy")
+        if stage == "unmount" { engine.unmountError = failure } else { engine.detachError = failure }
+
+        let thrown = await catchError {
+            try await f.service(engine: engine, state: state, calls: calls)
+                .request(at: URL(fileURLWithPath: "/Volumes/NAS"))
+        }
+
+        guard case .sparseBundleBlocked? = thrown as? DiskEjectionError else {
+            Issue.record("expected sparseBundleBlocked, got \(String(describing: thrown))")
+            return
+        }
+        #expect(engine.unmounts.allSatisfy { !$0.force })
+        #expect(engine.detaches.allSatisfy { !$0.force })
+        let snapshot = try f.pauses.snapshot()
+        #expect(snapshot.images.count == 1)
+        #expect(snapshot.blocks(volumeUUIDs: [Self.data]))
+        #expect(snapshot.blocks(paths: ["/Volumes/NAS/Projects"]))
+        #expect(try f.store.recordsStrict().first?.imageHealth == .dirty)
+        #expect(await calls.paths.isEmpty)
+    }
+
+    @Test("Managed image pauses block the share and subvolumes while staying schema version 2")
+    func managedImagePauseStoreRoundTrip() throws {
+        let f = try ShareFixture(); defer { f.remove() }
+        let imagePath = "/Volumes/NAS/AppPorts/Shared.sparsebundle"
+        let secondUUID = "EA5A45C7-E35A-458D-830F-090D74C68888"
+        let otherImage = "/Volumes/OTHER/Other.sparsebundle"
+        try f.pauses.pauseManagedImages(shareRoot: "/Volumes/OTHER/", records: [
+            f.record(volumeUUID: "F047582E-E7B1-4D37-9709-2B0FC083AA26",
+                     mountPoint: f.root.appendingPathComponent("other"), imagePath: otherImage)
+        ])
+        try f.pauses.pauseManagedImages(shareRoot: "/Volumes/NAS/", records: [
+            f.record(volumeUUID: Self.data, mountPoint: f.mountPoint, imagePath: imagePath),
+            f.record(volumeUUID: secondUUID, mountPoint: f.secondMountPoint, imagePath: imagePath),
+            f.record(volumeUUID: "11111111-2222-3333-4444-555555555555",
+                     mountPoint: f.root.appendingPathComponent("relative"), imagePath: "relative.sparsebundle"),
+            f.record(volumeUUID: "not-a-uuid",
+                     mountPoint: f.root.appendingPathComponent("invalid-uuid"),
+                     imagePath: "/Volumes/NAS/AppPorts/Invalid.sparsebundle"),
+        ])
+
+        let snapshot = try DiskEjectionPauseStore(directory: f.root).snapshot()
+        #expect(snapshot.images.count == 2)
+        let shared = try #require(snapshot.images.first { $0.imagePath == imagePath })
+        #expect(shared.volumeUUIDs == [Self.data, secondUUID])
+        #expect(shared.mountPaths == [f.mountPoint.path, f.secondMountPoint.path, "/Volumes/NAS"])
+        #expect(snapshot.blocks(volumeUUIDs: [Self.data]))
+        #expect(snapshot.blocks(volumeUUIDs: [secondUUID.lowercased()]))
+        #expect(snapshot.blocks(paths: ["/Volumes/NAS/Projects", "/Volumes/NAS/AppPorts/Shared.sparsebundle"]))
+        #expect(snapshot.blocks(paths: [f.mountPoint.path, f.secondMountPoint.path]))
+        #expect(!snapshot.blocks(paths: ["/Volumes/NAS2/AppPorts/Shared.sparsebundle"]))
+        #expect(!snapshot.blocks(volumeUUIDs: ["11111111-2222-3333-4444-555555555555"]))
+
+        let raw = try #require(try PropertyListSerialization.propertyList(
+            from: Data(contentsOf: f.pauses.fileURL), format: nil) as? [String: Any])
+        #expect(raw["schemaVersion"] as? Int == 2)
+        #expect((raw["images"] as? [Any])?.count == 2)
+        #expect(try DiskEjectionPauseStore(directory: f.root).snapshot().images == snapshot.images)
+
+        #expect(try f.pauses.resumeManagedImages(under: "/Volumes/NAS/"))
+        let afterResume = try DiskEjectionPauseStore(directory: f.root).snapshot()
+        #expect(afterResume.images.map(\.imagePath) == [otherImage])
+        #expect(!afterResume.blocks(paths: ["/Volumes/NAS/Projects"]))
+        #expect(afterResume.blocks(paths: ["/Volumes/OTHER/Projects"]))
+        let resumeRaw = try #require(try PropertyListSerialization.propertyList(
+            from: Data(contentsOf: f.pauses.fileURL), format: nil) as? [String: Any])
+        #expect(resumeRaw["schemaVersion"] as? Int == 2)
+        #expect(try !f.pauses.resumeManagedImages(under: "/Volumes/NAS/"))
+
+        #expect(try f.pauses.resumeManagedImages(under: otherImage))
+        #expect(try DiskEjectionPauseStore(directory: f.root).snapshot().images.isEmpty)
+        let emptyRaw = try #require(try PropertyListSerialization.propertyList(
+            from: Data(contentsOf: f.pauses.fileURL), format: nil) as? [String: Any])
+        #expect(emptyRaw["schemaVersion"] as? Int == 1)
+    }
+
+    @Test("Ejecting an SMB share without sparsebundles still requests Finder eject")
+    func networkShareWithoutImagesStillRequestsFinderEject() async throws {
+        let f = try ShareFixture(); defer { f.remove() }
+        let state = ShareMountState()
+        let engine = ShareEngine()
+        let calls = Calls()
+        engine.pauses = f.pauses
+        engine.mountState = state
+
+        let outcome = try await f.service(engine: engine, state: state, calls: calls)
+            .request(at: URL(fileURLWithPath: "/Volumes/NAS/Projects"))
+
+        #expect(outcome == .networkShareRequested("/Volumes/NAS"))
+        #expect(engine.events == ["finder:/Volumes/NAS"])
+        #expect(engine.unmounts.isEmpty)
+        #expect(engine.detaches.isEmpty)
+        #expect(try f.pauses.snapshot().images.isEmpty)
+        #expect(await calls.paths == ["/Volumes/NAS"])
+    }
+
+    @Test("Paused SMB share is marked paused and can resume managed images from the controller")
+    @MainActor
+    func networkShareControllerResume() async throws {
+        let f = try ShareFixture(); defer { f.remove() }
+        let state = ShareMountState()
+        let engine = ShareEngine()
+        let calls = Calls()
+        engine.pauses = f.pauses
+        engine.mountState = state
+        try f.store.upsert(f.record(volumeUUID: Self.data, mountPoint: f.mountPoint,
+                                    imagePath: "/Volumes/NAS/AppPorts/Image.sparsebundle"))
+        try f.pauses.pauseManagedImages(shareRoot: ShareFixture.shareRoot, records: try f.store.recordsStrict())
+        let service = f.service(engine: engine, state: state, calls: calls)
+        let controller = DiskEjectionController(service: service,
+                                                operationState: AppOperationState(notificationCenter: NotificationCenter()))
+        let shareURL = URL(fileURLWithPath: "/Volumes/NAS/Projects")
+        await controller.refresh()
+        #expect(controller.imagePauses.count == 1)
+        #expect(controller.hasManagedImagePause(at: shareURL))
+        #expect(!controller.offersInitialEjection(at: shareURL))
+        #expect(controller.suppressesVolumeAccess(at: shareURL))
+
+        var resumed = false
+        controller.resumePausedImages(under: shareURL) { resumed = true }
+        let deadline = Date().addingTimeInterval(3)
+        while controller.isWorking && Date() < deadline {
+            try await Task.sleep(nanoseconds: 25_000_000)
+        }
+
+        #expect(resumed)
+        #expect(controller.imagePauses.isEmpty)
+        #expect(!controller.hasManagedImagePause(at: shareURL))
+        #expect(controller.offersInitialEjection(at: shareURL))
+        #expect(!controller.suppressesVolumeAccess(at: shareURL))
+        #expect(try f.pauses.snapshot().images.isEmpty)
+    }
+
+    private func catchError(_ operation: () async throws -> Void) async -> (any Error)? {
+        do {
+            try await operation()
+            return nil
+        } catch {
+            return error
+        }
+    }
+
     private actor Calls {
         var paths: [String] = []
         func append(_ path: String) { paths.append(path) }
@@ -565,6 +803,315 @@ struct DiskEjectionTests {
         init(_ values: [ExternalDiskInventory]) { self.values = values }
         func next() -> ExternalDiskInventory { values.removeFirst() }
     }
+    private final class ShareMountState: @unchecked Sendable {
+        private let lock = NSLock()
+        private var mounted: Set<String> = []
+        func mount(_ urls: URL...) {
+            lock.lock(); mounted.formUnion(urls.map(\.path)); lock.unlock()
+        }
+        func isMounted(_ url: URL) -> Bool {
+            lock.lock(); defer { lock.unlock() }; return mounted.contains(url.path)
+        }
+        func didUnmount(_ url: URL) {
+            lock.lock(); mounted.remove(url.path); lock.unlock()
+        }
+    }
+
+    private final class ShareEngine: BackingVolumeEngine, @unchecked Sendable {
+        let kind = BackingEngineKind.sparseBundle
+        var pauses: DiskEjectionPauseStore?
+        var mountState: ShareMountState?
+        var unmountError: Error?
+        var detachError: Error?
+        private let lock = NSLock()
+        private var eventLog: [String] = []
+        private var unmountLog: [(mountPoint: URL, force: Bool)] = []
+        private var detachLog: [(volume: ProvisionedBackingVolume, force: Bool)] = []
+        private var lockedLog: [String] = []
+        private var blockedAtUnmountLog: [Bool] = []
+        private var pausedAtWriterCheckLog: [Bool] = []
+
+        private func mutate(_ body: () -> Void) {
+            lock.lock(); body(); lock.unlock()
+        }
+        func recordEvent(_ event: String) { mutate { eventLog.append(event) } }
+        func recordLockedPath(_ path: String) { mutate { lockedLog.append(path) } }
+        func recordWriterCheck(pausePersisted: Bool) {
+            mutate { pausedAtWriterCheckLog.append(pausePersisted) }
+        }
+        var events: [String] { lock.lock(); defer { lock.unlock() }; return eventLog }
+        var unmounts: [(mountPoint: URL, force: Bool)] {
+            lock.lock(); defer { lock.unlock() }; return unmountLog
+        }
+        var detaches: [(volume: ProvisionedBackingVolume, force: Bool)] {
+            lock.lock(); defer { lock.unlock() }; return detachLog
+        }
+        var lockedPaths: [String] { lock.lock(); defer { lock.unlock() }; return lockedLog }
+        var blockedAtUnmount: [Bool] {
+            lock.lock(); defer { lock.unlock() }; return blockedAtUnmountLog
+        }
+        var pausedAtWriterCheck: [Bool] {
+            lock.lock(); defer { lock.unlock() }; return pausedAtWriterCheckLog
+        }
+
+        func provision(_ request: BackingProvisionRequest) async throws -> ProvisionedBackingVolume {
+            throw BackingVolumeError.unsupportedStrategy(request.strategy)
+        }
+        func attach(_ volume: ProvisionedBackingVolume, passphrase: String?) async throws -> AttachedBackingVolume {
+            throw BackingVolumeError.missingImagePath
+        }
+        func verifyBeforeMount(_ volume: ProvisionedBackingVolume, device: String) async throws -> BackingHealthReport {
+            BackingHealthReport(status: .clean, toolUsed: "fsck_apfs", summary: "")
+        }
+        func mount(_ volume: ProvisionedBackingVolume, at mountPoint: URL, requireOwnership: Bool) async throws {}
+        func unmount(at mountPoint: URL, force: Bool) async throws {
+            let blocked = (try? pauses?.snapshot().blocks(paths: [mountPoint.path])) ?? false
+            mutate {
+                eventLog.append("unmount:\(mountPoint.path)")
+                unmountLog.append((mountPoint, force))
+                blockedAtUnmountLog.append(blocked)
+            }
+            if let unmountError { throw unmountError }
+            mountState?.didUnmount(mountPoint)
+        }
+        func detach(_ volume: ProvisionedBackingVolume, force: Bool) async throws {
+            mutate {
+                eventLog.append("detach:\(volume.imagePath ?? "")")
+                detachLog.append((volume, force))
+            }
+            if let detachError { throw detachError }
+        }
+        func release(
+            _ volume: ProvisionedBackingVolume,
+            requireUnmounted: Bool,
+            evidence: DiskUtility.DeletionAuthorizationEvidence?,
+            beforeRelease: @escaping @Sendable () throws -> Void
+        ) async throws {}
+        func evaluateCompactNeed(_ volume: ProvisionedBackingVolume,
+                                 logicalUsedBytes: Int64) async throws -> CompactEvaluation {
+            CompactEvaluation(logicalUsedBytes: 0, bandsPhysicalBytes: 0)
+        }
+        func reclaim(
+            _ volume: ProvisionedBackingVolume,
+            passphrase: String?,
+            progress: (@Sendable (Int64, Int64) -> Void)?
+        ) async throws -> BackingReclaimReport {
+            throw BackingVolumeError.missingImagePath
+        }
+        func repair(_ volume: ProvisionedBackingVolume, device: String) async throws -> BackingHealthReport {
+            BackingHealthReport(status: .clean, toolUsed: "fsck_apfs", summary: "")
+        }
+    }
+
+    @Test("SMB URL sanitization strips passwords from kernel statfs mount sources")
+    func sanitizedNetworkShareURLStripsCredentials() {
+        #expect(DiskUtility.sanitizedNetworkShareURL(fsType: "smbfs", mountSource: "//alice:secret@NAS.local/Share")
+            == "smb://alice@nas.local/Share")
+        #expect(DiskUtility.sanitizedNetworkShareURL(fsType: "smbfs", mountSource: "//nas.local/Backups")
+            == "smb://nas.local/Backups")
+        #expect(DiskUtility.sanitizedNetworkShareURL(fsType: "nfs", mountSource: "nas.local:/export") == nil)
+    }
+
+    @Test("SMB image pause stays paused on same session or offline, auto-resumes on new session or rename, and never clears legacy App Library Image pause")
+    func networkShareSessionFingerprintLifecycle() async throws {
+        let f = try ShareFixture(); defer { f.remove() }
+        let imagePath = "/Volumes/NAS/AppPorts/Data.sparsebundle"
+        var rec = f.record(volumeUUID: Self.data, mountPoint: f.mountPoint, imagePath: imagePath)
+        rec.networkShareURL = "smb://alice@nas.local/Share"
+        try f.pauses.pauseManagedImages(
+            shareRoot: "/Volumes/NAS",
+            records: [rec],
+            mountSessionID: "boot-1:50:1",
+            networkShareURL: "smb://alice@nas.local/Share"
+        )
+        // Legacy App Library Image pause (no shareMountSessionID) must stay untouched throughout.
+        var legacy = AppLibraryImageService.Record(imageURL: URL(fileURLWithPath: "/Volumes/NAS/AppLibrary.sparsebundle"))
+        legacy.volumeUUID = Self.main
+        try f.pauses.pauseImage(legacy, volumeUUIDs: [Self.main], mountPaths: ["/Volumes/AppLibrary"])
+
+        // 1. Same mount session still online (eject blocked/cancelled) -> keep pause
+        let sameSession = [DiskUtility.NetworkMountSession(
+            mountPath: "/Volumes/NAS",
+            mountSource: "//alice@nas.local/Share",
+            fsType: "smbfs",
+            sessionID: "boot-1:50:1",
+            sanitizedShareURL: "smb://alice@nas.local/Share"
+        )]
+        let initialManaged = try #require(try f.pauses.snapshot().images.first { $0.imagePath == imagePath })
+        #expect(DiskEjectionPauseStore.observeNetworkSharePause(initialManaged, in: sameSession) == .sameSessionOnline)
+        let afterSame = try f.pauses.reconcileNetworkShares(sameSession)
+        #expect(afterSame.images.count == 2)
+
+        // 2. Share disconnected (offline) -> MUST keep pause to prevent NetFS auto-reconnect
+        #expect(DiskEjectionPauseStore.observeNetworkSharePause(initialManaged, in: []) == .offline)
+        let afterOffline = try f.pauses.reconcileNetworkShares([])
+        #expect(afterOffline.images.count == 2)
+
+        // 3. Ambiguous multi-session match -> unknown & fail-closed keep pause
+        let ambiguous = [
+            DiskUtility.NetworkMountSession(
+                mountPath: "/Volumes/NAS", mountSource: "//alice@nas.local/Share",
+                fsType: "smbfs", sessionID: "boot-1:50:1", sanitizedShareURL: "smb://alice@nas.local/Share"
+            ),
+            DiskUtility.NetworkMountSession(
+                mountPath: "/Volumes/NAS-1", mountSource: "//alice@nas.local/Share",
+                fsType: "smbfs", sessionID: "boot-1:51:1", sanitizedShareURL: "smb://alice@nas.local/Share"
+            )
+        ]
+        #expect(DiskEjectionPauseStore.observeNetworkSharePause(initialManaged, in: ambiguous) == .unknown)
+        #expect(try f.pauses.reconcileNetworkShares(ambiguous).images.count == 2)
+
+        // 4. Reconnected under a new session (even with Finder collision rename `/Volumes/NAS-1`) -> auto-clears SMB pause only!
+        let reconnectedRenamed = [DiskUtility.NetworkMountSession(
+            mountPath: "/Volumes/NAS-1",
+            mountSource: "//alice@nas.local/Share",
+            fsType: "smbfs",
+            sessionID: "boot-1:52:1",
+            sanitizedShareURL: "smb://alice@nas.local/Share"
+        )]
+        #expect(DiskEjectionPauseStore.observeNetworkSharePause(initialManaged, in: reconnectedRenamed) == .reconnected)
+        let afterReconnected = try f.pauses.reconcileNetworkShares(reconnectedRenamed)
+        #expect(afterReconnected.images.map(\.imagePath) == ["/Volumes/NAS/AppLibrary.sparsebundle"])
+    }
+
+    @Test("DiskEjectionController observes SMB same-session -> offline -> auto-resumes on new mount session")
+    @MainActor
+    func controllerObservesAndAutoResumesNetworkSharePause() async throws {
+        let f = try ShareFixture(); defer { f.remove() }
+        let state = ShareMountState()
+        let engine = ShareEngine()
+        let calls = Calls()
+        engine.pauses = f.pauses
+        engine.mountState = state
+        let imagePath = "/Volumes/NAS/AppPorts/Data.sparsebundle"
+        try f.store.upsert(f.record(volumeUUID: Self.data, mountPoint: f.mountPoint, imagePath: imagePath))
+        state.mount(f.mountPoint)
+
+        final class SessionBox: @unchecked Sendable {
+            private let lock = NSLock()
+            var sessions: [DiskUtility.NetworkMountSession] = [
+                DiskUtility.NetworkMountSession(
+                    mountPath: "/Volumes/NAS",
+                    mountSource: "//alice@nas.local/Share",
+                    fsType: "smbfs",
+                    sessionID: "boot-1:50:1",
+                    sanitizedShareURL: "smb://alice@nas.local/Share"
+                )
+            ]
+            func get() -> [DiskUtility.NetworkMountSession] { lock.lock(); defer { lock.unlock() }; return sessions }
+            func set(_ next: [DiskUtility.NetworkMountSession]) { lock.lock(); sessions = next; lock.unlock() }
+        }
+        let sessionBox = SessionBox()
+        let service = f.service(engine: engine, state: state, calls: calls, networkSessions: { sessionBox.get() })
+        _ = try await service.request(at: URL(fileURLWithPath: "/Volumes/NAS"))
+
+        var autoResumedCount = 0
+        let controller = DiskEjectionController(
+            service: service,
+            operationState: AppOperationState(),
+            onNetworkShareAutoResumed: { autoResumedCount += 1 }
+        )
+
+        // Same session still online -> `.sameSessionOnline`, stays paused
+        await controller.refresh()
+        #expect(controller.hasManagedImagePause(at: URL(fileURLWithPath: "/Volumes/NAS")))
+        #expect(controller.managedImagePauseState(at: URL(fileURLWithPath: "/Volumes/NAS")) == .sameSessionOnline)
+        #expect(autoResumedCount == 0)
+
+        // Finder finished ejecting -> `.offline`, stays paused (blocks NetFS reconnect)
+        sessionBox.set([])
+        await controller.refresh()
+        #expect(controller.hasManagedImagePause(at: URL(fileURLWithPath: "/Volumes/NAS")))
+        #expect(controller.managedImagePauseState(at: URL(fileURLWithPath: "/Volumes/NAS")) == .offline)
+        #expect(autoResumedCount == 0)
+
+        // User reconnects SMB in Finder -> new session ID -> auto-clears pause and triggers remount callback
+        sessionBox.set([
+            DiskUtility.NetworkMountSession(
+                mountPath: "/Volumes/NAS",
+                mountSource: "//alice@nas.local/Share",
+                fsType: "smbfs",
+                sessionID: "boot-1:99:1",
+                sanitizedShareURL: "smb://alice@nas.local/Share"
+            )
+        ])
+        await controller.refresh()
+        #expect(!controller.hasManagedImagePause(at: URL(fileURLWithPath: "/Volumes/NAS")))
+        #expect(controller.managedImagePauseState(at: URL(fileURLWithPath: "/Volumes/NAS")) == nil)
+        #expect(autoResumedCount == 1)
+    }
+
+    private struct ShareFixture {
+        static let shareRoot = "/Volumes/NAS"
+        let root: URL
+        let store: ContainerMountStore
+        let mountPoint: URL
+        let secondMountPoint: URL
+
+        var pauses: DiskEjectionPauseStore { .init(directory: root) }
+
+        init() throws {
+            root = FileManager.default.temporaryDirectory.appendingPathComponent("DiskEjectionShareTests-" + UUID().uuidString)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+            store = ContainerMountStore(fileURL: root.appendingPathComponent("container-mounts.plist"))
+            mountPoint = root.appendingPathComponent("container")
+            secondMountPoint = root.appendingPathComponent("container-2")
+        }
+        func remove() { try? FileManager.default.removeItem(at: root) }
+
+        func record(volumeUUID: String, mountPoint: URL, imagePath: String,
+                    imageHealth: SparseBundleHealthState = .clean) -> ContainerMountRecord {
+            ContainerMountRecord(appName: "Fixture", bundleIdentifier: "com.example.app",
+                dataDirType: DataDirType.containers.rawValue, mountPointPath: mountPoint.path,
+                volumeUUID: volumeUUID, volumeName: "AppPorts-Fixture",
+                externalRootPath: Self.shareRoot, backingEngine: .sparseBundle,
+                imagePath: imagePath, imageHealth: imageHealth)
+        }
+
+        func service(
+            engine: ShareEngine,
+            state: ShareMountState,
+            calls: Calls,
+            writerError: Error? = nil,
+            networkSessions: @escaping @Sendable () throws -> [DiskUtility.NetworkMountSession] = {
+                [DiskUtility.NetworkMountSession(
+                    mountPath: Self.shareRoot,
+                    mountSource: "//alice@nas.local/Share",
+                    fsType: "smbfs",
+                    sessionID: "boot-1:50:1",
+                    sanitizedShareURL: "smb://alice@nas.local/Share"
+                )]
+            }
+        ) -> DiskEjectionService {
+            let directory = root
+            return DiskEjectionService(
+                store: store,
+                inventory: {
+                    Issue.record("Network share ejection must not query physical disk inventory")
+                    throw DiskEjectionError.unavailable
+                },
+                networkMountSessions: networkSessions,
+                networkShareRoot: { url in
+                    DiskEjectionController.path(url.path, isWithin: Self.shareRoot) ? Self.shareRoot : nil
+                },
+                requestFinderEject: { url in
+                    engine.recordEvent("finder:\(url.path)")
+                    await calls.append(url.path)
+                },
+                selectedImage: { nil },
+                sparseBundleEngine: engine,
+                writerCheck: { url, _ in
+                    engine.recordEvent("writer:\(url.path)")
+                    let snapshot = try DiskEjectionPauseStore(directory: directory).snapshot()
+                    engine.recordWriterCheck(pausePersisted: !snapshot.images.isEmpty)
+                    if let writerError { throw writerError }
+                },
+                lockOfflineMountPoint: { engine.recordLockedPath($0.path) },
+                isMountPoint: { state.isMounted($0) }
+            )
+        }
+    }
+
     private struct Fixture {
         let root: URL
         let store: ContainerMountStore

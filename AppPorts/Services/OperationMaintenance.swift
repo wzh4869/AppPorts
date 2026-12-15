@@ -103,22 +103,37 @@ actor OperationMaintenance {
         } catch { return [error.localizedDescription] }
     }
 
-    /// Idle-window space reclamation for detached sparsebundle images.
+    /// Idle-window space reclamation and automatic detached expansion for
+    /// sparsebundle images. Compaction always runs before auto-expand so dead
+    /// bands are reclaimed (and returned to host free space) before evaluating
+    /// virtual capacity pressure.
     ///
     /// This never repairs anything: a dirty image stays blocked until an
     /// explicit foreground decision. The operation lock is held for the whole
     /// pass, and an image is only entered while every record that uses it is
     /// unmounted.
-    static func runIdleSparseBundleCompactIfNeeded(store: ContainerMountStore,
-                                                   engine: any BackingVolumeEngine,
-                                                   passphraseProvider: (any SparseBundlePassphraseProviding)? = nil,
-                                                   lock: OperationLock = OperationLock()) async -> [BackingReclaimReport] {
+    static func runIdleSparseBundleCompactIfNeeded(
+        store: ContainerMountStore,
+        engine: any BackingVolumeEngine,
+        passphraseProvider: (any SparseBundlePassphraseProviding)? = nil,
+        lock: OperationLock = OperationLock(),
+        isMountPoint: @Sendable (URL) -> Bool = { DiskUtility.isMountPoint($0) },
+        hostCapacity: @Sendable (URL) -> SparseBundleCommandSet.HostStorageCapacity = {
+            SparseBundleCommandSet.hostStorageCapacity(for: $0)
+        }
+    ) async -> [BackingReclaimReport] {
         guard await lock.acquire(timeout: OperationLock.appWaitTimeout) else { return [] }
         defer { lock.release() }
         // A force-killed process can leave `.maintenance` behind with nothing
         // left to resume it. Reset those to `.dirty` so the next mount proves
         // the image with a read-only fsck instead of skipping it forever.
         _ = try? store.reconcileStaleMaintenanceStates()
+        let ejection: DiskEjectionPauseStore.Snapshot
+        do {
+            ejection = try DiskEjectionPauseStore(store: store).snapshot()
+        } catch {
+            return []
+        }
         let records: [ContainerMountRecord]
         let pools: [BackingPoolRecord]
         do {
@@ -128,49 +143,87 @@ actor OperationMaintenance {
         var reports: [BackingReclaimReport] = []
         var handled = Set<String>()
         for record in records where record.imageHealth != .maintenance {
-            guard let imagePath = record.imagePath, !imagePath.isEmpty,
+            // A renamed host disk still owns the image; resolve it before
+            // deduplicating so compaction and mounts agree on one path.
+            let effectiveImagePath = SparseBundleBackend.resolveLocalImageURL(
+                imagePath: record.imagePath,
+                backingVolumeUUID: record.backingVolumeUUID,
+                imageRelativePath: record.imageRelativePath
+            )?.path ?? record.imagePath
+            guard let imagePath = effectiveImagePath, !imagePath.isEmpty,
                   handled.insert(imagePath).inserted else { continue }
-            // An attached image cannot be compacted; `hdiutil compact` would
-            // fail and the record must keep its normal remount behaviour.
-            let stillMounted = records.contains {
-                $0.imagePath == imagePath && DiskUtility.isMountPoint($0.mountPointURL)
+            // Never touch an image hosted on a paused/ejecting disk or network share.
+            if ejection.blocks(
+                volumeUUIDs: [record.volumeUUID, record.backingVolumeUUID],
+                paths: [record.mountPointPath, record.externalRootPath, imagePath]
+            ) {
+                continue
+            }
+            // An attached image cannot be compacted or resized; keep normal mount behaviour.
+            let stillMounted = records.contains { candidate in
+                let samePool = record.poolID != nil && candidate.poolID == record.poolID
+                let candidatePath = SparseBundleBackend.resolveLocalImageURL(
+                    imagePath: candidate.imagePath,
+                    backingVolumeUUID: candidate.backingVolumeUUID,
+                    imageRelativePath: candidate.imageRelativePath
+                )?.path ?? candidate.imagePath
+                return (samePool || candidatePath == imagePath) && isMountPoint(candidate.mountPointURL)
             }
             guard !stillMounted else { continue }
             let volume = record.provisionedBackingVolume
-            // No measured usage means the image has never been unmounted
-            // cleanly. Reading that as 0 would reclaim on every idle pass.
+            // Step 1: Compact dead bands first (only when measured logical usage exists;
+            // reading nil as 0 would reclaim on every idle pass).
             let pool = record.poolID.flatMap { poolID in pools.first { $0.id == poolID } }
             let logical = record.poolID == nil ? record.lastKnownLogicalUsedBytes : pool?.lastKnownLogicalUsedBytes
-            guard let logical else { continue }
-            guard let evaluation = try? await engine.evaluateCompactNeed(volume, logicalUsedBytes: logical),
-                  evaluation.shouldCompact else { continue }
-            var passphrase: String?
-            if volume.isEncrypted {
-                guard let provider = passphraseProvider,
-                      let supplied = try? provider.passphrase(forVolumeUUID: volume.volumeUUID, interactive: false),
-                      !supplied.isEmpty else { continue }
-                passphrase = supplied
-            }
-            let priorHealth = record.imageHealth ?? .clean
-            guard (try? store.updateImageHealth(.maintenance, forVolumeUUID: record.volumeUUID)) != nil else { continue }
-            do {
-                let report = try await engine.reclaim(volume, passphrase: passphrase, progress: nil)
-                reports.append(report)
-                if let poolID = record.poolID, var updated = try store.pool(id: poolID) {
-                    updated.lastCompactAt = report.completedAt
-                    updated.lastCompactBytesReclaimed = report.reclaimedBytes
-                    updated.lastKnownLogicalUsedBytes = logical
-                    try store.upsertPool(updated)
+            if let logical,
+               let evaluation = try? await engine.evaluateCompactNeed(volume, logicalUsedBytes: logical),
+               evaluation.shouldCompact {
+                var passphrase: String?
+                var canCompact = true
+                if volume.isEncrypted {
+                    if let provider = passphraseProvider,
+                       let supplied = try? provider.passphrase(forVolumeUUID: volume.volumeUUID, interactive: false),
+                       !supplied.isEmpty {
+                        passphrase = supplied
+                    } else {
+                        canCompact = false
+                    }
                 }
-                // Compaction moves bands around; it proves nothing about the
-                // file system. Only a repair may clear a dirty image.
-                try store.updateImageHealth(priorHealth == .dirty ? .dirty : .clean, forVolumeUUID: record.volumeUUID)
-            } catch {
-                // An unconfirmed exit must not leave the record looking healthy.
-                try? store.updateImageHealth(.dirty, forVolumeUUID: record.volumeUUID)
-                AppLogger.shared.logError("空闲回收稀疏包空间失败", error: error,
-                    errorCode: "SPARSEBUNDLE-IDLE-COMPACT-FAILED")
+                if canCompact {
+                    let priorHealth = record.imageHealth ?? .clean
+                    if (try? store.updateImageHealth(.maintenance, forVolumeUUID: record.volumeUUID)) != nil {
+                        do {
+                            let report = try await engine.reclaim(volume, passphrase: passphrase, progress: nil)
+                            reports.append(report)
+                            if let poolID = record.poolID, var updated = try store.pool(id: poolID) {
+                                updated.lastCompactAt = report.completedAt
+                                updated.lastCompactBytesReclaimed = report.reclaimedBytes
+                                updated.lastKnownLogicalUsedBytes = logical
+                                try store.upsertPool(updated)
+                            }
+                            // Compaction moves bands around; it proves nothing about the
+                            // file system. Only a repair may clear a dirty image.
+                            try store.updateImageHealth(priorHealth == .dirty ? .dirty : .clean, forVolumeUUID: record.volumeUUID)
+                        } catch {
+                            // An unconfirmed exit must not leave the record looking healthy.
+                            try? store.updateImageHealth(.dirty, forVolumeUUID: record.volumeUUID)
+                            AppLogger.shared.logError("空闲回收稀疏包空间失败", error: error,
+                                errorCode: "SPARSEBUNDLE-IDLE-COMPACT-FAILED")
+                        }
+                    }
+                }
             }
+            // Step 2: Evaluate detached auto-expansion after compaction so reclaimed
+            // host space is reflected in host available bytes.
+            _ = await SparseBundleAutoExpander.expandDetachedIfNeeded(
+                for: record,
+                volume: volume,
+                store: store,
+                engine: engine,
+                passphraseProvider: passphraseProvider,
+                isMountPoint: isMountPoint,
+                hostCapacity: hostCapacity
+            )
         }
         return reports
     }
@@ -239,5 +292,201 @@ actor OperationMaintenance {
             }
         } catch { warnings.append(error.localizedDescription) }
         return warnings
+    }
+}
+
+/// Shared detached-image virtual capacity expansion used by both pre-mount
+/// (`ContainerVolumeMigrator.prepareSparseBundleMount`) and background idle
+/// maintenance (`OperationMaintenance.runIdleSparseBundleCompactIfNeeded`).
+///
+/// Safety invariants:
+/// - Caller holds `OperationLock`.
+/// - Never touches `.dirty` or `.maintenance` images; dirty images must pass
+///   read-only `fsck_apfs -n` before any container resize.
+/// - Every record backed by the target image must be unmounted and clean.
+/// - Never throws or blocks mounting; on resize error/timeout marks affected
+///   records `.dirty` so the immediately following mount proves integrity.
+enum SparseBundleAutoExpander {
+    enum Outcome: Equatable, Sendable {
+        case skipped
+        case expanded(BackingResizeReport)
+        case failedMarkedDirty
+    }
+
+    static func resolveDetachedImageURL(for volume: ProvisionedBackingVolume) -> URL? {
+        guard let imagePath = volume.imagePath, !imagePath.isEmpty else { return nil }
+        if volume.backingVolumeUUID?.isEmpty == false {
+            if let relocated = SparseBundleBackend.resolveLocalImageURL(
+                imagePath: imagePath,
+                backingVolumeUUID: volume.backingVolumeUUID,
+                imageRelativePath: volume.imageRelativePath
+            ) {
+                return relocated
+            }
+            let direct = URL(fileURLWithPath: imagePath)
+            if !imagePath.hasPrefix("/Volumes/"), SparseBundleBackend.isBundleDirectory(direct) {
+                return direct
+            }
+            return nil
+        }
+        let direct = URL(fileURLWithPath: imagePath)
+        return SparseBundleBackend.isBundleDirectory(direct) ? direct : nil
+    }
+
+    @discardableResult
+    static func expandDetachedIfNeeded(
+        for record: ContainerMountRecord,
+        volume: ProvisionedBackingVolume,
+        store: ContainerMountStore,
+        engine: any BackingVolumeEngine,
+        passphrase: String? = nil,
+        passphraseProvider: (any SparseBundlePassphraseProviding)? = nil,
+        isMountPoint: @Sendable (URL) -> Bool = { DiskUtility.isMountPoint($0) },
+        hostCapacity: @Sendable (URL) -> SparseBundleCommandSet.HostStorageCapacity = {
+            SparseBundleCommandSet.hostStorageCapacity(for: $0)
+        },
+        readVirtualCapacity: @Sendable (URL) -> Int64? = {
+            SparseBundleCommandSet.readVirtualCapacityBytes(bundleURL: $0)
+        },
+        readBandsPhysicalBytes: @Sendable (URL) -> Int64 = {
+            SparseBundleCommandSet.bandsPhysicalBytes(bundleURL: $0)
+        }
+    ) async -> Outcome {
+        guard let imageURL = resolveDetachedImageURL(for: volume) else { return .skipped }
+        let allRecords: [ContainerMountRecord]
+        do {
+            allRecords = try store.recordsStrict().filter { $0.effectiveBackingEngine == .sparseBundle }
+        } catch {
+            return .skipped
+        }
+        let resolvedPath = imageURL.standardizedFileURL.path
+        let members: [ContainerMountRecord]
+        if let poolID = volume.poolID {
+            members = allRecords.filter { $0.poolID == poolID }
+        } else {
+            members = allRecords.filter { candidate in
+                candidate.volumeUUID.caseInsensitiveCompare(volume.volumeUUID) == .orderedSame
+                    || candidate.imagePath.map({ URL(fileURLWithPath: $0).standardizedFileURL.path == resolvedPath }) == true
+            }
+        }
+        guard !members.isEmpty else { return .skipped }
+        // Only resize provably clean, completely unmounted images.
+        guard members.allSatisfy({
+            ($0.imageHealth ?? .clean) == .clean && !isMountPoint($0.mountPointURL)
+        }) else {
+            return .skipped
+        }
+        guard let virtualCapacity = readVirtualCapacity(imageURL), virtualCapacity > 0 else {
+            return .skipped
+        }
+        let bandsBytes = readBandsPhysicalBytes(imageURL)
+        let logicalUsed: Int64?
+        if let poolID = volume.poolID {
+            logicalUsed = (try? store.pool(id: poolID))?.lastKnownLogicalUsedBytes
+        } else {
+            logicalUsed = members.compactMap(\.lastKnownLogicalUsedBytes).reduce(nil) { acc, value in
+                (acc ?? 0) + value
+            }
+        }
+        let effectiveUsed = logicalUsed ?? bandsBytes
+        let decision = SparseBundleCommandSet.evaluateAutoExpand(
+            virtualCapacityBytes: virtualCapacity,
+            usedBytes: effectiveUsed,
+            bandsPhysicalBytes: bandsBytes,
+            host: hostCapacity(imageURL)
+        )
+        guard case .expand(let currentGiB, let targetGiB) = decision else {
+            return .skipped
+        }
+        var effectivePassphrase = passphrase
+        if volume.isEncrypted {
+            if effectivePassphrase?.isEmpty != false {
+                effectivePassphrase = try? passphraseProvider?.passphrase(
+                    forVolumeUUID: volume.volumeUUID,
+                    interactive: false
+                )
+            }
+            guard let supplied = effectivePassphrase, !supplied.isEmpty else {
+                return .skipped
+            }
+        }
+        var markedUUIDs: [String] = []
+        for member in members {
+            do {
+                try store.updateImageHealth(.maintenance, forVolumeUUID: member.volumeUUID)
+                markedUUIDs.append(member.volumeUUID)
+            } catch {
+                for marked in markedUUIDs {
+                    try? store.updateImageHealth(.clean, forVolumeUUID: marked)
+                }
+                return .skipped
+            }
+        }
+        if let poolID = volume.poolID {
+            try? store.updatePoolHealth(.maintenance, forPoolID: poolID)
+        }
+        var resizeVolume = volume
+        if resizeVolume.imagePath != resolvedPath {
+            resizeVolume = ProvisionedBackingVolume(
+                engine: volume.engine,
+                strategy: volume.strategy,
+                volumeUUID: volume.volumeUUID,
+                volumeName: volume.volumeName,
+                containerUUID: volume.containerUUID,
+                imagePath: resolvedPath,
+                imageRelativePath: volume.imageRelativePath,
+                backingVolumeUUID: volume.backingVolumeUUID,
+                networkShareURL: volume.networkShareURL,
+                poolID: volume.poolID,
+                isEncrypted: volume.isEncrypted
+            )
+        }
+        do {
+            let report = try await engine.resize(
+                resizeVolume,
+                newCapacityGiB: targetGiB,
+                passphrase: volume.isEncrypted ? effectivePassphrase : nil
+            )
+            for member in members {
+                try? store.updateImageHealth(.clean, forVolumeUUID: member.volumeUUID)
+            }
+            if let poolID = volume.poolID {
+                try? store.updatePoolHealth(.clean, forPoolID: poolID)
+            }
+            AppLogger.shared.logContext(
+                "已自动扩大稀疏磁盘映像虚拟上限",
+                details: [
+                    ("image_path", resolvedPath),
+                    ("before_gib", "\(currentGiB)"),
+                    ("after_gib", "\(targetGiB)")
+                ]
+            )
+            return .expanded(report)
+        } catch BackingVolumeError.imageStillAttached {
+            // Image was already attached before we touched it; no container bytes changed.
+            for member in members {
+                try? store.updateImageHealth(.clean, forVolumeUUID: member.volumeUUID)
+            }
+            if let poolID = volume.poolID {
+                try? store.updatePoolHealth(.clean, forPoolID: poolID)
+            }
+            return .skipped
+        } catch {
+            // Unconfirmed resize outcome: mark `.dirty` so the next mount runs
+            // read-only `fsck_apfs -n` before mounting, and never block app launch.
+            for member in members {
+                try? store.updateImageHealth(.dirty, forVolumeUUID: member.volumeUUID)
+            }
+            if let poolID = volume.poolID {
+                try? store.updatePoolHealth(.dirty, forPoolID: poolID)
+            }
+            AppLogger.shared.logError(
+                "自动扩大稀疏磁盘映像虚拟上限未完成，已跳过并继续正常挂载",
+                error: error,
+                errorCode: "SPARSEBUNDLE-AUTO-EXPAND-FAILED",
+                context: [("image_path", resolvedPath), ("target_gib", "\(targetGiB)")]
+            )
+            return .failedMarkedDirty
+        }
     }
 }

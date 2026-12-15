@@ -88,6 +88,15 @@ struct PoolPolicy: Codable, Equatable, Sendable {
     static let minimumMaxBytes: Int64 = 50 * 1024 * 1024 * 1024 // 50 GiB
     static let maximumMaxBytes: Int64 = 100 * 1024 * 1024 * 1024 // 100 GiB
     static let defaultSparseCapacityGiB = 100
+    /// Soft cap for adaptive initial virtual capacity on large disks/NAS.
+    /// Empirical check on macOS APFS + 64 MiB bands: 100 GiB..4 TiB empty bundles all
+    /// occupy ~16-25 MB on disk; capping initial sizing at 2 TiB avoids huge container
+    /// metadata on multi-dozen-TB NAS volumes while geometric auto-expand scales further.
+    static let defaultAdaptiveMaxGiB = 2048
+    /// Fallback initial ceiling when a remote host (e.g. some SMB shares) omits capacity.
+    static let fallbackUnknownHostGiB = 1024
+    /// Hard upper bound enforced by `hdiutil` / AppPorts sparsebundle tooling.
+    static let hardMaximumSparseCapacityGiB = 65536
     /// 131072 * 512 bytes = 64 MiB sparse band size to avoid 8 MiB band explosion.
     static let defaultBandSizeSectors = 131_072
     static let defaultBandSizeBytes: Int64 = 64 * 1024 * 1024
@@ -95,6 +104,11 @@ struct PoolPolicy: Codable, Equatable, Sendable {
     var maxVolumes: Int
     var maxBytes: Int64
     var sparseCapacityGiB: Int
+    /// When true, `SparseBundleBackend` picks an initial virtual ceiling proportional
+    /// to host volume headroom (`defaultSparseCapacityGiB ... defaultAdaptiveMaxGiB`).
+    /// Explicit non-default `sparseCapacityGiB` overrides (e.g. small test fixtures)
+    /// disable adaptive scaling automatically unless opted back in.
+    var adaptiveInitialCapacity: Bool
     var bandSizeSectors: Int
 
     var bandSizeBytes: Int64 {
@@ -105,12 +119,38 @@ struct PoolPolicy: Codable, Equatable, Sendable {
         maxVolumes: Int = Self.defaultMaxVolumes,
         maxBytes: Int64 = Self.defaultMaxBytes,
         sparseCapacityGiB: Int = Self.defaultSparseCapacityGiB,
+        adaptiveInitialCapacity: Bool? = nil,
         bandSizeSectors: Int = Self.defaultBandSizeSectors
     ) {
         self.maxVolumes = max(1, min(maxVolumes, Self.maximumMaxVolumes))
         self.maxBytes = max(1 * 1024 * 1024 * 1024, maxBytes)
-        self.sparseCapacityGiB = max(1, sparseCapacityGiB)
+        self.sparseCapacityGiB = max(1, min(Self.hardMaximumSparseCapacityGiB, sparseCapacityGiB))
+        self.adaptiveInitialCapacity = adaptiveInitialCapacity ?? (sparseCapacityGiB == Self.defaultSparseCapacityGiB)
         self.bandSizeSectors = max(2048, bandSizeSectors)
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case maxVolumes
+        case maxBytes
+        case sparseCapacityGiB
+        case adaptiveInitialCapacity
+        case bandSizeSectors
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let maxVolumes = try container.decode(Int.self, forKey: .maxVolumes)
+        let maxBytes = try container.decode(Int64.self, forKey: .maxBytes)
+        let sparseCapacityGiB = try container.decode(Int.self, forKey: .sparseCapacityGiB)
+        let adaptive = try container.decodeIfPresent(Bool.self, forKey: .adaptiveInitialCapacity)
+        let bandSizeSectors = try container.decode(Int.self, forKey: .bandSizeSectors)
+        self.init(
+            maxVolumes: maxVolumes,
+            maxBytes: maxBytes,
+            sparseCapacityGiB: sparseCapacityGiB,
+            adaptiveInitialCapacity: adaptive,
+            bandSizeSectors: bandSizeSectors
+        )
     }
 }
 

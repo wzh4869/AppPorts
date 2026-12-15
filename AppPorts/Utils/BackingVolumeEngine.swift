@@ -195,6 +195,21 @@ struct BackingReclaimReport: Equatable, Sendable {
     }
 }
 
+/// Summary produced after `hdiutil resize` completes.
+struct BackingResizeReport: Equatable, Sendable {
+    let imagePath: String
+    let beforeCapacityBytes: Int64
+    let afterCapacityBytes: Int64
+    let completedAt: Date
+
+    init(imagePath: String, beforeCapacityBytes: Int64, afterCapacityBytes: Int64, completedAt: Date = Date()) {
+        self.imagePath = imagePath
+        self.beforeCapacityBytes = max(0, beforeCapacityBytes)
+        self.afterCapacityBytes = max(0, afterCapacityBytes)
+        self.completedAt = completedAt
+    }
+}
+
 /// Structured engine errors (mapped to localized user guidance by the presentation/advisor layer).
 enum BackingVolumeError: LocalizedError, Equatable, Sendable {
     case unsupportedStrategy(BackingStorageStrategy)
@@ -261,7 +276,22 @@ protocol BackingVolumeEngine: Sendable {
         passphrase: String?,
         progress: (@Sendable (Int64, Int64) -> Void)?
     ) async throws -> BackingReclaimReport
+    func resize(
+        _ volume: ProvisionedBackingVolume,
+        newCapacityGiB: Int,
+        passphrase: String?
+    ) async throws -> BackingResizeReport
     func repair(_ volume: ProvisionedBackingVolume, device: String) async throws -> BackingHealthReport
+}
+
+extension BackingVolumeEngine {
+    func resize(
+        _ volume: ProvisionedBackingVolume,
+        newCapacityGiB: Int,
+        passphrase: String?
+    ) async throws -> BackingResizeReport {
+        throw BackingVolumeError.unsupportedStrategy(volume.strategy)
+    }
 }
 
 /// Thread-safe default provider registry allowing default-constructed `ContainerVolumeMigrator`

@@ -373,4 +373,329 @@ final class AppSettingsRenderTests: XCTestCase {
             }
         }
     }
+
+    @MainActor
+    func testRenderSparseBundleOverviewAndSheets() async throws {
+        guard let path = ProcessInfo.processInfo.environment["APPPORTS_RENDER_UI_OUTPUT"], path.hasPrefix("/") else {
+            throw XCTSkip("Set APPPORTS_RENDER_UI_OUTPUT for sparsebundle visual review")
+        }
+        let output = URL(fileURLWithPath: path)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+        let language = LanguageManager.shared.language
+        let appearance = NSApp.appearance
+        defer {
+            LanguageManager.shared.language = language
+            NSApp.appearance = appearance
+        }
+        LanguageManager.shared.language = "zh-Hans"
+        NSApp.appearance = NSAppearance(named: .aqua)
+
+        let gib: Int64 = 1_073_741_824
+        let shareURL = URL(fileURLWithPath: "/Volumes/MacBackup")
+        let pool1Path = "/Volumes/MacBackup/AppPorts Volumes/AppPortsPool-1.sparsebundle"
+        let pool2Path = "/Volumes/MacBackup/AppPorts Volumes/AppPortsPool-2.sparsebundle"
+        let encPath = "/Volumes/MacBackup/AppPorts Volumes/AppPorts-WeChat-A1B2C3D4.sparsebundle"
+
+        let pool1ID = UUID()
+        let pool2ID = UUID()
+        let wechatUUID = UUID().uuidString.uppercased()
+        let slackUUID = UUID().uuidString.uppercased()
+        let notesUUID = UUID().uuidString.uppercased()
+
+        let pool1Item = OverviewDashboardModel.SparseImageActionItem(
+            id: "data:\(pool1Path)",
+            displayName: "AppPortsPool-1.sparsebundle",
+            imagePath: pool1Path,
+            bandsBytes: 88 * gib + 400 * 1024 * 1024,
+            virtualCapacityBytes: 100 * gib,
+            usedBytesForCeiling: 88 * gib + 400 * 1024 * 1024,
+            isNearCapacityCeiling: true,
+            recommendedExpandedGiB: 256,
+            memberCount: 2,
+            isEncrypted: false,
+            compactTarget: .managedDataImage(imagePath: pool1Path, poolID: pool1ID, volumeUUIDs: [slackUUID], isEncrypted: false),
+            revealURL: URL(fileURLWithPath: pool1Path)
+        )
+        let pool2Item = OverviewDashboardModel.SparseImageActionItem(
+            id: "data:\(pool2Path)",
+            displayName: "AppPortsPool-2.sparsebundle",
+            imagePath: pool2Path,
+            bandsBytes: 19 * gib + 600 * 1024 * 1024,
+            virtualCapacityBytes: 200 * gib,
+            usedBytesForCeiling: 19 * gib + 600 * 1024 * 1024,
+            isNearCapacityCeiling: false,
+            recommendedExpandedGiB: 384,
+            memberCount: 1,
+            isEncrypted: false,
+            compactTarget: .managedDataImage(imagePath: pool2Path, poolID: pool2ID, volumeUUIDs: [notesUUID], isEncrypted: false),
+            revealURL: URL(fileURLWithPath: pool2Path)
+        )
+        let encItem = OverviewDashboardModel.SparseImageActionItem(
+            id: "data:\(encPath)",
+            displayName: "AppPorts-WeChat-A1B2C3D4.sparsebundle",
+            imagePath: encPath,
+            bandsBytes: 24 * gib + 100 * 1024 * 1024,
+            virtualCapacityBytes: 100 * gib,
+            usedBytesForCeiling: 24 * gib + 100 * 1024 * 1024,
+            isNearCapacityCeiling: false,
+            recommendedExpandedGiB: 256,
+            memberCount: 1,
+            isEncrypted: true,
+            compactTarget: .managedDataImage(imagePath: encPath, poolID: nil, volumeUUIDs: [wechatUUID], isEncrypted: true),
+            revealURL: URL(fileURLWithPath: encPath)
+        )
+
+        let encRecord = ContainerMountRecord(
+            appName: "WeChat.app",
+            bundleIdentifier: "com.tencent.xinWeChat",
+            dataDirType: "containers",
+            mountPointPath: "/Users/demo/Library/Containers/com.tencent.xinWeChat/Data/Documents/xwechat_files",
+            volumeUUID: wechatUUID,
+            volumeName: "AppPorts-WeChat",
+            externalRootPath: shareURL.path,
+            isEncrypted: true,
+            backingEngine: .sparseBundle,
+            imagePath: encPath,
+            imageHealth: .dirty
+        )
+        let corruptRecord = ContainerMountRecord(
+            appName: "Slack.app",
+            bundleIdentifier: "com.tinyspeck.slackmacgap",
+            dataDirType: "containers",
+            mountPointPath: "/Users/demo/Library/Application Support/Slack",
+            volumeUUID: slackUUID,
+            volumeName: "AppPorts-Slack",
+            externalRootPath: shareURL.path,
+            backingEngine: .sparseBundle,
+            imagePath: pool2Path,
+            poolID: pool2ID,
+            imageHealth: .dirty
+        )
+
+        let multiDrive = OverviewDashboardModel.DriveSnapshot(
+            displayPath: "/Volumes/MacBackup",
+            formatBadge: "SMB",
+            isOnline: true,
+            statusText: "正常在线".localized,
+            fileSystem: .network("SMB"),
+            space: StorageSpaceSnapshot(total: 2_000 * gib, available: 1_320 * gib),
+            localSpace: StorageSpaceSnapshot(total: 256 * gib, available: 42 * gib),
+            legacyImageRecord: nil,
+            isNetworkShare: true
+        )
+        let multiDetails: [OverviewDashboardModel.DetailItem] = [
+            OverviewDashboardModel.DetailItem(id: "1", title: "Antigravity IDE · antigravity-ide", subtitle: "~/.antigravity-ide", status: "在线"),
+            OverviewDashboardModel.DetailItem(id: "2", title: "Android 开发数据 · .android", subtitle: "~/.android", status: "在线"),
+            OverviewDashboardModel.DetailItem(id: "3", title: "Slack · Slack", subtitle: "~/Library/Application Support/Slack", status: "待检查"),
+            OverviewDashboardModel.DetailItem(id: "4", title: "WeChat · xwechat_files", subtitle: "~/Library/Containers/com.tencent.xinWeChat/Data/.../xwechat_files", status: "离线")
+        ]
+        let multiCategory = OverviewDashboardModel.CategorySummary(
+            kind: .sparseImages,
+            title: "稀疏磁盘映像".localized,
+            badge: "接近上限".localized,
+            detail: "3 个稀疏映像 · 容量接近虚拟上限，建议扩容",
+            count: 4,
+            countText: "4 项",
+            sizeText: "132.1 GB",
+            compactTarget: pool1Item.compactTarget,
+            sparseImages: [pool1Item, pool2Item, encItem],
+            revealURL: pool1Item.revealURL,
+            items: multiDetails
+        )
+        let multiAttention: [OverviewDashboardModel.AttentionItem] = [
+            OverviewDashboardModel.AttentionItem(
+                kind: .sparsePassphraseRequired,
+                iconName: "lock.shield",
+                title: "1 个加密稀疏映像需要输入密码解锁",
+                detail: "WeChat · 本机钥匙串未保存口令，输入一次后将自动记住",
+                actionTitle: "输入密码解锁",
+                action: .unlockSparseImage(encRecord),
+                isActionEnabled: true,
+                isProminent: true
+            ),
+            OverviewDashboardModel.AttentionItem(
+                kind: .sparseRepairNeeded,
+                iconName: "wrench.and.screwdriver",
+                title: "1 个稀疏磁盘映像完整性检查未通过",
+                detail: "AppPortsPool-2.sparsebundle · 为防数据损坏已阻止挂载，建议先备份映像再执行修复",
+                actionTitle: "修复数据镜像",
+                action: .repairSparseImage(corruptRecord),
+                isActionEnabled: true,
+                isProminent: true
+            ),
+            OverviewDashboardModel.AttentionItem(
+                kind: .sparseCapacityNearLimit,
+                iconName: "externaldrive.badge.plus",
+                title: "稀疏磁盘映像即将达到容量上限",
+                detail: "AppPortsPool-1.sparsebundle · 已用约 88.4 GB / 上限 100 GB，建议扩大上限以免写入失败",
+                actionTitle: "扩大上限",
+                action: .expandSparseImage(pool1Item),
+                isActionEnabled: true,
+                isProminent: false
+            )
+        ]
+
+        let multiModel = OverviewDashboardModel(isMountPoint: { _ in true }, agentReadyProvider: { true })
+        multiModel.applySyntheticSnapshot(
+            drive: multiDrive,
+            categories: [multiCategory],
+            totalAppsCount: 12,
+            totalDataItemsCount: 4,
+            attentionItems: multiAttention
+        )
+
+        // 1. Multi-sparsebundle Overview (expanded, SMB online with "安全断开", all 3 direct alerts + 3 per-bundle rows)
+        let idleStoreRoot = FileManager.default.temporaryDirectory.appendingPathComponent("SparseRenderIdle-\(UUID())")
+        try FileManager.default.createDirectory(at: idleStoreRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: idleStoreRoot) }
+        let cleanEjection = DiskEjectionController(
+            service: DiskEjectionService(store: ContainerMountStore(fileURL: idleStoreRoot.appendingPathComponent("s.plist"))),
+            operationState: AppOperationState(notificationCenter: NotificationCenter())
+        )
+        let overviewView = OverviewDashboardView(
+            externalDriveURL: shareURL,
+            externalApps: [],
+            onSelectExternalDrive: {},
+            onOpenAppsTab: {},
+            onOpenSettingsTab: {},
+            onRemountLibraryImage: {},
+            onRefreshAll: {},
+            model: multiModel,
+            diskEjection: cleanEjection,
+            initialExpandedCategories: [.sparseImages],
+            skipAutoRefresh: true
+        )
+        try await render(
+            overviewView.environment(\.colorScheme, .light),
+            size: NSSize(width: 880, height: 1020),
+            destination: output.appendingPathComponent("01-overview-smb-multi-sparse.png")
+        )
+
+        // 2. SMB Paused State + Single Sparsebundle Direct Buttons
+        let pausedRoot = FileManager.default.temporaryDirectory.appendingPathComponent("SparseRenderPaused-\(UUID())")
+        try FileManager.default.createDirectory(at: pausedRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: pausedRoot) }
+        let pausedMountStore = ContainerMountStore(fileURL: pausedRoot.appendingPathComponent("state.plist"))
+        let pauseStore = DiskEjectionPauseStore(store: pausedMountStore)
+        try pauseStore.pauseManagedImages(shareRoot: shareURL.path, records: [corruptRecord])
+        let pausedEjection = DiskEjectionController(
+            service: DiskEjectionService(store: pausedMountStore, networkShareRoot: { _ in shareURL.path }),
+            operationState: AppOperationState(notificationCenter: NotificationCenter())
+        )
+        await pausedEjection.refresh()
+
+        let singleCategory = OverviewDashboardModel.CategorySummary(
+            kind: .sparseImages,
+            title: "稀疏磁盘映像".localized,
+            badge: nil,
+            detail: "AppPortsPool-1.sparsebundle · 可回收约 12.6 GB",
+            count: 2,
+            countText: "2 项",
+            sizeText: "88.4 GB",
+            compactTarget: pool1Item.compactTarget,
+            sparseImages: [pool1Item],
+            revealURL: pool1Item.revealURL,
+            items: []
+        )
+        let singleModel = OverviewDashboardModel(isMountPoint: { _ in false }, agentReadyProvider: { true })
+        singleModel.applySyntheticSnapshot(
+            drive: multiDrive,
+            categories: [singleCategory],
+            totalAppsCount: 6,
+            totalDataItemsCount: 2,
+            attentionItems: []
+        )
+        let pausedOverviewView = OverviewDashboardView(
+            externalDriveURL: shareURL,
+            externalApps: [],
+            onSelectExternalDrive: {},
+            onOpenAppsTab: {},
+            onOpenSettingsTab: {},
+            onRemountLibraryImage: {},
+            onRefreshAll: {},
+            model: singleModel,
+            diskEjection: pausedEjection,
+            initialExpandedCategories: [],
+            skipAutoRefresh: true
+        )
+        try await render(
+            pausedOverviewView.environment(\.colorScheme, .light),
+            size: NSSize(width: 880, height: 520),
+            destination: output.appendingPathComponent("02-overview-smb-paused-single.png")
+        )
+
+        // 3. Sheet gallery: Expand + Compact (with CLI process) + Repair + Passphrase Unlock
+        let blockers: [OverviewDashboardModel.ActiveExternalApp] = [
+            OverviewDashboardModel.ActiveExternalApp(
+                pid: 1001, name: "微信", bundleIdentifier: "com.tencent.xinWeChat",
+                bundlePath: "/Applications/WeChat.app", detail: "正在使用映像内的数据目录「xwechat_files」"
+            ),
+            OverviewDashboardModel.ActiveExternalApp(
+                pid: 2048, name: "node", bundleIdentifier: nil,
+                bundlePath: "/opt/homebrew/bin/node", detail: "后台进程（PID 2048）正在占用外置存储",
+                isBackgroundProcess: true
+            )
+        ]
+
+        let expandCard = SparseExpandConfirmationSheet(
+            imageName: "AppPortsPool-1.sparsebundle",
+            currentCapacityBytes: 100 * gib,
+            recommendedCapacityGiB: 256,
+            blockingApps: blockers,
+            isSubmitting: false,
+            onCancel: {},
+            onConfirm: { _ in }
+        )
+        let compactCard = SparseCompactConfirmationSheet(
+            imageName: "AppPortsPool-1.sparsebundle",
+            blockingApps: blockers,
+            isSubmitting: false,
+            onCancel: {},
+            onConfirm: {}
+        )
+        let repairCard = SparseRepairConfirmationSheet(
+            record: corruptRecord,
+            onCancel: {},
+            onConfirm: {}
+        )
+        let unlockCard = SparseBundlePassphraseSheet(
+            purpose: .unlock,
+            onConfirm: { _ in },
+            onCancel: {}
+        )
+
+        let styledCard: (AnyView) -> AnyView = { content in
+            AnyView(
+                content
+                    .background(Color(NSColor.windowBackgroundColor))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                    )
+                    .shadow(color: Color.black.opacity(0.10), radius: 12, x: 0, y: 4)
+            )
+        }
+
+        let topRow = HStack(alignment: .top, spacing: 24) {
+            styledCard(AnyView(expandCard))
+            styledCard(AnyView(compactCard))
+        }
+        let bottomRow = HStack(alignment: .top, spacing: 24) {
+            styledCard(AnyView(repairCard))
+            styledCard(AnyView(unlockCard))
+        }
+        let sheetsGallery = VStack(spacing: 24) {
+            topRow
+            bottomRow
+        }
+        .padding(28)
+        .background(AppSurfaceColors.canvas)
+
+        try await render(
+            sheetsGallery.environment(\.colorScheme, .light),
+            size: NSSize(width: 980, height: 740),
+            destination: output.appendingPathComponent("03-sparse-sheets-gallery.png")
+        )
+    }
 }

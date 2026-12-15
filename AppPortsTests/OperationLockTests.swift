@@ -256,10 +256,10 @@ final class OperationLockTests: XCTestCase {
             agentSource.contains("自动挂载代理让路"),
             "代理拿不到锁时应该让路并记日志"
         )
-        let acquireOffset = agentSource.range(of: "await lock.acquire(timeout:").map {
+        let acquireOffset = agentSource.range(of: "await lock.acquire(timeout: lockTimeout)").map {
             agentSource.distance(from: agentSource.startIndex, to: $0.lowerBound)
         }
-        let remountOffset = agentSource.range(of: "await migrator.remountAvailableRecords()").map {
+        let remountOffset = agentSource.range(of: "await migrator.remountAvailableRecords(").map {
             agentSource.distance(from: agentSource.startIndex, to: $0.lowerBound)
         }
         if let acquireOffset, let remountOffset {

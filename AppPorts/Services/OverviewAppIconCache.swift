@@ -128,6 +128,9 @@ final class OverviewAppIconCache {
 
     @MainActor
     func icon(forRunningApp app: OverviewDashboardModel.ActiveExternalApp) -> NSImage {
+        if app.isBackgroundProcess {
+            return NSWorkspace.shared.icon(for: .unixExecutable)
+        }
         let running = NSRunningApplication(processIdentifier: app.pid)
         let isExtensionProcess = running?.bundleURL?.pathExtension.lowercased() == "appex"
         if isExtensionProcess, let hostPath = app.bundlePath, hostPath.hasSuffix(".app") {

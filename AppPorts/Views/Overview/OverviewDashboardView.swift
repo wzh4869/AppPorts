@@ -19,19 +19,49 @@ struct OverviewDashboardView: View {
     let onRemountLibraryImage: () -> Void
     let onRefreshAll: () -> Void
     var onRepairSignature: (AppItem) -> Void = { _ in }
+    private let skipAutoRefresh: Bool
 
-    @StateObject private var model = OverviewDashboardModel()
+    @StateObject private var model: OverviewDashboardModel
     @ObservedObject private var operations = AppOperationState.shared
-    @ObservedObject private var diskEjection = DiskEjectionController.shared
+    @ObservedObject private var diskEjection: DiskEjectionController
     @ObservedObject private var libraryImages = AppLibraryImageController.shared
     @ObservedObject private var permissionReadiness = PermissionReadiness.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    @State private var expandedCategories: Set<OverviewDashboardModel.CategoryKind> = []
+    @State private var expandedCategories: Set<OverviewDashboardModel.CategoryKind>
+
+    init(
+        externalDriveURL: URL?,
+        externalApps: [AppItem],
+        onSelectExternalDrive: @escaping () -> Void,
+        onOpenAppsTab: @escaping () -> Void,
+        onOpenSettingsTab: @escaping () -> Void,
+        onRemountLibraryImage: @escaping () -> Void,
+        onRefreshAll: @escaping () -> Void,
+        onRepairSignature: @escaping (AppItem) -> Void = { _ in },
+        model: OverviewDashboardModel? = nil,
+        diskEjection: DiskEjectionController = .shared,
+        initialExpandedCategories: Set<OverviewDashboardModel.CategoryKind> = [],
+        skipAutoRefresh: Bool = false
+    ) {
+        self.externalDriveURL = externalDriveURL
+        self.externalApps = externalApps
+        self.onSelectExternalDrive = onSelectExternalDrive
+        self.onOpenAppsTab = onOpenAppsTab
+        self.onOpenSettingsTab = onOpenSettingsTab
+        self.onRemountLibraryImage = onRemountLibraryImage
+        self.onRefreshAll = onRefreshAll
+        self.onRepairSignature = onRepairSignature
+        self.skipAutoRefresh = skipAutoRefresh
+        _model = StateObject(wrappedValue: model ?? OverviewDashboardModel())
+        _diskEjection = ObservedObject(wrappedValue: diskEjection)
+        _expandedCategories = State(initialValue: initialExpandedCategories)
+    }
     @State private var activeSheet: OverviewSheet?
     @State private var isQuittingAppsForCompact = false
     @State private var isQuittingAppsForEject = false
     @State private var isCheckingEjectBlockers = false
+    @State private var isCheckingMaintenanceBlockers = false
     @State private var showsReconnectVolumesPopover = false
     @State private var showsActiveExternalAppsPopover = false
     @State private var showsOfflineContentPopover = false
@@ -40,12 +70,16 @@ struct OverviewDashboardView: View {
         case pendingRecovery
         case eject(EjectGracefulQuitPrompt)
         case compact(CompactPrompt)
+        case expand(ExpandPrompt)
+        case repairSparse(ContainerMountRecord)
 
         var id: String {
             switch self {
             case .pendingRecovery: return "pending-recovery"
             case .eject(let prompt): return "eject-\(prompt.id.uuidString)"
             case .compact(let prompt): return "compact-\(prompt.id.uuidString)"
+            case .expand(let prompt): return "expand-\(prompt.id.uuidString)"
+            case .repairSparse(let record): return "repair-\(record.volumeUUID)"
             }
         }
     }
@@ -53,13 +87,21 @@ struct OverviewDashboardView: View {
     private struct CompactPrompt: Identifiable {
         let id = UUID()
         let target: ManualSparseCompactService.Target
-        let runningApps: [ManualSparseCompactService.RunningApp]
+        let blockingApps: [OverviewDashboardModel.ActiveExternalApp]
+    }
+
+    private struct ExpandPrompt: Identifiable {
+        let id = UUID()
+        let image: OverviewDashboardModel.SparseImageActionItem
+        let initialCapacityGiB: Int
+        let blockingApps: [OverviewDashboardModel.ActiveExternalApp]
     }
 
     private struct EjectGracefulQuitPrompt: Identifiable {
         let id = UUID()
         let driveURL: URL
         let apps: [OverviewDashboardModel.ActiveExternalApp]
+        let retryingPauseID: UUID?
     }
 
     private var isAttentionActionBusy: Bool {
@@ -86,6 +128,10 @@ struct OverviewDashboardView: View {
         }
     }
 
+    private var isManagedImagePaused: Bool {
+        !isLegacyImagePaused && diskEjection.hasManagedImagePause(at: externalDriveURL)
+    }
+
     private var refreshSignature: String {
         let pauseIDs = diskEjection.pauses.map(\.id.uuidString).joined(separator: ",")
         let imagePausePaths = diskEjection.imagePauses.map(\.imagePath).joined(separator: ",")
@@ -102,11 +148,71 @@ struct OverviewDashboardView: View {
     }
 
     private func triggerModelRefresh() {
+        guard !skipAutoRefresh else { return }
         model.refresh(
             externalDriveURL: externalDriveURL,
             externalApps: externalApps,
             legacyImageRecord: libraryImages.record,
             suppressVolumeAccess: isTargetSuppressed
+        )
+    }
+
+    private var overviewAnimation: Animation? {
+        reduceMotion ? nil : .spring(response: 0.34, dampingFraction: 0.88)
+    }
+
+    private var sectionTransition: AnyTransition {
+        if reduceMotion { return .opacity }
+        return .asymmetric(
+            insertion: .opacity.combined(with: .move(edge: .top)),
+            removal: .opacity.combined(with: .scale(scale: 0.985, anchor: .top))
+        )
+    }
+
+    private var rowTransition: AnyTransition {
+        if reduceMotion { return .opacity }
+        return .asymmetric(
+            insertion: .opacity.combined(with: .move(edge: .top)),
+            removal: .opacity
+        )
+    }
+
+    private enum StatusBarPhase: Equatable {
+        case none
+        case reconnecting
+        case inUse
+        case offline
+    }
+
+    private var currentStatusBarPhase: StatusBarPhase {
+        guard let drive = model.drive else { return .none }
+        if model.reconnectProgress != nil { return .reconnecting }
+        if drive.isOnline, !model.activeExternalApps.isEmpty { return .inUse }
+        if !drive.isOnline, !model.offlineApps.isEmpty || !model.offlineVolumes.isEmpty { return .offline }
+        return .none
+    }
+
+    private struct OverviewLayoutAnimationKey: Equatable {
+        let showsPermission: Bool
+        let statusBarPhase: StatusBarPhase
+        let driveOnline: Bool
+        let hasSpace: Bool
+        let attentionKinds: [OverviewDashboardModel.AttentionKind]
+        let categoryKinds: [OverviewDashboardModel.CategoryKind]
+        let hasReconnectNotice: Bool
+        let hasStatusNotice: Bool
+    }
+
+    private var overviewLayoutAnimationKey: OverviewLayoutAnimationKey {
+        OverviewLayoutAnimationKey(
+            showsPermission: permissionReadiness.level == .failed || permissionReadiness.level == .warning,
+            statusBarPhase: currentStatusBarPhase,
+            driveOnline: model.drive?.isOnline == true,
+            hasSpace: model.drive?.space != nil,
+            attentionKinds: model.attentionItems.map(\.kind),
+            categoryKinds: model.categories.map(\.kind),
+            hasReconnectNotice: model.reconnectNotice != nil,
+            hasStatusNotice: model.statusNotice != nil
         )
     }
 
@@ -116,17 +222,22 @@ struct OverviewDashboardView: View {
                 headerRow
                 if permissionReadiness.level == .failed || permissionReadiness.level == .warning {
                     permissionReminderSection
+                        .transition(sectionTransition)
                 }
                 externalStorageSection
                 if !model.attentionItems.isEmpty {
                     attentionSection
+                        .transition(sectionTransition)
                 }
                 if !model.categories.isEmpty {
                     migratedContentSection
+                        .transition(sectionTransition)
                 } else if externalDriveURL != nil {
                     emptyMigratedNotice
+                        .transition(sectionTransition)
                 }
             }
+            .animation(overviewAnimation, value: overviewLayoutAnimationKey)
             .padding(.horizontal, AppSettingsStyle.contentInset)
             .padding(.vertical, 22)
             .frame(maxWidth: 820, alignment: .leading)
@@ -137,12 +248,18 @@ struct OverviewDashboardView: View {
             triggerModelRefresh()
         }
         .onChange(of: diskEjection.yieldRevision) { _ in
+            guard isTargetSuppressed else { return }
             model.yieldForEjection()
         }
         .onReceive(NotificationCenter.default.publisher(for: .appPortsRecordsDidChange)) { _ in
             triggerModelRefresh()
         }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willUnmountNotification)) { _ in
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willUnmountNotification)) { notification in
+            let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL
+            guard OverviewDashboardModel.shouldYieldForWillUnmount(
+                unmountingVolumeURL: volumeURL,
+                externalDriveURL: externalDriveURL
+            ) else { return }
             model.yieldForEjection()
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in
@@ -174,10 +291,26 @@ struct OverviewDashboardView: View {
             case .compact(let prompt):
                 SparseCompactConfirmationSheet(
                     imageName: prompt.target.displayName,
-                    runningApps: prompt.runningApps,
+                    blockingApps: prompt.blockingApps,
                     isSubmitting: isQuittingAppsForCompact,
                     onCancel: { activeSheet = nil },
                     onConfirm: { startCompact(prompt) }
+                )
+            case .expand(let prompt):
+                SparseExpandConfirmationSheet(
+                    imageName: prompt.image.displayName,
+                    currentCapacityBytes: prompt.image.virtualCapacityBytes ?? 0,
+                    recommendedCapacityGiB: prompt.initialCapacityGiB,
+                    blockingApps: prompt.blockingApps,
+                    isSubmitting: isQuittingAppsForCompact,
+                    onCancel: { activeSheet = nil },
+                    onConfirm: { newCapacityGiB in startExpand(prompt, newCapacityGiB: newCapacityGiB) }
+                )
+            case .repairSparse(let record):
+                SparseRepairConfirmationSheet(
+                    record: record,
+                    onCancel: { activeSheet = nil },
+                    onConfirm: { startSparseRepair(record) }
                 )
             }
         }
@@ -209,10 +342,12 @@ struct OverviewDashboardView: View {
             Spacer(minLength: 8)
             if let notice = model.reconnectNotice {
                 reconnectNoticeCapsule(notice)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.94, anchor: .trailing)))
             } else if let notice = model.statusNotice {
                 Text(notice)
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
+                    .transition(.opacity)
             }
         }
     }
@@ -313,11 +448,16 @@ struct OverviewDashboardView: View {
                     .monospacedDigit()
             }
         ) {
-            ForEach(Array(model.attentionItems.enumerated()), id: \.offset) { index, item in
-                if index > 0 { Divider() }
-                attentionRow(item)
+            let firstID = model.attentionItems.first?.id
+            ForEach(model.attentionItems) { item in
+                VStack(alignment: .leading, spacing: 0) {
+                    if item.id != firstID { Divider() }
+                    attentionRow(item)
+                }
+                .transition(rowTransition)
             }
         }
+        .clipped()
     }
 
     private func attentionRow(_ item: OverviewDashboardModel.AttentionItem) -> some View {
@@ -365,7 +505,14 @@ struct OverviewDashboardView: View {
         switch action {
         case .openPendingRecoverySheet:
             activeSheet = .pendingRecovery
+        case .unlockSparseImage(let record):
+            presentPassphraseUnlock(for: record)
+        case .repairSparseImage(let record):
+            activeSheet = .repairSparse(record)
+        case .expandSparseImage(let item):
+            prepareExpandPrompt(for: item)
         case .recheckAndRemount:
+            model.beginManualReconnectWatch(for: externalDriveURL)
             onRefreshAll()
             triggerModelRefresh()
         case .revealInFinder(let url):
@@ -391,17 +538,25 @@ struct OverviewDashboardView: View {
                 driveIdentityRow(drive: drive, driveURL: driveURL)
                 driveStatusBar(drive: drive)
                 if let space = drive.space {
-                    Divider()
-                    capacityRow(space: space)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Divider()
+                        capacityRow(space: space)
+                    }
+                    .transition(rowTransition)
                 }
                 if drive.isOnline {
-                    Divider()
-                    speedBenchmarkRow(drive: drive, driveURL: driveURL)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Divider()
+                        speedBenchmarkRow(drive: drive, driveURL: driveURL)
+                    }
+                    .transition(rowTransition)
                 }
             } else {
                 emptyDriveRow
+                    .transition(.opacity)
             }
         }
+        .clipped()
     }
 
     private var emptyDriveRow: some View {
@@ -425,13 +580,16 @@ struct OverviewDashboardView: View {
     private func driveIdentityRow(drive: OverviewDashboardModel.DriveSnapshot, driveURL: URL) -> some View {
         let pause = activeDiskPause
         let pauseState = pause.map { diskEjection.state(for: $0) }
+        let managedPauseState = isManagedImagePaused ? diskEjection.managedImagePauseState(at: driveURL) : nil
         let isEjecting = diskEjection.isRequestingEjection && isTargetSuppressed
-        let isPaused = pause != nil || isLegacyImagePaused
+        let isPaused = pause != nil || isLegacyImagePaused || isManagedImagePaused
         let isReconnecting = model.reconnectProgress != nil
 
         let dotColor: Color = {
-            if isEjecting || isPaused { return .orange }
-            if isReconnecting { return .accentColor }
+            if isEjecting { return .orange }
+            if managedPauseState == .offline { return Color.secondary.opacity(0.5) }
+            if isPaused { return .orange }
+            if isReconnecting { return .yellow }
             return drive.isOnline ? .green : Color.secondary.opacity(0.5)
         }()
 
@@ -444,6 +602,16 @@ struct OverviewDashboardView: View {
             }
             if let pauseState {
                 return pauseState.statusText
+            }
+            if isManagedImagePaused {
+                switch managedPauseState {
+                case .sameSessionOnline:
+                    return "共享尚未断开，自动挂载已暂停".localized
+                case .offline:
+                    return "已断开 · 暂停自动重连（在访达重新连接共享后将自动接回）".localized
+                default:
+                    return "已暂停自动处理".localized
+                }
             }
             if isLegacyImagePaused {
                 return "已暂停自动处理".localized
@@ -467,7 +635,7 @@ struct OverviewDashboardView: View {
                         .frame(width: 7, height: 7)
                     Text(resolvedStatusText)
                         .font(.system(size: 12.5))
-                        .foregroundStyle(isEjecting || isPaused || isReconnecting ? .primary : .secondary)
+                        .foregroundStyle(isEjecting || isReconnecting || (isPaused && managedPauseState != .offline) ? .primary : .secondary)
                         .lineLimit(2)
                 }
                 if let ejectionError = diskEjection.errorMessage, !ejectionError.isEmpty {
@@ -497,6 +665,7 @@ struct OverviewDashboardView: View {
                     driveURL: driveURL,
                     pause: pause,
                     pauseState: pauseState,
+                    managedPauseState: managedPauseState,
                     isEjecting: isEjecting
                 )
             }
@@ -512,6 +681,7 @@ struct OverviewDashboardView: View {
         driveURL: URL,
         pause: DiskEjectionPauseStore.Pause?,
         pauseState: PhysicalDiskState?,
+        managedPauseState: DiskEjectionPauseStore.NetworkSharePauseState?,
         isEjecting: Bool
     ) -> some View {
         if isEjecting {
@@ -525,8 +695,7 @@ struct OverviewDashboardView: View {
         } else if let pause {
             if pauseState == .online {
                 Button("重试弹出".localized) {
-                    model.yieldForEjection()
-                    diskEjection.eject(at: nil, retrying: pause.id)
+                    requestSafeEjection(driveURL: driveURL, retryingPauseID: pause.id)
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(operations.isBusy || diskEjection.isWorking)
@@ -539,8 +708,41 @@ struct OverviewDashboardView: View {
             Button("重新挂载映像".localized, action: onRemountLibraryImage)
                 .buttonStyle(.borderedProminent)
                 .disabled(operations.isBusy || diskEjection.isWorking)
+        } else if isManagedImagePaused {
+            if managedPauseState == .sameSessionOnline {
+                Button("恢复自动挂载".localized) {
+                    diskEjection.resumePausedImages(under: driveURL) {
+                        model.beginManualReconnectWatch(for: driveURL)
+                        onRefreshAll()
+                        triggerModelRefresh()
+                    }
+                }
+                .buttonStyle(.bordered)
+                .disabled(operations.isBusy || diskEjection.isWorking)
+
+                Button("重试断开".localized) {
+                    requestSafeEjection(driveURL: driveURL)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(operations.isBusy || diskEjection.isWorking)
+            } else {
+                Button("恢复自动挂载".localized) {
+                    diskEjection.resumePausedImages(under: driveURL) {
+                        model.beginManualReconnectWatch(for: driveURL)
+                        onRefreshAll()
+                        triggerModelRefresh()
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(operations.isBusy || diskEjection.isWorking)
+            }
         } else {
-            Button(drive.legacyImageRecord == nil ? "安全拔盘".localized : "卸载映像".localized) {
+            let ejectTitle: String = {
+                if drive.legacyImageRecord != nil { return "卸载映像".localized }
+                if drive.isNetworkShare { return "安全断开".localized }
+                return "安全拔盘".localized
+            }()
+            Button(ejectTitle) {
                 requestSafeEjection(driveURL: driveURL)
             }
             .buttonStyle(.borderedProminent)
@@ -548,7 +750,7 @@ struct OverviewDashboardView: View {
         }
     }
 
-    private func requestSafeEjection(driveURL: URL) {
+    private func requestSafeEjection(driveURL: URL, retryingPauseID: UUID? = nil) {
         guard !isCheckingEjectBlockers else { return }
         isCheckingEjectBlockers = true
         let legacy = libraryImages.record
@@ -561,9 +763,16 @@ struct OverviewDashboardView: View {
             guard !Task.isCancelled else { return }
             if blockers.isEmpty {
                 model.yieldForEjection()
-                diskEjection.eject(at: driveURL)
+                diskEjection.eject(
+                    at: retryingPauseID == nil ? driveURL : nil,
+                    retrying: retryingPauseID
+                )
             } else {
-                activeSheet = .eject(EjectGracefulQuitPrompt(driveURL: driveURL, apps: blockers))
+                activeSheet = .eject(EjectGracefulQuitPrompt(
+                    driveURL: driveURL,
+                    apps: blockers,
+                    retryingPauseID: retryingPauseID
+                ))
             }
         }
     }
@@ -589,7 +798,10 @@ struct OverviewDashboardView: View {
             }
             activeSheet = nil
             model.yieldForEjection()
-            diskEjection.eject(at: prompt.driveURL)
+            diskEjection.eject(
+                at: prompt.retryingPauseID == nil ? prompt.driveURL : nil,
+                retrying: prompt.retryingPauseID
+            )
         }
     }
 
@@ -599,10 +811,16 @@ struct OverviewDashboardView: View {
     private func driveStatusBar(drive: OverviewDashboardModel.DriveSnapshot) -> some View {
         if let progress = model.reconnectProgress {
             reconnectStatusBar(progress: progress)
+                .id(StatusBarPhase.reconnecting)
+                .transition(rowTransition)
         } else if drive.isOnline, !model.activeExternalApps.isEmpty {
             inUseStatusBar
+                .id(StatusBarPhase.inUse)
+                .transition(rowTransition)
         } else if !drive.isOnline, !model.offlineApps.isEmpty || !model.offlineVolumes.isEmpty {
             offlineStatusBar(drive: drive)
+                .id(StatusBarPhase.offline)
+                .transition(rowTransition)
         }
     }
 
@@ -611,7 +829,7 @@ struct OverviewDashboardView: View {
     }
 
     private func reconnectStatusBar(progress: OverviewDashboardModel.ReconnectProgress) -> some View {
-        let volumes = Array(progress.volumes.sorted { $0.isMounted && !$1.isMounted }.prefix(7))
+        let volumes = Array(progress.volumes.sorted { $0.isMounted && !$1.isMounted }.prefix(6))
         let summary: String = {
             if let name = progress.currentMountingName {
                 return String(format: "已接回 %d/%d 项 · 正在挂载 %@".localized, progress.mountedCount, progress.totalCount, name)
@@ -619,48 +837,43 @@ struct OverviewDashboardView: View {
             return String(format: "已接回 %d/%d 项".localized, progress.mountedCount, progress.totalCount)
         }()
 
-        return VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .center, spacing: 10) {
-                statusLabel(dot: BreathingStatusDot(color: .accentColor), text: "接回中".localized)
-                iconCluster(volumes, image: { OverviewAppIconCache.shared.icon(forVolume: $0) }, isEmphasized: \.isMounted)
-                Text(summary)
-                    .font(.system(size: 12.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Spacer(minLength: 8)
-                Button("查看".localized) { showsReconnectVolumesPopover = true }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .popover(isPresented: $showsReconnectVolumesPopover, arrowEdge: .bottom) {
-                        ReconnectVolumesPopover(model: model)
-                    }
-            }
-            GeometryReader { proxy in
-                let fraction = min(1, max(0, progress.fraction))
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(Color.accentColor.opacity(0.12))
-                    Capsule()
-                        .fill(Color.accentColor)
-                        .frame(width: max(3.5, proxy.size.width * fraction))
+        return HStack(alignment: .center, spacing: 10) {
+            statusLabel(dot: BreathingStatusDot(color: .yellow), text: "接回中".localized)
+            iconCluster(volumes, image: { OverviewAppIconCache.shared.icon(forVolume: $0) }, isEmphasized: \.isMounted)
+            Text(summary)
+                .font(.system(size: 12.5))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+            Spacer(minLength: 8)
+            Button("查看".localized) { showsReconnectVolumesPopover = true }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .popover(isPresented: $showsReconnectVolumesPopover, arrowEdge: .bottom) {
+                    ReconnectVolumesPopover(model: model)
                 }
-            }
-            .frame(height: 3.5)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: progress.fraction)
         }
         .padding(statusBarPadding)
     }
 
     private var inUseStatusBar: some View {
-        HStack(alignment: .center, spacing: 10) {
+        let appCount = model.activeExternalApps.count
+        let volumeCount = model.mountedVolumes.count
+        let summary: String = {
+            if appCount > 0, volumeCount > 0 {
+                return String(format: "%d 个应用、%d 项数据卷".localized, appCount, volumeCount)
+            }
+            return String(format: "%d 个应用正在访问外置内容".localized, appCount)
+        }()
+
+        return HStack(alignment: .center, spacing: 10) {
             statusLabel(dot: BreathingStatusDot(color: .green), text: "使用中".localized)
             iconCluster(
                 Array(model.activeExternalApps.prefix(6)),
                 image: { OverviewAppIconCache.shared.icon(forRunningApp: $0) },
                 isEmphasized: { _ in true }
             )
-            Text(String(format: "%d 个应用正在访问外置内容".localized, model.activeExternalApps.count))
+            Text(summary)
                 .font(.system(size: 12.5))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
@@ -861,11 +1074,16 @@ struct OverviewDashboardView: View {
                     .foregroundStyle(.secondary)
             }
         ) {
-            ForEach(Array(model.categories.enumerated()), id: \.element.id) { index, category in
-                if index > 0 { Divider() }
-                categoryRow(category)
+            let firstID = model.categories.first?.id
+            ForEach(model.categories) { category in
+                VStack(alignment: .leading, spacing: 0) {
+                    if category.id != firstID { Divider() }
+                    categoryRow(category)
+                }
+                .transition(rowTransition)
             }
         }
+        .clipped()
     }
 
     private var emptyMigratedNotice: some View {
@@ -932,42 +1150,55 @@ struct OverviewDashboardView: View {
             .padding(.vertical, 13)
             .contentShape(Rectangle())
             .onTapGesture {
-                guard !category.items.isEmpty else { return }
-                withAnimation(.easeInOut(duration: 0.16)) {
+                guard !category.items.isEmpty || !category.sparseImages.isEmpty else { return }
+                withAnimation(overviewAnimation) {
                     if isExpanded { expandedCategories.remove(category.kind) }
                     else { expandedCategories.insert(category.kind) }
                 }
             }
 
-            if isExpanded, !category.items.isEmpty {
-                Divider()
-                VStack(alignment: .leading, spacing: 8) {
-                    ForEach(category.items) { item in
-                        HStack(alignment: .center, spacing: 10) {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(item.title)
-                                    .font(.system(size: 12.5, weight: .medium))
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
-                                Text(item.subtitle)
+            if isExpanded, !category.items.isEmpty || !category.sparseImages.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    Divider()
+                    VStack(alignment: .leading, spacing: 8) {
+                        if category.kind == .sparseImages && !category.sparseImages.isEmpty {
+                            ForEach(category.sparseImages) { image in
+                                sparseImageEntryRow(image)
+                            }
+                            if !category.items.isEmpty {
+                                Divider()
+                                    .padding(.vertical, 2)
+                            }
+                        }
+                        ForEach(category.items) { item in
+                            HStack(alignment: .center, spacing: 10) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(item.title)
+                                        .font(.system(size: 12.5, weight: .medium))
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                    Text(item.subtitle)
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .truncationMode(.middle)
+                                }
+                                Spacer(minLength: 8)
+                                Text(item.status)
                                     .font(.system(size: 11.5))
                                     .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .truncationMode(.middle)
                             }
-                            Spacer(minLength: 8)
-                            Text(item.status)
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(.secondary)
                         }
                     }
+                    .padding(.leading, 64)
+                    .padding(.trailing, AppSettingsStyle.rowHorizontalPadding)
+                    .padding(.vertical, 10)
+                    .background(Color.primary.opacity(0.02))
                 }
-                .padding(.leading, 64)
-                .padding(.trailing, AppSettingsStyle.rowHorizontalPadding)
-                .padding(.vertical, 10)
-                .background(Color.primary.opacity(0.02))
+                .transition(rowTransition)
             }
         }
+        .clipped()
     }
 
     @ViewBuilder
@@ -982,21 +1213,75 @@ struct OverviewDashboardView: View {
             }
             .buttonStyle(.bordered)
         case .sparseImages:
+            let images = category.sparseImages
+            let actionDisabled = operations.isBusy || diskEjection.isWorking || isCheckingMaintenanceBlockers
             HStack(spacing: 8) {
-                if let target = category.compactTarget {
+                if images.count > 1 {
+                    Menu("回收空间".localized) {
+                        ForEach(images) { image in
+                            Button(sparseImageMenuLabel(image)) {
+                                prepareCompactPrompt(for: image.compactTarget)
+                            }
+                        }
+                    }
+                    .fixedSize()
+                    .disabled(actionDisabled)
+
+                    Menu("扩容".localized) {
+                        ForEach(images) { image in
+                            Button(sparseImageCapacityMenuLabel(image)) {
+                                prepareExpandPrompt(for: image)
+                            }
+                        }
+                    }
+                    .fixedSize()
+                    .disabled(actionDisabled)
+
+                    Menu("Finder") {
+                        ForEach(images) { image in
+                            Button(image.displayName) {
+                                NSWorkspace.shared.activateFileViewerSelecting([image.revealURL])
+                            }
+                        }
+                    }
+                    .fixedSize()
+                } else if let single = images.first {
                     Button("回收空间".localized) {
-                        prepareCompactPrompt(for: target)
+                        prepareCompactPrompt(for: single.compactTarget)
                     }
                     .buttonStyle(.bordered)
-                    .disabled(operations.isBusy || diskEjection.isWorking)
-                }
-                if let url = category.revealURL {
+                    .disabled(actionDisabled)
+
+                    if single.virtualCapacityBytes != nil {
+                        Button("扩容".localized) {
+                            prepareExpandPrompt(for: single)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(actionDisabled)
+                    }
+
                     Button {
-                        NSWorkspace.shared.activateFileViewerSelecting([url])
+                        NSWorkspace.shared.activateFileViewerSelecting([single.revealURL])
                     } label: {
                         Text(verbatim: "Finder")
                     }
                     .buttonStyle(.bordered)
+                } else {
+                    if let target = category.compactTarget {
+                        Button("回收空间".localized) {
+                            prepareCompactPrompt(for: target)
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(actionDisabled)
+                    }
+                    if let url = category.revealURL {
+                        Button {
+                            NSWorkspace.shared.activateFileViewerSelecting([url])
+                        } label: {
+                            Text(verbatim: "Finder")
+                        }
+                        .buttonStyle(.bordered)
+                    }
                 }
             }
         case .retainedBackups:
@@ -1012,26 +1297,181 @@ struct OverviewDashboardView: View {
         }
     }
 
-    // MARK: - Compact Flow & Utilities
+    // MARK: - Sparse Image Per-Bundle Row & Maintenance Flows
+
+    private func sparseImageMenuLabel(_ image: OverviewDashboardModel.SparseImageActionItem) -> String {
+        guard image.bandsBytes > 0 else { return image.displayName }
+        return "\(image.displayName) · \(LocalizedByteCountFormatter.string(fromByteCount: image.bandsBytes))"
+    }
+
+    private func sparseImageCapacityMenuLabel(_ image: OverviewDashboardModel.SparseImageActionItem) -> String {
+        guard let ceiling = image.virtualCapacityBytes, ceiling > 0 else { return image.displayName }
+        let usedText = LocalizedByteCountFormatter.string(fromByteCount: image.usedBytesForCeiling)
+        let ceilingText = LocalizedByteCountFormatter.string(fromByteCount: ceiling)
+        return "\(image.displayName) · \(usedText) / \(ceilingText)"
+    }
+
+    private func sparseImageEntryRow(_ image: OverviewDashboardModel.SparseImageActionItem) -> some View {
+        let actionDisabled = operations.isBusy || diskEjection.isWorking || isCheckingMaintenanceBlockers
+        let sizeDetail: String = {
+            let physical = LocalizedByteCountFormatter.string(fromByteCount: image.bandsBytes)
+            if let ceiling = image.virtualCapacityBytes, ceiling > 0 {
+                let ceilingText = LocalizedByteCountFormatter.string(fromByteCount: ceiling)
+                return String(format: "实占 %@ · 虚拟上限 %@".localized, physical, ceilingText)
+            }
+            return String(format: "实占 %@".localized, physical)
+        }()
+
+        return HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(verbatim: image.displayName)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                    if image.isEncrypted {
+                        monochromeBadge("加密".localized)
+                    }
+                    if image.isNearCapacityCeiling {
+                        monochromeBadge("接近上限".localized)
+                    }
+                }
+                Text(sizeDetail)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(image.isNearCapacityCeiling ? Color.orange : .secondary)
+                    .monospacedDigit()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            HStack(spacing: 6) {
+                Button("回收空间".localized) {
+                    prepareCompactPrompt(for: image.compactTarget)
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(actionDisabled)
+
+                if image.virtualCapacityBytes != nil {
+                    Button("扩容".localized) {
+                        prepareExpandPrompt(for: image)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(actionDisabled)
+                }
+
+                Button {
+                    NSWorkspace.shared.activateFileViewerSelecting([image.revealURL])
+                } label: {
+                    Text(verbatim: "Finder")
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+            .fixedSize()
+        }
+    }
 
     private func prepareCompactPrompt(for target: ManualSparseCompactService.Target) {
+        guard !isCheckingMaintenanceBlockers else { return }
+        isCheckingMaintenanceBlockers = true
         let service = ManualSparseCompactService()
-        let running = service.runningApps(for: target)
-        activeSheet = .compact(CompactPrompt(target: target, runningApps: running))
+        Task {
+            defer { isCheckingMaintenanceBlockers = false }
+            let blockers = await service.inspectBlockingApps(for: target)
+            guard !Task.isCancelled else { return }
+            activeSheet = .compact(CompactPrompt(target: target, blockingApps: blockers))
+        }
+    }
+
+    private func prepareExpandPrompt(for image: OverviewDashboardModel.SparseImageActionItem) {
+        guard !isCheckingMaintenanceBlockers else { return }
+        isCheckingMaintenanceBlockers = true
+        let service = ManualSparseCompactService()
+        let recommended = image.recommendedExpandedGiB
+            ?? SparseBundleCommandSet.recommendedExpandedCapacityGiB(currentCapacityBytes: image.virtualCapacityBytes ?? 0)
+        Task {
+            defer { isCheckingMaintenanceBlockers = false }
+            let blockers = await service.inspectBlockingApps(for: image.compactTarget)
+            guard !Task.isCancelled else { return }
+            activeSheet = .expand(ExpandPrompt(
+                image: image,
+                initialCapacityGiB: recommended,
+                blockingApps: blockers
+            ))
+        }
+    }
+
+    private func presentPassphraseUnlock(for record: ContainerMountRecord) {
+        SparseBundleRecoveryAdvisor.presentPassphraseSheet(purpose: .unlock) { result in
+            guard case .passphrase(let passphrase) = result else { return }
+            do {
+                try SparseBundleEncryptionService.shared.savePassphrase(
+                    passphrase,
+                    forVolumeUUID: record.volumeUUID,
+                    saveToKeychain: true
+                )
+                try? ContainerMountStore.shared.setRemountIntervention(volumeUUID: record.volumeUUID, reason: nil)
+                model.beginManualReconnectWatch(for: externalDriveURL)
+                onRefreshAll()
+                triggerModelRefresh()
+            } catch {
+                model.errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func startSparseRepair(_ record: ContainerMountRecord) {
+        activeSheet = nil
+        let targetPath = record.imagePath ?? record.mountPointPath
+        let resources = MigrationResources(
+            paths: [URL(fileURLWithPath: targetPath)],
+            keys: ["all-file-operations"]
+        )
+        let title = String(
+            format: "修复数据镜像「%@」".localized,
+            record.mountPointURL.lastPathComponent
+        )
+        MigrationTaskCenter.shared.submit(
+            title: title,
+            category: .directories,
+            resources: resources,
+            operation: { _ in
+                let store = ContainerMountStore.shared
+                let report = try await SparseBundleRecoveryAdvisor.repair(
+                    record: record,
+                    engine: SparseBundleBackend(store: store, disk: DiskUtility()),
+                    store: store,
+                    passphraseProvider: SparseBundleEncryptionService.shared
+                )
+                guard report.status == .clean else {
+                    throw DataOperationSafety.Failure.inspection(
+                        SparseBundleRecoveryAdvisor.advice(for: report).message
+                    )
+                }
+                try? store.setRemountIntervention(volumeUUID: record.volumeUUID, reason: nil)
+                return SparseBundleRecoveryAdvisor.advice(for: report).message
+            },
+            completion: {
+                model.beginManualReconnectWatch(for: externalDriveURL)
+                onRefreshAll()
+                triggerModelRefresh()
+            }
+        )
     }
 
     private func startCompact(_ prompt: CompactPrompt) {
         guard !isQuittingAppsForCompact else { return }
         let service = ManualSparseCompactService()
         let target = prompt.target
-        let running = prompt.runningApps
+        let blockingApps = prompt.blockingApps
 
         isQuittingAppsForCompact = true
         Task {
             defer { isQuittingAppsForCompact = false }
-            if !running.isEmpty {
+            if !blockingApps.isEmpty {
                 do {
-                    try await service.requestGracefulQuit(for: running)
+                    try await service.requestGracefulQuit(for: blockingApps)
                 } catch {
                     activeSheet = nil
                     model.errorMessage = error.localizedDescription
@@ -1057,6 +1497,52 @@ struct OverviewDashboardView: View {
                         )
                     }
                     return "稀疏磁盘映像整理完成，相关数据卷已自动挂回".localized
+                },
+                completion: {
+                    triggerModelRefresh()
+                }
+            )
+        }
+    }
+
+    private func startExpand(_ prompt: ExpandPrompt, newCapacityGiB: Int) {
+        guard !isQuittingAppsForCompact else { return }
+        let service = ManualSparseCompactService()
+        let target = prompt.image.compactTarget
+        let blockingApps = prompt.blockingApps
+
+        isQuittingAppsForCompact = true
+        Task {
+            defer { isQuittingAppsForCompact = false }
+            if !blockingApps.isEmpty {
+                do {
+                    try await service.requestGracefulQuit(for: blockingApps)
+                } catch {
+                    activeSheet = nil
+                    model.errorMessage = error.localizedDescription
+                    return
+                }
+            }
+            activeSheet = nil
+            let resources = MigrationResources(
+                paths: [URL(fileURLWithPath: target.imagePath)],
+                keys: ["all-file-operations"]
+            )
+            let title = String(format: "扩大上限 · %@".localized, target.displayName)
+            MigrationTaskCenter.shared.submit(
+                title: title,
+                category: .directories,
+                resources: resources,
+                operation: { progress in
+                    let outcome = try await service.expand(
+                        target,
+                        newCapacityGiB: newCapacityGiB,
+                        progress: progress
+                    )
+                    return String(
+                        format: "容量上限已扩大至 %@，相关数据卷已自动挂回".localized,
+                        LocalizedByteCountFormatter.string(fromByteCount: outcome.afterCapacityBytes)
+                    )
                 },
                 completion: {
                     triggerModelRefresh()
@@ -1116,14 +1602,15 @@ private struct OverviewMonochromeBadge: View {
             .padding(.vertical, 1.5)
             .background(Color.primary.opacity(0.06))
             .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+            .fixedSize()
     }
 }
 
-// MARK: - Confirmation Sheet for Manual Compact
+// MARK: - Confirmation Sheets for Manual Compact, Expand, and Repair
 
-private struct SparseCompactConfirmationSheet: View {
+struct SparseCompactConfirmationSheet: View {
     let imageName: String
-    let runningApps: [ManualSparseCompactService.RunningApp]
+    let blockingApps: [OverviewDashboardModel.ActiveExternalApp]
     let isSubmitting: Bool
     let onCancel: () -> Void
     let onConfirm: () -> Void
@@ -1131,32 +1618,32 @@ private struct SparseCompactConfirmationSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 6) {
-                Text(runningApps.isEmpty ? "确认回收映像空间".localized : "需要先关闭相关应用再回收空间".localized)
+                Text(blockingApps.isEmpty ? "确认回收映像空间".localized : "需要先关闭相关应用再回收空间".localized)
                     .font(.system(size: 15, weight: .semibold))
                 Text(
-                    runningApps.isEmpty
+                    blockingApps.isEmpty
                         ? String(format: "整理「%@」期间会暂时卸载映像内的数据卷，完成后自动重新挂载。整理期间请不要打开相关应用。".localized, imageName)
-                        : "回收空间会暂时卸载该映像内的数据卷，整理完成后会自动挂回。请先退出以下正在运行的应用（不会强制结束未保存工作）：".localized
+                        : "回收空间会暂时卸载该映像内的数据卷，整理完成后会自动挂回。请先退出以下正在运行的应用或进程（不会强制结束未保存工作）：".localized
                 )
                 .font(.system(size: 12.5))
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             }
 
-            if !runningApps.isEmpty {
+            if !blockingApps.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(runningApps.enumerated()), id: \.element.id) { idx, app in
+                    ForEach(Array(blockingApps.enumerated()), id: \.element.id) { idx, app in
                         if idx > 0 { Divider() }
                         HStack(spacing: 10) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(app.name)
+                                Text(verbatim: app.name)
                                     .font(.system(size: 13, weight: .medium))
                                 Text(app.detail)
                                     .font(.system(size: 11.5))
                                     .foregroundStyle(.secondary)
                             }
                             Spacer()
-                            Text("运行中".localized)
+                            Text(app.isBackgroundProcess ? "后台进程".localized : "运行中".localized)
                                 .font(.system(size: 11.5))
                                 .foregroundStyle(.secondary)
                         }
@@ -1177,9 +1664,178 @@ private struct SparseCompactConfirmationSheet: View {
                 Button("取消".localized, action: onCancel)
                     .buttonStyle(.bordered)
                     .disabled(isSubmitting)
-                Button(runningApps.isEmpty ? "开始回收".localized : "退出应用并回收".localized, action: onConfirm)
+                Button(blockingApps.isEmpty ? "开始回收".localized : "退出应用并回收".localized, action: onConfirm)
                     .buttonStyle(.borderedProminent)
                     .disabled(isSubmitting)
+            }
+        }
+        .padding(20)
+        .frame(width: 420)
+    }
+}
+
+struct SparseExpandConfirmationSheet: View {
+    let imageName: String
+    let currentCapacityBytes: Int64
+    let recommendedCapacityGiB: Int
+    let blockingApps: [OverviewDashboardModel.ActiveExternalApp]
+    let isSubmitting: Bool
+    let onCancel: () -> Void
+    let onConfirm: (Int) -> Void
+
+    @State private var targetGiBText: String
+    @State private var validationMessage: String?
+
+    init(
+        imageName: String,
+        currentCapacityBytes: Int64,
+        recommendedCapacityGiB: Int,
+        blockingApps: [OverviewDashboardModel.ActiveExternalApp],
+        isSubmitting: Bool,
+        onCancel: @escaping () -> Void,
+        onConfirm: @escaping (Int) -> Void
+    ) {
+        self.imageName = imageName
+        self.currentCapacityBytes = currentCapacityBytes
+        self.recommendedCapacityGiB = recommendedCapacityGiB
+        self.blockingApps = blockingApps
+        self.isSubmitting = isSubmitting
+        self.onCancel = onCancel
+        self.onConfirm = onConfirm
+        _targetGiBText = State(initialValue: String(recommendedCapacityGiB))
+    }
+
+    private var currentCapacityGiB: Int {
+        Int((Double(max(0, currentCapacityBytes)) / 1_073_741_824.0).rounded(.up))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("扩大稀疏映像容量上限".localized)
+                    .font(.system(size: 15, weight: .semibold))
+                Text(
+                    String(
+                        format: "扩大「%@」的虚拟上限不会立刻占用额外磁盘空间，仍按实际写入增长；扩容期间会暂时卸载映像内的数据卷，完成后自动挂回。".localized,
+                        imageName
+                    )
+                )
+                .font(.system(size: 12.5))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("当前上限".localized)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                    Text(verbatim: "\(currentCapacityGiB) GiB")
+                        .font(.system(size: 13, weight: .medium))
+                        .monospacedDigit()
+                }
+                Image(systemName: "arrow.right")
+                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("新的上限（GiB）".localized)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                    TextField("GiB", text: $targetGiBText)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 110)
+                }
+            }
+
+            if let validationMessage {
+                Text(validationMessage)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.red)
+            }
+
+            if !blockingApps.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("扩容前将先优雅退出以下占用中的程序（不会强杀未保存工作）：".localized)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(Array(blockingApps.enumerated()), id: \.element.id) { idx, app in
+                            if idx > 0 { Divider() }
+                            HStack(spacing: 10) {
+                                Text(verbatim: app.name)
+                                    .font(.system(size: 12.5, weight: .medium))
+                                Spacer()
+                                Text(app.isBackgroundProcess ? "后台进程".localized : "运行中".localized)
+                                    .font(.system(size: 11.5))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                        }
+                    }
+                    .background(Color.primary.opacity(0.035))
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+            }
+
+            HStack {
+                Spacer()
+                Button("取消".localized, action: onCancel)
+                    .buttonStyle(.bordered)
+                    .disabled(isSubmitting)
+                Button(blockingApps.isEmpty ? "开始扩容".localized : "退出应用并扩容".localized) {
+                    guard let value = Int(targetGiBText.trimmingCharacters(in: .whitespacesAndNewlines)),
+                          value > currentCapacityGiB,
+                          value <= 65536 else {
+                        validationMessage = String(
+                            format: "请输入大于 %d 且不超过 65536 的整数（GiB）。".localized,
+                            currentCapacityGiB
+                        )
+                        return
+                    }
+                    validationMessage = nil
+                    onConfirm(value)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(isSubmitting)
+            }
+        }
+        .padding(20)
+        .frame(width: 440)
+    }
+}
+
+struct SparseRepairConfirmationSheet: View {
+    let record: ContainerMountRecord
+    let onCancel: () -> Void
+    let onConfirm: () -> Void
+
+    private var imageName: String {
+        record.imagePath.map { URL(fileURLWithPath: $0).lastPathComponent }
+            ?? record.mountPointURL.lastPathComponent
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("修复数据镜像".localized)
+                    .font(.system(size: 15, weight: .semibold))
+                Text(
+                    String(
+                        format: "完整性检查未通过，已阻止挂载「%@」。建议先备份外部存储上的镜像文件再执行修复。修复期间目录保持离线，请先结束正在使用它的应用。".localized,
+                        imageName
+                    )
+                )
+                .font(.system(size: 12.5))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack {
+                Spacer()
+                Button("取消".localized, action: onCancel)
+                    .buttonStyle(.bordered)
+                Button("修复数据镜像".localized, action: onConfirm)
+                    .buttonStyle(.borderedProminent)
             }
         }
         .padding(20)
@@ -1308,11 +1964,11 @@ private struct ReconnectVolumesPopover: View {
                 .labelStyle(.titleAndIcon)
         case .mounting:
             HStack(spacing: 5) {
-                Circle().fill(Color.accentColor).frame(width: 6, height: 6)
+                Circle().fill(Color.yellow).frame(width: 6, height: 6)
                 Text("挂载中…".localized)
+                    .foregroundStyle(.primary)
             }
             .font(.system(size: 11.5, weight: .medium))
-            .foregroundStyle(Color.accentColor)
         case .waiting:
             Text("等待中".localized)
                 .font(.system(size: 11.5))
@@ -1321,41 +1977,244 @@ private struct ReconnectVolumesPopover: View {
     }
 }
 
+private struct OverviewMarqueeText: View {
+    let text: String
+    let font: Font
+    let color: Color
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var containerWidth: CGFloat = 0
+    @State private var textWidth: CGFloat = 0
+    @State private var offset: CGFloat = 0
+    @State private var isScrolling = false
+
+    private let gap: CGFloat = 32
+    private let speedPointsPerSecond: Double = 30
+    private let pauseDurationNanoseconds: UInt64 = 1_200_000_000
+
+    private struct ContainerWidthKey: PreferenceKey {
+        static var defaultValue: CGFloat = 0
+        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+            value = nextValue()
+        }
+    }
+
+    private struct TextWidthKey: PreferenceKey {
+        static var defaultValue: CGFloat = 0
+        static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+            value = nextValue()
+        }
+    }
+
+    private var shouldScroll: Bool {
+        !reduceMotion && containerWidth > 0 && textWidth > containerWidth + 2
+    }
+
+    private var scrollTaskID: String {
+        "\(text)|\(shouldScroll)|\(Int(textWidth.rounded()))|\(Int(containerWidth.rounded()))"
+    }
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(font)
+            .lineLimit(1)
+            .opacity(0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                GeometryReader { proxy in
+                    Color.clear.preference(key: ContainerWidthKey.self, value: proxy.size.width)
+                }
+            )
+            .background(
+                Text(verbatim: text)
+                    .font(font)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .hidden()
+                    .background(
+                        GeometryReader { proxy in
+                            Color.clear.preference(key: TextWidthKey.self, value: proxy.size.width)
+                        }
+                    )
+            )
+            .overlay(alignment: .leading) {
+                if shouldScroll {
+                    HStack(spacing: gap) {
+                        marqueeLabel
+                        marqueeLabel
+                    }
+                    .offset(x: offset)
+                    .frame(width: containerWidth, alignment: .leading)
+                    .clipped()
+                    .mask(edgeFadeMask)
+                } else {
+                    Text(verbatim: text)
+                        .font(font)
+                        .foregroundStyle(color)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
+            }
+            .onPreferenceChange(ContainerWidthKey.self) { width in
+                if abs(width - containerWidth) > 0.5 {
+                    containerWidth = width
+                }
+            }
+            .onPreferenceChange(TextWidthKey.self) { width in
+                if abs(width - textWidth) > 0.5 {
+                    textWidth = width
+                }
+            }
+            .task(id: scrollTaskID) {
+                resetOffsetImmediately()
+                guard shouldScroll else { return }
+                let distance = textWidth + gap
+                let duration = max(2.0, Double(distance) / speedPointsPerSecond)
+                while !Task.isCancelled {
+                    try? await Task.sleep(nanoseconds: pauseDurationNanoseconds)
+                    guard !Task.isCancelled else { break }
+                    isScrolling = true
+                    withAnimation(.linear(duration: duration)) {
+                        offset = -distance
+                    }
+                    try? await Task.sleep(nanoseconds: UInt64((duration + 0.05) * 1_000_000_000))
+                    guard !Task.isCancelled else { break }
+                    resetOffsetImmediately()
+                }
+            }
+            .help(text)
+    }
+
+    private var marqueeLabel: some View {
+        Text(verbatim: text)
+            .font(font)
+            .foregroundStyle(color)
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private var edgeFadeMask: some View {
+        let leadingFraction = isScrolling && containerWidth > 0 ? min(0.08, 8 / containerWidth) : 0
+        let trailingFraction = containerWidth > 0 ? max(0.84, 1 - 14 / containerWidth) : 1
+        return LinearGradient(
+            stops: [
+                .init(color: isScrolling ? .clear : .black, location: 0),
+                .init(color: .black, location: leadingFraction),
+                .init(color: .black, location: trailingFraction),
+                .init(color: .clear, location: 1)
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
+    }
+
+    private func resetOffsetImmediately() {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) {
+            offset = 0
+            isScrolling = false
+        }
+    }
+}
+
 private struct ActiveExternalAppsPopover: View {
     @ObservedObject var model: OverviewDashboardModel
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        let apps = model.activeExternalApps
+        let volumes = model.mountedVolumes
+
+        VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 HStack(spacing: 7) {
                     BreathingStatusDot(color: .green)
-                    Text(String(format: "正在使用外置内容（%d）".localized, model.activeExternalApps.count))
+                    Text(headerTitle(appCount: apps.count, volumeCount: volumes.count))
                         .font(.system(size: 13, weight: .semibold))
                 }
                 Spacer(minLength: 12)
-                Text("退出不会强制关闭未保存文件".localized)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-            }
-
-            let rows = VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(model.activeExternalApps.enumerated()), id: \.offset) { index, app in
-                    if index > 0 { Divider() }
-                    row(app)
+                if !apps.isEmpty {
+                    Text("退出不会强制关闭未保存文件".localized)
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                } else if !volumes.isEmpty {
+                    Text(String(format: "%d 项".localized, volumes.count))
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
                 }
             }
-            if model.activeExternalApps.count > 6 {
-                ScrollView { rows }
-                    .frame(height: 280)
+
+            let contentStack = VStack(alignment: .leading, spacing: 12) {
+                if !apps.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        if !volumes.isEmpty {
+                            sectionHeader("活跃应用".localized, countText: String(format: "%d 个".localized, apps.count))
+                        }
+                        VStack(alignment: .leading, spacing: 0) {
+                            let firstPID = apps.first?.pid
+                            ForEach(apps) { app in
+                                VStack(alignment: .leading, spacing: 0) {
+                                    if app.pid != firstPID { Divider() }
+                                    appRow(app)
+                                }
+                                .transition(.opacity)
+                            }
+                        }
+                        .animation(.easeInOut(duration: 0.2), value: apps.map(\.pid))
+                    }
+                }
+
+                if !volumes.isEmpty {
+                    if !apps.isEmpty { Divider() }
+                    VStack(alignment: .leading, spacing: 6) {
+                        if !apps.isEmpty {
+                            sectionHeader("在线数据卷".localized, countText: String(format: "%d 项".localized, volumes.count))
+                        }
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(Array(volumes.enumerated()), id: \.offset) { _, volume in
+                                volumeRow(volume)
+                            }
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            let estimatedHeight = apps.count * 48 + volumes.count * 44 + (!apps.isEmpty && !volumes.isEmpty ? 48 : 0)
+            if estimatedHeight > 380 {
+                ScrollView { contentStack }
+                    .frame(height: 380)
             } else {
-                rows
+                contentStack
             }
         }
         .padding(14)
-        .frame(width: 400)
+        .frame(width: 440)
     }
 
-    private func row(_ app: OverviewDashboardModel.ActiveExternalApp) -> some View {
+    private func headerTitle(appCount: Int, volumeCount: Int) -> String {
+        if appCount > 0, volumeCount > 0 {
+            return "正在使用外置内容".localized
+        }
+        if appCount > 0 {
+            return String(format: "正在使用外置内容（%d）".localized, appCount)
+        }
+        return "在线数据卷".localized
+    }
+
+    private func sectionHeader(_ title: String, countText: String) -> some View {
+        HStack(spacing: 6) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+            Text(countText)
+                .font(.system(size: 11.5))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+    }
+
+    private func appRow(_ app: OverviewDashboardModel.ActiveExternalApp) -> some View {
         HStack(spacing: 10) {
             PopoverAppIcon(image: OverviewAppIconCache.shared.icon(forRunningApp: app), side: 24)
             VStack(alignment: .leading, spacing: 1) {
@@ -1363,18 +2222,46 @@ private struct ActiveExternalAppsPopover: View {
                     .font(.system(size: 12.5, weight: .medium))
                     .lineLimit(1)
                     .truncationMode(.middle)
-                Text(verbatim: app.detail)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                OverviewMarqueeText(
+                    text: app.detail,
+                    font: .system(size: 11.5),
+                    color: .secondary
+                )
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Button("退出".localized) { model.quitSingleApp(app) }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
         }
-        .padding(.vertical, 7)
+        .padding(.vertical, 6)
+    }
+
+    private func volumeRow(_ volume: OverviewDashboardModel.OfflineVolumeEntry) -> some View {
+        HStack(spacing: 10) {
+            PopoverAppIcon(image: OverviewAppIconCache.shared.icon(forVolume: volume), side: 24)
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 6) {
+                    Circle()
+                        .fill(Color.green)
+                        .frame(width: 6, height: 6)
+                        .accessibilityHidden(true)
+                    OverviewMarqueeText(
+                        text: "\(volume.appName) · \(volume.directoryName)",
+                        font: .system(size: 12, weight: .medium),
+                        color: .primary
+                    )
+                }
+                OverviewMarqueeText(
+                    text: (volume.mountPointPath as NSString).abbreviatingWithTildeInPath,
+                    font: .system(size: 11),
+                    color: .secondary
+                )
+                .padding(.leading, 12)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            OverviewMonochromeBadge(text: volume.engineLabel)
+        }
+        .padding(.vertical, 4)
     }
 }
 
@@ -1458,15 +2345,16 @@ private struct OfflineContentPopover: View {
             PopoverAppIcon(image: OverviewAppIconCache.shared.icon(forVolume: volume), side: 24)
                 .saturation(0.5)
             VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: "\(volume.appName) · \(volume.directoryName)")
-                    .font(.system(size: 12, weight: .medium))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                Text((volume.mountPointPath as NSString).abbreviatingWithTildeInPath)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                OverviewMarqueeText(
+                    text: "\(volume.appName) · \(volume.directoryName)",
+                    font: .system(size: 12, weight: .medium),
+                    color: .primary
+                )
+                OverviewMarqueeText(
+                    text: (volume.mountPointPath as NSString).abbreviatingWithTildeInPath,
+                    font: .system(size: 11),
+                    color: .secondary
+                )
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             OverviewMonochromeBadge(text: volume.engineLabel)
@@ -1477,7 +2365,7 @@ private struct OfflineContentPopover: View {
 
 // MARK: - Confirmation Sheet for Safe Ejection
 
-private struct EjectGracefulQuitConfirmationSheet: View {
+struct EjectGracefulQuitConfirmationSheet: View {
     let apps: [OverviewDashboardModel.ActiveExternalApp]
     let isSubmitting: Bool
     let onCancel: () -> Void
@@ -1502,14 +2390,17 @@ private struct EjectGracefulQuitConfirmationSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: app.name)
                                 .font(.system(size: 13, weight: .medium))
-                            Text(verbatim: app.detail)
-                                .font(.system(size: 11.5))
-                                .foregroundStyle(.secondary)
+                            OverviewMarqueeText(
+                                text: app.detail,
+                                font: .system(size: 11.5),
+                                color: .secondary
+                            )
                         }
-                        Spacer()
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         Text("运行中".localized)
                             .font(.system(size: 11.5))
                             .foregroundStyle(.secondary)
+                            .fixedSize()
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 9)

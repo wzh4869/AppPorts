@@ -29,6 +29,21 @@ final class OverviewDashboardModel: ObservableObject {
         var id: String { rawValue }
     }
 
+    struct SparseImageActionItem: Identifiable, Equatable, Sendable {
+        let id: String
+        let displayName: String
+        let imagePath: String
+        let bandsBytes: Int64
+        let virtualCapacityBytes: Int64?
+        let usedBytesForCeiling: Int64
+        let isNearCapacityCeiling: Bool
+        let recommendedExpandedGiB: Int?
+        let memberCount: Int
+        let isEncrypted: Bool
+        let compactTarget: ManualSparseCompactService.Target
+        let revealURL: URL
+    }
+
     struct CategorySummary: Identifiable {
         let kind: CategoryKind
         let title: String
@@ -38,10 +53,37 @@ final class OverviewDashboardModel: ObservableObject {
         let countText: String
         let sizeText: String?
         let compactTarget: ManualSparseCompactService.Target?
+        let sparseImages: [SparseImageActionItem]
         let revealURL: URL?
         let items: [DetailItem]
 
         var id: CategoryKind { kind }
+
+        init(
+            kind: CategoryKind,
+            title: String,
+            badge: String?,
+            detail: String,
+            count: Int,
+            countText: String,
+            sizeText: String?,
+            compactTarget: ManualSparseCompactService.Target?,
+            sparseImages: [SparseImageActionItem] = [],
+            revealURL: URL?,
+            items: [DetailItem]
+        ) {
+            self.kind = kind
+            self.title = title
+            self.badge = badge
+            self.detail = detail
+            self.count = count
+            self.countText = countText
+            self.sizeText = sizeText
+            self.compactTarget = compactTarget
+            self.sparseImages = sparseImages
+            self.revealURL = revealURL
+            self.items = items
+        }
     }
 
     struct DriveSnapshot {
@@ -58,7 +100,10 @@ final class OverviewDashboardModel: ObservableObject {
 
     enum AttentionKind: String, Identifiable, Equatable, Sendable {
         case pendingLedger
+        case sparsePassphraseRequired
+        case sparseRepairNeeded
         case dirtySparseImage
+        case sparseCapacityNearLimit
         case unmountedVolumes
         case orphanedVolumes
         case agentDisabled
@@ -69,6 +114,9 @@ final class OverviewDashboardModel: ObservableObject {
 
     enum AttentionAction: Equatable {
         case openPendingRecoverySheet
+        case unlockSparseImage(ContainerMountRecord)
+        case repairSparseImage(ContainerMountRecord)
+        case expandSparseImage(SparseImageActionItem)
         case recheckAndRemount
         case revealInFinder(URL)
         case openSettings
@@ -95,8 +143,30 @@ final class OverviewDashboardModel: ObservableObject {
         let bundleIdentifier: String?
         let bundlePath: String?
         let detail: String
+        let isBackgroundProcess: Bool
+
+        init(
+            pid: pid_t,
+            name: String,
+            bundleIdentifier: String?,
+            bundlePath: String?,
+            detail: String,
+            isBackgroundProcess: Bool = false
+        ) {
+            self.pid = pid
+            self.name = name
+            self.bundleIdentifier = bundleIdentifier
+            self.bundlePath = bundlePath
+            self.detail = detail
+            self.isBackgroundProcess = isBackgroundProcess
+        }
 
         var id: pid_t { pid }
+    }
+
+    struct LsofProcessEntry: Equatable, Sendable {
+        let pid: pid_t
+        let command: String
     }
 
     struct OfflineAppEntry: Identifiable, Equatable, Codable, Sendable {
@@ -173,6 +243,11 @@ final class OverviewDashboardModel: ObservableObject {
         case volume(OfflineVolumeEntry)
     }
 
+    enum OnlineClusterEntry: Equatable, Sendable {
+        case app(ActiveExternalApp)
+        case volume(OfflineVolumeEntry)
+    }
+
     struct RunningProcessDescriptor: Equatable, Sendable {
         let pid: pid_t
         let name: String
@@ -213,6 +288,10 @@ final class OverviewDashboardModel: ObservableObject {
     @Published private(set) var activeExternalApps: [ActiveExternalApp] = []
     @Published private(set) var offlineApps: [OfflineAppEntry] = []
     @Published private(set) var offlineVolumes: [OfflineVolumeEntry] = []
+
+    var mountedVolumes: [OfflineVolumeEntry] {
+        Self.prioritizedOnlineVolumes(volumes: offlineVolumes, activeApps: activeExternalApps)
+    }
     @Published private(set) var reconnectProgress: ReconnectProgress? = nil
     @Published private(set) var reconnectNotice: ReconnectNotice? = nil
     @Published var errorMessage: String?
@@ -254,9 +333,15 @@ final class OverviewDashboardModel: ObservableObject {
     private let iconCache: OverviewAppIconCache
     private let isMountPoint: @Sendable (URL) -> Bool
     private let agentReadyProvider: @Sendable () -> Bool
+    private let remountActiveProvider: @Sendable () -> Bool
+    private let kernelMountTableProvider: @Sendable () -> [String: String]
     private let liveAPFSVolumeDiscoverer: @Sendable (URL) -> [LiveMountedAPFSVolume]
     private let openFileProbeRunner: any ShellCommandRunning
+    private let hasStoredPassphrase: @Sendable (String) -> Bool
     private let reconnectGraceDuration: TimeInterval
+    private let initialReconnectProbeDuration: TimeInterval
+    private let reconnectPostLockGraceDuration: TimeInterval
+    private let reconnectMaxDuration: TimeInterval
     private let reconnectPollInterval: TimeInterval
 
     private var refreshTask: Task<Void, Never>?
@@ -267,6 +352,8 @@ final class OverviewDashboardModel: ObservableObject {
     private var reconnectNoticeTask: Task<Void, Never>?
     private var reconnectTargetKey: String?
     private var lastKnownOnlineByTarget: [String: Bool] = [:]
+    private var lastObservedMountedCountByTarget: [String: Int] = [:]
+    private var initialProbeAttemptedTargets: Set<String> = []
     private var lastRefreshInputs: RefreshInputs?
 
     init(
@@ -278,10 +365,26 @@ final class OverviewDashboardModel: ObservableObject {
         agentReadyProvider: @escaping @Sendable () -> Bool = {
             BackgroundAgentPreferences.diskMaintenanceEnabled() && ContainerMountAgentInstaller.isInstalled
         },
+        remountActiveProvider: @escaping @Sendable () -> Bool = {
+            ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
+                && OperationLock.isCurrentlyHeld()
+        },
+        kernelMountTableProvider: @escaping @Sendable () -> [String: String] = {
+            (try? DiskUtility.kernelMountTable()) ?? [:]
+        },
         liveAPFSVolumeDiscoverer: @escaping @Sendable (URL) -> [LiveMountedAPFSVolume] = OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for:),
         openFileProbeRunner: any ShellCommandRunning = ProcessCommandRunner(),
+        hasStoredPassphrase: @escaping @Sendable (String) -> Bool = { uuid in
+            guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else {
+                return true
+            }
+            return (try? SparseBundleEncryptionService.shared.passphrase(forVolumeUUID: uuid, interactive: false))?.isEmpty == false
+        },
         reconnectGraceDuration: TimeInterval = 15,
-        reconnectPollInterval: TimeInterval = 0.8
+        initialReconnectProbeDuration: TimeInterval = 3,
+        reconnectPostLockGraceDuration: TimeInterval = 4,
+        reconnectMaxDuration: TimeInterval = 120,
+        reconnectPollInterval: TimeInterval = 0.6
     ) {
         self.store = store
         self.benchmark = benchmark
@@ -289,9 +392,15 @@ final class OverviewDashboardModel: ObservableObject {
         self.iconCache = iconCache
         self.isMountPoint = isMountPoint
         self.agentReadyProvider = agentReadyProvider
+        self.remountActiveProvider = remountActiveProvider
+        self.kernelMountTableProvider = kernelMountTableProvider
         self.liveAPFSVolumeDiscoverer = liveAPFSVolumeDiscoverer
         self.openFileProbeRunner = openFileProbeRunner
+        self.hasStoredPassphrase = hasStoredPassphrase
         self.reconnectGraceDuration = reconnectGraceDuration
+        self.initialReconnectProbeDuration = initialReconnectProbeDuration
+        self.reconnectPostLockGraceDuration = reconnectPostLockGraceDuration
+        self.reconnectMaxDuration = reconnectMaxDuration
         self.reconnectPollInterval = reconnectPollInterval
         self.benchmarkResultsByTarget = Self.loadBenchmarks(from: defaults)
     }
@@ -316,8 +425,39 @@ final class OverviewDashboardModel: ObservableObject {
         return DiskUtility.mountedVolumeUUID(at: externalURL)?.uppercased() ?? externalURL.standardizedFileURL.path
     }
 
+    /// Returns true only when `unmountingVolumeURL` is the volume containing `externalDriveURL`.
+    /// Sibling APFS subvolume relocations (`/Volumes/AppPorts-*` unmounting before mounting into `~`)
+    /// must NOT cancel the active reconnect window or trigger ejection yield.
+    nonisolated static func shouldYieldForWillUnmount(
+        unmountingVolumeURL: URL?,
+        externalDriveURL: URL?
+    ) -> Bool {
+        guard let unmountingVolumeURL, let externalDriveURL else { return false }
+        let volumePath = DiskEjectionController.standardizedPath(unmountingVolumeURL.path)
+        let targetPath = DiskEjectionController.standardizedPath(externalDriveURL.path)
+        return DiskEjectionController.path(targetPath, isWithin: volumePath)
+    }
+
     /// Cancels any in-flight volume probe or speed test immediately so Finder ejection
     /// is never blocked by AppPorts holding a descriptor on the external volume.
+    func applySyntheticSnapshot(
+        drive: DriveSnapshot?,
+        categories: [CategorySummary],
+        totalAppsCount: Int,
+        totalDataItemsCount: Int,
+        attentionItems: [AttentionItem],
+        activeExternalApps: [ActiveExternalApp] = [],
+        offlineVolumes: [OfflineVolumeEntry] = []
+    ) {
+        self.drive = drive
+        self.categories = categories
+        self.totalAppsCount = totalAppsCount
+        self.totalDataItemsCount = totalDataItemsCount
+        self.attentionItems = attentionItems
+        self.activeExternalApps = activeExternalApps
+        self.offlineVolumes = offlineVolumes
+    }
+
     func yieldForEjection() {
         refreshTask?.cancel()
         refreshTask = nil
@@ -348,6 +488,7 @@ final class OverviewDashboardModel: ObservableObject {
         let imageRecord = legacyImageRecord
         let previousDrive = self.drive
         let discoverer = self.liveAPFSVolumeDiscoverer
+        let mountPointCheck = self.isMountPoint
         let targetKey = externalDriveURL.map { $0.standardizedFileURL.path }
         let knownNetworkFlag = targetKey.flatMap { Self.loadNetworkFlags(from: defaults)[$0] } ?? false
         let inputs = RefreshInputs(
@@ -368,6 +509,7 @@ final class OverviewDashboardModel: ObservableObject {
                     suppressVolumeAccess: suppressVolumeAccess,
                     previousDrive: previousDrive,
                     knownNetworkFlag: knownNetworkFlag,
+                    isMountPoint: mountPointCheck,
                     liveAPFSVolumeDiscoverer: discoverer
                 )
             }.value
@@ -473,7 +615,8 @@ final class OverviewDashboardModel: ObservableObject {
         // so unrelated app launches/exits do not cause a brief "3 -> 2 -> 3" flicker.
         var provisionalByPID = Dictionary(uniqueKeysWithValues: workspaceMatches.map { ($0.pid, $0) })
         for existing in activeExternalApps where provisionalByPID[existing.pid] == nil {
-            if runningDescriptors[existing.pid] != nil {
+            if runningDescriptors[existing.pid] != nil
+                || (existing.isBackgroundProcess && Self.defaultIsKernelAlive(existing.pid)) {
                 provisionalByPID[existing.pid] = existing
             }
         }
@@ -525,6 +668,18 @@ final class OverviewDashboardModel: ObservableObject {
         externalDriveURL: URL?,
         legacyImageRecord: AppLibraryImageService.Record?
     ) -> [ActiveExternalApp] {
+        Self.collectWorkspaceActiveExternalApps(
+            externalDriveURL: externalDriveURL,
+            legacyImageRecord: legacyImageRecord,
+            mountedVolumes: offlineVolumes.filter(\.isMounted)
+        )
+    }
+
+    private static func collectWorkspaceActiveExternalApps(
+        externalDriveURL: URL?,
+        legacyImageRecord: AppLibraryImageService.Record?,
+        mountedVolumes: [OfflineVolumeEntry]
+    ) -> [ActiveExternalApp] {
         let roots: [String] = [
             externalDriveURL.flatMap { DiskEjectionController.mountedExternalVolumeRoot(for: $0) },
             externalDriveURL?.standardizedFileURL.path,
@@ -532,7 +687,7 @@ final class OverviewDashboardModel: ObservableObject {
         ].compactMap { $0 }
 
         var mountedDirectoriesByBundleID: [String: [String]] = [:]
-        for entry in offlineVolumes where entry.isMounted {
+        for entry in mountedVolumes where entry.isMounted {
             guard let identifier = entry.bundleIdentifier, !identifier.isEmpty else { continue }
             let key = identifier.lowercased()
             if !mountedDirectoriesByBundleID[key, default: []].contains(entry.directoryName) {
@@ -586,6 +741,22 @@ final class OverviewDashboardModel: ObservableObject {
         externalDriveURL: URL?,
         legacyImageRecord: AppLibraryImageService.Record?
     ) -> [String] {
+        Self.collectOpenFileProbeRoots(
+            externalDriveURL: externalDriveURL,
+            legacyImageRecord: legacyImageRecord,
+            mountedVolumePaths: offlineVolumes.filter(\.isMounted).map(\.mountPointPath),
+            isMountPoint: isMountPoint,
+            kernelMountTable: kernelMountTableProvider()
+        )
+    }
+
+    nonisolated static func collectOpenFileProbeRoots(
+        externalDriveURL: URL?,
+        legacyImageRecord: AppLibraryImageService.Record?,
+        mountedVolumePaths: [String],
+        isMountPoint: (URL) -> Bool,
+        kernelMountTable: [String: String]
+    ) -> [String] {
         var targetRoots: [String] = []
         var seen: Set<String> = []
         func appendIfSafe(_ rawPath: String?) {
@@ -596,14 +767,22 @@ final class OverviewDashboardModel: ObservableObject {
                 targetRoots.append(normalized)
             }
         }
-        if let externalDriveURL {
-            appendIfSafe(DiskEjectionController.mountedExternalVolumeRoot(for: externalDriveURL))
-        }
+        let driveMountRoot = externalDriveURL.flatMap { DiskEjectionController.mountedExternalVolumeRoot(for: $0) }
+        appendIfSafe(driveMountRoot)
         if let legacyRoot = legacyImageRecord.map({ $0.libraryPath ?? $0.mountPath }) {
             appendIfSafe(legacyRoot)
         }
-        for volume in offlineVolumes where volume.isMounted {
-            let normalized = DiskEjectionController.standardizedPath(volume.mountPointPath)
+        // Include every mounted volume sharing the same physical disk / APFS container
+        // (even unrecorded sibling partitions or auto-mounted volumes) so ejection checks
+        // match the whole-disk scope of Finder ejection.
+        for mountPath in containerSiblingMountPaths(
+            for: driveMountRoot,
+            in: kernelMountTable
+        ) {
+            appendIfSafe(mountPath)
+        }
+        for mountPath in mountedVolumePaths {
+            let normalized = DiskEjectionController.standardizedPath(mountPath)
             guard normalized != "/", normalized != "/System/Volumes/Data" else { continue }
             if isMountPoint(URL(fileURLWithPath: normalized)) {
                 appendIfSafe(normalized)
@@ -612,7 +791,26 @@ final class OverviewDashboardModel: ObservableObject {
         return targetRoots
     }
 
-    private static func snapshotRunningProcessDescriptors() -> [pid_t: RunningProcessDescriptor] {
+    nonisolated static func containerSiblingMountPaths(
+        for driveMountRoot: String?,
+        in mountTable: [String: String]
+    ) -> [String] {
+        guard let driveMountRoot, !driveMountRoot.isEmpty else { return [] }
+        let normalizedRoot = DiskEjectionController.standardizedPath(driveMountRoot)
+        guard let rootDevice = mountTable.first(where: {
+            DiskEjectionController.standardizedPath($0.value) == normalizedRoot
+        })?.key,
+              let containerPrefix = apfsContainerDevicePrefix(for: rootDevice) else {
+            return []
+        }
+        return mountTable
+            .filter { $0.key.hasPrefix(containerPrefix) }
+            .map { DiskEjectionController.standardizedPath($0.value) }
+            .filter { !$0.isEmpty && $0 != "/" && $0 != "/System/Volumes/Data" }
+            .sorted()
+    }
+
+    static func snapshotRunningProcessDescriptors() -> [pid_t: RunningProcessDescriptor] {
         var runningDescriptors: [pid_t: RunningProcessDescriptor] = [:]
         for app in NSWorkspace.shared.runningApplications where !app.isTerminated {
             let pid = app.processIdentifier
@@ -629,6 +827,52 @@ final class OverviewDashboardModel: ObservableObject {
             )
         }
         return runningDescriptors
+    }
+
+    /// Shared standalone blocker probe used by both the sidebar `DiskEjectionControls`
+    /// and any entry point that does not hold a live `OverviewDashboardModel` instance.
+    static func inspectAppsBlockingEjection(
+        externalDriveURL: URL,
+        legacyImageRecord: AppLibraryImageService.Record?,
+        store: ContainerMountStore = .shared,
+        isMountPoint: @escaping @Sendable (URL) -> Bool = { DiskUtility.isMountPoint($0) },
+        liveAPFSVolumeDiscoverer: @escaping @Sendable (URL) -> [LiveMountedAPFSVolume] = OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for:),
+        kernelMountTableProvider: @escaping @Sendable () -> [String: String] = {
+            (try? DiskUtility.kernelMountTable()) ?? [:]
+        },
+        runner: any ShellCommandRunning = ProcessCommandRunner(),
+        timeout: TimeInterval = 3
+    ) async -> [ActiveExternalApp] {
+        let mounts = (try? store.recordsForInspection().mounts) ?? []
+        let liveVolumes = liveAPFSVolumeDiscoverer(externalDriveURL).filter { !$0.isMisplacedAutoMount }
+        let mountedVolumes = makeOfflineVolumes(
+            from: mounts,
+            extraLiveVolumes: liveVolumes,
+            isMountPoint: isMountPoint
+        ).filter(\.isMounted)
+        let existing = collectWorkspaceActiveExternalApps(
+            externalDriveURL: externalDriveURL,
+            legacyImageRecord: legacyImageRecord,
+            mountedVolumes: mountedVolumes
+        )
+        let targetRoots = collectOpenFileProbeRoots(
+            externalDriveURL: externalDriveURL,
+            legacyImageRecord: legacyImageRecord,
+            mountedVolumePaths: mountedVolumes.map(\.mountPointPath),
+            isMountPoint: isMountPoint,
+            kernelMountTable: kernelMountTableProvider()
+        )
+        guard !targetRoots.isEmpty else { return existing }
+        let runningDescriptors = snapshotRunningProcessDescriptors()
+        return await probeOpenFileHoldingApps(
+            targetRoots: targetRoots,
+            runningDescriptors: runningDescriptors,
+            existingApps: existing,
+            runner: runner,
+            timeout: timeout,
+            ownPID: ProcessInfo.processInfo.processIdentifier,
+            ownBundleID: Bundle.main.bundleIdentifier
+        )
     }
 
     /// On-demand check executed when the user clicks Safe Eject.
@@ -671,7 +915,7 @@ final class OverviewDashboardModel: ObservableObject {
         return resolved
     }
 
-    private nonisolated static func probeOpenFileHoldingApps(
+    nonisolated static func probeOpenFileHoldingApps(
         targetRoots: [String],
         runningDescriptors: [pid_t: RunningProcessDescriptor],
         existingApps: [ActiveExternalApp],
@@ -690,33 +934,55 @@ final class OverviewDashboardModel: ObservableObject {
             ), !result.timedOut, [0, 1].contains(result.status) else {
                 return existingApps
             }
-            let collectedPIDs = Self.parseLsofPIDs(from: result.stdoutText, excludingPID: ownPID)
-            guard !collectedPIDs.isEmpty else { return existingApps }
+            let entries = Self.parseLsofEntries(from: result.stdoutText, excludingPID: ownPID)
+            guard !entries.isEmpty else { return existingApps }
+            let commandNames = Dictionary(uniqueKeysWithValues: entries.map { ($0.pid, $0.command) })
             return Self.resolveHoldingApps(
-                lsofPIDs: collectedPIDs,
+                lsofPIDs: entries.map(\.pid),
                 runningApps: runningDescriptors,
                 parentLookup: Self.parentPID(of:),
                 existingApps: existingApps,
                 ownPID: ownPID,
-                ownBundleIdentifier: ownBundleID
+                ownBundleIdentifier: ownBundleID,
+                commandNames: commandNames,
+                executablePathLookup: Self.executablePath(of:)
             )
         }.value
+    }
+
+    nonisolated static func parseLsofEntries(
+        from stdout: String,
+        excludingPID: pid_t = ProcessInfo.processInfo.processIdentifier
+    ) -> [LsofProcessEntry] {
+        var entries: [LsofProcessEntry] = []
+        var indexByPID: [pid_t: Int] = [:]
+        var currentPID: pid_t?
+        for rawLine in stdout.split(whereSeparator: \.isNewline) {
+            guard let tag = rawLine.first else { continue }
+            if tag == "p" {
+                if let pid = pid_t(rawLine.dropFirst()), pid > 0, pid != excludingPID {
+                    currentPID = pid
+                    if indexByPID[pid] == nil {
+                        indexByPID[pid] = entries.count
+                        entries.append(LsofProcessEntry(pid: pid, command: ""))
+                    }
+                } else {
+                    currentPID = nil
+                }
+            } else if tag == "c", let pid = currentPID, let idx = indexByPID[pid] {
+                if entries[idx].command.isEmpty {
+                    entries[idx] = LsofProcessEntry(pid: pid, command: String(rawLine.dropFirst()))
+                }
+            }
+        }
+        return entries
     }
 
     nonisolated static func parseLsofPIDs(
         from stdout: String,
         excludingPID: pid_t = ProcessInfo.processInfo.processIdentifier
     ) -> [pid_t] {
-        var pids: [pid_t] = []
-        var seen: Set<pid_t> = []
-        for rawLine in stdout.split(whereSeparator: \.isNewline) {
-            guard rawLine.first == "p" else { continue }
-            guard let pid = pid_t(rawLine.dropFirst()), pid > 0, pid != excludingPID else { continue }
-            if seen.insert(pid).inserted {
-                pids.append(pid)
-            }
-        }
-        return pids
+        parseLsofEntries(from: stdout, excludingPID: excludingPID).map(\.pid)
     }
 
     nonisolated static func parentPID(of pid: pid_t) -> pid_t? {
@@ -726,6 +992,57 @@ final class OverviewDashboardModel: ObservableObject {
         guard proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, size) == size else { return nil }
         let ppid = pid_t(info.pbi_ppid)
         return ppid > 0 && ppid != pid ? ppid : nil
+    }
+
+    nonisolated static func executablePath(of pid: pid_t) -> String? {
+        guard pid > 1 else { return nil }
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+        let length = proc_pidpath(pid, &buffer, UInt32(buffer.count))
+        guard length > 0 else { return nil }
+        return String(cString: buffer)
+    }
+
+    nonisolated static func isTrackableBackgroundProcess(
+        pid: pid_t,
+        command: String?,
+        executablePath: String?,
+        runningDescriptor: RunningProcessDescriptor?
+    ) -> Bool {
+        guard pid > 1 else { return false }
+        let ignoredCommands: Set<String> = [
+            "lsof", "mds", "mds_stores", "mdworker", "mdworker_shared", "mdimport",
+            "fseventsd", "revisiond", "quicklookd", "qlmanage", "fileproviderd",
+            "bird", "cloudd", "cfprefsd", "distnoted", "secd", "lsd", "coreservicesd"
+        ]
+        if let command, !command.isEmpty, ignoredCommands.contains(command.lowercased()) {
+            return false
+        }
+        if let executablePath, !executablePath.isEmpty {
+            let normalized = DiskEjectionController.standardizedPath(executablePath)
+            let ignoredPrefixes = [
+                "/System/Library/",
+                "/usr/libexec/",
+                "/sbin/",
+                "/usr/sbin/"
+            ]
+            if ignoredPrefixes.contains(where: { normalized.hasPrefix($0) }) {
+                return false
+            }
+            let base = URL(fileURLWithPath: normalized).lastPathComponent.lowercased()
+            if ignoredCommands.contains(base) {
+                return false
+            }
+        }
+        if let descriptor = runningDescriptor {
+            if let bid = descriptor.bundleIdentifier?.lowercased(),
+               bid.hasPrefix("com.apple."),
+               let path = descriptor.bundlePath,
+               (path.hasPrefix("/System/") || path.hasPrefix("/Library/Apple/")) {
+                return false
+            }
+        }
+        let hasName = !(command ?? "").isEmpty || !(executablePath ?? "").isEmpty
+        return hasName
     }
 
     nonisolated static func outermostAppBundlePath(for path: String?) -> String? {
@@ -746,7 +1063,9 @@ final class OverviewDashboardModel: ObservableObject {
         parentLookup: (pid_t) -> pid_t?,
         existingApps: [ActiveExternalApp],
         ownPID: pid_t = ProcessInfo.processInfo.processIdentifier,
-        ownBundleIdentifier: String? = Bundle.main.bundleIdentifier
+        ownBundleIdentifier: String? = Bundle.main.bundleIdentifier,
+        commandNames: [pid_t: String] = [:],
+        executablePathLookup: (pid_t) -> String? = { _ in nil }
     ) -> [ActiveExternalApp] {
         let ignoredBundleIDs: Set<String> = [
             "com.apple.finder",
@@ -758,14 +1077,20 @@ final class OverviewDashboardModel: ObservableObject {
         ]
         let ownBundleLower = ownBundleIdentifier?.lowercased()
 
-        func isEligible(_ app: RunningProcessDescriptor) -> Bool {
-            guard app.isUserFacing, app.pid != ownPID else { return false }
-            if let bid = app.bundleIdentifier?.lowercased() {
-                if bid == ownBundleLower || ignoredBundleIDs.contains(bid) { return false }
+        func isExcludedSystemOrSelf(_ app: RunningProcessDescriptor) -> Bool {
+            if app.pid == ownPID { return true }
+            if let bid = app.bundleIdentifier?.lowercased(),
+               bid == ownBundleLower || ignoredBundleIDs.contains(bid) {
+                return true
             }
             if let path = app.bundlePath, path.hasPrefix("/System/Library/CoreServices/") {
-                return false
+                return true
             }
+            return false
+        }
+
+        func isEligible(_ app: RunningProcessDescriptor) -> Bool {
+            guard app.isUserFacing, !isExcludedSystemOrSelf(app) else { return false }
             return true
         }
 
@@ -783,12 +1108,19 @@ final class OverviewDashboardModel: ObservableObject {
             var visited: Set<pid_t> = []
             var chosen: RunningProcessDescriptor?
             var chosenOuterBundle: String?
+            var excludedByAncestor = false
 
             for _ in 0..<16 {
                 guard let pid = current, pid > 1, visited.insert(pid).inserted else { break }
+                if pid == ownPID {
+                    chosen = nil
+                    excludedByAncestor = true
+                    break
+                }
                 if let candidate = runningApps[pid] {
-                    if candidate.pid == ownPID || candidate.bundleIdentifier?.lowercased() == ownBundleLower {
+                    if isExcludedSystemOrSelf(candidate) {
                         chosen = nil
+                        excludedByAncestor = true
                         break
                     }
                     let candidateOuter = outermostAppBundlePath(for: candidate.bundlePath)?.lowercased()
@@ -807,21 +1139,51 @@ final class OverviewDashboardModel: ObservableObject {
                 current = parentLookup(pid)
             }
 
-            guard let app = chosen else { continue }
-            if mergedByPID[app.pid] != nil { continue }
-            if let outer = outermostAppBundlePath(for: app.bundlePath)?.lowercased(),
-               coveredOuterBundles.contains(outer) {
-                continue
-            }
-            mergedByPID[app.pid] = ActiveExternalApp(
-                pid: app.pid,
-                name: app.name,
-                bundleIdentifier: app.bundleIdentifier,
-                bundlePath: app.bundlePath,
-                detail: "正在打开外置存储中的文件".localized
-            )
-            if let outer = outermostAppBundlePath(for: app.bundlePath)?.lowercased() {
-                coveredOuterBundles.insert(outer)
+            if excludedByAncestor { continue }
+
+            if let app = chosen {
+                if mergedByPID[app.pid] != nil { continue }
+                if let outer = outermostAppBundlePath(for: app.bundlePath)?.lowercased(),
+                   coveredOuterBundles.contains(outer) {
+                    continue
+                }
+                mergedByPID[app.pid] = ActiveExternalApp(
+                    pid: app.pid,
+                    name: app.name,
+                    bundleIdentifier: app.bundleIdentifier,
+                    bundlePath: app.bundlePath,
+                    detail: "正在打开外置存储中的文件".localized
+                )
+                if let outer = outermostAppBundlePath(for: app.bundlePath)?.lowercased() {
+                    coveredOuterBundles.insert(outer)
+                }
+            } else {
+                guard mergedByPID[rawPID] == nil else { continue }
+                let execPath = executablePathLookup(rawPID)
+                let command = commandNames[rawPID]
+                guard isTrackableBackgroundProcess(
+                    pid: rawPID,
+                    command: command,
+                    executablePath: execPath,
+                    runningDescriptor: runningApps[rawPID]
+                ) else { continue }
+                let displayName: String = {
+                    if let execPath, !execPath.isEmpty {
+                        return URL(fileURLWithPath: execPath).lastPathComponent
+                    }
+                    if let command, !command.isEmpty {
+                        return command
+                    }
+                    return String(rawPID)
+                }()
+                mergedByPID[rawPID] = ActiveExternalApp(
+                    pid: rawPID,
+                    name: displayName,
+                    bundleIdentifier: nil,
+                    bundlePath: execPath,
+                    detail: String(format: "后台进程（PID %d）正在占用外置存储".localized, rawPID),
+                    isBackgroundProcess: true
+                )
             }
         }
 
@@ -859,6 +1221,64 @@ final class OverviewDashboardModel: ObservableObject {
 
         if result.count < limit,
            let genericVolume = volumes.first(where: { ($0.bundleIdentifier ?? "").isEmpty }) {
+            result.append(.volume(genericVolume))
+        }
+
+        return result
+    }
+
+    nonisolated static func prioritizedOnlineVolumes(
+        volumes: [OfflineVolumeEntry],
+        activeApps: [ActiveExternalApp]
+    ) -> [OfflineVolumeEntry] {
+        let activeBundleIDs = Set(
+            activeApps.compactMap { app -> String? in
+                guard let bid = app.bundleIdentifier?.lowercased(), !bid.isEmpty else { return nil }
+                return bid
+            }
+        )
+        return volumes
+            .filter(\.isMounted)
+            .sorted { lhs, rhs in
+                let lhsActive = lhs.bundleIdentifier.map { activeBundleIDs.contains($0.lowercased()) } ?? false
+                let rhsActive = rhs.bundleIdentifier.map { activeBundleIDs.contains($0.lowercased()) } ?? false
+                if lhsActive != rhsActive { return lhsActive }
+                let appOrder = lhs.appName.localizedCaseInsensitiveCompare(rhs.appName)
+                if appOrder != .orderedSame { return appOrder == .orderedAscending }
+                return lhs.directoryName.localizedCaseInsensitiveCompare(rhs.directoryName) == .orderedAscending
+            }
+    }
+
+    nonisolated static func prioritizedOnlineClusterEntries(
+        apps: [ActiveExternalApp],
+        volumes: [OfflineVolumeEntry],
+        limit: Int = 6
+    ) -> [OnlineClusterEntry] {
+        guard limit > 0 else { return [] }
+        var result: [OnlineClusterEntry] = []
+        var seenBundleIDs: Set<String> = []
+        var seenAppKeys: Set<String> = []
+
+        for app in apps {
+            guard result.count < limit else { return result }
+            if let bid = app.bundleIdentifier?.lowercased(), !bid.isEmpty {
+                guard seenBundleIDs.insert(bid).inserted else { continue }
+            } else {
+                let key = app.bundlePath?.lowercased() ?? "pid:\(app.pid)"
+                guard seenAppKeys.insert(key).inserted else { continue }
+            }
+            result.append(.app(app))
+        }
+
+        for volume in volumes where volume.isMounted {
+            guard result.count < limit else { return result }
+            guard let bid = volume.bundleIdentifier?.lowercased(), !bid.isEmpty else { continue }
+            guard seenBundleIDs.insert(bid).inserted else { continue }
+            result.append(.volume(volume))
+        }
+
+        if result.count < limit,
+           let genericVolume = volumes.first(where: { $0.isMounted && ($0.bundleIdentifier ?? "").isEmpty }) {
             result.append(.volume(genericVolume))
         }
 
@@ -917,12 +1337,16 @@ final class OverviewDashboardModel: ObservableObject {
     }
 
     /// Requests graceful termination and waits briefly.
-    /// Regular GUI apps strictly receive `NSRunningApplication.terminate()` only (never force-killed)
-    /// so unsaved user work is never lost. Headless `.appex` extensions (`.prohibited`) ignore
-    /// AppleEvent `terminate()`, so they receive `SIGTERM` first and only escalate to
-    /// `forceTerminate()` if still alive after `extensionForceGracePeriod`.
+    /// - Regular GUI apps strictly receive `NSRunningApplication.terminate()` only (never force-killed)
+    ///   so unsaved user work is never lost.
+    /// - Non-GUI background CLI processes (`backgroundProcessNames`) strictly receive POSIX `SIGTERM`
+    ///   only (never `SIGKILL`) so running tools/scripts can shut down cleanly.
+    /// - Stateless headless `.appex` extensions (`.prohibited`) ignore AppleEvent `terminate()`, so they
+    ///   receive `SIGTERM` first and only escalate to `forceTerminate()` if still alive after
+    ///   `extensionForceGracePeriod`.
     static func terminateApplicationsGracefully(
         targetPIDs: Set<pid_t>,
+        backgroundProcessNames: [pid_t: String] = [:],
         timeout: TimeInterval = 10,
         extensionForceGracePeriod: TimeInterval = 2,
         pollIntervalNanoseconds: UInt64 = 200_000_000,
@@ -945,56 +1369,102 @@ final class OverviewDashboardModel: ObservableObject {
         isKernelAlive: (pid_t) -> Bool = OverviewDashboardModel.defaultIsKernelAlive
     ) async throws {
         guard !targetPIDs.isEmpty else { return }
-        let initialTargets = runningSnapshot().filter { targetPIDs.contains($0.pid) && isKernelAlive($0.pid) }
-        guard !initialTargets.isEmpty else { return }
+        let snapshotByPID = Dictionary(uniqueKeysWithValues: runningSnapshot().map { ($0.pid, $0) })
 
+        var activeTargetPIDs: Set<pid_t> = []
         var extensionPIDs: Set<pid_t> = []
-        for proc in initialTargets {
-            if isHeadlessAppExtension(bundlePath: proc.bundlePath, activationPolicy: proc.activationPolicy) {
-                extensionPIDs.insert(proc.pid)
-                sendSigterm(proc.pid)
-            } else {
-                sendTerminate(proc.pid)
+        for pid in targetPIDs where isKernelAlive(pid) {
+            if let proc = snapshotByPID[pid] {
+                activeTargetPIDs.insert(pid)
+                if isHeadlessAppExtension(bundlePath: proc.bundlePath, activationPolicy: proc.activationPolicy) {
+                    extensionPIDs.insert(pid)
+                    sendSigterm(pid)
+                } else if backgroundProcessNames[pid] != nil {
+                    sendSigterm(pid)
+                } else {
+                    sendTerminate(pid)
+                }
+            } else if backgroundProcessNames[pid] != nil {
+                activeTargetPIDs.insert(pid)
+                sendSigterm(pid)
             }
         }
+        guard !activeTargetPIDs.isEmpty else { return }
 
         let start = Date()
         let deadline = start.addingTimeInterval(timeout)
         let extensionForceDeadline = start.addingTimeInterval(min(timeout, extensionForceGracePeriod))
         var escalatedExtensions = false
 
+        func remainingAliveTargets() -> [(pid: pid_t, name: String)] {
+            let currentSnapshot = Dictionary(uniqueKeysWithValues: runningSnapshot().map { ($0.pid, $0) })
+            var alive: [(pid: pid_t, name: String)] = []
+            for pid in activeTargetPIDs.sorted() where isKernelAlive(pid) {
+                if let proc = currentSnapshot[pid] {
+                    alive.append((pid, proc.name))
+                } else if let bgName = backgroundProcessNames[pid] {
+                    alive.append((pid, bgName))
+                }
+            }
+            return alive
+        }
+
         while Date() < deadline {
             try Task.checkCancellation()
-            let stillAlive = runningSnapshot().filter { targetPIDs.contains($0.pid) && isKernelAlive($0.pid) }
+            let stillAlive = remainingAliveTargets()
             if stillAlive.isEmpty { return }
             if !escalatedExtensions, !extensionPIDs.isEmpty, Date() >= extensionForceDeadline {
                 escalatedExtensions = true
-                for proc in stillAlive where extensionPIDs.contains(proc.pid) {
-                    sendForceTerminate(proc.pid)
+                for item in stillAlive where extensionPIDs.contains(item.pid) {
+                    sendForceTerminate(item.pid)
                 }
             }
             try await Task.sleep(nanoseconds: pollIntervalNanoseconds)
         }
 
-        let remaining = runningSnapshot()
-            .filter { targetPIDs.contains($0.pid) && isKernelAlive($0.pid) }
-            .map(\.name)
+        let remaining = remainingAliveTargets().map(\.name)
         if !remaining.isEmpty {
             throw ManualSparseCompactService.CompactError.appsStillRunning(remaining)
         }
     }
 
     /// Requests graceful termination and waits briefly. Never force-kills an app
-    /// that may still hold unsaved work.
-    func requestGracefulQuit(for apps: [ActiveExternalApp], timeout: TimeInterval = 10) async throws {
+    /// or background CLI process that may still hold unsaved work.
+    static func requestGracefulQuit(for apps: [ActiveExternalApp], timeout: TimeInterval = 10) async throws {
         guard !apps.isEmpty else { return }
-        try await Self.terminateApplicationsGracefully(
+        let bgNames = Dictionary(
+            uniqueKeysWithValues: apps.filter(\.isBackgroundProcess).map { ($0.pid, $0.name) }
+        )
+        try await terminateApplicationsGracefully(
             targetPIDs: Set(apps.map(\.pid)),
+            backgroundProcessNames: bgNames,
             timeout: timeout
         )
     }
 
+    func requestGracefulQuit(for apps: [ActiveExternalApp], timeout: TimeInterval = 10) async throws {
+        try await Self.requestGracefulQuit(for: apps, timeout: timeout)
+    }
+
     func quitSingleApp(_ app: ActiveExternalApp) {
+        if app.isBackgroundProcess {
+            let pid = app.pid
+            let name = app.name
+            Task { [weak self] in
+                try? await Self.terminateApplicationsGracefully(
+                    targetPIDs: [pid],
+                    backgroundProcessNames: [pid: name],
+                    timeout: 3
+                )
+                guard let self, let inputs = self.lastRefreshInputs else { return }
+                self.refreshActiveExternalApps(
+                    externalDriveURL: inputs.externalDriveURL,
+                    legacyImageRecord: inputs.legacyImageRecord,
+                    suppressVolumeAccess: inputs.suppressVolumeAccess
+                )
+            }
+            return
+        }
         guard let running = NSRunningApplication(processIdentifier: app.pid), !running.isTerminated else { return }
         let realBundlePath = running.bundleURL?.standardizedFileURL.path
         if Self.isHeadlessAppExtension(bundlePath: realBundlePath, activationPolicy: running.activationPolicy) {
@@ -1056,20 +1526,32 @@ final class OverviewDashboardModel: ObservableObject {
         if isOnline && !inputs.suppressVolumeAccess {
             persistNetworkFlag(computed.detectedNetworkShare, for: targetKey)
         }
-        refreshActiveExternalApps(
-            externalDriveURL: inputs.externalDriveURL,
-            legacyImageRecord: inputs.legacyImageRecord,
-            suppressVolumeAccess: inputs.suppressVolumeAccess
+        let interventionUUIDs = Set(computed.inspection.remountInterventions.keys.map { $0.uppercased() })
+        let excludedReconnectIDs = Set(
+            computed.inspection.mounts
+                .filter {
+                    $0.imageHealth == .maintenance
+                        || (!isMountPoint($0.mountPointURL) && interventionUUIDs.contains($0.volumeUUID.uppercased()))
+                }
+                .map(\.id)
         )
+        let reconnectCandidates = offlineVolumes.filter { !excludedReconnectIDs.contains($0.id) }
         updateReconnectWindow(
             targetKey: targetKey,
             isOnline: isOnline,
             suppressVolumeAccess: inputs.suppressVolumeAccess,
-            volumes: offlineVolumes
+            volumes: reconnectCandidates
+        )
+        refreshActiveExternalApps(
+            externalDriveURL: inputs.externalDriveURL,
+            legacyImageRecord: inputs.legacyImageRecord,
+            suppressVolumeAccess: inputs.suppressVolumeAccess,
+            includeOpenFileProbe: reconnectProgress == nil
         )
         attentionItems = makeAttentionItems(
             inspection: computed.inspection,
             drive: computed.drive,
+            categories: computed.categories,
             externalApps: inputs.externalApps,
             suppressVolumeAccess: inputs.suppressVolumeAccess,
             activeLegacyImage: computed.activeLegacyImage,
@@ -1201,6 +1683,32 @@ final class OverviewDashboardModel: ObservableObject {
 
     // MARK: - Reconnect window
 
+    /// Called when the user explicitly clicks "立即重挂载" so the Overview switches straight
+    /// into the reconnect progress state while `OperationMaintenance` acquires `operation.lock`.
+    func beginManualReconnectWatch(for externalDriveURL: URL?) {
+        guard let externalDriveURL, drive?.isOnline == true, reconnectProgress == nil else { return }
+        let targetKey = externalDriveURL.standardizedFileURL.path
+        let excludedIDs = Set(
+            ((try? store.recordsForInspection().mounts) ?? [])
+                .filter { $0.imageHealth == .maintenance }
+                .map(\.id)
+        )
+        let candidates = offlineVolumes.filter { !excludedIDs.contains($0.id) }
+        let mountedCount = candidates.filter(\.isMounted).count
+        guard !candidates.isEmpty, mountedCount < candidates.count else { return }
+        reconnectNotice = nil
+        initialProbeAttemptedTargets.insert(targetKey)
+        startReconnectWindow(
+            targetKey: targetKey,
+            volumes: candidates,
+            mountedCount: mountedCount,
+            initialGrace: min(reconnectGraceDuration, max(initialReconnectProbeDuration, 5)),
+            didTransitionOnline: false,
+            startedWithActivity: true,
+            startedWithLockHeld: remountActiveProvider()
+        )
+    }
+
     private func updateReconnectWindow(
         targetKey: String?,
         isOnline: Bool,
@@ -1211,23 +1719,80 @@ final class OverviewDashboardModel: ObservableObject {
             cancelReconnectWindow()
             return
         }
-        if reconnectTargetKey != targetKey {
+        if let activeTarget = reconnectTargetKey, activeTarget != targetKey {
             cancelReconnectWindow()
         }
+
         let previous = lastKnownOnlineByTarget[targetKey]
         lastKnownOnlineByTarget[targetKey] = isOnline
-        // A first observation has no transition to react to.
-        guard previous == false, isOnline, !suppressVolumeAccess, reconnectProgress == nil else { return }
+
+        guard isOnline, !suppressVolumeAccess else {
+            cancelReconnectWindow()
+            if !isOnline {
+                lastObservedMountedCountByTarget.removeValue(forKey: targetKey)
+                initialProbeAttemptedTargets.remove(targetKey)
+            }
+            return
+        }
+
         let totalCount = volumes.count
         let mountedCount = volumes.filter(\.isMounted).count
+        let previousMountedCount = lastObservedMountedCountByTarget[targetKey]
+        lastObservedMountedCountByTarget[targetKey] = mountedCount
+
+        if reconnectProgress != nil {
+            if totalCount == 0 {
+                cancelReconnectWindow()
+            } else if mountedCount == totalCount {
+                finishReconnectWindow(totalCount: totalCount, mountedCount: mountedCount, isPartial: false)
+            } else {
+                reconnectProgress = Self.makeReconnectProgress(volumes: volumes, mountedCount: mountedCount)
+            }
+            return
+        }
+
         guard totalCount > 0, mountedCount < totalCount else { return }
-        startReconnectWindow(targetKey: targetKey, volumes: volumes, mountedCount: mountedCount)
+
+        let didTransitionOnline = (previous == false)
+        let remountActive = remountActiveProvider()
+        let mountedCountIncreased = previousMountedCount.map { mountedCount > $0 } ?? false
+        let shouldProbeOnFirstOpen = (previous == nil
+            && agentReadyProvider()
+            && !initialProbeAttemptedTargets.contains(targetKey))
+
+        if didTransitionOnline || remountActive || mountedCountIncreased {
+            initialProbeAttemptedTargets.insert(targetKey)
+            startReconnectWindow(
+                targetKey: targetKey,
+                volumes: volumes,
+                mountedCount: mountedCount,
+                initialGrace: reconnectGraceDuration,
+                didTransitionOnline: didTransitionOnline,
+                startedWithActivity: remountActive || mountedCountIncreased,
+                startedWithLockHeld: remountActive
+            )
+        } else if shouldProbeOnFirstOpen {
+            initialProbeAttemptedTargets.insert(targetKey)
+            startReconnectWindow(
+                targetKey: targetKey,
+                volumes: volumes,
+                mountedCount: mountedCount,
+                initialGrace: min(reconnectGraceDuration, initialReconnectProbeDuration),
+                didTransitionOnline: false,
+                startedWithActivity: false,
+                startedWithLockHeld: false
+            )
+        }
     }
 
     private func startReconnectWindow(
         targetKey: String,
         volumes: [OfflineVolumeEntry],
-        mountedCount: Int
+        mountedCount: Int,
+        initialGrace: TimeInterval,
+        didTransitionOnline: Bool,
+        startedWithActivity: Bool,
+        startedWithLockHeld: Bool
     ) {
         reconnectGraceTask?.cancel()
         reconnectTargetKey = targetKey
@@ -1235,25 +1800,65 @@ final class OverviewDashboardModel: ObservableObject {
 
         let entries = volumes
         let pollNanoseconds = UInt64(max(0, reconnectPollInterval) * 1_000_000_000)
-        let deadline = Date().addingTimeInterval(reconnectGraceDuration)
+        let startedAt = Date()
+        let maxDeadline = startedAt.addingTimeInterval(max(reconnectMaxDuration, reconnectGraceDuration))
+        let postLockGrace = min(reconnectGraceDuration, reconnectPostLockGraceDuration)
+
         reconnectGraceTask = Task { [weak self] in
             guard let self else { return }
-            while Date() < deadline {
+            var lastMountedCount = mountedCount
+            var lastActivityAt = startedAt
+            var observedProgress = startedWithActivity
+            var everSawLockHeld = startedWithLockHeld
+
+            while Date() < maxDeadline {
                 try? await Task.sleep(nanoseconds: pollNanoseconds)
                 if Task.isCancelled { return }
+                let now = Date()
                 let current = self.reevaluated(entries)
                 let mounted = current.filter(\.isMounted).count
+                self.lastObservedMountedCountByTarget[targetKey] = mounted
                 if mounted == current.count {
                     self.finishReconnectWindow(totalCount: current.count, mountedCount: mounted, isPartial: false)
                     return
                 }
                 self.reconnectProgress = Self.makeReconnectProgress(volumes: current, mountedCount: mounted)
+
+                let lockHeldNow = self.remountActiveProvider()
+                if mounted > lastMountedCount {
+                    lastMountedCount = mounted
+                    lastActivityAt = now
+                    observedProgress = true
+                }
+                if lockHeldNow {
+                    lastActivityAt = now
+                    observedProgress = true
+                    everSawLockHeld = true
+                    continue
+                }
+
+                let stallBudget: TimeInterval
+                if everSawLockHeld {
+                    stallBudget = postLockGrace
+                } else if observedProgress {
+                    stallBudget = self.reconnectGraceDuration
+                } else {
+                    stallBudget = initialGrace
+                }
+                if now.timeIntervalSince(lastActivityAt) >= stallBudget {
+                    break
+                }
             }
             let current = self.reevaluated(entries)
+            let mounted = current.filter(\.isMounted).count
+            self.lastObservedMountedCountByTarget[targetKey] = mounted
+            let isPartial = mounted < current.count
+            let showNotice = !isPartial || didTransitionOnline || observedProgress || everSawLockHeld
             self.finishReconnectWindow(
                 totalCount: current.count,
-                mountedCount: current.filter(\.isMounted).count,
-                isPartial: true
+                mountedCount: mounted,
+                isPartial: isPartial,
+                showNotice: showNotice
             )
         }
     }
@@ -1285,26 +1890,33 @@ final class OverviewDashboardModel: ObservableObject {
         )
     }
 
-    private func finishReconnectWindow(totalCount: Int, mountedCount: Int, isPartial: Bool) {
+    private func finishReconnectWindow(
+        totalCount: Int,
+        mountedCount: Int,
+        isPartial: Bool,
+        showNotice: Bool = true
+    ) {
         reconnectGraceTask = nil
         reconnectTargetKey = nil
         reconnectProgress = nil
-        if isPartial {
-            reconnectNotice = ReconnectNotice(
-                text: String(
-                    format: "已接回 %d/%d 项，%d 项待处理".localized,
-                    mountedCount,
-                    totalCount,
-                    totalCount - mountedCount
-                ),
-                isPartial: true
-            )
-        } else {
-            reconnectNotice = ReconnectNotice(
-                text: String(format: "已全部接回（共 %d 项）".localized, totalCount),
-                isPartial: false
-            )
-            scheduleReconnectNoticeDismiss()
+        if showNotice {
+            if isPartial {
+                reconnectNotice = ReconnectNotice(
+                    text: String(
+                        format: "已接回 %d/%d 项，%d 项待处理".localized,
+                        mountedCount,
+                        totalCount,
+                        totalCount - mountedCount
+                    ),
+                    isPartial: true
+                )
+            } else {
+                reconnectNotice = ReconnectNotice(
+                    text: String(format: "已全部接回（共 %d 项）".localized, totalCount),
+                    isPartial: false
+                )
+                scheduleReconnectNoticeDismiss()
+            }
         }
         if let inputs = lastRefreshInputs {
             refresh(
@@ -1339,6 +1951,7 @@ final class OverviewDashboardModel: ObservableObject {
     private func makeAttentionItems(
         inspection: ContainerMountStore.Inspection,
         drive: DriveSnapshot?,
+        categories: [CategorySummary],
         externalApps: [AppItem],
         suppressVolumeAccess: Bool,
         activeLegacyImage: AppLibraryImageService.Record?,
@@ -1348,12 +1961,49 @@ final class OverviewDashboardModel: ObservableObject {
         var items: [AttentionItem] = []
         let canTouchVolume = drive?.isOnline == true && !suppressVolumeAccess
 
+        let passphraseAdviceMessage = SparseBundleRecoveryAdvisor.advice(
+            for: BackingVolumeError.passphraseRequired(volumeUUID: "")
+        )?.message
+        let dirtyBlockedAdviceMessage = SparseBundleRecoveryAdvisor.advice(
+            for: BackingVolumeError.dirtyImageBlocked(volumeUUID: "", summary: "")
+        )?.message
+
+        // Identify unmounted sparsebundles that specifically require an interactive unlock
+        // or confirmed filesystem repair so Overview surfaces direct actions without double-reporting.
+        let passphraseBlockedMounts = inspection.mounts.filter { record in
+            guard record.effectiveBackingEngine == .sparseBundle,
+                  record.isEncrypted == true,
+                  !isMountPoint(record.mountPointURL) else { return false }
+            let intervention = inspection.remountInterventions[record.volumeUUID.uppercased()]
+            if let intervention, let passphraseAdviceMessage, intervention == passphraseAdviceMessage {
+                return true
+            }
+            return !hasStoredPassphrase(record.volumeUUID)
+        }
+        let passphraseBlockedIDs = Set(passphraseBlockedMounts.map(\.id))
+        let passphraseBlockedUUIDs = Set(passphraseBlockedMounts.map { $0.volumeUUID.uppercased() })
+
+        let repairNeededMounts = inspection.mounts.filter { record in
+            guard record.effectiveBackingEngine == .sparseBundle,
+                  !passphraseBlockedIDs.contains(record.id),
+                  !isMountPoint(record.mountPointURL) else { return false }
+            guard let intervention = inspection.remountInterventions[record.volumeUUID.uppercased()],
+                  let dirtyBlockedAdviceMessage else { return false }
+            return intervention == dirtyBlockedAdviceMessage
+        }
+        let repairNeededIDs = Set(repairNeededMounts.map(\.id))
+        let repairNeededUUIDs = Set(repairNeededMounts.map { $0.volumeUUID.uppercased() })
+        let dedicatedInterventionUUIDs = passphraseBlockedUUIDs.union(repairNeededUUIDs)
+
         // 1. Migration ledger still needs a decision.
         let unremoved = inspection.transfers.filter { $0.retainedCopyRemovedAt == nil }
+        let remainingInterventionCount = inspection.remountInterventions.keys.filter {
+            !dedicatedInterventionUUIDs.contains($0.uppercased())
+        }.count
         let attentionCount = unremoved.filter(\.needsAttention).count
             + inspection.cleanups.count
             + inspection.preservedMaterials.count
-            + inspection.remountInterventions.count
+            + remainingInterventionCount
         if inspection.validationError != nil || attentionCount > 0 {
             let title = inspection.validationError != nil
                 ? "迁移记录存在待核对冲突".localized
@@ -1370,9 +2020,53 @@ final class OverviewDashboardModel: ObservableObject {
             ))
         }
 
-        // 2. Sparse images that were not detached cleanly.
-        let dirtyMounts = inspection.mounts.filter {
-            $0.effectiveBackingEngine == .sparseBundle && $0.imageHealth == .dirty
+        // 1b. Encrypted sparsebundles whose passphrase is not in this Mac's Keychain.
+        if let firstLocked = passphraseBlockedMounts.first {
+            let preview = passphraseBlockedMounts.prefix(3)
+                .map { Self.stripAppSuffix($0.appName) }
+                .joined(separator: "、")
+            items.append(AttentionItem(
+                kind: .sparsePassphraseRequired,
+                iconName: "lock.shield",
+                title: String(format: "%d 个加密稀疏映像需要输入密码解锁".localized, passphraseBlockedMounts.count),
+                detail: String(format: "%@ · 本机钥匙串未保存口令，输入一次后将自动记住".localized, preview),
+                actionTitle: canTouchVolume ? "输入密码解锁".localized : "等待连接外置盘".localized,
+                action: .unlockSparseImage(firstLocked),
+                isActionEnabled: canTouchVolume,
+                isProminent: true
+            ))
+        }
+
+        // 1c. Sparsebundles that failed read-only fsck_apfs and require confirmed repair.
+        if let firstCorrupt = repairNeededMounts.first {
+            let imageLabel = firstCorrupt.imagePath
+                .map { URL(fileURLWithPath: $0).lastPathComponent } ?? Self.stripAppSuffix(firstCorrupt.appName)
+            items.append(AttentionItem(
+                kind: .sparseRepairNeeded,
+                iconName: "wrench.and.screwdriver",
+                title: String(format: "%d 个稀疏磁盘映像完整性检查未通过".localized, repairNeededMounts.count),
+                detail: String(format: "%@ · 为防数据损坏已阻止挂载，建议先备份映像再执行修复".localized, imageLabel),
+                actionTitle: canTouchVolume ? "修复数据镜像".localized : "等待连接外置盘".localized,
+                action: .repairSparseImage(firstCorrupt),
+                isActionEnabled: canTouchVolume,
+                isProminent: true
+            ))
+        }
+
+        // 2. Sparse images that were not detached cleanly (only while currently unmounted;
+        // a mounted sparsebundle holds `.dirty` as its normal active-write flag until cleanly detached).
+        let dirtyMounts = inspection.mounts.filter { record in
+            guard record.effectiveBackingEngine == .sparseBundle,
+                  record.imageHealth == .dirty,
+                  !passphraseBlockedIDs.contains(record.id),
+                  !repairNeededIDs.contains(record.id),
+                  !isMountPoint(record.mountPointURL) else {
+                return false
+            }
+            if canTouchVolume && reconnectProgress != nil {
+                return inspection.remountInterventions[record.volumeUUID.uppercased()] != nil
+            }
+            return true
         }
         var dirtyIDs = Set<String>()
         if !dirtyMounts.isEmpty {
@@ -1392,11 +2086,41 @@ final class OverviewDashboardModel: ObservableObject {
             ))
         }
 
+        // 2b. Sparse images approaching their virtual capacity ceiling (>= 85%).
+        let nearLimitImages = categories
+            .first(where: { $0.kind == .sparseImages })?
+            .sparseImages
+            .filter(\.isNearCapacityCeiling) ?? []
+        if canTouchVolume, let firstNearLimit = nearLimitImages.first,
+           let ceilingBytes = firstNearLimit.virtualCapacityBytes {
+            let ceilingText = LocalizedByteCountFormatter.string(fromByteCount: ceilingBytes)
+            let usedText = LocalizedByteCountFormatter.string(fromByteCount: firstNearLimit.usedBytesForCeiling)
+            items.append(AttentionItem(
+                kind: .sparseCapacityNearLimit,
+                iconName: "externaldrive.badge.plus",
+                title: nearLimitImages.count == 1
+                    ? "稀疏磁盘映像即将达到容量上限".localized
+                    : String(format: "%d 个稀疏磁盘映像即将达到容量上限".localized, nearLimitImages.count),
+                detail: String(
+                    format: "%@ · 已用约 %@ / 上限 %@，建议扩大上限以免写入失败".localized,
+                    firstNearLimit.displayName,
+                    usedText,
+                    ceilingText
+                ),
+                actionTitle: "扩大上限".localized,
+                action: .expandSparseImage(firstNearLimit),
+                isActionEnabled: true,
+                isProminent: false
+            ))
+        }
+
         // 3. Volumes that stayed unmounted while the drive is connected.
         if canTouchVolume && reconnectProgress == nil {
             let unmounted = inspection.mounts.filter { record in
                 !dirtyIDs.contains(record.id)
-                    && record.imageHealth != .dirty
+                    && !passphraseBlockedIDs.contains(record.id)
+                    && !repairNeededIDs.contains(record.id)
+                    && !(record.effectiveBackingEngine == .sparseBundle && record.imageHealth == .dirty)
                     && record.imageHealth != .maintenance
                     && !isMountPoint(record.mountPointURL)
             }
@@ -1530,6 +2254,7 @@ final class OverviewDashboardModel: ObservableObject {
         suppressVolumeAccess: Bool,
         previousDrive: DriveSnapshot? = nil,
         knownNetworkFlag: Bool = false,
+        isMountPoint: @Sendable (URL) -> Bool = { DiskUtility.isMountPoint($0) },
         liveAPFSVolumeDiscoverer: @Sendable (URL) -> [LiveMountedAPFSVolume] = OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for:)
     ) -> ComputedSnapshot {
         let localSpace = StorageSpaceSnapshot.read(at: URL(fileURLWithPath: "/System/Volumes/Data"))
@@ -1689,7 +2414,7 @@ final class OverviewDashboardModel: ObservableObject {
         // 2. Physical APFS Data Volumes (ledger records + live mounted AppPorts-* APFS volumes on same container)
         let totalPhysicalCount = physicalMounts.count + liveExtraAPFSVolumes.count
         if totalPhysicalCount > 0 {
-            let ledgerOnlineCount = physicalMounts.filter { DiskUtility.isMountPoint($0.mountPointURL) }.count
+            let ledgerOnlineCount = physicalMounts.filter { isMountPoint($0.mountPointURL) }.count
             let onlineCount = ledgerOnlineCount + liveExtraAPFSVolumes.count
             let cleanName: (String) -> String = { raw in
                 raw.hasSuffix(".app") ? String(raw.dropLast(4)) : raw
@@ -1700,13 +2425,13 @@ final class OverviewDashboardModel: ObservableObject {
             let detail: String
             if onlineCount == totalPhysicalCount {
                 detail = previewNames.isEmpty
-                    ? "原生 APFS 卷直接挂载，删除文件即刻腾出空间".localized
-                    : String(format: "%@ 等 · 性能无损，删文件即刻腾出空间".localized, previewNames)
+                    ? "原生 APFS 卷直接挂载".localized
+                    : String(format: "%@ 等 · 性能无损".localized, previewNames)
             } else {
                 detail = String(format: "在线 %d/%d 项 · 原生 APFS 卷直接挂载".localized, onlineCount, totalPhysicalCount)
             }
             let ledgerItems = physicalMounts.map { rec in
-                let mounted = DiskUtility.isMountPoint(rec.mountPointURL)
+                let mounted = isMountPoint(rec.mountPointURL)
                 return DetailItem(
                     id: rec.id,
                     title: "\(cleanName(rec.appName)) · \(rec.mountPointURL.lastPathComponent)",
@@ -1738,8 +2463,13 @@ final class OverviewDashboardModel: ObservableObject {
 
         // 3. Sparse Disk Image OR Legacy App Library Image (only if active legacy image or sparse mounts > 0)
         if let legacy = activeLegacyImage {
-            let imageURL = URL(fileURLWithPath: legacy.imagePath)
+            let resolvedLegacy = (try? AppLibraryImageRecovery.resolveLocalImage(legacy)) ?? legacy
+            let imageURL = URL(fileURLWithPath: resolvedLegacy.imagePath)
             let bandsBytes = SparseBundleCommandSet.bandsPhysicalBytes(bundleURL: imageURL)
+            let virtualCapacityBytes = SparseBundleCommandSet.readVirtualCapacityBytes(bundleURL: imageURL)
+            let capacityStatus = virtualCapacityBytes.map {
+                SparseBundleCommandSet.VirtualCapacityStatus(virtualCapacityBytes: $0, usedBytes: bandsBytes)
+            }
             let sizeText = bandsBytes > 0 ? LocalizedByteCountFormatter.string(fromByteCount: bandsBytes) : nil
             let imageName = imageURL.lastPathComponent
             let detail = legacyChildMounts.isEmpty
@@ -1750,9 +2480,31 @@ final class OverviewDashboardModel: ObservableObject {
                     id: rec.id,
                     title: "\(rec.appName) · \(rec.mountPointURL.lastPathComponent)",
                     subtitle: rec.mountPointPath.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
-                    status: DiskUtility.isMountPoint(rec.mountPointURL) ? "在线".localized : "离线".localized
+                    status: isMountPoint(rec.mountPointURL) ? "在线".localized : "离线".localized
                 )
             }
+            let hostCapacity = SparseBundleCommandSet.hostStorageCapacity(for: imageURL)
+            let legacyActionItem = SparseImageActionItem(
+                id: "library:\(imageURL.path)",
+                displayName: imageName,
+                imagePath: imageURL.path,
+                bandsBytes: bandsBytes,
+                virtualCapacityBytes: virtualCapacityBytes,
+                usedBytesForCeiling: bandsBytes,
+                isNearCapacityCeiling: capacityStatus?.isNearCeiling == true,
+                recommendedExpandedGiB: virtualCapacityBytes.map {
+                    SparseBundleCommandSet.recommendedExpandedCapacityGiB(
+                        currentCapacityBytes: $0,
+                        usedBytes: bandsBytes,
+                        bandsPhysicalBytes: bandsBytes,
+                        host: hostCapacity
+                    )
+                },
+                memberCount: max(1, legacyChildMounts.count),
+                isEncrypted: false,
+                compactTarget: .appLibraryImage(resolvedLegacy),
+                revealURL: imageURL
+            )
             categories.append(CategorySummary(
                 kind: .sparseImages,
                 title: "应用库映像".localized,
@@ -1763,28 +2515,104 @@ final class OverviewDashboardModel: ObservableObject {
                     ? "1 个映像".localized
                     : String(format: "%d 项".localized, legacyChildMounts.count),
                 sizeText: sizeText,
-                compactTarget: .appLibraryImage(legacy),
+                compactTarget: legacyActionItem.compactTarget,
+                sparseImages: [legacyActionItem],
                 revealURL: imageURL,
                 items: items
             ))
         } else if !sparseMounts.isEmpty {
-            let groupedPaths = Array(Set(sparseMounts.compactMap(\.imagePath))).sorted()
-            let primaryImagePath = groupedPaths.first
-            let totalBandsBytes = groupedPaths.reduce(Int64(0)) { acc, path in
-                acc + SparseBundleCommandSet.bandsPhysicalBytes(bundleURL: URL(fileURLWithPath: path))
+            let poolsByID = Dictionary(uniqueKeysWithValues: inspection.pools.map { ($0.id, $0) })
+            var membersByPath: [String: [ContainerMountRecord]] = [:]
+            for rec in sparseMounts {
+                let effectivePath = SparseBundleBackend.resolveLocalImageURL(
+                    imagePath: rec.imagePath,
+                    backingVolumeUUID: rec.backingVolumeUUID,
+                    imageRelativePath: rec.imageRelativePath
+                )?.path ?? rec.imagePath
+                guard let effectivePath, !effectivePath.isEmpty else { continue }
+                membersByPath[effectivePath, default: []].append(rec)
             }
+            let groupedPaths = membersByPath.keys.sorted()
+            let sparseImageEntries: [SparseImageActionItem] = groupedPaths.compactMap { path in
+                guard let members = membersByPath[path], !members.isEmpty else { return nil }
+                let imageURL = URL(fileURLWithPath: path)
+                let bandsBytes = SparseBundleCommandSet.bandsPhysicalBytes(bundleURL: imageURL)
+                let virtualCapacityBytes = SparseBundleCommandSet.readVirtualCapacityBytes(bundleURL: imageURL)
+                let poolID = members.first?.poolID
+                let hostCapacity = SparseBundleCommandSet.hostStorageCapacity(for: imageURL)
+                let liveMountedUsed: Int64? = members.first(where: { isMountPoint($0.mountPointURL) }).flatMap { mountedMember in
+                    guard let values = try? mountedMember.mountPointURL.resourceValues(
+                        forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey]
+                    ),
+                          let total = values.volumeTotalCapacity,
+                          let avail = values.volumeAvailableCapacity,
+                          total > 0 else { return nil }
+                    return Int64(max(0, total - avail))
+                }
+                let logicalUsed: Int64
+                if let poolID, let pool = poolsByID[poolID] {
+                    logicalUsed = pool.lastKnownLogicalUsedBytes ?? 0
+                } else {
+                    logicalUsed = members.reduce(Int64(0)) { $0 + ($1.lastKnownLogicalUsedBytes ?? 0) }
+                }
+                // Prefer live APFS container usage when mounted, then last measured logical usage
+                // when detached (so unreclaimed dead bands trigger compact, not false expand),
+                // falling back to physical bands only when no logical usage has been recorded.
+                let usedForCeiling = liveMountedUsed ?? (logicalUsed > 0 ? logicalUsed : bandsBytes)
+                let capacityStatus = virtualCapacityBytes.map {
+                    SparseBundleCommandSet.VirtualCapacityStatus(virtualCapacityBytes: $0, usedBytes: usedForCeiling)
+                }
+                let encrypted = members.contains { $0.isEncrypted == true }
+                return SparseImageActionItem(
+                    id: "data:\(path)",
+                    displayName: imageURL.lastPathComponent,
+                    imagePath: path,
+                    bandsBytes: bandsBytes,
+                    virtualCapacityBytes: virtualCapacityBytes,
+                    usedBytesForCeiling: usedForCeiling,
+                    isNearCapacityCeiling: capacityStatus?.isNearCeiling == true,
+                    recommendedExpandedGiB: virtualCapacityBytes.map {
+                        SparseBundleCommandSet.recommendedExpandedCapacityGiB(
+                            currentCapacityBytes: $0,
+                            usedBytes: usedForCeiling,
+                            bandsPhysicalBytes: bandsBytes,
+                            host: hostCapacity
+                        )
+                    },
+                    memberCount: members.count,
+                    isEncrypted: encrypted,
+                    compactTarget: .managedDataImage(
+                        imagePath: path,
+                        poolID: poolID,
+                        volumeUUIDs: members.map(\.volumeUUID),
+                        isEncrypted: encrypted
+                    ),
+                    revealURL: imageURL
+                )
+            }
+
+            let primaryImage = sparseImageEntries.first
+            let totalBandsBytes = sparseImageEntries.reduce(Int64(0)) { $0 + $1.bandsBytes }
             let totalLogical = inspection.pools.reduce(Int64(0)) { acc, pool in
                 acc + (pool.lastKnownLogicalUsedBytes ?? 0)
             } + sparseMounts.filter { $0.poolID == nil }.reduce(Int64(0)) { acc, rec in
                 acc + (rec.lastKnownLogicalUsedBytes ?? 0)
             }
             let reclaimable = totalLogical > 0 ? max(0, totalBandsBytes - totalLogical) : 0
-            let hasDirty = sparseMounts.contains { $0.imageHealth == .dirty }
-            let imageLabel = primaryImagePath.map { URL(fileURLWithPath: $0).lastPathComponent } ?? "AppPorts.sparsebundle"
+            let hasDirty = sparseMounts.contains { $0.imageHealth == .dirty && !isMountPoint($0.mountPointURL) }
+            let hasNearLimit = sparseImageEntries.contains(where: \.isNearCapacityCeiling)
+            let imageLabel: String
+            if sparseImageEntries.count > 1 {
+                imageLabel = String(format: "%d 个稀疏映像".localized, sparseImageEntries.count)
+            } else {
+                imageLabel = primaryImage?.displayName ?? "AppPorts.sparsebundle"
+            }
 
             let detail: String
             if hasDirty {
                 detail = String(format: "%@ · 检测到异常断开，挂载前会自动只读检查".localized, imageLabel)
+            } else if hasNearLimit {
+                detail = String(format: "%@ · 容量接近虚拟上限，建议扩容".localized, imageLabel)
             } else if reclaimable >= 512 * 1024 * 1024 {
                 detail = String(
                     format: "%@ · 可回收约 %@".localized,
@@ -1795,26 +2623,17 @@ final class OverviewDashboardModel: ObservableObject {
                 detail = String(format: "%@ · 按实际写入占用空间".localized, imageLabel)
             }
 
-            let compactTarget: ManualSparseCompactService.Target? = primaryImagePath.map { path in
-                let members = sparseMounts.filter { $0.imagePath == path }
-                let poolID = members.first?.poolID
-                let encrypted = members.first?.isEncrypted == true
-                return .managedDataImage(
-                    imagePath: path,
-                    poolID: poolID,
-                    volumeUUIDs: members.map(\.volumeUUID),
-                    isEncrypted: encrypted
-                )
-            }
-
             let items = sparseMounts.map { rec in
+                let mounted = isMountPoint(rec.mountPointURL)
                 let status: String
                 if rec.imageHealth == .maintenance {
                     status = "维护中".localized
+                } else if mounted {
+                    status = "在线".localized
                 } else if rec.imageHealth == .dirty {
                     status = "待检查".localized
                 } else {
-                    status = DiskUtility.isMountPoint(rec.mountPointURL) ? "在线".localized : "离线".localized
+                    status = "离线".localized
                 }
                 return DetailItem(
                     id: rec.id,
@@ -1826,13 +2645,14 @@ final class OverviewDashboardModel: ObservableObject {
             categories.append(CategorySummary(
                 kind: .sparseImages,
                 title: "稀疏磁盘映像".localized,
-                badge: hasDirty ? "待检查".localized : nil,
+                badge: hasDirty ? "待检查".localized : (hasNearLimit ? "接近上限".localized : nil),
                 detail: detail,
                 count: sparseMounts.count,
                 countText: String(format: "%d 项".localized, sparseMounts.count),
                 sizeText: totalBandsBytes > 0 ? LocalizedByteCountFormatter.string(fromByteCount: totalBandsBytes) : nil,
-                compactTarget: compactTarget,
-                revealURL: primaryImagePath.map { URL(fileURLWithPath: $0) },
+                compactTarget: primaryImage?.compactTarget,
+                sparseImages: sparseImageEntries,
+                revealURL: primaryImage?.revealURL,
                 items: items
             ))
         }

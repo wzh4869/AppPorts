@@ -43,7 +43,7 @@ final class AppLibraryImageController: ObservableObject {
 
     func remount(onReady: @escaping (URL) -> Void) {
         guard AppInstallationLocation.confirmIfNeeded() else { return }
-        perform(onReady: onReady) { self.record }
+        perform(onReady: onReady, notifiesRemount: true) { self.record }
     }
 
     func restoreIfSelected(onReady: @escaping (URL) -> Void) {
@@ -52,7 +52,7 @@ final class AppLibraryImageController: ObservableObject {
         guard !attemptedRestore, AppLibraryImageRecovery.selectedRecord(defaults: defaults) != nil,
               !AppOperationState.shared.isBusy else { return }
         attemptedRestore = true
-        perform(onReady: onReady, resumesImage: false) { AppLibraryImageRecovery.selectedRecord(defaults: self.defaults) }
+        perform(onReady: onReady, resumesImage: false, notifiesRemount: true) { AppLibraryImageRecovery.selectedRecord(defaults: self.defaults) }
     }
 
     private func save(_ record: AppLibraryImageService.Record) throws {
@@ -60,7 +60,7 @@ final class AppLibraryImageController: ObservableObject {
         self.record = record
     }
 
-    private func perform(onReady: @escaping (URL) -> Void, resumesImage: Bool = true,
+    private func perform(onReady: @escaping (URL) -> Void, resumesImage: Bool = true, notifiesRemount: Bool = false,
                          prepare: @escaping () async throws -> AppLibraryImageService.Record?) {
         let operations = AppOperationState.shared
         guard !isWorking, let token = operations.begin() else { return }
@@ -77,6 +77,8 @@ final class AppLibraryImageController: ObservableObject {
                 return
             }
             defer { lock.release() }
+            var remountSession: RemountNotificationSession?
+            var notifiedImageName: String?
             do {
                 try AppInstallationLocation.require()
                 // The agent may have rebased or upgraded the record while we waited.
@@ -84,8 +86,29 @@ final class AppLibraryImageController: ObservableObject {
                 guard let record = try await prepare() else { return }
                 let pauses = DiskEjectionPauseStore()
                 if !resumesImage, try pauses.snapshot().blocksImage(record) { return }
+                if notifiesRemount {
+                    let point = URL(fileURLWithPath: record.libraryPath ?? record.mountPath)
+                    let actualUUID = try? await self.service.currentMountedUUID(at: point)
+                    let alreadyMounted = record.volumeUUID.map { actualUUID?.caseInsensitiveCompare($0) == .orderedSame } ?? false
+                    if !alreadyMounted,
+                       let resolved = try? await self.service.files.resolved(record),
+                       (try? await self.service.files.inspect(.source(resolved)).value) == true {
+                        let name = AppLibraryImageRecovery.displayName(for: resolved)
+                        let session = RemountNotificationSession(allowsAuthorizationPrompt: true)
+                        await session.beginLibraryImageIfNeeded(imageName: name)
+                        remountSession = session
+                        notifiedImageName = name
+                    }
+                }
                 let mounted = try await self.service.mount(record)
                 try self.save(mounted.record)
+                if let remountSession, let notifiedImageName {
+                    await remountSession.recordLibraryImageOutcome(
+                        imageName: notifiedImageName,
+                        succeeded: true,
+                        flushImmediately: true
+                    )
+                }
                 if resumesImage { try pauses.resumeImage(mounted.record) }
                 // Persist selection before registering the agent; SwiftUI's
                 // onChange callback may otherwise run after this operation ends.
@@ -94,6 +117,13 @@ final class AppLibraryImageController: ObservableObject {
                 self.defaults.synchronize()
                 ContainerMountAgentInstaller.installIfNeeded()
             } catch let pending as ShellCommandUnconfirmedTermination {
+                if let remountSession, let notifiedImageName {
+                    await remountSession.recordLibraryImageOutcome(
+                        imageName: notifiedImageName,
+                        succeeded: false,
+                        flushImmediately: true
+                    )
+                }
                 self.errorMessage = pending.localizedDescription
                 // A deadline is not proof that an image writer stopped. Keep
                 // the shared operation token until its process actually exits.
@@ -101,6 +131,13 @@ final class AppLibraryImageController: ObservableObject {
                     await Task.detached { try? await Task.sleep(nanoseconds: 1_000_000_000) }.value
                 }
             } catch {
+                if let remountSession, let notifiedImageName {
+                    await remountSession.recordLibraryImageOutcome(
+                        imageName: notifiedImageName,
+                        succeeded: false,
+                        flushImmediately: true
+                    )
+                }
                 self.errorMessage = error.localizedDescription
                 AppLogger.shared.logContext("应用库映像操作失败", details: [("error", error.localizedDescription)], level: "ERROR")
             }

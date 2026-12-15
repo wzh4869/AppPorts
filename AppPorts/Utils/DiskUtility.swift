@@ -555,6 +555,69 @@ struct DiskUtility: Sendable {
         return try Self.parseVolumeStateSnapshot(plist, mounts: Self.kernelMountTable())
     }
 
+    /// In-memory snapshot of one mounted remote/network filesystem from `getmntinfo_r_np`.
+    /// `sessionID` combines boot session UUID with the kernel's per-mount `f_fsid`,
+    /// mirroring physical disk `connectionID` without issuing any network I/O.
+    struct NetworkMountSession: Equatable, Sendable {
+        let mountPath: String
+        let mountSource: String
+        let fsType: String
+        let sessionID: String
+        let sanitizedShareURL: String?
+    }
+
+    /// Derives a sanitized share URL purely from kernel `statfs` fields (never touches
+    /// the network and never retains credentials).
+    static func sanitizedNetworkShareURL(fsType: String, mountSource: String) -> String? {
+        guard fsType.lowercased() == "smbfs", mountSource.hasPrefix("//") else { return nil }
+        let raw = "smb:" + mountSource
+        let candidate = URL(string: raw)
+            ?? raw.addingPercentEncoding(withAllowedCharacters: .urlFragmentAllowed).flatMap(URL.init(string:))
+        guard let candidate else { return nil }
+        return AppLibraryImageRecovery.sanitizedShareURL(candidate)?.absoluteString
+    }
+
+    /// Reads mounted network shares from the in-memory kernel mount table (`MNT_NOWAIT`).
+    /// Never stalls on unreachable SMB servers.
+    static func kernelNetworkMountSessions() throws -> [NetworkMountSession] {
+        var entries: UnsafeMutablePointer<statfs>?
+        let count = getmntinfo_r_np(&entries, MNT_NOWAIT)
+        guard count > 0, let entries else {
+            throw Failure.unexpectedOutput(command: "getmntinfo", output: "Mount inventory unavailable")
+        }
+        defer { free(entries) }
+        guard let bootSession = ExternalDiskInventory.currentBootSessionUUID(), !bootSession.isEmpty else {
+            throw Failure.unexpectedOutput(command: "kern.bootsessionuuid", output: "Boot session unavailable")
+        }
+        var sessions: [NetworkMountSession] = []
+        for index in 0..<Int(count) {
+            var entry = entries[index]
+            guard (entry.f_flags & UInt32(MNT_LOCAL)) == 0 else { continue }
+            let mountPath = withUnsafePointer(to: &entry.f_mntonname) {
+                $0.withMemoryRebound(to: CChar.self, capacity: Int(MNAMELEN)) { String(cString: $0) }
+            }
+            let normalizedPath = DiskEjectionController.standardizedPath(mountPath)
+            guard normalizedPath.hasPrefix("/"),
+                  normalizedPath != "/",
+                  normalizedPath != "/System/Volumes/Data" else { continue }
+            let mountSource = withUnsafePointer(to: &entry.f_mntfromname) {
+                $0.withMemoryRebound(to: CChar.self, capacity: Int(MNAMELEN)) { String(cString: $0) }
+            }
+            let fsType = withUnsafePointer(to: &entry.f_fstypename) {
+                $0.withMemoryRebound(to: CChar.self, capacity: Int(MFSTYPENAMELEN)) { String(cString: $0) }
+            }
+            let sessionID = "\(bootSession):\(entry.f_fsid.val.0):\(entry.f_fsid.val.1)"
+            sessions.append(NetworkMountSession(
+                mountPath: normalizedPath,
+                mountSource: mountSource,
+                fsType: fsType,
+                sessionID: sessionID,
+                sanitizedShareURL: sanitizedNetworkShareURL(fsType: fsType, mountSource: mountSource)
+            ))
+        }
+        return sessions
+    }
+
     /// A fresh, caller-owned kernel snapshot includes hidden mounts and APFS
     /// snapshots, even after a bridge keeps its IOMedia object following eject.
     static func kernelMountTable() throws -> [String: String] {

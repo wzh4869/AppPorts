@@ -102,18 +102,29 @@ enum AppLibraryImageRecovery {
             }
     }
 
+    static func displayName(for record: AppLibraryImageService.Record) -> String {
+        let mountName = URL(fileURLWithPath: record.libraryPath ?? record.mountPath).lastPathComponent
+        if !mountName.isEmpty && mountName != "Volumes" && mountName != "/" {
+            return mountName
+        }
+        let imageName = URL(fileURLWithPath: record.imagePath).deletingPathExtension().lastPathComponent
+        return imageName.isEmpty ? "AppPorts" : imageName
+    }
+
     /// Caller holds OperationLock. Failure retains the selected record for the next launchd tick.
     static func recoverSelected(
         defaults: UserDefaults = .standard,
         service: AppLibraryImageService = AppLibraryImageService(),
         runner: any ShellCommandRunning = ProcessCommandRunner(),
         ejection: DiskEjectionPauseStore.Snapshot = .init(pauses: []),
+        notificationSession: RemountNotificationSession? = nil,
         findShare: ((URL) async throws -> URL?)? = nil,
         connect: (URL) async throws -> Void = { try await connectShare($0) }
     ) async {
         guard let original = selectedRecord(defaults: defaults) else { return }
         var record = original
         let expectedRecord = original
+        var notifiedLibraryName: String?
         do {
             guard !ejection.blocksImage(record) else { return }
             let shareLocation = findShare ?? { try await service.files.mountedShare(for: $0) }
@@ -150,19 +161,42 @@ enum AppLibraryImageRecovery {
             guard selectedRecord(defaults: defaults) == expectedRecord else { return }
             // Existing portals refer to the previously selected library path.
             record.mountPath = original.libraryPath ?? original.mountPath
+            if let notificationSession, !alreadyMounted {
+                // Confirm the backing `.sparsebundle` is actually reachable before announcing
+                // remount start so offline drives produce zero notifications.
+                let source = try await service.files.inspect(.source(record))
+                guard source.value == true else { throw CocoaError(.fileReadNoSuchFile) }
+                let name = Self.displayName(for: record)
+                notifiedLibraryName = name
+                await notificationSession.beginLibraryImageIfNeeded(imageName: name)
+            }
             let mounted = try await service.mount(record)
             guard mounted.libraryURL.path == (original.libraryPath ?? original.mountPath) else {
                 throw CocoaError(.fileWriteFileExists)
             }
-            guard selectedRecord(defaults: defaults) == expectedRecord else { return }
+            guard selectedRecord(defaults: defaults) == expectedRecord else {
+                if let notifiedLibraryName, let notificationSession {
+                    await notificationSession.recordLibraryImageOutcome(imageName: notifiedLibraryName, succeeded: nil)
+                }
+                return
+            }
             try save(mounted.record, defaults: defaults)
+            if let notifiedLibraryName, let notificationSession {
+                await notificationSession.recordLibraryImageOutcome(imageName: notifiedLibraryName, succeeded: true)
+            }
         } catch let pending as ShellCommandUnconfirmedTermination {
+            if let notifiedLibraryName, let notificationSession {
+                await notificationSession.recordLibraryImageOutcome(imageName: notifiedLibraryName, succeeded: false)
+            }
             AppLogger.shared.log("后台应用库映像进程尚未退出，等待结束后释放操作锁", level: "WARN")
             // Keep the caller's cross-process lock until any writer actually exits.
             while (try? ProcessCommandRunner.isRunning(pending.process)) != false {
                 await Task.detached { try? await Task.sleep(nanoseconds: 1_000_000_000) }.value
             }
         } catch {
+            if let notifiedLibraryName, let notificationSession {
+                await notificationSession.recordLibraryImageOutcome(imageName: notifiedLibraryName, succeeded: false)
+            }
             AppLogger.shared.logContext("后台应用库映像恢复未完成，稍后重试",
                 details: [("error", error.localizedDescription)], level: "WARN")
         }
