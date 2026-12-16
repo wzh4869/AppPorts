@@ -267,6 +267,37 @@ struct LeftoverDataVolumeTests {
         #expect(!FileManager.default.fileExists(atPath: emptyMount.path))
         #expect(try store.recordsForInspection().mounts.isEmpty)
     }
+
+    @Test("defaultMeasureSizeBytes never leaks host container capacity for non-mount directories")
+    func measureSizeIgnoresNonMountDirectoryAndFallsBack() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-LeftoverSize-\(UUID().uuidString)", isDirectory: true)
+        let mountDir = root.appendingPathComponent("FakeMount", isDirectory: true)
+        try FileManager.default.createDirectory(at: mountDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let withoutLogical = ContainerMountRecord(
+            appName: "Ghost.app",
+            bundleIdentifier: "com.example.ghost",
+            dataDirType: DataDirType.caches.rawValue,
+            mountPointPath: mountDir.path,
+            volumeUUID: UUID().uuidString.uppercased(),
+            volumeName: "AppPorts-Ghost",
+            externalRootPath: root.path
+        )
+        #expect(LeftoverDataVolumeService.mountedVolumeUsedBytes(at: mountDir) == nil)
+        #expect(LeftoverDataVolumeService.defaultMeasureSizeBytes(for: withoutLogical, isMounted: true) == nil)
+
+        var withLogical = withoutLogical
+        withLogical.lastKnownLogicalUsedBytes = 244_838_400
+        #expect(LeftoverDataVolumeService.defaultMeasureSizeBytes(for: withLogical, isMounted: true) == 244_838_400)
+
+        let rootUsed = LeftoverDataVolumeService.mountedVolumeUsedBytes(
+            at: URL(fileURLWithPath: "/"),
+            isMountPoint: { _ in true }
+        )
+        #expect((rootUsed ?? 0) > 0)
+    }
 }
 
 final class LeftoverVolumeRenderTests: XCTestCase {

@@ -290,13 +290,8 @@ enum LeftoverDataVolumeService {
 
     static func defaultMeasureSizeBytes(for record: ContainerMountRecord, isMounted: Bool) -> Int64? {
         if isMounted,
-           let values = try? record.mountPointURL.resourceValues(
-               forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey]
-           ),
-           let total = values.volumeTotalCapacity,
-           let avail = values.volumeAvailableCapacity,
-           total > 0 {
-            return Int64(max(0, total - avail))
+           let used = mountedVolumeUsedBytes(at: record.mountPointURL) {
+            return used
         }
         if let logical = record.lastKnownLogicalUsedBytes, logical > 0 {
             return logical
@@ -311,6 +306,30 @@ enum LeftoverDataVolumeService {
             return bytes > 0 ? bytes : nil
         }
         return nil
+    }
+
+    /// Reads the individual volume's space in use (`ATTR_VOL_SPACEUSED` / APFS `CapacityInUse`)
+    /// rather than `volumeTotalCapacity - volumeAvailableCapacity`, which on space-sharing APFS
+    /// containers returns the entire container's used space instead of the subvolume's own usage.
+    static func mountedVolumeUsedBytes(
+        at url: URL,
+        isMountPoint: (URL) -> Bool = { DiskUtility.isMountPoint($0) }
+    ) -> Int64? {
+        guard isMountPoint(url) else { return nil }
+        var attrList = attrlist()
+        attrList.bitmapcount = UInt16(ATTR_BIT_MAP_COUNT)
+        attrList.volattr = UInt32(ATTR_VOL_INFO) | UInt32(ATTR_VOL_SPACEUSED)
+        var buffer = [UInt8](repeating: 0, count: 16)
+        let status = url.path.withCString { cPath in
+            buffer.withUnsafeMutableBytes { rawBuffer in
+                getattrlist(cPath, &attrList, rawBuffer.baseAddress, rawBuffer.count, UInt32(FSOPT_NOFOLLOW))
+            }
+        }
+        guard status == 0 else { return nil }
+        let length = buffer.withUnsafeBytes { $0.load(fromByteOffset: 0, as: UInt32.self) }
+        guard length >= 12 else { return nil }
+        let used = buffer.withUnsafeBytes { $0.loadUnaligned(fromByteOffset: 4, as: Int64.self) }
+        return used > 0 ? used : nil
     }
 }
 
