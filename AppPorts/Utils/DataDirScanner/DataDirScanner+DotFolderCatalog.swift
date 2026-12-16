@@ -95,37 +95,49 @@ extension DataDirScanner {
             name: "Trae IDE 数据",
             relativePath: ".trae",
             priority: .optional,
-            description: "字节跳动 Trae IDE 运行数据"
+            description: "字节跳动 Trae IDE 运行数据",
+            associatedAppBundleIdentifiers: ["com.trae.app"],
+            associatedAppNames: ["Trae.app"]
         ),
         KnownDotFolder(
             name: "Trae CN 数据",
             relativePath: ".trae-cn",
             priority: .optional,
-            description: "字节跳动 Trae IDE 国内版数据"
+            description: "字节跳动 Trae IDE 国内版数据",
+            associatedAppBundleIdentifiers: ["cn.trae.app"],
+            associatedAppNames: ["Trae CN.app"]
         ),
         KnownDotFolder(
             name: "Trae AICC 数据",
             relativePath: ".trae-aicc",
             priority: .optional,
-            description: "字节跳动 Trae AICC 数据"
+            description: "字节跳动 Trae AICC 数据",
+            associatedAppBundleIdentifiers: ["com.trae.aicc", "com.trae.app", "cn.trae.app"],
+            associatedAppNames: ["Trae AICC.app", "Trae.app", "Trae CN.app"]
         ),
         KnownDotFolder(
             name: "MarsCode 数据",
             relativePath: ".marscode",
             priority: .optional,
-            description: "字节跳动 MarsCode IDE 数据"
+            description: "字节跳动 MarsCode IDE 数据",
+            associatedAppBundleIdentifiers: ["com.marscode.desktop"],
+            associatedAppNames: ["MarsCode.app"]
         ),
         KnownDotFolder(
             name: "CodeBuddy 数据",
             relativePath: ".codebuddy",
             priority: .optional,
-            description: "腾讯 CodeBuddy AI 助手数据"
+            description: "腾讯 CodeBuddy AI 助手数据",
+            associatedAppBundleIdentifiers: ["com.tencent.codebuddy"],
+            associatedAppNames: ["CodeBuddy.app"]
         ),
         KnownDotFolder(
             name: "CodeBuddy CN 数据",
             relativePath: ".codebuddycn",
             priority: .optional,
-            description: "腾讯 CodeBuddy 国内版数据"
+            description: "腾讯 CodeBuddy 国内版数据",
+            associatedAppBundleIdentifiers: ["com.tencent.codebuddycn"],
+            associatedAppNames: ["CodeBuddy CN.app"]
         ),
         KnownDotFolder(
             name: "Qwen 数据",
@@ -143,25 +155,33 @@ extension DataDirScanner {
             name: "Antigravity 数据",
             relativePath: ".gemini/antigravity",
             priority: .optional,
-            description: "Antigravity 会话、产物与插件运行数据"
+            description: "Antigravity 会话、产物与插件运行数据",
+            associatedAppBundleIdentifiers: ["com.google.antigravity"],
+            associatedAppNames: ["Antigravity.app"]
         ),
         KnownDotFolder(
             name: "Antigravity IDE 数据",
             relativePath: ".gemini/antigravity-ide",
             priority: .optional,
-            description: "Antigravity IDE 历史会话与浏览器录制数据"
+            description: "Antigravity IDE 历史会话与浏览器录制数据",
+            associatedAppBundleIdentifiers: ["com.google.antigravity-ide"],
+            associatedAppNames: ["Antigravity IDE.app"]
         ),
         KnownDotFolder(
             name: "WorkBuddy 运行时",
             relativePath: ".workbuddy/binaries",
             priority: .optional,
-            description: "WorkBuddy 内置 Node.js 与 Python 运行时"
+            description: "WorkBuddy 内置 Node.js 与 Python 运行时",
+            associatedAppBundleIdentifiers: ["com.tencent.workbuddy.mac"],
+            associatedAppNames: ["WorkBuddy.app"]
         ),
         KnownDotFolder(
             name: "WorkBuddy 插件",
             relativePath: ".workbuddy/plugins",
             priority: .optional,
-            description: "WorkBuddy 已安装的插件与扩展数据"
+            description: "WorkBuddy 已安装的插件与扩展数据",
+            associatedAppBundleIdentifiers: ["com.tencent.workbuddy.mac"],
+            associatedAppNames: ["WorkBuddy.app"]
         ),
 
         // ── 浏览器 / 测试自动化 ───────────────────────────────────

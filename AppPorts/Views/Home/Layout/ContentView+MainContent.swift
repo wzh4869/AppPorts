@@ -61,6 +61,7 @@ extension ContentView {
                     OverviewDashboardView(
                         externalDriveURL: externalDriveURL,
                         externalApps: externalApps,
+                        localApps: localApps,
                         onSelectExternalDrive: { _ = openPanelForExternalDrive() },
                         onOpenAppsTab: { mainTab = .apps },
                         onOpenSettingsTab: { mainTab = .settings },

@@ -402,6 +402,41 @@ final class ContainerMountStore: @unchecked Sendable {
         }
     }
 
+    /// Removes a mount record after its backing volume has been explicitly deleted
+    /// as a leftover/uninstalled-app volume. Refuses while any active transfer,
+    /// legacy cleanup, or preserved recovery material still references it.
+    func removeLeftoverMount(_ record: ContainerMountRecord) throws {
+        try mutate { current in
+            guard let existing = current.mounts.first(where: {
+                $0.mountPointPath == record.mountPointPath
+                    && self.sameUUID($0.volumeUUID, record.volumeUUID)
+            }) else {
+                throw StoreError.conflict("Leftover mount record no longer exists")
+            }
+            let hasBlockingTransfer = current.transfers.contains { transfer in
+                let samePath = DataPathTopology.relationship(transfer.originalPath, record.mountPointPath) == .same
+                let sameUUID = self.sameUUID(transfer.createdVolumeUUID, record.volumeUUID)
+                    || self.sameUUID(transfer.sourceIdentity.volumeUUID, record.volumeUUID)
+                    || self.sameUUID(transfer.recoveryMountRecord?.volumeUUID, record.volumeUUID)
+                guard samePath || sameUUID else { return false }
+                return !transfer.isDataSwitchComplete || (transfer.retainedCopyRemovedAt == nil && transfer.needsAttention)
+            }
+            let hasBlockingCleanup = current.cleanups.contains { cleanup in
+                DataPathTopology.relationship(cleanup.mountRecord.mountPointPath, record.mountPointPath) == .same
+                    || DataPathTopology.relationship(cleanup.localPath, record.mountPointPath) == .same
+                    || self.sameUUID(cleanup.mountRecord.volumeUUID, record.volumeUUID)
+            }
+            let hasBlockingMaterial = current.preservedMaterials.contains { material in
+                DataPathTopology.relationship(material.originalPath, record.mountPointPath) == .same
+                    || self.sameUUID(material.volumeUUID, record.volumeUUID)
+            }
+            guard !hasBlockingTransfer, !hasBlockingCleanup, !hasBlockingMaterial else {
+                throw StoreError.conflict("Leftover volume still has pending recovery or cleanup records")
+            }
+            current.mounts.removeAll { $0 == existing }
+        }
+    }
+
     // Existing schema-2 callers remain source compatible; they do not gain verified baselines.
     func recordMigration(_ record: ContainerMountRecord, cleanup: ContainerCleanupRecord) throws {
         try mutate { current in

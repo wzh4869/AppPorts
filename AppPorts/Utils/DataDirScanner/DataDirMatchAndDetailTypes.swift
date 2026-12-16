@@ -19,13 +19,17 @@ struct KnownDotFolder {
     let isMigratable: Bool
     let nonMigratableReason: String?
     let checksEscapingRelativeSymlinks: Bool
+    let associatedAppBundleIdentifiers: [String]
+    let associatedAppNames: [String]
 
     init(name: String, relativePath: String,
          priority: DataDirPriority = .recommended,
          description: String,
          isMigratable: Bool = true,
          nonMigratableReason: String? = nil,
-         checksEscapingRelativeSymlinks: Bool = false) {
+         checksEscapingRelativeSymlinks: Bool = false,
+         associatedAppBundleIdentifiers: [String] = [],
+         associatedAppNames: [String] = []) {
         self.name = name
         self.relativePath = relativePath
         self.priority = priority
@@ -33,6 +37,8 @@ struct KnownDotFolder {
         self.isMigratable = isMigratable
         self.nonMigratableReason = nonMigratableReason
         self.checksEscapingRelativeSymlinks = checksEscapingRelativeSymlinks
+        self.associatedAppBundleIdentifiers = associatedAppBundleIdentifiers
+        self.associatedAppNames = associatedAppNames
     }
 }
 

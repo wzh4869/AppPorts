@@ -21,6 +21,7 @@ struct OverviewDashboardView: View {
 
     let externalDriveURL: URL?
     let externalApps: [AppItem]
+    let localApps: [AppItem]
     let onSelectExternalDrive: () -> Void
     let onOpenAppsTab: () -> Void
     let onOpenSettingsTab: () -> Void
@@ -49,6 +50,7 @@ struct OverviewDashboardView: View {
     init(
         externalDriveURL: URL?,
         externalApps: [AppItem],
+        localApps: [AppItem] = [],
         onSelectExternalDrive: @escaping () -> Void,
         onOpenAppsTab: @escaping () -> Void,
         onOpenSettingsTab: @escaping () -> Void,
@@ -71,6 +73,7 @@ struct OverviewDashboardView: View {
     ) {
         self.externalDriveURL = externalDriveURL
         self.externalApps = externalApps
+        self.localApps = localApps
         self.onSelectExternalDrive = onSelectExternalDrive
         self.onOpenAppsTab = onOpenAppsTab
         self.onOpenSettingsTab = onOpenSettingsTab
@@ -92,6 +95,7 @@ struct OverviewDashboardView: View {
         _isDropTargeted = State(initialValue: initialDropTargeted)
     }
     @State private var activeSheet: OverviewSheet?
+    @State private var leftoverDeleteRequest: WarningSheetRequest?
     @State private var isQuittingAppsForCompact = false
     @State private var isQuittingAppsForEject = false
     @State private var isCheckingEjectBlockers = false
@@ -107,6 +111,7 @@ struct OverviewDashboardView: View {
 
     private enum OverviewSheet: Identifiable {
         case pendingRecovery
+        case leftoverVolumes
         case eject(EjectGracefulQuitPrompt)
         case compact(CompactPrompt)
         case expand(ExpandPrompt)
@@ -116,6 +121,7 @@ struct OverviewDashboardView: View {
         var id: String {
             switch self {
             case .pendingRecovery: return "pending-recovery"
+            case .leftoverVolumes: return "leftover-volumes"
             case .eject(let prompt): return "eject-\(prompt.id.uuidString)"
             case .compact(let prompt): return "compact-\(prompt.id.uuidString)"
             case .expand(let prompt): return "expand-\(prompt.id.uuidString)"
@@ -184,7 +190,7 @@ struct OverviewDashboardView: View {
         let imagePausePaths = diskEjection.imagePauses.map(\.imagePath).joined(separator: ",")
         let appsTotalBytes = externalApps.reduce(Int64(0)) { $0 + max(0, $1.sizeBytes) }
         let driveIDs = driveRegistry.drives.map { "\($0.id):\($0.path)" }.joined(separator: ",")
-        return "\(externalDriveURL?.path ?? "")-\(externalApps.count)-\(appsTotalBytes)-\(operations.recordsRevision)-\(libraryImages.record?.imagePath ?? "")-\(pauseIDs)-\(imagePausePaths)-\(isTargetSuppressed)-\(driveIDs)"
+        return "\(externalDriveURL?.path ?? "")-\(localApps.count)-\(externalApps.count)-\(appsTotalBytes)-\(operations.recordsRevision)-\(libraryImages.record?.imagePath ?? "")-\(pauseIDs)-\(imagePausePaths)-\(isTargetSuppressed)-\(driveIDs)"
     }
 
     private func refreshActiveExternalApps(debounceNanoseconds: UInt64 = 120_000_000) {
@@ -215,6 +221,7 @@ struct OverviewDashboardView: View {
         })
         model.refresh(
             externalDriveURL: externalDriveURL,
+            localApps: localApps,
             externalApps: externalApps,
             legacyImageRecord: libraryImages.record,
             suppressVolumeAccess: isTargetSuppressed,
@@ -413,6 +420,14 @@ struct OverviewDashboardView: View {
             switch sheet {
             case .pendingRecovery:
                 DataMigrationTaskRecoveryView()
+            case .leftoverVolumes:
+                LeftoverVolumesSheet(
+                    items: model.leftoverVolumes,
+                    onCancel: { activeSheet = nil },
+                    onDeleteSelected: { selected in
+                        presentLeftoverDeleteWarning(for: selected)
+                    }
+                )
             case .eject(let prompt):
                 EjectGracefulQuitConfirmationSheet(
                     apps: prompt.apps,
@@ -461,6 +476,7 @@ struct OverviewDashboardView: View {
                 )
             }
         }
+        .warningSheet($leftoverDeleteRequest)
         .alert(
             "总览".localized,
             isPresented: Binding(
@@ -658,6 +674,8 @@ struct OverviewDashboardView: View {
             activeSheet = .repairSparse(record)
         case .expandSparseImage(let item):
             prepareExpandPrompt(for: item)
+        case .openLeftoverVolumesSheet:
+            activeSheet = .leftoverVolumes
         case .recheckAndRemount:
             model.beginManualReconnectWatch(for: externalDriveURL)
             onRefreshAll()
@@ -2284,6 +2302,154 @@ struct OverviewDashboardView: View {
                 },
                 completion: {
                     triggerModelRefresh()
+                }
+            )
+        }
+    }
+
+    private func presentLeftoverDeleteWarning(for items: [LeftoverDataVolumeItem]) {
+        guard !items.isEmpty else { return }
+        activeSheet = nil
+        DispatchQueue.main.async {
+            leftoverDeleteRequest = Self.makeLeftoverDeleteWarningRequest(
+                for: items,
+                onCancel: {
+                    DispatchQueue.main.async {
+                        if activeSheet == nil && !model.leftoverVolumes.isEmpty {
+                            activeSheet = .leftoverVolumes
+                        }
+                    }
+                },
+                onConfirm: {
+                    startDeletingLeftoverVolumes(items)
+                }
+            )
+        }
+    }
+
+    static func makeLeftoverDeleteWarningRequest(
+        for items: [LeftoverDataVolumeItem],
+        onCancel: @escaping () -> Void = {},
+        onConfirm: @escaping () -> Void = {}
+    ) -> WarningSheetRequest {
+        let title = items.count == 1
+            ? "永久删除遗留数据卷？".localized
+            : String(format: "永久删除 %d 个遗留数据卷？".localized, items.count)
+
+        let totalSizeBytes = items.compactMap(\.sizeBytes).reduce(0, +)
+        var bullets: [WarningBullet] = []
+        for item in items.prefix(3) {
+            let sizePart = item.formattedSize.map { " (\($0))" } ?? ""
+            let line = "\(item.displayAppName) · \(item.record.volumeName)\(sizePart)\n\(item.shortMountPointPath)"
+            bullets.append(WarningBullet("externaldrive.badge.xmark", line))
+        }
+        if items.count > 3 {
+            if totalSizeBytes > 0 {
+                let totalText = LocalizedByteCountFormatter.string(fromByteCount: totalSizeBytes)
+                bullets.append(WarningBullet(
+                    "ellipsis.circle",
+                    String(format: "共 %d 个遗留数据卷，合计约 %@".localized, items.count, totalText)
+                ))
+            } else {
+                bullets.append(WarningBullet(
+                    "ellipsis.circle",
+                    String(format: "共 %d 个遗留数据卷".localized, items.count)
+                ))
+            }
+        }
+        bullets.append(WarningBullet(
+            "trash.slash.fill",
+            "不会将数据迁回本机；外置卷与其中全部数据将立即永久销毁，删完后没有任何备份也无法恢复。".localized
+        ))
+        bullets.append(WarningBullet(
+            "checklist",
+            "同时清理 AppPorts 挂载记录、外置快捷方式与自动挂载配置；若本地路径仍有残余文件不会被删除。".localized
+        ))
+
+        return WarningSheetRequest(
+            title: title,
+            icon: "exclamationmark.triangle.fill",
+            tint: .red,
+            intro: "删完就没有了！请确认你不再需要以下遗留数据卷中的任何历史数据：".localized,
+            bullets: bullets,
+            acknowledgementTitle: "我已了解数据将被永久删除且无法恢复".localized,
+            cancelTitle: "取消".localized,
+            onCancel: onCancel,
+            actions: [
+                WarningAction(
+                    "永久删除".localized,
+                    style: .destructive,
+                    isDefault: false,
+                    requiresAcknowledgement: true,
+                    handler: onConfirm
+                )
+            ]
+        )
+    }
+
+    private func startDeletingLeftoverVolumes(_ items: [LeftoverDataVolumeItem]) {
+        guard !items.isEmpty else { return }
+        Task { @MainActor in
+            let safety = DataOperationSafety()
+            for item in items where DiskUtility.isMountPoint(item.record.mountPointURL) {
+                do {
+                    let writers = try await safety.detectWriterProcessesForOperation(at: item.record.mountPointURL)
+                    if !writers.isEmpty {
+                        let allowed = await WriterInterventionPanel.shared.present(
+                            targetPath: item.record.mountPointPath,
+                            processes: writers
+                        )
+                        guard allowed else { return }
+                    }
+                } catch {
+                    model.errorMessage = "无法检查目录是否被占用，已停止操作：".localized + item.record.mountPointPath
+                    return
+                }
+            }
+
+            let paths = items.flatMap { item -> [URL] in
+                var urls = [item.record.mountPointURL, URL(fileURLWithPath: item.record.externalRootPath)]
+                if let imagePath = item.record.imagePath {
+                    urls.append(URL(fileURLWithPath: imagePath))
+                }
+                return urls
+            }
+            let resources = MigrationResources(paths: paths, keys: ["all-file-operations"])
+            let title = items.count == 1
+                ? String(format: "删除遗留数据卷 · %@".localized, items[0].displayAppName)
+                : String(format: "删除 %d 个遗留数据卷".localized, items.count)
+
+            let successMessage = items.count == 1
+                ? String(format: "已永久删除「%@」的遗留数据卷".localized, items[0].displayAppName)
+                : String(format: "已永久删除 %d 个遗留数据卷".localized, items.count)
+
+            MigrationTaskCenter.shared.submit(
+                title: title,
+                category: .directories,
+                resources: resources,
+                operation: { progress in
+                    let migrator = BackingEngineWiring.migrator()
+                    for (index, item) in items.enumerated() {
+                        progress.update(FileCopier.Progress(
+                            copiedBytes: Int64(index),
+                            totalBytes: Int64(items.count),
+                            currentFile: String(
+                                format: "正在删除「%@」(%d/%d)…".localized,
+                                item.displayAppName,
+                                index + 1,
+                                items.count
+                            ),
+                            showsByteProgress: false,
+                            stage: .cleaning
+                        ))
+                        try await migrator.deleteLeftoverVolume(record: item.record)
+                    }
+                    return nil
+                },
+                completion: {
+                    model.statusNotice = successMessage
+                    onRefreshAll()
+                    triggerModelRefresh(immediateOnSwitch: true)
                 }
             )
         }

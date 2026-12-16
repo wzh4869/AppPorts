@@ -122,6 +122,7 @@ final class OverviewDashboardModel: ObservableObject {
         case sparseCapacityNearLimit
         case unmountedVolumes
         case orphanedVolumes
+        case leftoverVolumes
         case agentDisabled
         case signatureIssue
 
@@ -133,6 +134,7 @@ final class OverviewDashboardModel: ObservableObject {
         case unlockSparseImage(ContainerMountRecord)
         case repairSparseImage(ContainerMountRecord)
         case expandSparseImage(SparseImageActionItem)
+        case openLeftoverVolumesSheet
         case recheckAndRemount
         case revealInFinder(URL)
         case openSettings
@@ -305,6 +307,7 @@ final class OverviewDashboardModel: ObservableObject {
     @Published private(set) var activeExternalApps: [ActiveExternalApp] = []
     @Published private(set) var offlineApps: [OfflineAppEntry] = []
     @Published private(set) var offlineVolumes: [OfflineVolumeEntry] = []
+    @Published private(set) var leftoverVolumes: [LeftoverDataVolumeItem] = []
 
     var mountedVolumes: [OfflineVolumeEntry] {
         Self.prioritizedOnlineVolumes(volumes: offlineVolumes, activeApps: activeExternalApps)
@@ -344,6 +347,7 @@ final class OverviewDashboardModel: ObservableObject {
 
     private struct RefreshInputs {
         let externalDriveURL: URL?
+        let localApps: [AppItem]
         let externalApps: [AppItem]
         let legacyImageRecord: AppLibraryImageService.Record?
         let suppressVolumeAccess: Bool
@@ -358,6 +362,7 @@ final class OverviewDashboardModel: ObservableObject {
     private let remountActiveProvider: @Sendable () -> Bool
     private let kernelMountTableProvider: @Sendable () -> [String: String]
     private let liveAPFSVolumeDiscoverer: @Sendable (URL) -> [LiveMountedAPFSVolume]
+    private let appPresenceProvider: (@Sendable ([AppItem], [AppItem]) -> InstalledAppPresenceSnapshot)?
     private let apfsVolumeUsageProvider: @Sendable (URL, Set<String>) async -> Int64?
     private let directorySizeProvider: @Sendable ([String]) async -> Int64
     private let openFileProbeRunner: any ShellCommandRunning
@@ -406,6 +411,7 @@ final class OverviewDashboardModel: ObservableObject {
             (try? DiskUtility.kernelMountTable()) ?? [:]
         },
         liveAPFSVolumeDiscoverer: @escaping @Sendable (URL) -> [LiveMountedAPFSVolume] = OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for:),
+        appPresenceProvider: (@Sendable ([AppItem], [AppItem]) -> InstalledAppPresenceSnapshot)? = nil,
         apfsVolumeUsageProvider: (@Sendable (URL, Set<String>) async -> Int64?)? = nil,
         directorySizeProvider: (@Sendable ([String]) async -> Int64)? = nil,
         openFileProbeRunner: any ShellCommandRunning = ProcessCommandRunner(),
@@ -430,6 +436,13 @@ final class OverviewDashboardModel: ObservableObject {
         self.remountActiveProvider = remountActiveProvider
         self.kernelMountTableProvider = kernelMountTableProvider
         self.liveAPFSVolumeDiscoverer = liveAPFSVolumeDiscoverer
+        self.appPresenceProvider = appPresenceProvider ?? (
+            ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
+                ? { localApps, externalApps in
+                    InstalledAppPresenceSnapshot.capture(localApps: localApps, externalApps: externalApps)
+                }
+                : nil
+        )
         let runnerForAPFS = openFileProbeRunner
         self.apfsVolumeUsageProvider = apfsVolumeUsageProvider ?? { externalURL, uuids in
             await OverviewDashboardModel.measureAPFSVolumesCapacityInUse(
@@ -494,6 +507,7 @@ final class OverviewDashboardModel: ObservableObject {
         attentionItems: [AttentionItem],
         activeExternalApps: [ActiveExternalApp] = [],
         offlineVolumes: [OfflineVolumeEntry] = [],
+        leftoverVolumes: [LeftoverDataVolumeItem] = [],
         storageBreakdown: StorageBreakdown? = nil,
         otherDrivesAssetCount: Int = 0,
         otherDriveAttentionIDs: Set<String> = [],
@@ -512,6 +526,7 @@ final class OverviewDashboardModel: ObservableObject {
         self.attentionItems = attentionItems
         self.activeExternalApps = activeExternalApps
         self.offlineVolumes = offlineVolumes
+        self.leftoverVolumes = leftoverVolumes
         self.otherDrivesAssetCount = otherDrivesAssetCount
         self.otherDriveAttentionIDs = otherDriveAttentionIDs
         self.driveStatusesByID = driveStatusesByID
@@ -581,6 +596,7 @@ final class OverviewDashboardModel: ObservableObject {
 
     func refresh(
         externalDriveURL: URL?,
+        localApps: [AppItem] = [],
         externalApps: [AppItem],
         legacyImageRecord: AppLibraryImageService.Record?,
         suppressVolumeAccess: Bool = false,
@@ -591,9 +607,11 @@ final class OverviewDashboardModel: ObservableObject {
         refreshTask?.cancel()
         isRefreshing = true
         let store = self.store
+        let localAppsSnapshot = localApps
         let appsSnapshot = externalApps
         let imageRecord = legacyImageRecord
         let discoverer = self.liveAPFSVolumeDiscoverer
+        let presenceProvider = self.appPresenceProvider
         let mountPointCheck = self.isMountPoint
         let targetKey = externalDriveURL.map { $0.standardizedFileURL.path }
         if targetKey != lastAppliedTargetKey,
@@ -607,6 +625,7 @@ final class OverviewDashboardModel: ObservableObject {
             otherDrivesAssetCount = cached.otherDrivesAssetCount
             otherDriveAttentionIDs = cached.otherDriveAttentionIDs
             driveStatusesByID = cached.driveStatusesByID
+            leftoverVolumes = cached.leftoverVolumes
             attentionItems = cachedAttentionItemsByTarget[key] ?? []
             lastAppliedTargetKey = key
         }
@@ -614,6 +633,7 @@ final class OverviewDashboardModel: ObservableObject {
         let knownNetworkFlag = targetKey.flatMap { Self.loadNetworkFlags(from: defaults)[$0] } ?? false
         let inputs = RefreshInputs(
             externalDriveURL: externalDriveURL,
+            localApps: localAppsSnapshot,
             externalApps: appsSnapshot,
             legacyImageRecord: imageRecord,
             suppressVolumeAccess: suppressVolumeAccess
@@ -629,6 +649,7 @@ final class OverviewDashboardModel: ObservableObject {
                 Self.buildSnapshot(
                     store: store,
                     externalDriveURL: externalDriveURL,
+                    localApps: localAppsSnapshot,
                     externalApps: appsSnapshot,
                     legacyImageRecord: imageRecord,
                     suppressVolumeAccess: suppressVolumeAccess,
@@ -637,7 +658,8 @@ final class OverviewDashboardModel: ObservableObject {
                     registeredDrives: registeredDrives,
                     suppressedDriveIDs: suppressedDriveIDs,
                     isMountPoint: mountPointCheck,
-                    liveAPFSVolumeDiscoverer: discoverer
+                    liveAPFSVolumeDiscoverer: discoverer,
+                    appPresenceProvider: presenceProvider
                 )
             }.value
             guard !Task.isCancelled else { return }
@@ -1639,6 +1661,7 @@ final class OverviewDashboardModel: ObservableObject {
         categories = computed.categories
         totalAppsCount = computed.totalAppsCount
         totalDataItemsCount = computed.totalDataItemsCount
+        leftoverVolumes = computed.leftoverVolumes
         isRefreshing = false
 
         let isOnline = computed.drive?.isOnline == true
@@ -1708,7 +1731,8 @@ final class OverviewDashboardModel: ObservableObject {
             suppressVolumeAccess: inputs.suppressVolumeAccess,
             activeLegacyImage: computed.activeLegacyImage,
             liveExtraAPFSVolumes: effectiveLiveExtra,
-            misplacedOrphanVolumes: computed.misplacedOrphanVolumes
+            misplacedOrphanVolumes: computed.misplacedOrphanVolumes,
+            leftoverVolumes: computed.leftoverVolumes
         )
         updateStorageBreakdown(
             computed: computed,
@@ -2406,6 +2430,7 @@ final class OverviewDashboardModel: ObservableObject {
         if let inputs = lastRefreshInputs {
             refresh(
                 externalDriveURL: inputs.externalDriveURL,
+                localApps: inputs.localApps,
                 externalApps: inputs.externalApps,
                 legacyImageRecord: inputs.legacyImageRecord,
                 suppressVolumeAccess: inputs.suppressVolumeAccess
@@ -2441,7 +2466,8 @@ final class OverviewDashboardModel: ObservableObject {
         suppressVolumeAccess: Bool,
         activeLegacyImage: AppLibraryImageService.Record?,
         liveExtraAPFSVolumes: [LiveMountedAPFSVolume] = [],
-        misplacedOrphanVolumes: [LiveMountedAPFSVolume] = []
+        misplacedOrphanVolumes: [LiveMountedAPFSVolume] = [],
+        leftoverVolumes: [LeftoverDataVolumeItem] = []
     ) -> [AttentionItem] {
         var items: [AttentionItem] = []
         let canTouchVolume = drive?.isOnline == true && !suppressVolumeAccess
@@ -2677,6 +2703,36 @@ final class OverviewDashboardModel: ObservableObject {
             ))
         }
 
+        // 3c. Leftover migrated volumes whose host applications have been uninstalled.
+        if canTouchVolume && reconnectProgress == nil && !leftoverVolumes.isEmpty {
+            let preview = leftoverVolumes.prefix(3).map(\.displayAppName).joined(separator: "、")
+            let totalSize = leftoverVolumes.compactMap(\.sizeBytes).reduce(Int64(0), +)
+            let title = leftoverVolumes.count == 1
+                ? "发现 1 个遗留数据卷（应用已卸载）".localized
+                : String(format: "发现 %d 个已卸载应用的遗留数据卷".localized, leftoverVolumes.count)
+            let detail: String
+            if totalSize > 0 {
+                let sizeText = LocalizedByteCountFormatter.string(fromByteCount: totalSize)
+                detail = leftoverVolumes.count == 1
+                    ? String(format: "%@ · 对应应用已卸载，共占用 %@，可查看并选择删除".localized, preview, sizeText)
+                    : String(format: "%@ 等 · 对应应用已卸载，共占用 %@，可查看并选择删除".localized, preview, sizeText)
+            } else {
+                detail = leftoverVolumes.count == 1
+                    ? String(format: "%@ · 对应应用已卸载，可查看并选择删除".localized, preview)
+                    : String(format: "%@ 等 · 对应应用已卸载，可查看并选择删除".localized, preview)
+            }
+            items.append(AttentionItem(
+                kind: .leftoverVolumes,
+                iconName: "externaldrive.badge.minus",
+                title: title,
+                detail: detail,
+                actionTitle: "选择删除".localized,
+                action: .openLeftoverVolumesSheet,
+                isActionEnabled: true,
+                isProminent: false
+            ))
+        }
+
         // 4. Background maintenance agent is required but not active.
         if (!inspection.mounts.isEmpty || !liveExtraAPFSVolumes.isEmpty || !misplacedOrphanVolumes.isEmpty || activeLegacyImage != nil)
             && !agentReadyProvider() {
@@ -2729,6 +2785,7 @@ final class OverviewDashboardModel: ObservableObject {
         let detectedNetworkShare: Bool
         let liveExtraAPFSVolumes: [LiveMountedAPFSVolume]
         let misplacedOrphanVolumes: [LiveMountedAPFSVolume]
+        let leftoverVolumes: [LeftoverDataVolumeItem]
         let selectedDriveVolumeUUID: String?
         let otherDrivesAssetCount: Int
         let otherDriveAttentionIDs: Set<String>
@@ -2738,6 +2795,7 @@ final class OverviewDashboardModel: ObservableObject {
     private nonisolated static func buildSnapshot(
         store: ContainerMountStore,
         externalDriveURL: URL?,
+        localApps: [AppItem] = [],
         externalApps: [AppItem],
         legacyImageRecord: AppLibraryImageService.Record?,
         suppressVolumeAccess: Bool,
@@ -2746,7 +2804,8 @@ final class OverviewDashboardModel: ObservableObject {
         registeredDrives: [RegisteredExternalDrive] = [],
         suppressedDriveIDs: Set<String> = [],
         isMountPoint: @Sendable (URL) -> Bool = { DiskUtility.isMountPoint($0) },
-        liveAPFSVolumeDiscoverer: @Sendable (URL) -> [LiveMountedAPFSVolume] = OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for:)
+        liveAPFSVolumeDiscoverer: @Sendable (URL) -> [LiveMountedAPFSVolume] = OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for:),
+        appPresenceProvider: (@Sendable ([AppItem], [AppItem]) -> InstalledAppPresenceSnapshot)? = nil
     ) -> ComputedSnapshot {
         let localSpace = StorageSpaceSnapshot.read(at: URL(fileURLWithPath: "/System/Volumes/Data"))
             ?? StorageSpaceSnapshot.read(at: URL(fileURLWithPath: "/"))
@@ -3341,6 +3400,21 @@ final class OverviewDashboardModel: ObservableObject {
             ))
         }
 
+        let leftoverVolumes: [LeftoverDataVolumeItem] = {
+            guard driveSnapshot?.isOnline == true,
+                  !suppressVolumeAccess,
+                  let appPresenceProvider else { return [] }
+            let presence = appPresenceProvider(localApps, externalApps)
+            return LeftoverDataVolumeService.detectLeftoverVolumes(
+                mounts: inspection.mounts,
+                transfers: inspection.transfers,
+                cleanups: inspection.cleanups,
+                preservedMaterials: inspection.preservedMaterials,
+                presence: presence,
+                isMountPoint: isMountPoint
+            )
+        }()
+
         let totalDataItems = inspection.mounts.count + liveExtraAPFSVolumes.count + managedLinks.count
         return ComputedSnapshot(
             drive: driveSnapshot,
@@ -3352,6 +3426,7 @@ final class OverviewDashboardModel: ObservableObject {
             detectedNetworkShare: detectedNetworkShare,
             liveExtraAPFSVolumes: liveExtraAPFSVolumes,
             misplacedOrphanVolumes: misplacedOrphanVolumes,
+            leftoverVolumes: leftoverVolumes,
             selectedDriveVolumeUUID: selectedDriveVolumeUUID,
             otherDrivesAssetCount: otherDrivesAssetCount,
             otherDriveAttentionIDs: otherDriveAttentionIDs,
