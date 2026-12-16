@@ -101,7 +101,9 @@ enum ContainerMountAgentInstaller {
     static func installIfNeeded(store: ContainerMountStore = .shared) {
         // The agent reconciles once the whole attempt has finished. bootout
         // or rebootstrap here would terminate recovery halfway through its loop.
-        guard !isRunningAsAgent else { return }
+        // Never mutate real LaunchAgents from XCTest hosts.
+        guard !isRunningAsAgent,
+              ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         do {
             try synchronizeConfiguration(store: store)
         } catch {
