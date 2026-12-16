@@ -13,7 +13,6 @@ struct AppMigrationService {
     private static let mutationCoordinator = PortalMutationCoordinator()
     static var maintenanceGeneration: UInt64 { mutationCoordinator.generation }
 
-    typealias FinderRemover = (URL) throws -> Void
     typealias PortalCreationOverride = (AppItem, URL) throws -> Void
     typealias DockShortcutUpdater = (URL, URL) throws -> Int
 
@@ -182,43 +181,6 @@ struct AppMigrationService {
             .replacingOccurrences(of: "\\", with: "\\\\")
             .replacingOccurrences(of: "\"", with: "\\\"")
         return "\"\(escaped)\""
-    }
-
-    static func removeItemViaFinder(at url: URL) throws {
-        let script = "tell application \"Finder\" to delete POSIX file \(appleScriptStringLiteral(url.path))"
-
-        AppLogger.shared.log("执行 AppleScript: \(script)")
-
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-e", script]
-
-        let outputPipe = Pipe()
-        let errorPipe = Pipe()
-        process.standardOutput = outputPipe
-        process.standardError = errorPipe
-
-        do {
-            try process.run()
-            process.waitUntilExit()
-
-            let errorData = errorPipe.fileHandleForReading.readDataToEndOfFile()
-            let errorOutput = String(data: errorData, encoding: .utf8) ?? ""
-
-            if process.terminationStatus != 0 {
-                AppLogger.shared.logError("osascript 退出码: \(process.terminationStatus), 错误: \(errorOutput)")
-                throw NSError(
-                    domain: "AppleScript",
-                    code: Int(process.terminationStatus),
-                    userInfo: [NSLocalizedDescriptionKey: errorOutput.isEmpty ? "Finder 删除失败".localized : errorOutput]
-                )
-            }
-
-            AppLogger.shared.log("Finder 删除成功")
-        } catch {
-            AppLogger.shared.logError("Process 执行失败", error: error)
-            throw error
-        }
     }
 
     /// Convert an existing standalone copy on the same volume. No missing local entry is recreated.
@@ -503,7 +465,6 @@ struct AppMigrationService {
         acceptedRiskBundles: Set<URL> = [],
         replaceExistingSameApplication: Bool = false,
         replacementChoice: ReplacementChoice? = nil,
-        deleteSourceFallback: FinderRemover? = nil,
         progressHandler: FileCopier.ProgressHandler?
     ) async throws -> AppTransferResult {
         try await Self.mutationCoordinator.begin()

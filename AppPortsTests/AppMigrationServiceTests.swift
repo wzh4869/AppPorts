@@ -607,54 +607,49 @@ final class AppMigrationServiceTests: XCTestCase {
     }
 
     func testSourceDeletionFailureAlwaysKeepsTheCompleteExternalCopy() async throws {
-        for useFinderFallback in [false, true] {
-            let workspace = try makeWorkspace()
-            defer { cleanupWorkspace(workspace.rootURL) }
-            let localAppURL = workspace.localAppsURL.appendingPathComponent("ReadOnly.app")
-            let externalAppURL = workspace.externalRootURL.appendingPathComponent("ReadOnly.app")
-            try createAppBundle(at: localAppURL, payload: "complete-copy")
-            let blockedRelativePath = "Contents/Resources/blocked"
-            let blockedURL = localAppURL.appendingPathComponent(blockedRelativePath)
-            try fileManager.createDirectory(at: blockedURL, withIntermediateDirectories: true)
-            try Data("locked-content".utf8).write(to: blockedURL.appendingPathComponent("locked.dat"))
-            for index in 0..<30 {
-                try Data("payload-\(index)".utf8).write(
-                    to: localAppURL.appendingPathComponent("Contents/Resources/normal-\(index).dat")
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+        let localAppURL = workspace.localAppsURL.appendingPathComponent("ReadOnly.app")
+        let externalAppURL = workspace.externalRootURL.appendingPathComponent("ReadOnly.app")
+        try createAppBundle(at: localAppURL, payload: "complete-copy")
+        let blockedRelativePath = "Contents/Resources/blocked"
+        let blockedURL = localAppURL.appendingPathComponent(blockedRelativePath)
+        try fileManager.createDirectory(at: blockedURL, withIntermediateDirectories: true)
+        try Data("locked-content".utf8).write(to: blockedURL.appendingPathComponent("locked.dat"))
+        for index in 0..<30 {
+            try Data("payload-\(index)".utf8).write(
+                to: localAppURL.appendingPathComponent("Contents/Resources/normal-\(index).dat")
+            )
+        }
+        try fileManager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: blockedURL.path)
+        defer {
+            for root in [localAppURL, externalAppURL] {
+                try? fileManager.setAttributes(
+                    [.posixPermissions: 0o755],
+                    ofItemAtPath: root.appendingPathComponent(blockedRelativePath).path
                 )
             }
-            try fileManager.setAttributes([.posixPermissions: 0o555], ofItemAtPath: blockedURL.path)
-            defer {
-                for root in [localAppURL, externalAppURL] {
-                    try? fileManager.setAttributes(
-                        [.posixPermissions: 0o755],
-                        ofItemAtPath: root.appendingPathComponent(blockedRelativePath).path
-                    )
-                }
-            }
-            let fallback: AppMigrationService.FinderRemover? = useFinderFallback ? { _ in
-                throw CocoaError(.fileWriteNoPermission)
-            } : nil
+        }
 
-            let result = try await makeService(dockShortcutUpdater: { _, _ in 0 }, transferHooks: .init(checkpoint: { point, _ in
-                if point == .beforeCleanup { throw CocoaError(.fileWriteNoPermission) }
-            })).moveAndLink(
-                appToMove: AppItem(name: "ReadOnly.app", path: localAppURL, status: AppStatus.local),
-                destinationURL: externalAppURL, isRunning: false, deleteSourceFallback: fallback, progressHandler: nil)
-            XCTAssertTrue(result.isSwitchComplete)
-            XCTAssertTrue(result.pendingTasks.contains { $0.kind == .oldCopy })
-            do {
-                try assertRealAppBundle(externalAppURL)
-                for index in 0..<30 {
-                    XCTAssertEqual(
-                        try Data(contentsOf: externalAppURL.appendingPathComponent("Contents/Resources/normal-\(index).dat")),
-                        Data("payload-\(index)".utf8)
-                    )
-                }
+        let result = try await makeService(dockShortcutUpdater: { _, _ in 0 }, transferHooks: .init(checkpoint: { point, _ in
+            if point == .beforeCleanup { throw CocoaError(.fileWriteNoPermission) }
+        })).moveAndLink(
+            appToMove: AppItem(name: "ReadOnly.app", path: localAppURL, status: AppStatus.local),
+            destinationURL: externalAppURL, isRunning: false, progressHandler: nil)
+        XCTAssertTrue(result.isSwitchComplete)
+        XCTAssertTrue(result.pendingTasks.contains { $0.kind == .oldCopy })
+        do {
+            try assertRealAppBundle(externalAppURL)
+            for index in 0..<30 {
                 XCTAssertEqual(
-                    try Data(contentsOf: externalAppURL.appendingPathComponent("\(blockedRelativePath)/locked.dat")),
-                    Data("locked-content".utf8)
+                    try Data(contentsOf: externalAppURL.appendingPathComponent("Contents/Resources/normal-\(index).dat")),
+                    Data("payload-\(index)".utf8)
                 )
             }
+            XCTAssertEqual(
+                try Data(contentsOf: externalAppURL.appendingPathComponent("\(blockedRelativePath)/locked.dat")),
+                Data("locked-content".utf8)
+            )
         }
     }
 
