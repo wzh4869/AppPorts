@@ -146,6 +146,40 @@ final class AppStoreExternalInstallSettingsTests: XCTestCase {
         XCTAssertEqual(calls, 0)
     }
 
+    func testDoesNotPromptWhenAppStoreUsesAnotherRegisteredDrive() throws {
+        let fixture = try Fixture()
+        defer { fixture.clean() }
+        let hanoUUID = UUID()
+        let settings = fixture.settings(preference: .enabled(volumeUUID: hanoUUID, name: "hano"))
+        settings.refresh(for: fixture.root, registeredDriveUUIDs: [hanoUUID, fixture.volume])
+        XCTAssertEqual(settings.state, .differentVolume(name: "hano"))
+        XCTAssertTrue(settings.isConfiguredOnAnotherRegisteredDrive)
+        XCTAssertFalse(settings.shouldPresentGuidance)
+    }
+
+    func testDoesNotPromptForNonAPFSVolume() throws {
+        let fixture = try Fixture()
+        defer { fixture.clean() }
+        let notConfiguredNonAPFS = AppStoreExternalInstallSettings(
+            defaults: fixture.defaults,
+            probe: .init(preference: { .disabled }, volumeUUID: { _ in fixture.volume }, isEligibleVolume: { _ in false }),
+            isSupported: true
+        )
+        notConfiguredNonAPFS.refresh(for: fixture.root)
+        XCTAssertEqual(notConfiguredNonAPFS.state, .notConfigured)
+        XCTAssertFalse(notConfiguredNonAPFS.isTargetVolumeEligible)
+        XCTAssertFalse(notConfiguredNonAPFS.shouldPresentGuidance)
+
+        let otherNonAPFS = AppStoreExternalInstallSettings(
+            defaults: fixture.defaults,
+            probe: .init(preference: { .enabled(volumeUUID: UUID(), name: "hano") }, volumeUUID: { _ in fixture.volume }, isEligibleVolume: { _ in false }),
+            isSupported: true
+        )
+        otherNonAPFS.refresh(for: fixture.root)
+        XCTAssertEqual(otherNonAPFS.state, .differentVolume(name: "hano"))
+        XCTAssertFalse(otherNonAPFS.shouldPresentGuidance)
+    }
+
     @MainActor
     private final class Fixture {
         let suite = "AppStoreExternalInstallTests-" + UUID().uuidString

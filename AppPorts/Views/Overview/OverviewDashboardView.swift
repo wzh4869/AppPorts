@@ -8,6 +8,7 @@
 
 import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 struct OverviewDashboardView: View {
@@ -19,6 +20,9 @@ struct OverviewDashboardView: View {
     let onRemountLibraryImage: () -> Void
     let onRefreshAll: () -> Void
     var onRepairSignature: (AppItem) -> Void = { _ in }
+    var onSwitchExternalDrive: (URL) -> Void = { _ in }
+    var onRemoveRegisteredDrive: (RegisteredExternalDrive) -> Void = { _ in }
+    var onDropApplications: ([URL]) -> Void = { _ in }
     private let skipAutoRefresh: Bool
 
     @StateObject private var model: OverviewDashboardModel
@@ -26,6 +30,7 @@ struct OverviewDashboardView: View {
     @ObservedObject private var diskEjection: DiskEjectionController
     @ObservedObject private var libraryImages = AppLibraryImageController.shared
     @ObservedObject private var permissionReadiness = PermissionReadiness.shared
+    @ObservedObject private var driveRegistry: ExternalDriveRegistry
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var expandedCategories: Set<OverviewDashboardModel.CategoryKind>
@@ -39,9 +44,14 @@ struct OverviewDashboardView: View {
         onRemountLibraryImage: @escaping () -> Void,
         onRefreshAll: @escaping () -> Void,
         onRepairSignature: @escaping (AppItem) -> Void = { _ in },
+        onSwitchExternalDrive: @escaping (URL) -> Void = { _ in },
+        onRemoveRegisteredDrive: @escaping (RegisteredExternalDrive) -> Void = { _ in },
+        onDropApplications: @escaping ([URL]) -> Void = { _ in },
         model: OverviewDashboardModel? = nil,
         diskEjection: DiskEjectionController = .shared,
+        driveRegistry: ExternalDriveRegistry = .shared,
         initialExpandedCategories: Set<OverviewDashboardModel.CategoryKind> = [],
+        initialDropTargeted: Bool = false,
         skipAutoRefresh: Bool = false
     ) {
         self.externalDriveURL = externalDriveURL
@@ -52,10 +62,15 @@ struct OverviewDashboardView: View {
         self.onRemountLibraryImage = onRemountLibraryImage
         self.onRefreshAll = onRefreshAll
         self.onRepairSignature = onRepairSignature
+        self.onSwitchExternalDrive = onSwitchExternalDrive
+        self.onRemoveRegisteredDrive = onRemoveRegisteredDrive
+        self.onDropApplications = onDropApplications
         self.skipAutoRefresh = skipAutoRefresh
         _model = StateObject(wrappedValue: model ?? OverviewDashboardModel())
         _diskEjection = ObservedObject(wrappedValue: diskEjection)
+        _driveRegistry = ObservedObject(wrappedValue: driveRegistry)
         _expandedCategories = State(initialValue: initialExpandedCategories)
+        _isDropTargeted = State(initialValue: initialDropTargeted)
     }
     @State private var activeSheet: OverviewSheet?
     @State private var isQuittingAppsForCompact = false
@@ -65,6 +80,11 @@ struct OverviewDashboardView: View {
     @State private var showsReconnectVolumesPopover = false
     @State private var showsActiveExternalAppsPopover = false
     @State private var showsOfflineContentPopover = false
+    @State private var showsAddDrivePopover = false
+    @State private var isDropTargeted: Bool
+    @State private var allowsLayoutAnimations = false
+    @State private var enableAnimationsTask: Task<Void, Never>?
+    @State private var lastRefreshedDrivePath: String?
 
     private enum OverviewSheet: Identifiable {
         case pendingRecovery
@@ -72,6 +92,7 @@ struct OverviewDashboardView: View {
         case compact(CompactPrompt)
         case expand(ExpandPrompt)
         case repairSparse(ContainerMountRecord)
+        case dropFolders(DropFoldersPrompt)
 
         var id: String {
             switch self {
@@ -80,8 +101,15 @@ struct OverviewDashboardView: View {
             case .compact(let prompt): return "compact-\(prompt.id.uuidString)"
             case .expand(let prompt): return "expand-\(prompt.id.uuidString)"
             case .repairSparse(let record): return "repair-\(record.volumeUUID)"
+            case .dropFolders(let prompt): return "drop-folders-\(prompt.id.uuidString)"
             }
         }
+    }
+
+    private struct DropFoldersPrompt: Identifiable {
+        let id = UUID()
+        let folders: [URL]
+        let rejectedNotice: String?
     }
 
     private struct CompactPrompt: Identifiable {
@@ -135,7 +163,9 @@ struct OverviewDashboardView: View {
     private var refreshSignature: String {
         let pauseIDs = diskEjection.pauses.map(\.id.uuidString).joined(separator: ",")
         let imagePausePaths = diskEjection.imagePauses.map(\.imagePath).joined(separator: ",")
-        return "\(externalDriveURL?.path ?? "")-\(externalApps.count)-\(operations.recordsRevision)-\(libraryImages.record?.imagePath ?? "")-\(pauseIDs)-\(imagePausePaths)-\(isTargetSuppressed)"
+        let appsTotalBytes = externalApps.reduce(Int64(0)) { $0 + max(0, $1.sizeBytes) }
+        let driveIDs = driveRegistry.drives.map { "\($0.id):\($0.path)" }.joined(separator: ",")
+        return "\(externalDriveURL?.path ?? "")-\(externalApps.count)-\(appsTotalBytes)-\(operations.recordsRevision)-\(libraryImages.record?.imagePath ?? "")-\(pauseIDs)-\(imagePausePaths)-\(isTargetSuppressed)-\(driveIDs)"
     }
 
     private func refreshActiveExternalApps(debounceNanoseconds: UInt64 = 120_000_000) {
@@ -147,13 +177,30 @@ struct OverviewDashboardView: View {
         )
     }
 
-    private func triggerModelRefresh() {
+    private func triggerModelRefresh(immediateOnSwitch: Bool = false) {
         guard !skipAutoRefresh else { return }
+        let currentDrivePath = externalDriveURL?.standardizedFileURL.path
+        let didSwitchDrive = currentDrivePath != lastRefreshedDrivePath
+        if didSwitchDrive {
+            enableAnimationsTask?.cancel()
+            enableAnimationsTask = nil
+            allowsLayoutAnimations = false
+        }
+        lastRefreshedDrivePath = currentDrivePath
+        let debounce: UInt64 = (didSwitchDrive || immediateOnSwitch) ? 0 : 140_000_000
+
+        let registered = driveRegistry.drives
+        let suppressedIDs = Set(registered.compactMap {
+            diskEjection.suppressesVolumeAccess(at: $0.url) ? $0.id : nil
+        })
         model.refresh(
             externalDriveURL: externalDriveURL,
             externalApps: externalApps,
             legacyImageRecord: libraryImages.record,
-            suppressVolumeAccess: isTargetSuppressed
+            suppressVolumeAccess: isTargetSuppressed,
+            registeredDrives: registered,
+            suppressedDriveIDs: suppressedIDs,
+            debounceNanoseconds: debounce
         )
     }
 
@@ -217,35 +264,64 @@ struct OverviewDashboardView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 22) {
-                headerRow
-                if permissionReadiness.level == .failed || permissionReadiness.level == .warning {
-                    permissionReminderSection
-                        .transition(sectionTransition)
+        ZStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    headerRow
+                    if permissionReadiness.level == .failed || permissionReadiness.level == .warning {
+                        permissionReminderSection
+                            .transition(sectionTransition)
+                    }
+                    externalStorageSection
+                    if !model.attentionItems.isEmpty {
+                        attentionSection
+                            .transition(sectionTransition)
+                    }
+                    if !model.categories.isEmpty {
+                        migratedContentSection
+                            .transition(sectionTransition)
+                    } else if externalDriveURL != nil {
+                        emptyMigratedNotice
+                            .transition(sectionTransition)
+                    }
                 }
-                externalStorageSection
-                if !model.attentionItems.isEmpty {
-                    attentionSection
-                        .transition(sectionTransition)
-                }
-                if !model.categories.isEmpty {
-                    migratedContentSection
-                        .transition(sectionTransition)
-                } else if externalDriveURL != nil {
-                    emptyMigratedNotice
-                        .transition(sectionTransition)
-                }
+                .animation(allowsLayoutAnimations ? overviewAnimation : nil, value: overviewLayoutAnimationKey)
+                .padding(.horizontal, AppSettingsStyle.contentInset)
+                .padding(.vertical, 22)
+                .frame(maxWidth: 820, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .center)
             }
-            .animation(overviewAnimation, value: overviewLayoutAnimationKey)
-            .padding(.horizontal, AppSettingsStyle.contentInset)
-            .padding(.vertical, 22)
-            .frame(maxWidth: 820, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .center)
+            .background(AppSurfaceColors.canvas)
+
+            if isDropTargeted {
+                overviewDropOverlay
+                    .transition(.opacity)
+            }
         }
-        .background(AppSurfaceColors.canvas)
+        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+            handleDroppedProviders(providers)
+        }
+        .onChange(of: externalDriveURL) { _ in
+            enableAnimationsTask?.cancel()
+            enableAnimationsTask = nil
+            allowsLayoutAnimations = false
+        }
         .task(id: refreshSignature) {
             triggerModelRefresh()
+        }
+        .onChange(of: model.isRefreshing) { refreshing in
+            guard !refreshing, !allowsLayoutAnimations else { return }
+            enableAnimationsTask?.cancel()
+            enableAnimationsTask = Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 250_000_000)
+                guard !Task.isCancelled else { return }
+                allowsLayoutAnimations = true
+            }
+        }
+        .onDisappear {
+            enableAnimationsTask?.cancel()
+            enableAnimationsTask = nil
+            allowsLayoutAnimations = false
         }
         .onChange(of: diskEjection.yieldRevision) { _ in
             guard isTargetSuppressed else { return }
@@ -311,6 +387,21 @@ struct OverviewDashboardView: View {
                     record: record,
                     onCancel: { activeSheet = nil },
                     onConfirm: { startSparseRepair(record) }
+                )
+            case .dropFolders(let prompt):
+                OverviewDropFolderConfirmationSheet(
+                    folders: prompt.folders,
+                    rejectedNotice: prompt.rejectedNotice,
+                    activeDriveURL: externalDriveURL,
+                    onCancel: { activeSheet = nil },
+                    onConfirm: { targetDrive, carrier in
+                        activeSheet = nil
+                        startDroppedFolderMigration(
+                            folders: prompt.folders,
+                            targetDrive: targetDrive,
+                            carrier: carrier
+                        )
+                    }
                 )
             }
         }
@@ -533,7 +624,39 @@ struct OverviewDashboardView: View {
     // MARK: - External Storage Section
 
     private var externalStorageSection: some View {
-        AppSettingsGroup(title: "外置存储".localized) {
+        AppSettingsGroup(
+            title: "外置存储".localized,
+            headerAccessory: {
+                if externalDriveURL != nil {
+                    Button {
+                        showsAddDrivePopover.toggle()
+                        if showsAddDrivePopover {
+                            model.loadAddablePhysicalDrives(
+                                registeredDrives: driveRegistry.drives,
+                                suppressVolumeAccess: isTargetSuppressed
+                            )
+                        }
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 10.5, weight: .semibold))
+                            Text("添加存储".localized)
+                                .font(.system(size: 11.5, weight: .medium))
+                        }
+                        .foregroundStyle(Color.accentColor)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(operations.blocksInteraction || diskEjection.isRequestingEjection)
+                    .popover(isPresented: $showsAddDrivePopover, arrowEdge: .bottom) {
+                        addExternalDrivePopover
+                    }
+                }
+            }
+        ) {
+            if driveRegistry.drives.count >= 2 {
+                driveSwitcherStrip
+                Divider()
+            }
             if let drive = model.drive, let driveURL = externalDriveURL {
                 driveIdentityRow(drive: drive, driveURL: driveURL)
                 driveStatusBar(drive: drive)
@@ -557,6 +680,466 @@ struct OverviewDashboardView: View {
             }
         }
         .clipped()
+    }
+
+    private var driveSwitcherStrip: some View {
+        let activePath = externalDriveURL.map { DiskEjectionController.standardizedPath($0.path) }
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(driveRegistry.drives) { item in
+                    driveSwitcherPill(item, isActive: activePath == item.path)
+                }
+            }
+            .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+            .padding(.vertical, 9)
+        }
+        .background(Color.primary.opacity(0.02))
+    }
+
+    private func driveSwitcherPill(_ item: RegisteredExternalDrive, isActive: Bool) -> some View {
+        let live = model.driveStatusesByID[item.id]
+        let isOnline: Bool = {
+            if isActive, let current = model.drive {
+                return current.isOnline
+            }
+            return live?.isOnline ?? false
+        }()
+        let badgeText: String = {
+            if !isOnline { return "离线".localized }
+            if isActive, let current = model.drive {
+                return current.formatBadge
+            }
+            return live?.formatLabel ?? item.formatHint ?? "外置盘".localized
+        }()
+        let hasOtherAttention = !isActive && model.otherDriveAttentionIDs.contains(item.id)
+        let dotColor: Color = {
+            if isActive, model.reconnectProgress != nil { return .yellow }
+            return isOnline ? .green : Color.secondary.opacity(0.45)
+        }()
+
+        return Button {
+            guard !isActive, !operations.blocksInteraction else { return }
+            onSwitchExternalDrive(item.url)
+        } label: {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(dotColor)
+                    .frame(width: 6.5, height: 6.5)
+                Text(verbatim: item.displayName)
+                    .font(.system(size: 12, weight: isActive ? .semibold : .medium))
+                    .foregroundStyle(isActive ? .primary : .secondary)
+                    .lineLimit(1)
+                Text(badgeText)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 5)
+                    .padding(.vertical, 1)
+                    .background(Color.primary.opacity(0.06))
+                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                if hasOtherAttention {
+                    Circle()
+                        .fill(Color.orange)
+                        .frame(width: 5.5, height: 5.5)
+                        .help("该外置存储存在待处理事项".localized)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5.5)
+            .background(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(isActive ? AppSurfaceColors.content : Color.clear)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(isActive ? Color.primary.opacity(0.11) : Color.clear, lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help(item.path)
+        .contextMenu {
+            if isOnline {
+                Button("在 Finder 中显示".localized) {
+                    NSWorkspace.shared.activateFileViewerSelecting([item.url])
+                }
+            }
+            Button("复制路径".localized) {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(item.path, forType: .string)
+            }
+            Divider()
+            Button("从列表移除".localized, role: .destructive) {
+                onRemoveRegisteredDrive(item)
+            }
+            .disabled(operations.blocksInteraction)
+        }
+    }
+
+    var addExternalDrivePopover: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("已连接但未接入的外置盘".localized)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 8)
+                .padding(.top, 4)
+
+            if model.isLoadingAddableDrives {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("正在读取已连接的物理磁盘…".localized)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 8)
+            } else if model.addablePhysicalDrives.isEmpty {
+                Text("暂无其他可一键接入的物理外置盘".localized)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 6)
+            } else {
+                ForEach(model.addablePhysicalDrives) { candidate in
+                    Button {
+                        showsAddDrivePopover = false
+                        onSwitchExternalDrive(candidate.url)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Circle()
+                                .fill(candidate.isEncrypted ? Color.orange : Color.green)
+                                .frame(width: 6.5, height: 6.5)
+                            VStack(alignment: .leading, spacing: 1.5) {
+                                Text(verbatim: candidate.name)
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(1)
+                                Text(
+                                    candidate.isEncrypted
+                                        ? "已加密 · 暂不支持创建卷迁移".localized
+                                        : String(
+                                            format: "可用 %@ / %@".localized,
+                                            LocalizedByteCountFormatter.string(fromByteCount: candidate.availableBytes),
+                                            LocalizedByteCountFormatter.string(fromByteCount: candidate.totalBytes)
+                                        )
+                                )
+                                .font(.system(size: 11))
+                                .foregroundStyle(.secondary)
+                                .monospacedDigit()
+                            }
+                            Spacer(minLength: 6)
+                            monochromeBadge(candidate.isEncrypted ? "加密".localized : "接入".localized)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Divider()
+                .padding(.vertical, 2)
+
+            Button {
+                showsAddDrivePopover = false
+                onSelectExternalDrive()
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "folder.badge.plus")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                    Text("选择其他文件夹或 SMB 共享…".localized)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(.primary)
+                    Spacer(minLength: 4)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(8)
+        .frame(width: 300)
+    }
+
+    // MARK: - Drag & Drop Overlay & Handlers
+
+    private var canAcceptDropNow: Bool {
+        guard externalDriveURL != nil,
+              model.drive?.isOnline == true,
+              !operations.blocksInteraction,
+              !isTargetSuppressed else {
+            return false
+        }
+        return true
+    }
+
+    private var overviewDropOverlay: some View {
+        let ready = canAcceptDropNow
+        let driveName = externalDriveURL.flatMap { driveRegistry.drive(matching: $0)?.displayName ?? $0.lastPathComponent }
+        let hasMultiOnline: Bool = {
+            if !model.driveStatusesByID.isEmpty {
+                return model.driveStatusesByID.values.filter(\.isOnline).count >= 2
+            }
+            return driveRegistry.hasMultipleOnlineDrives { diskEjection.suppressesVolumeAccess(at: $0) }
+        }()
+        let title: String = {
+            if !ready {
+                if operations.blocksInteraction { return "当前有任务正在处理，暂不支持拖放".localized }
+                if externalDriveURL == nil { return "请先选择外置存储后再拖入".localized }
+                return "当前外置存储未在线，请先连接外置盘".localized
+            }
+            if hasMultiOnline {
+                return "松开以选择目标外置盘并迁移".localized
+            }
+            if let driveName {
+                return String(format: "松开以迁往「%@」".localized, driveName)
+            }
+            return "松开以迁往外置存储".localized
+        }()
+
+        return ZStack {
+            Rectangle()
+                .fill(AppSurfaceColors.canvas.opacity(0.88))
+                .background(.regularMaterial)
+
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .strokeBorder(
+                    ready ? Color.accentColor : Color.secondary.opacity(0.45),
+                    style: StrokeStyle(lineWidth: 2, dash: [7, 5])
+                )
+                .padding(14)
+
+            VStack(spacing: 10) {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill((ready ? Color.accentColor : Color.secondary).opacity(0.14))
+                    .frame(width: 48, height: 48)
+                    .overlay(
+                        Image(systemName: ready ? "arrow.down.doc" : "externaldrive.badge.xmark")
+                            .font(.system(size: 20, weight: .semibold))
+                            .foregroundStyle(ready ? Color.accentColor : .secondary)
+                    )
+                Text(title)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.primary)
+                Text("支持拖入 .app 应用或本机用户目录下的文件夹".localized)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 28)
+            .padding(.vertical, 22)
+            .background(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(AppSurfaceColors.content)
+                    .shadow(color: Color.black.opacity(0.10), radius: 14, x: 0, y: 4)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+            )
+        }
+        .allowsHitTesting(false)
+    }
+
+    private func handleDroppedProviders(_ providers: [NSItemProvider]) -> Bool {
+        let fileProviders = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !fileProviders.isEmpty else { return false }
+        guard canAcceptDropNow else {
+            if externalDriveURL == nil {
+                model.errorMessage = "请先选择外置存储，再拖入应用或文件夹。".localized
+            } else if operations.blocksInteraction {
+                model.errorMessage = "其他操作正在进行，请等待完成后再拖入。".localized
+            } else {
+                model.errorMessage = "当前外置存储未连接或正在弹出，请稍后重试。".localized
+            }
+            return false
+        }
+
+        Task {
+            let urls = await Self.extractDroppedFileURLs(from: fileProviders)
+            guard !urls.isEmpty else { return }
+            let result = OverviewDropClassifier.classify(
+                urls: urls,
+                externalDriveURL: externalDriveURL,
+                existingCustomDirConfigs: CustomDirConfigStore.shared.configs
+            )
+            await MainActor.run {
+                let rejectedNotice = result.rejected.isEmpty
+                    ? nil
+                    : OverviewDropClassifier.rejectedSummary(result.rejected)
+                if !result.applications.isEmpty {
+                    if let rejectedNotice, result.folders.isEmpty {
+                        model.statusNotice = String(format: "已跳过 %d 项不支持的对象".localized, result.rejected.count)
+                    }
+                    onDropApplications(result.applications)
+                } else if !result.folders.isEmpty {
+                    activeSheet = .dropFolders(DropFoldersPrompt(
+                        folders: result.folders,
+                        rejectedNotice: rejectedNotice
+                    ))
+                } else if let rejectedNotice {
+                    model.errorMessage = rejectedNotice
+                }
+            }
+        }
+        return true
+    }
+
+    private static func extractDroppedFileURLs(from providers: [NSItemProvider]) async -> [URL] {
+        var collected: [URL] = []
+        for provider in providers {
+            let url: URL? = await withCheckedContinuation { continuation in
+                provider.loadItem(forTypeIdentifier: UTType.fileURL.identifier, options: nil) { item, _ in
+                    if let data = item as? Data,
+                       let resolved = URL(dataRepresentation: data, relativeTo: nil) {
+                        continuation.resume(returning: resolved)
+                    } else if let direct = item as? URL {
+                        continuation.resume(returning: direct)
+                    } else if let string = item as? String, let resolved = URL(string: string) {
+                        continuation.resume(returning: resolved)
+                    } else {
+                        continuation.resume(returning: nil)
+                    }
+                }
+            }
+            if let url { collected.append(url) }
+        }
+        return collected
+    }
+
+    private func startDroppedFolderMigration(
+        folders: [URL],
+        targetDrive: RegisteredExternalDrive,
+        carrier: DirectoryCarrier
+    ) {
+        guard !folders.isEmpty else { return }
+        if externalDriveURL.map({ DiskEjectionController.standardizedPath($0.path) }) != targetDrive.path {
+            onSwitchExternalDrive(targetDrive.url)
+        }
+
+        Task { @MainActor in
+            var insertedPairs: [CustomDirPair] = []
+            var resolvedTargets: [UUID: URL] = [:]
+
+            if carrier == .volume {
+                let catalog = await ExternalVolumeCatalog.available()
+                switch ExternalVolumeCatalog.resolveTarget(
+                    recordedBaseURL: targetDrive.url,
+                    catalog: catalog,
+                    fallbackURL: targetDrive.url
+                ) {
+                case .encrypted:
+                    model.errorMessage = "加密磁盘暂不支持创建卷".localized
+                    return
+                case .ready(let volumeURL):
+                    for folder in folders {
+                        let config = CustomDirConfig(
+                            localPath: folder.standardizedFileURL.path,
+                            externalBasePath: volumeURL.standardizedFileURL.path,
+                            carrier: .volume
+                        )
+                        do {
+                            try CustomDirConfigStore.shared.insert(config)
+                            let scanned = await CustomDirScanner().scan(configs: [config], mountRecords: [])
+                            if let pair = scanned.first {
+                                insertedPairs.append(pair)
+                                resolvedTargets[config.id] = volumeURL
+                            }
+                        } catch {
+                            model.errorMessage = error.localizedDescription
+                            return
+                        }
+                    }
+                case .unavailable:
+                    // Non-APFS / SMB / sparsebundle backing: fall back directly to targetDrive.url.
+                    for folder in folders {
+                        let config = CustomDirConfig(
+                            localPath: folder.standardizedFileURL.path,
+                            externalBasePath: targetDrive.path,
+                            carrier: .volume
+                        )
+                        do {
+                            try CustomDirConfigStore.shared.insert(config)
+                            let scanned = await CustomDirScanner().scan(configs: [config], mountRecords: [])
+                            if let pair = scanned.first {
+                                insertedPairs.append(pair)
+                                resolvedTargets[config.id] = targetDrive.url
+                            }
+                        } catch {
+                            model.errorMessage = error.localizedDescription
+                            return
+                        }
+                    }
+                }
+            } else {
+                for folder in folders {
+                    let config = CustomDirConfig(
+                        localPath: folder.standardizedFileURL.path,
+                        externalBasePath: targetDrive.path,
+                        carrier: .link
+                    )
+                    do {
+                        try CustomDirConfigStore.shared.insert(config)
+                        let scanned = await CustomDirScanner().scan(configs: [config], mountRecords: [])
+                        if let pair = scanned.first {
+                            insertedPairs.append(pair)
+                        }
+                    } catch {
+                        model.errorMessage = error.localizedDescription
+                        return
+                    }
+                }
+            }
+
+            guard !insertedPairs.isEmpty else { return }
+
+            for pair in insertedPairs {
+                let writers: [WriterProcess]
+                do {
+                    writers = try await DataOperationSafety().detectWriterProcessesForOperation(at: pair.config.localURL)
+                } catch {
+                    AppLogger.shared.logError(
+                        "总览拖放目录迁移前占用探测失败",
+                        error: error,
+                        context: [("local_path", pair.config.localPath)]
+                    )
+                    model.errorMessage = "无法检查目录是否被占用，已停止操作：".localized + pair.config.localPath
+                    return
+                }
+                if !writers.isEmpty {
+                    let allowed = await WriterInterventionPanel.shared.present(
+                        targetPath: pair.config.localPath,
+                        processes: writers
+                    )
+                    guard allowed else { return }
+                }
+            }
+
+            for (index, pair) in insertedPairs.enumerated() {
+                let targetVolume = resolvedTargets[pair.config.id]
+                MigrationTaskCenter.shared.submit(
+                    title: "迁移目录".localized + " · " + pair.config.displayName,
+                    category: .directories,
+                    resources: MigrationResources(paths: [pair.config.localURL, pair.config.externalDestinationURL]),
+                    presentDetails: index == 0,
+                    operation: { progress in
+                        try await MigrationExecution.control?.checkpointAsync()
+                        progress.setDirectory(pair.config.localURL)
+                        return try await CustomDirsView.migratePair(
+                            pair,
+                            carrier: carrier,
+                            resolvedVolumeTarget: targetVolume,
+                            progressHandler: { progress.update($0) }
+                        )
+                    },
+                    completion: {
+                        triggerModelRefresh()
+                    }
+                )
+            }
+        }
     }
 
     private var emptyDriveRow: some View {
@@ -980,8 +1563,38 @@ struct OverviewDashboardView: View {
         .accessibilityHidden(true)
     }
 
+    private var dataSegmentColor: Color {
+        Color(.sRGB, red: 50 / 255, green: 173 / 255, blue: 230 / 255, opacity: 1)
+    }
+
+    private var otherSegmentColor: Color {
+        Color.primary.opacity(0.22)
+    }
+
     private func capacityRow(space: StorageSpaceSnapshot) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
+        let breakdown = model.storageBreakdown ?? OverviewDashboardModel.makeStorageBreakdown(
+            space: space,
+            appMigrationBytes: 0,
+            apfsVolumeDataBytes: 0,
+            sparseImageDataBytes: 0,
+            symlinkDataBytes: 0,
+            appCount: externalApps.count
+        )
+        let activeSegments: [(id: String, label: String, bytes: Int64, color: Color)] = {
+            var segs: [(String, String, Int64, Color)] = []
+            if breakdown.appMigrationBytes > 0 {
+                segs.append(("apps", "应用迁移".localized, breakdown.appMigrationBytes, Color.accentColor))
+            }
+            if breakdown.dataMigrationBytes > 0 {
+                segs.append(("data", "数据迁移".localized, breakdown.dataMigrationBytes, dataSegmentColor))
+            }
+            if breakdown.otherBytes > 0 {
+                segs.append(("other", "其他数据".localized, breakdown.otherBytes, otherSegmentColor))
+            }
+            return segs
+        }()
+
+        return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(
                     String(
@@ -990,7 +1603,7 @@ struct OverviewDashboardView: View {
                         LocalizedByteCountFormatter.string(fromByteCount: space.total)
                     )
                 )
-                .font(.system(size: 12.5, weight: .medium))
+                .font(.system(size: 12.5, weight: .semibold))
                 .monospacedDigit()
                 Spacer()
                 Text(
@@ -1005,16 +1618,69 @@ struct OverviewDashboardView: View {
             }
 
             GeometryReader { proxy in
-                let fraction = min(1, max(0, space.usedFraction))
+                let total = max(1, Double(space.total))
+                let gapWidth: CGFloat = activeSegments.count > 1 ? 1.5 : 0
+                let totalGap = gapWidth * CGFloat(max(0, activeSegments.count - 1))
+                let usableWidth = max(0, proxy.size.width - totalGap)
+
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color.primary.opacity(0.08))
-                    Capsule()
-                        .fill(Color.accentColor)
-                        .frame(width: max(4, proxy.size.width * fraction))
+                        .fill(Color.primary.opacity(0.07))
+
+                    if breakdown.hasAppPortsUsage && !activeSegments.isEmpty {
+                        HStack(spacing: gapWidth) {
+                            ForEach(activeSegments, id: \.id) { seg in
+                                let rawWidth = usableWidth * CGFloat(min(1, max(0, Double(seg.bytes) / total)))
+                                let width = max(4, rawWidth)
+                                Rectangle()
+                                    .fill(seg.color)
+                                    .frame(width: width)
+                            }
+                        }
+                        .frame(maxWidth: proxy.size.width, alignment: .leading)
+                        .clipShape(Capsule())
+                    } else {
+                        let fraction = min(1, max(0, space.usedFraction))
+                        Capsule()
+                            .fill(otherSegmentColor)
+                            .frame(width: max(4, proxy.size.width * fraction))
+                    }
                 }
             }
-            .frame(height: 6)
+            .frame(height: 8)
+
+            if breakdown.hasAppPortsUsage {
+                HStack(alignment: .center, spacing: 12) {
+                    HStack(spacing: 14) {
+                        ForEach(activeSegments, id: \.id) { seg in
+                            HStack(spacing: 5) {
+                                Circle()
+                                    .fill(seg.color)
+                                    .frame(width: 7.5, height: 7.5)
+                                Text(seg.label)
+                                    .foregroundStyle(.primary)
+                                Text(LocalizedByteCountFormatter.string(fromByteCount: seg.bytes))
+                                    .foregroundStyle(.secondary)
+                                    .monospacedDigit()
+                            }
+                            .font(.system(size: 11.5, weight: .medium))
+                        }
+                    }
+
+                    Spacer(minLength: 8)
+
+                    Text(
+                        String(
+                            format: "共迁出 %@".localized,
+                            LocalizedByteCountFormatter.string(fromByteCount: breakdown.appPortsTotalBytes)
+                        )
+                    )
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .fixedSize()
+                }
+            }
         }
         .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
         .padding(.vertical, 13)
@@ -1069,9 +1735,16 @@ struct OverviewDashboardView: View {
         AppSettingsGroup(
             title: "已迁移内容".localized,
             headerAccessory: {
-                Text("点击行可展开明细，点击按钮直接打开对应工具或位置".localized)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
+                if model.otherDrivesAssetCount > 0 {
+                    Text(String(format: "其他盘上另有 %d 项".localized, model.otherDrivesAssetCount))
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                } else {
+                    Text("点击行可展开明细，点击按钮直接打开对应工具或位置".localized)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                }
             }
         ) {
             let firstID = model.categories.first?.id
@@ -1799,6 +2472,7 @@ struct SparseExpandConfirmationSheet: View {
                 .disabled(isSubmitting)
             }
         }
+        .foregroundStyle(.primary)
         .padding(20)
         .frame(width: 440)
     }
@@ -2435,6 +3109,7 @@ struct EjectGracefulQuitConfirmationSheet: View {
                     .disabled(isSubmitting)
             }
         }
+        .foregroundStyle(.primary)
         .padding(20)
         .frame(width: 440)
     }

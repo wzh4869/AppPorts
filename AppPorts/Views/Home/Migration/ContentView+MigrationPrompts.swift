@@ -3,7 +3,10 @@ import AppKit
 
 extension ContentView {
     func refreshMASGuidance() {
-        appStoreInstall.refresh(for: externalDriveURL)
+        appStoreInstall.refresh(
+            for: externalDriveURL,
+            registeredDriveUUIDs: ExternalDriveRegistry.shared.registeredVolumeUUIDs
+        )
         if !appStoreInstall.shouldPresentGuidance {
             masGuidanceRequest = nil
             return

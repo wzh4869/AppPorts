@@ -52,7 +52,6 @@ extension ContentView {
                 let result = try await service.moveAndLink(appToMove: app, destinationURL: destination,
                     isRunning: running, lockExternal: lockExternal, acceptedRiskBundles: acceptedRiskBundles,
                     replacementChoice: replacementChoice,
-                    deleteSourceFallback: AppMigrationService.removeItemViaFinder(at:),
                     progressHandler: { progress.update($0) })
                 await MainActor.run {
                     recordCompletedTransfer(.movedOut(app, destination: destination,
@@ -66,6 +65,15 @@ extension ContentView {
         if presentAppPortsMigrationNotice(for: [app], onContinue: { _ in }) { return }
         if let job = activeJob(for: app) { migrationTasks.openJobDetail(job); return }
         guard let dest = externalDriveURL else { return }
+        if ExternalDriveRegistry.shared.hasMultipleOnlineDrives(suppressVolumeAccess: { diskEjection.suppressesVolumeAccess(at: $0) }) {
+            appTargetDrivePickerRequest = AppTargetDrivePickerRequest(
+                title: "选择迁移目标盘".localized,
+                subtitle: String(format: "当前有多块外置盘在线，请选择「%@」要迁往的外置存储：".localized, app.displayName),
+                apps: [app],
+                wholeSymlink: true
+            )
+            return
+        }
         prepareAppTransfers([app], destination: dest, wholeSymlink: true)
     }
 
@@ -98,13 +106,95 @@ extension ContentView {
     func performMoveOut() {
         let selected = localMoveSelection
         if presentAppPortsMigrationNotice(for: selected, onContinue: { others in
-            DispatchQueue.main.async { performMoveOut(selectedApps: others) }
+            DispatchQueue.main.async { self.beginMoveOutWithOptionalDrivePicker(for: others) }
         }) { return }
-        performMoveOut(selectedApps: selected)
+        beginMoveOutWithOptionalDrivePicker(for: selected)
     }
 
-    func performMoveOut(selectedApps: [AppItem]) {
-        guard let dest = externalDriveURL else { return }
+    func beginMoveOutWithOptionalDrivePicker(for apps: [AppItem]) {
+        guard !apps.isEmpty else { return }
+        if ExternalDriveRegistry.shared.hasMultipleOnlineDrives(suppressVolumeAccess: { diskEjection.suppressesVolumeAccess(at: $0) }) {
+            let summary: String = {
+                if apps.count == 1 {
+                    return String(format: "当前有多块外置盘在线，请选择「%@」要迁往的外置存储，确认后将进入安全迁移校验：".localized, apps[0].displayName)
+                }
+                return String(format: "当前有多块外置盘在线，请选择这 %d 个应用要迁往的外置存储，确认后将进入安全迁移校验：".localized, apps.count)
+            }()
+            appTargetDrivePickerRequest = AppTargetDrivePickerRequest(
+                title: "选择迁移目标盘".localized,
+                subtitle: summary,
+                apps: apps,
+                wholeSymlink: false
+            )
+            return
+        }
+        performMoveOut(selectedApps: apps)
+    }
+
+    /// Resolves `.app` URLs dropped onto the Overview dashboard into full `AppItem`s
+    /// and routes them through the standard move-out & safety verification pipeline.
+    func handleDroppedApplications(_ urls: [URL]) {
+        guard !urls.isEmpty else { return }
+        guard externalDriveURL != nil else {
+            showError(title: "提示".localized, message: "请先选择外置存储路径。".localized)
+            return
+        }
+        let knownLocal = localApps
+        let externalDir = externalDriveURL
+        let runningApps = getRunningApplications()
+        let runningURLs = Set(runningApps.compactMap(\.bundleURL))
+
+        Task {
+            var resolved: [AppItem] = []
+            var seenIDs: Set<String> = []
+            var scannedByParent: [String: [AppItem]] = [:]
+
+            for url in urls {
+                let stdPath = DiskEjectionController.standardizedPath(url.path)
+                if let matched = knownLocal.first(where: { DiskEjectionController.standardizedPath($0.path.path) == stdPath }) {
+                    if seenIDs.insert(matched.id).inserted {
+                        resolved.append(matched)
+                    }
+                    continue
+                }
+                let parentURL = url.deletingLastPathComponent().standardizedFileURL
+                let parentKey = parentURL.path
+                let scanned: [AppItem]
+                if let cached = scannedByParent[parentKey] {
+                    scanned = cached
+                } else {
+                    let fresh = await Task.detached(priority: .userInitiated) {
+                        AppScanner().scanLocalApps(
+                            at: parentURL,
+                            runningAppURLs: runningURLs,
+                            externalAppsDir: externalDir,
+                            runningApplications: runningApps
+                        )
+                    }.value
+                    scannedByParent[parentKey] = fresh
+                    scanned = fresh
+                }
+                if let matched = scanned.first(where: { DiskEjectionController.standardizedPath($0.path.path) == stdPath }),
+                   seenIDs.insert(matched.id).inserted {
+                    resolved.append(matched)
+                }
+            }
+
+            await MainActor.run {
+                guard !resolved.isEmpty else {
+                    showError(title: "无法迁移".localized, message: "未识别到可迁移的本地应用。".localized)
+                    return
+                }
+                if presentAppPortsMigrationNotice(for: resolved, onContinue: { others in
+                    DispatchQueue.main.async { self.beginMoveOutWithOptionalDrivePicker(for: others) }
+                }) { return }
+                beginMoveOutWithOptionalDrivePicker(for: resolved)
+            }
+        }
+    }
+
+    func performMoveOut(selectedApps: [AppItem], destinationOverride: URL? = nil) {
+        guard let dest = destinationOverride ?? externalDriveURL else { return }
         
         // 读取用户设置（macOS 15.1+ 自动启用）
         let masSupported = AppMigrationService.isMASExternalInstallSupported
@@ -223,7 +313,10 @@ extension ContentView {
     /// 组装「App Store 应用外部安装」引导弹窗的内容快照。
     func makeMASGuidanceRequest() -> WarningSheetRequest {
         appStoreInstall.makeGuidanceRequest(onOpenAppStore: AppStoreExternalInstallSection.openAppStoreSettings) {
-            appStoreInstall.refresh(for: externalDriveURL)
+            appStoreInstall.refresh(
+                for: externalDriveURL,
+                registeredDriveUUIDs: ExternalDriveRegistry.shared.registeredVolumeUUIDs
+            )
             if appStoreInstall.state == .ready { scanExternalApps() }
             else {
                 DispatchQueue.main.async {

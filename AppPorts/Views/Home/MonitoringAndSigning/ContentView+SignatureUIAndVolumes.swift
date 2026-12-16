@@ -125,7 +125,11 @@ extension ContentView {
                     self.unmountGraceTask = nil
                 }
             }
-            if isMount { self.remountContainerVolumes(trigger: "volume-mounted") }
+            if isMount {
+                self.remountContainerVolumes(trigger: "volume-mounted")
+            } else {
+                self.pruneOfflineUnmigratedExternalDrives()
+            }
             if self.isExternalVolumeSuppressedAndMounted(self.externalDriveURL) {
                 return
             }

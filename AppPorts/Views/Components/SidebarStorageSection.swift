@@ -30,8 +30,40 @@ struct SidebarTargetSection: View {
     let onChoose: () -> Void
     let onImageReady: (URL) -> Void
     var onUseDirectory: ((URL) -> Void)? = nil
+    var onRemoveDrive: ((RegisteredExternalDrive) -> Void)? = nil
     @ObservedObject private var images = AppLibraryImageController.shared
+    @ObservedObject private var registry: ExternalDriveRegistry
+    @ObservedObject private var diskEjection: DiskEjectionController
+    @ObservedObject private var operations = AppOperationState.shared
     @State private var isChooseHovered = false
+    @State private var hoveredDriveID: String?
+    @State private var liveStatusByID: [String: ExternalDriveLiveStatus]
+    @State private var mountRevision = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let skipLiveProbe: Bool
+
+    init(
+        directory: URL?,
+        showsTarget: Bool,
+        onChoose: @escaping () -> Void,
+        onImageReady: @escaping (URL) -> Void,
+        onUseDirectory: ((URL) -> Void)? = nil,
+        onRemoveDrive: ((RegisteredExternalDrive) -> Void)? = nil,
+        registry: ExternalDriveRegistry = .shared,
+        diskEjection: DiskEjectionController = .shared,
+        initialLiveStatuses: [String: ExternalDriveLiveStatus]? = nil
+    ) {
+        self.directory = directory
+        self.showsTarget = showsTarget
+        self.onChoose = onChoose
+        self.onImageReady = onImageReady
+        self.onUseDirectory = onUseDirectory
+        self.onRemoveDrive = onRemoveDrive
+        _registry = ObservedObject(wrappedValue: registry)
+        _diskEjection = ObservedObject(wrappedValue: diskEjection)
+        _liveStatusByID = State(initialValue: initialLiveStatuses ?? [:])
+        self.skipLiveProbe = initialLiveStatuses != nil
+    }
 
     private var selectedImage: AppLibraryImageService.Record? {
         guard let directory, let record = images.record,
@@ -46,6 +78,23 @@ struct SidebarTargetSection: View {
         return directory?.lastPathComponent ?? "未选择".localized
     }
 
+    private var activeStandardizedPath: String? {
+        directory.map { DiskEjectionController.standardizedPath($0.path) }
+    }
+
+    private var liveRefreshSignature: String {
+        let driveIDs = registry.drives.map { "\($0.id):\($0.path)" }.joined(separator: ",")
+        let suppressed = registry.drives
+            .filter { diskEjection.suppressesVolumeAccess(at: $0.url) }
+            .map(\.id)
+            .joined(separator: ",")
+        return "\(driveIDs)-\(suppressed)-\(mountRevision)-\(operations.recordsRevision)"
+    }
+
+    private var showsMultiDriveList: Bool {
+        registry.drives.count >= 2
+    }
+
     var body: some View {
         if showsTarget {
             VStack(alignment: .leading, spacing: 5) {
@@ -54,7 +103,19 @@ struct SidebarTargetSection: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 4)
-                    if directory == nil {
+                    if directory != nil {
+                        Button(action: onChoose) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 18, height: 18)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help("添加外置存储".localized)
+                        .accessibilityLabel("添加外置存储".localized)
+                        .disabled(operations.blocksInteraction)
+                    } else {
                         AppLibraryImageControls(onReady: onImageReady,
                                                 onChooseLocation: onChoose,
                                                 onUseDirectory: onUseDirectory,
@@ -62,36 +123,46 @@ struct SidebarTargetSection: View {
                             .controlSize(.small)
                     }
                 }
-                if let directory {
-                    HStack(alignment: .center, spacing: 6) {
-                        Text(verbatim: displayName)
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(.primary)
+                .padding(.horizontal, 6)
+                if showsMultiDriveList {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(registry.drives) { drive in
+                            sidebarDriveRow(drive)
+                        }
+                    }
+                } else if let directory {
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(alignment: .center, spacing: 6) {
+                            Text(verbatim: displayName)
+                                .font(.system(size: 13, weight: .medium))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Spacer(minLength: 4)
+                            HStack(spacing: 2) {
+                                DiskEjectionControls(externalURL: directory, compact: true)
+                                AppLibraryImageControls(onReady: onImageReady,
+                                                        onChooseLocation: onChoose,
+                                                        onUseDirectory: onUseDirectory,
+                                                        hasLocation: true)
+                            }
+                            .controlSize(.small)
+                        }
+                        Text(verbatim: directory.path)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
                             .lineLimit(1)
                             .truncationMode(.middle)
-                        Spacer(minLength: 4)
-                        HStack(spacing: 2) {
-                            DiskEjectionControls(externalURL: directory, compact: true)
-                            AppLibraryImageControls(onReady: onImageReady,
-                                                    onChooseLocation: onChoose,
-                                                    onUseDirectory: onUseDirectory,
-                                                    hasLocation: true)
-                        }
-                        .controlSize(.small)
-                    }
-                    Text(verbatim: directory.path)
-                        .font(.system(size: 11))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .help(directory.path)
-                        .textSelection(.enabled)
-                        .contextMenu {
-                            Button("复制路径".localized) {
-                                NSPasteboard.general.clearContents()
-                                NSPasteboard.general.setString(directory.path, forType: .string)
+                            .help(directory.path)
+                            .textSelection(.enabled)
+                            .contextMenu {
+                                Button("复制路径".localized) {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(directory.path, forType: .string)
+                                }
                             }
-                        }
+                    }
+                    .padding(.horizontal, 6)
                 } else {
                     Button(action: onChoose) {
                         HStack(spacing: 5) {
@@ -111,9 +182,140 @@ struct SidebarTargetSection: View {
                     .buttonStyle(.plain)
                     .foregroundStyle(Color.accentColor)
                     .onHover { isChooseHovered = $0 }
+                    .padding(.horizontal, 6)
                 }
             }
-            .padding(.horizontal, 6)
+            .task(id: liveRefreshSignature) {
+                guard showsMultiDriveList, !skipLiveProbe else { return }
+                let snapshotDrives = registry.drives
+                let suppressedIDs = Set(snapshotDrives.compactMap {
+                    diskEjection.suppressesVolumeAccess(at: $0.url) ? $0.id : nil
+                })
+                let computed = await Task.detached(priority: .utility) {
+                    var result: [String: ExternalDriveLiveStatus] = [:]
+                    for drive in snapshotDrives {
+                        result[drive.id] = ExternalDriveRegistry.liveStatus(
+                            for: drive,
+                            suppressed: suppressedIDs.contains(drive.id)
+                        )
+                    }
+                    return result
+                }.value
+                guard !Task.isCancelled else { return }
+                liveStatusByID = computed
+            }
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in
+                mountRevision += 1
+            }
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { _ in
+                mountRevision += 1
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func sidebarDriveRow(_ drive: RegisteredExternalDrive) -> some View {
+        let isActive = activeStandardizedPath == drive.path
+        let isHovered = hoveredDriveID == drive.id
+        let live = liveStatusByID[drive.id]
+        let isOnline = live?.isOnline ?? false
+        let iconName: String = {
+            if drive.isNetworkShare {
+                return "externaldrive.connected.to.line.below"
+            }
+            if live != nil && !isOnline {
+                return "externaldrive.badge.xmark"
+            }
+            return isActive ? "externaldrive.fill" : "externaldrive"
+        }()
+        let tooltipText: String = {
+            var lines = [drive.path]
+            if let live {
+                if !live.isOnline {
+                    lines.append("已离线".localized)
+                } else if let avail = live.availableBytes {
+                    let free = LocalizedByteCountFormatter.string(fromByteCount: avail)
+                    lines.append("\(live.formatLabel) · " + String(format: "余 %@".localized, free))
+                } else {
+                    lines.append(live.formatLabel)
+                }
+            } else if let hint = drive.formatHint {
+                lines.append(hint)
+            }
+            return lines.joined(separator: "\n")
+        }()
+
+        HStack(spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: iconName)
+                    .font(.system(size: 13.5, weight: .medium))
+                    .frame(width: 20)
+                Text(verbatim: drive.displayName)
+                    .font(.system(size: 13, weight: isActive ? .semibold : .medium))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            .foregroundStyle(
+                isActive
+                    ? Color.accentColor
+                    : ((live != nil && !isOnline) ? Color.secondary.opacity(0.65) : Color.secondary)
+            )
+            Spacer(minLength: 4)
+            if isActive {
+                HStack(spacing: 2) {
+                    DiskEjectionControls(externalURL: drive.url, compact: true)
+                    AppLibraryImageControls(onReady: onImageReady,
+                                            onChooseLocation: onChoose,
+                                            onUseDirectory: onUseDirectory,
+                                            hasLocation: true)
+                }
+                .controlSize(.small)
+                .foregroundStyle(.secondary)
+            } else if live != nil && !isOnline {
+                Text("离线".localized)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.tertiary)
+            }
+        }
+        .padding(.horizontal, 6)
+        .frame(maxWidth: .infinity, minHeight: 30)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(
+                    isActive
+                        ? Color.accentColor.opacity(0.12)
+                        : (isHovered ? Color.primary.opacity(0.04) : .clear)
+                )
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .onHover { inside in
+            hoveredDriveID = inside ? drive.id : nil
+        }
+        .animation(reduceMotion ? nil : AppMotion.interaction, value: isHovered)
+        .onTapGesture {
+            guard !isActive, !operations.blocksInteraction else { return }
+            onUseDirectory?(drive.url)
+        }
+        .help(tooltipText)
+        .contextMenu {
+            if isOnline {
+                Button("在 Finder 中显示".localized) {
+                    NSWorkspace.shared.activateFileViewerSelecting([drive.url])
+                }
+            }
+            Button("复制路径".localized) {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(drive.path, forType: .string)
+            }
+            Divider()
+            Button("从列表移除".localized, role: .destructive) {
+                if let onRemoveDrive {
+                    onRemoveDrive(drive)
+                } else {
+                    registry.remove(id: drive.id)
+                }
+            }
+            .disabled(operations.blocksInteraction)
         }
     }
 }
@@ -126,6 +328,7 @@ struct SidebarStorageSection: View {
     @ObservedObject private var diskEjection = DiskEjectionController.shared
     @State private var localSpace: StorageSpaceSnapshot?
     @State private var targetSpace: StorageSpaceSnapshot?
+    @State private var cachedTargetSpaceByPath: [String: StorageSpaceSnapshot] = [:]
     @State private var hasReadLocal = false
     @State private var hasReadTarget = false
     @State private var volumeRevision = 0
@@ -146,8 +349,11 @@ struct SidebarStorageSection: View {
         VStack(alignment: .leading, spacing: 12) {
             spaceUsage(title: "本机磁盘".localized, snapshot: localSpace,
                        hasRead: hasReadLocal)
-            if showsTarget, directory != nil {
-                spaceUsage(title: "目标存储".localized, snapshot: targetSpace, hasRead: hasReadTarget)
+            if showsTarget, let directory {
+                let targetTitle = ExternalDriveRegistry.shared.drives.count >= 2
+                    ? (ExternalDriveRegistry.shared.drive(matching: directory)?.displayName ?? directory.lastPathComponent)
+                    : "目标存储".localized
+                spaceUsage(title: targetTitle, snapshot: targetSpace, hasRead: hasReadTarget)
             }
         }
         .font(.system(size: 11))
@@ -194,8 +400,12 @@ struct SidebarStorageSection: View {
         }
         .task(id: storageTaskID) {
             let target = showsTarget ? directory : nil
+            let targetKey = target.map { DiskEjectionController.standardizedPath($0.path) }
             let suppressed = isTargetSuppressed
-            if !suppressed || target == nil {
+            if let targetKey, let cached = cachedTargetSpaceByPath[targetKey] {
+                targetSpace = cached
+                hasReadTarget = true
+            } else if !suppressed || target == nil {
                 hasReadTarget = false
                 targetSpace = nil
             }
@@ -220,6 +430,9 @@ struct SidebarStorageSection: View {
                     guard !Task.isCancelled else { return }
                     targetSpace = external
                     hasReadTarget = true
+                    if let targetKey, let external {
+                        cachedTargetSpaceByPath[targetKey] = external
+                    }
                 }
                 do { try await Task.sleep(nanoseconds: 5_000_000_000) }
                 catch { return }

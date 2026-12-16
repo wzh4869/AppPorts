@@ -121,6 +121,129 @@ struct OverviewAndCompactTests {
         #expect(!kinds.contains(.symlinks))
     }
 
+    @Test("External storage breakdown splits AppPorts apps, data, and other usage without overflow")
+    func storageBreakdownPartitionsAndClampsToUsedSpace() {
+        let space = StorageSpaceSnapshot(total: 500_000_000_000, available: 150_000_000_000) // used = 350 GB
+        let normal = OverviewDashboardModel.makeStorageBreakdown(
+            space: space,
+            appMigrationBytes: 80_000_000_000,
+            apfsVolumeDataBytes: 90_000_000_000,
+            sparseImageDataBytes: 20_000_000_000,
+            symlinkDataBytes: 10_000_000_000,
+            appCount: 12
+        )
+        #expect(normal.usedBytes == 350_000_000_000)
+        #expect(normal.appMigrationBytes == 80_000_000_000)
+        #expect(normal.dataMigrationBytes == 120_000_000_000)
+        #expect(normal.otherBytes == 150_000_000_000)
+        #expect(normal.appMigrationBytes + normal.dataMigrationBytes + normal.otherBytes == normal.usedBytes)
+        #expect(normal.appPortsTotalBytes == 200_000_000_000)
+        #expect(normal.hasAppPortsUsage == true)
+
+        // When clonefile/dedup makes logical estimates exceed used space, clamp cleanly without negatives.
+        let clamped = OverviewDashboardModel.makeStorageBreakdown(
+            space: space,
+            appMigrationBytes: 300_000_000_000,
+            apfsVolumeDataBytes: 100_000_000_000,
+            sparseImageDataBytes: 50_000_000_000,
+            symlinkDataBytes: 20_000_000_000,
+            appCount: 30
+        )
+        #expect(clamped.appMigrationBytes == 300_000_000_000)
+        #expect(clamped.dataMigrationBytes == 50_000_000_000)
+        #expect(clamped.otherBytes == 0)
+        #expect(clamped.appMigrationBytes + clamped.dataMigrationBytes + clamped.otherBytes == clamped.usedBytes)
+    }
+
+    @Test("APFS volume capacity plist parser extracts CapacityInUse and container identifiers")
+    func parseAPFSVolumeCapacityMapExtractsCapacityInUseAndCapacityUsed() throws {
+        let uuidA = "AAAAAAAA-1111-2222-3333-444444444444"
+        let uuidB = "bbbbbbbb-1111-2222-3333-444444444444"
+        let plistObject: [String: Any] = [
+            "Containers": [
+                [
+                    "ContainerReference": "disk5",
+                    "Volumes": [
+                        ["APFSVolumeUUID": uuidA, "CapacityInUse": NSNumber(value: Int64(42_000_000_000))],
+                        ["APFSVolumeUUID": uuidB, "CapacityUsed": NSNumber(value: Int64(18_500_000_000))]
+                    ]
+                ]
+            ]
+        ]
+        let data = try PropertyListSerialization.data(fromPropertyList: plistObject, format: .xml, options: 0)
+        let parsed = OverviewDashboardModel.parseAPFSVolumeCapacityMap(fromPlistData: data)
+        #expect(parsed[uuidA] == 42_000_000_000)
+        #expect(parsed[uuidB.uppercased()] == 18_500_000_000)
+        #expect(OverviewDashboardModel.apfsContainerIdentifier(for: "/dev/disk5s2") == "disk5")
+        #expect(OverviewDashboardModel.apfsContainerIdentifier(for: "/dev/disk12s1") == "disk12")
+    }
+
+    @Test("Overview refresh populates segmented storage breakdown and data category sizes")
+    @MainActor
+    func overviewRefreshPopulatesStorageBreakdownAndCategorySizes() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewBreakdown-\(UUID().uuidString)", isDirectory: true)
+        let symlinkDest = root.appendingPathComponent("LinkedData", isDirectory: true)
+        try FileManager.default.createDirectory(at: symlinkDest, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let volUUID = UUID().uuidString.uppercased()
+        try store.upsert(ContainerMountRecord(
+            appName: "WeChat",
+            bundleIdentifier: "com.tencent.xinWeChat",
+            dataDirType: "containers",
+            mountPointPath: root.appendingPathComponent("WeChatData").path,
+            volumeUUID: volUUID,
+            volumeName: "AppPorts-WeChat",
+            externalRootPath: root.path
+        ))
+        let destIdentity = try DataPathIdentity.capture(symlinkDest)
+        try store.upsertManagedLink(ManagedDataLinkRecord(
+            operationID: UUID(),
+            originalPath: root.appendingPathComponent("LocalLinked").path,
+            destinationPath: symlinkDest.path,
+            destinationIdentity: destIdentity,
+            appName: "Custom",
+            dataDirType: "custom"
+        ))
+
+        let app = AppItem(
+            name: "Xcode.app",
+            path: root.appendingPathComponent("Xcode.app"),
+            status: "已链接",
+            size: "10 GB",
+            sizeBytes: 10_000_000_000
+        )
+
+        let model = OverviewDashboardModel(
+            store: store,
+            apfsVolumeUsageProvider: { _, uuids in
+                uuids.contains(volUUID) ? 25_000_000_000 : 0
+            },
+            directorySizeProvider: { _ in 5_000_000_000 }
+        )
+        model.refresh(externalDriveURL: root, externalApps: [app], legacyImageRecord: nil)
+        for _ in 0..<80 {
+            if !model.isRefreshing,
+               let breakdown = model.storageBreakdown,
+               breakdown.apfsVolumeDataBytes == 25_000_000_000,
+               breakdown.symlinkDataBytes == 5_000_000_000 {
+                break
+            }
+            try await Task.sleep(nanoseconds: 25_000_000)
+        }
+
+        let breakdown = try #require(model.storageBreakdown)
+        #expect(breakdown.appMigrationBytes == 10_000_000_000)
+        #expect(breakdown.apfsVolumeDataBytes == 25_000_000_000)
+        #expect(breakdown.symlinkDataBytes == 5_000_000_000)
+        #expect(breakdown.dataMigrationBytes == 30_000_000_000)
+        #expect(breakdown.appMigrationBytes + breakdown.dataMigrationBytes + breakdown.otherBytes == breakdown.usedBytes)
+        #expect(model.categories.first(where: { $0.kind == .apfsVolumes })?.sizeText != nil)
+        #expect(model.categories.first(where: { $0.kind == .symlinks })?.sizeText != nil)
+    }
+
     @Test("Overview dashboard persists speed benchmark results across instances and survives suppressed lookup")
     @MainActor
     func overviewPersistsSpeedBenchmarkAcrossInstances() async throws {
@@ -1317,6 +1440,50 @@ struct OverviewAndCompactTests {
         #expect(args.prefix(5) == ["-nP", "-F", "pc", "+f", "--"])
         #expect(args.contains(ledgerPath))
         #expect(args.contains(livePath))
+    }
+
+    @Test("Standalone blocker inspection ignores mounted records belonging to other drives")
+    @MainActor
+    func standaloneInspectAppsBlockingEjectionIgnoresOtherDrives() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-SidebarEjectOtherDrive-\(UUID().uuidString)", isDirectory: true)
+        let driveA = root.appendingPathComponent("DriveA", isDirectory: true)
+        let driveB = root.appendingPathComponent("DriveB", isDirectory: true)
+        let wechatVol = root.appendingPathComponent("WeChatVol", isDirectory: true)
+        try FileManager.default.createDirectory(at: driveA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: driveB, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: wechatVol, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        try store.upsert(ContainerMountRecord(
+            appName: "WeChat",
+            bundleIdentifier: "com.tencent.xinWeChat",
+            dataDirType: "containers",
+            mountPointPath: wechatVol.path,
+            volumeUUID: UUID().uuidString.uppercased(),
+            volumeName: "AppPorts-WeChat",
+            externalRootPath: driveA.path,
+            backingVolumeUUID: "UUID-DRIVE-A"
+        ))
+
+        let wechatPath = wechatVol.standardizedFileURL.path
+        let recordedArgs = LockedBox<[[String]]>([])
+        let stubRunner = RecordingLsofRunner(recordedArgs: recordedArgs)
+
+        let blockers = await OverviewDashboardModel.inspectAppsBlockingEjection(
+            externalDriveURL: driveB,
+            legacyImageRecord: nil,
+            store: store,
+            isMountPoint: { $0.standardizedFileURL.path == wechatPath },
+            liveAPFSVolumeDiscoverer: { _ in [] },
+            kernelMountTableProvider: { [:] },
+            runner: stubRunner
+        )
+
+        #expect(blockers.isEmpty)
+        let allArgs = recordedArgs.value.flatMap { $0 }
+        #expect(!allArgs.contains(wechatPath))
     }
 
     @Test("Active mounted sparsebundle with normal dirty write-flag does not false-alarm as uncleanly detached")

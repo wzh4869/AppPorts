@@ -398,7 +398,10 @@ struct AppStoreSettingsView: View {
     }
 
     private func refreshAppStoreInstall() {
-        appStoreInstall.refresh(for: externalDrivePath.isEmpty ? nil : URL(fileURLWithPath: externalDrivePath))
+        appStoreInstall.refresh(
+            for: externalDrivePath.isEmpty ? nil : URL(fileURLWithPath: externalDrivePath),
+            registeredDriveUUIDs: ExternalDriveRegistry.shared.registeredVolumeUUIDs
+        )
     }
 
     private var classicModeSection: some View {

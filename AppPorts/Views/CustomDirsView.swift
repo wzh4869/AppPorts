@@ -36,15 +36,18 @@ enum CustomDirRecoveryEligibility {
 @MainActor
 struct CustomDirsView: View {
     var isActive: Bool = true
+    var externalDriveURL: URL? = nil
     var refreshTrigger: Int = 0
     var addTrigger: Int = 0
     @Binding var searchText: String
     var onScanningChanged: ((Bool) -> Void)? = nil
+    var onSwitchExternalDrive: ((URL) -> Void)? = nil
     @Environment(\.locale) private var locale
     @ObservedObject private var operationState = AppOperationState.shared
     @ObservedObject private var migrationTasks = MigrationTaskCenter.shared
     @ObservedObject private var configStore = CustomDirConfigStore.shared
     @ObservedObject private var diskEjection = DiskEjectionController.shared
+    @ObservedObject private var driveRegistry = ExternalDriveRegistry.shared
     private var configs: [CustomDirConfig] { configStore.configs }
     @State private var pairs: [CustomDirPair] = []
     @State private var selectedLocalIDs: Set<String> = []
@@ -75,16 +78,20 @@ struct CustomDirsView: View {
 
     init(
         isActive: Bool = true,
+        externalDriveURL: URL? = nil,
         refreshTrigger: Int = 0,
         addTrigger: Int = 0,
         searchText: Binding<String> = .constant(""),
-        onScanningChanged: ((Bool) -> Void)? = nil
+        onScanningChanged: ((Bool) -> Void)? = nil,
+        onSwitchExternalDrive: ((URL) -> Void)? = nil
     ) {
         self.isActive = isActive
+        self.externalDriveURL = externalDriveURL
         self.refreshTrigger = refreshTrigger
         self.addTrigger = addTrigger
         self._searchText = searchText
         self.onScanningChanged = onScanningChanged
+        self.onSwitchExternalDrive = onSwitchExternalDrive
     }
 
     /// 目标盘存不住文件所有者时的确认框；没有提示就保持 nil，不打扰用户。
@@ -114,8 +121,26 @@ struct CustomDirsView: View {
         filteredPairs.filter { !isVolumeBacked($0) }.map(\.local)
     }
 
+    private var isMultiDriveScoped: Bool {
+        driveRegistry.drives.count >= 2 && externalDriveURL != nil
+    }
+
+    private func belongsToSelectedDrive(_ config: CustomDirConfig) -> Bool {
+        guard isMultiDriveScoped, let targetURL = externalDriveURL else { return true }
+        let targetRoot = DiskEjectionController.mountedExternalVolumeRoot(for: targetURL)
+            ?? ExternalDriveRegistry.externalVolumeRoot(from: targetURL.path)
+        let targetUUID = driveRegistry.drive(matching: targetURL)?.volumeUUID
+        return ExternalDriveRegistry.belongsToDrive(
+            recordPath: config.externalBasePath,
+            targetURL: targetURL,
+            targetVolumeRoot: targetRoot,
+            targetVolumeUUID: targetUUID
+        )
+    }
+
     private var externalEntries: [CustomDirEntry] {
         filteredPairs.compactMap { pair -> CustomDirEntry? in
+            guard belongsToSelectedDrive(pair.config) else { return nil }
             if pair.config.isVolumeCarrier {
                 // 卷挂载没有「/Volumes/盘/目录名」这种外部文件夹路径——载体是 APFS 卷，
                 // 挂载点就是本地原路径。由卷承载时用本地条目展示；已经还原的目录
@@ -261,7 +286,11 @@ struct CustomDirsView: View {
             onScanningChanged?(false)
         }
         .sheet(isPresented: $showAddSheet) {
-            AddCustomDirSheet(existingConfigs: configs) { config, carrier in
+            AddCustomDirSheet(
+                existingConfigs: configs,
+                activeDriveURL: externalDriveURL,
+                onSwitchExternalDrive: onSwitchExternalDrive
+            ) { config, carrier in
                 addAndMigrateConfig(config, carrier: carrier)
             }
         }
@@ -364,10 +393,15 @@ struct CustomDirsView: View {
     }
 
     private var externalPane: some View {
-        VStack(spacing: 0) {
+        let activeDriveName = isMultiDriveScoped
+            ? externalDriveURL.flatMap { driveRegistry.drive(matching: $0)?.displayName ?? $0.lastPathComponent }
+            : nil
+        let externalTitle = activeDriveName.map { "外部文件夹/卷".localized + " · " + $0 } ?? "外部文件夹/卷".localized
+        let externalCount = isMultiDriveScoped ? externalEntries.count : configs.count
+        return VStack(spacing: 0) {
             ContentView.HeaderView(
-                title: "外部文件夹/卷".localized,
-                subtitle: "%lld 个目录".localizedFormat(Int64(configs.count)),
+                title: externalTitle,
+                subtitle: "%lld 个目录".localizedFormat(Int64(externalCount)),
                 icon: "externaldrive.fill",
                 iconColumnWidth: 40,
                 tint: .teal
@@ -771,7 +805,7 @@ struct CustomDirsView: View {
         }
     }
 
-    nonisolated private static func migratePair(_ pair: CustomDirPair, carrier: DirectoryCarrier,
+    nonisolated static func migratePair(_ pair: CustomDirPair, carrier: DirectoryCarrier,
                                                 resolvedVolumeTarget: URL? = nil,
                                                 progressHandler: FileCopier.ProgressHandler?) async throws -> String? {
         let item = pair.local.dataDirItem
@@ -1109,9 +1143,13 @@ final class CustomDirConfigStore: ObservableObject {
 @MainActor
 private struct AddCustomDirSheet: View {
     let existingConfigs: [CustomDirConfig]
+    var activeDriveURL: URL? = nil
+    var onSwitchExternalDrive: ((URL) -> Void)? = nil
     let onMigrate: (CustomDirConfig, DirectoryCarrier) -> String?
 
     @ObservedObject private var operationState = AppOperationState.shared
+    @ObservedObject private var driveRegistry = ExternalDriveRegistry.shared
+    @ObservedObject private var diskEjection = DiskEjectionController.shared
     @Environment(\.dismiss) private var dismiss
     @State private var localURL: URL?
     @State private var externalBaseURL: URL?
@@ -1281,6 +1319,51 @@ private struct AddCustomDirSheet: View {
             )
 
             if carrier == .link {
+                if !driveRegistry.drives.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("快速选择已接入外置盘".localized)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(.secondary)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 6) {
+                                ForEach(driveRegistry.drives) { drive in
+                                    let isSelected = externalBaseURL.map {
+                                        DiskEjectionController.standardizedPath($0.path) == drive.path
+                                    } ?? false
+                                    let online = ExternalDriveRegistry.isDriveOnline(
+                                        drive,
+                                        suppressed: diskEjection.suppressesVolumeAccess(at: drive.url)
+                                    )
+                                    Button {
+                                        guard online else { return }
+                                        externalBaseURL = drive.url
+                                        errorMessage = nil
+                                    } label: {
+                                        HStack(spacing: 5) {
+                                            Circle()
+                                                .fill(online ? Color.green : Color.secondary.opacity(0.45))
+                                                .frame(width: 6, height: 6)
+                                            Text(verbatim: drive.displayName)
+                                                .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                                                .foregroundColor(isSelected ? .white : .primary)
+                                        }
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 5)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                                .fill(isSelected ? Color.accentColor : Color.primary.opacity(0.06))
+                                        )
+                                    }
+                                    .buttonStyle(.plain)
+                                    .disabled(!online)
+                                    .opacity(online ? 1.0 : 0.45)
+                                    .help(drive.path)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 directoryPickerRow(
                     title: "外部目标文件夹".localized,
                     value: externalBaseURL?.path ?? "未选择".localized,
@@ -1549,6 +1632,10 @@ private struct AddCustomDirSheet: View {
             if let callbackError = onMigrate(config, carrier) {
                 errorMessage = callbackError
                 return
+            }
+            if let matchedDrive = driveRegistry.drive(matching: baseURL),
+               activeDriveURL.map({ DiskEjectionController.standardizedPath($0.path) }) != matchedDrive.path {
+                onSwitchExternalDrive?(matchedDrive.url)
             }
             dismiss()
         } catch {

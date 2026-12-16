@@ -332,6 +332,17 @@ struct DiskEjectionPauseStore: Sendable {
         return Snapshot(pauses: after, images: current.images)
     }
 
+    @discardableResult
+    func removePauses(matching shouldRemove: (Pause) -> Bool) throws -> Snapshot {
+        let current = try snapshot()
+        let before = current.pauses
+        let after = before.filter { !shouldRemove($0) }
+        if before != after {
+            try save(after, images: current.images)
+        }
+        return Snapshot(pauses: after, images: current.images)
+    }
+
     func refreshed(
         using disk: DiskUtility,
         networkSessions: @Sendable () throws -> [DiskUtility.NetworkMountSession] = {

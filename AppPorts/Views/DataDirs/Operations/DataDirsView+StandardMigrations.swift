@@ -155,13 +155,29 @@ extension DataDirsView {
     func askMountMigrate(_ item: DataDirItem) {
         if let job = activeJob(for: item) { migrationTasks.openJobDetail(job); return }
         guard AppInstallationLocation.confirmIfNeeded() else { return }
+        if ExternalDriveRegistry.shared.hasMultipleOnlineDrives(suppressVolumeAccess: { diskEjection.suppressesVolumeAccess(at: $0) }) {
+            targetDrivePickerRequest = DataDirTargetDrivePickerRequest(
+                item: item,
+                isMountMigration: true
+            )
+            return
+        }
+        continueAskMountMigrate(item, destination: externalDriveURL)
+    }
+
+    func continueAskMountMigrate(_ item: DataDirItem, destination: URL?) {
+        if !item.weChatSplitMembers.isEmpty, item.hasMountTransferRecord {
+            weChatMigrationMode = item.isWeChatFilesAndVideosSplit ? .filesAndVideos : .split
+            checkMountMigrationDestination(for: item, destination: destination)
+            return
+        }
         if partialWeChatMigrationEnabled, selectedWeChatPolicy.isAccount(item.path) {
-            if requestAssociatedAppExit(for: item, continuing: { askMountMigrate(item) }) { return }
+            if requestAssociatedAppExit(for: item, continuing: { continueAskMountMigrate(item, destination: destination) }) { return }
             weChatMigrationItem = item
             return
         }
         weChatMigrationMode = .whole
-        checkMountMigrationDestination(for: item, destination: externalDriveURL)
+        checkMountMigrationDestination(for: item, destination: destination)
     }
 
     func checkMountMigrationDestination(for item: DataDirItem, destination: URL?) {

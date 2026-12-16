@@ -527,6 +527,131 @@ final class DiskEjectionController: ObservableObject {
         return !pauses.contains { $0.mountPaths.contains { Self.path(path, isWithin: $0) } }
     }
 
+    /// Returns only the physical-disk ejection pauses that correspond to `url` (or all when `url == nil`).
+    func relevantPauses(for url: URL?) -> [DiskEjectionPauseStore.Pause] {
+        guard let url else { return pauses }
+        let candidate = Self.standardizedPath(url.path)
+        let candidateRoot = ExternalDriveRegistry.externalVolumeRoot(from: candidate)
+        if let owner = uniqueAvailableDisk(containing: candidate) {
+            return pauses.filter {
+                $0.connectionID == owner.connectionID
+                    || !$0.volumeUUIDs.isDisjoint(with: owner.volumeUUIDs)
+                    || $0.mountPaths.contains { Self.path(candidate, isWithin: $0) || Self.path($0, isWithin: candidate) }
+            }
+        }
+        return pauses.filter { pause in
+            pause.mountPaths.contains { mountPath in
+                Self.path(candidate, isWithin: mountPath)
+                    || Self.path(mountPath, isWithin: candidate)
+                    || (candidateRoot != nil && ExternalDriveRegistry.externalVolumeRoot(from: mountPath) == candidateRoot)
+            }
+        }
+    }
+
+    /// Removes persisted ejection pauses associated with the supplied pruned drives.
+    func clearPauses(for drives: [RegisteredExternalDrive]) {
+        guard !drives.isEmpty else { return }
+        let targetUUIDs = Set(drives.compactMap { $0.volumeUUID?.uppercased() })
+        let targetPaths = drives.map(\.path)
+        let targetRoots = Set(drives.compactMap { ExternalDriveRegistry.externalVolumeRoot(from: $0.path) })
+        let service = self.service
+        Task.detached(priority: .utility) { [weak self] in
+            let lock = service.makeLock()
+            guard lock.tryAcquire() else { return }
+            defer { lock.release() }
+            guard let snapshot = try? service.pauses.removePauses(matching: { pause in
+                let pauseUUIDs = Set(pause.volumeUUIDs.map { $0.uppercased() })
+                if !targetUUIDs.isDisjoint(with: pauseUUIDs) {
+                    return true
+                }
+                return pause.mountPaths.contains { mountPath in
+                    targetPaths.contains { Self.path(mountPath, isWithin: $0) || Self.path($0, isWithin: mountPath) }
+                        || (ExternalDriveRegistry.externalVolumeRoot(from: mountPath).map { targetRoots.contains($0) } ?? false)
+                }
+            }) else { return }
+            await MainActor.run {
+                self?.pauses = snapshot.pauses
+                self?.imagePauses = snapshot.images
+            }
+        }
+    }
+
+    /// Clears stale offline disk-ejection pauses whose disks are unregistered (or unmigrated)
+    /// and have zero AppPorts-migrated assets in the ledger.
+    func clearStaleOfflinePauses(
+        registeredDrives: [RegisteredExternalDrive],
+        store: ContainerMountStore = .shared,
+        customDirConfigs: [CustomDirConfig] = [],
+        legacyImageRecord: AppLibraryImageService.Record? = nil
+    ) {
+        let service = self.service
+        Task.detached(priority: .utility) { [weak self] in
+            let lock = service.makeLock()
+            guard lock.tryAcquire() else { return }
+            defer { lock.release() }
+            let inspection = try? store.recordsForInspection()
+            guard let snapshot = try? service.pauses.removePauses(matching: { pause in
+                guard service.physicalState(pause.connectionID) == .offline else { return false }
+                let pauseUUIDs = Set(pause.volumeUUIDs.map { $0.uppercased() })
+                let matchedDrive = registeredDrives.first { drive in
+                    if let uuid = drive.volumeUUID?.uppercased(), pauseUUIDs.contains(uuid) {
+                        return true
+                    }
+                    let driveRoot = ExternalDriveRegistry.externalVolumeRoot(from: drive.path)
+                    return pause.mountPaths.contains { mountPath in
+                        Self.path(mountPath, isWithin: drive.path)
+                            || Self.path(drive.path, isWithin: mountPath)
+                            || (driveRoot != nil && ExternalDriveRegistry.externalVolumeRoot(from: mountPath) == driveRoot)
+                    }
+                }
+                if let matchedDrive {
+                    return !ExternalDriveRegistry.hasMigratedAssets(
+                        for: matchedDrive,
+                        inspection: inspection,
+                        customDirConfigs: customDirConfigs,
+                        legacyImageRecord: legacyImageRecord,
+                        linkedAppTargetPaths: []
+                    )
+                }
+                let hasPathAssets = pause.mountPaths.contains { mountPath in
+                    let candidate = RegisteredExternalDrive(
+                        id: "pause:\(mountPath)",
+                        path: mountPath,
+                        displayName: pause.displayName,
+                        volumeUUID: nil
+                    )
+                    return ExternalDriveRegistry.hasMigratedAssets(
+                        for: candidate,
+                        inspection: inspection,
+                        customDirConfigs: customDirConfigs,
+                        legacyImageRecord: legacyImageRecord,
+                        linkedAppTargetPaths: []
+                    )
+                }
+                let hasUUIDAssets = pauseUUIDs.contains { uuid in
+                    let candidate = RegisteredExternalDrive(
+                        id: "pause-uuid:\(uuid)",
+                        path: pause.mountPaths.first ?? "",
+                        displayName: pause.displayName,
+                        volumeUUID: uuid
+                    )
+                    return ExternalDriveRegistry.hasMigratedAssets(
+                        for: candidate,
+                        inspection: inspection,
+                        customDirConfigs: customDirConfigs,
+                        legacyImageRecord: legacyImageRecord,
+                        linkedAppTargetPaths: []
+                    )
+                }
+                return !hasPathAssets && !hasUUIDAssets
+            }) else { return }
+            await MainActor.run {
+                self?.pauses = snapshot.pauses
+                self?.imagePauses = snapshot.images
+            }
+        }
+    }
+
     func resumePausedImages(under url: URL, onResumed: (() -> Void)? = nil) {
         guard !isWorking, let token = operationState.begin() else { return }
         revision &+= 1

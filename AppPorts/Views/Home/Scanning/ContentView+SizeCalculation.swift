@@ -141,6 +141,9 @@ extension ContentView {
             if isLocal {
                 self.localScanState.finish(request)
             } else {
+                if let key = request.externalDirectory.map({ DiskEjectionController.standardizedPath($0.path) }) {
+                    self.externalAppsCacheByPath[key] = self.externalApps
+                }
                 self.externalScanState.finish(request)
             }
         }
@@ -182,6 +185,13 @@ extension ContentView {
             } else {
                 self.externalScanState.clearPreview()
                 self.externalApps = filled
+                if let externalURL = request.externalDirectory {
+                    let key = DiskEjectionController.standardizedPath(externalURL.path)
+                    self.externalAppsCacheByPath[key] = filled
+                    if filled.contains(where: { $0.status == AppStatus.linked || $0.status == AppStatus.partialLinked }) {
+                        ExternalDriveRegistry.shared.markHasMigratedContent(for: externalURL)
+                    }
+                }
                 self.selectedExternalApps.formIntersection(Set(self.filteredExternalApps.map(\.id)))
             }
             if misses.isEmpty {

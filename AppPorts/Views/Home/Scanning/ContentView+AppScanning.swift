@@ -128,9 +128,18 @@ extension ContentView {
         if external {
             let source = AppListCacheStore.Source(externalDriveURL.map { [$0] } ?? [])
             if externalScanState.source != source {
-                externalApps.removeAll()
+                if let prevPath = externalScanState.source?.directories.first?.path,
+                   !externalApps.isEmpty {
+                    externalAppsCacheByPath[DiskEjectionController.standardizedPath(prevPath)] = externalApps
+                }
                 selectedExternalApps.removeAll()
                 externalScanState.changeSource(to: source) { restore(.external, from: source) }
+                if let targetPath = externalDriveURL.map({ DiskEjectionController.standardizedPath($0.path) }),
+                   let cached = externalAppsCacheByPath[targetPath] {
+                    externalApps = cached
+                } else {
+                    externalApps = externalScanState.preview
+                }
             }
         }
     }

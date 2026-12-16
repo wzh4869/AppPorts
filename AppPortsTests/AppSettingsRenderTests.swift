@@ -698,4 +698,443 @@ final class AppSettingsRenderTests: XCTestCase {
             destination: output.appendingPathComponent("03-sparse-sheets-gallery.png")
         )
     }
+
+    @MainActor
+    func testRenderMultiDriveAndDropUI() async throws {
+        guard let outputDir = ProcessInfo.processInfo.environment["APPPORTS_RENDER_UI_OUTPUT"], !outputDir.isEmpty else {
+            return
+        }
+        LanguageManager.shared.language = "zh-Hans"
+        let output = URL(fileURLWithPath: outputDir, isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+
+        let suiteName = "com.shimoko.AppPorts.MultiDriveRender.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let gib: Int64 = 1_073_741_824
+        let hanoURL = URL(fileURLWithPath: "/Volumes/hano")
+        let ssd2URL = URL(fileURLWithPath: "/Volumes/SSD2-Media")
+        let officeURL = URL(fileURLWithPath: "/Volumes/Office-SSD")
+
+        let registry = ExternalDriveRegistry(defaults: defaults)
+        let hanoReg = registry.register(url: hanoURL, displayName: "hano", volumeUUID: "HANO-UUID-01", formatHint: "APFS", probeVolume: false)
+        let ssd2Reg = registry.register(url: ssd2URL, displayName: "SSD2-Media", volumeUUID: "SSD2-UUID-02", formatHint: "exFAT", probeVolume: false)
+        let officeReg = registry.register(url: officeURL, displayName: "Office-SSD", volumeUUID: "OFFC-UUID-03", formatHint: "APFS", probeVolume: false)
+
+        let liveStatuses: [String: ExternalDriveLiveStatus] = [
+            hanoReg.id: ExternalDriveLiveStatus(drive: hanoReg, isOnline: true, formatLabel: "APFS", availableBytes: 1_190 * gib, totalBytes: 2_000 * gib, isEncrypted: false),
+            ssd2Reg.id: ExternalDriveLiveStatus(drive: ssd2Reg, isOnline: true, formatLabel: "exFAT", availableBytes: 2_150 * gib, totalBytes: 4_000 * gib, isEncrypted: false),
+            officeReg.id: ExternalDriveLiveStatus(drive: officeReg, isOnline: false, formatLabel: "APFS", availableBytes: nil, totalBytes: nil, isEncrypted: false)
+        ]
+
+        let idleStoreRoot = FileManager.default.temporaryDirectory.appendingPathComponent("MultiDriveRenderIdle-\(UUID())")
+        try FileManager.default.createDirectory(at: idleStoreRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: idleStoreRoot) }
+        let cleanEjection = DiskEjectionController(
+            service: DiskEjectionService(store: ContainerMountStore(fileURL: idleStoreRoot.appendingPathComponent("s.plist"))),
+            operationState: AppOperationState(notificationCenter: NotificationCenter())
+        )
+
+        let addableCandidates: [ExternalVolumeCatalog.Candidate] = [
+            ExternalVolumeCatalog.Candidate(
+                deviceIdentifier: "disk7",
+                model: "Crucial X9 Pro 2TB",
+                totalBytes: 2_000 * gib,
+                availableBytes: 1_640 * gib,
+                url: URL(fileURLWithPath: "/Volumes/Crucial-X9"),
+                isEncrypted: false
+            ),
+            ExternalVolumeCatalog.Candidate(
+                deviceIdentifier: "disk8",
+                model: "TimeMachine-Vault",
+                totalBytes: 4_000 * gib,
+                availableBytes: 2_900 * gib,
+                url: URL(fileURLWithPath: "/Volumes/TimeMachine-Vault"),
+                isEncrypted: true
+            )
+        ]
+
+        // 1. Full window render (Light): Sidebar multi-drive switcher + Overview focused on hano (APFS)
+        let hanoSpace = StorageSpaceSnapshot(total: 2_000 * gib, available: 1_190 * gib)
+        let localSpace = StorageSpaceSnapshot(total: 512 * gib, available: 148 * gib)
+        let hanoDrive = OverviewDashboardModel.DriveSnapshot(
+            displayPath: hanoURL.path,
+            formatBadge: "APFS",
+            isOnline: true,
+            statusText: "正常在线".localized,
+            fileSystem: .apfs,
+            space: hanoSpace,
+            localSpace: localSpace,
+            legacyImageRecord: nil,
+            isNetworkShare: false
+        )
+        let hanoBreakdown = OverviewDashboardModel.makeStorageBreakdown(
+            space: hanoSpace,
+            appMigrationBytes: 96 * gib,
+            apfsVolumeDataBytes: 142 * gib,
+            sparseImageDataBytes: 0,
+            symlinkDataBytes: 24 * gib,
+            appCount: 14
+        )
+        let hanoCategories: [OverviewDashboardModel.CategorySummary] = [
+            OverviewDashboardModel.CategorySummary(
+                kind: .apps,
+                title: "外置应用".localized,
+                badge: nil,
+                detail: "已从本机迁往外置存储，桌面启动无感".localized,
+                count: 14,
+                countText: "14 个",
+                sizeText: "96.4 GB",
+                compactTarget: nil,
+                revealURL: hanoURL,
+                items: []
+            ),
+            OverviewDashboardModel.CategorySummary(
+                kind: .apfsVolumes,
+                title: "直连数据卷".localized,
+                badge: "物理 APFS".localized,
+                detail: "微信、Xcode、Docker 等 · 性能无损",
+                count: 6,
+                countText: "6 项",
+                sizeText: "142.0 GB",
+                compactTarget: nil,
+                revealURL: nil,
+                items: []
+            ),
+            OverviewDashboardModel.CategorySummary(
+                kind: .symlinks,
+                title: "快捷链接".localized,
+                badge: "符号链接".localized,
+                detail: "剪辑工程、Ollama 等非沙盒目录映射",
+                count: 2,
+                countText: "2 项",
+                sizeText: "24.0 GB",
+                compactTarget: nil,
+                revealURL: hanoURL,
+                items: []
+            )
+        ]
+        let hanoActiveApps: [OverviewDashboardModel.ActiveExternalApp] = [
+            OverviewDashboardModel.ActiveExternalApp(
+                pid: 2001, name: "Xcode", bundleIdentifier: "com.apple.dt.Xcode",
+                bundlePath: "/Volumes/hano/Applications/Xcode.app", detail: "正在从外置盘运行"
+            ),
+            OverviewDashboardModel.ActiveExternalApp(
+                pid: 2002, name: "Docker", bundleIdentifier: "com.docker.docker",
+                bundlePath: "/Applications/Docker.app", detail: "正在使用外置数据卷"
+            )
+        ]
+        let hanoModel = OverviewDashboardModel(isMountPoint: { _ in true }, agentReadyProvider: { true })
+        hanoModel.applySyntheticSnapshot(
+            drive: hanoDrive,
+            categories: hanoCategories,
+            totalAppsCount: 14,
+            totalDataItemsCount: 8,
+            attentionItems: [],
+            activeExternalApps: hanoActiveApps,
+            storageBreakdown: hanoBreakdown,
+            otherDrivesAssetCount: 5,
+            otherDriveAttentionIDs: [ssd2Reg.id],
+            driveStatusesByID: liveStatuses,
+            addablePhysicalDrives: addableCandidates
+        )
+
+        let hanoOverview = OverviewDashboardView(
+            externalDriveURL: hanoURL,
+            externalApps: [],
+            onSelectExternalDrive: {},
+            onOpenAppsTab: {},
+            onOpenSettingsTab: {},
+            onRemountLibraryImage: {},
+            onRefreshAll: {},
+            model: hanoModel,
+            diskEjection: cleanEjection,
+            driveRegistry: registry,
+            skipAutoRefresh: true
+        )
+        let hanoSidebar = VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Image(systemName: "gauge.with.dots.needle.bottom.50percent")
+                    Text("总览".localized).fontWeight(.semibold)
+                    Spacer()
+                }
+                .font(.system(size: 13))
+                .foregroundStyle(Color.accentColor)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                ForEach([("square.grid.2x2", "应用迁移"), ("externaldrive.badge.plus", "应用数据"), ("folder.badge.gearshape", "自定义目录")], id: \.1) { icon, title in
+                    HStack(spacing: 8) {
+                        Image(systemName: icon)
+                        Text(title.localized)
+                        Spacer()
+                    }
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                }
+                Divider().padding(.vertical, 4)
+            }
+            SidebarTargetSection(
+                directory: hanoURL,
+                showsTarget: true,
+                onChoose: {},
+                onImageReady: { _ in },
+                registry: registry,
+                diskEjection: cleanEjection,
+                initialLiveStatuses: liveStatuses
+            )
+            Spacer(minLength: 8)
+            VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack { Text("本机磁盘".localized).fontWeight(.medium); Spacer(); Text("71%").foregroundStyle(.secondary) }
+                    Capsule().fill(Color.secondary.opacity(0.15)).frame(height: 5)
+                        .overlay(GeometryReader { g in Capsule().fill(Color.accentColor).frame(width: g.size.width * 0.71) }, alignment: .leading)
+                    Text("空余 148 GB").foregroundStyle(.secondary)
+                }
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack { Text(verbatim: "hano").fontWeight(.medium); Spacer(); Text("41%").foregroundStyle(.secondary) }
+                    Capsule().fill(Color.secondary.opacity(0.15)).frame(height: 5)
+                        .overlay(GeometryReader { g in Capsule().fill(Color.accentColor).frame(width: g.size.width * 0.41) }, alignment: .leading)
+                    Text("空余 1.19 TB").foregroundStyle(.secondary)
+                }
+            }
+            .font(.system(size: 11))
+            .padding(.horizontal, 6)
+        }
+        .padding(12)
+        .frame(width: 215)
+        .frame(maxHeight: .infinity)
+        .background(AppSurfaceColors.opaqueSidebar)
+
+        let fullWindowLight = HStack(spacing: 0) {
+            hanoSidebar
+            Divider()
+            hanoOverview
+        }
+        .background(AppSurfaceColors.canvas)
+
+        try await render(
+            fullWindowLight.environment(\.colorScheme, .light),
+            size: NSSize(width: 1060, height: 760),
+            destination: output.appendingPathComponent("01-multidrive-overview-hano-light.png")
+        )
+
+        // 2. Full window render (Dark): Switched to SSD2-Media (exFAT) with sparsebundle attention
+        let ssd2Space = StorageSpaceSnapshot(total: 4_000 * gib, available: 2_150 * gib)
+        let ssd2Drive = OverviewDashboardModel.DriveSnapshot(
+            displayPath: ssd2URL.path,
+            formatBadge: "exFAT",
+            isOnline: true,
+            statusText: "正常在线".localized,
+            fileSystem: .exFAT,
+            space: ssd2Space,
+            localSpace: localSpace,
+            legacyImageRecord: nil,
+            isNetworkShare: false
+        )
+        let ssd2Breakdown = OverviewDashboardModel.makeStorageBreakdown(
+            space: ssd2Space,
+            appMigrationBytes: 128 * gib,
+            apfsVolumeDataBytes: 0,
+            sparseImageDataBytes: 186 * gib,
+            symlinkDataBytes: 0,
+            appCount: 7
+        )
+        let ssd2ImagePath = "/Volumes/SSD2-Media/AppPorts Volumes/AppPortsPool-1.sparsebundle"
+        let ssd2ImageItem = OverviewDashboardModel.SparseImageActionItem(
+            id: "managed:\(ssd2ImagePath)",
+            displayName: "AppPortsPool-1.sparsebundle",
+            imagePath: ssd2ImagePath,
+            bandsBytes: 186 * gib,
+            virtualCapacityBytes: 200 * gib,
+            usedBytesForCeiling: 186 * gib,
+            isNearCapacityCeiling: true,
+            recommendedExpandedGiB: 512,
+            memberCount: 3,
+            isEncrypted: false,
+            compactTarget: .managedDataImage(imagePath: ssd2ImagePath, poolID: UUID(), volumeUUIDs: ["V1"], isEncrypted: false),
+            revealURL: URL(fileURLWithPath: ssd2ImagePath)
+        )
+        let ssd2Model = OverviewDashboardModel(isMountPoint: { _ in true }, agentReadyProvider: { true })
+        ssd2Model.applySyntheticSnapshot(
+            drive: ssd2Drive,
+            categories: [
+                OverviewDashboardModel.CategorySummary(
+                    kind: .apps,
+                    title: "外置应用".localized,
+                    badge: nil,
+                    detail: "已从本机迁往外置存储，桌面启动无感".localized,
+                    count: 7,
+                    countText: "7 个",
+                    sizeText: "128.0 GB",
+                    compactTarget: nil,
+                    revealURL: ssd2URL,
+                    items: []
+                ),
+                OverviewDashboardModel.CategorySummary(
+                    kind: .sparseImages,
+                    title: "稀疏磁盘映像".localized,
+                    badge: "接近上限".localized,
+                    detail: "AppPortsPool-1.sparsebundle · 容量接近虚拟上限，建议扩容",
+                    count: 3,
+                    countText: "3 项",
+                    sizeText: "186.0 GB",
+                    compactTarget: ssd2ImageItem.compactTarget,
+                    sparseImages: [ssd2ImageItem],
+                    revealURL: ssd2ImageItem.revealURL,
+                    items: []
+                )
+            ],
+            totalAppsCount: 7,
+            totalDataItemsCount: 3,
+            attentionItems: [
+                OverviewDashboardModel.AttentionItem(
+                    kind: .sparseCapacityNearLimit,
+                    iconName: "arrow.up.left.and.arrow.down.right",
+                    title: "稀疏磁盘映像接近容量上限".localized,
+                    detail: "AppPortsPool-1.sparsebundle 已占用 93%（186 GB / 200 GB），建议扩大上限避免写入失败",
+                    actionTitle: "扩大上限".localized,
+                    action: .expandSparseImage(ssd2ImageItem),
+                    isActionEnabled: true,
+                    isProminent: true
+                )
+            ],
+            storageBreakdown: ssd2Breakdown,
+            otherDrivesAssetCount: 10,
+            otherDriveAttentionIDs: [],
+            driveStatusesByID: liveStatuses,
+            addablePhysicalDrives: addableCandidates
+        )
+        let ssd2Overview = OverviewDashboardView(
+            externalDriveURL: ssd2URL,
+            externalApps: [],
+            onSelectExternalDrive: {},
+            onOpenAppsTab: {},
+            onOpenSettingsTab: {},
+            onRemountLibraryImage: {},
+            onRefreshAll: {},
+            model: ssd2Model,
+            diskEjection: cleanEjection,
+            driveRegistry: registry,
+            skipAutoRefresh: true
+        )
+        let ssd2Sidebar = VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
+                    Image(systemName: "gauge.with.dots.needle.bottom.50percent")
+                    Text("总览".localized).fontWeight(.semibold)
+                    Spacer()
+                }
+                .font(.system(size: 13))
+                .foregroundStyle(Color.accentColor)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(Color.accentColor.opacity(0.18), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                Divider().padding(.vertical, 4)
+            }
+            SidebarTargetSection(
+                directory: ssd2URL,
+                showsTarget: true,
+                onChoose: {},
+                onImageReady: { _ in },
+                registry: registry,
+                diskEjection: cleanEjection,
+                initialLiveStatuses: liveStatuses
+            )
+            Spacer(minLength: 8)
+        }
+        .padding(12)
+        .frame(width: 215)
+        .frame(maxHeight: .infinity)
+        .background(AppSurfaceColors.opaqueSidebar)
+
+        try await render(
+            HStack(spacing: 0) { ssd2Sidebar; Divider(); ssd2Overview }.environment(\.colorScheme, .dark),
+            size: NSSize(width: 1060, height: 760),
+            destination: output.appendingPathComponent("02-multidrive-overview-ssd2-dark.png")
+        )
+
+        // 3. Drag & Drop hover overlay on Overview
+        let dropOverview = OverviewDashboardView(
+            externalDriveURL: hanoURL,
+            externalApps: [],
+            onSelectExternalDrive: {},
+            onOpenAppsTab: {},
+            onOpenSettingsTab: {},
+            onRemountLibraryImage: {},
+            onRefreshAll: {},
+            model: hanoModel,
+            diskEjection: cleanEjection,
+            driveRegistry: registry,
+            initialDropTargeted: true,
+            skipAutoRefresh: true
+        )
+        try await render(
+            dropOverview.environment(\.colorScheme, .light),
+            size: NSSize(width: 860, height: 560),
+            destination: output.appendingPathComponent("03-overview-drop-overlay.png")
+        )
+
+        // 4. Sheets & Add-Drive Popover Gallery (real SwiftUI components)
+        let preloadedOptions: [MigrationTargetDriveOption] = [
+            MigrationTargetDriveOption(drive: hanoReg, isOnline: true, formatLabel: "APFS", availableBytes: 1_190 * gib, isEncrypted: false, isCurrentActive: true),
+            MigrationTargetDriveOption(drive: ssd2Reg, isOnline: true, formatLabel: "exFAT", availableBytes: 2_150 * gib, isEncrypted: false, isCurrentActive: false),
+            MigrationTargetDriveOption(drive: officeReg, isOnline: false, formatLabel: "APFS", availableBytes: nil, isEncrypted: false, isCurrentActive: false)
+        ]
+
+        let targetPickerSheet = MigrationTargetDrivePickerSheet(
+            title: "选择迁移目标盘".localized,
+            subtitle: String(format: "当前有多块外置盘在线，请选择「%@」要迁往的外置存储，确认后将进入安全迁移校验：".localized, "Final Cut Pro"),
+            activeDriveURL: hanoURL,
+            requireNonEncryptedForVolume: false,
+            confirmTitle: "下一步 · 检查并迁移".localized,
+            preloadedOptions: preloadedOptions,
+            onCancel: {},
+            onConfirm: { _ in }
+        )
+
+        let folderDropSheet = OverviewDropFolderConfirmationSheet(
+            folders: [URL(fileURLWithPath: NSHomeDirectory() + "/Movies/剪辑素材库")],
+            rejectedNotice: nil,
+            activeDriveURL: hanoURL,
+            preloadedOptions: preloadedOptions,
+            onCancel: {},
+            onConfirm: { _, _ in }
+        )
+
+        let styledCard: (AnyView) -> AnyView = { content in
+            AnyView(
+                content
+                    .background(Color(NSColor.windowBackgroundColor))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 1)
+                    )
+                    .shadow(color: Color.black.opacity(0.10), radius: 12, x: 0, y: 4)
+            )
+        }
+
+        let multiDriveGallery = HStack(alignment: .top, spacing: 24) {
+            VStack(alignment: .leading, spacing: 20) {
+                styledCard(AnyView(targetPickerSheet))
+                styledCard(AnyView(hanoOverview.addExternalDrivePopover))
+            }
+            styledCard(AnyView(folderDropSheet))
+        }
+        .padding(28)
+        .background(AppSurfaceColors.canvas)
+
+        try await render(
+            multiDriveGallery.environment(\.colorScheme, .light),
+            size: NSSize(width: 1020, height: 640),
+            destination: output.appendingPathComponent("04-multidrive-sheets-and-popover.png")
+        )
+    }
 }

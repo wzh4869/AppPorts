@@ -37,17 +37,36 @@ final class AppStoreExternalInstallSettings: ObservableObject {
     struct Probe {
         var preference: () -> AppStoreExternalInstallPreference
         var volumeUUID: (URL) -> UUID?
+        var isEligibleVolume: (URL) -> Bool
 
-        static let live = Probe(preference: { AppStoreExternalInstallPreference.read() }, volumeUUID: { url in
-            guard let identifier = try? url.resourceValues(forKeys: [.volumeUUIDStringKey]).volumeUUIDString else { return nil }
-            return UUID(uuidString: identifier)
-        })
+        init(
+            preference: @escaping () -> AppStoreExternalInstallPreference,
+            volumeUUID: @escaping (URL) -> UUID?,
+            isEligibleVolume: @escaping (URL) -> Bool = { _ in true }
+        ) {
+            self.preference = preference
+            self.volumeUUID = volumeUUID
+            self.isEligibleVolume = isEligibleVolume
+        }
+
+        static let live = Probe(
+            preference: { AppStoreExternalInstallPreference.read() },
+            volumeUUID: { url in
+                guard let identifier = try? url.resourceValues(forKeys: [.volumeUUIDStringKey]).volumeUUIDString else { return nil }
+                return UUID(uuidString: identifier)
+            },
+            isEligibleVolume: { url in
+                BackingEngineRouter.detectFileSystem(at: url) == .apfs
+            }
+        )
     }
 
     static let shared = AppStoreExternalInstallSettings()
     static let dismissGuidanceKey = "AppStoreExternalInstallGuidanceDismissed"
     @Published private(set) var state: State = .notSelected
     @Published private(set) var destinationURL: URL?
+    @Published private(set) var isConfiguredOnAnotherRegisteredDrive: Bool = false
+    @Published private(set) var isTargetVolumeEligible: Bool = true
     private let defaults: UserDefaults
     private let probe: Probe
     private let isSupported: Bool
@@ -60,26 +79,39 @@ final class AppStoreExternalInstallSettings: ObservableObject {
     }
 
     var shouldPresentGuidance: Bool {
-        guard !defaults.bool(forKey: Self.dismissGuidanceKey) else { return false }
+        guard !defaults.bool(forKey: Self.dismissGuidanceKey),
+              isTargetVolumeEligible,
+              !isConfiguredOnAnotherRegisteredDrive else {
+            return false
+        }
         switch state {
         case .notConfigured, .differentVolume: return true
         default: return false
         }
     }
 
-    func refresh(for externalDriveURL: URL?) {
+    func refresh(for externalDriveURL: URL?, registeredDriveUUIDs: Set<UUID> = []) {
+        isConfiguredOnAnotherRegisteredDrive = false
+        isTargetVolumeEligible = true
         destinationURL = externalDriveURL.map { AppMigrationService.masApplicationsURL(for: $0) }
         guard isSupported else { state = .unsupported; return }
         guard let externalDriveURL else { state = .notSelected; return }
+        let volumeRoot = AppMigrationService.volumeRoot(for: externalDriveURL)
+        isTargetVolumeEligible = probe.isEligibleVolume(volumeRoot)
         switch probe.preference() {
         case .disabled: state = .notConfigured
         case .unknown: state = .unknown
         case .enabled(let selectedUUID, let name):
-            guard let targetUUID = probe.volumeUUID(AppMigrationService.volumeRoot(for: externalDriveURL)) else {
+            guard let targetUUID = probe.volumeUUID(volumeRoot) else {
                 state = .unavailable
                 return
             }
-            state = selectedUUID == targetUUID ? .ready : .differentVolume(name: name)
+            if selectedUUID == targetUUID {
+                state = .ready
+            } else {
+                state = .differentVolume(name: name)
+                isConfiguredOnAnotherRegisteredDrive = registeredDriveUUIDs.contains(selectedUUID)
+            }
         }
     }
 

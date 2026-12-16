@@ -10,14 +10,47 @@ extension DataDirsView {
         let token = UUID()
         recordRefreshToken = token
         let apps = localApps
+        let activeDriveURL = externalDriveURL
+        let multiDriveScoped = ExternalDriveRegistry.shared.drives.count >= 2 && activeDriveURL != nil
+        let targetVolumeRoot = activeDriveURL.flatMap {
+            DiskEjectionController.mountedExternalVolumeRoot(for: $0)
+                ?? ExternalDriveRegistry.externalVolumeRoot(from: $0.path)
+        }
+        let targetVolumeUUID = activeDriveURL.flatMap {
+            ExternalDriveRegistry.shared.drive(matching: $0)?.volumeUUID
+        }
         recordRefreshTask = Task.detached(priority: .utility) {
             do {
                 // 迁移记录含大目录的校验清单，解析和等待记录锁不能占用主线程。
                 let inspection = try ContainerMountStore.shared.recordsForInspection()
                 let currentPaths = DataCleanupResolution.currentDataPaths(for: inspection.transfers)
+                let relevantMounts: [ContainerMountRecord]
+                let relevantLinks: [ManagedDataLinkRecord]
+                if multiDriveScoped, let activeDriveURL {
+                    relevantMounts = inspection.mounts.filter { rec in
+                        ExternalDriveRegistry.belongsToDrive(
+                            recordPath: rec.imagePath ?? rec.externalRootPath,
+                            recordVolumeUUID: rec.backingVolumeUUID,
+                            targetURL: activeDriveURL,
+                            targetVolumeRoot: targetVolumeRoot,
+                            targetVolumeUUID: targetVolumeUUID
+                        )
+                    }
+                    relevantLinks = inspection.managedLinks.filter { link in
+                        ExternalDriveRegistry.belongsToDrive(
+                            recordPath: link.destinationPath,
+                            targetURL: activeDriveURL,
+                            targetVolumeRoot: targetVolumeRoot,
+                            targetVolumeUUID: targetVolumeUUID
+                        )
+                    }
+                } else {
+                    relevantMounts = inspection.mounts
+                    relevantLinks = inspection.managedLinks
+                }
                 // 使用持久化的数据迁移记录，不扫描各应用目录，也不把应用本体迁移当作数据迁移。
-                let identifiers = Set(inspection.mounts.compactMap(\.bundleIdentifier)
-                    + inspection.managedLinks.compactMap(\.bundleIdentifier))
+                let identifiers = Set(relevantMounts.compactMap(\.bundleIdentifier)
+                    + relevantLinks.compactMap(\.bundleIdentifier))
                 var migratedIDs: Set<String> = []
                 if !identifiers.isEmpty {
                     for app in apps {

@@ -41,6 +41,7 @@ struct ContentView: View {
 
     @State var localApps: [AppItem] = []
     @State var externalApps: [AppItem] = []
+    @State var externalAppsCacheByPath: [String: [AppItem]] = [:]
     /// 应用体积缓存（key = AppItem.id），独立保存并在下次启动恢复。
     @State var sizeCache: [String: CachedAppSize] = [:]
     @State var hasRestoredSizeCache = false
@@ -99,6 +100,16 @@ struct ContentView: View {
     // 自更新应用迁移确认（Sparkle/Electron，锁定模式保护）
     @State var updateProtectionSelection: UpdateProtectionSelection?
     @State var appReplacementRequest: WarningSheetRequest?
+
+    // 多盘同时在线时的应用迁移目标盘选择
+    struct AppTargetDrivePickerRequest: Identifiable {
+        let id = UUID()
+        let title: String
+        let subtitle: String
+        let apps: [AppItem]
+        let wholeSymlink: Bool
+    }
+    @State var appTargetDrivePickerRequest: AppTargetDrivePickerRequest?
 
     
     // 进度弹窗状态

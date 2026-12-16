@@ -86,6 +86,22 @@ final class OverviewDashboardModel: ObservableObject {
         }
     }
 
+    struct StorageBreakdown: Equatable, Sendable {
+        let totalBytes: Int64
+        let usedBytes: Int64
+        let availableBytes: Int64
+        let appMigrationBytes: Int64
+        let dataMigrationBytes: Int64
+        let apfsVolumeDataBytes: Int64
+        let sparseImageDataBytes: Int64
+        let symlinkDataBytes: Int64
+        let otherBytes: Int64
+        let appCount: Int
+
+        var appPortsTotalBytes: Int64 { appMigrationBytes + dataMigrationBytes }
+        var hasAppPortsUsage: Bool { appPortsTotalBytes > 0 }
+    }
+
     struct DriveSnapshot {
         let displayPath: String
         let formatBadge: String
@@ -278,6 +294,7 @@ final class OverviewDashboardModel: ObservableObject {
     }
 
     @Published private(set) var drive: DriveSnapshot?
+    @Published private(set) var storageBreakdown: StorageBreakdown?
     @Published private(set) var categories: [CategorySummary] = []
     @Published private(set) var totalAppsCount: Int = 0
     @Published private(set) var totalDataItemsCount: Int = 0
@@ -294,6 +311,11 @@ final class OverviewDashboardModel: ObservableObject {
     }
     @Published private(set) var reconnectProgress: ReconnectProgress? = nil
     @Published private(set) var reconnectNotice: ReconnectNotice? = nil
+    @Published private(set) var otherDrivesAssetCount: Int = 0
+    @Published private(set) var otherDriveAttentionIDs: Set<String> = []
+    @Published private(set) var driveStatusesByID: [String: ExternalDriveLiveStatus] = [:]
+    @Published private(set) var addablePhysicalDrives: [ExternalVolumeCatalog.Candidate] = []
+    @Published private(set) var isLoadingAddableDrives: Bool = false
     @Published var errorMessage: String?
     @Published var statusNotice: String?
 
@@ -336,6 +358,8 @@ final class OverviewDashboardModel: ObservableObject {
     private let remountActiveProvider: @Sendable () -> Bool
     private let kernelMountTableProvider: @Sendable () -> [String: String]
     private let liveAPFSVolumeDiscoverer: @Sendable (URL) -> [LiveMountedAPFSVolume]
+    private let apfsVolumeUsageProvider: @Sendable (URL, Set<String>) async -> Int64?
+    private let directorySizeProvider: @Sendable ([String]) async -> Int64
     private let openFileProbeRunner: any ShellCommandRunning
     private let hasStoredPassphrase: @Sendable (String) -> Bool
     private let reconnectGraceDuration: TimeInterval
@@ -345,6 +369,15 @@ final class OverviewDashboardModel: ObservableObject {
     private let reconnectPollInterval: TimeInterval
 
     private var refreshTask: Task<Void, Never>?
+    private var addableDrivesTask: Task<Void, Never>?
+    private var storageBreakdownTask: Task<Void, Never>?
+    private var storageBreakdownGeneration: UInt64 = 0
+    private var cachedAPFSBytesByTarget: [String: Int64] = [:]
+    private var cachedSymlinkBytesByTarget: [String: Int64] = [:]
+    private var cachedSnapshotsByTarget: [String: ComputedSnapshot] = [:]
+    private var cachedBreakdownsByTarget: [String: StorageBreakdown] = [:]
+    private var cachedAttentionItemsByTarget: [String: [AttentionItem]] = [:]
+    private var lastAppliedTargetKey: String?
     private var benchmarkTask: Task<Void, Never>?
     private var activeAppsProbeTask: Task<Void, Never>?
     private var activeAppsProbeGeneration: UInt64 = 0
@@ -373,6 +406,8 @@ final class OverviewDashboardModel: ObservableObject {
             (try? DiskUtility.kernelMountTable()) ?? [:]
         },
         liveAPFSVolumeDiscoverer: @escaping @Sendable (URL) -> [LiveMountedAPFSVolume] = OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for:),
+        apfsVolumeUsageProvider: (@Sendable (URL, Set<String>) async -> Int64?)? = nil,
+        directorySizeProvider: (@Sendable ([String]) async -> Int64)? = nil,
         openFileProbeRunner: any ShellCommandRunning = ProcessCommandRunner(),
         hasStoredPassphrase: @escaping @Sendable (String) -> Bool = { uuid in
             guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else {
@@ -395,6 +430,17 @@ final class OverviewDashboardModel: ObservableObject {
         self.remountActiveProvider = remountActiveProvider
         self.kernelMountTableProvider = kernelMountTableProvider
         self.liveAPFSVolumeDiscoverer = liveAPFSVolumeDiscoverer
+        let runnerForAPFS = openFileProbeRunner
+        self.apfsVolumeUsageProvider = apfsVolumeUsageProvider ?? { externalURL, uuids in
+            await OverviewDashboardModel.measureAPFSVolumesCapacityInUse(
+                externalDriveURL: externalURL,
+                volumeUUIDs: uuids,
+                runner: runnerForAPFS
+            )
+        }
+        self.directorySizeProvider = directorySizeProvider ?? { paths in
+            await OverviewDashboardModel.measureDirectoryPathsBytes(paths)
+        }
         self.openFileProbeRunner = openFileProbeRunner
         self.hasStoredPassphrase = hasStoredPassphrase
         self.reconnectGraceDuration = reconnectGraceDuration
@@ -447,26 +493,74 @@ final class OverviewDashboardModel: ObservableObject {
         totalDataItemsCount: Int,
         attentionItems: [AttentionItem],
         activeExternalApps: [ActiveExternalApp] = [],
-        offlineVolumes: [OfflineVolumeEntry] = []
+        offlineVolumes: [OfflineVolumeEntry] = [],
+        storageBreakdown: StorageBreakdown? = nil,
+        otherDrivesAssetCount: Int = 0,
+        otherDriveAttentionIDs: Set<String> = [],
+        driveStatusesByID: [String: ExternalDriveLiveStatus] = [:],
+        addablePhysicalDrives: [ExternalVolumeCatalog.Candidate] = []
     ) {
         self.drive = drive
+        self.storageBreakdown = storageBreakdown
         self.categories = categories
         self.totalAppsCount = totalAppsCount
         self.totalDataItemsCount = totalDataItemsCount
         self.attentionItems = attentionItems
         self.activeExternalApps = activeExternalApps
         self.offlineVolumes = offlineVolumes
+        self.otherDrivesAssetCount = otherDrivesAssetCount
+        self.otherDriveAttentionIDs = otherDriveAttentionIDs
+        self.driveStatusesByID = driveStatusesByID
+        self.addablePhysicalDrives = addablePhysicalDrives
     }
 
     func yieldForEjection() {
         refreshTask?.cancel()
         refreshTask = nil
+        addableDrivesTask?.cancel()
+        addableDrivesTask = nil
+        isLoadingAddableDrives = false
+        storageBreakdownTask?.cancel()
+        storageBreakdownTask = nil
+        storageBreakdownGeneration &+= 1
         benchmarkTask?.cancel()
         benchmarkTask = nil
         cancelActiveAppsProbe()
         isRefreshing = false
         isBenchmarking = false
         cancelReconnectWindow()
+    }
+
+    /// On-demand physical drive discovery for the "+ 添加存储" popover.
+    /// Never runs automatically on initial render and cancels immediately on ejection yield.
+    func loadAddablePhysicalDrives(
+        registeredDrives: [RegisteredExternalDrive],
+        suppressVolumeAccess: Bool
+    ) {
+        addableDrivesTask?.cancel()
+        guard !suppressVolumeAccess else {
+            addablePhysicalDrives = []
+            isLoadingAddableDrives = false
+            return
+        }
+        isLoadingAddableDrives = true
+        let existingPaths = Set(registeredDrives.map { DiskEjectionController.standardizedPath($0.path) })
+        let existingRoots = Set(registeredDrives.compactMap { ExternalDriveRegistry.externalVolumeRoot(from: $0.path) })
+        addableDrivesTask = Task {
+            let candidates = await ExternalVolumeCatalog.available()
+            guard !Task.isCancelled else { return }
+            let filtered = candidates.filter { candidate in
+                let candidatePath = DiskEjectionController.standardizedPath(candidate.url.path)
+                if existingPaths.contains(candidatePath) { return false }
+                if let root = ExternalDriveRegistry.externalVolumeRoot(from: candidatePath),
+                   existingRoots.contains(root) {
+                    return false
+                }
+                return true
+            }
+            self.addablePhysicalDrives = filtered
+            self.isLoadingAddableDrives = false
+        }
     }
 
     private func cancelActiveAppsProbe() {
@@ -479,17 +573,34 @@ final class OverviewDashboardModel: ObservableObject {
         externalDriveURL: URL?,
         externalApps: [AppItem],
         legacyImageRecord: AppLibraryImageService.Record?,
-        suppressVolumeAccess: Bool = false
+        suppressVolumeAccess: Bool = false,
+        registeredDrives: [RegisteredExternalDrive] = [],
+        suppressedDriveIDs: Set<String> = [],
+        debounceNanoseconds: UInt64 = 0
     ) {
         refreshTask?.cancel()
         isRefreshing = true
         let store = self.store
         let appsSnapshot = externalApps
         let imageRecord = legacyImageRecord
-        let previousDrive = self.drive
         let discoverer = self.liveAPFSVolumeDiscoverer
         let mountPointCheck = self.isMountPoint
         let targetKey = externalDriveURL.map { $0.standardizedFileURL.path }
+        if targetKey != lastAppliedTargetKey,
+           let key = targetKey,
+           let cached = cachedSnapshotsByTarget[key] {
+            drive = cached.drive
+            categories = cached.categories
+            totalAppsCount = cached.totalAppsCount
+            totalDataItemsCount = cached.totalDataItemsCount
+            storageBreakdown = cachedBreakdownsByTarget[key]
+            otherDrivesAssetCount = cached.otherDrivesAssetCount
+            otherDriveAttentionIDs = cached.otherDriveAttentionIDs
+            driveStatusesByID = cached.driveStatusesByID
+            attentionItems = cachedAttentionItemsByTarget[key] ?? []
+            lastAppliedTargetKey = key
+        }
+        let previousDrive = self.drive
         let knownNetworkFlag = targetKey.flatMap { Self.loadNetworkFlags(from: defaults)[$0] } ?? false
         let inputs = RefreshInputs(
             externalDriveURL: externalDriveURL,
@@ -500,6 +611,10 @@ final class OverviewDashboardModel: ObservableObject {
         lastRefreshInputs = inputs
 
         refreshTask = Task {
+            if debounceNanoseconds > 0 {
+                try? await Task.sleep(nanoseconds: debounceNanoseconds)
+                guard !Task.isCancelled else { return }
+            }
             let computed = await Task.detached(priority: .utility) {
                 Self.buildSnapshot(
                     store: store,
@@ -509,6 +624,8 @@ final class OverviewDashboardModel: ObservableObject {
                     suppressVolumeAccess: suppressVolumeAccess,
                     previousDrive: previousDrive,
                     knownNetworkFlag: knownNetworkFlag,
+                    registeredDrives: registeredDrives,
+                    suppressedDriveIDs: suppressedDriveIDs,
                     isMountPoint: mountPointCheck,
                     liveAPFSVolumeDiscoverer: discoverer
                 )
@@ -843,7 +960,19 @@ final class OverviewDashboardModel: ObservableObject {
         runner: any ShellCommandRunning = ProcessCommandRunner(),
         timeout: TimeInterval = 3
     ) async -> [ActiveExternalApp] {
-        let mounts = (try? store.recordsForInspection().mounts) ?? []
+        let allMounts = (try? store.recordsForInspection().mounts) ?? []
+        let targetRoot = DiskEjectionController.mountedExternalVolumeRoot(for: externalDriveURL)
+            ?? ExternalDriveRegistry.externalVolumeRoot(from: externalDriveURL.path)
+        let targetUUID = DiskUtility.mountedVolumeUUID(at: externalDriveURL)?.uppercased()
+        let mounts = allMounts.filter { mount in
+            ExternalDriveRegistry.belongsToDrive(
+                recordPath: mount.imagePath ?? mount.externalRootPath,
+                recordVolumeUUID: mount.backingVolumeUUID,
+                targetURL: externalDriveURL,
+                targetVolumeRoot: targetRoot,
+                targetVolumeUUID: targetUUID
+            )
+        }
         let liveVolumes = liveAPFSVolumeDiscoverer(externalDriveURL).filter { !$0.isMisplacedAutoMount }
         let mountedVolumes = makeOfflineVolumes(
             from: mounts,
@@ -1525,7 +1654,20 @@ final class OverviewDashboardModel: ObservableObject {
         )
         if isOnline && !inputs.suppressVolumeAccess {
             persistNetworkFlag(computed.detectedNetworkShare, for: targetKey)
+            if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
+               let url = inputs.externalDriveURL,
+               let drive = computed.drive {
+                ExternalDriveRegistry.shared.updateMetadata(
+                    for: url,
+                    volumeUUID: computed.selectedDriveVolumeUUID,
+                    formatHint: drive.fileSystem?.displayName ?? drive.formatBadge,
+                    isNetworkShare: drive.isNetworkShare
+                )
+            }
         }
+        otherDrivesAssetCount = computed.otherDrivesAssetCount
+        otherDriveAttentionIDs = computed.otherDriveAttentionIDs
+        driveStatusesByID = computed.driveStatusesByID
         let interventionUUIDs = Set(computed.inspection.remountInterventions.keys.map { $0.uppercased() })
         let excludedReconnectIDs = Set(
             computed.inspection.mounts
@@ -1558,6 +1700,339 @@ final class OverviewDashboardModel: ObservableObject {
             liveExtraAPFSVolumes: effectiveLiveExtra,
             misplacedOrphanVolumes: computed.misplacedOrphanVolumes
         )
+        updateStorageBreakdown(
+            computed: computed,
+            inputs: inputs,
+            targetKey: targetKey,
+            liveExtraAPFSVolumes: effectiveLiveExtra
+        )
+        lastAppliedTargetKey = targetKey
+        if let targetKey {
+            cachedSnapshotsByTarget[targetKey] = computed
+            cachedAttentionItemsByTarget[targetKey] = attentionItems
+        }
+    }
+
+    // MARK: - Segmented External Storage Breakdown
+
+    /// Pure clamped breakdown calculator: `appMigrationBytes + dataMigrationBytes + otherBytes == space.used`.
+    nonisolated static func makeStorageBreakdown(
+        space: StorageSpaceSnapshot,
+        appMigrationBytes: Int64,
+        apfsVolumeDataBytes: Int64,
+        sparseImageDataBytes: Int64,
+        symlinkDataBytes: Int64,
+        appCount: Int
+    ) -> StorageBreakdown {
+        let clampedUsed = max(0, space.used)
+        let clampedApps = min(max(0, appMigrationBytes), clampedUsed)
+        let remainingAfterApps = max(0, clampedUsed - clampedApps)
+        let rawAPFS = max(0, apfsVolumeDataBytes)
+        let rawSparse = max(0, sparseImageDataBytes)
+        let rawSymlink = max(0, symlinkDataBytes)
+
+        let effectiveAPFS = min(rawAPFS, remainingAfterApps)
+        let effectiveSparse = min(rawSparse, max(0, remainingAfterApps - effectiveAPFS))
+        let effectiveSymlink = min(rawSymlink, max(0, remainingAfterApps - effectiveAPFS - effectiveSparse))
+        let effectiveData = effectiveAPFS + effectiveSparse + effectiveSymlink
+        let other = max(0, clampedUsed - clampedApps - effectiveData)
+
+        return StorageBreakdown(
+            totalBytes: max(0, space.total),
+            usedBytes: clampedUsed,
+            availableBytes: max(0, space.available),
+            appMigrationBytes: clampedApps,
+            dataMigrationBytes: effectiveData,
+            apfsVolumeDataBytes: effectiveAPFS,
+            sparseImageDataBytes: effectiveSparse,
+            symlinkDataBytes: effectiveSymlink,
+            otherBytes: other,
+            appCount: max(0, appCount)
+        )
+    }
+
+    /// Parses `diskutil apfs list -plist` output into `[UPPERCASED_VOLUME_UUID: capacityInUseBytes]`.
+    nonisolated static func parseAPFSVolumeCapacityMap(fromPlistData data: Data) -> [String: Int64] {
+        guard let plist = SparseBundleCommandSet.propertyList(data),
+              let containers = plist["Containers"] as? [[String: Any]] else {
+            return [:]
+        }
+        var result: [String: Int64] = [:]
+        for container in containers {
+            guard let volumes = container["Volumes"] as? [[String: Any]] else { continue }
+            for volume in volumes {
+                guard let uuid = volume["APFSVolumeUUID"] as? String, !uuid.isEmpty else { continue }
+                let used = (volume["CapacityInUse"] as? NSNumber)?.int64Value
+                    ?? (volume["CapacityUsed"] as? NSNumber)?.int64Value
+                if let used, used >= 0 {
+                    result[uuid.uppercased()] = used
+                }
+            }
+        }
+        return result
+    }
+
+    private func updateStorageBreakdown(
+        computed: ComputedSnapshot,
+        inputs: RefreshInputs,
+        targetKey: String?,
+        liveExtraAPFSVolumes: [LiveMountedAPFSVolume]
+    ) {
+        storageBreakdownTask?.cancel()
+        storageBreakdownTask = nil
+        storageBreakdownGeneration &+= 1
+
+        guard let drive = computed.drive, let space = drive.space else {
+            storageBreakdown = nil
+            return
+        }
+
+        let appBytes = inputs.externalApps.reduce(Int64(0)) { $0 + max(0, $1.sizeBytes) }
+        let appCount = inputs.externalApps.count
+        let volumeRoot = DiskEjectionController.standardizedPath(drive.displayPath)
+        let selectedRoot = inputs.externalDriveURL.map { DiskEjectionController.standardizedPath($0.path) }
+        let belongsToCurrentDrive: (String) -> Bool = { rawPath in
+            let normalized = DiskEjectionController.standardizedPath(rawPath)
+            guard !normalized.isEmpty else { return false }
+            if !volumeRoot.isEmpty, DiskEjectionController.path(normalized, isWithin: volumeRoot) {
+                return true
+            }
+            if let selectedRoot, !selectedRoot.isEmpty,
+               DiskEjectionController.path(normalized, isWithin: selectedRoot) {
+                return true
+            }
+            return volumeRoot.isEmpty && selectedRoot == nil
+        }
+
+        // When the target is inside a mounted legacy App Library Image, apps and child volumes
+        // live inside that image's own APFS container; do not add outer bandsBytes again.
+        let sparseBytes: Int64
+        if computed.activeLegacyImage != nil {
+            sparseBytes = 0
+        } else {
+            let sparseEntries = computed.categories.first(where: { $0.kind == .sparseImages })?.sparseImages ?? []
+            sparseBytes = sparseEntries.reduce(Int64(0)) { acc, entry in
+                acc + (belongsToCurrentDrive(entry.imagePath) ? max(0, entry.bandsBytes) : 0)
+            }
+        }
+
+        let legacyRoot = computed.activeLegacyImage.map { $0.libraryPath ?? $0.mountPath }
+        let apfsTargetUUIDs: Set<String> = {
+            var uuids: Set<String> = []
+            if let legacyRoot {
+                for rec in computed.inspection.mounts where PortalImageLaunchPreparation.contains(rec.externalRootPath, in: legacyRoot) {
+                    uuids.insert(rec.volumeUUID.uppercased())
+                }
+            } else {
+                for rec in computed.inspection.mounts where rec.effectiveBackingEngine == .apfsSubvolume {
+                    if belongsToCurrentDrive(rec.externalRootPath) {
+                        uuids.insert(rec.volumeUUID.uppercased())
+                    }
+                }
+            }
+            for live in liveExtraAPFSVolumes {
+                uuids.insert(live.volumeUUID.uppercased())
+            }
+            return uuids
+        }()
+
+        let symlinkPathsOnDrive: [String] = {
+            var seen: Set<String> = []
+            var paths: [String] = []
+            for link in computed.inspection.managedLinks {
+                let normalized = DiskEjectionController.standardizedPath(link.destinationPath)
+                guard !normalized.isEmpty,
+                      belongsToCurrentDrive(normalized),
+                      seen.insert(normalized).inserted else { continue }
+                paths.append(normalized)
+            }
+            return paths
+        }()
+
+        let cachedAPFS = apfsTargetUUIDs.isEmpty ? 0 : (targetKey.flatMap { cachedAPFSBytesByTarget[$0] } ?? 0)
+        let cachedSymlink = symlinkPathsOnDrive.isEmpty ? 0 : (targetKey.flatMap { cachedSymlinkBytesByTarget[$0] } ?? 0)
+
+        storageBreakdown = Self.makeStorageBreakdown(
+            space: space,
+            appMigrationBytes: appBytes,
+            apfsVolumeDataBytes: cachedAPFS,
+            sparseImageDataBytes: sparseBytes,
+            symlinkDataBytes: cachedSymlink,
+            appCount: appCount
+        )
+        if let targetKey, let breakdown = storageBreakdown {
+            cachedBreakdownsByTarget[targetKey] = breakdown
+        }
+        applyCategoryDataSizes(apfsBytes: cachedAPFS, symlinkBytes: cachedSymlink)
+
+        guard drive.isOnline,
+              !inputs.suppressVolumeAccess,
+              let externalDriveURL = inputs.externalDriveURL,
+              !apfsTargetUUIDs.isEmpty || !symlinkPathsOnDrive.isEmpty else {
+            return
+        }
+
+        let generation = storageBreakdownGeneration
+        let apfsReader = self.apfsVolumeUsageProvider
+        let dirReader = self.directorySizeProvider
+
+        storageBreakdownTask = Task { [weak self] in
+            let measuredAPFS: Int64?
+            if !apfsTargetUUIDs.isEmpty {
+                measuredAPFS = await apfsReader(externalDriveURL, apfsTargetUUIDs)
+            } else {
+                measuredAPFS = 0
+            }
+            guard !Task.isCancelled else { return }
+
+            let measuredSymlink: Int64
+            if !symlinkPathsOnDrive.isEmpty {
+                measuredSymlink = await dirReader(symlinkPathsOnDrive)
+            } else {
+                measuredSymlink = 0
+            }
+            guard !Task.isCancelled else { return }
+
+            await MainActor.run {
+                guard let self, self.storageBreakdownGeneration == generation else { return }
+                let finalAPFS = measuredAPFS ?? cachedAPFS
+                if let targetKey {
+                    if let measuredAPFS {
+                        self.cachedAPFSBytesByTarget[targetKey] = measuredAPFS
+                    }
+                    self.cachedSymlinkBytesByTarget[targetKey] = measuredSymlink
+                }
+                self.storageBreakdown = Self.makeStorageBreakdown(
+                    space: space,
+                    appMigrationBytes: appBytes,
+                    apfsVolumeDataBytes: finalAPFS,
+                    sparseImageDataBytes: sparseBytes,
+                    symlinkDataBytes: measuredSymlink,
+                    appCount: appCount
+                )
+                if let targetKey, let breakdown = self.storageBreakdown {
+                    self.cachedBreakdownsByTarget[targetKey] = breakdown
+                }
+                self.applyCategoryDataSizes(apfsBytes: finalAPFS, symlinkBytes: measuredSymlink)
+            }
+        }
+    }
+
+    private func applyCategoryDataSizes(apfsBytes: Int64, symlinkBytes: Int64) {
+        guard apfsBytes > 0 || symlinkBytes > 0 else { return }
+        categories = categories.map { category in
+            switch category.kind {
+            case .apfsVolumes where apfsBytes > 0:
+                return CategorySummary(
+                    kind: category.kind,
+                    title: category.title,
+                    badge: category.badge,
+                    detail: category.detail,
+                    count: category.count,
+                    countText: category.countText,
+                    sizeText: LocalizedByteCountFormatter.string(fromByteCount: apfsBytes),
+                    compactTarget: category.compactTarget,
+                    sparseImages: category.sparseImages,
+                    revealURL: category.revealURL,
+                    items: category.items
+                )
+            case .symlinks where symlinkBytes > 0:
+                return CategorySummary(
+                    kind: category.kind,
+                    title: category.title,
+                    badge: category.badge,
+                    detail: category.detail,
+                    count: category.count,
+                    countText: category.countText,
+                    sizeText: LocalizedByteCountFormatter.string(fromByteCount: symlinkBytes),
+                    compactTarget: category.compactTarget,
+                    sparseImages: category.sparseImages,
+                    revealURL: category.revealURL,
+                    items: category.items
+                )
+            default:
+                return category
+            }
+        }
+    }
+
+    nonisolated static func measureAPFSVolumesCapacityInUse(
+        externalDriveURL: URL,
+        volumeUUIDs: Set<String>,
+        runner: any ShellCommandRunning = ProcessCommandRunner()
+    ) async -> Int64? {
+        guard !volumeUUIDs.isEmpty,
+              ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else {
+            return nil
+        }
+        var arguments = ["apfs", "list", "-plist"]
+        if let rawMountRoot = DiskEjectionController.mountedExternalVolumeRoot(for: externalDriveURL),
+           let mountTable = try? DiskUtility.kernelMountTable() {
+            let targetRoot = DiskEjectionController.standardizedPath(rawMountRoot)
+            if let device = mountTable.first(where: {
+                DiskEjectionController.standardizedPath($0.value) == targetRoot
+            })?.key,
+               let container = apfsContainerIdentifier(for: device) {
+                arguments.append(container)
+            }
+        }
+        guard let result = try? await runner.run(
+            executable: SparseBundleCommandSet.diskutilPath,
+            arguments: arguments,
+            timeout: 8
+        ),
+              result.status == 0,
+              !result.timedOut else {
+            return nil
+        }
+        let map = parseAPFSVolumeCapacityMap(fromPlistData: result.standardOutput)
+        var total: Int64 = 0
+        for uuid in volumeUUIDs {
+            if let used = map[uuid.uppercased()] {
+                total += max(0, used)
+            }
+        }
+        return total
+    }
+
+    nonisolated static func apfsContainerIdentifier(for devicePath: String) -> String? {
+        guard let prefix = apfsContainerDevicePrefix(for: devicePath) else { return nil }
+        // "/dev/disk5s" -> "disk5"
+        let trimmed = prefix.dropFirst("/dev/".count).dropLast()
+        return trimmed.isEmpty ? nil : String(trimmed)
+    }
+
+    nonisolated static func measureDirectoryPathsBytes(_ paths: [String]) async -> Int64 {
+        guard !paths.isEmpty else { return 0 }
+        return await Task.detached(priority: .utility) {
+            let fm = FileManager.default
+            let keys: Set<URLResourceKey> = [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .fileSizeKey]
+            var total: Int64 = 0
+            for rawPath in paths {
+                if Task.isCancelled { return 0 }
+                let url = URL(fileURLWithPath: rawPath)
+                guard fm.fileExists(atPath: url.path) else { continue }
+                if let vals = try? url.resourceValues(forKeys: [.isDirectoryKey, .totalFileAllocatedSizeKey, .fileSizeKey]),
+                   vals.isDirectory != true {
+                    total += Int64(vals.totalFileAllocatedSize ?? vals.fileSize ?? 0)
+                    continue
+                }
+                guard let enumerator = fm.enumerator(
+                    at: url,
+                    includingPropertiesForKeys: Array(keys),
+                    options: [],
+                    errorHandler: { _, _ in true }
+                ) else { continue }
+                while let next = enumerator.nextObject() as? URL {
+                    if Task.isCancelled { return 0 }
+                    guard let values = try? next.resourceValues(forKeys: keys),
+                          values.isRegularFile == true else { continue }
+                    let bytes = values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? values.fileSize ?? 0
+                    total += Int64(max(0, bytes))
+                }
+            }
+            return total
+        }.value
     }
 
     private static func makeOfflineVolumes(
@@ -2244,6 +2719,10 @@ final class OverviewDashboardModel: ObservableObject {
         let detectedNetworkShare: Bool
         let liveExtraAPFSVolumes: [LiveMountedAPFSVolume]
         let misplacedOrphanVolumes: [LiveMountedAPFSVolume]
+        let selectedDriveVolumeUUID: String?
+        let otherDrivesAssetCount: Int
+        let otherDriveAttentionIDs: Set<String>
+        let driveStatusesByID: [String: ExternalDriveLiveStatus]
     }
 
     private nonisolated static func buildSnapshot(
@@ -2254,12 +2733,14 @@ final class OverviewDashboardModel: ObservableObject {
         suppressVolumeAccess: Bool,
         previousDrive: DriveSnapshot? = nil,
         knownNetworkFlag: Bool = false,
+        registeredDrives: [RegisteredExternalDrive] = [],
+        suppressedDriveIDs: Set<String> = [],
         isMountPoint: @Sendable (URL) -> Bool = { DiskUtility.isMountPoint($0) },
         liveAPFSVolumeDiscoverer: @Sendable (URL) -> [LiveMountedAPFSVolume] = OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for:)
     ) -> ComputedSnapshot {
         let localSpace = StorageSpaceSnapshot.read(at: URL(fileURLWithPath: "/System/Volumes/Data"))
             ?? StorageSpaceSnapshot.read(at: URL(fileURLWithPath: "/"))
-        let inspection = (try? store.recordsForInspection()) ?? ContainerMountStore.Inspection(
+        let fullInspection = (try? store.recordsForInspection()) ?? ContainerMountStore.Inspection(
             mounts: [],
             cleanups: [],
             transfers: [],
@@ -2340,6 +2821,143 @@ final class OverviewDashboardModel: ObservableObject {
                 legacyImageRecord: nil,
                 isNetworkShare: isNetworkShare
             )
+        }
+
+        // Multi-drive scoping: when >= 2 drives are registered, scope mounts, links,
+        // and drive-bound transfers/cleanups to the currently selected drive while
+        // summarizing remaining drives' asset count and pending attention indicators.
+        let selectedDriveVolumeRoot = externalDriveURL.flatMap { url in
+            driveSnapshot.map { DiskEjectionController.standardizedPath($0.displayPath) }
+                ?? ExternalDriveRegistry.externalVolumeRoot(from: url.path)
+        }
+        let selectedDriveVolumeUUID: String? = {
+            guard let externalDriveURL, !suppressVolumeAccess, driveSnapshot?.isOnline == true else {
+                return externalDriveURL.flatMap { url in
+                    let std = DiskEjectionController.standardizedPath(url.path)
+                    return registeredDrives.first(where: { $0.path == std })?.volumeUUID
+                }
+            }
+            return DiskUtility.mountedVolumeUUID(at: externalDriveURL)?.uppercased()
+                ?? registeredDrives.first(where: { $0.path == DiskEjectionController.standardizedPath(externalDriveURL.path) })?.volumeUUID
+        }()
+
+        var driveStatusesByID: [String: ExternalDriveLiveStatus] = [:]
+        if registeredDrives.count >= 2 {
+            for candidate in registeredDrives {
+                let suppressed = suppressedDriveIDs.contains(candidate.id)
+                driveStatusesByID[candidate.id] = ExternalDriveRegistry.liveStatus(
+                    for: candidate,
+                    suppressed: suppressed
+                )
+            }
+        }
+
+        let isMultiDriveActive = registeredDrives.count >= 2 && externalDriveURL != nil
+        let inspection: ContainerMountStore.Inspection
+        let otherDrivesAssetCount: Int
+        let otherDriveAttentionIDs: Set<String>
+
+        if isMultiDriveActive, let targetURL = externalDriveURL {
+            let matchesSelected: (String?, String?) -> Bool = { path, uuid in
+                ExternalDriveRegistry.belongsToDrive(
+                    recordPath: path,
+                    recordVolumeUUID: uuid,
+                    targetURL: targetURL,
+                    targetVolumeRoot: selectedDriveVolumeRoot,
+                    targetVolumeUUID: selectedDriveVolumeUUID
+                )
+            }
+            let scopedMounts = fullInspection.mounts.filter { rec in
+                matchesSelected(rec.imagePath ?? rec.externalRootPath, rec.backingVolumeUUID)
+            }
+            let scopedMountUUIDs = Set(scopedMounts.map { $0.volumeUUID.uppercased() })
+            let scopedLinks = fullInspection.managedLinks.filter { link in
+                matchesSelected(link.destinationPath, nil)
+            }
+            let scopedCleanups = fullInspection.cleanups.filter { cleanup in
+                scopedMountUUIDs.contains(cleanup.mountRecord.volumeUUID.uppercased())
+                    || matchesSelected(cleanup.mountRecord.imagePath ?? cleanup.mountRecord.externalRootPath, cleanup.mountRecord.backingVolumeUUID)
+            }
+            let scopedTransfers = fullInspection.transfers.filter { transfer in
+                if let rec = transfer.recoveryMountRecord {
+                    return matchesSelected(rec.imagePath ?? rec.externalRootPath, rec.backingVolumeUUID)
+                }
+                return matchesSelected(transfer.destinationPath, nil)
+            }
+            let scopedInterventions = fullInspection.remountInterventions.filter { key, _ in
+                scopedMountUUIDs.contains(key.uppercased())
+            }
+            let scopedPreserved = fullInspection.preservedMaterials.filter { material in
+                if let rec = material.recoveryRecord {
+                    return matchesSelected(rec.destinationPath, nil)
+                }
+                return true
+            }
+            let scopedPools = fullInspection.pools.filter { pool in
+                matchesSelected(pool.imagePath, pool.backingVolumeUUID)
+            }
+
+            inspection = ContainerMountStore.Inspection(
+                mounts: scopedMounts,
+                cleanups: scopedCleanups,
+                transfers: scopedTransfers,
+                managedLinks: scopedLinks,
+                remountInterventions: scopedInterventions,
+                preservedMaterials: scopedPreserved,
+                pools: scopedPools,
+                validationError: fullInspection.validationError
+            )
+            otherDrivesAssetCount = max(0, (fullInspection.mounts.count - scopedMounts.count) + (fullInspection.managedLinks.count - scopedLinks.count))
+
+            let currentStdPath = DiskEjectionController.standardizedPath(targetURL.path)
+            var attentionDriveIDs: Set<String> = []
+            for other in registeredDrives where other.path != currentStdPath {
+                let otherRoot = ExternalDriveRegistry.externalVolumeRoot(from: other.path)
+                let otherOnline = driveStatusesByID[other.id]?.isOnline ?? false
+                let otherMounts = fullInspection.mounts.filter { rec in
+                    ExternalDriveRegistry.belongsToDrive(
+                        recordPath: rec.imagePath ?? rec.externalRootPath,
+                        recordVolumeUUID: rec.backingVolumeUUID,
+                        targetURL: other.url,
+                        targetVolumeRoot: otherRoot,
+                        targetVolumeUUID: other.volumeUUID
+                    )
+                }
+                let otherTransfers = fullInspection.transfers.filter { transfer in
+                    guard transfer.cleanupDisposition != .keep, transfer.retainedCopyRemovedAt == nil else { return false }
+                    if let rec = transfer.recoveryMountRecord {
+                        return ExternalDriveRegistry.belongsToDrive(
+                            recordPath: rec.imagePath ?? rec.externalRootPath,
+                            recordVolumeUUID: rec.backingVolumeUUID,
+                            targetURL: other.url,
+                            targetVolumeRoot: otherRoot,
+                            targetVolumeUUID: other.volumeUUID
+                        )
+                    }
+                    return ExternalDriveRegistry.belongsToDrive(
+                        recordPath: transfer.destinationPath,
+                        recordVolumeUUID: nil,
+                        targetURL: other.url,
+                        targetVolumeRoot: otherRoot,
+                        targetVolumeUUID: other.volumeUUID
+                    )
+                }
+                let hasDirtyOrIntervention = otherMounts.contains { rec in
+                    let mounted = isMountPoint(rec.mountPointURL)
+                    if !mounted && rec.imageHealth == .dirty { return true }
+                    if fullInspection.remountInterventions[rec.volumeUUID.uppercased()] != nil { return true }
+                    if otherOnline && !mounted && rec.imageHealth != .maintenance { return true }
+                    return false
+                }
+                if hasDirtyOrIntervention || !otherTransfers.isEmpty {
+                    attentionDriveIDs.insert(other.id)
+                }
+            }
+            otherDriveAttentionIDs = attentionDriveIDs
+        } else {
+            inspection = fullInspection
+            otherDrivesAssetCount = 0
+            otherDriveAttentionIDs = []
         }
 
         // Partition mount records cleanly so zero-count rows are auto-hidden.
@@ -2723,7 +3341,11 @@ final class OverviewDashboardModel: ObservableObject {
             activeLegacyImage: activeLegacyImage,
             detectedNetworkShare: detectedNetworkShare,
             liveExtraAPFSVolumes: liveExtraAPFSVolumes,
-            misplacedOrphanVolumes: misplacedOrphanVolumes
+            misplacedOrphanVolumes: misplacedOrphanVolumes,
+            selectedDriveVolumeUUID: selectedDriveVolumeUUID,
+            otherDrivesAssetCount: otherDrivesAssetCount,
+            otherDriveAttentionIDs: otherDriveAttentionIDs,
+            driveStatusesByID: driveStatusesByID
         )
     }
 

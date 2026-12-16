@@ -192,6 +192,27 @@ extension DataDirsView {
         .warningSheet($managedLinkNormalizationRequest)
         .warningSheet($migrationRiskRequest)
         .warningSheet($mountMigrationRequest)
+        .sheet(item: $targetDrivePickerRequest) { request in
+            MigrationTargetDrivePickerSheet(
+                title: "选择数据迁移目标盘".localized,
+                subtitle: String(format: "当前有多块外置盘在线，请选择「%@」要迁往的外置存储：".localized, request.item.name),
+                activeDriveURL: externalDriveURL,
+                requireNonEncryptedForVolume: request.isMountMigration,
+                confirmTitle: "继续".localized,
+                onCancel: { targetDrivePickerRequest = nil },
+                onConfirm: { chosen in
+                    targetDrivePickerRequest = nil
+                    onSwitchExternalDrive?(chosen.url)
+                    DispatchQueue.main.async {
+                        if request.isMountMigration {
+                            continueAskMountMigrate(request.item, destination: chosen.url)
+                        } else {
+                            continueAskMigrate(request.item, destination: chosen.url)
+                        }
+                    }
+                }
+            )
+        }
         .sheet(isPresented: $showReadinessCheck, onDismiss: {
             if appDataPermissionIncomplete, let app = selectedApp { scanLibraryDirs(for: app) }
             if isVisible, selectedTab == .appDirs, (appDataPermissionIncomplete || appDataSizeSummaries.isEmpty) {

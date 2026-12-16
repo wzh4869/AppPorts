@@ -30,6 +30,66 @@ extension ContentView {
         }
     }
 
+    func removeRegisteredExternalDrive(_ drive: RegisteredExternalDrive) {
+        let wasActive = externalDriveURL.map { DiskEjectionController.standardizedPath($0.path) == drive.path } ?? false
+        ExternalDriveRegistry.shared.remove(id: drive.id)
+        AppLogger.shared.logContext("用户从多盘列表移除外置存储记录", details: [("path", drive.path), ("was_active", wasActive ? "true" : "false")])
+        if wasActive {
+            let next = ExternalDriveRegistry.shared.drives.first
+            externalDriveURL = next?.url
+        }
+    }
+
+    @MainActor
+    func pruneOfflineUnmigratedExternalDrives() {
+        let linkedAppTargetPaths: [String] =
+            localApps
+                .filter { $0.status == AppStatus.linked }
+                .compactMap { ($0.bundleURL ?? $0.displayURL).standardizedFileURL.path }
+            + externalApps
+                .filter { $0.status == AppStatus.linked || $0.status == AppStatus.partialLinked }
+                .map { $0.displayURL.standardizedFileURL.path }
+
+        let pruned = ExternalDriveRegistry.shared.pruneOfflineUnmigratedDrives(
+            store: .shared,
+            customDirConfigs: CustomDirConfigStore.shared.configs,
+            legacyImageRecord: AppLibraryImageController.shared.record,
+            linkedAppTargetPaths: linkedAppTargetPaths
+        )
+        if !pruned.isEmpty {
+            diskEjection.clearPauses(for: pruned)
+            AppLogger.shared.logContext(
+                "自动移除未迁移任何内容的离线临时盘",
+                details: [("paths", pruned.map(\.path).joined(separator: ", "))]
+            )
+
+            let prunedIDs = Set(pruned.map(\.id))
+            let prunedPaths = Set(pruned.map(\.path))
+            let activeMatchesPruned: Bool = {
+                guard let active = externalDriveURL else { return true }
+                let standardized = DiskEjectionController.standardizedPath(active.path)
+                if prunedPaths.contains(standardized) { return true }
+                if let matched = ExternalDriveRegistry.shared.drive(matching: active) {
+                    return prunedIDs.contains(matched.id)
+                }
+                return false
+            }()
+
+            if activeMatchesPruned {
+                let fallback = ExternalDriveRegistry.shared.onlineDrives {
+                    diskEjection.suppressesVolumeAccess(at: $0)
+                }.first ?? ExternalDriveRegistry.shared.drives.first
+                externalDriveURL = fallback?.url
+            }
+        }
+        diskEjection.clearStaleOfflinePauses(
+            registeredDrives: ExternalDriveRegistry.shared.drives,
+            store: .shared,
+            customDirConfigs: CustomDirConfigStore.shared.configs,
+            legacyImageRecord: AppLibraryImageController.shared.record
+        )
+    }
+
     // MARK: - 自定义本地扫描目录
 
     var localAppsSubtitle: String {

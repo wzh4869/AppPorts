@@ -23,7 +23,6 @@ extension ContentView {
                     }
                 }
             }
-            refreshMASGuidance()
             isVisible = true
             if !hasRestoredSizeCache {
                 let snapshot = AppSizeCacheStore.shared.load()
@@ -55,6 +54,22 @@ extension ContentView {
             }
             
             AppLogger.shared.log("主界面已出现，开始初始化扫描与监控")
+            ExternalDriveRegistry.shared.seedFromExistingState(
+                currentURL: externalDriveURL,
+                store: .shared,
+                customDirConfigs: CustomDirConfigStore.shared.configs,
+                legacyImageRecord: AppLibraryImageController.shared.record
+            )
+            pruneOfflineUnmigratedExternalDrives()
+            if externalDriveURL == nil {
+                let fallback = ExternalDriveRegistry.shared.onlineDrives {
+                    diskEjection.suppressesVolumeAccess(at: $0)
+                }.first ?? ExternalDriveRegistry.shared.drives.first
+                if let fallback {
+                    externalDriveURL = fallback.url
+                }
+            }
+            refreshMASGuidance()
             // Restoring a different drive already schedules the initial scan in onChange.
             if previousDrive == externalDriveURL {
                 scanBothApps()
@@ -197,9 +212,17 @@ extension ContentView {
             handleWorkspaceWillUnmount(notification)
         }
         .onChange(of: operationState.recordsRevision) { _ in
+            externalAppsCacheByPath.removeAll()
             AppLibraryAgentSync.shared.selectionDidChange()
             guard isVisible else { return }
             scanBothApps()
+        }
+        .onChange(of: mainTab) { newTab in
+            if newTab == .apps, needsAppRescan, !operationState.isBusy,
+               !isExternalVolumeSuppressedAndMounted(externalDriveURL) {
+                scanLocalApps()
+                needsAppRescan = false
+            }
         }
         .onChange(of: operationState.isBusy) { isBusy in
             if isBusy {
@@ -225,16 +248,26 @@ extension ContentView {
                 ]
             )
             previousExternalDriveURL = newValue
-            // Persistence
+            // Persistence (register without synchronous disk probe; fill missing metadata off-main)
             if let url = newValue {
                 UserDefaults.standard.set(url.path, forKey: "ExternalDrivePath")
+                ExternalDriveRegistry.shared.register(url: url, probeVolume: false)
+                ExternalDriveRegistry.shared.probeMissingMetadataInBackground(
+                    for: url,
+                    suppressed: diskEjection.suppressesVolumeAccess(at: url)
+                )
                 startMonitoringExternal(url: url)
             } else {
                 UserDefaults.standard.removeObject(forKey: "ExternalDrivePath")
                 stopMonitoringExternal()
             }
             AppLibraryAgentSync.shared.selectionDidChange()
-            scanBothApps()
+            if mainTab == .apps {
+                scanBothApps()
+            } else {
+                scanExternalApps()
+                needsAppRescan = true
+            }
 
             refreshMASGuidance()
         }
@@ -261,6 +294,28 @@ extension ContentView {
         // 自更新应用迁移确认弹窗
         .sheet(item: $updateProtectionSelection) { selection in
             UpdateProtectionDialog(selection: selection) { updateProtectionSelection = nil }
+        }
+        // 多盘同时在线时的应用迁移目标盘选择弹窗
+        .sheet(item: $appTargetDrivePickerRequest) { request in
+            MigrationTargetDrivePickerSheet(
+                title: request.title,
+                subtitle: request.subtitle,
+                activeDriveURL: externalDriveURL,
+                requireNonEncryptedForVolume: false,
+                confirmTitle: "下一步 · 检查并迁移".localized,
+                onCancel: { appTargetDrivePickerRequest = nil },
+                onConfirm: { chosen in
+                    appTargetDrivePickerRequest = nil
+                    applyExternalDriveSelection(chosen.url)
+                    DispatchQueue.main.async {
+                        if request.wholeSymlink, let first = request.apps.first {
+                            prepareAppTransfers([first], destination: chosen.url, wholeSymlink: true)
+                        } else {
+                            performMoveOut(selectedApps: request.apps, destinationOverride: chosen.url)
+                        }
+                    }
+                }
+            )
         }
         .warningSheet($appReplacementRequest)
         // App Store 外部安装引导弹窗

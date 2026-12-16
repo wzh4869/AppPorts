@@ -73,7 +73,16 @@ extension ContentView {
                             scanBothApps()
                             remountContainerVolumes(trigger: "overview-recheck")
                         },
-                        onRepairSignature: { signatureRepairApp = $0 }
+                        onRepairSignature: { signatureRepairApp = $0 },
+                        onSwitchExternalDrive: { url in
+                            applyExternalDriveSelection(url)
+                        },
+                        onRemoveRegisteredDrive: { drive in
+                            removeRegisteredExternalDrive(drive)
+                        },
+                        onDropApplications: { urls in
+                            handleDroppedApplications(urls)
+                        }
                     )
                 }
                 if mainTab == .settings {
@@ -100,6 +109,9 @@ extension ContentView {
                         appSearchText: $appDataSearchText,
                         onBatchSizingChanged: { isAppDataBatchSizing = $0 },
                         onSelectExternalDrive: openPanelForExternalDrive,
+                        onSwitchExternalDrive: { url in
+                            applyExternalDriveSelection(url)
+                        },
                         onRepairSignature: { app in signatureRepairApp = app },
                         onResignApp: { app in performSingleResign(app: app) },
                         onRestoreSignature: { app in performRestoreSignature(app: app) },
@@ -110,10 +122,14 @@ extension ContentView {
                 if mainTab == .customDirs || hasOpenedCustomDirs {
                     CustomDirsView(
                         isActive: mainTab == .customDirs,
+                        externalDriveURL: externalDriveURL,
                         refreshTrigger: customDirsRefreshTrigger,
                         addTrigger: customDirsAddTrigger,
                         searchText: $customDirsSearchText,
-                        onScanningChanged: { isCustomDirsScanning = $0 }
+                        onScanningChanged: { isCustomDirsScanning = $0 },
+                        onSwitchExternalDrive: { url in
+                            applyExternalDriveSelection(url)
+                        }
                     )
                         .disabled(operationState.blocksInteraction)
                         .modifier(AppPageVisibility(isActive: mainTab == .customDirs))
@@ -346,7 +362,8 @@ extension ContentView {
                 showsTarget: true,
                 onChoose: { _ = openPanelForExternalDrive() },
                 onImageReady: { externalDriveURL = $0 },
-                onUseDirectory: applyExternalDriveSelection
+                onUseDirectory: applyExternalDriveSelection,
+                onRemoveDrive: removeRegisteredExternalDrive
             )
             Spacer(minLength: 8)
             SidebarStorageSection(

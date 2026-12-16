@@ -41,6 +41,10 @@ struct DiskEjectionControls: View {
     }
     private var isPaused: Bool { imagePaused || managedImagePaused }
 
+    private var relevantPauses: [DiskEjectionPauseStore.Pause] {
+        controller.relevantPauses(for: externalURL)
+    }
+
     private var pausedStatusText: String {
         if managedImagePaused {
             switch managedImagePauseState {
@@ -93,9 +97,9 @@ struct DiskEjectionControls: View {
                     requestSafeEjection(driveURL: externalURL, retryingPauseID: nil)
                 }
             }
-            if !controller.pauses.isEmpty {
+            if !relevantPauses.isEmpty {
                 if controller.offersInitialEjection(at: externalURL) { Divider() }
-                ForEach(controller.pauses) { pause in
+                ForEach(relevantPauses) { pause in
                     Section(header: Text(pause.displayName)) {
                         Text(controller.state(for: pause).statusText)
                         if controller.state(for: pause) == .online {
@@ -113,7 +117,7 @@ struct DiskEjectionControls: View {
                     .controlSize(.small)
                     .frame(width: 26, height: 26)
             } else {
-                Image(systemName: controller.pauses.isEmpty && !isPaused ? "eject" : "pause.circle")
+                Image(systemName: relevantPauses.isEmpty && !isPaused ? "eject" : "pause.circle")
                     .frame(width: 26, height: 26)
             }
         }
@@ -126,7 +130,7 @@ struct DiskEjectionControls: View {
         .accessibilityLabel(actionTitle)
         .help(selectedImage != nil ? "卸载映像并暂停自动挂载，选择“重新挂载映像”可恢复。".localized
             : managedImagePaused ? pausedStatusText
-                : controller.pauses.isEmpty ? "弹出整块外置硬盘及其所有卷。".localized
+                : relevantPauses.isEmpty ? "弹出整块外置硬盘及其所有卷。".localized
                     : "此磁盘的自动挂载已暂停。请重新插入设备以恢复自动挂载。".localized)
         .task { await controller.observeDisks() }
         .task(id: controller.needsRefresh || !controller.pauses.isEmpty || controller.hasSessionNetworkImagePause) {

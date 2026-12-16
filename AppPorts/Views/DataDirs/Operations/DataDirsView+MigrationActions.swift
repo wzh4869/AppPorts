@@ -7,26 +7,26 @@ extension DataDirsView {
     func askMigrate(_ item: DataDirItem) {
         if let job = activeJob(for: item) { migrationTasks.openJobDetail(job); return }
         if selectedTab == .appDirs, !AppInstallationLocation.confirmIfNeeded() { return }
-        if !item.weChatSplitMembers.isEmpty, item.hasMountTransferRecord {
-            weChatMigrationMode = item.isWeChatFilesAndVideosSplit ? .filesAndVideos : .split
-            checkMountMigrationDestination(for: item, destination: externalDriveURL)
+        let needsMount = (!item.weChatSplitMembers.isEmpty && item.hasMountTransferRecord)
+            || (partialWeChatMigrationEnabled && selectedWeChatPolicy.isAccount(item.path))
+            || (item.requiresMountMigration && !classicModeActive)
+            || item.symlinkMigrationBlockedReason != nil
+        if ExternalDriveRegistry.shared.hasMultipleOnlineDrives(suppressVolumeAccess: { diskEjection.suppressesVolumeAccess(at: $0) }) {
+            targetDrivePickerRequest = DataDirTargetDrivePickerRequest(
+                item: item,
+                isMountMigration: needsMount
+            )
             return
         }
-        if partialWeChatMigrationEnabled, selectedWeChatPolicy.isAccount(item.path) {
-            askMountMigrate(item)
+        if needsMount {
+            continueAskMountMigrate(item, destination: externalDriveURL)
             return
         }
-        // 容器数据只能挂载迁移；符号链接会被内核按真实路径拒绝。经典模式下由用户自担风险。
-        if item.requiresMountMigration && !classicModeActive {
-            askMountMigrate(item)
-            return
-        }
-        if item.symlinkMigrationBlockedReason != nil {
-            askMountMigrate(item)
-            return
-        }
+        continueAskMigrate(item, destination: externalDriveURL)
+    }
 
-        guard let dest = externalDriveURL else {
+    func continueAskMigrate(_ item: DataDirItem, destination: URL?) {
+        guard let dest = destination else {
             AppLogger.shared.logError(
                 "请求迁移数据目录被拒绝：未选择外部路径",
                 context: [("item_name", item.name), ("path", item.path.path)],

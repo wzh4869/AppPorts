@@ -49,6 +49,8 @@ struct DataDirsView: View {
     let refreshTrigger: Int
     /// 选择外部存储路径的回调
     let onSelectExternalDrive: () -> URL?
+    /// 多盘场景下切换当前活动外置盘的回调
+    var onSwitchExternalDrive: ((URL) -> Void)? = nil
     /// 打开签名修复面板
     var onRepairSignature: ((AppItem) -> Void)? = nil
     /// 独立手动重签，不与迁移组成一个操作。
@@ -78,6 +80,7 @@ struct DataDirsView: View {
         appSearchText: Binding<String> = .constant(""),
         onBatchSizingChanged: ((Bool) -> Void)? = nil,
         onSelectExternalDrive: @escaping () -> URL?,
+        onSwitchExternalDrive: ((URL) -> Void)? = nil,
         onRepairSignature: ((AppItem) -> Void)? = nil,
         onResignApp: ((AppItem) -> Void)?,
         onRestoreSignature: ((AppItem) -> Void)? = nil,
@@ -97,6 +100,7 @@ struct DataDirsView: View {
         self._appSearchText = appSearchText
         self.onBatchSizingChanged = onBatchSizingChanged
         self.onSelectExternalDrive = onSelectExternalDrive
+        self.onSwitchExternalDrive = onSwitchExternalDrive
         self.onRepairSignature = onRepairSignature
         self.onResignApp = onResignApp
         self.onRestoreSignature = onRestoreSignature
@@ -111,6 +115,13 @@ struct DataDirsView: View {
         var retry: (() -> Void)? = nil
     }
     @State var encryptedMigrationRequest: EncryptedMigrationRequest?
+
+    struct DataDirTargetDrivePickerRequest: Identifiable {
+        let id = UUID()
+        let item: DataDirItem
+        let isMountMigration: Bool
+    }
+    @State var targetDrivePickerRequest: DataDirTargetDrivePickerRequest?
 
     // MARK: - 内部状态
     @State var weChatPreferenceRevision = 0
