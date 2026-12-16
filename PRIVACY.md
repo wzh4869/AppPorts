@@ -6,9 +6,9 @@
 
 ## AppPorts 隐私政策
 
-**更新日期：** 2026 年 12 月 8 日
-**生效日期：** 2026 年 12 月 8 日
-**适用版本：** AppPorts 2.6.2 及后续版本
+**更新日期：** 2026 年 12 月 16 日
+**生效日期：** 2026 年 12 月 16 日
+**适用版本：** AppPorts 2.7.0 及后续版本
 
 AppPorts（以下称“本软件”）是一款运行于 macOS 平台的应用程序迁移工具。本隐私政策（以下称“本政策”）阐释我们如何收集、使用、共享与保护您的个人信息，以及您就此享有的权利。
 
@@ -47,7 +47,7 @@ AppPorts（以下称“本软件”）是一款运行于 macOS 平台的应用�
 - 本软件不集成任何广告或消息推送类软件开发工具包，不进行个性化广告投放；
 - 本软件不生成、不读取任何设备标识符（如 IDFA、IDFV、硬件序列号、硬件 UUID）；
 - 本软件不申请、不获取通讯录、日历、提醒事项、照片、麦克风、摄像头、定位、蓝牙、健康等任何系统权限；
-- 本软件仅在您选择保存加密 APFS 数据卷密码时读写本机登录钥匙串中的对应项目（`com.appports.encrypted-apfs-volume`），不读取其他应用的密码；
+- 本软件仅在您选择保存加密 APFS 数据卷或加密稀疏磁盘映像密码时读写本机登录钥匙串中的对应项目（`com.appports.encrypted-apfs-volume` 与 `com.appports.encrypted-sparse-image`），不读取其他应用的密码；
 - 本软件不为统计分析或广告目的设置、读取 Cookie。
 
 ### 第五条  本软件在本机读取的信息
@@ -61,7 +61,7 @@ AppPorts（以下称“本软件”）是一款运行于 macOS 平台的应用�
 - 已连接存储卷的标识、连接类型、可写状态和剩余空间，用于核对迁移位置，并在需要保存签名原包时自动选择合适外盘；
 - 当前正在运行的应用程序列表，用于在迁移前确认目标应用程序未处于运行状态，以避免数据损坏；
 - 系统 App Store 外置安装偏好（`com.apple.appstored` 中的目标卷设置，仅只读核对是否与所选外置存储一致），以及已迁移应用在本机产生的 ShipIt 更新状态与日志（仅在启用“应用更新守护”时用于识别明确失败的更新并执行恢复或清理重试记录）；
-- 设备基本运行信息，包括 macOS 版本、处理器核心数、物理内存容量以及外部存储介质读写速度，仅用于生成本地日志与迁移性能报告。
+- 设备基本运行信息，包括 macOS 版本、处理器核心数、物理内存容量以及您主动触发外置盘读写测速时测得的读写速度，仅用于本地日志、总览测速展示与迁移性能报告（测速临时文件在完成或取消后即刻删除）。
 
 ### 第六条  网络访问与信息接收方
 
@@ -82,15 +82,15 @@ AppPorts（以下称“本软件”）是一款运行于 macOS 平台的应用�
 本软件在您的设备本地存储下列文件与配置，相关内容不涉及个人信息的对外提供：
 
 - 默认目录（`~/Library/Application Support/AppPorts/`）或您在设置中指定的自定义日志目录中的日志文件：`AppPorts_Log.txt`、`AppPorts_Trace.txt`、`*.1.txt` 滚动备份、`.AppPorts_Log.lock` 并发锁文件与 `.AppPorts_Log.operations.json`（保留最近 100 条操作摘要），用于操作日志与诊断；
-- 本机登录钥匙串：仅在您选择保存时存储对应加密 APFS 数据卷的密码（`com.appports.encrypted-apfs-volume`），不同步；密码不写入日志或迁移记录，未保存时仅在进程内临时使用；
-- 应用和工具目录大小缓存、应用搜索位置记录（`app-search-records.json`）以及首页本地/外部应用清单、排序与更新组件识别快照：用于在重开窗口时恢复列表、显示大小、缓存时间并维护应用库和本地入口，不上传文件清单；
+- 本机登录钥匙串：仅在您选择保存时存储对应加密 APFS 数据卷或加密稀疏磁盘映像的密码（`com.appports.encrypted-apfs-volume`、`com.appports.encrypted-sparse-image`），不同步；密码不写入日志或迁移记录，未保存时仅在进程内临时使用；
+- 应用和工具目录大小缓存、应用搜索位置记录（`app-search-records.json`）、总览离线应用图标缓存以及首页本地/外部应用清单、排序与更新组件识别快照：用于在重开窗口时恢复列表、显示大小与图标、缓存时间并维护应用库和本地入口，不上传文件清单；
 - `migration-task-history.json`：任务名称、类别、相关路径、时间和展示结果；仅用于任务历史展示，不是自动重新执行的队列；
 - `disk-ejection-pauses.plist` 与 `launch-locks`：分别保存主动弹盘、卸载应用库映像或卸载单个数据卷后的自动挂载暂停信息，以及供本机进程协调迁移期间启动保护的锁文件，不会上传；
 - `~/Library/Application Support/AppPorts/contributors-cache.json` 与 `sponsors-cache.json`：贡献者与赞助者名单缓存，用于减少重复网络请求及离线展示；
 - `~/Library/Application Support/AppPorts/` 下的迁移、挂载、签名与恢复记录（含日志、事务 journal、`shipit-recovery/` 下的更新恢复收据、回退意图与单次更新状态文件，以及 Homebrew Cask 升级登记记录）和外盘根目录隐藏的 `.appports-brew` 相对软链入口：保存应用身份、相关路径、卷标识及操作状态，用于接回数据、恢复签名、同步后台更新守护结果、让 `brew upgrade` 直接升级外盘应用以及继续未完成的操作；
 - `~/Library/LaunchAgents/com.shimoko.AppPorts.container-mount.plist` 与 `~/Library/LaunchAgents/com.shimoko.AppPorts.update-guardian.plist`：仅当您启用对应“后台代理”（容器数据与映像自动挂载或应用更新守护）时按需写入的用户级启动代理定义，用于在登录或外置存储挂载事件发生时于本机执行自动恢复，可随时在设置中关闭移除；
 - 外盘根目录的 `AppPorts Backups` 文件夹：自 1.9.1 build 31 起，保存手动重签前经核对的官方应用原包，内附 `README.txt`；这些原包用于恢复应用内容和签名，不是聊天记录、文档等个人数据的备份；
-- `~/Library/Preferences` 目录下的偏好设置文件：界面语言、外部存储路径、应用库映像位置记录（SMB 共享地址不含密码，或底层卷与映像内 APFS 卷标识）、自定义扫描路径、后台代理开关、引导提醒状态及各项功能开关。
+- `~/Library/Preferences` 目录下的偏好设置文件：界面语言、多块外置存储档案与测速结果、应用库映像与稀疏映像位置记录（SMB 共享地址不含密码，或底层卷与映像内 APFS 卷标识）、自定义扫描路径、后台代理开关、引导与「新版本说明」确认状态及各项功能开关。
 
 重签过程中还会在真实应用旁建立临时工作副本；仍有恢复价值的旧内盘原包，会在满足条件并完成外盘复制核验后迁出。原包、索引和上述操作记录均保存在本地存储设备，不会因保存或自动维护而上传。
 
@@ -111,9 +111,9 @@ AppPorts（以下称“本软件”）是一款运行于 macOS 平台的应用�
 
 - **完全磁盘访问权限**：用于读写 `/Applications` 及 `~/Library` 下的相关目录。该权限需由您在“系统设置 - 隐私与安全性”中手动开启，本软件无法自行申请，亦无法绕过该权限限制。
 - **App 管理权限**：在 macOS 系统机制要求更新或修改受保护应用包内容时触发，用于在迁移、创建本地入口、恢复或清理旧应用副本时完成应用目录写入。您可在“系统设置 - 隐私与安全性 - App 管理”中管理授权。
-- **自动化权限（Apple 事件）**：在特定场景需要通过 Finder 协助移动或清理应用，或请求将外置磁盘弹出时，macOS 将向您征求同意。您有权拒绝，并可随时在“系统设置 - 隐私与安全性 - 自动化”中关闭该权限。
+- **自动化权限（Apple 事件）**：仅在您请求通过 Finder 将外置磁盘弹出时，macOS 将向您征求同意。您有权拒绝，并可随时在“系统设置 - 隐私与安全性 - 自动化”中关闭该权限。
 - **管理员权限**：在对归属 root 用户安装的应用执行移动、恢复、重签或修复所有权，在手工重试时清理归属 root 的保留数据旧副本，或系统要求以管理员身份完成特定磁盘挂载/卸载操作时触发。您输入的管理员密码由 macOS 系统对话框直接提交至操作系统，本软件不读取、不记录、不存储该密码。
-- **通知权限**：在您开启“迁移结果系统通知”并首次发送通知时，macOS 会询问是否允许 AppPorts 发送通知，用于在迁移任务完成或需要处理时提醒您。该权限由系统弹窗授予，可在“系统设置 - 通知”中管理，本软件无法自行开启。
+- **通知权限**：在您开启“迁移结果系统通知”或“数据卷接回系统通知”并首次发送通知时，macOS 会询问是否允许 AppPorts 发送通知，用于在迁移任务完成、遇到异常或外置存储重连自动接回数据卷时提醒您。该权限由系统弹窗授予，可在“系统设置 - 通知”中管理，本软件无法自行开启。
 
 本软件未申请通讯录、日历、照片、麦克风、摄像头、定位、蓝牙等任何权限，仅在您选择保存加密数据卷密码时使用本机登录钥匙串中的对应项目。
 
@@ -194,9 +194,9 @@ AppPorts（以下称“本软件”）是一款运行于 macOS 平台的应用�
 
 ## AppPorts Privacy Policy
 
-**Last updated:** December 8, 2026
-**Effective date:** December 8, 2026
-**Applies to:** AppPorts 2.6.2 and later
+**Last updated:** December 16, 2026
+**Effective date:** December 16, 2026
+**Applies to:** AppPorts 2.7.0 and later
 
 AppPorts (the "Software") is an application migration tool for macOS. This Privacy Policy (the "Policy") explains how we collect, use, share, and protect your personal information, and the rights you have in that regard.
 
@@ -235,7 +235,7 @@ We do not collect, use, or disclose any of your personal information, and we ret
 - The Software includes no advertising or push-notification SDKs and serves no personalised advertising;
 - The Software neither generates nor reads any device identifier (such as IDFA, IDFV, hardware serial number, or hardware UUID);
 - The Software requests no Contacts, Calendar, Reminders, Photos, microphone, camera, location, Bluetooth, or health permissions;
-- The Software reads or writes only its own encrypted APFS data-volume password items (`com.appports.encrypted-apfs-volume`) in your local login Keychain when you choose to save them, and never reads other applications' passwords;
+- The Software reads or writes only its own encrypted APFS data-volume or encrypted sparse disk image password items (`com.appports.encrypted-apfs-volume` and `com.appports.encrypted-sparse-image`) in your local login Keychain when you choose to save them, and never reads other applications' passwords;
 - The Software sets and reads no cookies for analytics or advertising purposes.
 
 ### 5. Information Read Locally
@@ -249,7 +249,7 @@ To migrate applications and their data to external storage, the Software reads t
 - Connected volumes' identifiers, connection types, writability, and free space, to verify migration locations and select a suitable external drive when saving signature originals;
 - Currently running applications, to check that a target app is not running before migration and avoid data corruption;
 - System App Store external-installation preferences (`PreferredVolume` in `com.apple.appstored`, read-only to check consistency with the selected external drive) and local ShipIt update status and logs produced by migrated applications (used only when Application update guardian is enabled to identify explicitly failed updates and perform recovery or clean up retry state);
-- Basic device operational information, including the macOS version, processor core count, physical memory, and external drive read/write speed, used only to generate local logs and migration performance reports.
+- Basic device operational information, including the macOS version, processor core count, physical memory, and read/write speeds measured when you manually trigger an external-drive speed test, used only for local logs, Overview speed display, and migration performance reports (temporary benchmark files are deleted immediately on completion or cancellation).
 
 ### 6. Network Access and Recipients
 
@@ -270,15 +270,15 @@ Opening the website, documentation, repository, sponsor page, or other external 
 The Software stores the following files and settings locally on your device. None of this involves disclosing personal information to any third party:
 
 - Log files in the default folder (`~/Library/Application Support/AppPorts/`) or the custom log folder you select in Settings: `AppPorts_Log.txt`, `AppPorts_Trace.txt`, `*.1.txt` rollover volumes, `.AppPorts_Log.lock` concurrency lock file, and `.AppPorts_Log.operations.json` (retaining the latest 100 operation summaries) for operation logs and diagnostic information;
-- Local login Keychain: passwords for encrypted APFS data volumes (`com.appports.encrypted-apfs-volume`) only when you choose to save them, without syncing; passwords are never written to logs or migration records and otherwise stay only temporarily in memory;
-- App and tool-directory size caches, application search-location records (`app-search-records.json`), and home-window local/external app-list, sort-order, and update-component inspection snapshots: used to restore lists on reopen, display sizes and cache timestamps, and maintain app libraries and local entries; file inventories are never uploaded;
+- Local login Keychain: passwords for encrypted APFS data volumes or encrypted sparse disk images (`com.appports.encrypted-apfs-volume`, `com.appports.encrypted-sparse-image`) only when you choose to save them, without syncing; passwords are never written to logs or migration records and otherwise stay only temporarily in memory;
+- App and tool-directory size caches, application search-location records (`app-search-records.json`), Overview offline app-icon caches, and home-window local/external app-list, sort-order, and update-component inspection snapshots: used to restore lists on reopen, display sizes, icons, and cache timestamps, and maintain app libraries and local entries; file inventories are never uploaded;
 - `migration-task-history.json`: task names, categories, associated paths, times, and display results; display history only, not a queue that automatically repeats operations;
 - `disk-ejection-pauses.plist` and `launch-locks`: local mounting-pause state after an explicit physical-disk eject, app library image unmount, or individual data-volume unmount, plus lock files used by local processes to coordinate launch protection during migration; never uploaded;
 - `~/Library/Application Support/AppPorts/contributors-cache.json` and `sponsors-cache.json`: cached contributor and sponsor lists to reduce repeated requests and support offline display;
 - Migration, mount, signing, and recovery records under `~/Library/Application Support/AppPorts/` (including operation logs, journals, update recovery receipts, rollback intents, and per-request status files under `shipit-recovery/`, plus Homebrew Cask upgrade registration receipts) and the hidden `.appports-brew` relative-symlink directory at the external volume root: app identity, paths, volume identifiers, and operation states for reconnection, signature restoration, background update-guardian synchronization, routing `brew upgrade` directly to external drives, and unfinished operations;
 - `~/Library/LaunchAgents/com.shimoko.AppPorts.container-mount.plist` and `~/Library/LaunchAgents/com.shimoko.AppPorts.update-guardian.plist`: user LaunchAgent definitions written only when you enable the corresponding background agent (automatic container/image mounting or Application update guardian) to run local recovery on login or storage mount events; disabling an agent in Settings removes it;
 - `AppPorts Backups` at a suitable external drive's root: since 1.9.1 build 31, verified official app originals are saved automatically before manual re-signing, with `README.txt`; these restore app bundles and signatures, not personal files such as chat logs or documents;
-- Preference files under `~/Library/Preferences`: interface language, external storage path, app library image location records (SMB share address without credentials, or backing volume and internal APFS volume identifiers), custom scan paths, background-agent toggles, guidance dismissal state, and feature switches.
+- Preference files under `~/Library/Preferences`: interface language, multi-drive storage profiles and speed-test results, app library and sparse disk image location records (SMB share address without credentials, or backing volume and internal APFS volume identifiers), custom scan paths, background-agent toggles, onboarding and "What's New" acknowledgement state, and feature switches.
 
 Signing also creates a temporary working copy beside the real app; useful older internal originals move externally after verification passes. Originals, indexes, and operation records stay on local storage devices and are never uploaded.
 
@@ -299,9 +299,9 @@ To provide the functions described above, the Software may involve the following
 
 - **Full Disk Access**: used to read and write relevant directories under `/Applications` and `~/Library`. You enable it manually in System Settings → Privacy & Security. The Software cannot grant itself this permission or bypass it.
 - **App Management**: prompted by macOS when an operation needs to modify or update protected application bundles while moving apps, creating local portals, restoring bundles, or cleaning up old app copies. Manageable in System Settings → Privacy & Security → App Management.
-- **Automation (Apple Events)**: when an operation needs Finder to move or delete an app or to request disk ejection, macOS asks for your consent. You may decline and revoke it at any time in System Settings → Privacy & Security → Automation.
+- **Automation (Apple Events)**: solely when you request disk ejection via Finder, macOS asks for your consent. You may decline and revoke it at any time in System Settings → Privacy & Security → Automation.
 - **Administrator privileges**: triggered when moving, restoring, re-signing, or repairing ownership of root-owned app installations, cleaning up root-owned retained old data copies on manual retry, or when macOS requires administrator authorization for specific disk mount/unmount operations. Your administrator password is submitted by the macOS system dialog directly to macOS; the Software does not read, record, or store it.
-- **Notification permission**: when you turn on "System notifications for migration results" and send the first notification, macOS asks whether AppPorts may send notifications, used to remind you when a migration task completes or needs attention. This permission is granted through a system prompt and can be managed in System Settings → Notifications; the Software cannot enable it by itself.
+- **Notification permission**: when you turn on "System notifications for migration results" or "Volume Reconnect System Notifications" and send the first notification, macOS asks whether AppPorts may send notifications, used to remind you when a migration task completes, needs attention, or automatically reconnects data volumes when an external drive is reattached. This permission is granted through a system prompt and can be managed in System Settings → Notifications; the Software cannot enable it by itself.
 
 The Software requests no Contacts, Calendar, Photos, microphone, camera, location, or Bluetooth permissions, and accesses only its own encrypted data-volume Keychain items when you choose to save them.
 
