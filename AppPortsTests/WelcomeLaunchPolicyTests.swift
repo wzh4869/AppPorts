@@ -10,14 +10,14 @@ struct WelcomeLaunchPolicyTests {
         return (defaults, suite)
     }
 
-    @Test("全新用户进入完整四步欢迎引导（含图标选择）")
+    @Test("全新用户进入完整五步欢迎引导（含图标选择与外部存储选择）")
     func freshUserGetsFullOnboarding() {
         let (defaults, suite) = makeIsolatedDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
 
         let mode = WelcomeLaunchPolicy.presentationMode(defaults: defaults, whatsNewVersion: 1)
         #expect(mode == .fullOnboarding)
-        #expect(mode?.steps == [.intro, .appIcon, .boundaryConsensus, .readiness])
+        #expect(mode?.steps == [.intro, .appIcon, .boundaryConsensus, .externalStorage, .readiness])
     }
 
     @Test("已确认过边界共识的升级老用户展示逐页新版本说明")
@@ -242,5 +242,63 @@ struct WelcomeLaunchPolicyTests {
         #expect(lastPage.id == "dev-tool-dirs-catalog")
         #expect(lastPage.stage == .liveDemo(.toolDirsCatalog))
         #expect(lastPage.control == .none)
+    }
+
+    @Test("欢迎页选盘方案 A 默认落到卷根目录下的 AppPorts 文件夹，支持创建与跳过清理")
+    func welcomeExternalStorageOptionADefaultsToAppPortsSubfolderAndPersists() throws {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let tempVolume = FileManager.default.temporaryDirectory
+            .appendingPathComponent("WelcomeStorageTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempVolume, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempVolume) }
+
+        let volume = WelcomeExternalStorage.VolumeOption(
+            id: tempVolume.standardizedFileURL.path,
+            name: "TestSSD",
+            mountURL: tempVolume,
+            format: .apfs,
+            availableBytes: 100_000_000_000,
+            totalBytes: 500_000_000_000
+        )
+        let selection = WelcomeExternalStorage.selection(for: volume)
+        #expect(selection.targetURL == tempVolume.standardizedFileURL.appendingPathComponent("AppPorts", isDirectory: true))
+        #expect(selection.isCustomFolder == false)
+        #expect(selection.volumeID == volume.id)
+
+        try WelcomeExternalStorage.prepareAndPersistSelection(selection, defaults: defaults)
+        var isDir: ObjCBool = false
+        #expect(FileManager.default.fileExists(atPath: selection.targetURL.path, isDirectory: &isDir))
+        #expect(isDir.boolValue == true)
+        #expect(defaults.string(forKey: LaunchReadinessChecker.externalDrivePathKey) == selection.targetURL.path)
+
+        try WelcomeExternalStorage.prepareAndPersistSelection(nil, defaults: defaults)
+        #expect(defaults.string(forKey: LaunchReadinessChecker.externalDrivePathKey) == nil)
+    }
+
+    @Test("欢迎页外部存储目标路径若被普通文件占用则报错")
+    func welcomeExternalStorageRejectsRegularFileTarget() throws {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("WelcomeStorageConflict-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let conflictFile = tempRoot.appendingPathComponent("AppPorts")
+        try Data("occupied".utf8).write(to: conflictFile)
+
+        let selection = WelcomeExternalStorage.Selection(
+            targetURL: conflictFile,
+            displayName: "Conflict",
+            format: .exFAT,
+            isCustomFolder: false
+        )
+        #expect(throws: (any Error).self) {
+            try WelcomeExternalStorage.prepareAndPersistSelection(selection, defaults: defaults)
+        }
+        #expect(defaults.string(forKey: LaunchReadinessChecker.externalDrivePathKey) == nil)
     }
 }

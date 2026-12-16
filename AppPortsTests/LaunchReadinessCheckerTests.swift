@@ -51,6 +51,17 @@ struct LaunchReadinessCheckerTests {
         #expect(item.title == "完全磁盘访问权限".localized)
     }
 
+    @Test("完全磁盘访问未授权说明在 macOS 27.3+ 明确提示绕过系统保护，旧系统保留原说明")
+    func fullDiskAccessDeniedCopyAdaptsToMacOS273() {
+        let modern = LaunchReadinessChecker.fullDiskAccessItem(state: .denied, usesStepByStepGuide: true)
+        let legacy = LaunchReadinessChecker.fullDiskAccessItem(state: .denied, usesStepByStepGuide: false)
+
+        #expect(modern.level == .failed)
+        #expect(legacy.level == .failed)
+        #expect(modern.detail == "仅迁移应用数据与沙盒容器时需要，可稍后再开。macOS 27.3 弹窗中请点「绕过系统保护」（「选取文件夹」无法覆盖受保护容器目录），授权后需退出重开。".localized)
+        #expect(legacy.detail == "仅迁移应用数据与沙盒容器时需要，可稍后再开。若已开启权限，请核对授权的是否为当前这份应用，并退出重开。".localized)
+    }
+
     @Test("检查不确定时提醒核对，不误报已授权或权限被拒绝")
     func unknownFullDiskAccess() throws {
         let items = LaunchReadinessChecker.items(
@@ -156,11 +167,12 @@ struct LaunchReadinessCheckerTests {
 
     // MARK: 外部存储
 
-    @Test("没选外部存储只是提醒，不拦截")
+    @Test("没选外部存储只是提醒，不拦截，并标记为可选跳过态")
     func externalDriveNotSelected() {
         let item = driveItem(state: .notSelected)
         #expect(item?.level == .warning)
         #expect(item?.action == nil)
+        #expect(item?.isOptionalNotSelectedDrive == true)
     }
 
     @Test("外部存储读不到时提示连接后重新检查")
@@ -168,6 +180,7 @@ struct LaunchReadinessCheckerTests {
         let item = driveItem(state: .unavailable(path: "/Volumes/Missing"))
         #expect(item?.level == .warning)
         #expect(item?.detail.contains("/Volumes/Missing") == true)
+        #expect(item?.isOptionalNotSelectedDrive == false)
     }
 
     @Test("APFS 外部存储通过")
@@ -175,15 +188,17 @@ struct LaunchReadinessCheckerTests {
         let item = driveItem(state: .apfs)
         #expect(item?.level == .ok)
         #expect(item?.action == nil)
+        #expect(item?.isOptionalNotSelectedDrive == false)
     }
 
-    @Test("非 APFS 外部存储说明只影响沙盒应用数据，不把用户引向经典模式")
+    @Test("非 APFS 外部存储说明通过稀疏磁盘映像免格盘支持全部迁移，不把用户引向经典模式")
     func externalDriveNotAPFS() {
         let item = driveItem(state: .notAPFS(filesystem: "ExFAT"))
         #expect(item?.level == .warning)
+        #expect(item?.isOptionalNotSelectedDrive == false)
         // 经典模式会重签沙盒应用，在 macOS 27 上可能让应用打不开，不能作为默认退路推荐。
         #expect(item?.detail == String(
-            format: "当前格式：%@。应用和普通数据目录可以照常迁移到这里。只有沙盒应用的数据（如聊天记录）需要 APFS 格式；这部分留在本机也不影响使用，不需要为此改动这块盘。".localized,
+            format: "当前格式：%@。无需格式化，应用本体、普通目录与沙盒容器（通过 APFS 稀疏磁盘映像）均可迁移；高频大体积应用建议优先选用原生 APFS 盘。".localized,
             "ExFAT"
         ))
     }
@@ -437,6 +452,71 @@ struct LaunchReadinessCheckerTests {
         let appManagement = LaunchReadinessChecker.Item.Action.appManagement.settingsURLs
         #expect(appManagement.count == 2)
         #expect(appManagement[0].absoluteString == "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles")
+    }
+
+    @Test("系统通知准备项映射全部状态且不触发总览权限报警")
+    @MainActor
+    func notificationReadinessStatesAndPermissionIsolation() throws {
+        #expect(LaunchReadinessChecker.notificationItem(state: .unavailable) == nil)
+
+        let authorized = try #require(LaunchReadinessChecker.notificationItem(state: .authorized))
+        #expect(authorized.level == .ok)
+        #expect(authorized.action == nil)
+
+        let notDetermined = try #require(LaunchReadinessChecker.notificationItem(state: .notDetermined))
+        #expect(notDetermined.level == .warning)
+        #expect(notDetermined.action == .requestNotifications)
+
+        let denied = try #require(LaunchReadinessChecker.notificationItem(state: .denied))
+        #expect(denied.level == .warning)
+        #expect(denied.action == .openNotificationSettings)
+
+        let disabled = try #require(LaunchReadinessChecker.notificationItem(state: .disabledByUser))
+        #expect(disabled.isNeutralDisabledNotification == true)
+        #expect(disabled.action == nil)
+
+        // 系统通知未授权或被拒均不应触发侧边栏/总览页权限红点。
+        let readiness = PermissionReadiness()
+        for state in [LaunchReadinessChecker.NotificationState.notDetermined, .denied, .disabledByUser] {
+            let items = LaunchReadinessChecker.items(
+                fullDiskAccessState: .granted,
+                appManagementState: .granted,
+                externalDriveState: .apfs,
+                notificationState: state
+            )
+            #expect(items.map(\.id) == [
+                LaunchReadinessChecker.ItemID.fullDiskAccess,
+                LaunchReadinessChecker.ItemID.appManagement,
+                LaunchReadinessChecker.ItemID.notifications,
+                LaunchReadinessChecker.ItemID.externalDrive
+            ])
+            readiness.update(from: items)
+            #expect(readiness.level == .ok)
+            #expect(readiness.attentionText.isEmpty)
+        }
+    }
+
+    @Test("用户手动关闭全部应用内通知开关时返回已关闭状态")
+    func liveNotificationStateRespectsUserToggles() async {
+        let suite = "LaunchReadinessNotification-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        defaults.set(false, forKey: MigrationNotificationService.enabledDefaultsKey)
+        defaults.set(false, forKey: RemountNotificationService.enabledDefaultsKey)
+
+        let disabledState = await LaunchReadinessChecker.liveNotificationState(
+            defaults: defaults,
+            statusProvider: { .authorized }
+        )
+        #expect(disabledState == .disabledByUser)
+
+        defaults.set(true, forKey: RemountNotificationService.enabledDefaultsKey)
+        let activeState = await LaunchReadinessChecker.liveNotificationState(
+            defaults: defaults,
+            statusProvider: { .notDetermined }
+        )
+        #expect(activeState == .notDetermined)
     }
 
     // MARK: 辅助

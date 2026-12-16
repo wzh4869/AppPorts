@@ -135,7 +135,7 @@ struct AppMoverApp: App {
     @StateObject private var languageManager = LanguageManager.shared
 
     /// 控制欢迎、新版本说明与边界共识确认页显示。
-    /// 新用户走完整 4 步欢迎页，升级老用户按版本差距展示一次「新版本说明」与/或「边界与共识」。
+    /// 新用户走完整 5 步欢迎页，升级老用户按版本差距展示一次「新版本说明」与/或「边界与共识」。
     @State private var welcomeMode = WelcomeLaunchPolicy.presentationMode()
     @ObservedObject private var operationState = AppOperationState.shared
     @StateObject private var logMenuState = LogMenuState()

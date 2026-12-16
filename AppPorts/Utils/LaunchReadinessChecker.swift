@@ -53,10 +53,12 @@ struct LaunchReadinessChecker: Sendable {
             case failed
         }
 
-        /// 点击「去设置授予权限」后要打开的系统设置面板
+        /// 点击「去设置授予权限」或「允许通知」后要执行的操作
         enum Action: Equatable, Sendable {
             case fullDiskAccess
             case appManagement
+            case requestNotifications
+            case openNotificationSettings
         }
 
         let id: String
@@ -64,6 +66,22 @@ struct LaunchReadinessChecker: Sendable {
         let title: String
         let detail: String
         let action: Action?
+        var isOptionalNotSelectedDrive: Bool = false
+        var isNeutralDisabledNotification: Bool = false
+    }
+
+    /// 系统通知权限与用户开关状态
+    enum NotificationState: Equatable, Sendable {
+        /// 系统已授权通知
+        case authorized
+        /// 尚未向系统请求通知权限（可一键原地请求）
+        case notDetermined
+        /// 系统通知已被拒绝（需跳转系统设置开启）
+        case denied
+        /// 用户主动关闭了应用内全部系统通知开关
+        case disabledByUser
+        /// 非应用包 / 测试环境不可用
+        case unavailable
     }
 
     /// 外部存储的检查结果
@@ -84,6 +102,7 @@ struct LaunchReadinessChecker: Sendable {
     enum ItemID {
         static let fullDiskAccess = "full-disk-access"
         static let appManagement = "app-management"
+        static let notifications = "notifications"
         static let externalDrive = "external-drive"
     }
 
@@ -96,6 +115,7 @@ struct LaunchReadinessChecker: Sendable {
     struct Probe: Sendable {
         var fullDiskAccessState: @Sendable () -> FullDiskAccessState
         var appManagementState: @Sendable () -> AppManagementPermission.State
+        var notificationState: @Sendable () async -> NotificationState = { .unavailable }
         var externalDrivePath: @Sendable () -> String?
         var externalDriveState: @Sendable (_ path: String) async -> ExternalDriveState
     }
@@ -108,7 +128,7 @@ struct LaunchReadinessChecker: Sendable {
 
     // MARK: 检查
 
-    /// 依次检查三项，返回界面直接可用的结果列表。
+    /// 依次检查各项，返回界面直接可用的结果列表。
     func check() async -> [Item] {
         let savedPath = probe.externalDrivePath()
         let driveState: ExternalDriveState
@@ -117,11 +137,13 @@ struct LaunchReadinessChecker: Sendable {
         } else {
             driveState = .notSelected
         }
+        let notifState = await probe.notificationState()
 
         return Self.items(
             fullDiskAccessState: probe.fullDiskAccessState(),
             appManagementState: probe.appManagementState(),
-            externalDriveState: driveState
+            externalDriveState: driveState,
+            notificationState: notifState
         )
     }
 
@@ -129,23 +151,98 @@ struct LaunchReadinessChecker: Sendable {
     static func items(
         fullDiskAccessState: FullDiskAccessState,
         appManagementState: AppManagementPermission.State,
-        externalDriveState: ExternalDriveState
+        externalDriveState: ExternalDriveState,
+        notificationState: NotificationState? = nil,
+        usesStepByStepGuide: Bool = FullDiskAccessGuide.usesStepByStepGuide()
     ) -> [Item] {
-        [
-            fullDiskAccessItem(state: fullDiskAccessState),
-            appManagementItem(state: appManagementState),
-            externalDriveItem(state: externalDriveState)
+        var result = [
+            fullDiskAccessItem(state: fullDiskAccessState, usesStepByStepGuide: usesStepByStepGuide),
+            appManagementItem(state: appManagementState)
         ]
+        if let notificationState, let notifItem = notificationItem(state: notificationState) {
+            result.append(notifItem)
+        }
+        result.append(externalDriveItem(state: externalDriveState))
+        return result
     }
 
-    static func fullDiskAccessItem(state: FullDiskAccessState) -> Item {
+    static func notificationItem(state: NotificationState) -> Item? {
+        switch state {
+        case .unavailable:
+            return nil
+        case .authorized:
+            return Item(
+                id: ItemID.notifications,
+                level: .ok,
+                title: "系统通知".localized,
+                detail: "当前 AppPorts 已获准发送系统通知，将在迁移完成或插盘接回数据卷时提醒你。".localized,
+                action: nil
+            )
+        case .notDetermined:
+            return Item(
+                id: ItemID.notifications,
+                level: .warning,
+                title: "系统通知".localized,
+                detail: "用于提醒迁移完成、异常以及插盘自动接回数据卷的状态（可选，未授权也可正常使用）。".localized,
+                action: .requestNotifications
+            )
+        case .denied:
+            return Item(
+                id: ItemID.notifications,
+                level: .warning,
+                title: "系统通知".localized,
+                detail: "系统通知权限已关闭，无法接收迁移完成或外置盘数据卷接回提醒；如需开启请前往系统设置。".localized,
+                action: .openNotificationSettings
+            )
+        case .disabledByUser:
+            return Item(
+                id: ItemID.notifications,
+                level: .warning,
+                title: "系统通知".localized,
+                detail: "你已在设置中关闭迁移与数据卷接回通知，可随时重新开启。".localized,
+                action: nil,
+                isNeutralDisabledNotification: true
+            )
+        }
+    }
+
+    static func liveNotificationState(
+        defaults: UserDefaults = .standard,
+        statusProvider: @Sendable () async -> MigrationNotificationService.AuthorizationStatus = {
+            await MigrationNotificationService.currentSystemAuthorizationStatus()
+        }
+    ) async -> NotificationState {
+        let migrationEnabled = defaults.object(forKey: MigrationNotificationService.enabledDefaultsKey) as? Bool ?? true
+        let remountEnabled = defaults.object(forKey: RemountNotificationService.enabledDefaultsKey) as? Bool ?? true
+        if !migrationEnabled && !remountEnabled {
+            return .disabledByUser
+        }
+        switch await statusProvider() {
+        case .authorized:
+            return .authorized
+        case .notDetermined:
+            return .notDetermined
+        case .denied:
+            return .denied
+        case .unavailable:
+            return .unavailable
+        }
+    }
+
+    static func fullDiskAccessItem(
+        state: FullDiskAccessState,
+        usesStepByStepGuide: Bool = FullDiskAccessGuide.usesStepByStepGuide()
+    ) -> Item {
         switch state {
         case .denied:
+            let detail = usesStepByStepGuide
+                ? "仅迁移应用数据与沙盒容器时需要，可稍后再开。macOS 27.3 弹窗中请点「绕过系统保护」（「选取文件夹」无法覆盖受保护容器目录），授权后需退出重开。".localized
+                : "仅迁移应用数据与沙盒容器时需要，可稍后再开。若已开启权限，请核对授权的是否为当前这份应用，并退出重开。".localized
             return Item(
                 id: ItemID.fullDiskAccess,
                 level: .failed,
                 title: "完全磁盘访问权限".localized,
-                detail: "当前 AppPorts 读取受保护文件时被系统拒绝。若已开启权限，请核对授权的是否为当前这份应用，并退出重开。".localized,
+                detail: detail,
                 action: .fullDiskAccess
             )
         case .unknown:
@@ -176,7 +273,7 @@ struct LaunchReadinessChecker: Sendable {
             detail = "当前 AppPorts 已获准更新或删除其他应用。".localized
         case .denied:
             level = .failed
-            detail = "当前 AppPorts 未获准更新或删除其他应用。请在系统设置的「App 管理」中开启权限。".localized
+            detail = "迁移、替换或还原「应用程序」中的软件需要此权限；若只迁移应用本体，开启这一项即可开始使用。".localized
         case .unknown:
             level = .warning
             detail = "无法读取当前 AppPorts 的 App 管理授权状态。请在系统设置中核对。".localized
@@ -197,8 +294,9 @@ struct LaunchReadinessChecker: Sendable {
                 id: ItemID.externalDrive,
                 level: .warning,
                 title: "外部存储".localized,
-                detail: "可以先开始使用，之后再选择存放应用的外部存储。".localized,
-                action: nil
+                detail: "暂未选择外部存储。可以先进入主界面，连接外置硬盘后再随时选择。".localized,
+                action: nil,
+                isOptionalNotSelectedDrive: true
             )
         case .unavailable(let path):
             return Item(
@@ -229,13 +327,14 @@ struct LaunchReadinessChecker: Sendable {
             )
         case .notAPFS(let filesystem):
             // 不把用户引向经典模式：它会重签沙盒应用，在 macOS 27 上可能让应用打不开。
+            // 双引擎架构下，非 APFS 盘通过 APFS 稀疏磁盘映像免格盘支持容器与卷挂载迁移。
             let format = filesystemDisplayName(filesystem) ?? "未知格式".localized
             return Item(
                 id: ItemID.externalDrive,
                 level: .warning,
                 title: "外部存储".localized,
                 detail: String(
-                    format: "当前格式：%@。应用和普通数据目录可以照常迁移到这里。只有沙盒应用的数据（如聊天记录）需要 APFS 格式；这部分留在本机也不影响使用，不需要为此改动这块盘。".localized,
+                    format: "当前格式：%@。无需格式化，应用本体、普通目录与沙盒容器（通过 APFS 稀疏磁盘映像）均可迁移；高频大体积应用建议优先选用原生 APFS 盘。".localized,
                     format
                 ),
                 action: nil
@@ -312,6 +411,7 @@ extension LaunchReadinessChecker.Probe {
     static let live = LaunchReadinessChecker.Probe(
         fullDiskAccessState: { LaunchReadinessChecker.fullDiskAccessState() },
         appManagementState: { AppManagementPermission.state() },
+        notificationState: { await LaunchReadinessChecker.liveNotificationState() },
         externalDrivePath: { UserDefaults.standard.string(forKey: LaunchReadinessChecker.externalDrivePathKey) },
         externalDriveState: { path in await LaunchReadinessChecker.externalDriveState(atPath: path) }
     )
@@ -326,6 +426,8 @@ extension LaunchReadinessChecker.Item.Action {
             return "把图标拖入“完全磁盘访问权限”列表，再打开开关。".localized
         case .appManagement:
             return "把图标拖入“App 管理”列表，再打开开关。".localized
+        case .requestNotifications, .openNotificationSettings:
+            return "在系统设置的“通知”中允许 AppPorts 发送通知。".localized
         }
     }
 
@@ -340,6 +442,8 @@ extension LaunchReadinessChecker.Item.Action {
                 "x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles",
                 "x-apple.systempreferences:com.apple.preference.security"
             ]
+        case .requestNotifications, .openNotificationSettings:
+            rawValues = ["x-apple.systempreferences:com.apple.Notifications-Settings.extension"]
         }
         return rawValues.compactMap { URL(string: $0) }
     }

@@ -16,6 +16,7 @@ enum WelcomeStep: Equatable, Sendable {
     case appIcon
     case whatsNew(pageIndex: Int)
     case boundaryConsensus
+    case externalStorage
     case readiness
 
     var isWhatsNew: Bool {
@@ -26,7 +27,7 @@ enum WelcomeStep: Equatable, Sendable {
 
 /// 欢迎入口的展示形态。
 enum WelcomePresentationMode: Equatable, Sendable {
-    /// 全新用户：完整 4 步引导（概览 → 选择应用图标 → 边界与共识 → 准备情况）。
+    /// 全新用户：完整 5 步引导（概览 → 选择应用图标 → 边界与共识 → 选择外部存储 → 准备情况）。
     case fullOnboarding
     /// 已完成欢迎引导的升级老用户：按缺失项展示一次分页「新版本说明」与/或「边界与共识」。
     case upgrade(steps: [WelcomeStep])
@@ -34,7 +35,7 @@ enum WelcomePresentationMode: Equatable, Sendable {
     var steps: [WelcomeStep] {
         switch self {
         case .fullOnboarding:
-            return [.intro, .appIcon, .boundaryConsensus, .readiness]
+            return [.intro, .appIcon, .boundaryConsensus, .externalStorage, .readiness]
         case .upgrade(let steps):
             return steps
         }

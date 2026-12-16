@@ -89,6 +89,10 @@ final class MigrationNotificationService: NSObject, ObservableObject {
         }
     }
 
+    nonisolated static func currentSystemAuthorizationStatus() async -> AuthorizationStatus {
+        await SystemMigrationNotificationDeliverer().authorizationStatus()
+    }
+
     @discardableResult
     func requestAuthorizationIfNeeded() async -> Bool {
         let current = await deliverer.authorizationStatus()

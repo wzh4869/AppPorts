@@ -33,7 +33,10 @@ struct ReadinessCheckView: View {
     var onOpenSettings: (() -> Void)?
     var isEmbedded: Bool
     var showsLegacyPermissionReset: Bool
+    var neutralUnselectedDrive: Bool
     @StateObject private var model: ReadinessCheckModel
+    @AppStorage(MigrationNotificationService.enabledDefaultsKey) private var migrationNotificationsEnabled = true
+    @AppStorage(RemountNotificationService.enabledDefaultsKey) private var remountNotificationsEnabled = true
     @State private var isResettingLegacyPermissions = false
     @State private var legacyResetFeedback: String?
     @State private var legacyResetFeedbackIsError = false
@@ -41,12 +44,14 @@ struct ReadinessCheckView: View {
     init(refreshPlacement: RefreshPlacement = .top, footnote: String? = nil,
          onOpenSettings: (() -> Void)? = nil, isEmbedded: Bool = false,
          showsLegacyPermissionReset: Bool = true,
+         neutralUnselectedDrive: Bool = false,
          model: ReadinessCheckModel? = nil) {
         self.refreshPlacement = refreshPlacement
         self.footnote = footnote
         self.onOpenSettings = onOpenSettings
         self.isEmbedded = isEmbedded
         self.showsLegacyPermissionReset = showsLegacyPermissionReset
+        self.neutralUnselectedDrive = neutralUnselectedDrive
         _model = StateObject(wrappedValue: model ?? ReadinessCheckModel())
     }
 
@@ -73,7 +78,11 @@ struct ReadinessCheckView: View {
                 loadingCard
             } else {
                 ForEach(model.items) { item in
-                    ReadinessCard(item: item, isEmbedded: isEmbedded) { action in
+                    ReadinessCard(
+                        item: item,
+                        isEmbedded: isEmbedded,
+                        neutralUnselectedDrive: neutralUnselectedDrive
+                    ) { action in
                         openSettings(for: action)
                     }
                     if isEmbedded, item.id != model.items.last?.id { Divider() }
@@ -94,6 +103,9 @@ struct ReadinessCheckView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             model.refresh()
         }
+        // 在设置页调整通知开关后，同步刷新「系统通知」准备项状态。
+        .onChange(of: migrationNotificationsEnabled) { _ in model.refresh() }
+        .onChange(of: remountNotificationsEnabled) { _ in model.refresh() }
         .onChange(of: resettablePermissions) { current in
             if current.isEmpty {
                 legacyResetFeedback = nil
@@ -235,7 +247,17 @@ struct ReadinessCheckView: View {
     }
 
     private func openSettings(for action: LaunchReadinessChecker.Item.Action) {
-        FullDiskAccessGuide.shared.openSettings(for: action, dismiss: onOpenSettings)
+        switch action {
+        case .fullDiskAccess, .appManagement:
+            FullDiskAccessGuide.shared.openSettings(for: action, dismiss: onOpenSettings)
+        case .requestNotifications:
+            Task {
+                _ = await MigrationNotificationService.shared.requestAuthorizationIfNeeded()
+                model.refresh()
+            }
+        case .openNotificationSettings:
+            MigrationNotificationService.openSystemNotificationSettings()
+        }
     }
 }
 
@@ -324,7 +346,20 @@ private struct RunningApplicationCard: View {
 struct ReadinessCard: View {
     let item: LaunchReadinessChecker.Item
     var isEmbedded = false
+    var neutralUnselectedDrive = false
     let onAction: (LaunchReadinessChecker.Item.Action) -> Void
+
+    private var showsAsOptionalSkipped: Bool {
+        neutralUnselectedDrive && item.isOptionalNotSelectedDrive
+    }
+
+    private var showsAsDisabledNotification: Bool {
+        item.isNeutralDisabledNotification
+    }
+
+    private var isRequestNotificationsAction: Bool {
+        item.action == .requestNotifications
+    }
 
     @ViewBuilder
     var body: some View {
@@ -363,18 +398,32 @@ struct ReadinessCard: View {
                         .font(isEmbedded ? AppSettingsStyle.secondaryFont : AppDialogTypography.body)
                         .foregroundColor(isEmbedded ? .primary : statusColor)
                 }
-                Button(action: { onAction(action) }) {
-                    HStack(spacing: 3) {
-                        Text("打开系统设置".localized)
-                        Image(systemName: "arrow.up.right")
-                            .font(.system(size: 9, weight: .bold))
+                if action == .requestNotifications {
+                    Button(action: { onAction(action) }) {
+                        Text("允许通知".localized)
+                            .font(isEmbedded ? AppSettingsStyle.bodyFont
+                                : AppDialogTypography.body.weight(.semibold))
                     }
-                    .font(isEmbedded ? AppSettingsStyle.bodyFont
-                        : AppDialogTypography.body.weight(.semibold))
+                    .buttonStyle(.bordered)
+                    .tint(.accentColor)
+                    .controlSize(isEmbedded ? AppSettingsStyle.controlSize : .small)
+                    .help("允许 AppPorts 发送系统通知".localized)
+                } else {
+                    Button(action: { onAction(action) }) {
+                        HStack(spacing: 3) {
+                            Text("打开系统设置".localized)
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 9, weight: .bold))
+                        }
+                        .font(isEmbedded ? AppSettingsStyle.bodyFont
+                            : AppDialogTypography.body.weight(.semibold))
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(isEmbedded ? AppSettingsStyle.controlSize : .small)
+                    .help(action == .openNotificationSettings
+                        ? "前往系统设置允许 AppPorts 发送通知".localized
+                        : "去设置授予权限".localized)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(isEmbedded ? AppSettingsStyle.controlSize : .small)
-                .help("去设置授予权限".localized)
             }
             .fixedSize(horizontal: true, vertical: false)
         } else {
@@ -395,6 +444,8 @@ struct ReadinessCard: View {
     }
 
     private var symbolName: String {
+        if showsAsOptionalSkipped || showsAsDisabledNotification { return "minus.circle.fill" }
+        if isRequestNotificationsAction { return "bell.badge.fill" }
         switch item.level {
         case .ok: return "checkmark.circle.fill"
         case .warning: return "exclamationmark.triangle.fill"
@@ -403,6 +454,8 @@ struct ReadinessCard: View {
     }
 
     private var statusText: String {
+        if showsAsOptionalSkipped { return "稍后选择".localized }
+        if showsAsDisabledNotification { return "已关闭".localized }
         switch item.level {
         case .ok: return "已就绪".localized
         case .warning: return item.action == .appManagement ? "无法确认".localized : "注意".localized
@@ -411,6 +464,8 @@ struct ReadinessCard: View {
     }
 
     private var statusColor: Color {
+        if showsAsOptionalSkipped || showsAsDisabledNotification { return .secondary }
+        if isRequestNotificationsAction { return .accentColor }
         switch item.level {
         case .ok: return AppSettingsStyle.success
         case .warning: return AppSettingsStyle.warning

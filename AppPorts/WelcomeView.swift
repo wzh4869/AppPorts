@@ -9,9 +9,9 @@ import SwiftUI
 
 // MARK: - 欢迎界面
 
-/// 四步式欢迎界面与升级老用户一次性「新版本说明 / 边界与共识」引导页。
+/// 五步式欢迎界面与升级老用户一次性「新版本说明 / 边界与共识」引导页。
 ///
-/// - `.fullOnboarding`（全新用户）：① 核心能力概览 → ② 选择应用图标 → ③ 边界与共识（勾选确认） → ④ 准备情况
+/// - `.fullOnboarding`（全新用户）：① 核心能力概览 → ② 选择应用图标 → ③ 边界与共识（勾选确认） → ④ 选择外部存储 → ⑤ 准备情况
 /// - `.upgrade(steps:)`（升级老用户）：按版本差距展示一次「新版本说明」与/或「边界与共识」，完成后不改动 `welcomeCompleted`
 struct WelcomeView: View {
     /// 完成完整欢迎引导后写入的键，供 `LegacyPermissionResetter` 区分新老用户。
@@ -32,6 +32,12 @@ struct WelcomeView: View {
 
     /// 用户是否已勾选确认边界与数据风险
     @State private var boundaryConsensusAcknowledged = false
+
+    /// 欢迎引导第 4 步所选的外部存储目标（可选，跳过时为 nil）
+    @State private var externalStorageSelection: WelcomeExternalStorage.Selection?
+
+    /// 创建或保存外部存储目录失败时的内联提示
+    @State private var externalStorageError: String?
 
     /// 首屏内容是否已入场
     @State private var contentIn = false
@@ -71,7 +77,7 @@ struct WelcomeView: View {
                 boundaryPageBody
             case .whatsNew(let pageIndex):
                 whatsNewPageBody(pageIndex: pageIndex)
-            case .intro, .appIcon, .readiness:
+            case .intro, .appIcon, .externalStorage, .readiness:
                 standardPageBody
             }
 
@@ -236,6 +242,29 @@ struct WelcomeView: View {
             .padding(.trailing, 120)
             .frame(maxWidth: .infinity, alignment: .leading)
 
+        case .externalStorage:
+            HStack(alignment: .center, spacing: 12) {
+                AppPortsBrandIconView()
+                    .frame(width: 52, height: 52)
+                    .shadow(color: .black.opacity(0.12), radius: 8, x: 0, y: 4)
+                    .accessibilityHidden(true)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("选择外部存储".localized)
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundStyle(.primary)
+
+                    Text("选中外置硬盘将默认存放到盘内的 AppPorts 文件夹；也可以自定义子目录，或暂不选择直接跳过。".localized)
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(.trailing, 120)
+            .frame(maxWidth: .infinity, alignment: .leading)
+
         case .readiness, .whatsNew, .boundaryConsensus:
             HStack(alignment: .center, spacing: 12) {
                 AppPortsBrandIconView()
@@ -248,7 +277,7 @@ struct WelcomeView: View {
                         .font(.system(size: 22, weight: .bold))
                         .foregroundStyle(.primary)
 
-                    Text("AppPorts 需要这些系统权限才能迁移应用与数据；容器挂载迁移需要 APFS 外部存储。".localized)
+                    Text("迁移应用本体需「App 管理」权限；迁移应用数据与容器需「完全磁盘访问权限」。".localized)
                         .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -269,6 +298,11 @@ struct WelcomeView: View {
                 introCards
             case .appIcon:
                 appIconCard
+            case .externalStorage:
+                WelcomeExternalStorageStepView(
+                    selection: $externalStorageSelection,
+                    errorMessage: $externalStorageError
+                )
             case .readiness, .whatsNew, .boundaryConsensus:
                 readinessCards
             }
@@ -320,7 +354,8 @@ struct WelcomeView: View {
         ReadinessCheckView(
             refreshPlacement: .bottom,
             footnote: "完成后可在「设置」中重新检查".localized,
-            showsLegacyPermissionReset: false
+            showsLegacyPermissionReset: false,
+            neutralUnselectedDrive: true
         )
     }
 
@@ -395,6 +430,9 @@ struct WelcomeView: View {
     }
 
     private var primaryButtonTitle: String {
+        if currentStep == .externalStorage && step < stepCount - 1 {
+            return externalStorageSelection == nil ? "跳过".localized : "继续".localized
+        }
         guard step == stepCount - 1 else {
             return "继续".localized
         }
@@ -423,6 +461,20 @@ struct WelcomeView: View {
 
     private func advance() {
         guard !isPrimaryButtonDisabled else { return }
+        if currentStep == .externalStorage {
+            do {
+                try WelcomeExternalStorage.prepareAndPersistSelection(externalStorageSelection)
+                externalStorageError = nil
+            } catch {
+                externalStorageError = error.localizedDescription
+                AppLogger.shared.logError(
+                    "欢迎页准备外部存储目录失败",
+                    error: error,
+                    errorCode: "WELCOME-STORAGE-PREPARE-FAILED"
+                )
+                return
+            }
+        }
         guard step < stepCount - 1 else {
             finish()
             return

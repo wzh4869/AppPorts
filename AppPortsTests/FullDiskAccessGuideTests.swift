@@ -162,6 +162,96 @@ final class FullDiskAccessGuideTests: XCTestCase {
         XCTAssertTrue(dragView.acceptsFirstMouse(for: nil))
     }
 
+    func testUsesStepByStepGuideOnMacOS273AndLater() {
+        let legacyVersions = [
+            OperatingSystemVersion(majorVersion: 12, minorVersion: 7, patchVersion: 0),
+            OperatingSystemVersion(majorVersion: 15, minorVersion: 4, patchVersion: 0),
+            OperatingSystemVersion(majorVersion: 26, minorVersion: 2, patchVersion: 0),
+            OperatingSystemVersion(majorVersion: 27, minorVersion: 0, patchVersion: 0),
+            OperatingSystemVersion(majorVersion: 27, minorVersion: 2, patchVersion: 9),
+        ]
+        for version in legacyVersions {
+            XCTAssertFalse(FullDiskAccessGuide.usesStepByStepGuide(version: version),
+                           "Expected legacy drag guide on \(version.majorVersion).\(version.minorVersion).\(version.patchVersion)")
+            XCTAssertEqual(FullDiskAccessGuide.preferredPanelSize(version: version), FullDiskAccessGuide.panelSize)
+        }
+
+        let stepGuideVersions = [
+            OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 0),
+            OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 1),
+            OperatingSystemVersion(majorVersion: 27, minorVersion: 4, patchVersion: 0),
+            OperatingSystemVersion(majorVersion: 28, minorVersion: 0, patchVersion: 0),
+        ]
+        for version in stepGuideVersions {
+            XCTAssertTrue(FullDiskAccessGuide.usesStepByStepGuide(version: version),
+                          "Expected step-by-step guide on \(version.majorVersion).\(version.minorVersion).\(version.patchVersion)")
+            XCTAssertEqual(FullDiskAccessGuide.preferredPanelSize(version: version), FullDiskAccessGuide.stepGuidePanelSize)
+        }
+    }
+
+    func testStepByStepGuideStepsAndSingleHostNavigationKeepFixedFrame() throws {
+        let fdaSteps = PermissionGuideStep.steps(for: .fullDiskAccess)
+        XCTAssertEqual(fdaSteps, [.fdaOpenPane, .fdaAddApp, .fdaChooseBypass, .fdaConfirmItems, .fdaQuitReopen])
+        XCTAssertTrue(fdaSteps[1].showsCopyPathAction)
+        XCTAssertFalse(fdaSteps[0].showsCopyPathAction)
+
+        let appManagementSteps = PermissionGuideStep.steps(for: .appManagement)
+        XCTAssertEqual(appManagementSteps, [.appManagementAddApp, .appManagementConfirm])
+        XCTAssertTrue(appManagementSteps[0].showsCopyPathAction)
+        XCTAssertFalse(appManagementSteps[1].showsCopyPathAction)
+
+        let state = PermissionStepGuideState()
+        state.reset(permission: .fullDiskAccess, applicationURL: URL(fileURLWithPath: "/Applications/AppPorts.app"))
+        let size = FullDiskAccessGuide.stepGuidePanelSize
+        let panel = NSPanel(
+            contentRect: NSRect(x: -10_000, y: 0, width: size.width, height: size.height),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        panel.isReleasedWhenClosed = false
+        defer { panel.close() }
+        let host = NSHostingController(rootView: PermissionStepGuideRootView(state: state, onClose: {}))
+        if #available(macOS 13.0, *) {
+            host.sizingOptions = []
+        }
+        panel.contentViewController = host
+        let initialFrame = panel.frame
+
+        for expectedIndex in 0..<fdaSteps.count {
+            state.select(index: expectedIndex)
+            panel.contentView?.layoutSubtreeIfNeeded()
+            XCTAssertEqual(state.currentStep, fdaSteps[expectedIndex])
+            XCTAssertEqual(panel.frame.size, initialFrame.size)
+        }
+        state.goNext()
+        XCTAssertEqual(state.stepIndex, fdaSteps.count - 1)
+        state.goPrevious()
+        XCTAssertEqual(state.stepIndex, fdaSteps.count - 2)
+    }
+
+    func testStepByStepGuideNeverCoversSettingsTitleBar() {
+        let screens = [
+            NSRect(x: 0, y: 0, width: 1280, height: 775),
+            NSRect(x: 0, y: 0, width: 1440, height: 875),
+            NSRect(x: -1920, y: 100, width: 1920, height: 1055)
+        ]
+        let panelHeight = FullDiskAccessGuide.stepGuidePanelSize.height
+        for screen in screens {
+            for width in [480.0, 715.0] {
+                for height in stride(from: 320.0, through: screen.height, by: 29) {
+                    for offset in stride(from: 0.0, through: screen.height - height, by: 37) {
+                        let settings = NSRect(x: screen.minX + 100, y: screen.minY + offset, width: width, height: height)
+                        let frame = FullDiskAccessGuide.attachedFrame(to: settings, visibleFrame: screen, panelHeight: panelHeight)
+                        XCTAssertEqual(frame.height, panelHeight)
+                        XCTAssertTrue(screen.contains(frame), "\(frame) leaves \(screen) for \(settings)")
+                        XCTAssertFalse(frame.intersects(Self.titleBar(of: settings)), "\(frame) covers the title bar of \(settings)")
+                    }
+                }
+            }
+        }
+    }
+
     func testRenderPermissionAttentionControls() async throws {
         guard let output = ProcessInfo.processInfo.environment["APPPORTS_RENDER_UI_OUTPUT"] else {
             throw XCTSkip("Set APPPORTS_RENDER_UI_OUTPUT for permission attention visual review")
