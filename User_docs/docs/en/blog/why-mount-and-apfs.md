@@ -12,6 +12,8 @@ This article connects several stages of research without treating earlier hypoth
 
 **Version note (2.6.0):** The conclusions here correspond to the 1.9.1 development baseline. Since 2.6.0, ordinary directories, developer tool directories and custom folders can also explicitly choose APFS Volume Mount in addition to Symlink Migration (requiring the target external drive itself to be APFS with an APFS container); container data still uses mount migration by default. This does not change the experimental conditions or the conclusions of that time. For current steps, see [Ordinary directories: symbolic link or volume mount](/docs/datamigrae/operation#linked) and [data migration methods](/docs/datamigrae/baseinfo).
 
+**Version note (2.7.0):** The early image experiments and failure conclusions in this article retain their original 8 MiB chunk conditions. Since 2.7.0, non-APFS external drives and network shares automatically carry mount migration in a 64 MiB-chunk APFS sparse bundle disk image without reformatting; native APFS drives still create APFS volumes directly, and native APFS drives remain the first choice for large, frequently used apps (see [automatic sparse disk image](/docs/storage-guide#sparse-disk-image) for double-layer I/O and the 64 MiB minimum reclaim granularity). This does not change the experimental conditions or historical conclusions here; for current engine selection, see [target storage formats and backing engine](/docs/storage-guide#apfs).
+
 ## 1. Preserving how an app uses its data {#problem}
 
 Copying a folder externally is straightforward. The difficulty is that an app may still access its original path and depend on existing permissions, sandbox containers, database relationships, and startup timing.

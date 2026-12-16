@@ -31,7 +31,7 @@
 3. 若应用曾被替换签名，按[macOS 27 升级与修复](/docs/macos-27)处理。
 4. 检查应用与数据正常后，需要外置存放时再选择挂载迁移。
 
-没有合适 APFS 存储时，可以让容器数据继续留在本机。不要只为绕过格式要求而开启经典模式。
+没有合适 APFS 存储时，可以让容器数据继续留在本机。不要只为绕过格式要求而开启经典模式。2.7.0 起，非 APFS 外置盘与网络共享上的数据迁移会自动改用 APFS 稀疏磁盘映像承载，无需为了格式要求开启经典模式；高频、大体积的应用仍建议优先使用原生 APFS 外置盘。见[自动稀疏磁盘映像](/docs/storage-guide#sparse-disk-image)。
 
 相关内容：[还原与接回](/docs/restore) · [符号链接实验](/docs/blog/why-mount-and-apfs#symlink-experiment) · [经典模式词条](/docs/glossary#classic-mode)
 

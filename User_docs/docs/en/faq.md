@@ -6,9 +6,11 @@ Save your work and note the state and error AppPorts displays. For missing data 
 
 If **App Management** or **Full Disk Access** is already on after an upgrade but AppPorts still reports it missing, follow the reauthorization steps in [Readiness and system permissions](/docs/settings#permissions). If the old entry still does not work, clear its legacy record in **Readiness**.
 
+Starting with macOS 27.3, System Settings no longer supports dragging the AppPorts icon into the Full Disk Access or App Management list and instead shows a step-by-step guide: for Full Disk Access, click **Bypass System Protection** in the bottom-left of the prompt and confirm each step, then click the red **Turn On Full Disk Access** in the bottom-left; for App Management, click `+` in the bottom-left of the list and choose AppPorts. macOS 27.2 and earlier still use the drag-the-icon guide below.
+
 [![If AppPorts is missing from Full Disk Access, drag the app icon from this guide into the macOS permission list.](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-permission-en-e8f21cc870df962b.png?sign=WAu9enIz4VllspwDjZtbsFUHXbVRj5_cqzRwmzExjqQ%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-permission-en-e8f21cc870df962b.png?sign=WAu9enIz4VllspwDjZtbsFUHXbVRj5_cqzRwmzExjqQ%3D%3A0)
 
-*If AppPorts is missing from Full Disk Access, drag the app icon from this guide into the macOS permission list.*
+*macOS 27.2 and earlier: if AppPorts is missing from Full Disk Access, drag the app icon from this guide into the permission list; macOS 27.3 and later show a step-by-step guide.*
 
 ## App will not open or quits immediately {#launch}
 
@@ -22,23 +24,32 @@ Quit the app to avoid writing into a newly created empty directory. In AppPorts,
 
 Reconnect the original drive, check Finder or Disk Utility, unlock it if needed, and refresh AppPorts. If the volume is online but shows Awaiting Mount, choose Mount (if you previously clicked Unmount on an individual data volume, automatic mounting stays paused until you explicitly choose Mount or Resume automatic mounting). While an external drive is offline, managed local directories appear as read-only, traversable empty folders to prevent accidental local writes; seeing an empty folder does not mean data was deleted or restored locally. If the original drive and destination are confirmed and the issue persists, [export diagnostics](/docs/faq#feedback).
 
-## An app library image does not remount automatically or fails verification {#image-library}
+## An app library image or sparse disk image does not remount automatically, fails verification, or runs out of space {#image-library}
 
-First confirm that the SMB share or external drive holding the image is mounted in Finder (reconnect in Finder if macOS has no saved SMB credentials, and unlock encrypted volumes), and check that AppPorts is located in Applications with Disk maintenance agent enabled under Settings → Background agents.
+First confirm that the SMB share or external drive holding the image is mounted in Finder (reconnect in Finder if macOS has no saved SMB credentials, and unlock encrypted volumes), and check that AppPorts is located in Applications with Disk maintenance agent enabled under Settings → Background agents. After a drive is connected, the disk maintenance agent automatically reconnects APFS data volumes, [sparse disk images](/docs/storage-guide#sparse-disk-image) and app library images.
 
 If you previously chose Unmount Image in the sidebar, automatic recovery stays paused across NAS reconnections and AppPorts restarts; choose Mount Image Again from the Destination Storage menu to resume. If the image volume was renamed in Finder, its mount path changes and identity verification fails; rename the volume back to its original name and remount it. See [using an APFS app library image](/docs/storage-guide#app-library-image).
 
+Sparse disk images may also show the following prompts:
+
+- **Encrypted image needs unlocking:** Overview → Needs Attention prompts for the passphrase; after you enter it, it is saved in this Mac’s Keychain and the image remounts automatically. After switching Macs or deleting the Keychain entry, enter the original passphrase again.
+- **Integrity check failed:** after an unexpected unplug, AppPorts runs a read-only integrity check first and blocks mounting if it fails; back up the image file on the external drive first, then click Repair disk image in Overview; directories stay offline during repair.
+- **Nearing capacity limit:** when usage reaches 85%, Overview suggests Expand, and you can also manually Reclaim Space; reclaiming or expanding temporarily unmounts data volumes inside the image and remounts them automatically afterwards.
+- **SMB shares:** after the network recovers they reconnect automatically; if Safe Disconnect was chosen, automatic mounting stays paused until the share is reconnected in a new Finder session or you manually choose Resume automatic mounting; if “Share is still connected; automatic mounting is paused” still appears, click Retry Disconnect.
+
 ## Mount migration checks fail {#mount}
 
-Check permissions, connectivity, format and encryption under Readiness in Settings. Installation location and operation-specific space are checked when starting migration. Container mount migration currently requires APFS; do not apply that requirement to all other content. Choose another destination or keep data local. See [storage preparation](/docs/storage-guide#apfs).
+Check permissions, connectivity, format and encryption under Readiness in Settings; installation location and operation-specific space follow the checks shown after starting migration. Container mount migration and Volume Mount create native APFS volumes directly on APFS external drives; exFAT, HFS+ and NTFS external drives and SMB / NFS / AFP / WebDAV network shares are automatically carried by a 64 MiB sparse disk image without reformatting. See [target storage formats and backing engine](/docs/storage-guide#apfs).
 
-When ordinary directories, tool directories and custom folders explicitly choose Volume Mount, the target external drive itself must also be APFS with an APFS container; encrypted disks show “Cannot create volumes on encrypted disks” and the whole row is disabled. The Volume Mount drive list shows each physical disk with its model, whole-disk capacity and “New volume can use” space; disk images and virtual devices are not offered. When the system refuses to create or mount a volume, AppPorts requests administrator authorization.
+When ordinary directories, tool directories and custom folders explicitly choose Volume Mount, AppPorts likewise selects a native APFS volume or sparse disk image automatically by target format; encrypted disks show “Cannot create volumes on encrypted disks” and the whole row is disabled. The Volume Mount drive list shows each physical disk with its model, whole-disk capacity and “New volume can use” space; disk images and virtual devices are not offered. When the system refuses to create or mount a volume, AppPorts requests administrator authorization.
 
 ## After migrating, an app says the data directory is not mine {#owners}
 
+With Volume Mount or mount migration of container data, non-APFS external drives and network shares are carried by a sparse disk image (APFS inside), which still preserves real ownership; these prompts usually appear when data is copied directly or symlinked to a non-APFS drive such as exFAT.
+
 Such messages come from the app's own background service — for example clash-verge's system service refusing to start the kernel (error 1012). The usual cause is not lost permissions but a target disk that does not record file ownership: exFAT and FAT32 have no ownership field, and HFS+ mounted with ownership ignored writes new files as a placeholder user. Your account sees itself; the administrator service sees that placeholder, so the two disagree.
 
-The message often suggests `sudo chown`, but on such volumes the system silently drops the change — it looks successful while changing nothing. What works: restore this data locally, or move it to an APFS disk (APFS keeps the real owner); for HFS+ you can untick “Ignore ownership on this volume” in Finder's Show Info and migrate again. exFAT has no such switch. See [Does the external drive remember file owners?](/docs/storage-guide#owners).
+The message often suggests `sudo chown`, but on such volumes the system silently drops the change — it looks successful while changing nothing. What works: restore this data locally, or switch to Volume Mount carried by a sparse disk image, or move it to an APFS disk (APFS keeps the real owner); for HFS+ you can untick “Ignore ownership on this volume” in Finder's Show Info and migrate again. exFAT has no such switch. See [Does the external drive remember file owners?](/docs/storage-guide#owners).
 
 ## Destination exists, a copy is retained, or cleanup is incomplete {#conflict}
 
@@ -62,7 +73,7 @@ Look for Locked Migration or Unlocked Migration. Under Unlocked Migration, apps 
 
 ## Why does Disk Utility show extra AppPorts volumes? {#volumes}
 
-They may be dedicated mount-migration data volumes. They may not remain visible in Finder's sidebar, but hold real data. To undo migration, use Restore in AppPorts rather than erasing or deleting the volumes in Disk Utility.
+They may be dedicated mount-migration APFS volumes or data volumes inside [sparse disk images](/docs/storage-guide#sparse-disk-image). They may not remain visible in Finder's sidebar, but hold real data. To undo migration, use Restore in AppPorts; a leftover data volume whose original app was uninstalled can be permanently deleted with confirmation in Overview → Needs Attention. Do not erase or delete these volumes directly in Disk Utility.
 
 ## Can I delete AppPorts Backups? {#signature-backups}
 
@@ -84,7 +95,11 @@ In [GitHub Issues](https://github.com/wzh4869/AppPorts/issues), describe AppPort
 
 ## Automatic mounting stops after ejection or unmounting {#eject}
 
-An explicit Eject External Disk request from AppPorts pauses automatic mounting for the entire physical disk. Even if Finder's ejection is cancelled, **unplug and reconnect the device** to resume. By contrast, Unmount Image or clicking Unmount on an individual data volume persistently keeps automatic mounting paused across drive reconnections until you explicitly choose Mount Image Again or Mount / Resume automatic mounting. If volumes remain mounted during physical disk ejection, quit apps using them and choose Retry Eject instead of pulling the cable. See [disk ejection](/docs/storage-guide#eject).
+**Safe Eject** in Overview first checks desktop apps, system extensions and background processes using the external drive, then requests a normal quit after confirmation (never force-killing or discarding unsaved work), unmounts volumes, pauses automatic mounting and hands ejection to Finder. For SMB shares use Safe Disconnect: after the network recovers or if the share is still connected, follow prompts to Retry Disconnect or Resume automatic mounting.
+
+After choosing Eject External Disk in the sidebar's Destination Storage menu or Safe Eject successfully in Overview, automatic mounting for the entire physical disk stays paused; even if Finder's ejection is cancelled, **unplug and reconnect the device** to resume. By contrast, Unmount Image or clicking Unmount on an individual data volume persistently keeps automatic mounting paused across drive reconnections until you explicitly choose Mount Image Again or Mount / Resume automatic mounting. If volumes remain mounted, quit apps using them and choose Retry Eject instead of pulling the cable.
+
+Without elevated privileges, `root` system processes cannot be enumerated; if a system-level service (such as Spotlight indexing) holds the drive briefly, follow Finder's eject prompt. See [ejecting an external drive](/docs/storage-guide#eject).
 
 ## A task is paused, cancelling or needs attention {#tasks}
 
@@ -96,7 +111,7 @@ An updated native launcher asks you to wait while associated data is migrating, 
 
 ## The folder is still in use before migration {#writer-guard}
 
-Before migrating, restoring, or unmounting a mounted app data folder, tool directory, or custom folder, AppPorts detects processes using that folder or volume (ordinary local migrations and symlink restores check writers only; “Unmount” and “Restore” on a mounted APFS volume also inspect read-only handles, working directories, and running executables). When the “Folder still in use” window appears, each row shows the process name and, when known, the app that launched it; you can use “Select All” or “Select none” and then “End selected and continue”, or choose “Cancel” and quit the related programs yourself first. When occupied by a `.app` bundle (multi-process apps are traced to their outermost app process), the first prompt directly offers “Quit `<App>` and continue” for a clean exit. Save the work of those processes before ending them.
+Before migrating, restoring, or unmounting a mounted app data folder, tool directory, or custom folder, AppPorts detects processes using that folder or volume (ordinary local migrations and symlink restores check writers only; “Unmount” and “Restore” involving unmounting a data volume also inspect read-only handles, working directories, and running executables). When the “Folder still in use” window appears, each row shows the process name and, when known, the app that launched it; you can use “Select All” or “Select none” and then “End selected and continue”, or choose “Cancel” and quit the related programs yourself first. When occupied by a `.app` bundle (multi-process apps are traced to their outermost app process), the first prompt directly offers “Quit `<App>` and continue” for a clean exit. Save the work of those processes before ending them.
 
 Afterwards AppPorts detects again: if the directory is still in use, it reports “Still in use — the process may have restarted or been replaced by another one.” and asks you to confirm again; if a child process was restarted by its parent app, it reports that the process was restarted, asks you to quit that app and try again, and offers a “Quit … and continue” button for it. If the check cannot be completed, AppPorts stops this operation and reports “Could not check whether the folder is in use; operation stopped:” followed by the reason.
 
@@ -104,8 +119,26 @@ This check covers migration, restoration, and volume unmounting of app data, too
 
 ## System notifications do not appear {#notifications}
 
-First confirm that “System notifications for migration results” is on under “Settings → General & Readiness → Task Center”. If the switch is on but Settings shows “System notification permission is disabled. Allow AppPorts to send notifications in System Settings.”, click “Open Notification Settings”, allow AppPorts to send notifications in System Settings, then return to AppPorts. Notification style or Focus modes at the system level can also affect whether banners appear; task results are always available in Task Center. See [System notifications for migration results](/docs/settings#notifications).
+First confirm that “System notifications for migration results” or “Volume Reconnect System Notifications” is on under “Settings → General & Readiness → Task Center”; the latter reminds you only when an external drive is online and data volumes, sparse images or an app library image need reconnecting, and is sent by the background disk maintenance agent when the main app is not open. You can also click Allow Notifications on the System Notifications item under “Settings → General & Readiness → Readiness”.
+
+If the switch is on but Settings shows “System notification permission is disabled. Allow AppPorts to send notifications in System Settings.”, click “Open Notification Settings”, allow AppPorts to send notifications in System Settings, then return to AppPorts. Notification style or Focus modes at the system level can also affect whether banners appear; task results are always available in Task Center. See [System notifications for migration results and volume reconnection](/docs/settings#notifications).
 
 ## Why can this folder not be migrated as a whole? {#protected-folder}
 
 A custom folder must be a real directory inside your home folder: the entire home folder, symbolic-link directories, and directories that overlap an already managed directory cannot be added. macOS-protected top-level folders (Desktop, Documents, Downloads, Library, Movies, Music, Pictures, Public), and directories marked as not deletable or renamable, cannot be migrated as a whole either. AppPorts reports “This folder is protected by macOS (cannot be deleted or renamed) and cannot be migrated directly. You can select a regular subfolder inside it instead.”; choose a regular subfolder inside it instead. For container directory restrictions, see [Why are some container directories protected?](/docs/faq#protected).
+
+## Can leftover data volumes be deleted directly? {#leftover}
+
+Yes, but deletion cannot be recovered. When an external drive is online and the original app of a migrated data volume is no longer on this Mac or the external drive (including after being moved to the Trash), Overview → Needs Attention reports the number and actual usage of leftover data volumes; click Select to Delete, tick the volumes you no longer need, tick “I understand the data will be permanently deleted and cannot be recovered” in the red warning sheet, and click Delete Permanently. AppPorts directly and permanently destroys the corresponding APFS subvolume or sparse disk image and cleans up the ledger, Finder aliases and background mount agent entries without moving data back to the Mac first. For steps and boundaries, see [leftover data volumes](/docs/restore#leftover-volume).
+
+## How do I switch between and migrate across multiple external drives? {#multi-drive}
+
+Use + Add Drive in Overview or + Add External Storage in the sidebar to connect multiple external drives or network shares; with two or more connected, switch the active drive side by side at the top of Overview or in the sidebar, and Overview, App Migration, App Data and Directory Migration follow together. Starting a migration while multiple drives are online automatically shows Choose Target Drive or Choose Target Drive for Data Migration and filters encrypted disks that do not support volume mounting. Direct drive-to-drive migration without going through the Mac is not supported yet; before changing drives, restore to local first and then migrate to the new drive. Removing a record from the list does not delete data on the drive. See [Overview and multiple external drives](/docs/storage-guide#overview).
+
+## Overview shows In Use or safe ejection fails {#safe-eject}
+
+In Use in Overview shows desktop apps, system extensions (`.appex`) and background command-line processes accessing the external drive. After you click Safe Eject, AppPorts lists the occupying processes and requests a normal quit (never force-killing or discarding unsaved work), then unmounts volumes, pauses automatic mounting and hands ejection to Finder. Without elevated privileges, `root` system processes cannot be enumerated; if a system-level service holds the drive briefly, follow Finder's prompt. For SMB shares use Safe Disconnect; automatic mounting stays paused until the share is reconnected in a new Finder session. See [ejecting an external drive](/docs/storage-guide#eject).
+
+## What happens to data volumes on disk after the migration ledger is lost? {#orphan-volumes}
+
+If the migration ledger is accidentally deleted by an external cleanup tool, the main app and the background disk maintenance agent automatically adopt online orphan volumes based on the volume root marker, real volume UUID, same-container relationship, non-overlapping paths and empty mount point, restoring ledger records and mounts. If local files have appeared at the original path while offline, AppPorts does not overwrite them and prompts Reveal Conflict in Overview → Needs Attention; clean up or move the local files before checking again. Do not delete these volumes in Disk Utility to “clean up”. See [orphan volumes](/docs/restore#orphan-volume).

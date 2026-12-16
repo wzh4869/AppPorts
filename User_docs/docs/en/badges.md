@@ -61,8 +61,8 @@ For an app confirmed as re-signed, the context menu retains “Restore Original 
 | Linked | A symbolic link at the original path accesses external data. | Keep the drive connected. |
 | Mounted | The external data volume is attached at the original directory. | Open the app and verify actual reads and writes; resume automatic mounting if previously paused. |
 | Awaiting Mount | The data volume was found but is not attached at its original path (or automatic mounting was paused by manual unmounting). | Use “Mount.” |
-| Waiting for Unlock | The encrypted data volume is online but not yet unlocked. | Use “Unlock volume” and enter that volume's password. |
-| Automatic mounting paused | You previously unmounted that volume manually, so automatic mounting stays paused. | Manually “Mount” or choose “Resume automatic mounting” when needed. |
+| Waiting for Unlock | An encrypted data volume or encrypted sparse disk image is online but not yet unlocked. | Use “Unlock volume” and enter that volume's password, or enter the image passphrase as prompted in Overview. |
+| Automatic mounting paused | You previously unmounted that volume manually, or performed Safe Disconnect on a network share; automatic mounting stays paused. | Manually “Mount” or choose “Resume automatic mounting” when needed; an SMB share also resumes automatically after reconnecting in a new Finder session. |
 | Restored locally | The volume-mounted directory was unmounted and its data moved back to this Mac. | Data is at its original local location; the volume on the external drive no longer holds this data. |
 | External Drive Disconnected | The managed data volume cannot currently be found; the local directory remains a read-only empty folder for protection. | Connect the original drive and check that the volume is available; a readable empty folder does not mean data was lost. |
 | Awaiting Relink | External data remains, but the local entry needs rebuilding. | Check the target, then use “Relink.” |
@@ -76,6 +76,31 @@ For an app confirmed as re-signed, the context menu retains “Restore Original 
 | Copy Retained | An operation left a copy that must be retained or cleaned up later. | Follow the completion message after confirming where the valid data is. |
 
 On the Directory Migration page, the external column is titled “External folders/volumes”. A volume-mounted directory has no separate external folder path, so it is listed in this column; after it is restored locally, it appears only in the local column and leaves no “Not Found” record. While a mount record remains (Mounted, Awaiting Mount, External Drive Disconnected, Waiting for Unlock), “Remove Record” in the row is unavailable; restore or unmount first.
+
+## Overview and sparse disk images {#overview}
+
+### External storage and Overview {#overview-drive}
+
+| Status | Meaning | What to do |
+| --- | --- | --- |
+| Online | The current external drive is usable. | Migrate or use data directly. |
+| Connected · Reconnecting data volumes | The external drive was just connected and is automatically reconnecting managed data volumes, sparse disk images or an app library image. | Wait; the result is updated and a system notification is sent when the whole batch finishes. |
+| Offline | The current external drive cannot be found. | Connect the original drive and check; while offline, local directories remain read-only empty folders for protection. |
+| Network share unreachable | The current SMB or other network share is unreachable. | Check the network; follow prompts to Retry Disconnect or Resume automatic mounting; see [troubleshooting](/docs/faq#eject). |
+| In Use | A desktop app, system extension (`.appex`) or background command-line process is accessing the external drive. | Normally quit these processes before Safe Eject, Reclaim Space or Expand. |
+| Needs Attention | Old copies awaiting cleanup, a sparse image needing unlock/repair/expansion, an unmounted or stranded orphan volume, a leftover data volume whose app was uninstalled, a disabled automatic mount agent or an abnormal external app signature exists. | Handle each item through the entry in Overview; see [restore, reconnect and unlink](/docs/restore). |
+| Retained Local Copies | Locally retained old copies you chose to keep, no longer repeatedly reported. | Listed at the bottom of Migrated Content; inspect or clean up again at any time. |
+| %d more items on other drives | In multi-drive mode, other connected external drives still hold managed content. | Switch the active drive to view them; see [Overview and multiple external drives](/docs/storage-guide#overview). |
+
+### Sparse disk image status {#sparse-image-status}
+
+| Status | Meaning | What to do |
+| --- | --- | --- |
+| Waiting for Unlock | An encrypted sparse disk image is online but not yet unlocked. | Enter the passphrase as prompted in Overview; after saving to this Mac’s Keychain it remounts automatically. |
+| Disconnected unexpectedly | The last unplug or disconnect did not unmount the image cleanly. | AppPorts first runs a read-only integrity check and mounts only after it passes. |
+| Integrity check failed | The read-only check failed and AppPorts blocked mounting. | Back up the image file first, then click Repair disk image in Overview; directories stay offline during repair. |
+| Nearing capacity limit | Usage has reached 85% and the virtual capacity is nearly full. | Click Expand in Overview, or Reclaim Space first. |
+| Automatic mounting paused | Paused after a manual unmount or an SMB Safe Disconnect. | Manually “Mount / Resume automatic mounting”; an SMB share resumes automatically in a new Finder session; a physical-drive eject pause requires unplugging and reinserting the device. |
 
 ## Important, Recommended, and Optional {#priority}
 

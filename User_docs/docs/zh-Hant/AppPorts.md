@@ -11,8 +11,9 @@ AppPorts 是一款免費、開源的 macOS 應用與資料遷移工具。它幫�
 這份文件面向日常使用 AppPorts 的使用者，幫助你完成準備、遷移、還原，以及遇到問題後的處理。
 
 - **第一次使用**：從[快速開始](/docs/faststart)完成安裝和一次遷移。
+- **日常查看外接磁碟**：開啟預設的[總覽](/docs/storage-guide#overview)，檢視狀態、容量、測速、待處理事項與多塊外接磁碟切換。
 - **已經知道要搬什麼**：直接看[遷移應用](/docs/core)或[遷移資料](/docs/datamigrae/operation)。
-- **想把內容搬回來或恢復入口**：看[還原、接回與解除連結](/docs/restore)。
+- **想把內容搬回來或恢復入口**：看[還原、接回與解除連結](/docs/restore)，其中也說明遺留資料卷的永久刪除與孤兒卷認領。
 - **想知道為什麼這樣設計**：閱讀「原理」；想了解實驗過程與方案取捨，再看[部落格](/docs/blog/overview)。
 - **遇到陌生名詞或異常提示**：查[名詞解釋](/docs/glossary)、[徽章與狀態](/docs/badges)或[常見問題與排查](/docs/faq)。
 
@@ -40,6 +41,6 @@ AppPorts 是一款免費、開源的 macOS 應用與資料遷移工具。它幫�
 
 [![側邊欄按內容分為「應用程式」「工具目錄」「應用程式資料」和「目錄遷移」。圖中已選取目錄遷移，可在右側加入本機資料夾（簡體中文介面）。](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-navigation-e9d2f12c105517f2.png?sign=YXYXzqUxWXjfroVApwggGfQ0rJu9H2ScYHnjNVr6iMc%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-navigation-e9d2f12c105517f2.png?sign=YXYXzqUxWXjfroVApwggGfQ0rJu9H2ScYHnjNVr6iMc%3D%3A0)
 
-*舊版側邊欄截圖（目前版本側邊欄已調整為「應用遷移」「應用資料」「工具目錄」和「目錄遷移」，簡體中文介面）。圖中已選取目錄遷移，可在右側加入本機資料夾。*
+*舊版側邊欄截圖（目前版本預設啟動頁面為「總覽」，側邊欄包含「總覽」「應用遷移」「應用資料」「工具目錄」和「目錄遷移」，簡體中文介面）。圖中已選取目錄遷移，可在右側加入本機資料夾。*
 
 繼續閱讀：[邊界與共識](/docs/consensus) · [快速開始](/docs/faststart) · [外接磁碟與日常使用](/docs/storage-guide) · [隱私政策](/docs/privacy) · [開源許可](/docs/licenses)

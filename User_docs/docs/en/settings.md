@@ -1,6 +1,6 @@
 # Settings and permissions
 
-Open Settings in the main window using the gear at the bottom of the sidebar (or press `Command + ,`). Settings is organized into three top tabs — **General & Readiness** (Readiness, App Icon, Background agents, Task Center, Exclude External Apps from Search), **Migration & Storage** (App Store external install, External Storage Folders, Classic data migration mode), and **Logs & About** (app info & updates, Log Settings) — preserving scroll position and unsaved drafts across tab switches. When permissions are not ready, a red (denied) or orange (unable to confirm) dot appears on the settings gear, the **General & Readiness** tab, and the Check button under Readiness. Check Readiness and follow the permission and storage prompts before migrating; available items can differ between macOS versions.
+Open Settings in the main window using the gear at the bottom of the sidebar (or press `Command + ,`). Settings is organized into three top tabs — **General & Readiness** (Readiness, Startup, App Icon, Background agents, Task Center, Exclude External Apps from Search), **Migration & Storage** (App Store external install, External Storage Folders, Classic data migration mode), and **Logs & About** (app info & updates, Log Settings) — preserving scroll position and unsaved drafts across tab switches. When permissions are not ready, a red (denied) or orange (unable to confirm) dot appears on the settings gear, the **General & Readiness** tab, and the Check button under Readiness. Check Readiness and follow the permission and storage prompts before migrating; available items can differ between macOS versions.
 
 ## Application info and in-app updates {#updates}
 
@@ -21,10 +21,11 @@ Readiness sits at the top of the **General & Readiness** tab. Click Check beside
 
 | Item | Purpose | What to do |
 | --- | --- | --- |
-| Full Disk Access | Let AppPorts read and manage protected data locations. | Click Open System Settings, grant access and reopen AppPorts when prompted; if AppPorts is not in the list, drag its icon from the floating guide directly into System Settings. |
-| App Management | Allow modifying or managing other app bundles when macOS requires it. | System preflight reports Ready, Permission needed or Unable to confirm. When not ready, Open System Settings opens the App Management page directly and shows the same drag-and-drop icon guide. |
+| Full Disk Access | Let AppPorts read and manage protected data locations (needed for migrating app data and sandboxed containers; you can enable it later when moving only app bundles). | Click Open System Settings and reopen AppPorts when prompted. On macOS 27.2 and earlier, drag the guide icon from the floating window into the System Settings list if it is missing; on macOS 27.3 and later, follow the 1:1 step-by-step guide: click **Bypass System Protection** (not the blue Choose Folder button) in the bottom-left of the Full Disk Access prompt and confirm each step, then click the red **Turn On Full Disk Access** in the bottom-left, complete system verification and reopen AppPorts. |
+| App Management | When macOS requires it, allow modifying or managing other app bundles; enabling this alone is enough to start when only moving app bundles. | System preflight reports Ready, Permission needed or Unable to confirm. When not ready, Open System Settings opens the App Management page directly. On macOS 27.2 and earlier you can drag the icon to add it; on macOS 27.3 and later click `+` in the bottom-left of the list and choose AppPorts. |
+| System Notifications | Remind you when migrations complete or need attention, and about automatic volume reconnection when a drive is connected (optional; AppPorts works normally without it). | Click Allow Notifications when not yet requested; if denied, click Open Notification Settings to go to notification settings; shows off after you turn off both in-app notification switches in Task Center. |
 | Removable Volumes | Let the moved app access external data. | The original app may ask separately on first access; this is distinct from AppPorts' permissions. |
-| External storage | Check connection, format and encryption. | Choose a suitable destination using the [storage guide](/docs/storage-guide). |
+| External storage | Check connection, format and encryption. | Choose a suitable destination using the [storage guide](/docs/storage-guide); non-APFS drives and network shares show “Online · Uses a sparse disk image automatically for sandbox mounts without reformatting” and need no reformatting. |
 
 Before starting new migrations, creating/opening/remounting an app library image, or opening permission guides, AppPorts checks that it is located in Applications; browsing lists, scanning apps and restoring existing data back to the Mac are not blocked by this check. Granting access to AppPorts does not authorize other apps; for missing data, first check [mount state and the original app's permissions](/docs/faq#missing-data).
 
@@ -35,6 +36,10 @@ If **App Management** or **Full Disk Access** is already enabled in System Setti
 
 
 [View the full recording (MP4)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-readiness-pointer-3174a4492f75ecd4.mp4?sign=cTwbXybA3aUlpQQWk91OQBGuxGLLHAptXRvzyEdIK68%3D%3A0)
+
+## Startup {#startup}
+
+Startup sits below Readiness and selects the **Default Launch Page**: the page AppPorts opens each time, choosing from **Overview** (default), **App Migration**, **App Data**, **Tool Directories** or **Directory Migration**. After upgrading you can also change it directly on page 1 of What’s New; you can switch it here at any time later.
 
 ## App Icon {#app-icon}
 
@@ -106,7 +111,7 @@ Automatic re-signing at login is disabled on every macOS version; build 31 also 
 
 The Background agents card provides two login background services that are enabled by default and can be turned off independently:
 
-- **Disk maintenance agent:** at login, when an external drive reconnects, or during scheduled checks for a selected image, restores migrated container data volumes and the selected [APFS app library image](/docs/storage-guide#app-library-image), and keeps AppPorts-managed APFS data volumes hidden. Turning it off unloads its automatic configuration while preserving current mounts, data and recovery records; manual foreground mounting and recovery remain available.
+- **Disk maintenance agent:** at login, when an external drive reconnects, or during scheduled checks for a selected image, restores online managed container data volumes, [sparse disk images](/docs/storage-guide#sparse-disk-image) and the selected [APFS app library image](/docs/storage-guide#app-library-image) to their original locations, and keeps AppPorts-managed dedicated APFS data volumes hidden. When the main app is not open, it can also deliver **Volume Reconnect System Notifications**, and after the migration ledger is lost it automatically adopts online orphan volumes using root markers (if local files have appeared at the original path while offline, it does not overwrite them and reports this in Overview). Turning it off unloads its automatic configuration while preserving current mounts, data and recovery records; manual foreground mounting and recovery remain available.
 - **Application update guardian:** keeps watching migrated apps after AppPorts quits, attempts signature-verified installation from complete cached builds when an eligible ShipIt update fails, and reports results in Task Center (offering Roll Back Update on failure). Turning it off safely stops automatic recovery while preserving existing receipts and copies. It currently covers only eligible ShipIt updates, never re-signs apps, and does not cover every other updater framework.
 
 Both agents run windowless modes of the AppPorts bundle installed in Applications without blocking normal reopening of the main window, and neither guarantees completion before every login app starts. Open AppPorts once after moving or updating it so agent configurations are verified and synchronized; if a background item was disabled or synchronization reports an error, use Retry on the card. [Restore managed container data](/docs/restore#data) before removing AppPorts.
@@ -125,11 +130,14 @@ Click **Show in Finder** to open the current log folder. Clicking **Clear Log** 
 
 Use **Export Diagnostics Package** when sharing issues externally instead of sending raw local logs. Inspect the contents before sharing, and include macOS and AppPorts versions, the action you took, and the displayed message. See [Logs, Diagnostic Packages, and Privacy](/docs/principles/logging), [reporting a problem](/docs/faq#feedback), and the [privacy policy](/docs/privacy).
 
-## System notifications for migration results {#notifications}
+## System notifications for migration results and volume reconnection {#notifications}
 
-The Task Center card in the **General & Readiness** tab provides a “System notifications for migration results” switch, enabled by default. While it is on, a completed migration task sends a “Migration task completed” notification, and a task that needs attention sends a “Migration task needs attention” notification (the body is the task title, with a summary of the reason when attention is needed); clicking the notification activates AppPorts and opens the corresponding task details. After you turn the switch off, these notifications are no longer sent, and task results remain available in Task Center.
+The Task Center card in the **General & Readiness** tab provides two independent switches, both enabled by default:
 
-macOS asks whether AppPorts may send notifications the first time a notification is sent or when you turn the switch on. If you have denied it, Settings shows “System notification permission is disabled. Allow AppPorts to send notifications in System Settings.” and offers an “Open Notification Settings” button; after granting permission, return to this page and it works normally again.
+- **System notifications for migration results:** when a migration task completes it sends a “Migration task completed” notification, and when attention is needed it sends a “Migration task needs attention” notification (the body is the task title, with a summary of the reason when attention is needed); clicking the notification activates AppPorts and opens the corresponding task details.
+- **Volume Reconnect System Notifications:** when a drive is connected and AppPorts starts reconnecting APFS data volumes, sparse images or an app library image, and when reconnection completes or encounters a problem, macOS system notifications keep you informed (the background agent can send them even when the main app is not open). Each reconnection batch sends one silent start notification and then updates the result when the whole batch finishes or enters a pending state, without a flood of per-volume notifications.
+
+After you turn a switch off, those notifications are no longer sent, and task results remain available in Task Center. macOS asks whether AppPorts may send notifications the first time a notification is sent or when you click Allow Notifications in Readiness. If you have denied it, Settings shows “System notification permission is disabled. Allow AppPorts to send notifications in System Settings.” and offers an “Open Notification Settings” button; after granting permission, return to this page and it works normally again.
 
 ## Task history {#task-history}
 

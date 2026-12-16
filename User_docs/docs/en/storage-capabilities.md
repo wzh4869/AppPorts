@@ -2,7 +2,7 @@
 
 When you move an app to an external drive, the file contents almost always make it across. What differs is **which attributes a filesystem can record**. When the destination lacks a capability, AppPorts explains this before migrating; afterwards the app usually still opens and runs, but that part of the information cannot be preserved.
 
-This page covers why each case happens, what it means, and what to do.
+This page covers why each case happens, what it means, and what to do. Note that mount migration and Volume Mount in data migration automatically use an APFS sparse disk image on non-APFS drives or network shares, keeping data in an APFS volume inside the image so the external drive's format no longer matters; the attribute limits below mainly apply when copying an app bundle directly to a non-APFS drive or using Symlink Migration. See [automatic sparse disk image](/docs/storage-guide#sparse-disk-image).
 
 ## Summary {#summary}
 
@@ -59,6 +59,8 @@ When lost, every file has the same permissions. Ordinary apps are unaffected, bu
 
 Before migrating, AppPorts **actually probes** the destination's capabilities rather than guessing from the format name. It creates temporary entries at the destination, attempts to write an ACL and a resource fork, create a hard link, and set permission bits, then removes those entries. The same drive is therefore identified correctly even if it is mounted differently.
 
+When a capability is missing, a preflight prompt lists the missing items before migration. You can continue or choose another drive. App bundle migration probes the selected destination drive; when data migration is carried by an automatic sparse disk image, the actual filesystem is the APFS volume inside the image and is not affected by the external drive lacking those attributes.
+
 When a capability is missing, a warning appears before the migration listing exactly what is unavailable. You can continue, or choose another drive.
 
 ## What to do in each case {#solutions}
@@ -98,6 +100,6 @@ When you see one of these, keep the original drive and the existing copies, foll
 
 ## Related reading {#related}
 
-- [External drives and daily use](/docs/storage-guide): APFS requirements, encrypted drives, file owners
+- [External drives and daily use](/docs/storage-guide): Overview, sparse disk images, APFS requirements, encrypted drives, file owners
 - [Moving apps](/docs/core): migration flow and statuses
 - [FAQ and troubleshooting](/docs/faq): diagnosing problems after migration

@@ -31,7 +31,7 @@ Open Settings in the main window and look for Classic Data Migration Mode (Not R
 3. If the app's signature was replaced, follow [macOS 27 upgrades and repair](/docs/macos-27).
 4. Verify the app and data, then choose mount migration if external storage is still needed.
 
-Without suitable APFS storage, container data can remain local. Do not enable classic mode merely to bypass format requirements.
+Without suitable APFS storage, container data can remain local. Do not enable classic mode merely to bypass format requirements. Starting in 2.7.0, data migration on non-APFS external drives and network shares automatically uses an APFS sparse disk image, so there is no need to enable classic mode for format requirements; large, frequently used apps are still best kept on a native APFS external drive. See [automatic sparse disk image](/docs/storage-guide#sparse-disk-image).
 
 Related: [restoration](/docs/restore), [symbolic-link experiments](/docs/blog/why-mount-and-apfs#symlink-experiment), and the [classic-mode glossary entry](/docs/glossary#classic-mode).
 

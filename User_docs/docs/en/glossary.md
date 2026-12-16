@@ -23,11 +23,19 @@ The complete application bundle, as distinct from its local launcher. After migr
 
 ### App Library Image {#app-library-image}
 
-An APFS sparse bundle disk image (`.sparsebundle`) stored on a mounted SMB share or external drive and mounted as an external application library to preserve signatures and filesystem attributes. It occupies space according to written data, is not an independent backup, and does not replace a physical external drive for saving signature originals. See [using an APFS app library image](/docs/storage-guide#app-library-image).
+An APFS sparse bundle disk image (`.sparsebundle`) stored on a mounted SMB share or external drive and mounted as an external application library to preserve signatures and filesystem attributes. It occupies space according to written data, is not an independent backup, and does not replace a physical external drive for saving signature originals. Legacy 8 MiB-chunk images remain compatible; new images all use 64 MiB chunks, and a sparse disk image is never nested inside an existing app library image. See [using an APFS app library image](/docs/storage-guide#app-library-image).
+
+### Sparse Disk Image {#sparse-image}
+
+A 64 MiB-chunk APFS sparse bundle disk image (`.sparsebundle`) automatically created by AppPorts on non-APFS external drives (exFAT, HFS+, NTFS) and SMB / NFS / AFP / WebDAV network shares to carry container data volumes and volume-mounted directories. It occupies space according to written data and requires no reformatting of the external drive; it supports on-demand AES-256 encryption, adaptive virtual capacity, manual expansion and space reclamation, and a read-only integrity check after an unexpected disconnect, while also preserving the original app signature. Once enabled, the migration ledger upgrades to version 14, and older AppPorts versions refuse to load it read-only. See [automatic sparse disk image](/docs/storage-guide#sparse-disk-image).
 
 ### Folder Mirror {#folder-mirror}
 
 A local directory structure retained for an app suite, with entries linking to external apps or files. “Mirror” here means neither a disk image nor a second complete backup. See [app suites](/docs/migration-strategy/portal#types).
+
+### Overview {#overview}
+
+The default launch page of AppPorts, summarizing the current external drive status, segmented capacity, on-demand read/write speed test, items that need attention and migrated content; when multiple external drives are connected you can switch between them side by side, and you can drag apps or folders directly from Finder to start a migration. See [Overview and multiple external drives](/docs/storage-guide#overview).
 
 ## Migration and recovery operations {#operations}
 
@@ -45,11 +53,11 @@ Data moves to an external location and the original directory becomes a symbolic
 
 ### Mount migration {#mount-migration}
 
-Eligible container data moves into a dedicated APFS data volume, which is then attached at the original directory. The real app keeps its signature. This currently requires APFS storage. Container data uses this method by default; ordinary directories, tool directories and custom folders can also choose it explicitly. See [data migration methods](/docs/datamigrae/baseinfo#mount).
+Eligible container data moves into a dedicated data volume (a native APFS volume on APFS external drives, or an APFS volume inside a sparse disk image on non-APFS drives and network shares), which is then attached at the original directory. The real app keeps its signature. Container data uses this method by default; ordinary directories, tool directories and custom folders can also choose it explicitly. See [data migration methods](/docs/datamigrae/baseinfo#mount).
 
 ### Volume Mount {#volume-mount}
 
-A carrier that ordinary directories, tool directories and custom folders can choose: AppPorts creates an APFS volume without a capacity limit on the external drive and mounts it at the original directory, so the path stays unique. It requires the target external drive itself to be APFS with an APFS container, volumes cannot be created on encrypted disks yet (Cannot create volumes on encrypted disks), and one directory maps to only one volume. Afterwards the row offers “Unmount Volume” or “Restore locally”.
+A carrier that ordinary directories, tool directories and custom folders can choose: AppPorts creates a data volume without a capacity limit on the external drive and mounts it at the original directory, so the path stays unique; APFS external drives create a native APFS volume directly, and non-APFS drives and network shares automatically use a sparse disk image. Volumes cannot be created on encrypted disks yet (Cannot create volumes on encrypted disks), and one directory maps to only one volume. Afterwards the row offers “Unmount Volume” or “Restore locally”.
 
 ### Carrier {#carrier}
 
@@ -71,6 +79,14 @@ Removing an app's local entry managed by AppPorts while retaining the real exter
 
 Removing a data directory's local symbolic link inside Link Details and creating an empty directory at the original path without requiring the external drive online or deleting external originals. Use it to start fresh locally; it is not restoration. See [unlinking apps and force-unlinking data](/docs/restore#unlink).
 
+### Leftover data volumes {#leftover-volume}
+
+A migrated data volume whose original app has been uninstalled (no longer exists on this Mac or the external drive, including after being moved to the Trash). Overview → Needs Attention shows their count and actual usage and supports ticked confirmation to permanently destroy the corresponding APFS subvolume or sparse disk image; deletion does not move data back to the Mac first and cannot be recovered. See [leftover data volumes](/docs/restore#leftover-volume).
+
+### Orphan volumes {#orphan-volume}
+
+An AppPorts data volume not registered in the migration ledger that is still online or stranded at `/Volumes/AppPorts-*`. When a drive is online, AppPorts can attempt to adopt and remount it based on the volume root marker, real volume UUID, same-container relationship, non-overlapping paths and empty mount point; it does not overwrite existing local files at the original path. See [orphan volumes](/docs/restore#orphan-volume).
+
 ### Normalize {#normalize}
 
 Adjusting a recognized managed directory or existing link into the layout AppPorts uses. Check the real target first. In the current default mode, this does not recreate old-style container links.
@@ -87,7 +103,7 @@ Locking the real external app to prevent certain updaters from altering the exte
 
 ### Disk maintenance agent and Application update guardian {#background-agents}
 
-Two background login services in Settings that are enabled by default and independently configurable: Disk maintenance agent restores managed container data volumes and the selected app library image at login, reconnection or scheduled checks; Application update guardian watches migrated apps after AppPorts quits, attempts signature-verified installation when an eligible ShipIt update fails, and reports results and Roll Back Update in Task Center. See [background agents](/docs/settings#mount-agent).
+Two background login services in Settings that are enabled by default and independently configurable: Disk maintenance agent restores managed data volumes, sparse disk images and the selected app library image at login, reconnection or scheduled checks, and can also deliver Volume Reconnect System Notifications when the main app is not open and automatically adopt online orphan volumes by root marker after the migration ledger is lost; Application update guardian watches migrated apps after AppPorts quits, attempts signature-verified installation when an eligible ShipIt update fails, and reports results and Roll Back Update in Task Center. See [background agents](/docs/settings#mount-agent).
 
 ### Pending Move Out {#pending-move}
 
@@ -96,6 +112,10 @@ A state shown when the real local app appears newer than the external copy. Afte
 ### In-use process guard {#writer-guard}
 
 Before migrating or restoring app data, tool directories and custom folders, AppPorts first detects processes still reading or writing that directory and lists them in the “Folder still in use” window, where you can select several of them, end them and continue, or cancel this operation. It does not cover migration of the app itself. See [Prepare before migration](/docs/datamigrae/operation#prepare).
+
+### Safe Eject {#safe-eject}
+
+Detects desktop apps, system extensions and background command-line processes accessing an external drive in Overview, requests only a normal quit rather than force-killing them, then unmounts volumes, pauses automatic mounting and hands ejection to Finder; for SMB shares use Safe Disconnect, and automatic mounting stays paused until the share is reconnected in a new Finder session. See [ejecting an external drive](/docs/storage-guide#eject).
 
 ### Historical feature archive {#archive}
 

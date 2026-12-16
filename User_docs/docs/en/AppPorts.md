@@ -11,8 +11,9 @@ Before using AppPorts, please read [Boundaries & Consensus](/docs/consensus) to 
 These guides are for everyday AppPorts users. They cover preparation, migration, restoration and troubleshooting.
 
 - **First time here:** follow [Quick start](/docs/faststart) to install AppPorts and complete a migration.
+- **Everyday drive checks:** open the default [Overview](/docs/storage-guide#overview) to see status, capacity, speed test, items that need attention and multi-drive switching.
 - **Know what to move:** go to [Move applications](/docs/core) or [Move data](/docs/datamigrae/operation).
-- **Need files back or an entry repaired:** see [Restore, reconnect and unlink](/docs/restore).
+- **Need files back or an entry repaired:** see [Restore, reconnect and unlink](/docs/restore), which also explains permanent deletion of leftover data volumes and orphan volume adoption.
 - **Interested in the design:** read “How it works”; for experiments and tradeoffs, explore the [blog](/docs/blog/overview).
 - **Unfamiliar term or warning:** consult the [glossary](/docs/glossary), [badges and states](/docs/badges), or [troubleshooting](/docs/faq).
 
@@ -40,6 +41,6 @@ Decide whether you are moving the application itself or its data, then check sto
 
 [![Choose a sidebar section according to what you want to move. Directory Migration is selected here, with the add-folder button on the right (Simplified Chinese interface).](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-navigation-e9d2f12c105517f2.png?sign=YXYXzqUxWXjfroVApwggGfQ0rJu9H2ScYHnjNVr6iMc%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-navigation-e9d2f12c105517f2.png?sign=YXYXzqUxWXjfroVApwggGfQ0rJu9H2ScYHnjNVr6iMc%3D%3A0)
 
-*Earlier sidebar capture (the current sidebar is ordered App Migration, App Data, Tool Directories, and Directory Migration; Simplified Chinese interface). Directory Migration is selected here, with the add-folder button on the right.*
+*Earlier sidebar capture (the current default launch page is Overview, and the sidebar contains Overview, App Migration, App Data, Tool Directories and Directory Migration). Directory Migration is selected here, with the add-folder button on the right.*
 
 Continue with [Boundaries & Consensus](/docs/consensus), [Quick start](/docs/faststart), [external drives](/docs/storage-guide), the [privacy policy](/docs/privacy) or [licenses](/docs/licenses).
