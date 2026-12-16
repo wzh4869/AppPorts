@@ -37,6 +37,7 @@ struct ReadinessCheckView: View {
     @StateObject private var model: ReadinessCheckModel
     @AppStorage(MigrationNotificationService.enabledDefaultsKey) private var migrationNotificationsEnabled = true
     @AppStorage(RemountNotificationService.enabledDefaultsKey) private var remountNotificationsEnabled = true
+    @AppStorage(LaunchReadinessChecker.externalDrivePathKey) private var externalDrivePath = ""
     @State private var isResettingLegacyPermissions = false
     @State private var legacyResetFeedback: String?
     @State private var legacyResetFeedbackIsError = false
@@ -106,6 +107,8 @@ struct ReadinessCheckView: View {
         // 在设置页调整通知开关后，同步刷新「系统通知」准备项状态。
         .onChange(of: migrationNotificationsEnabled) { _ in model.refresh() }
         .onChange(of: remountNotificationsEnabled) { _ in model.refresh() }
+        // 外部存储路径变更后，同步刷新「外部存储」准备项状态。
+        .onChange(of: externalDrivePath) { _ in model.refresh() }
         .onChange(of: resettablePermissions) { current in
             if current.isEmpty {
                 legacyResetFeedback = nil
