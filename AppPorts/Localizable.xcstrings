@@ -272335,6 +272335,1502 @@
           }
         }
       }
+    },
+    "APFS 外置盘默认通过 APFS 卷挂载迁移容器数据，非 APFS 与网络存储自动通过稀疏磁盘映像免格盘支持，均保留应用原始签名；普通数据、开发工具与自选目录支持按需选择挂载或符号链接迁移。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تقوم محركات APFS الخارجية بترحيل بيانات الحاويات عبر تركيب وحدات تخزين APFS افتراضيًا، بينما يتم دعم محركات الأقراص غير APFS ومشاركات الشبكة تلقائيًا دون إعادة تهيئة باستخدام صور القرص المتفرقة مع الحفاظ على التوقيع الأصلي للتطبيق. تدعم البيانات العامة وأدوات التطوير والمجلدات المخصصة الترحيل بالتركيب أو بالارتباط الرمزي."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠠⠏⠠⠋⠠⠎ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑⠎ ⠍⠊⠛⠗⠁⠞⠑ ⠉⠕⠝⠞⠁⠊⠝⠑⠗ ⠙⠁⠞⠁ ⠧⠊⠁ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠧⠕⠇⠥⠍⠑ ⠍⠕⠥⠝⠞⠎ ⠃⠽ ⠙⠑⠋⠁⠥⠇⠞⠂ ⠺⠓⠊⠇⠑ ⠝⠕⠝⠤⠠⠁⠠⠏⠠⠋⠠⠎ ⠙⠗⠊⠧⠑⠎ ⠁⠝⠙ ⠝⠑⠞⠺⠕⠗⠅ ⠎⠓⠁⠗⠑⠎ ⠁⠗⠑ ⠎⠥⠏⠏⠕⠗⠞⠑⠙ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽ ⠺⠊⠞⠓⠕⠥⠞ ⠗⠑⠋⠕⠗⠍⠁⠞⠞⠊⠝⠛ ⠥⠎⠊⠝⠛ ⠎⠏⠁⠗⠎⠑ ⠙⠊⠎⠅ ⠊⠍⠁⠛⠑⠎⠂ ⠏⠗⠑⠎⠑⠗⠧⠊⠝⠛ ⠕⠗⠊⠛⠊⠝⠁⠇ ⠁⠏⠏ ⠎⠊⠛⠝⠁⠞⠥⠗⠑⠎⠲ ⠠⠛⠑⠝⠑⠗⠁⠇ ⠙⠁⠞⠁⠂ ⠙⠑⠧⠑⠇⠕⠏⠑⠗ ⠞⠕⠕⠇⠎⠂ ⠁⠝⠙ ⠉⠥⠎⠞⠕⠍ ⠋⠕⠇⠙⠑⠗⠎ ⠎⠥⠏⠏⠕⠗⠞ ⠑⠊⠞⠓⠑⠗ ⠍⠕⠥⠝⠞ ⠕⠗ ⠎⠽⠍⠇⠊⠝⠅ ⠍⠊⠛⠗⠁⠞⠊⠕⠝⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Externe APFS-Laufwerke migrieren Containerdaten standardmäßig über APFS-Volume-Mounts, während Nicht-APFS-Laufwerke und Netzwerkfreigaben automatisch ohne Neuformatierung über Sparse-Disk-Images unterstützt werden – jeweils unter Beibehaltung der Originalsignatur. Allgemeine Daten, Entwicklertools und eigene Ordner unterstützen Mount- oder Symlink-Migration."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS external drives migrate container data via APFS volume mounts by default, while non-APFS drives and network shares are supported automatically without reformatting using sparse disk images, preserving original app signatures. General data, developer tools, and custom folders support either mount or symlink migration."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eksteraj APFS-diskoj migradas ujingajn datumojn per APFS-voluma muntado defaŭlte, dum ne-APFS-diskoj kaj retaj kunhavigoj estas subtenataj aŭtomate sen reformato per maldensaj diskbildoj, konservante la originalan subskribon. Ĝeneralaj datumoj, programistaj iloj kaj propraj dosierujoj subtenas muntan aŭ simbolligan migradon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las unidades externas APFS migran los datos de contenedor mediante montajes de volumen APFS de forma predeterminada, mientras que las unidades no APFS y los recursos compartidos de red se admiten automáticamente sin reformatear usando imágenes de disco dispersas, conservando siempre la firma original. Los datos generales, herramientas de desarrollo y carpetas personalizadas permiten elegir entre montaje o enlace simbólico."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les disques externes APFS migrent par défaut les données de conteneur via le montage de volumes APFS, tandis que les disques non APFS et partages réseau sont pris en charge automatiquement sans reformatage grâce aux images disque peu denses, tout en préservant la signature d'origine. Les données générales, outils de développement et dossiers personnalisés prennent en charge la migration par montage ou lien symbolique."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS बाहरी ड्राइव डिफ़ॉल्ट रूप से APFS वॉल्यूम माउंट के ज़रिए कंटेनर डेटा माइग्रेट करती हैं, जबकि गैर-APFS ड्राइव और नेटवर्क शेयर बिना फॉर्मेट किए स्पार्स डिस्क इमेज के माध्यम से अपने आप समर्थित होते हैं और मूल ऐप हस्ताक्षर सुरक्षित रहते हैं। सामान्य डेटा, डेवलपर टूल और कस्टम फ़ोल्डर माउंट या सिमलिंक माइग्रेशन का समर्थन करते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drive eksternal APFS memigrasikan data kontainer melalui pemasangan volume APFS secara default, sedangkan drive non-APFS dan berbagi jaringan didukung otomatis tanpa memformat ulang menggunakan citra disk renggang, dengan tetap menjaga tanda tangan asli aplikasi. Data umum, alat pengembang, dan folder khusus mendukung migrasi pemasangan atau symlink."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le unità esterne APFS migrano i dati dei contenitori tramite montaggio di volumi APFS per impostazione predefinita, mentre unità non APFS e condivisioni di rete sono supportate automaticamente senza riformattare tramite immagini disco sparse, mantenendo la firma originale. Dati generali, strumenti di sviluppo e cartelle personalizzate supportano la migrazione tramite montaggio o collegamento simbolico."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS外付けドライブではデフォルトでAPFSボリュームマウントを使ってコンテナデータを移行し、非APFSドライブやネットワーク共有でもフォーマット不要のスパースディスクイメージで自動対応し、どちらもアプリの元の署名を保持します。一般データ・開発ツール・カスタムフォルダはマウントまたはシンボリックリンク移行を選択できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS 외장 드라이브는 기본적으로 APFS 볼륨 마운트로 컨테이너 데이터를 마이그레이션하며, 비-APFS 드라이브와 네트워크 공유는 포맷 없이 스파스 디스크 이미지로 자동 지원되어 모두 앱의 원본 서명을 유지합니다. 일반 데이터, 개발 도구 및 사용자 지정 폴더는 마운트 또는 심볼릭 링크 마이그레이션 중 선택할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Externe APFS-schijven migreren containergegevens standaard via APFS-volumekoppelingen, terwijl niet-APFS-schijven en netwerkshares automatisch zonder opnieuw formatteren worden ondersteund via sparse-schijfkopieën, met behoud van de oorspronkelijke app-handtekening. Algemene gegevens, ontwikkelaarstools en eigen mappen ondersteunen migratie via koppeling of symlink."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dyski zewnętrzne APFS domyślnie migrują dane kontenerów przez montowanie woluminów APFS, a dyski inne niż APFS oraz udziały sieciowe są obsługiwane automatycznie bez formatowania za pomocą rzadkich obrazów dysków, z zachowaniem oryginalnego podpisu aplikacji. Zwykłe dane, narzędzia programistyczne i własne foldery obsługują migrację przez montowanie lub dowiązanie symboliczne."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unidades externas APFS migram dados de contêiner via montagem de volume APFS por padrão, enquanto unidades não APFS e compartilhamentos de rede são suportados automaticamente sem reformatação usando imagens de disco esparsas, preservando a assinatura original. Dados gerais, ferramentas de desenvolvimento e pastas personalizadas suportam migração por montagem ou link simbólico."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Внешние диски APFS по умолчанию переносят данные контейнеров через монтирование томов APFS, а диски не-APFS и сетевые папки автоматически поддерживаются без переформатирования с помощью разреженных образов дисков с сохранением исходной подписи. Обычные данные, инструменты разработчика и выбранные папки поддерживают перенос монтированием или символической ссылкой."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไดรฟ์ภายนอกแบบ APFS จะย้ายข้อมูลคอนเทนเนอร์ผ่านการเมานต์โวลุ่ม APFS เป็นค่าเริ่มต้น ส่วนไดรฟ์ที่ไม่ใช่ APFS และแชร์เครือข่ายจะรองรับอัตโนมัติโดยไม่ต้องฟอร์แมตใหม่ด้วยอิมเมจดิสก์แบบกระจาย พร้อมคงลายเซ็นเดิมของแอปไว้ ข้อมูลทั่วไป เครื่องมือพัฒนา และโฟลเดอร์ที่กำหนดเองเลือกย้ายแบบเมานต์หรือซิมลิงก์ได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS harici diskler kapsayıcı verilerini varsayılan olarak APFS disk bölümü bağlama ile taşır; APFS olmayan diskler ve ağ paylaşımları ise biçimlendirme gerektirmeden seyrek disk görüntüleriyle otomatik desteklenir ve orijinal uygulama imzası korunur. Genel veriler, geliştirici araçları ve özel klasörler bağlama veya sembolik bağlantı ile taşımayı destekler."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ổ đĩa ngoài APFS mặc định di chuyển dữ liệu vùng chứa qua gắn kết phân vùng APFS, còn ổ đĩa không phải APFS và chia sẻ mạng được tự động hỗ trợ mà không cần định dạng lại bằng ảnh đĩa thưa, vẫn giữ nguyên chữ ký gốc của ứng dụng. Dữ liệu thông thường, công cụ lập trình và thư mục tùy chọn hỗ trợ di chuyển kiểu gắn kết hoặc liên kết tượng trưng."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS 外置盘默认通过 APFS 卷挂载迁移容器数据，非 APFS 与网络存储自动通过稀疏磁盘映像免格盘支持，均保留应用原始签名；普通数据、开发工具与自选目录支持按需选择挂载或符号链接迁移。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS 外接磁碟預設透過 APFS 卷宗掛載遷移容器資料，非 APFS 與網路儲存空間自動透過稀疏磁碟映像免格式化支援，皆保留應用程式原始簽章；一般資料、開發工具與自選目錄支援依需求選擇掛載或符號連結遷移。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS 外置盤默認通過 APFS 卷掛載迁迻容器數據，非 APFS 與網絡存儲自動通過稀疏磁盤映像免格盤支持，均保留應用原始簽名；普通數據、開發工具與自選目錄支持按需選擇掛載或符號鏈接迁迻。"
+          }
+        }
+      }
+    },
+    "全新「总览」看板，一目了然掌控外置存储" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لوحة «نظرة عامة» الجديدة كليًا للتحكم بالتخزين الخارجي بنظرة واحدة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠇⠇⠤⠠⠝⠑⠺ ⠠⠕⠧⠑⠗⠧⠊⠑⠺ ⠠⠙⠁⠎⠓⠃⠕⠁⠗⠙ ⠋⠕⠗ ⠠⠑⠭⠞⠑⠗⠝⠁⠇ ⠠⠎⠞⠕⠗⠁⠛⠑ ⠁⠞ ⠁ ⠠⠛⠇⠁⠝⠉⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neues Übersichts-Dashboard: Externen Speicher auf einen Blick im Griff"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All-New Overview Dashboard for External Storage at a Glance"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutnova Superrigarda Panelo por Regi Eksteran Konservejon Unuavide"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo panel de Resumen para controlar tu almacenamiento externo de un vistazo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout nouveau tableau de bord Vue d'ensemble pour votre stockage externe"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक नज़र में बाहरी स्टोरेज संभालने के लिए बिल्कुल नया अवलोकन डैशबोर्ड"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dasbor Ringkasan Baru untuk Memantau Penyimpanan Eksternal Sekilas"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuova dashboard Panoramica per gestire a colpo d'occhio l'archiviazione esterna"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しい「概要」ダッシュボードで外付けストレージを一目で把握"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새로운 '개요' 대시보드로 외장 저장 공간을 한눈에 파악하세요"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geheel nieuw Overzicht-dashboard voor externe opslag in één oogopslag"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowy panel Przegląd: pełna kontrola nad pamięcią zewnętrzną na jednym ekranie"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novo painel Visão Geral para acompanhar seu armazenamento externo num relance"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новая панель «Обзор»: полный контроль над внешним хранилищем с первого взгляда"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แดชบอร์ด「ภาพรวม」ใหม่ล่าสุด ดูแลพื้นที่จัดเก็บภายนอกได้ในพริบตา"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harici Depolamayı Tek Bakışta Yöneten Yepyeni Genel Bakış Panosu"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bảng điều khiển Tổng quan hoàn toàn mới, nắm bắt ổ đĩa ngoài chỉ trong nháy mắt"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全新「总览」看板，一目了然掌控外置存储"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全新「總覽」儀表板，一目了然掌控外接儲存空間"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全新「總覽」看板，一目了然掌控外置存儲"
+          }
+        }
+      }
+    },
+    "外置盘状态、分段空间分布、按需测速、已迁移内容与待处理事项汇于一屏，并已设为默认首页。你也可以在下方随时更改启动默认页：" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تجمع شاشة واحدة حالة القرص وتوزيع المساحة المقسّم واختبار السرعة عند الطلب والعناصر المرحّلة والمهام المعلّقة، وقد أصبحت الصفحة الافتراضية. يمكنك تغيير صفحة البدء أدناه في أي وقت:"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠙⠗⠊⠧⠑ ⠎⠞⠁⠞⠥⠎⠂ ⠎⠑⠛⠍⠑⠝⠞⠑⠙ ⠎⠏⠁⠉⠑ ⠥⠎⠁⠛⠑⠂ ⠕⠝⠤⠙⠑⠍⠁⠝⠙ ⠎⠏⠑⠑⠙ ⠞⠑⠎⠞⠎⠂ ⠍⠊⠛⠗⠁⠞⠑⠙ ⠊⠞⠑⠍⠎⠂ ⠁⠝⠙ ⠏⠑⠝⠙⠊⠝⠛ ⠁⠉⠞⠊⠕⠝⠎ ⠁⠇⠇ ⠉⠕⠍⠑ ⠞⠕⠛⠑⠞⠓⠑⠗ ⠕⠝ ⠕⠝⠑ ⠎⠉⠗⠑⠑⠝⠤⠝⠕⠺ ⠎⠑⠞ ⠁⠎ ⠽⠕⠥⠗ ⠙⠑⠋⠁⠥⠇⠞ ⠎⠞⠁⠗⠞ ⠏⠁⠛⠑⠲ ⠠⠽⠕⠥ ⠉⠁⠝ ⠉⠓⠁⠝⠛⠑ ⠊⠞ ⠁⠝⠽⠞⠊⠍⠑ ⠃⠑⠇⠕⠺⠒"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laufwerksstatus, segmentierte Speicherbelegung, Geschwindigkeitstests bei Bedarf, migrierte Objekte und offene Aufgaben auf einem Bildschirm – jetzt als Standard-Startseite. Unten jederzeit anpassbar:"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drive status, segmented space usage, on-demand speed tests, migrated items, and pending actions all come together on one screen—now set as your default start page. You can change it anytime below:"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diska stato, segmentita spaco-uzo, laŭpeta rapidec-testo, migritaj eroj kaj farotaj agoj kuniĝas en unu ekrano, nun defaŭlta komenca paĝo. Vi povas ŝanĝi ĝin sube iam ajn:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado del disco, uso de espacio segmentado, pruebas de velocidad bajo demanda, elementos migrados y tareas pendientes reunidos en una sola pantalla, ahora como página inicial predeterminada. Puedes cambiarla abajo:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "État du disque, répartition segmentée de l'espace, test de débit à la demande, éléments migrés et actions en attente sont réunis sur un seul écran, désormais page d'accueil par défaut. Vous pouvez la modifier ci-dessous :"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ड्राइव की स्थिति, विभाजित स्थान वितरण, आवश्यकतानुसार गति परीक्षण, माइग्रेट की गई सामग्री और लंबित कार्य एक ही स्क्रीन पर एकत्रित हैं और इसे डिफ़ॉल्ट प्रारंभ पृष्ठ बनाया गया है। आप इसे नीचे कभी भी बदल सकते हैं:"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status drive, distribusi ruang tersegmentasi, uji kecepatan sesuai permintaan, item termigrasi, dan tindakan tertunda hadir dalam satu layar serta menjadi halaman awal bawaan. Anda dapat mengubahnya di bawah ini:"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stato del disco, utilizzo segmentato dello spazio, test di velocità su richiesta, elementi migrati e azioni in sospeso riuniti in un'unica schermata, ora impostata come pagina iniziale. Puoi cambiarla qui sotto:"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ドライブの状態、セグメント別の容量内訳、オンデマンド速度テスト、移行済み項目、対応が必要な項目を1画面に集約し、デフォルトの起動画面に設定しました。以下からいつでも変更できます："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "드라이브 상태, 구간별 용량 분포, 필요 시 속도 측정, 마이그레이션된 항목 및 대기 중인 작업을 한 화면에 모았으며 기본 시작 페이지로 설정되었습니다. 아래에서 언제든지 변경할 수 있습니다:"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schijfstatus, gesegmenteerd ruimtegebruik, snelheidstests op verzoek, gemigreerde items en openstaande acties samen op één scherm—nu als standaard startpagina. Hieronder altijd aanpasbaar:"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stan dysku, podział zajętego miejsca, test prędkości na żądanie, zmigrowane elementy i zadania do wykonania na jednym ekranie — teraz jako domyślna strona startowa. Możesz ją zmienić poniżej:"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status do disco, uso segmentado de espaço, testes de velocidade sob demanda, itens migrados e pendências reunidos em uma tela, agora como página inicial padrão. Você pode alterá-la abaixo:"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Состояние диска, сегментированное распределение места, тест скорости по запросу, перенесённые объекты и задачи объединены на одном экране и теперь открываются по умолчанию. Вы можете изменить стартовую страницу ниже:"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สถานะไดรฟ์ การแบ่งสัดส่วนพื้นที่ การทดสอบความเร็วตามต้องการ รายการที่ย้ายแล้ว และรายการที่ต้องจัดการรวมไว้ในหน้าเดียว และตั้งเป็นหน้าเริ่มต้นแล้ว คุณสามารถเปลี่ยนได้ที่ด้านล่าง:"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disk durumu, bölümlendirilmiş alan dağılımı, isteğe bağlı hız testi, taşınan öğeler ve bekleyen işlemler tek ekranda toplandı ve varsayılan açılış sayfası yapıldı. Aşağıdan dilediğiniz zaman değiştirebilirsiniz:"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trạng thái ổ đĩa, phân bổ dung lượng theo nhóm, đo tốc độ theo yêu cầu, mục đã di chuyển và việc cần xử lý gói gọn trên một màn hình và đã đặt làm trang mặc định. Bạn có thể đổi bên dưới:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外置盘状态、分段空间分布、按需测速、已迁移内容与待处理事项汇于一屏，并已设为默认首页。你也可以在下方随时更改启动默认页："
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外接磁碟狀態、分段空間分布、隨需測速、已遷移內容與待處理項目匯聚於單一畫面，並已設為預設首頁。您也可在下方隨時變更啟動預設頁面："
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外置盤狀態、分段空間分布、按需測速、已迁迻內容與待處理事項匯於一屏，並已設爲默認首頁。你也可以在下方隨時更改啓動默認頁："
+          }
+        }
+      }
+    },
+    "多块外置盘并排切换，迁出按盘确认" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التبديل جنبًا إلى جنب بين عدة أقراص مع تأكيد القرص الهدف عند الترحيل"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠎⠊⠙⠑⠤⠃⠽⠤⠠⠎⠊⠙⠑ ⠠⠍⠥⠇⠞⠊⠤⠠⠙⠗⠊⠧⠑ ⠠⠎⠺⠊⠞⠉⠓⠊⠝⠛ ⠺⠊⠞⠓ ⠠⠏⠑⠗⠤⠠⠙⠗⠊⠧⠑ ⠠⠍⠊⠛⠗⠁⠞⠊⠕⠝ ⠠⠏⠊⠉⠅⠑⠗"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehrere externe Laufwerke nebeneinander umschalten und Ziel beim Migrieren wählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Side-by-Side Multi-Drive Switching with Per-Drive Migration Picker"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Flank-al-Flanka Ŝaltado Inter Pluraj Diskoj kun Elekto de Celdisko ĉe Migrado"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambio paralelo entre múltiples discos y confirmación de destino al migrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bascule côte à côte entre plusieurs disques et choix de destination à la migration"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक साथ कई बाहरी ड्राइव के बीच स्विच करें और माइग्रेशन के समय लक्ष्य ड्राइव चुनें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beralih Beberapa Drive Berdampingan dengan Pemilihan Drive Tujuan saat Migrasi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passaggio affiancato tra più unità con conferma del disco di destinazione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複数の外付けドライブを並べて切り替え、移行時に送信先を確認"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여러 외장 드라이브 나란히 전환 및 마이그레이션 시 대상 드라이브 확인"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naast elkaar schakelen tussen meerdere schijven met doelkeuze bij migratie"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przełączanie wielu dysków obok siebie z wyborem dysku docelowego przy migracji"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternância lado a lado entre vários discos com escolha de destino ao migrar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переключение нескольких внешних дисков и выбор целевого диска при переносе"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สลับหลายไดรฟ์ภายนอกเคียงข้างกัน พร้อมเลือกไดรฟ์ปลายทางก่อนย้าย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Birden Fazla Harici Disk Arasında Yan Yana Geçiş ve Taşıma Hedefi Seçimi"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển đổi song song nhiều ổ đĩa ngoài và xác nhận ổ đích khi di chuyển"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多块外置盘并排切换，迁出按盘确认"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多顆外接磁碟並列切換，遷出依磁碟確認"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多塊外置盤並排切換，迁出按盤確認"
+          }
+        }
+      }
+    },
+    "现在可在总览与侧边栏直接添加并切换多块外置盘，总览、应用迁移、应用数据与自定义目录四页同步联动；多盘同时在线迁出时会自动弹出目标盘选择，单盘使用保持零打扰。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكنك الآن إضافة عدة أقراص خارجية والتبديل بينها مباشرة من «نظرة عامة» أو الشريط الجانبي مع مزامنة جميع الصفحات الأربع تلقائيًا. وعند توفر أكثر من قرص متصل أثناء الترحيل يظهر منتقي القرص الهدف تلقائيًا، بينما يبقى الاستخدام بقرص واحد دون أي مقاطعة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠙⠙ ⠁⠝⠙ ⠎⠺⠊⠞⠉⠓ ⠃⠑⠞⠺⠑⠑⠝ ⠍⠥⠇⠞⠊⠏⠇⠑ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑⠎ ⠙⠊⠗⠑⠉⠞⠇⠽ ⠋⠗⠕⠍ ⠠⠕⠧⠑⠗⠧⠊⠑⠺ ⠕⠗ ⠞⠓⠑ ⠎⠊⠙⠑⠃⠁⠗⠤⠅⠑⠑⠏⠊⠝⠛ ⠠⠕⠧⠑⠗⠧⠊⠑⠺⠂ ⠠⠁⠏⠏⠎⠂ ⠠⠁⠏⠏ ⠠⠙⠁⠞⠁⠂ ⠁⠝⠙ ⠠⠉⠥⠎⠞⠕⠍ ⠠⠋⠕⠇⠙⠑⠗⠎ ⠊⠝ ⠎⠽⠝⠉⠲ ⠠⠺⠓⠑⠝ ⠍⠥⠇⠞⠊⠏⠇⠑ ⠙⠗⠊⠧⠑⠎ ⠁⠗⠑ ⠕⠝⠇⠊⠝⠑ ⠙⠥⠗⠊⠝⠛ ⠍⠊⠛⠗⠁⠞⠊⠕⠝⠂ ⠁ ⠞⠁⠗⠛⠑⠞ ⠙⠗⠊⠧⠑ ⠏⠊⠉⠅⠑⠗ ⠁⠏⠏⠑⠁⠗⠎ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽ ⠺⠓⠊⠇⠑ ⠎⠊⠝⠛⠇⠑⠤⠙⠗⠊⠧⠑ ⠺⠕⠗⠅⠋⠇⠕⠺⠎ ⠗⠑⠍⠁⠊⠝ ⠥⠝⠊⠝⠞⠑⠗⠗⠥⠏⠞⠑⠙⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fügen Sie direkt in der Übersicht oder Seitenleiste mehrere externe Laufwerke hinzu und wechseln Sie zwischen ihnen – Übersicht, Apps, App-Daten und Eigene Ordner bleiben synchron. Sind mehrere Laufwerke gleichzeitig online, erscheint beim Migrieren automatisch eine Zielauswahl; bei einem Laufwerk bleibt alles unterbrechungsfrei."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add and switch between multiple external drives directly from Overview or the sidebar—keeping Overview, Apps, App Data, and Custom Folders in sync. When multiple drives are online during migration, a target drive picker appears automatically while single-drive workflows remain uninterrupted."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nun vi povas aldoni kaj ŝalti plurajn eksterajn diskojn rekte el Superrigardo aŭ la flankobreto, sinkronigante ĉiujn kvar paĝojn. Kiam pluraj diskoj estas enretaj dum migrado, celdiska elektilo aŭtomate aperas, dum unudiska uzo restas senĝena."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ahora puedes añadir y alternar entre varios discos externos desde Resumen o la barra lateral, sincronizando Resumen, Aplicaciones, Datos de apps y Carpetas personalizadas. Al migrar con varios discos conectados aparece automáticamente el selector de destino, sin interrumpir el uso con un solo disco."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajoutez et basculez entre plusieurs disques externes depuis la Vue d'ensemble ou la barre latérale, en synchronisant Vue d'ensemble, Applications, Données d'apps et Dossiers personnalisés. Lorsqu'au moins deux disques sont en ligne pendant une migration, un sélecteur de destination s'ouvre automatiquement, sans gêner l'usage monodisque."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अब आप अवलोकन और साइडबार से कई बाहरी ड्राइव सीधे जोड़ और बदल सकते हैं, जिससे अवलोकन, ऐप्स, ऐप डेटा और कस्टम फ़ोल्डर चारों टैब सिंक रहते हैं। एक साथ कई ड्राइव ऑनलाइन होने पर माइग्रेशन के दौरान लक्ष्य ड्राइव चयनकर्ता अपने आप दिखता है, जबकि एकल ड्राइव उपयोग में कोई बाधा नहीं आती।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kini Anda dapat menambah dan beralih antar beberapa drive eksternal langsung dari Ringkasan atau bar samping sehingga Ringkasan, Aplikasi, Data Aplikasi, dan Folder Khusus tetap sinkron. Saat beberapa drive terhubung selama migrasi, pemilih drive tujuan muncul otomatis tanpa mengganggu penggunaan satu drive."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ora puoi aggiungere e alternare più unità esterne dalla Panoramica o dalla barra laterale, mantenendo sincronizzate Panoramica, App, Dati app e Cartelle personalizzate. Quando più unità sono online durante una migrazione appare automaticamente il selettore di destinazione, senza alcuna interruzione con un solo disco."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「概要」やサイドバーから複数の外付けドライブを直接追加・切り替えでき、概要・アプリ移行・アプリデータ・カスタムフォルダの4画面が連動します。複数ドライブが同時にオンラインのときだけ移行先ピッカーが表示され、1台利用時はこれまで通り手間なく使えます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이제 개요와 사이드바에서 여러 외장 드라이브를 바로 추가하고 전환할 수 있으며 개요, 앱 마이그레이션, 앱 데이터, 사용자 지정 폴더 네 화면이 함께 연동됩니다. 여러 드라이브가 동시에 연결되어 있을 때만 대상 드라이브 선택창이 자동으로 나타나며, 단일 드라이브 사용 시에는 방해가 없습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voeg rechtstreeks vanuit Overzicht of de navigatiekolom meerdere externe schijven toe en schakel ertussen, zodat Overzicht, Apps, App-gegevens en Aangepaste mappen synchroon blijven. Als meerdere schijven online zijn tijdens migratie verschijnt automatisch een doelkiezer, terwijl gebruik met één schijf ongestoord blijft."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teraz możesz dodawać i przełączać wiele dysków zewnętrznych bezpośrednio w Przeglądzie lub na pasku bocznym, synchronizując Przegląd, Aplikacje, Dane aplikacji i Własne foldery. Gdy podczas migracji dostępnych jest kilka dysków, automatycznie pojawi się wybór celu, a praca z jednym dyskiem pozostaje bez zakłóceń."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agora você pode adicionar e alternar entre vários discos externos na Visão Geral ou na barra lateral, mantendo Visão Geral, Aplicativos, Dados de Apps e Pastas Personalizadas sincronizados. Com vários discos conectados durante a migração, um seletor de destino aparece automaticamente, mantendo o uso com um disco sem interrupções."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Теперь можно добавлять и переключать несколько внешних дисков прямо в «Обзоре» или боковой панели — все четыре вкладки синхронизируются автоматически. Если при переносе подключено несколько дисков, появится выбор цели, а при одном диске лишних окон не будет."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตอนนี้สามารถเพิ่มและสลับไดรฟ์ภายนอกหลายลูกได้โดยตรงจากภาพรวมและแถบด้านข้าง โดยทั้งสี่หน้าจะซิงก์ตามกันอัตโนมัติ หากเชื่อมต่อหลายไดรฟ์พร้อมกันขณะย้าย ระบบจะแสดงตัวเลือกไดรฟ์ปลายทางให้อัตโนมัติ ส่วนการใช้ไดรฟ์เดียวยังคงลื่นไหลไร้การรบกวน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artık Genel Bakış veya kenar çubuğundan birden fazla harici disk ekleyip aralarında geçiş yapabilirsiniz; Genel Bakış, Uygulamalar, Uygulama Verileri ve Özel Klasörler birlikte güncellenir. Birden fazla disk çevrimiçiyken taşıma sırasında hedef disk seçici otomatik açılır; tek disk kullanımında hiçbir kesinti olmaz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Giờ đây bạn có thể thêm và chuyển đổi nhiều ổ đĩa ngoài ngay từ Tổng quan hoặc thanh bên, giúp bốn trang Tổng quan, Ứng dụng, Dữ liệu ứng dụng và Thư mục tùy chỉnh đồng bộ cùng nhau. Khi có nhiều ổ đĩa trực tuyến lúc di chuyển, hộp chọn ổ đích sẽ tự hiện, còn khi dùng một ổ đĩa vẫn hoàn toàn gọn nhẹ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "现在可在总览与侧边栏直接添加并切换多块外置盘，总览、应用迁移、应用数据与自定义目录四页同步联动；多盘同时在线迁出时会自动弹出目标盘选择，单盘使用保持零打扰。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在可在總覽與側邊欄直接新增並切換多顆外接磁碟，總覽、應用程式遷移、應用程式資料與自訂目錄四個頁面同步聯動；多顆磁碟同時線上遷出時會自動彈出目標磁碟選擇，單顆磁碟使用維持零干擾。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在可在總覽與側邊欄直接添加並切換多塊外置盤，總覽、應用迁迻、應用數據與自定義目錄四頁同步聯動；多盤同時在線迁出時會自動彈出目當盤選擇，單盤使用保持零打擾。"
+          }
+        }
+      }
+    },
+    "拖进总览，一步迁出应用与文件夹" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسحب إلى «نظرة عامة» لترحيل التطبيقات والمجلدات بخطوة واحدة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠙⠗⠕⠏ ⠠⠊⠝⠞⠕ ⠠⠕⠧⠑⠗⠧⠊⠑⠺ ⠞⠕ ⠠⠍⠊⠛⠗⠁⠞⠑ ⠠⠁⠏⠏⠎   ⠠⠋⠕⠇⠙⠑⠗⠎ ⠊⠝ ⠠⠕⠝⠑ ⠠⠎⠞⠑⠏"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In die Übersicht ziehen, um Apps & Ordner in einem Schritt zu migrieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop Into Overview to Migrate Apps & Folders in One Step"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ŝovu en Superrigardon por Migri Aplikaĵojn kaj Dosierujojn en Unu Paŝo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra al Resumen para migrar aplicaciones y carpetas en un solo paso"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Glissez dans la Vue d'ensemble pour migrer apps et dossiers en une étape"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक ही चरण में ऐप्स और फ़ोल्डर माइग्रेट करने के लिए अवलोकन में खींचें और छोड़ें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seret ke Ringkasan untuk Memigrasikan Aplikasi & Folder dalam Satu Langkah"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trascina nella Panoramica per migrare app e cartelle in un solo passaggio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「概要」へドラッグ＆ドロップして、アプリやフォルダをワンステップで移行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개요 화면으로 끌어다 놓아 앱과 폴더를 한 번에 마이그레이션"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep naar Overzicht om apps en mappen in één stap te migreren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Upuść do Przeglądu, aby zmigrować aplikacje i foldery w jednym kroku"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arraste para a Visão Geral e migre aplicativos e pastas em uma etapa"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перетащите в «Обзор» для переноса приложений и папок в один шаг"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลากเข้าสู่「ภาพรวม」เพื่อย้ายแอปและโฟลเดอร์ได้ในขั้นตอนเดียว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama ve Klasörleri Tek Adımda Taşımak İçin Genel Bakış'a Sürükleyin"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kéo thả vào Tổng quan để di chuyển ứng dụng và thư mục chỉ trong một bước"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖进总览，一步迁出应用与文件夹"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖進總覽，一步遷出應用程式與資料夾"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖進總覽，一步迁出應用與文件夾"
+          }
+        }
+      }
+    },
+    "在访达看到想迁出的应用或用户目录文件夹，直接拖入「总览」窗口即可一步发起迁移，完整沿用既有安全校验、进程占用检测与回滚保护。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اسحب أي تطبيق أو مجلد مستخدم من Finder مباشرة إلى نافذة «نظرة عامة» لبدء الترحيل بخطوة واحدة، مع الاحتفاظ الكامل بفحوصات الأمان وكشف انشغال العمليات وحماية التراجع."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠙⠗⠁⠛ ⠁⠝⠽ ⠁⠏⠏ ⠕⠗ ⠥⠎⠑⠗ ⠋⠕⠇⠙⠑⠗ ⠎⠞⠗⠁⠊⠛⠓⠞ ⠋⠗⠕⠍ ⠠⠋⠊⠝⠙⠑⠗ ⠊⠝⠞⠕ ⠞⠓⠑ ⠠⠕⠧⠑⠗⠧⠊⠑⠺ ⠺⠊⠝⠙⠕⠺ ⠞⠕ ⠎⠞⠁⠗⠞ ⠍⠊⠛⠗⠁⠞⠊⠝⠛ ⠊⠝ ⠕⠝⠑ ⠎⠞⠑⠏⠤⠺⠊⠞⠓ ⠋⠥⠇⠇ ⠎⠁⠋⠑⠞⠽ ⠉⠓⠑⠉⠅⠎⠂ ⠁⠉⠞⠊⠧⠑⠤⠏⠗⠕⠉⠑⠎⠎ ⠙⠑⠞⠑⠉⠞⠊⠕⠝⠂ ⠁⠝⠙ ⠗⠕⠇⠇⠃⠁⠉⠅ ⠏⠗⠕⠞⠑⠉⠞⠊⠕⠝ ⠊⠝⠞⠁⠉⠞⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ziehen Sie eine App oder einen Benutzerordner direkt aus dem Finder in das Übersichts-Fenster, um die Migration in einem Schritt zu starten – inklusive aller Sicherheitsprüfungen, Prozessbelegungs-Erkennung und Rollback-Schutz."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag any app or user folder straight from Finder into the Overview window to start migrating in one step—with full safety checks, active-process detection, and rollback protection intact."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trenu iun ajn aplikaĵon aŭ uzantan dosierujon rekte el Finder en la fenestron Superrigardo por komenci migradon en unu paŝo, kun plenaj sekurecaj kontroloj, procez-detekto kaj malfara protekto."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra cualquier aplicación o carpeta de usuario desde el Finder directamente a la ventana Resumen para iniciar la migración en un paso, manteniendo todas las comprobaciones de seguridad, detección de procesos en uso y protección de reversión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites glisser une application ou un dossier utilisateur depuis le Finder directement dans la fenêtre Vue d'ensemble pour lancer la migration en une étape, tout en conservant les vérifications de sécurité, la détection d'occupation et la protection de retour arrière."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder से किसी भी ऐप या उपयोगकर्ता फ़ोल्डर को सीधे अवलोकन विंडो में खींचकर एक ही चरण में माइग्रेशन शुरू करें—सभी सुरक्षा जाँच, प्रक्रिया उपयोग पहचान और रोलबैक सुरक्षा पूरी तरह लागू रहती है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seret aplikasi atau folder pengguna apa saja langsung dari Finder ke jendela Ringkasan untuk memulai migrasi dalam satu langkah—lengkap dengan pemeriksaan keamanan, deteksi proses aktif, dan perlindungan pemulihan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trascina un'app o una cartella utente direttamente dal Finder nella finestra Panoramica per avviare la migrazione in un solo passaggio, mantenendo intatti controlli di sicurezza, rilevamento dei processi in uso e protezione di ripristino."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finderで見つけたアプリやユーザーディレクトリ内のフォルダを「概要」ウィンドウへ直接ドラッグするだけで、そのまま移行を開始できます。安全性チェック、プロセス使用中検出、ロールバック保護もすべて適用されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder에서 내보내고 싶은 앱이나 사용자 디렉터리 폴더를 '개요' 창으로 바로 끌어다 놓으면 한 번에 마이그레이션을 시작할 수 있으며, 기존의 안전 검증, 프로세스 점유 감지 및 롤백 보호가 그대로 적용됩니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleep een app of gebruikersmap rechtstreeks vanuit Finder naar het venster Overzicht om de migratie in één stap te starten—met behoud van alle veiligheidscontroles, procesdetectie en terugdraaibescherming."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przeciągnij aplikację lub folder użytkownika z Findera prosto do okna Przegląd, aby rozpocząć migrację jednym ruchem — z zachowaniem wszystkich kontroli bezpieczeństwa, wykrywania zajętości procesów i ochrony cofania."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arraste qualquer aplicativo ou pasta de usuário do Finder diretamente para a janela Visão Geral para iniciar a migração em uma etapa, mantendo todas as verificações de segurança, detecção de processos em uso e proteção de reversão."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перетащите приложение или папку пользователя из Finder прямо в окно «Обзор», чтобы запустить перенос в один шаг — со всеми проверками безопасности, контролем занятых процессов и защитой отката."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลากแอปหรือโฟลเดอร์ผู้ใช้ที่ต้องการย้ายจาก Finder เข้ามาในหน้าต่าง「ภาพรวม」ได้ทันที เพื่อเริ่มย้ายในขั้นตอนเดียว พร้อมการตรวจสอบความปลอดภัย การตรวจจับโปรเซสที่ใช้งานอยู่ และการป้องกันการย้อนกลับครบถ้วน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder'da taşımak istediğiniz bir uygulamayı veya kullanıcı klasörünü doğrudan Genel Bakış penceresine sürükleyerek tüm güvenlik kontrolleri, işlem meşguliyet algılaması ve geri alma koruması eksiksiz şekilde tek adımda taşımayı başlatın."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kéo trực tiếp ứng dụng hoặc thư mục người dùng từ Finder vào cửa sổ Tổng quan để bắt đầu di chuyển chỉ với một bước, vẫn áp dụng đầy đủ kiểm tra an toàn, phát hiện tiến trình đang dùng và bảo vệ hoàn tác."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在访达看到想迁出的应用或用户目录文件夹，直接拖入「总览」窗口即可一步发起迁移，完整沿用既有安全校验、进程占用检测与回滚保护。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Finder 看到想遷出的應用程式或使用者目錄資料夾，直接拖進「總覽」視窗即可一步發起遷移，完整沿用既有的安全驗證、程序佔用偵測與回復保護。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在訪達看到想迁出的應用或用戶目錄文件夾，直接拖入「總覽」窗口即可一步發起迁迻，完整沿用既有安全校驗、進程占用檢測與回滾保護。"
+          }
+        }
+      }
+    },
+    "非 APFS 盘与 NAS 免格盘自动迁移" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ترحيل تلقائي دون تهيئة للأقراص غير APFS ووحدات NAS"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠋⠕⠗⠍⠁⠞⠤⠠⠋⠗⠑⠑ ⠠⠍⠊⠛⠗⠁⠞⠊⠕⠝ ⠋⠕⠗ ⠠⠝⠕⠝⠤⠠⠁⠠⠏⠠⠋⠠⠎ ⠠⠙⠗⠊⠧⠑⠎   ⠠⠝⠠⠁⠠⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatische Migration für Nicht-APFS-Laufwerke & NAS ohne Formatierung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Format-Free Migration for Non-APFS Drives & NAS"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Senformata Aŭtomata Migrado por Ne-APFS-Diskoj kaj NAS"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migración automática sin formatear para discos no APFS y NAS"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migration automatique sans formatage pour disques non APFS et NAS"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "गैर-APFS ड्राइव और NAS के लिए बिना फ़ॉर्मेट किए स्वचालित माइग्रेशन"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migrasi Otomatis Tanpa Format untuk Drive Non-APFS & NAS"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migrazione automatica senza formattazione per unità non APFS e NAS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非APFSドライブやNASもフォーマット不要で自動移行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "비-APFS 드라이브 및 NAS 포맷 없이 자동 마이그레이션"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisch migreren zonder formatteren voor niet-APFS-schijven en NAS"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatyczna migracja na dyski inne niż APFS i NAS bez formatowania"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migração automática sem formatação para discos não APFS e NAS"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Автоперенос на диски не-APFS и NAS без форматирования"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ย้ายข้อมูลอัตโนมัติบนไดรฟ์ที่ไม่ใช่ APFS และ NAS โดยไม่ต้องฟอร์แมต"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS Olmayan Diskler ve NAS için Biçimlendirmeden Otomatik Taşıma"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tự động di chuyển cho ổ đĩa không phải APFS và NAS mà không cần định dạng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非 APFS 盘与 NAS 免格盘自动迁移"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非 APFS 磁碟與 NAS 免格式化自動遷移"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非 APFS 盤與 NAS 免格盤自動迁迻"
+          }
+        }
+      }
+    },
+    "无需手动格盘或配策略：APFS 盘继续直建 APFS 卷，exFAT、HFS+、NTFS 与 SMB 网络共享自动采用 64 MiB 稀疏磁盘映像免格盘挂载，支持单应用按需加密、空闲自动扩容及总览手动回收空间。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا حاجة للتهيئة اليدوية أو إعداد السياسات: تستمر أقراص APFS في إنشاء وحدات تخزين APFS مباشرة، بينما تُركَّب أقراص exFAT وHFS+ وNTFS ومشاركات SMB تلقائيًا عبر صور قرص متفرقة بحجم 64 MiB دون تهيئة، مع دعم تشفير كل تطبيق عند الطلب والتوسيع التلقائي أثناء الخمول واستعادة المساحة يدويًا من «نظرة عامة»."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠝⠕ ⠗⠑⠋⠕⠗⠍⠁⠞⠞⠊⠝⠛ ⠕⠗ ⠏⠕⠇⠊⠉⠽ ⠞⠕⠛⠛⠇⠑⠎ ⠝⠑⠑⠙⠑⠙⠒ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠙⠗⠊⠧⠑⠎ ⠅⠑⠑⠏ ⠥⠎⠊⠝⠛ ⠝⠁⠞⠊⠧⠑ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠧⠕⠇⠥⠍⠑⠎⠂ ⠺⠓⠊⠇⠑ ⠑⠭⠠⠋⠠⠁⠠⠞⠂ ⠠⠓⠠⠋⠠⠎ ⠂ ⠠⠝⠠⠞⠠⠋⠠⠎⠂ ⠁⠝⠙ ⠠⠎⠠⠍⠠⠃ ⠎⠓⠁⠗⠑⠎ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽ ⠍⠕⠥⠝⠞ ⠧⠊⠁ ⠼⠋⠙ ⠠⠍⠊⠠⠃ ⠎⠏⠁⠗⠎⠑ ⠙⠊⠎⠅ ⠊⠍⠁⠛⠑⠎⠤⠎⠥⠏⠏⠕⠗⠞⠊⠝⠛ ⠏⠑⠗⠤⠁⠏⠏ ⠑⠝⠉⠗⠽⠏⠞⠊⠕⠝⠂ ⠊⠙⠇⠑ ⠁⠥⠞⠕⠤⠑⠭⠏⠁⠝⠎⠊⠕⠝⠂ ⠁⠝⠙ ⠍⠁⠝⠥⠁⠇ ⠎⠏⠁⠉⠑ ⠗⠑⠉⠇⠁⠍⠁⠞⠊⠕⠝ ⠊⠝ ⠠⠕⠧⠑⠗⠧⠊⠑⠺⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kein manuelles Formatieren oder Konfigurieren nötig: APFS-Laufwerke nutzen weiter native APFS-Volumes, während exFAT, HFS+, NTFS und SMB-Freigaben automatisch über 64 MiB-Sparse-Disk-Images eingebunden werden – inklusive optionaler Einzel-App-Verschlüsselung, automatischer Erweiterung im Leerlauf und manueller Speicherfreigabe in der Übersicht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No reformatting or policy toggles needed: APFS drives keep using native APFS volumes, while exFAT, HFS+, NTFS, and SMB shares automatically mount via 64 MiB sparse disk images—supporting per-app encryption, idle auto-expansion, and manual space reclamation in Overview."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sen mana reformato aŭ politika agordo: APFS-diskoj plu uzas rektajn APFS-volumojn, dum exFAT, HFS+, NTFS kaj SMB-kunhavigoj aŭtomate muntiĝas per 64 MiB maldensaj diskbildoj, subtenante laŭbezonan ĉifradon, senokupan aŭto-pligrandigon kaj manan spac-reakiron en Superrigardo."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin formatear ni configurar políticas manualmente: los discos APFS siguen usando volúmenes APFS nativos, mientras que exFAT, HFS+, NTFS y recursos SMB se montan automáticamente mediante imágenes de disco dispersas de 64 MiB, con cifrado por aplicación, ampliación automática en reposo y recuperación de espacio desde Resumen."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun reformatage ni réglage complexe requis : les disques APFS continuent d'utiliser des volumes APFS natifs, tandis qu'exFAT, HFS+, NTFS et les partages SMB montent automatiquement via des images disque peu denses de 64 MiB, avec chiffrement par application, extension automatique à l'inactivité et récupération d'espace depuis la Vue d'ensemble."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मैन्युअल फ़ॉर्मेटिंग या नीति सेटिंग की आवश्यकता नहीं: APFS ड्राइव सीधे APFS वॉल्यूम बनाती रहेंगी, जबकि exFAT, HFS+, NTFS और SMB नेटवर्क शेयर 64 MiB स्पार्स डिस्क इमेज के ज़रिए बिना फ़ॉर्मेट किए अपने आप माउंट होंगे—प्रति-ऐप एन्क्रिप्शन, निष्क्रिय ऑटो-विस्तार और अवलोकन में स्थान पुनर्प्राप्ति के साथ।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tanpa format ulang atau pengaturan kebijakan manual: drive APFS tetap memakai volume APFS langsung, sedangkan exFAT, HFS+, NTFS, dan berbagi SMB otomatis terpasang lewat citra disk renggang 64 MiB—mendukung enkripsi per aplikasi, perluasan otomatis saat diam, dan pemulihan ruang di Ringkasan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessuna formattazione o regola manuale: le unità APFS continuano a creare volumi APFS nativi, mentre exFAT, HFS+, NTFS e condivisioni SMB si montano automaticamente con immagini disco sparse da 64 MiB, offrendo crittografia per singola app, espansione automatica in inattività e recupero spazio dalla Panoramica."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "手動フォーマットやポリシー設定は不要です。APFSドライブは従来通りAPFSボリュームを直接作成し、exFAT・HFS+・NTFS・SMBネットワーク共有は64 MiBスパースディスクイメージでフォーマット不要のまま自動マウントされ、アプリ単位の暗号化、アイドル時自動拡張、「概要」からの手動空き領域回収にも対応します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "수동 포맷이나 정책 설정이 필요 없습니다. APFS 드라이브는 기본 APFS 볼륨을 그대로 생성하고, exFAT·HFS+·NTFS 및 SMB 네트워크 공유는 64 MiB 스파스 디스크 이미지로 포맷 없이 자동 마운트되며, 앱별 암호화, 유휴 자동 확장 및 개요에서의 수동 공간 회수를 지원합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen handmatig formatteren of beleidsregels nodig: APFS-schijven blijven eigen APFS-volumes gebruiken, terwijl exFAT, HFS+, NTFS en SMB-shares automatisch aankoppelen via 64 MiB sparse-schijfkopieën—met versleuteling per app, automatische uitbreiding bij inactiviteit en handmatige ruimteherwinning in Overzicht."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bez ręcznego formatowania i ustawień strategii: dyski APFS nadal tworzą natywne woluminy APFS, a exFAT, HFS+, NTFS i udziały SMB montują się automatycznie przez rzadkie obrazy dysków 64 MiB — ze wsparciem szyfrowania dla pojedynczych aplikacji, automatycznego powiększania w bezczynności i odzyskiwania miejsca w Przeglądzie."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem reformatação ou configurações manuais: unidades APFS continuam usando volumes APFS nativos, enquanto exFAT, HFS+, NTFS e compartilhamentos SMB montam automaticamente via imagens de disco esparsas de 64 MiB, com criptografia por aplicativo, expansão automática ociosa e recuperação de espaço na Visão Geral."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Никакого форматирования и сложных настроек: диски APFS по-прежнему используют тома APFS, а exFAT, HFS+, NTFS и сетевые папки SMB автоматически монтируются через разреженные образы по 64 MiB с поддержкой шифрования для отдельных приложений, авторасширения в простое и ручной очистки места в «Обзоре»."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่ต้องฟอร์แมตหรือตั้งค่านโยบายเอง: ไดรฟ์ APFS ยังคงสร้างโวลุ่ม APFS โดยตรง ส่วน exFAT, HFS+, NTFS และแชร์ SMB จะเมานต์อัตโนมัติด้วยอิมเมจดิสก์แบบกระจาย 64 MiB รองรับการเข้ารหัสเฉพาะแอป การขยายขนาดอัตโนมัติขณะว่าง และการเรียกคืนพื้นที่จากหน้าภาพรวม"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El ile biçimlendirme veya politika ayarı gerekmez: APFS diskler doğrudan APFS birimi oluşturmayı sürdürürken exFAT, HFS+, NTFS ve SMB ağ paylaşımları 64 MiB seyrek disk görüntüleriyle otomatik bağlanır; uygulama bazında şifreleme, boşta otomatik genişletme ve Genel Bakış'tan alan geri kazanımı sunar."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không cần định dạng hay cấu hình thủ công: ổ đĩa APFS tiếp tục tạo phân vùng APFS trực tiếp, còn exFAT, HFS+, NTFS và chia sẻ SMB tự động gắn kết qua ảnh đĩa thưa 64 MiB—hỗ trợ mã hóa từng ứng dụng, tự mở rộng khi rảnh và thu hồi dung lượng trong Tổng quan."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无需手动格盘或配策略：APFS 盘继续直建 APFS 卷，exFAT、HFS+、NTFS 与 SMB 网络共享自动采用 64 MiB 稀疏磁盘映像免格盘挂载，支持单应用按需加密、空闲自动扩容及总览手动回收空间。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無須手動格式化磁碟或設定策略：APFS 磁碟繼續直接建立 APFS 卷宗，exFAT、HFS+、NTFS 與 SMB 網路共享自動採用 64 MiB 稀疏磁碟映像免格式化掛載，支援單一應用程式隨需加密、閒置自動擴容及於總覽手動回收空間。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無需手動格盤或配策略：APFS 盤繼續直建 APFS 卷，exFAT、HFS+、NTFS 與 SMB 網絡共享自動采用 64 MiB 稀疏磁盤映像免格盤掛載，支持單應用按需加密、空閑自動擴容及總覽手動回收空間。"
+          }
+        }
+      }
+    },
+    "安全拔盘与插盘自动接回通知" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إخراج القرص بأمان وإشعارات إعادة التوصيل التلقائي"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠎⠁⠋⠑ ⠠⠙⠗⠊⠧⠑ ⠠⠑⠚⠑⠉⠞⠊⠕⠝   ⠠⠁⠥⠞⠕⠍⠁⠞⠊⠉ ⠠⠗⠑⠏⠇⠥⠛ ⠠⠝⠕⠞⠊⠋⠊⠉⠁⠞⠊⠕⠝⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sicheres Auswerfen & Benachrichtigungen beim erneuten Verbinden"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safe Drive Ejection & Automatic Replug Notifications"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekura Elĵeto de Disko kaj Aŭtomataj Rekonektaj Sciigoj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Expulsión segura y notificaciones automáticas al reconectar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Éjection sécurisée et notifications de reconnexion automatique"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सुरक्षित ड्राइव इजेक्शन और पुनः कनेक्ट होने पर स्वचालित रीमाउंट सूचनाएं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lepas Drive Aman & Notifikasi Pemasangan Ulang Otomatis"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Espulsione sicura e notifiche automatiche al ricollegamento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全なドライブ取り出しと再接続時の自動マウント通知"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "안전한 드라이브 추출 및 재연결 시 자동 마운트 알림"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veilig uitwerpen en automatische meldingen bij opnieuw aansluiten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bezpieczne wysuwanie i powiadomienia o automatycznym ponownym podłączeniu"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejeção segura e notificações automáticas ao reconectar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Безопасное извлечение и уведомления при повторном подключении"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ถอดไดรฟ์อย่างปลอดภัยและแจ้งเตือนเมื่อต่อกลับอัตโนมัติ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güvenli Disk Çıkarma ve Yeniden Takmada Otomatik Bağlama Bildirimleri"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tháo ổ đĩa an toàn và thông báo tự động gắn kết lại khi cắm lại"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全拔盘与插盘自动接回通知"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全退盤與插盤自動接回通知"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "安全拔盤與插盤自動接回通知"
+          }
+        }
+      }
+    },
+    "总览实时感知占用外置盘的应用与后台进程，点击「安全拔盘」可先优雅退出再卸载弹出；重新插盘自动接回数据卷与稀疏映像，并通过系统通知告知进度（未开主程序时后台代理也能提醒）。你可以在下方决定是否开启：" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تكتشف «نظرة عامة» التطبيقات والعمليات الخلفية التي تستخدم القرص الخارجي لحظيًا، مما يتيح لـ«إخراج آمن» إنهاءها بلطف قبل إلغاء التركيب. وعند إعادة توصيل القرص تُستعاد وحدات البيانات والصور المتفرقة تلقائيًا مع إشعارات macOS (حتى عبر الوكيل الخلفي عند إغلاق التطبيق). يمكنك تحديد تفعيلها أدناه:"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠕⠧⠑⠗⠧⠊⠑⠺ ⠙⠑⠞⠑⠉⠞⠎ ⠁⠏⠏⠎ ⠁⠝⠙ ⠃⠁⠉⠅⠛⠗⠕⠥⠝⠙ ⠏⠗⠕⠉⠑⠎⠎⠑⠎ ⠥⠎⠊⠝⠛ ⠽⠕⠥⠗ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑ ⠊⠝ ⠗⠑⠁⠇ ⠞⠊⠍⠑⠂ ⠇⠑⠞⠞⠊⠝⠛ ⠠⠎⠁⠋⠑ ⠠⠑⠚⠑⠉⠞ ⠟⠥⠊⠞ ⠞⠓⠑⠍ ⠛⠗⠁⠉⠑⠋⠥⠇⠇⠽ ⠃⠑⠋⠕⠗⠑ ⠥⠝⠍⠕⠥⠝⠞⠊⠝⠛⠲ ⠠⠺⠓⠑⠝ ⠽⠕⠥ ⠗⠑⠏⠇⠥⠛ ⠞⠓⠑ ⠙⠗⠊⠧⠑⠂ ⠙⠁⠞⠁ ⠧⠕⠇⠥⠍⠑⠎ ⠁⠝⠙ ⠎⠏⠁⠗⠎⠑ ⠊⠍⠁⠛⠑⠎ ⠗⠑⠉⠕⠝⠝⠑⠉⠞ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽ ⠺⠊⠞⠓ ⠍⠁⠉⠠⠕⠠⠎ ⠝⠕⠞⠊⠋⠊⠉⠁⠞⠊⠕⠝⠎ ⠶⠑⠧⠑⠝ ⠋⠗⠕⠍ ⠞⠓⠑ ⠃⠁⠉⠅⠛⠗⠕⠥⠝⠙ ⠁⠛⠑⠝⠞ ⠺⠓⠑⠝ ⠞⠓⠑ ⠁⠏⠏ ⠊⠎ ⠉⠇⠕⠎⠑⠙⠶⠲ ⠠⠉⠓⠕⠕⠎⠑ ⠃⠑⠇⠕⠺ ⠺⠓⠑⠞⠓⠑⠗ ⠞⠕ ⠑⠝⠁⠃⠇⠑ ⠞⠓⠊⠎⠒"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Übersicht erkennt laufende Apps und Hintergrundprozesse auf Ihrem externen Laufwerk in Echtzeit, sodass „Sicher auswerfen“ sie geordnet beenden kann, bevor ausgeworfen wird. Beim erneuten Anschließen werden Datenvolumes und Sparse-Images automatisch wieder eingehängt und per macOS-Mitteilung gemeldet (auch durch den Hintergrund-Agenten bei geschlossener App). Unten können Sie diese Mitteilungen ein- oder ausschalten:"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overview detects apps and background processes using your external drive in real time, letting Safe Eject quit them gracefully before unmounting. When you replug the drive, data volumes and sparse images reconnect automatically with macOS notifications (even from the background agent when the app is closed). Choose below whether to enable this:"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Superrigardo realtempe detektas aplikaĵojn kaj fonajn procezojn uzantajn la eksteran diskon, ebligante al Sekura Elĵeto bonorde fermi ilin antaŭ malmuntado. Kiam vi rekonektas la diskon, datumvolumoj kaj maldensaj bildoj aŭtomate rekonektiĝas kun macOS-sciigoj (eĉ per la fona agento kiam la aplikaĵo estas fermita). Elektu sube ĉu ebligi ĉi tion:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resumen detecta en tiempo real las aplicaciones y procesos en segundo plano que usan tu unidad externa, permitiendo que Expulsión segura los cierre ordenadamente antes de desmontar. Al reconectar el disco, los volúmenes de datos e imágenes dispersas se vuelven a conectar automáticamente con notificaciones de macOS (incluso mediante el agente en segundo plano si la app está cerrada). Elige abajo si deseas activarlo:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La Vue d'ensemble détecte en temps réel les apps et processus d'arrière-plan utilisant votre disque externe, permettant à Éjection sécurisée de les quitter proprement avant le démontage. Au rebranchement, volumes de données et images peu denses se reconnectent automatiquement avec notifications macOS (même lorsque l'app est fermée, via l'agent en arrière-plan). Choisissez ci-dessous d'activer ou non cette option :"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अवलोकन रीयल-टाइम में बाहरी ड्राइव का उपयोग करने वाले ऐप्स और बैकग्राउंड प्रक्रियाओं का पता लगाता है, जिससे सुरक्षित इजेक्ट अनमाउंट से पहले उन्हें शालीनता से बंद कर सके। ड्राइव दोबारा जोड़ने पर डेटा वॉल्यूम और स्पार्स इमेज अपने आप फिर से जुड़ जाती हैं और macOS सूचनाएं प्रगति बताती हैं (मुख्य ऐप बंद होने पर बैकग्राउंड एजेंट भी सूचित कर सकता है)। नीचे चुनें कि इसे चालू रखना है या नहीं:"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ringkasan mendeteksi aplikasi dan proses latar belakang yang memakai drive eksternal secara waktu nyata, sehingga Lepas Aman dapat menutupnya dengan tertib sebelum melepas kait. Saat drive dipasang kembali, volume data dan citra renggang tersambung ulang otomatis dengan notifikasi macOS (termasuk oleh agen latar belakang saat aplikasi utama ditutup). Pilih di bawah apakah ingin mengaktifkannya:"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La Panoramica rileva in tempo reale app e processi in background che usano l'unità esterna, consentendo a Espulsione sicura di chiuderli in modo ordinato prima di smontare. Al ricollegamento, volumi di dati e immagini sparse si ricollegano automaticamente con notifiche macOS (anche dall'agente in background ad app chiusa). Scegli qui sotto se attivarle:"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「概要」が外付けドライブを使用中のアプリやバックグラウンドプロセスをリアルタイムに検出し、「安全な取り出し」から穏やかに終了してからマウント解除・取り出しを行えます。再接続時はデータボリュームやスパースイメージを自動で再接続し、システム通知で進捗をお知らせします（アプリ未起動時もバックグラウンドエージェントから通知可能）。以下で有効・無効を切り替えられます："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개요에서 외장 드라이브를 사용 중인 앱과 백그라운드 프로세스를 실시간으로 감지하여 '안전하게 추출'을 누르면 정상 종료 후 마운트를 해제합니다. 드라이브를 다시 연결하면 데이터 볼륨과 스파스 이미지를 자동으로 다시 마운트하고 macOS 알림으로 진행 상태를 알려줍니다(앱이 꺼져 있어도 백그라운드 에이전트가 알림을 보냅니다). 아래에서 켜거나 끌 수 있습니다:"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Overzicht detecteert realtime apps en achtergrondprocessen die je externe schijf gebruiken, zodat Veilig uitwerpen ze netjes kan afsluiten vóór het ontkoppelen. Bij opnieuw aansluiten worden gegevensvolumes en sparse-kopieën automatisch hersteld met macOS-meldingen (ook via de achtergrondagent als de app gesloten is). Kies hieronder of je dit wilt inschakelen:"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przegląd na bieżąco wykrywa aplikacje i procesy w tle korzystające z dysku zewnętrznego, pozwalając opcji Bezpieczne wysunięcie zamknąć je przed odmontowaniem. Po ponownym podłączeniu woluminy danych i rzadkie obrazy są automatycznie przywracane z powiadomieniami macOS (także z agenta w tle przy zamkniętej aplikacji). Poniżej zdecyduj, czy je włączyć:"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A Visão Geral detecta em tempo real apps e processos em segundo plano usando seu disco externo, permitindo que Ejeção Segura os encerre com segurança antes de desmontar. Ao reconectar o disco, volumes de dados e imagens esparsas reconectam automaticamente com notificações do macOS (mesmo com o app fechado, pelo agente em segundo plano). Escolha abaixo se deseja ativar:"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Обзор» в реальном времени отслеживает приложения и фоновые процессы, занявшие внешний диск, позволяя «Безопасному извлечению» корректно завершить их перед размонтированием. При повторном подключении тома данных и разреженные образы подключаются автоматически с системными уведомлениями (в том числе через фоновый агент). Вы можете включить или отключить их ниже:"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หน้า「ภาพรวม」ตรวจจับแอปและโปรเซสเบื้องหลังที่ใช้งานไดรฟ์ภายนอกแบบเรียลไทม์ ให้「ถอดไดรฟ์อย่างปลอดภัย」ปิดงานอย่างนุ่มนวลก่อนถอด และเมื่อเสียบไดรฟ์กลับเข้ามา โวลุ่มข้อมูลกับอิมเมจดิสก์จะเชื่อมต่อกลับอัตโนมัติพร้อมการแจ้งเตือน macOS (แม้ปิดแอปหลักแล้วตัวแทนเบื้องหลังก็แจ้งได้) เลือกเปิดหรือปิดได้ที่ด้านล่าง:"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genel Bakış harici diskinizi kullanan uygulamaları ve arka plan işlemlerini gerçek zamanlı algılar; Güvenli Çıkar ile disk ayrılmadan önce bu süreçler nazikçe kapatılır. Disk yeniden takıldığında veri birimleri ve seyrek görüntüler otomatik olarak yeniden bağlanır ve macOS bildirimleriyle durum aktarılır (uygulama kapalıyken arka plan aracısı da bildirebilir). Aşağıdan açıp kapatabilirsiniz:"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tổng quan phát hiện theo thời gian thực các ứng dụng và tiến trình nền đang dùng ổ ngoài, giúp Tháo an toàn thoát gọn gàng trước khi ngắt kết nối. Khi cắm lại ổ đĩa, các phân vùng dữ liệu và ảnh đĩa thưa tự động gắn lại kèm thông báo macOS (ngay cả khi đóng ứng dụng chính, tác nhân nền vẫn báo được). Hãy chọn bật hoặc tắt bên dưới:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总览实时感知占用外置盘的应用与后台进程，点击「安全拔盘」可先优雅退出再卸载弹出；重新插盘自动接回数据卷与稀疏映像，并通过系统通知告知进度（未开主程序时后台代理也能提醒）。你可以在下方决定是否开启："
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "總覽即時偵測佔用外接磁碟的應用程式與背景程序，點擊「安全拔盤」可先優雅結束再卸載退出；重新插盤自動接回資料卷宗與稀疏映像，並透過系統通知告知進度（未開啟主程式時背景代理也能提醒）。您可在下方決定是否開啟："
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "總覽實時感知占用外置盤的應用與後臺進程，點擊「安全拔盤」可先優雅退出再卸載彈出；重新插盤自動接回數據卷與稀疏映像，並通過系統通知告知進度（未開主程序時後臺代理也能提醒）。你可以在下方決定是否開啓："
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

@@ -330,7 +330,7 @@ struct WelcomeView: View {
                 icon: "cylinder.split.1x2",
                 color: BoundaryConsensusStyle.mutedTeal,
                 title: "容器与数据分离迁移".localized,
-                detail: "适用的容器数据默认通过 APFS 卷挂载迁移，保留应用原始签名；普通数据、开发工具与自选目录支持按需选择符号链接或 APFS 卷挂载迁移。".localized
+                detail: "APFS 外置盘默认通过 APFS 卷挂载迁移容器数据，非 APFS 与网络存储自动通过稀疏磁盘映像免格盘支持，均保留应用原始签名；普通数据、开发工具与自选目录支持按需选择挂载或符号链接迁移。".localized
             )
 
             FeatureCard(

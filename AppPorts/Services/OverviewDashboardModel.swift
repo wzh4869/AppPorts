@@ -498,7 +498,11 @@ final class OverviewDashboardModel: ObservableObject {
         otherDrivesAssetCount: Int = 0,
         otherDriveAttentionIDs: Set<String> = [],
         driveStatusesByID: [String: ExternalDriveLiveStatus] = [:],
-        addablePhysicalDrives: [ExternalVolumeCatalog.Candidate] = []
+        addablePhysicalDrives: [ExternalVolumeCatalog.Candidate] = [],
+        isBenchmarking: Bool = false,
+        benchmarkResultsByTarget: [String: ExternalDriveSpeedBenchmark.Result]? = nil,
+        reconnectProgress: ReconnectProgress? = nil,
+        reconnectNotice: ReconnectNotice? = nil
     ) {
         self.drive = drive
         self.storageBreakdown = storageBreakdown
@@ -512,6 +516,12 @@ final class OverviewDashboardModel: ObservableObject {
         self.otherDriveAttentionIDs = otherDriveAttentionIDs
         self.driveStatusesByID = driveStatusesByID
         self.addablePhysicalDrives = addablePhysicalDrives
+        self.isBenchmarking = isBenchmarking
+        if let benchmarkResultsByTarget {
+            self.benchmarkResultsByTarget = benchmarkResultsByTarget
+        }
+        self.reconnectProgress = reconnectProgress
+        self.reconnectNotice = reconnectNotice
     }
 
     func yieldForEjection() {

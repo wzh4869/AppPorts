@@ -12,6 +12,13 @@ import UniformTypeIdentifiers
 
 @MainActor
 struct OverviewDashboardView: View {
+    enum DemoSlice: Equatable {
+        case full
+        case externalStorage(showCapacity: Bool, showSpeed: Bool)
+        case dualEngine
+        case dropCanvas
+    }
+
     let externalDriveURL: URL?
     let externalApps: [AppItem]
     let onSelectExternalDrive: () -> Void
@@ -24,6 +31,10 @@ struct OverviewDashboardView: View {
     var onRemoveRegisteredDrive: (RegisteredExternalDrive) -> Void = { _ in }
     var onDropApplications: ([URL]) -> Void = { _ in }
     private let skipAutoRefresh: Bool
+    private let hidePermissionReminder: Bool
+    private let forcedDropTargeted: Bool?
+    private let forcedExpandedCategories: Set<OverviewDashboardModel.CategoryKind>?
+    private let demoSlice: DemoSlice
 
     @StateObject private var model: OverviewDashboardModel
     @ObservedObject private var operations = AppOperationState.shared
@@ -52,7 +63,11 @@ struct OverviewDashboardView: View {
         driveRegistry: ExternalDriveRegistry = .shared,
         initialExpandedCategories: Set<OverviewDashboardModel.CategoryKind> = [],
         initialDropTargeted: Bool = false,
-        skipAutoRefresh: Bool = false
+        skipAutoRefresh: Bool = false,
+        hidePermissionReminder: Bool = false,
+        forcedDropTargeted: Bool? = nil,
+        forcedExpandedCategories: Set<OverviewDashboardModel.CategoryKind>? = nil,
+        demoSlice: DemoSlice = .full
     ) {
         self.externalDriveURL = externalDriveURL
         self.externalApps = externalApps
@@ -66,6 +81,10 @@ struct OverviewDashboardView: View {
         self.onRemoveRegisteredDrive = onRemoveRegisteredDrive
         self.onDropApplications = onDropApplications
         self.skipAutoRefresh = skipAutoRefresh
+        self.hidePermissionReminder = hidePermissionReminder
+        self.forcedDropTargeted = forcedDropTargeted
+        self.forcedExpandedCategories = forcedExpandedCategories
+        self.demoSlice = demoSlice
         _model = StateObject(wrappedValue: model ?? OverviewDashboardModel())
         _diskEjection = ObservedObject(wrappedValue: diskEjection)
         _driveRegistry = ObservedObject(wrappedValue: driveRegistry)
@@ -169,6 +188,7 @@ struct OverviewDashboardView: View {
     }
 
     private func refreshActiveExternalApps(debounceNanoseconds: UInt64 = 120_000_000) {
+        guard !skipAutoRefresh else { return }
         model.refreshActiveExternalApps(
             externalDriveURL: externalDriveURL,
             legacyImageRecord: libraryImages.record,
@@ -264,38 +284,73 @@ struct OverviewDashboardView: View {
     }
 
     var body: some View {
-        ZStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    headerRow
-                    if permissionReadiness.level == .failed || permissionReadiness.level == .warning {
-                        permissionReminderSection
-                            .transition(sectionTransition)
+        Group {
+            switch demoSlice {
+            case .full:
+                ZStack {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 22) {
+                            headerRow
+                            if !hidePermissionReminder && (permissionReadiness.level == .failed || permissionReadiness.level == .warning) {
+                                permissionReminderSection
+                                    .transition(sectionTransition)
+                            }
+                            externalStorageSection
+                            if !model.attentionItems.isEmpty {
+                                attentionSection
+                                    .transition(sectionTransition)
+                            }
+                            if !model.categories.isEmpty {
+                                migratedContentSection
+                                    .transition(sectionTransition)
+                            } else if externalDriveURL != nil {
+                                emptyMigratedNotice
+                                    .transition(sectionTransition)
+                            }
+                        }
+                        .animation(allowsLayoutAnimations ? overviewAnimation : nil, value: overviewLayoutAnimationKey)
+                        .padding(.horizontal, AppSettingsStyle.contentInset)
+                        .padding(.vertical, 22)
+                        .frame(maxWidth: 820, alignment: .leading)
+                        .frame(maxWidth: .infinity, alignment: .center)
                     }
-                    externalStorageSection
-                    if !model.attentionItems.isEmpty {
-                        attentionSection
-                            .transition(sectionTransition)
-                    }
-                    if !model.categories.isEmpty {
-                        migratedContentSection
-                            .transition(sectionTransition)
-                    } else if externalDriveURL != nil {
-                        emptyMigratedNotice
-                            .transition(sectionTransition)
+                    .background(AppSurfaceColors.canvas)
+
+                    if forcedDropTargeted ?? isDropTargeted {
+                        overviewDropOverlay
+                            .transition(.opacity)
                     }
                 }
-                .animation(allowsLayoutAnimations ? overviewAnimation : nil, value: overviewLayoutAnimationKey)
-                .padding(.horizontal, AppSettingsStyle.contentInset)
-                .padding(.vertical, 22)
-                .frame(maxWidth: 820, alignment: .leading)
-                .frame(maxWidth: .infinity, alignment: .center)
-            }
-            .background(AppSurfaceColors.canvas)
+            case let .externalStorage(showCapacity, showSpeed):
+                externalStorageCard(showCapacity: showCapacity, showSpeed: showSpeed)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 12)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                    .background(AppSurfaceColors.canvas)
+            case .dualEngine:
+                VStack(alignment: .leading, spacing: 12) {
+                    externalStorageCard(showCapacity: false, showSpeed: false)
+                    if !model.categories.isEmpty {
+                        migratedContentSection
+                    }
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .background(AppSurfaceColors.canvas)
+            case .dropCanvas:
+                ZStack {
+                    externalStorageCard(showCapacity: true, showSpeed: false)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 14)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+                        .background(AppSurfaceColors.canvas)
 
-            if isDropTargeted {
-                overviewDropOverlay
-                    .transition(.opacity)
+                    if forcedDropTargeted ?? isDropTargeted {
+                        overviewDropOverlay
+                            .transition(.opacity)
+                    }
+                }
             }
         }
         .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
@@ -331,6 +386,7 @@ struct OverviewDashboardView: View {
             triggerModelRefresh()
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willUnmountNotification)) { notification in
+            guard !skipAutoRefresh else { return }
             let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL
             guard OverviewDashboardModel.shouldYieldForWillUnmount(
                 unmountingVolumeURL: volumeURL,
@@ -624,6 +680,10 @@ struct OverviewDashboardView: View {
     // MARK: - External Storage Section
 
     private var externalStorageSection: some View {
+        externalStorageCard(showCapacity: true, showSpeed: true)
+    }
+
+    private func externalStorageCard(showCapacity: Bool, showSpeed: Bool) -> some View {
         AppSettingsGroup(
             title: "外置存储".localized,
             headerAccessory: {
@@ -660,14 +720,14 @@ struct OverviewDashboardView: View {
             if let drive = model.drive, let driveURL = externalDriveURL {
                 driveIdentityRow(drive: drive, driveURL: driveURL)
                 driveStatusBar(drive: drive)
-                if let space = drive.space {
+                if showCapacity, let space = drive.space {
                     VStack(alignment: .leading, spacing: 0) {
                         Divider()
                         capacityRow(space: space)
                     }
                     .transition(rowTransition)
                 }
-                if drive.isOnline {
+                if showSpeed, drive.isOnline {
                     VStack(alignment: .leading, spacing: 0) {
                         Divider()
                         speedBenchmarkRow(drive: drive, driveURL: driveURL)
@@ -756,6 +816,7 @@ struct OverviewDashboardView: View {
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
+        .demoPointerTarget("overview-drive-\(item.displayName)")
         .help(item.path)
         .contextMenu {
             if isOnline {
@@ -1330,6 +1391,7 @@ struct OverviewDashboardView: View {
             }
             .buttonStyle(.borderedProminent)
             .disabled(!drive.isOnline || operations.isBusy || diskEjection.isWorking || model.reconnectProgress != nil)
+            .demoPointerTarget("overview-eject-btn")
         }
     }
 
@@ -1721,8 +1783,10 @@ struct OverviewDashboardView: View {
                     }
                     .buttonStyle(.bordered)
                     .disabled(operations.isBusy || diskEjection.isWorking || isTargetSuppressed)
+                    .demoPointerTarget("overview-speed-btn")
                 }
             }
+            .demoPointerTarget("overview-speed-row")
             .fixedSize()
         }
         .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
@@ -1780,7 +1844,7 @@ struct OverviewDashboardView: View {
     }
 
     private func categoryRow(_ category: OverviewDashboardModel.CategorySummary) -> some View {
-        let isExpanded = expandedCategories.contains(category.kind)
+        let isExpanded = (forcedExpandedCategories ?? expandedCategories).contains(category.kind)
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 12) {
                 iconTile(systemName: iconName(for: category.kind))
@@ -1822,6 +1886,7 @@ struct OverviewDashboardView: View {
             .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
             .padding(.vertical, 13)
             .contentShape(Rectangle())
+            .demoPointerTarget("overview-category-\(category.kind.rawValue)")
             .onTapGesture {
                 guard !category.items.isEmpty || !category.sparseImages.isEmpty else { return }
                 withAnimation(overviewAnimation) {
@@ -3107,6 +3172,7 @@ struct EjectGracefulQuitConfirmationSheet: View {
                 Button("退出应用并拔盘".localized, action: onConfirm)
                     .buttonStyle(.borderedProminent)
                     .disabled(isSubmitting)
+                    .demoPointerTarget("eject-confirm-btn")
             }
         }
         .foregroundStyle(.primary)

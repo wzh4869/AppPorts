@@ -97,6 +97,7 @@ struct MigrationTargetDrivePickerSheet: View {
     let onCancel: () -> Void
     let onConfirm: (RegisteredExternalDrive) -> Void
     private let preloadedOptions: [MigrationTargetDriveOption]?
+    private let forcedSelectedDriveID: String?
 
     @State private var options: [MigrationTargetDriveOption]
     @State private var selectedDriveID: String?
@@ -109,6 +110,7 @@ struct MigrationTargetDrivePickerSheet: View {
         requireNonEncryptedForVolume: Bool,
         confirmTitle: String,
         preloadedOptions: [MigrationTargetDriveOption]? = nil,
+        forcedSelectedDriveID: String? = nil,
         onCancel: @escaping () -> Void,
         onConfirm: @escaping (RegisteredExternalDrive) -> Void
     ) {
@@ -118,6 +120,7 @@ struct MigrationTargetDrivePickerSheet: View {
         self.requireNonEncryptedForVolume = requireNonEncryptedForVolume
         self.confirmTitle = confirmTitle
         self.preloadedOptions = preloadedOptions
+        self.forcedSelectedDriveID = forcedSelectedDriveID
         self.onCancel = onCancel
         self.onConfirm = onConfirm
         let initial = preloadedOptions ?? []
@@ -128,8 +131,9 @@ struct MigrationTargetDrivePickerSheet: View {
     }
 
     private var selectedOption: MigrationTargetDriveOption? {
-        if let selectedDriveID,
-           let matched = options.first(where: { $0.id == selectedDriveID && $0.isSelectable(requireNonEncrypted: requireNonEncryptedForVolume) }) {
+        let effectiveID = forcedSelectedDriveID ?? selectedDriveID
+        if let effectiveID,
+           let matched = options.first(where: { $0.id == effectiveID && $0.isSelectable(requireNonEncrypted: requireNonEncryptedForVolume) }) {
             return matched
         }
         return options.first(where: { $0.isCurrentActive && $0.isSelectable(requireNonEncrypted: requireNonEncryptedForVolume) })
@@ -173,6 +177,7 @@ struct MigrationTargetDrivePickerSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(isLoading || selectedOption == nil)
+                .demoPointerTarget("picker-confirm-btn")
             }
         }
         .padding(22)
@@ -237,6 +242,7 @@ struct MigrationTargetDrivePickerSheet: View {
         .buttonStyle(.plain)
         .disabled(!selectable)
         .opacity(selectable ? 1.0 : 0.5)
+        .demoPointerTarget("picker-drive-\(option.drive.displayName)")
     }
 
     private func badge(_ text: String, highlighted: Bool = false) -> some View {
@@ -414,6 +420,7 @@ struct OverviewDropFolderConfirmationSheet: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .disabled(isLoading || selectedOption == nil)
+                .demoPointerTarget("drop-confirm-btn")
             }
         }
         .padding(22)
@@ -491,5 +498,6 @@ struct OverviewDropFolderConfirmationSheet: View {
         .buttonStyle(.plain)
         .disabled(!selectable)
         .opacity(selectable ? 1.0 : 0.5)
+        .demoPointerTarget("picker-drive-\(option.drive.displayName)")
     }
 }
