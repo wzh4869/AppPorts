@@ -273831,6 +273831,4086 @@
           }
         }
       }
+    },
+    "APFS 子卷" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "وحدة تخزين APFS فرعية"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠠⠏⠠⠋⠠⠎ ⠠⠎⠥⠃⠧⠕⠇⠥⠍⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS-Subvolume"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS Subvolume"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS-subvolumo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subvolumen APFS"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous-volume APFS"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS उप-वॉल्यूम"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume APFS"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sottovolume APFS"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS サブボリューム"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS 하위 볼륨"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS-subvolume"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Podwolumin APFS"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subvolume APFS"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подтом APFS"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "โวลุ่มย่อย APFS"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS Alt Birimi"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ổ phụ APFS"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS 子卷"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS 子卷"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "APFS 孑卷"
+          }
+        }
+      }
+    },
+    "未知大小" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حجم غير معروف"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠥⠝⠅⠝⠕⠺⠝ ⠎⠊⠵⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unbekannte Größe"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unknown size"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nekonata grando"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamaño desconocido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Taille inconnue"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अज्ञात आकार"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ukuran tidak diketahui"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dimensione sconosciuta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "サイズ不明"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "알 수 없는 크기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onbekende grootte"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieznany rozmiar"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamanho desconhecido"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неизвестный размер"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่ทราบขนาด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bilinmeyen boyut"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không rõ dung lượng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未知大小"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未知大小"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "苿知汏小"
+          }
+        }
+      }
+    },
+    "无法访问「%@」对应的外置数据卷，请确认外置盘已连接并解锁后重试。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتعذر الوصول إلى وحدة تخزين البيانات الخارجية لـ \"%@\". تأكد من توصيل القرص الخارجي وإلغاء قفله ثم حاول مرة أخرى."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠥⠝⠁⠃⠇⠑ ⠞⠕ ⠁⠉⠉⠑⠎⠎ ⠞⠓⠑ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠁⠞⠁ ⠧⠕⠇⠥⠍⠑ ⠋⠕⠗ \"%@\"⠲ ⠠⠍⠁⠅⠑ ⠎⠥⠗⠑ ⠞⠓⠑ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑ ⠊⠎ ⠉⠕⠝⠝⠑⠉⠞⠑⠙ ⠁⠝⠙ ⠥⠝⠇⠕⠉⠅⠑⠙⠂ ⠞⠓⠑⠝ ⠞⠗⠽ ⠁⠛⠁⠊⠝⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf das externe Datenvolume für „%@“ kann nicht zugegriffen werden. Stellen Sie sicher, dass das externe Laufwerk verbunden und entsperrt ist, und versuchen Sie es erneut."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to access the external data volume for \"%@\". Make sure the external drive is connected and unlocked, then try again."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne eblas aliri la eksteran datumvolumon por \"%@\". Certigu, ke la ekstera disko estas konektita kaj malŝlosita, kaj reprovu."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede acceder al volumen de datos externo de «%@». Asegúrate de que el disco externo esté conectado y desbloqueado e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d'accéder au volume de données externe pour « %@ ». Vérifiez que le disque externe est connecté et déverrouillé, puis réessayez."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" के बाहरी डेटा वॉल्यूम तक पहुँच नहीं हो सकी। सुनिश्चित करें कि बाहरी ड्राइव जुड़ी और अनलॉक है, फिर पुनः प्रयास करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tidak dapat mengakses volume data eksternal untuk \"%@\". Pastikan drive eksternal terhubung dan tidak terkunci, lalu coba lagi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile accedere al volume dati esterno per \"%@\". Assicurati che il disco esterno sia collegato e sbloccato, quindi riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」に対応する外部データボリュームにアクセスできません。外付けドライブが接続され、ロック解除されていることを確認してからやり直してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@'에 해당하는 외장 데이터 볼륨에 접근할 수 없습니다. 외장 드라이브가 연결되고 잠금 해제되어 있는지 확인한 후 다시 시도하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen toegang tot het externe gegevensvolume voor '%@'. Zorg dat de externe schijf is aangesloten en ontgrendeld en probeer het opnieuw."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie można uzyskać dostępu do zewnętrznego woluminu danych dla „%@”. Upewnij się, że dysk zewnętrzny jest podłączony i odblokowany, a następnie spróbuj ponownie."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível acessar o volume de dados externo de \"%@\". Verifique se o disco externo está conectado e desbloqueado e tente novamente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удаётся получить доступ к внешнему тому данных для «%@». Убедитесь, что внешний диск подключён и разблокирован, затем повторите попытку."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่สามารถเข้าถึงโวลุ่มข้อมูลภายนอกของ \"%@\" ได้ โปรดตรวจสอบว่าเชื่อมต่อและปลดล็อกดิสก์ภายนอกแล้วลองอีกครั้ง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" için harici veri birimine erişilemiyor. Harici diskin bağlı ve kilidinin açık olduğundan emin olup yeniden deneyin."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Không thể truy cập ổ dữ liệu ngoài cho \"%@\". Hãy đảm bảo ổ ngoài đã kết nối và mở khóa rồi thử lại."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法访问「%@」对应的外置数据卷，请确认外置盘已连接并解锁后重试。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法存取「%@」對應的外接資料卷，請確認外接磁碟已連接並解鎖後重試。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "無法訪問「%@」對應の迯置數魪卷，請確認迯置盤巳連接並解鎖後重試。"
+          }
+        }
+      }
+    },
+    "目录「%@」当前正被以下进程占用（%@），已取消删除。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الدليل \"%@\" قيد الاستخدام حالياً بواسطة (%@). تم إلغاء الحذف."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠙⠊⠗⠑⠉⠞⠕⠗⠽ \"%@\" ⠊⠎ ⠉⠥⠗⠗⠑⠝⠞⠇⠽ ⠊⠝ ⠥⠎⠑ ⠃⠽ ⠐⠣%@⠐⠜⠲ ⠠⠙⠑⠇⠑⠞⠊⠕⠝ ⠓⠁⠎ ⠃⠑⠑⠝ ⠉⠁⠝⠉⠑⠇⠇⠑⠙⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Verzeichnis „%@“ wird derzeit verwendet von (%@). Der Löschvorgang wurde abgebrochen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Directory \"%@\" is currently in use by (%@). Deletion has been cancelled."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dosierujo \"%@\" estas nun uzata de (%@). Forigo estis nuligita."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El directorio «%@» está actualmente en uso por (%@). Se ha cancelado la eliminación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le répertoire « %@ » est actuellement utilisé par (%@). La suppression a été annulée."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "निर्देशिका \"%@\" वर्तमान में (%@) द्वारा उपयोग की जा रही है। हटाना रद्द कर दिया गया है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direktori \"%@\" sedang digunakan oleh (%@). Penghapusan dibatalkan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La directory \"%@\" è attualmente in uso da (%@). L'eliminazione è stata annullata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ディレクトリ「%@」は現在次のプロセスによって使用中のため（%@）、削除をキャンセルしました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' 디렉터리가 현재 다음 프로세스에서 사용 중이므로(%@) 삭제가 취소되었습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De map '%@' wordt momenteel gebruikt door (%@). Verwijderen is geannuleerd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Katalog „%@” jest obecnie używany przez (%@). Usuwanie zostało anulowane."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O diretório \"%@\" está em uso por (%@). A exclusão foi cancelada."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каталог «%@» сейчас используется (%@). Удаление отменено."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไดเรกทอรี \"%@\" กำลังถูกใช้งานโดย (%@) ยกเลิกการลบแล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" dizini şu anda (%@) tarafından kullanılıyor. Silme işlemi iptal edildi."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư mục \"%@\" hiện đang được sử dụng bởi (%@). Đã hủy thao tác xóa."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目录「%@」当前正被以下进程占用（%@），已取消删除。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目錄「%@」目前正被以下行程佔用（%@），已取消刪除。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目錄「%@」當前正被卪芐進程佔掦（%@），巳取洅刪蒢。"
+          }
+        }
+      }
+    },
+    "发现 1 个遗留数据卷（应用已卸载）" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم العثور على وحدة تخزين بيانات متبقية واحدة (تمت إزالة التطبيق)"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠼⠁ ⠇⠑⠋⠞⠕⠧⠑⠗ ⠙⠁⠞⠁ ⠧⠕⠇⠥⠍⠑ ⠋⠕⠥⠝⠙ ⠐⠣⠁⠏⠏ ⠥⠝⠊⠝⠎⠞⠁⠇⠇⠑⠙⠐⠜"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 verwaistes Datenvolume gefunden (App deinstalliert)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 leftover data volume found (app uninstalled)"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trovita 1 postlasita datumvolumo (aplikaĵo malinstalita)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se encontró 1 volumen de datos residual (app desinstalada)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 volume de données résiduel détecté (app désinstallée)"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 अवशिष्ट डेटा वॉल्यूम मिला (ऐप अनइंस्टॉल हो चुका है)"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ditemukan 1 volume data sisa (aplikasi sudah dihapus)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trovato 1 volume dati residuo (app disinstallata)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリ削除済みの残留データボリュームが 1 件見つかりました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱이 제거된 잔여 데이터 볼륨 1개 발견"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 achtergebleven gegevensvolume gevonden (app verwijderd)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Znaleziono 1 pozostały wolumin danych (aplikacja odinstalowana)"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 volume de dados residual encontrado (app desinstalado)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обнаружен 1 остаточный том данных (приложение удалено)"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "พบโวลุ่มข้อมูลที่เหลืออยู่ 1 รายการ (ถอนการติดตั้งแอปแล้ว)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 artık veri birimi bulundu (uygulama kaldırılmış)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phát hiện 1 ổ dữ liệu còn sót (ứng dụng đã gỡ cài đặt)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发现 1 个遗留数据卷（应用已卸载）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "發現 1 個遺留資料卷（應用已解除安裝）"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "發現 1 個遺留數魪卷（應掦巳卸載）"
+          }
+        }
+      }
+    },
+    "发现 %d 个已卸载应用的遗留数据卷" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم العثور على %d وحدات تخزين متبقية لتطبيقات محذوفة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ⠇⠑⠋⠞⠕⠧⠑⠗ ⠙⠁⠞⠁ ⠧⠕⠇⠥⠍⠑⠎ ⠋⠗⠕⠍ ⠥⠝⠊⠝⠎⠞⠁⠇⠇⠑⠙ ⠁⠏⠏⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d verwaiste Datenvolumes deinstallierter Apps"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d leftover data volumes from uninstalled apps"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d postlasitaj datumvolumoj de malinstalitaj aplikaĵoj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volúmenes de datos residuales de apps desinstaladas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volumes de données résiduels d'apps désinstallées"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अनइंस्टॉल किए गए ऐप्स के %d अवशिष्ट डेटा वॉल्यूम मिले"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volume data sisa dari aplikasi yang telah dihapus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volumi dati residui di app disinstallate"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除済みアプリの残留データボリュームが %d 件見つかりました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제거된 앱의 잔여 데이터 볼륨 %d개 발견"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d achtergebleven gegevensvolumes van verwijderde apps"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozostałe woluminy danych odinstalowanych aplikacji (%d)"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volumes de dados residuais de apps desinstalados"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Остаточные тома данных удалённых приложений (%d)"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "พบโวลุ่มข้อมูลที่เหลืออยู่ %d รายการจากแอปที่ถอนการติดตั้งแล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaldırılan uygulamalara ait %d artık veri birimi bulundu"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ổ dữ liệu còn sót từ các ứng dụng đã gỡ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "发现 %d 个已卸载应用的遗留数据卷"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "發現 %d 個已解除安裝應用的遺留資料卷"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "發現 %d 個巳卸載應掦の遺留數魪卷"
+          }
+        }
+      }
+    },
+    "%@ · 对应应用已卸载，共占用 %@，可查看并选择删除" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · تم إلغاء تثبيت التطبيق، يشغل %@. يمكنك المراجعة والحذف."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@  ·  ⠠⠓⠕⠎⠞ ⠁⠏⠏ ⠥⠝⠊⠝⠎⠞⠁⠇⠇⠑⠙⠂ ⠥⠎⠊⠝⠛ %@⠲ ⠠⠗⠑⠧⠊⠑⠺ ⠁⠝⠙ ⠉⠓⠕⠕⠎⠑ ⠞⠕ ⠙⠑⠇⠑⠞⠑⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Zugehörige App deinstalliert, belegt %@. Zur Auswahl löschen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Host app uninstalled, using %@. Review and choose to delete."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Rilata aplikaĵo malinstalita, uzas %@. Kontrolu kaj elektu por forigi."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · App desinstalada, ocupa %@. Puedes revisarlo y elegir eliminarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · App désinstallée, %@ utilisés. Vous pouvez vérifier et choisir de supprimer."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · संबंधित ऐप अनइंस्टॉल है, %@ उपयोग में। समीक्षा करें और हटाने के लिए चुनें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Aplikasi sudah dihapus, menggunakan %@. Periksa dan pilih untuk dihapus."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · App disinstallata, occupa %@. Puoi verificare e scegliere se eliminare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 対応アプリは削除済み（合計 %@）。内容を確認して削除できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 해당 앱이 제거됨 (%@ 사용 중). 확인 후 선택 삭제할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Bijbehorende app is verwijderd, gebruikt %@. Bekijk en kies om te verwijderen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Aplikacja została odinstalowana, zajmuje %@. Możesz przejrzeć i usunąć."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · App desinstalado, ocupando %@. Você pode revisar e escolher excluir."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Приложение удалено, занято %@. Можно просмотреть и удалить."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · ถอนการติดตั้งแอปแล้ว ใช้พื้นที่ %@ สามารถตรวจสอบและเลือกเพื่อลบได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · İlgili uygulama kaldırılmış, %@ kullanıyor. İnceleyip silebilirsiniz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Ứng dụng đã gỡ, đang dùng %@. Xem và chọn xóa."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 对应应用已卸载，共占用 %@，可查看并选择删除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 對應應用已解除安裝，共佔用 %@，可檢視並選擇刪除"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 對應應掦巳卸載，共佔掦 %@，可查看並選擇刪蒢"
+          }
+        }
+      }
+    },
+    "%@ 等 · 对应应用已卸载，共占用 %@，可查看并选择删除" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ وغيرها · التطبيقات محذوفة، تشغل %@ إجمالاً. راجع واختر ما تريد حذفه."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@⠂ ⠑⠞⠉⠲  ·  ⠠⠓⠕⠎⠞ ⠁⠏⠏⠎ ⠥⠝⠊⠝⠎⠞⠁⠇⠇⠑⠙⠂ ⠥⠎⠊⠝⠛ %@ ⠞⠕⠞⠁⠇⠲ ⠠⠗⠑⠧⠊⠑⠺ ⠁⠝⠙ ⠉⠓⠕⠕⠎⠑ ⠞⠕ ⠙⠑⠇⠑⠞⠑⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ usw. · Apps deinstalliert, insgesamt %@ belegt. Auswählen und löschen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, etc. · Host apps uninstalled, using %@ total. Review and choose to delete."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ k.a. · Aplikaĵoj malinstalitaj, sume %@. Elektu por forigi."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, etc. · Apps desinstaladas, ocupan %@ en total. Revísalos y elige cuáles eliminar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, etc. · Apps désinstallées, %@ au total. Vérifiez et choisissez ceux à supprimer."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ आदि · संबंधित ऐप्स अनइंस्टॉल हैं, कुल %@ उपयोग में। चुनकर हटाएँ।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, dll. · Aplikasi sudah dihapus, total %@. Periksa dan pilih untuk dihapus."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ecc. · App disinstallate, %@ in totale. Verifica e scegli cosa eliminare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ほか · 対応アプリは削除済み（合計 %@）。一覧から選択して削除できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 등 · 해당 앱들이 제거됨 (총 %@). 확인 후 선택 삭제할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ enz. · Apps zijn verwijderd, totaal %@ gebruikt. Selecteer om te verwijderen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ i inne · Aplikacje odinstalowane, łącznie %@. Wybierz woluminy do usunięcia."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ e outros · Apps desinstalados, ocupando %@ no total. Revise e escolha excluir."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ и др. · Приложения удалены, всего занято %@. Выберите тома для удаления."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ และอื่นๆ · ถอนการติดตั้งแอปแล้ว ใช้พื้นที่รวม %@ ตรวจสอบและเลือกเพื่อลบได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vb. · Uygulamalar kaldırılmış, toplam %@ kullanılıyor. Seçip silebilirsiniz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, v.v. · Ứng dụng đã gỡ, tổng cộng %@. Xem và chọn để xóa."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 等 · 对应应用已卸载，共占用 %@，可查看并选择删除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 等 · 對應應用已解除安裝，共佔用 %@，可檢視並選擇刪除"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 等 · 對應應掦巳卸載，共佔掦 %@，可查看並選擇刪蒢"
+          }
+        }
+      }
+    },
+    "%@ · 对应应用已卸载，可查看并选择删除" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · تم إلغاء تثبيت التطبيق. يمكنك المراجعة والحذف."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@  ·  ⠠⠓⠕⠎⠞ ⠁⠏⠏ ⠥⠝⠊⠝⠎⠞⠁⠇⠇⠑⠙⠲ ⠠⠗⠑⠧⠊⠑⠺ ⠁⠝⠙ ⠉⠓⠕⠕⠎⠑ ⠞⠕ ⠙⠑⠇⠑⠞⠑⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Zugehörige App deinstalliert. Zur Auswahl löschen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Host app uninstalled. Review and choose to delete."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Rilata aplikaĵo malinstalita. Kontrolu kaj elektu por forigi."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · La app fue desinstalada. Puedes revisarlo y elegir eliminarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · L'app a été désinstallée. Vous pouvez vérifier et supprimer."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · संबंधित ऐप अनइंस्टॉल है। समीक्षा करें और हटाने के लिए चुनें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Aplikasi sudah dihapus. Periksa dan pilih untuk dihapus."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · App disinstallata. Puoi verificare e scegliere se eliminare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 対応アプリは削除済みです。確認して削除できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 해당 앱이 제거되었습니다. 확인 후 삭제할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Bijbehorende app is verwijderd. Bekijk en kies om te verwijderen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Aplikacja została odinstalowana. Możesz przejrzeć i usunąć."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · App desinstalado. Você pode revisar e escolher excluir."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Приложение удалено. Можно просмотреть и удалить."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · ถอนการติดตั้งแอปแล้ว สามารถตรวจสอบและเลือกเพื่อลบได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · İlgili uygulama kaldırılmış. İnceleyip silebilirsiniz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Ứng dụng đã gỡ. Xem và chọn để xóa."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 对应应用已卸载，可查看并选择删除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 對應應用已解除安裝，可檢視並選擇刪除"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 對應應掦巳卸載，可查看並選擇刪蒢"
+          }
+        }
+      }
+    },
+    "%@ 等 · 对应应用已卸载，可查看并选择删除" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ وغيرها · التطبيقات محذوفة. راجع واختر ما تريد حذفه."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@⠂ ⠑⠞⠉⠲  ·  ⠠⠓⠕⠎⠞ ⠁⠏⠏⠎ ⠥⠝⠊⠝⠎⠞⠁⠇⠇⠑⠙⠲ ⠠⠗⠑⠧⠊⠑⠺ ⠁⠝⠙ ⠉⠓⠕⠕⠎⠑ ⠞⠕ ⠙⠑⠇⠑⠞⠑⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ usw. · Zugehörige Apps deinstalliert. Auswählen und löschen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, etc. · Host apps uninstalled. Review and choose to delete."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ k.a. · Aplikaĵoj malinstalitaj. Kontrolu kaj elektu por forigi."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, etc. · Apps desinstaladas. Revísalos y elige cuáles eliminar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, etc. · Apps désinstallées. Vérifiez et choisissez ceux à supprimer."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ आदि · संबंधित ऐप्स अनइंस्टॉल हैं। समीक्षा करें और चुनकर हटाएँ।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, dll. · Aplikasi sudah dihapus. Periksa dan pilih untuk dihapus."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ecc. · App disinstallate. Verifica e scegli cosa eliminare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ほか · 対応アプリは削除済みです。一覧から選択して削除できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 등 · 해당 앱들이 제거되었습니다. 확인 후 선택 삭제할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ enz. · Bijbehorende apps zijn verwijderd. Bekijk en selecteer om te verwijderen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ i inne · Aplikacje odinstalowane. Wybierz woluminy do usunięcia."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ e outros · Apps desinstalados. Revise e escolha quais excluir."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ и др. · Приложения удалены. Выберите тома для удаления."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ และอื่นๆ · ถอนการติดตั้งแอปแล้ว ตรวจสอบและเลือกเพื่อลบได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ vb. · İlgili uygulamalar kaldırılmış. İnceleyip seçerek silebilirsiniz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, v.v. · Các ứng dụng đã gỡ. Xem và chọn để xóa."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 等 · 对应应用已卸载，可查看并选择删除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 等 · 對應應用已解除安裝，可檢視並選擇刪除"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 等 · 對應應掦巳卸載，可查看並選擇刪蒢"
+          }
+        }
+      }
+    },
+    "选择删除" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحديد للحذف"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠎⠑⠇⠑⠉⠞ ⠞⠕ ⠠⠙⠑⠇⠑⠞⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Löschen wählen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select to Delete"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elekti por forigi"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleccionar para eliminar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionner"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हटाने के लिए चुनें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilih untuk Hapus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleziona ed elimina"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択して削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택 삭제"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecteer om te verwijderen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz do usunięcia"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecionar para excluir"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать и удалить"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกเพื่อลบ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silmek için seç"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chọn để xóa"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择删除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇刪除"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選擇刪蒢"
+          }
+        }
+      }
+    },
+    "管理遗留数据卷" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إدارة وحدات تخزين البيانات المتبقية"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠍⠁⠝⠁⠛⠑ ⠠⠇⠑⠋⠞⠕⠧⠑⠗ ⠠⠙⠁⠞⠁ ⠠⠧⠕⠇⠥⠍⠑⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwaiste Datenvolumes verwalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manage Leftover Data Volumes"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Administri postlasitajn datumvolumojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestionar volúmenes de datos residuales"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gérer les volumes de données résiduels"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अवशिष्ट डेटा वॉल्यूम प्रबंधित करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kelola Volume Data Sisa"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gestisci volumi dati residui"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残留データボリュームを管理"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잔여 데이터 볼륨 관리"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Achtergebleven gegevensvolumes beheren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zarządzaj pozostałymi woluminami danych"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gerenciar volumes de dados residuais"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Управление остаточными томами данных"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "จัดการโวลุ่มข้อมูลที่เหลืออยู่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artık Veri Birimlerini Yönet"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quản lý ổ dữ liệu còn sót"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理遗留数据卷"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理遺留資料卷"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "管理遺留數魪卷"
+          }
+        }
+      }
+    },
+    "以下数据卷对应的应用已卸载。请选择要永久删除的数据卷；删除前会再次弹窗确认，删完后不可恢复。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت إزالة التطبيقات المرتبطة بوحدات تخزين البيانات التالية. حدد الوحدات المراد حذفها نهائياً؛ ستتأكد مرة أخرى قبل الحذف، ولا يمكن استعادة البيانات بعده."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠑ ⠓⠕⠎⠞ ⠁⠏⠏⠎ ⠋⠕⠗ ⠞⠓⠑⠎⠑ ⠙⠁⠞⠁ ⠧⠕⠇⠥⠍⠑⠎ ⠓⠁⠧⠑ ⠃⠑⠑⠝ ⠥⠝⠊⠝⠎⠞⠁⠇⠇⠑⠙⠲ ⠠⠎⠑⠇⠑⠉⠞ ⠞⠓⠑ ⠧⠕⠇⠥⠍⠑⠎ ⠞⠕ ⠏⠑⠗⠍⠁⠝⠑⠝⠞⠇⠽ ⠙⠑⠇⠑⠞⠑⠆ ⠽⠕⠥ ⠺⠊⠇⠇ ⠉⠕⠝⠋⠊⠗⠍ ⠁⠛⠁⠊⠝ ⠃⠑⠋⠕⠗⠑ ⠙⠑⠇⠑⠞⠊⠕⠝⠂ ⠁⠝⠙ ⠙⠑⠇⠑⠞⠑⠙ ⠙⠁⠞⠁ ⠉⠁⠝⠝⠕⠞ ⠃⠑ ⠗⠑⠉⠕⠧⠑⠗⠑⠙⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die zugehörigen Apps dieser Datenvolumes wurden deinstalliert. Wählen Sie die Volumes zum dauerhaften Löschen aus; vor dem Löschen folgt eine weitere Bestätigung, und gelöschte Daten sind unwiederbringlich."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The host apps for these data volumes have been uninstalled. Select the volumes to permanently delete; you will confirm again before deletion, and deleted data cannot be recovered."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La aplikaĵoj por ĉi tiuj datumvolumoj estis malinstalitaj. Elektu la volumojn por konstante forigi; vi rekonfirmos antaŭ forigo kaj datumoj ne estos restaŭreblaj."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las aplicaciones de estos volúmenes de datos fueron desinstaladas. Selecciona los que deseas eliminar permanentemente; confirmarás de nuevo antes de borrarlos y no se podrán recuperar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les applications associées à ces volumes ont été désinstallées. Sélectionnez ceux à supprimer définitivement ; une seconde confirmation sera demandée et la suppression est irréversible."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इन डेटा वॉल्यूम से जुड़े ऐप अनइंस्टॉल हो चुके हैं। स्थायी रूप से हटाने के लिए वॉल्यूम चुनें; हटाने से पहले एक और पुष्टि होगी और हटाया गया डेटा वापस नहीं मिलेगा।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikasi untuk volume data ini telah dihapus. Pilih volume yang akan dihapus permanen; Anda akan diminta konfirmasi ulang sebelum penghapusan dan data tidak dapat dipulihkan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le app associate a questi volumi dati sono state disinstallate. Seleziona i volumi da eliminare definitivamente; confermerai di nuovo prima dell'eliminazione e i dati non saranno recuperabili."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以下のデータボリュームに対応するアプリはアンインストールされています。完全に削除するボリュームを選択してください。削除前にもう一度確認が表示され、削除後は復元できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아래 데이터 볼륨에 해당하는 앱이 제거되었습니다. 영구 삭제할 볼륨을 선택하세요. 삭제 전 한 번 더 확인하며, 삭제 후에는 복구할 수 없습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De bijbehorende apps van deze gegevensvolumes zijn verwijderd. Selecteer welke volumes je definitief wilt verwijderen; je bevestigt vooraf nogmaals en verwijderde gegevens zijn niet te herstellen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikacje powiązane z tymi woluminami zostały odinstalowane. Wybierz woluminy do trwałego usunięcia; przed usunięciem pojawi się kolejne potwierdzenie, a danych nie będzie można odzyskać."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os apps correspondentes a estes volumes foram desinstalados. Selecione os volumes para excluir permanentemente; haverá outra confirmação antes de apagar e não será possível recuperar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приложения для этих томов данных были удалены. Выберите тома для безвозвратного удаления; перед удалением появится повторное подтверждение, и восстановить данные будет невозможно."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แอปที่เชื่อมโยงกับโวลุ่มข้อมูลเหล่านี้ถูกถอนการติดตั้งแล้ว เลือกโวลุ่มที่ต้องการลบถาวร ระบบจะให้ยืนยันอีกครั้งก่อนลบ และไม่สามารถกู้คืนได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu veri birimlerine ait uygulamalar kaldırılmış. Kalıcı olarak silmek istediklerinizi seçin; silmeden önce tekrar onay istenir ve silinen veriler geri getirilemez."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ứng dụng của các ổ dữ liệu sau đã bị gỡ cài đặt. Chọn các ổ cần xóa vĩnh viễn; bạn sẽ xác nhận lại trước khi xóa và dữ liệu đã xóa không thể khôi phục."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以下数据卷对应的应用已卸载。请选择要永久删除的数据卷；删除前会再次弹窗确认，删完后不可恢复。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以下資料卷對應的應用已解除安裝。請選擇要永久刪除的資料卷；刪除前會再次彈窗確認，刪完後無法復原。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "卪芐數魪卷對應の應掦巳卸載。請選擇要苤久刪蒢の數魪卷；刪蒢前徻卌次彈窗確認，刪完後吥可恢復。"
+          }
+        }
+      }
+    },
+    "已选 %d / %d 项（约 %@）" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تحديد %d من %d (حوالي %@)"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ⠕⠋ %d ⠎⠑⠇⠑⠉⠞⠑⠙ ⠐⠣⠁⠏⠏⠗⠕⠭⠲ %@⠐⠜"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d von %d ausgewählt (ca. %@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d of %d selected (approx. %@)"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d el %d elektitaj (ĉ. %@)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d de %d seleccionados (aprox. %@)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d sur %d sélectionnés (env. %@)"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d / %d चयनित (लगभग %@)"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d dari %d dipilih (sekitar %@)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d di %d selezionati (circa %@)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d / %d 件を選択中（約 %@）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d / %d개 선택됨(약 %@)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d van %d geselecteerd (ongeveer %@)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybrano %d z %d (ok. %@)"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d de %d selecionados (aprox. %@)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрано %d из %d (около %@)"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกแล้ว %d / %d รายการ (ประมาณ %@)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d / %d seçildi (yaklaşık %@)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã chọn %d / %d mục (khoảng %@)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已选 %d / %d 项（约 %@）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已選 %d / %d 項（約 %@）"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "巳選 %d / %d 項（約 %@）"
+          }
+        }
+      }
+    },
+    "已选 %d / %d 项" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تحديد %d من %d"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ⠕⠋ %d ⠎⠑⠇⠑⠉⠞⠑⠙"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d von %d ausgewählt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d of %d selected"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d el %d elektitaj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d de %d seleccionados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d sur %d sélectionnés"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d / %d चयनित"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d dari %d dipilih"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d di %d selezionati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d / %d 件を選択中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d / %d개 선택됨"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d van %d geselecteerd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybrano %d z %d"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d de %d selecionados"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрано %d из %d"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เลือกแล้ว %d / %d รายการ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d / %d seçildi"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã chọn %d / %d mục"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已选 %d / %d 项"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已選 %d / %d 項"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "巳選 %d / %d 項"
+          }
+        }
+      }
+    },
+    "删除所选 (%d)" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف المحدد (%d)"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠙⠑⠇⠑⠞⠑ ⠠⠎⠑⠇⠑⠉⠞⠑⠙ ⠐⠣%d⠐⠜"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auswahl löschen (%d)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Selected (%d)"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forigi elektitajn (%d)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar seleccionados (%d)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer la sélection (%d)"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चयनित हटाएँ (%d)"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus yang Dipilih (%d)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina selezionati (%d)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択項目を削除 (%d)"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택 항목 삭제 (%d)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geselecteerde verwijderen (%d)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń wybrane (%d)"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluir selecionados (%d)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить выбранные (%d)"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลบที่เลือก (%d)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçilenleri Sil (%d)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa đã chọn (%d)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除所选 (%d)"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除所選 (%d)"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪蒢所選 (%d)"
+          }
+        }
+      }
+    },
+    "永久删除遗留数据卷？" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف وحدة تخزين البيانات المتبقية نهائياً؟"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠏⠑⠗⠍⠁⠝⠑⠝⠞⠇⠽ ⠙⠑⠇⠑⠞⠑ ⠇⠑⠋⠞⠕⠧⠑⠗ ⠙⠁⠞⠁ ⠧⠕⠇⠥⠍⠑⠦"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwaistes Datenvolume dauerhaft löschen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanently delete leftover data volume?"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĉu konstante forigi la postlasitan datumvolumon?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar permanentemente el volumen de datos residual?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer définitivement le volume de données résiduel ?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "क्या अवशिष्ट डेटा वॉल्यूम को स्थायी रूप से हटाएं?"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus permanen volume data sisa?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminare definitivamente il volume dati residuo?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残留データボリュームを完全に削除しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잔여 데이터 볼륨을 영구적으로 삭제하시겠습니까?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Achtergebleven gegevensvolume definitief verwijderen?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trwale usunąć pozostały wolumin danych?"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluir permanentemente o volume de dados residual?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить остаточный том данных безвозвратно?"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลบโวลุ่มข้อมูลที่เหลืออยู่อย่างถาวรหรือไม่?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artık veri birimi kalıcı olarak silinsin mi?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa vĩnh viễn ổ dữ liệu còn sót?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永久删除遗留数据卷？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永久刪除遺留資料卷？"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "苤久刪蒢遺留數魪卷？"
+          }
+        }
+      }
+    },
+    "永久删除 %d 个遗留数据卷？" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف %d وحدات تخزين بيانات متبقية نهائياً؟"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠏⠑⠗⠍⠁⠝⠑⠝⠞⠇⠽ ⠙⠑⠇⠑⠞⠑ %d ⠇⠑⠋⠞⠕⠧⠑⠗ ⠙⠁⠞⠁ ⠧⠕⠇⠥⠍⠑⠎⠦"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d verwaiste Datenvolumes dauerhaft löschen?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanently delete %d leftover data volumes?"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĉu konstante forigi %d postlasitajn datumvolumojn?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Eliminar permanentemente %d volúmenes de datos residuales?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer définitivement %d volumes de données résiduels ?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "क्या %d अवशिष्ट डेटा वॉल्यूम को स्थायी रूप से हटाएं?"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus permanen %d volume data sisa?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminare definitivamente %d volumi dati residui?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 件の残留データボリュームを完全に削除しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잔여 데이터 볼륨 %d개를 영구 삭제하시겠습니까?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d achtergebleven gegevensvolumes definitief verwijderen?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trwale usunąć %d pozostałych woluminów danych?"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluir permanentemente %d volumes de dados residuais?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить %d остаточных томов данных безвозвратно?"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลบโวลุ่มข้อมูลที่เหลืออยู่ %d รายการอย่างถาวรหรือไม่?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d artık veri birimi kalıcı olarak silinsin mi?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa vĩnh viễn %d ổ dữ liệu còn sót?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永久删除 %d 个遗留数据卷？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永久刪除 %d 個遺留資料卷？"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "苤久刪蒢 %d 個遺留數魪卷？"
+          }
+        }
+      }
+    },
+    "共 %d 个遗留数据卷，合计约 %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إجمالي %d وحدات تخزين بيانات متبقية، حوالي %@"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ⠇⠑⠋⠞⠕⠧⠑⠗ ⠙⠁⠞⠁ ⠧⠕⠇⠥⠍⠑⠎ ⠊⠝ ⠞⠕⠞⠁⠇⠂ ⠁⠏⠏⠗⠕⠭⠲ %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insgesamt %d verwaiste Datenvolumes, ca. %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d leftover data volumes in total, approx. %@"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entute %d postlasitaj datumvolumoj, ĉ. %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volúmenes de datos residuales en total, aprox. %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volumes de données résiduels au total, env. %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कुल %d अवशिष्ट डेटा वॉल्यूम, लगभग %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total %d volume data sisa, sekitar %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volumi dati residui in totale, circa %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合計 %d 件の残留データボリューム（合計約 %@）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "총 %d개의 잔여 데이터 볼륨(합계 약 %@)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In totaal %d achtergebleven gegevensvolumes, ongeveer %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Łącznie %d pozostałych woluminów danych, ok. %@"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volumes de dados residuais no total, aprox. %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всего %d остаточных томов данных, около %@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "โวลุ่มข้อมูลที่เหลืออยู่ทั้งหมด %d รายการ รวมประมาณ %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toplam %d artık veri birimi, yaklaşık %@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tổng cộng %d ổ dữ liệu còn sót, khoảng %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共 %d 个遗留数据卷，合计约 %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共 %d 個遺留資料卷，合計約 %@"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共 %d 個遺留數魪卷，匼計約 %@"
+          }
+        }
+      }
+    },
+    "共 %d 个遗留数据卷" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إجمالي %d وحدات تخزين بيانات متبقية"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ⠇⠑⠋⠞⠕⠧⠑⠗ ⠙⠁⠞⠁ ⠧⠕⠇⠥⠍⠑⠎ ⠊⠝ ⠞⠕⠞⠁⠇"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Insgesamt %d verwaiste Datenvolumes"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d leftover data volumes in total"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entute %d postlasitaj datumvolumoj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volúmenes de datos residuales en total"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volumes de données résiduels au total"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "कुल %d अवशिष्ट डेटा वॉल्यूम"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Total %d volume data sisa"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volumi dati residui in totale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合計 %d 件の残留データボリューム"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "총 %d개의 잔여 데이터 볼륨"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In totaal %d achtergebleven gegevensvolumes"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Łącznie %d pozostałych woluminów danych"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volumes de dados residuais no total"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Всего %d остаточных томов данных"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "โวลุ่มข้อมูลที่เหลืออยู่ทั้งหมด %d รายการ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toplam %d artık veri birimi"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tổng cộng %d ổ dữ liệu còn sót"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共 %d 个遗留数据卷"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共 %d 個遺留資料卷"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共 %d 個遺留數魪卷"
+          }
+        }
+      }
+    },
+    "不会将数据迁回本机；外置卷与其中全部数据将立即永久销毁，删完后没有任何备份也无法恢复。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لن يتم استرداد البيانات إلى جهاز Mac؛ سيتم تدمير وحدة التخزين الخارجية وكل ما بداخلها نهائياً دون أي نسخة احتياطية أو إمكانية للاستعادة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠙⠁⠞⠁ ⠺⠊⠇⠇ ⠠⠝⠠⠕⠠⠞ ⠃⠑ ⠗⠑⠎⠞⠕⠗⠑⠙ ⠞⠕ ⠞⠓⠊⠎ ⠠⠍⠁⠉⠆ ⠞⠓⠑ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠧⠕⠇⠥⠍⠑ ⠁⠝⠙ ⠑⠧⠑⠗⠽⠞⠓⠊⠝⠛ ⠊⠝⠎⠊⠙⠑ ⠊⠞ ⠺⠊⠇⠇ ⠃⠑ ⠏⠑⠗⠍⠁⠝⠑⠝⠞⠇⠽ ⠙⠑⠎⠞⠗⠕⠽⠑⠙ ⠺⠊⠞⠓ ⠝⠕ ⠃⠁⠉⠅⠥⠏ ⠁⠝⠙ ⠝⠕ ⠗⠑⠉⠕⠧⠑⠗⠽⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Daten werden NICHT auf diesen Mac zurückkopiert; das externe Volume und alle darin enthaltenen Daten werden sofort unwiderruflich ohne Backup gelöscht."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data will NOT be restored to this Mac; the external volume and everything inside it will be permanently destroyed with no backup and no recovery."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datumoj NE estos restaŭritaj al ĉi tiu Mac; la ekstera volumo kaj ĉio en ĝi estos tuj konstante detruitaj sen savkopio aŭ reakiro."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los datos NO se devolverán a este Mac; el volumen externo y todo su contenido se destruirán de forma permanente, sin copias de seguridad ni recuperación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les données ne seront PAS rapatriées sur ce Mac ; le volume externe et tout son contenu seront détruits définitivement, sans sauvegarde ni récupération possible."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "डेटा इस Mac पर वापस नहीं लाया जाएगा; बाहरी वॉल्यूम और उसके अंदर का सारा डेटा बिना किसी बैकअप के तुरंत स्थायी रूप से नष्ट कर दिया जाएगा।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data TIDAK akan dikembalikan ke Mac ini; volume eksternal beserta seluruh isinya akan langsung dimusnahkan permanen tanpa cadangan atau pemulihan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I dati NON verranno ripristinati su questo Mac; il volume esterno e tutto il suo contenuto verranno distrutti per sempre, senza backup né ripristino."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "データは Mac 本体に復元されません。外付けボリュームと内部のすべてのデータは即座に完全消去され、バックアップや復旧手段は残りません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데이터를 Mac으로 되돌리지 않습니다. 외장 볼륨과 내부의 모든 데이터가 즉시 영구 파기되며 백업이나 복구가 불가능합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gegevens worden NIET teruggezet naar deze Mac; het externe volume en alle inhoud worden direct definitief gewist zonder back-up of herstel."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dane NIE zostaną przywrócone na tego Maca; zewnętrzny wolumin i cała jego zawartość zostaną natychmiast trwale zniszczone bez kopii zapasowej."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os dados NÃO serão restaurados para este Mac; o volume externo e tudo dentro dele serão destruídos permanentemente, sem backup e sem recuperação."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Данные НЕ будут перенесены обратно на Mac; внешний том и всё его содержимое будут немедленно уничтожены без резервной копии и возможности восстановления."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "จะไม่ย้ายข้อมูลกลับมายังเครื่อง Mac นี้ โวลุ่มภายนอกและข้อมูลทั้งหมดภายในจะถูกทำลายถาวรทันทีโดยไม่มีสำรองข้อมูลและกู้คืนไม่ได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veriler bu Mac'e geri taşınmaz; harici birim ve içindeki tüm veriler hiçbir yedek bırakmadan anında kalıcı olarak yok edilir."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu sẽ KHÔNG được chép lại về Mac; ổ ngoài và toàn bộ dữ liệu bên trong sẽ bị hủy vĩnh viễn ngay lập tức, không có bản sao lưu hay khôi phục."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不会将数据迁回本机；外置卷与其中全部数据将立即永久销毁，删完后没有任何备份也无法恢复。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不會將資料遷回本機；外接卷與其中全部資料將立即永久銷毀，刪完後沒有任何備份也無法復原。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "吥徻將數魪遷回本機；迯置卷與其狆洤部數魪將立即苤久銷毀，刪完後沒洧任何備份乜無法恢復。"
+          }
+        }
+      }
+    },
+    "同时清理 AppPorts 挂载记录、外置快捷方式与自动挂载配置；若本地路径仍有残余文件不会被删除。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيتم أيضاً مسح سجلات تركيب AppPorts والاختصارات الخارجية والتركيب التلقائي؛ ولن تُحذف أي ملفات محلية متبقية في المسار الأصلي."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠍⠕⠥⠝⠞ ⠗⠑⠉⠕⠗⠙⠎⠂ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠎⠓⠕⠗⠞⠉⠥⠞⠎⠂ ⠁⠝⠙ ⠁⠥⠞⠕⠤⠍⠕⠥⠝⠞ ⠎⠑⠞⠞⠊⠝⠛⠎ ⠺⠊⠇⠇ ⠁⠇⠎⠕ ⠃⠑ ⠗⠑⠍⠕⠧⠑⠙⠆ ⠁⠝⠽ ⠗⠑⠍⠁⠊⠝⠊⠝⠛ ⠇⠕⠉⠁⠇ ⠋⠊⠇⠑⠎ ⠁⠞ ⠞⠓⠑ ⠕⠗⠊⠛⠊⠝⠁⠇ ⠏⠁⠞⠓ ⠺⠊⠇⠇ ⠃⠑ ⠇⠑⠋⠞ ⠥⠝⠞⠕⠥⠉⠓⠑⠙⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einträge in AppPorts, externe Verknüpfungen und das automatische Einhängen werden ebenfalls entfernt; eventuell lokal verbliebene Dateien bleiben erhalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts mount records, external shortcuts, and auto-mount settings will also be removed; any remaining local files at the original path will be left untouched."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts-surmetaj registroj, eksteraj ŝparvojoj kaj aŭtomata surmetado ankaŭ estos forigitaj; eventualaj restantaj lokaj dosieroj restos netuŝitaj."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También se eliminarán el registro de montaje de AppPorts, los accesos directos externos y el montaje automático; los archivos locales restantes no se borrarán."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les journaux de montage AppPorts, les raccourcis externes et le montage automatique seront également supprimés ; d'éventuels fichiers locaux restants seront conservés."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts माउंट रिकॉर्ड, बाहरी शॉर्टकट और ऑटो-माउंट सेटिंग्स भी हटा दी जाएँगी; मूल स्थानीय पथ पर बची हुई फ़ाइलें नहीं हटाई जाएँगी।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catatan mount AppPorts, pintasan eksternal, dan konfigurasi auto-mount juga akan dihapus; file lokal yang tersisa di jalur asli tidak akan dihapus."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verranno rimossi anche il registro di montaggio di AppPorts, i collegamenti esterni e il montaggio automatico; eventuali file locali residui non verranno toccati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts のマウント記録、外部ショートカット、自動マウント設定も削除されます。元のローカルパスにファイルが残っている場合は削除されません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts 마운트 기록, 외장 단축 아이콘 및 자동 마운트 설정도 함께 정리됩니다. 로컬 경로에 남은 파일은 삭제되지 않습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts-koppelrecords, externe snelkoppelingen en automatisch aankoppelen worden ook verwijderd; eventuele resterende lokale bestanden blijven behouden."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wpisy montowania AppPorts, skróty zewnętrzne i automatyczne montowanie również zostaną usunięte; ewentualne pozostałe pliki lokalne pozostaną nienaruszone."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registros de montagem do AppPorts, atalhos externos e montagem automática também serão removidos; arquivos locais restantes no caminho original não serão apagados."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Записи монтирования AppPorts, внешние ярлыки и автоподключение также будут удалены; оставшиеся локальные файлы затронуты не будут."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รายการเมานต์ของ AppPorts ทางลัดภายนอก และการตั้งค่าเมานต์อัตโนมัติจะถูกลบออกด้วย แต่ไฟล์ที่ยังเหลืออยู่ในเครื่องจะไม่ถูกลบ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts bağlama kayıtları, harici kısayollar ve otomatik bağlama ayarları da temizlenir; yerel yolda kalan dosyalar varsa silinmez."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các bản ghi gắn kết AppPorts, lối tắt ngoài và cấu hình tự động gắn cũng sẽ bị xóa; các tệp cục bộ còn lại ở đường dẫn gốc sẽ được giữ nguyên."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同时清理 AppPorts 挂载记录、外置快捷方式与自动挂载配置；若本地路径仍有残余文件不会被删除。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同時清理 AppPorts 掛載記錄、外接捷徑與自動掛載設定；若本機路徑仍有殘餘檔案不會被刪除。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同時清理 AppPorts 掛載記錄、迯置赽捷方式與自動掛載配置；若本地路徑仍洧殘餘文件吥徻被刪蒢。"
+          }
+        }
+      }
+    },
+    "删完就没有了！请确认你不再需要以下遗留数据卷中的任何历史数据：" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بمجرد الحذف، ستفقد البيانات إلى الأبد! تأكد من أنك لم تعد بحاجة إلى أي بيانات تاريخية داخل:"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠕⠝⠉⠑ ⠙⠑⠇⠑⠞⠑⠙⠂ ⠊⠞ ⠊⠎ ⠛⠕⠝⠑ ⠋⠕⠗⠑⠧⠑⠗⠖ ⠠⠉⠕⠝⠋⠊⠗⠍ ⠽⠕⠥ ⠝⠕ ⠇⠕⠝⠛⠑⠗ ⠝⠑⠑⠙ ⠁⠝⠽ ⠓⠊⠎⠞⠕⠗⠊⠉⠁⠇ ⠙⠁⠞⠁ ⠊⠝⠎⠊⠙⠑⠒"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem Löschen ist alles endgültig verloren! Bestätigen Sie, dass Sie keine historischen Daten mehr benötigen aus:"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Once deleted, it is gone forever! Confirm you no longer need any historical data inside:"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post forigo, ĉio estos por ĉiam perdita! Konfirmu, ke vi ne plu bezonas historiajn datumojn en:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una vez eliminado, desaparecerá para siempre. Confirma que ya no necesitas ningún dato histórico de:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois supprimé, tout disparaît définitivement ! Confirmez que vous n'avez plus besoin des données suivantes :"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "हटाने के बाद डेटा हमेशा के लिए खत्म हो जाएगा! पुष्टि करें कि आपको इनमें से किसी भी पुराने डेटा की आवश्यकता नहीं है:"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setelah dihapus, semuanya hilang selamanya! Pastikan Anda tidak lagi memerlukan data riwayat di:"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una volta eliminati, i dati spariranno per sempre! Conferma di non avere più bisogno dei dati storici in:"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除すると二度と戻りません！以下の残留データボリューム内の履歴データが不要であることを確認してください："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "삭제하면 완전히 사라집니다! 아래 잔여 데이터 볼륨의 과거 데이터가 더 이상 필요하지 않은지 확인하세요:"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na verwijdering is alles voorgoed verdwenen! Bevestig dat je geen historische gegevens meer nodig hebt uit:"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po usunięciu wszystko przepadnie na zawsze! Potwierdź, że nie potrzebujesz już żadnych danych z:"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depois de excluir, tudo desaparece para sempre! Confirme que não precisa mais de nenhum dado histórico em:"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "После удаления данные исчезнут навсегда! Убедитесь, что вам больше не нужны данные из следующих томов:"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลบแล้วจะหายไปถาวร! โปรดยืนยันว่าคุณไม่ต้องการข้อมูลเก่าใดๆ ในโวลุ่มต่อไปนี้อีก:"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silindikten sonra her şey kalıcı olarak yok olur! Aşağıdaki birimlerdeki hiçbir eski veriye ihtiyacınız olmadığını onaylayın:"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa xong là mất hẳn! Hãy xác nhận bạn không còn cần bất kỳ dữ liệu lịch sử nào trong:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删完就没有了！请确认你不再需要以下遗留数据卷中的任何历史数据："
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪完就沒有了！請確認你不再需要以下遺留資料卷中的任何歷史資料："
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪完僦沒洧孒！請確認伱吥卌需要卪芐遺留數魪卷狆の任何曆史數魪："
+          }
+        }
+      }
+    },
+    "我已了解数据将被永久删除且无法恢复" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أفهم أن البيانات سيتم حذفها نهائياً ولا يمكن استعادتها"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠊ ⠥⠝⠙⠑⠗⠎⠞⠁⠝⠙ ⠞⠓⠑ ⠙⠁⠞⠁ ⠺⠊⠇⠇ ⠃⠑ ⠏⠑⠗⠍⠁⠝⠑⠝⠞⠇⠽ ⠙⠑⠇⠑⠞⠑⠙ ⠁⠝⠙ ⠉⠁⠝⠝⠕⠞ ⠃⠑ ⠗⠑⠉⠕⠧⠑⠗⠑⠙"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mir ist bewusst, dass die Daten dauerhaft gelöscht werden und nicht wiederherstellbar sind"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I understand the data will be permanently deleted and cannot be recovered"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mi komprenas, ke la datumoj estos konstante forigitaj kaj ne reakireblaj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entiendo que los datos se eliminarán permanentemente y no se podrán recuperar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je comprends que les données seront supprimées définitivement et irrécupérables"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "मैं समझता हूँ कि डेटा स्थायी रूप से हटा दिया जाएगा और पुनः प्राप्त नहीं किया जा सकेगा"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saya memahami bahwa data akan dihapus permanen dan tidak dapat dipulihkan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprendo che i dati verranno eliminati definitivamente e non saranno recuperabili"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "データが完全に削除され、復元できないことを理解しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "데이터가 영구 삭제되며 복구할 수 없음을 이해했습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ik begrijp dat de gegevens definitief worden verwijderd en niet hersteld kunnen worden"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozumiem, że dane zostaną trwale usunięte i nie będzie można ich odzyskać"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entendo que os dados serão excluídos permanentemente e não poderão ser recuperados"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Я понимаю, что данные будут удалены безвозвратно"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ฉันเข้าใจว่าข้อมูลจะถูกลบถาวรและไม่สามารถกู้คืนได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verilerin kalıcı olarak silineceğini ve geri getirilemeyeceğini anlıyorum"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tôi hiểu dữ liệu sẽ bị xóa vĩnh viễn và không thể khôi phục"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我已了解数据将被永久删除且无法恢复"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "我已了解資料將被永久刪除且無法復原"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "莪巳孒解數魪將被苤久刪蒢且無法恢復"
+          }
+        }
+      }
+    },
+    "永久删除" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف نهائي"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠙⠑⠇⠑⠞⠑ ⠠⠏⠑⠗⠍⠁⠝⠑⠝⠞⠇⠽"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dauerhaft löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Permanently"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konstante forigi"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar permanentemente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer définitivement"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्थायी रूप से हटाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus Permanen"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina definitivamente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完全に削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영구 삭제"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Definitief verwijderen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń trwale"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluir permanentemente"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить навсегда"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลบถาวร"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kalıcı Olarak Sil"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa vĩnh viễn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永久删除"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "永久刪除"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "苤久刪蒢"
+          }
+        }
+      }
+    },
+    "删除遗留数据卷 · %@" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف وحدة التخزين المتبقية · %@"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠙⠑⠇⠑⠞⠑ ⠠⠇⠑⠋⠞⠕⠧⠑⠗ ⠠⠧⠕⠇⠥⠍⠑  ·  %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwaistes Volume löschen · %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Leftover Volume · %@"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forigi postlasitan volumon · %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar volumen residual · %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le volume résiduel · %@"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अवशिष्ट वॉल्यूम हटाएँ · %@"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus Volume Sisa · %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina volume residuo · %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残留ボリュームを削除 · %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잔여 볼륨 삭제 · %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Achtergebleven volume verwijderen · %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń pozostały wolumin · %@"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluir volume residual · %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удаление остаточного тома · %@"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลบโวลุ่มที่เหลืออยู่ · %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Artık Birimi Sil · %@"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa ổ còn sót · %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除遗留数据卷 · %@"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除遺留資料卷 · %@"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪蒢遺留數魪卷 · %@"
+          }
+        }
+      }
+    },
+    "删除 %d 个遗留数据卷" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حذف %d وحدات تخزين متبقية"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠙⠑⠇⠑⠞⠑ %d ⠠⠇⠑⠋⠞⠕⠧⠑⠗ ⠠⠧⠕⠇⠥⠍⠑⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d verwaiste Volumes löschen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete %d Leftover Volumes"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forigi %d postlasitajn volumojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar %d volúmenes residuales"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer %d volumes résiduels"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d अवशिष्ट वॉल्यूम हटाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus %d Volume Sisa"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elimina %d volumi residui"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 件の残留ボリュームを削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잔여 볼륨 %d개 삭제"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d achtergebleven volumes verwijderen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuń %d pozostałych woluminów"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluir %d volumes residuais"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить %d остаточных томов"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลบโวลุ่มที่เหลืออยู่ %d รายการ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d Artık Birimi Sil"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xóa %d ổ còn sót"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "删除 %d 个遗留数据卷"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪除 %d 個遺留資料卷"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刪蒢 %d 個遺留數魪卷"
+          }
+        }
+      }
+    },
+    "正在删除「%@」(%d/%d)…" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ حذف \"%@\" (%d/%d)…"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠙⠑⠇⠑⠞⠊⠝⠛ \"%@\" ⠐⠣%d⠸⠌%d⠐⠜⠄⠄⠄"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ wird gelöscht (%d/%d)…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting \"%@\" (%d/%d)…"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forigante \"%@\" (%d/%d)…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminando «%@» (%d/%d)…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppression de « %@ » (%d/%d)…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" को हटाया जा रहा है (%d/%d)…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menghapus \"%@\" (%d/%d)…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminazione di \"%@\" (%d/%d)…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を削除中 (%d/%d)…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' 삭제 중(%d/%d)…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' verwijderen (%d/%d)…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usuwanie „%@” (%d/%d)…"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Excluindo \"%@\" (%d/%d)…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удаление «%@» (%d/%d)…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังลบ \"%@\" (%d/%d)…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" siliniyor (%d/%d)…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang xóa \"%@\" (%d/%d)…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在删除「%@」(%d/%d)…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在刪除「%@」(%d/%d)…"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在刪蒢「%@」(%d/%d)…"
+          }
+        }
+      }
+    },
+    "已永久删除「%@」的遗留数据卷" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم حذف وحدة تخزين البيانات المتبقية لـ \"%@\" نهائياً"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠏⠑⠗⠍⠁⠝⠑⠝⠞⠇⠽ ⠙⠑⠇⠑⠞⠑⠙ ⠇⠑⠋⠞⠕⠧⠑⠗ ⠙⠁⠞⠁ ⠧⠕⠇⠥⠍⠑ ⠋⠕⠗ \"%@\""
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwaistes Datenvolume für „%@“ dauerhaft gelöscht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanently deleted leftover data volume for \"%@\""
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konstante forigis postlasitan datumvolumon por \"%@\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se eliminó permanentemente el volumen de datos residual de «%@»"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume de données résiduel de « %@ » supprimé définitivement"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" का अवशिष्ट डेटा वॉल्यूम स्थायी रूप से हटा दिया गया"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume data sisa untuk \"%@\" telah dihapus permanen"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume dati residuo di \"%@\" eliminato definitivamente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」の残留データボリュームを完全に削除しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@'의 잔여 데이터 볼륨을 영구 삭제했습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Achtergebleven gegevensvolume voor '%@' definitief verwijderd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trwale usunięto pozostały wolumin danych dla „%@”"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volume de dados residual de \"%@\" excluído permanentemente"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Остаточный том данных для «%@» безвозвратно удалён"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลบโวลุ่มข้อมูลที่เหลืออยู่ของ \"%@\" อย่างถาวรแล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"%@\" için artık veri birimi kalıcı olarak silindi"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã xóa vĩnh viễn ổ dữ liệu còn sót của \"%@\""
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已永久删除「%@」的遗留数据卷"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已永久刪除「%@」的遺留資料卷"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "巳苤久刪蒢「%@」の遺留數魪卷"
+          }
+        }
+      }
+    },
+    "已永久删除 %d 个遗留数据卷" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم حذف %d وحدات تخزين بيانات متبقية نهائياً"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠏⠑⠗⠍⠁⠝⠑⠝⠞⠇⠽ ⠙⠑⠇⠑⠞⠑⠙ %d ⠇⠑⠋⠞⠕⠧⠑⠗ ⠙⠁⠞⠁ ⠧⠕⠇⠥⠍⠑⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d verwaiste Datenvolumes dauerhaft gelöscht"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Permanently deleted %d leftover data volumes"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Konstante forigis %d postlasitajn datumvolumojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se eliminaron permanentemente %d volúmenes de datos residuales"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volumes de données résiduels supprimés définitivement"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d अवशिष्ट डेटा वॉल्यूम स्थायी रूप से हटा दिए गए"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volume data sisa telah dihapus permanen"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volumi dati residui eliminati definitivamente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 件の残留データボリュームを完全に削除しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "잔여 데이터 볼륨 %d개를 영구 삭제했습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d achtergebleven gegevensvolumes definitief verwijderd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trwale usunięto %d pozostałych woluminów danych"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volumes de dados residuais excluídos permanentemente"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Безвозвратно удалено %d остаточных томов данных"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลบโวลุ่มข้อมูลที่เหลืออยู่ %d รายการอย่างถาวรแล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d artık veri birimi kalıcı olarak silindi"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã xóa vĩnh viễn %d ổ dữ liệu còn sót"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已永久删除 %d 个遗留数据卷"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已永久刪除 %d 個遺留資料卷"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "巳苤久刪蒢 %d 個遺留數魪卷"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
