@@ -88,7 +88,7 @@ extension ContentView {
         )
         do {
             try deleteLink(app: app)
-            scanLocalApps(); scanExternalApps()
+            scanBothApps()
         } catch {
             AppLogger.shared.logError(
                 "删除本地入口失败",

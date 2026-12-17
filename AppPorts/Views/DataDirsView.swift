@@ -94,6 +94,7 @@ struct DataDirsView: View {
     struct EncryptedMigrationRequest: Identifiable {
         let id = UUID()
         let item: DataDirItem
+        var destination: URL? = nil
         var volumeUUID: String? = nil
         var retryToken: MigrationJob.RetryToken? = nil
         var retry: (() -> Void)? = nil
@@ -111,6 +112,7 @@ struct DataDirsView: View {
     @State var weChatPreferenceRevision = 0
     @State var weChatContainerIdentifier = PartialWeChatMigrationPolicy.bundleIdentifier
     @State var weChatMigrationItem: DataDirItem?
+    @State var weChatMigrationDestination: URL?
     @State var weChatMigrationMode: WeChatAccountMigrationService.Mode = .whole
     @State var dotFolderItems: [DataDirItem] = []
     @State var libraryItems:   [DataDirItem] = []

@@ -98,7 +98,7 @@ struct ExternalDriveSpeedBenchmark: Sendable {
             ("filesystem", detectedFS?.displayName ?? "unknown")
         ])
 
-        return try await Task.detached(priority: .userInitiated) {
+        let worker = Task.detached(priority: .userInitiated) {
             defer { try? FileManager.default.removeItem(at: tempFile) }
 
             let writeDuration = try Self.runWritePass(at: tempFile, totalBytes: bytesToTest)
@@ -119,7 +119,12 @@ struct ExternalDriveSpeedBenchmark: Sendable {
                 ("read_mbps", String(format: "%.1f", result.readMBPerSecond))
             ])
             return result
-        }.value
+        }
+        return try await withTaskCancellationHandler {
+            try await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
     }
 
     private static func runWritePass(at fileURL: URL, totalBytes: Int64) throws -> TimeInterval {

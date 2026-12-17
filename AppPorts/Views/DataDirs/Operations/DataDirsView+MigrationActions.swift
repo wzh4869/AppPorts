@@ -46,6 +46,7 @@ extension DataDirsView {
         guard validateDestinationParent(destPath, under: dest) else { return }
 
         presentMigrationConfirmation(for: item, destinationPath: destPath,
+                                     expectedRoot: dest,
                                      associatedApp: selectedTab == .appDirs ? selectedApp : nil)
     }
 
@@ -347,11 +348,11 @@ extension DataDirsView {
         return configured
     }
 
-    func performMigrate(_ item: DataDirItem, to dest: URL, associatedApp: AppItem? = nil) {
+    func performMigrate(_ item: DataDirItem, to dest: URL, expectedRoot: URL? = nil, associatedApp: AppItem? = nil) {
         // 迁移要求目录在复制期间不被写入，否则搬过去的内容可能不完整。
         // 先探测，再有占用时交给用户结束进程；结束后重新探测确认。
         guardNoWriters(at: item.path) {
-            performMigrateNow(item, to: dest, associatedApp: associatedApp)
+            performMigrateNow(item, to: dest, expectedRoot: expectedRoot, associatedApp: associatedApp)
         }
     }
 

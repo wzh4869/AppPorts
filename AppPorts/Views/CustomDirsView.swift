@@ -157,16 +157,24 @@ struct CustomDirsView: View {
     }
 
     private var selectedLocalPairs: [CustomDirPair] {
-        pairs.filter { selectedLocalIDs.contains($0.local.id) }
+        filteredPairs.filter { !isVolumeBacked($0) && selectedLocalIDs.contains($0.local.id) }
     }
 
     private var selectedExternalPairs: [CustomDirPair] {
-        pairs.filter { pair in
-            // 卷挂载在「外部」列展示的是本地条目（载体是卷本身，没有单独的外部路径），
-            // 因此选中集合里记录的是 local.id 而不是 external.id。
-            selectedExternalIDs.contains(pair.external.id)
-                || (pair.config.isVolumeCarrier && selectedExternalIDs.contains(pair.local.id))
+        filteredPairs.filter { pair in
+            guard belongsToSelectedDrive(pair.config) else { return false }
+            if pair.config.isVolumeCarrier {
+                // 卷挂载在「外部」列展示的是本地条目（载体是卷本身，没有单独的外部路径），
+                // 因此选中集合里记录的是 local.id 而不是 external.id。
+                return isVolumeBacked(pair) && selectedExternalIDs.contains(pair.local.id)
+            }
+            return selectedExternalIDs.contains(pair.external.id)
         }
+    }
+
+    private func pruneHiddenSelections() {
+        selectedLocalIDs.formIntersection(Set(localEntries.map(\.id)))
+        selectedExternalIDs.formIntersection(Set(externalEntries.map(\.id)))
     }
 
     private func activeJob(for config: CustomDirConfig) -> MigrationJob? {
@@ -271,6 +279,12 @@ struct CustomDirsView: View {
                     || DiskEjectionController.path($0.externalDestinationURL.path, isWithin: volumePath)
             }) else { return }
             invalidateRefresh()
+        }
+        .onChange(of: searchText) { _ in
+            pruneHiddenSelections()
+        }
+        .onChange(of: externalDriveURL) { _ in
+            pruneHiddenSelections()
         }
         .onChange(of: operationState.recordsRevision) { _ in
             areMigrationRecordsReady = false
@@ -528,8 +542,10 @@ struct CustomDirsView: View {
         do { try configStore.remove(id: config.id) }
         catch { errorMessage = error.localizedDescription; showError = true; return }
         pairs.removeAll { $0.config.id == config.id }
-        selectedLocalIDs.remove("\(config.id.uuidString)-\(CustomDirEntryKind.local.rawValue)")
+        let localID = "\(config.id.uuidString)-\(CustomDirEntryKind.local.rawValue)"
+        selectedLocalIDs.remove(localID)
         selectedExternalIDs.remove("\(config.id.uuidString)-\(CustomDirEntryKind.external.rawValue)")
+        selectedExternalIDs.remove(localID)
         refresh()
     }
 
@@ -572,11 +588,7 @@ struct CustomDirsView: View {
             await MainActor.run {
                 guard isVisible, refreshRequestID == requestID, configs == requestedConfigs else { return }
                 pairs = initialResult
-                selectedLocalIDs.formIntersection(Set(initialResult.map(\.local.id)))
-                selectedExternalIDs.formIntersection(
-                    Set(initialResult.map(\.external.id))
-                        .union(initialResult.filter { $0.config.isVolumeCarrier }.map(\.local.id))
-                )
+                pruneHiddenSelections()
             }
             let (inspection, inspectionError) = await withTaskCancellationHandler {
                 await inspectionTask.value
@@ -609,13 +621,7 @@ struct CustomDirsView: View {
             await MainActor.run {
                 guard isVisible, refreshRequestID == requestID, configs == requestedConfigs else { return }
                 pairs = statusResult
-                selectedLocalIDs.formIntersection(Set(statusResult.map(\.local.id)))
-                // 外部列对卷挂载展示的是本地条目（存 local.id），链接行存 external.id，
-                // 两个都要保留，否则每次刷新都会把卷行的选中清掉。
-                selectedExternalIDs.formIntersection(
-                    Set(statusResult.map(\.external.id))
-                        .union(statusResult.filter { $0.config.isVolumeCarrier }.map(\.local.id))
-                )
+                pruneHiddenSelections()
                 if inspection != nil {
                     managedLinks = links
                     retainedTransfers = transfers
@@ -915,7 +921,9 @@ struct CustomDirsView: View {
     }
 
     /// 卷挂载的本地项：挂载/解锁/卸载直接走容器迁移的同一份账本与挂载校验。
-    private func mountEntry(_ entry: CustomDirEntry, retrying: MigrationJob.RetryToken? = nil) {
+    private func mountEntry(_ entry: CustomDirEntry,
+                            retrying: MigrationJob.RetryToken? = nil,
+                            skipUnlockPrompt: Bool = false) {
         if let retrying, !MigrationTaskCenter.shared.canRetry(retrying) { return }
         guard entry.kind == .local else { return }
         guard let record = ContainerMountStore.shared.record(forMountPoint: entry.url) else {
@@ -924,11 +932,11 @@ struct CustomDirsView: View {
             return
         }
         guard let pair = pairs.first(where: { $0.config.id == entry.config.id }) else { return }
-        if retrying == nil, entry.status == CustomDirStatus.waitingForUnlock {
+        if retrying == nil, !skipUnlockPrompt, entry.status == CustomDirStatus.waitingForUnlock {
             unlockRequest = CustomDirUnlockRequest(
                 mountPointPath: entry.url.path,
                 volumeUUID: record.volumeUUID,
-                retry: { mountEntry(entry) }
+                retry: { mountEntry(entry, skipUnlockPrompt: true) }
             )
             return
         }
@@ -1070,6 +1078,7 @@ struct CustomDirsView: View {
                 }, completion: {
                     selectedLocalIDs.remove(pair.local.id)
                     selectedExternalIDs.remove(pair.external.id)
+                    selectedExternalIDs.remove(pair.local.id)
                     refresh(forceSizeRefresh: true)
                 })
         }

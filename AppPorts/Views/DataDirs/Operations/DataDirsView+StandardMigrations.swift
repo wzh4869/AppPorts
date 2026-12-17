@@ -2,12 +2,12 @@ import SwiftUI
 import AppKit
 
 extension DataDirsView {
-    func performMigrateNow(_ item: DataDirItem, to dest: URL, associatedApp: AppItem? = nil) {
+    func performMigrateNow(_ item: DataDirItem, to dest: URL, expectedRoot: URL? = nil, associatedApp: AppItem? = nil) {
         let app = associatedApp ?? (selectedTab == .appDirs ? selectedApp : nil)
         if app != nil, !AppInstallationLocation.confirmIfNeeded() { return }
-        let expectedRoot = externalDriveURL
-        if let expectedRoot,
-           !validateDestinationParent(dest.appendingPathComponent(item.path.lastPathComponent), under: expectedRoot) {
+        let resolvedRoot = expectedRoot ?? externalDriveURL
+        if let resolvedRoot,
+           !validateDestinationParent(dest.appendingPathComponent(item.path.lastPathComponent), under: resolvedRoot) {
             return
         }
         let preparation = appDataPreparation(for: app, destination: dest)
@@ -15,7 +15,7 @@ extension DataDirsView {
                        destinations: [dest.appendingPathComponent(item.path.lastPathComponent)], associatedApp: associatedApp) { progress in
             let fresh = try await preparation?.refresh(item, progress: progress) ?? item
             let result = try await DataDirMover().migrateAndComplete(item: fresh, to: dest,
-                expectedRoot: expectedRoot,
+                expectedRoot: resolvedRoot,
                 progressHandler: { progress.update($0) })
             return result.cleanupWarning
         }
@@ -54,16 +54,25 @@ extension DataDirsView {
         }
     }
 
-    func presentMigrationConfirmation(for item: DataDirItem, destinationPath: URL, associatedApp: AppItem? = nil) {
+    func presentMigrationConfirmation(for item: DataDirItem, destinationPath: URL, expectedRoot: URL? = nil, associatedApp: AppItem? = nil) {
         let sizeInfo = item.size.map { String(format: "，大小约 %@".localized, $0) } ?? ""
         let detail = String(format: "将「%@」迁移到外部存储%@。\n\n源路径：%@\n目标路径：%@\n\n校验和切换成功后自动清理旧副本。应用签名保持不变。".localized,
                             item.name, sizeInfo, item.path.path, destinationPath.path)
         let ownershipNote = ownershipStorageNote(for: destinationPath)
-        let execute = { performMigrate(item, to: destinationPath.deletingLastPathComponent(), associatedApp: associatedApp) }
+        let execute = {
+            performMigrate(item, to: destinationPath.deletingLastPathComponent(),
+                           expectedRoot: expectedRoot, associatedApp: associatedApp)
+        }
         if classicModeActive, item.requiresMountMigration {
             var actions: [WarningAction] = [
                 WarningAction("改用挂载迁移".localized) {
-                    DispatchQueue.main.async { askMountMigrate(item) }
+                    DispatchQueue.main.async {
+                        if let expectedRoot {
+                            continueAskMountMigrate(item, destination: expectedRoot)
+                        } else {
+                            askMountMigrate(item)
+                        }
+                    }
                 }
             ]
             if let associatedApp, let onResignApp {
@@ -173,6 +182,7 @@ extension DataDirsView {
         }
         if partialWeChatMigrationEnabled, selectedWeChatPolicy.isAccount(item.path) {
             if requestAssociatedAppExit(for: item, continuing: { continueAskMountMigrate(item, destination: destination) }) { return }
+            weChatMigrationDestination = destination
             weChatMigrationItem = item
             return
         }
@@ -235,23 +245,26 @@ extension DataDirsView {
                     case .migrate:
                         if case .encrypted = outcome {
                             DispatchQueue.main.async {
-                                encryptedMigrationRequest = EncryptedMigrationRequest(item: item)
+                                encryptedMigrationRequest = EncryptedMigrationRequest(item: item, destination: destination)
                             }
                         } else if confirmedStrategy?.isEncrypted == true {
-                            DispatchQueue.main.async { presentSparseEncryptionSheet(for: item) }
-                        } else { performMountMigrate(item, strategy: confirmedStrategy) }
+                            DispatchQueue.main.async { presentSparseEncryptionSheet(for: item, destination: destination) }
+                        } else { performMountMigrate(item, destination: destination, strategy: confirmedStrategy) }
                     case .chooseDestination:
                         if let chosenDestination = onSelectExternalDrive() {
                             checkMountMigrationDestination(for: item, destination: chosenDestination)
                         }
                     case .encryptedMigrate:
-                        DispatchQueue.main.async { presentSparseEncryptionSheet(for: item) }
+                        DispatchQueue.main.async { presentSparseEncryptionSheet(for: item, destination: destination) }
                     case .openGuide(let page, let anchor):
                         NSWorkspace.shared.open(DocumentationLink.url(page: page, anchor: anchor))
                     case .recheck:
                         DispatchQueue.main.async {
+                            let targetDestination = destination ?? externalDriveURL
                             if !item.weChatSplitMembers.isEmpty, item.hasMountTransferRecord {
-                                checkMountMigrationDestination(for: item, destination: externalDriveURL)
+                                checkMountMigrationDestination(for: item, destination: targetDestination)
+                            } else if destination != nil {
+                                checkMountMigrationDestination(for: item, destination: targetDestination)
                             } else {
                                 askMountMigrate(item)
                             }
@@ -262,19 +275,20 @@ extension DataDirsView {
         )
     }
     /// 可选的独立加密：输入密码或留空自动生成，密码只保存到本机钥匙串。
-    func presentSparseEncryptionSheet(for item: DataDirItem) {
+    func presentSparseEncryptionSheet(for item: DataDirItem, destination: URL? = nil) {
         SparseBundleRecoveryAdvisor.presentPassphraseSheet(purpose: .migrate) { result in
             guard !operationState.blocksInteraction else { return }
             switch result {
             case .notEncrypted:
-                checkMountMigrationDestination(for: item, destination: externalDriveURL)
+                checkMountMigrationDestination(for: item, destination: destination ?? externalDriveURL)
             case .generated, .passphrase:
-                performEncryptedSparseMigrate(item, supplied: result)
+                performEncryptedSparseMigrate(item, destination: destination, supplied: result)
             }
         }
     }
 
     private func performEncryptedSparseMigrate(_ item: DataDirItem,
+                                               destination: URL? = nil,
                                                supplied: SparseBundlePassphraseSheet.Result) {
         let passphrase: String
         do {
@@ -287,6 +301,7 @@ extension DataDirsView {
             return
         }
         performMountMigrate(item,
+                            destination: destination,
                             encryption: APFSVolumeEncryption.Credentials(passphrase: passphrase, saveToKeychain: true),
                             strategy: .encryptedStandaloneSparseBundle)
     }

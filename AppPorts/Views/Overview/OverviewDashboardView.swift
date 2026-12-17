@@ -389,7 +389,10 @@ struct OverviewDashboardView: View {
             guard isTargetSuppressed else { return }
             model.yieldForEjection()
         }
-        .onReceive(NotificationCenter.default.publisher(for: .appPortsRecordsDidChange)) { _ in
+        .onReceive(
+            NotificationCenter.default.publisher(for: .appPortsRecordsDidChange)
+                .receive(on: RunLoop.main)
+        ) { _ in
             triggerModelRefresh()
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willUnmountNotification)) { notification in

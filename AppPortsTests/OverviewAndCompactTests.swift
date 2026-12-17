@@ -30,6 +30,27 @@ struct OverviewAndCompactTests {
         #expect(leftover.isEmpty)
     }
 
+    @Test("Speed benchmark propagates outer task cancellation and deletes its temporary file")
+    func speedBenchmarkPropagatesCancellationAndCleansTempFile() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-SpeedBenchCancel-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let benchmark = ExternalDriveSpeedBenchmark()
+        let task = Task {
+            try await benchmark.measure(in: dir, sampleBytes: 512 * 1024 * 1024)
+        }
+        // Cancel immediately (and certainly before 512 MiB finishes) to verify
+        // cancellation reaches the detached worker and triggers temp file cleanup.
+        task.cancel()
+        await #expect(throws: CancellationError.self) {
+            _ = try await task.value
+        }
+        let leftover = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+        #expect(leftover.isEmpty)
+    }
+
     @Test("Speed benchmark recommends 64 MiB for network shares and 256 MiB for local drives")
     func speedBenchmarkSampleSizes() {
         #expect(ExternalDriveSpeedBenchmark.recommendedSampleBytes(for: .apfs) == 256 * 1024 * 1024)

@@ -31,7 +31,8 @@ struct ContentView: View {
     typealias ScanRequest = AppListScanState.Request
     @State var localScanState = AppListScanState()
     @State var externalScanState = AppListScanState()
-    @State var appScanTask: Task<Void, Never>?
+    @State var localAppScanTask: Task<Void, Never>?
+    @State var externalAppScanTask: Task<Void, Never>?
     @State var unmountingVolumePaths: Set<String> = []
     @State var unmountGraceTask: Task<Void, Never>?
     @State var isVisible = false

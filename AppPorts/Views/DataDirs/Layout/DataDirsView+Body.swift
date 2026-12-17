@@ -106,11 +106,13 @@ extension DataDirsView {
         }
         .sheet(item: $weChatMigrationItem) { item in
             WeChatAccountMigrationSheet(item: item, containerIdentifier: weChatContainerIdentifier) { mode, sizing in
+                let chosenDestination = weChatMigrationDestination ?? externalDriveURL
+                weChatMigrationDestination = nil
                 weChatMigrationItem = nil
                 weChatMigrationMode = mode
                 let configured = configuredWeChatMigrationItem(item, mode: mode, sizing: sizing)
                 DispatchQueue.main.async {
-                    checkMountMigrationDestination(for: configured, destination: externalDriveURL)
+                    checkMountMigrationDestination(for: configured, destination: chosenDestination)
                 }
             }
         }
@@ -154,7 +156,9 @@ extension DataDirsView {
                     DispatchQueue.main.async { request.retry?() }
                 } else {
                     encryptedMigrationRequest = nil
-                    DispatchQueue.main.async { performMountMigrate(request.item, encryption: credentials) }
+                    DispatchQueue.main.async {
+                        performMountMigrate(request.item, destination: request.destination, encryption: credentials)
+                    }
                 }
             }
         }

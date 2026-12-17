@@ -167,14 +167,14 @@ extension ContentView {
         let localRows = localApps.isEmpty ? localScanState.preview : localApps
         let externalRows = externalApps.isEmpty ? externalScanState.preview : externalApps
         let generation = AppMigrationService.maintenanceGeneration
-        appScanTask?.cancel()
-        appScanTask = Task.detached(priority: .userInitiated) {
-            guard !Task.isCancelled else { return }
-            let runningApplications = await MainActor.run { self.getRunningApplications() }
-            guard !Task.isCancelled else { return }
-            let runningURLs = Set(runningApplications.compactMap(\.bundleURL))
-            await withTaskGroup(of: PaneSizeWork?.self) { group in
-                if let request = localRequest {
+        let runningApplications = getRunningApplications()
+        let runningURLs = Set(runningApplications.compactMap(\.bundleURL))
+
+        if let request = localRequest {
+            localAppScanTask?.cancel()
+            localAppScanTask = Task.detached(priority: .userInitiated) {
+                guard !Task.isCancelled else { return }
+                let work: PaneSizeWork? = await withTaskGroup(of: PaneSizeWork?.self) { group in
                     if localPreviewCache != nil && !request.forceSizeRefresh {
                         group.addTask {
                             await self.verifyRestoredUpdates(localRows, request: request, isLocal: true)
@@ -188,8 +188,23 @@ extension ContentView {
                         guard !Task.isCancelled else { return nil }
                         return await self.publishDiscoveredApps(apps, isLocal: true, request: request)
                     }
+                    var discovered: PaneSizeWork?
+                    for await result in group {
+                        if let result { discovered = result }
+                    }
+                    return discovered
                 }
-                if let request = externalRequest {
+                guard !Task.isCancelled, let work else { return }
+                await self.computeAndStoreSizes(misses: work.misses, isLocal: work.isLocal,
+                    scanner: AppScanner(), request: work.request)
+            }
+        }
+
+        if let request = externalRequest {
+            externalAppScanTask?.cancel()
+            externalAppScanTask = Task.detached(priority: .userInitiated) {
+                guard !Task.isCancelled else { return }
+                let work: PaneSizeWork? = await withTaskGroup(of: PaneSizeWork?.self) { group in
                     if externalPreviewCache != nil && !request.forceSizeRefresh {
                         group.addTask {
                             await self.verifyRestoredUpdates(externalRows, request: request, isLocal: false)
@@ -202,16 +217,15 @@ extension ContentView {
                         guard !Task.isCancelled else { return nil }
                         return await self.publishDiscoveredApps(apps, isLocal: false, request: request)
                     }
-                }
-                // Discovery publishes independently. Size misses share the existing four-worker budget.
-                let scanner = AppScanner()
-                for await work in group {
-                    guard !Task.isCancelled else { group.cancelAll(); return }
-                    if let work {
-                        await self.computeAndStoreSizes(misses: work.misses, isLocal: work.isLocal,
-                            scanner: scanner, request: work.request)
+                    var discovered: PaneSizeWork?
+                    for await result in group {
+                        if let result { discovered = result }
                     }
+                    return discovered
                 }
+                guard !Task.isCancelled, let work else { return }
+                await self.computeAndStoreSizes(misses: work.misses, isLocal: work.isLocal,
+                    scanner: AppScanner(), request: work.request)
             }
         }
     }

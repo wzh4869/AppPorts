@@ -126,8 +126,10 @@ extension ContentView {
             isVisible = false
             runningStateRefreshTask?.cancel()
             runningStateRefreshTask = nil
-            appScanTask?.cancel()
-            appScanTask = nil
+            localAppScanTask?.cancel()
+            localAppScanTask = nil
+            externalAppScanTask?.cancel()
+            externalAppScanTask = nil
             unmountGraceTask?.cancel()
             unmountGraceTask = nil
             unmountingVolumePaths.removeAll()
