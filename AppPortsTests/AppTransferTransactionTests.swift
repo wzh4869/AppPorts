@@ -2977,6 +2977,67 @@ final class AppTransferTransactionTests: XCTestCase {
         XCTAssertEqual(try SignatureSnapshot.fingerprint(of: external), before, "tree untouched")
     }
 
+    func testNestedOnlyLegacyLockIsAdoptedOnSameAppReplacement() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let local = w.local.appendingPathComponent("WeChat.app")
+        let external = w.external.appendingPathComponent("WeChat.app")
+        try await installV1_9_0LockedState(in: w, local: local, external: external)
+        // Unlock root only while keeping nested children immutable (the post-update shape).
+        let rootFlags = try SignatureSnapshot.info(at: external).st_flags & ~UInt32(UF_IMMUTABLE)
+        XCTAssertEqual(lchflags(external.path, rootFlags), 0)
+        XCTAssertGreaterThan(try immutablePaths(in: external).count, 0)
+
+        // Replace local portal with a fresh local copy of the same app, then migrate replacing external.
+        try FileManager.default.removeItem(at: local)
+        try makeApp(local, payload: "wechat-v2-payload", identifier: "com.tencent.xinWeChat", sparkle: true)
+        let moved = try await w.service().moveAndLink(
+            appToMove: item(local),
+            destinationURL: external,
+            isRunning: false,
+            replaceExistingSameApplication: true,
+            progressHandler: nil
+        )
+        XCTAssertTrue(moved.isComplete, moved.pendingMessage ?? "")
+        XCTAssertEqual(try payload(external), "wechat-v2-payload")
+    }
+
+    func testCorruptTransferJournalMissingOptionalFieldsFailsClosedWithoutCrashing() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let local = w.local.appendingPathComponent("Corrupt.app")
+        let external = w.external.appendingPathComponent("Corrupt.app")
+        try makeApp(local, payload: "corrupt-test")
+        do {
+            _ = try await w.service(hook: { point, _ in if point == .copied { throw Interrupted() } })
+                .moveAndLink(appToMove: item(local), destinationURL: external, isRunning: false, progressHandler: nil)
+            XCTFail("Expected interrupted migration")
+        } catch is Interrupted {}
+
+        let pending = try XCTUnwrap(w.store.records().first)
+        // Strip optional `portalStagePath` and `stageIdentity` directly in the persisted plist.
+        let plistURL = w.store.directoryURL.appendingPathComponent(pending.id.uuidString + ".plist")
+        var plist = try XCTUnwrap(
+            PropertyListSerialization.propertyList(from: Data(contentsOf: plistURL), format: nil) as? [String: Any]
+        )
+        plist.removeValue(forKey: "portalStagePath")
+        plist.removeValue(forKey: "stageIdentity")
+        let encoded = try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
+        try encoded.write(to: plistURL, options: .atomic)
+
+        do {
+            _ = try await w.service().retryTransfer(operationID: pending.id)
+            XCTFail("Expected corrupt transfer journal to fail closed")
+        } catch {
+            XCTAssertFalse(error.localizedDescription.isEmpty)
+        }
+        // Attempting cancel on a record with nil stageIdentity must fail closed without fatal crash.
+        do {
+            _ = try await w.service().cancelTransfer(operationID: pending.id)
+            XCTFail("Expected cancel on corrupt stageIdentity to fail closed")
+        } catch {
+            XCTAssertFalse(error.localizedDescription.isEmpty)
+        }
+    }
+
     func testAdoptedLegacyLockIsReappliedBySearchExclusion() async throws {
         let w = try Workspace(); defer { w.cleanup() }
         let local = w.local.appendingPathComponent("WeChat.app")

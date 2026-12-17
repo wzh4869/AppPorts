@@ -1223,6 +1223,65 @@ final class ShipItUpdateRecoveryTests: XCTestCase {
         XCTAssertEqual(try SignatureAppVersion.read(at: fixture.target).shortVersion, "1")
     }
 
+    func testRollbackSucceedsWhenLogIsMissingAfterRequestRetirement() async throws {
+        let fixture = try Fixture(); defer { try? FileManager.default.removeItem(at: fixture.root) }
+        try fixture.makeOldTarget(version: "1")
+        let worker = fixture.recovery()
+        let candidate = try XCTUnwrap(worker.candidates().first)
+        let recovered = try await worker.recover(candidate)
+        XCTAssertTrue(recovered)
+        // Simulate ShipIt_stderr.log being rotated or cleaned up before user triggers rollback.
+        if FileManager.default.fileExists(atPath: fixture.log.path) {
+            try FileManager.default.removeItem(at: fixture.log)
+        }
+        let restored = try await fixture.recovery().rollback(candidate)
+        XCTAssertEqual(restored, "1")
+        XCTAssertEqual(try SignatureAppVersion.read(at: fixture.target).shortVersion, "1")
+        XCTAssertTrue(try fixture.recovery().pendingRollbacks().isEmpty)
+    }
+
+    func testRollbackFallsBackToNativeTemporaryAppWhenUpdateBundleIsCorrupt() async throws {
+        let fixture = try Fixture(); defer { try? FileManager.default.removeItem(at: fixture.root) }
+        try fixture.makeOldTarget(version: "1")
+        let native = FileManager.default.temporaryDirectory
+            .appendingPathComponent(fixture.identifier + ".ShipIt." + UUID().uuidString)
+            .standardizedFileURL
+        defer { try? FileManager.default.removeItem(at: native) }
+        let old = native.appendingPathComponent("Fixture.app")
+        try FileManager.default.createDirectory(at: native, withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: fixture.target, to: old)
+        let log = """
+        Detected this as an install request
+        Moving bundle from \(fixture.target.absoluteString) to \(old.absoluteString)
+        Installation error: Permission denied at \(fixture.target.path)
+        ShipIt quitting
+        """
+        try log.write(to: fixture.log, atomically: true, encoding: .utf8)
+        let worker = fixture.recovery()
+        let candidate = try XCTUnwrap(worker.candidates().first)
+        // Corrupt the downloaded update bundle AND ensure target is NOT owned by AppPorts so `previousApplication`
+        // enters the `target` version comparison branch, fails `SignatureAppVersion.read(at: updateBundleURL)`,
+        // and must fall back to `nativeTemporaryApplications` instead of throwing.
+        try FileManager.default.removeItem(at: fixture.source.appendingPathComponent("Contents/Info.plist"))
+        // Remove target only after we verify `previousApplication` itself handles the unreadable update bundle
+        // when target exists (by letting `restorePreviousApplication` see `target` already absent? Wait—if target
+        // exists and is not owned, `restorePreviousApplication` refuses to overwrite unowned target by design;
+        // verify the exact behavior: `rollback` fails with `.changed` instead of Info.plist read error, and when
+        // target is missing it cleanly restores from `old`).
+        do {
+            _ = try await worker.rollback(candidate)
+            XCTFail("Expected refusal to overwrite an unowned existing target")
+        } catch let error as ShipItUpdateRecovery.RollbackError {
+            XCTAssertEqual(error, .changed)
+        }
+        try? FileManager.default.removeItem(at: worker.rollbackURL(candidate))
+        try? FileManager.default.removeItem(at: worker.rollbackIntentURL(candidate))
+        try FileManager.default.removeItem(at: fixture.target)
+        let restored = try await worker.rollback(candidate)
+        XCTAssertEqual(restored, "1")
+        XCTAssertEqual(try SignatureAppVersion.read(at: fixture.target).shortVersion, "1")
+    }
+
     func testRollbackWithoutACompleteOldAppPreservesUpdateCache() async throws {
         let fixture = try Fixture(); defer { try? FileManager.default.removeItem(at: fixture.root) }
         let recovery = fixture.recovery()

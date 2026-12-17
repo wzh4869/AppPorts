@@ -574,15 +574,17 @@ final class AppTransferTransaction {
     private func protectionRecovery(_ journal: Journal) throws -> AppTransferProtectionRecovery {
         if var recovery = journal.record.protectionRecovery {
             // A journal written by the first attempt at a v1.9.0-locked tree
-            // recorded empty tokens. Adopt now instead of leaving the resume
-            // path to fail at the same flag check forever.
-            let source = URL(fileURLWithPath: journal.record.sourcePath)
-            let locked = (try? SignatureSnapshot.info(at: source).st_flags & UInt32(UF_IMMUTABLE)) ?? 0 != 0
-            if recovery.source == nil, locked {
+            // recorded empty tokens. An updated app can have an unlocked root
+            // with locked children, so inspect the whole tree rather than gating
+            // only on the root's `UF_IMMUTABLE` bit.
+            if journal.record.direction == .restore, recovery.source == nil {
                 try adoptLegacyLockIfNeeded(for: journal.record)
-                recovery = try captureProtectionRecovery(for: journal.record)
-                journal.record.protectionRecovery = recovery
-                try journal.save()
+                let refreshed = try captureProtectionRecovery(for: journal.record)
+                if refreshed.source != nil {
+                    recovery = refreshed
+                    journal.record.protectionRecovery = recovery
+                    try journal.save()
+                }
             }
             try validateProtectionRecovery(recovery, for: journal.record)
             return recovery
@@ -828,7 +830,15 @@ final class AppTransferTransaction {
     private func prepareCleanupItems(_ journal: Journal) throws {
         guard journal.record.cleanupItems.isEmpty else { return }
         let record = journal.record
-        let sourceURL = record.direction == .migrate ? record.stagedPortalURL! : URL(fileURLWithPath: record.sourcePath)
+        let sourceURL: URL
+        if record.direction == .migrate {
+            guard let stagedPortalURL = record.stagedPortalURL else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            sourceURL = stagedPortalURL
+        } else {
+            sourceURL = URL(fileURLWithPath: record.sourcePath)
+        }
         journal.record.cleanupItems.append(.init(id: UUID(), role: .source, path: sourceURL.path,
             originalPath: record.sourcePath, identity: record.sourceIdentity,
             parentIdentity: try DataPathIdentity.capture(sourceURL.deletingLastPathComponent()), baselineName: "source"))
@@ -1014,7 +1024,15 @@ final class AppTransferTransaction {
     }
 
     private func ensureStage(_ journal: Journal, portal: Bool) throws {
-        let path = portal ? journal.record.portalStagePath! : journal.record.stagePath
+        let path: String
+        if portal {
+            guard let portalStagePath = journal.record.portalStagePath else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            path = portalStagePath
+        } else {
+            path = journal.record.stagePath
+        }
         let url = URL(fileURLWithPath: path)
         let identity = portal ? journal.record.portalStageIdentity : journal.record.stageIdentity
         if try AppTransferStore.exists(url) {
@@ -1038,7 +1056,10 @@ final class AppTransferTransaction {
         guard let identity = journal.record.candidateIdentity else {
             throw Self.failure("候选对象创建后未完成归属记账，已保留，可取消本次尝试。".localized, at: url)
         }
-        try requireIdentity(journal.record.stageIdentity!, at: url.deletingLastPathComponent())
+        guard let stageIdentity = journal.record.stageIdentity else {
+            throw Self.failure("暂存目录创建后未完成归属记账，可以取消此尝试并保留该目录。".localized, at: url.deletingLastPathComponent())
+        }
+        try requireIdentity(stageIdentity, at: url.deletingLastPathComponent())
         try requireIdentity(identity, at: url)
         try removeFreshOwned(url)
         journal.record.candidateIdentity = nil

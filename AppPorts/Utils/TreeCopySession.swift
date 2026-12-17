@@ -379,7 +379,7 @@ actor TreeCopySession {
         // as physical ownership, even if the disk now mounts with owners.
         let ownership: MetadataOwnership = ownershipRole == .source && ownershipIsIgnored ? .unchanged
             : (ownershipIsIgnored ? .unchanged : .required)
-        try applyMetadata(entry, fd: descriptor.value, ownership: ownership)
+        try applyMetadata(entry, fd: descriptor.value, ownership: ownership, profile: profile)
         try compareEntry(capture(fd: descriptor.value, parent: parent.value, name: root.lastPathComponent,
                                  path: "", hardlinkGroup: entry.hardlinkGroup, profile: profile), entry,
                          identities: false, compareOwnership: !ownershipIsIgnored, profile: profile)
@@ -1332,7 +1332,12 @@ actor TreeCopySession {
         // A compact manifest describes the expected fork; copying installed
         // its bytes from the source. Root metadata replay preserves those bytes
         // and the following capture verifies them rather than recreating data.
-        if fork != nil, !current.contains(ResourceForkStream.attributeName) { throw TreeCopyError.verificationFailed(entry.path) }
+        // Under `.appBundle` (`toleratesUnsupportedResourceFork == true`), a
+        // destination filesystem without resource-fork support intentionally
+        // drops the fork during `copyResourceFork` and records the count.
+        if fork != nil, !profile.toleratesUnsupportedResourceFork, !current.contains(ResourceForkStream.attributeName) {
+            throw TreeCopyError.verificationFailed(entry.path)
+        }
         for (name, data) in portableAttributes(entry.extendedAttributes) {
             guard data.withUnsafeBytes({ fsetxattr(fd, name, $0.baseAddress, $0.count, 0, 0) }) == 0 else {
                 throw metadataPOSIXError(fd: fd, path: entry.path, operation: .writeAttribute(name))

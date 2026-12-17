@@ -200,12 +200,22 @@ struct SignatureHistoryStore: Sendable {
 
     func verifiedSnapshot(for backup: SignatureBackup) throws -> URL {
         guard backup.hasFullSnapshot else { throw CodeSigner.SigningError.legacyBackupIncomplete }
+        // Resolve the snapshot parent outside the catch block so an offline external
+        // backup drive surfaces `.backupStorageUnavailable` instead of being masked
+        // as `.snapshotInvalid`, and reuse the resolved parent directly to avoid a
+        // duplicate resolution race.
+        let parent = try snapshotParent(for: backup)
         do {
-            _ = try snapshotParent(for: backup)
-            guard let snapshot = snapshotURL(for: backup), let fingerprint = backup.originalFingerprint,
-                  try SignatureSnapshot.info(at: snapshot).st_mode & S_IFMT == S_IFDIR,
+            guard let name = backup.snapshotName,
+                  let fingerprint = backup.originalFingerprint else {
+                throw CodeSigner.SigningError.snapshotInvalid
+            }
+            let snapshot = parent.appendingPathComponent(name)
+            guard try SignatureSnapshot.info(at: snapshot).st_mode & S_IFMT == S_IFDIR,
                   try backup.schemaVersion != 3 || backup.snapshotIdentity?.matchesFilesystemObject(DataPathIdentity.capture(snapshot)) == true,
-                  try SignatureSnapshot.fingerprint(of: snapshot) == fingerprint else { throw CodeSigner.SigningError.snapshotInvalid }
+                  try SignatureSnapshot.fingerprint(of: snapshot) == fingerprint else {
+                throw CodeSigner.SigningError.snapshotInvalid
+            }
             return snapshot
         } catch is CancellationError { throw CancellationError() }
         catch { throw CodeSigner.SigningError.snapshotInvalid }

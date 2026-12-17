@@ -121,6 +121,21 @@ final class TreeCopySessionTests: XCTestCase {
         try TreeCopySession.verifyCopy(at: retry, against: baseline)
     }
 
+    func testApplyRootMetadataRespectsAppBundleResourceForkTolerance() throws {
+        let w = try workspace()
+        defer { cleanup(w.root) }
+        let sourceFile = w.root.appendingPathComponent("source-file")
+        let destFile = w.root.appendingPathComponent("dest-file")
+        try Data("payload".utf8).write(to: sourceFile)
+        try Data("payload".utf8).write(to: destFile)
+        try setXattr("com.apple.ResourceFork", Data([1, 2, 3, 4]), sourceFile)
+
+        let baseline = try TreeCopySession.snapshot(at: sourceFile, profile: .appBundle)
+        // Destination lacks `com.apple.ResourceFork` (simulating ExFAT/FAT after copyResourceFork dropped it).
+        XCTAssertThrowsError(try TreeCopySession.applyRootMetadata(at: destFile, from: baseline, profile: .strictData))
+        XCTAssertNoThrow(try TreeCopySession.applyRootMetadata(at: destFile, from: baseline, profile: .appBundle))
+    }
+
     func testSmallFileCopyBenchmark() async throws {
         guard let outputPath = ProcessInfo.processInfo.environment["APPPORTS_SMALL_COPY_BENCHMARK_OUTPUT"],
               let targetPath = ProcessInfo.processInfo.environment["APPPORTS_SMALL_COPY_BENCHMARK_ROOT"],

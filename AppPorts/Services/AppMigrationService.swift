@@ -529,7 +529,9 @@ struct AppMigrationService {
     /// to be replaced by a verified copy of the same application. Record what is
     /// locked so the replacement's removal step can proceed.
     private func adoptLegacyLockOnReplacement(of sourceURL: URL, at destinationURL: URL) throws {
-        guard (try? SignatureSnapshot.info(at: destinationURL).st_flags & UInt32(UF_IMMUTABLE)) ?? 0 != 0 else { return }
+        // The root is not a reliable indicator: an app updated after being locked
+        // can have an unlocked root with locked children. Let `adoptLegacyLock`
+        // scan the whole tree (it returns nil without writing when nothing is locked).
         let protection = AppUpdateProtectionStore(transferStore: transferStore)
         let identity = try DataPathIdentity.capture(destinationURL)
         _ = try protection.adoptLegacyLock(destinationURL, evidence: .init(managedLocalEntry: nil,

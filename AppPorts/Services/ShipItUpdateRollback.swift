@@ -213,9 +213,11 @@ extension ShipItUpdateRecovery {
         }
         let target = candidate.request.targetBundleURL
         if try SignatureSnapshot.entryExists(target), try !ownsInstalledTarget(candidate) {
-            let original = try SignatureAppVersion.read(at: target)
-            let update = try SignatureAppVersion.read(at: candidate.request.updateBundleURL)
-            if Self.isNewer(update: update, than: original) { return target }
+            if let original = try? SignatureAppVersion.read(at: target),
+               let update = try? SignatureAppVersion.read(at: candidate.request.updateBundleURL),
+               Self.isNewer(update: update, than: original) {
+                return target
+            }
         }
         for path in try nativeTemporaryApplications(candidate, movedFromTarget: true) {
             if try SignatureSnapshot.entryExists(path), (try? validate(path, candidate.request.bundleIdentifier)) != nil { return path }
@@ -372,8 +374,12 @@ extension ShipItUpdateRecovery {
         }
         // Preserve this set before deleting the log, so interruption can finish the same cleanup.
         if saved.cleanup == nil {
-            for app in try nativeTemporaryApplications(candidate, movedFromTarget: false) {
-                paths.insert(app.deletingLastPathComponent())
+            let log = candidate.stateURL.deletingLastPathComponent().appendingPathComponent("ShipIt_stderr.log")
+            if (try? SignatureSnapshot.entryExists(log)) == true,
+               let apps = try? nativeTemporaryApplications(candidate, movedFromTarget: false) {
+                for app in apps {
+                    paths.insert(app.deletingLastPathComponent())
+                }
             }
         } else {
             for owned in saved.cleanup ?? [] where isNativeTemporaryRoot(owned.url, identifier: candidate.request.bundleIdentifier) {
