@@ -32,15 +32,13 @@ extension DataDirsView {
                 context: [("item_name", item.name), ("path", item.path.path)],
                 relatedURLs: [("item", item.path)]
             )
-            errorMessage = "请先选择外部存储路径".localized
-            showError = true
+            presentError("请先选择外部存储路径".localized)
             return
         }
 
         // 检查关联应用是否正在运行
         if let runningAppName = runningAssociatedAppName(for: item) {
-            errorMessage = String(format: "「%@」正在运行中，请先关闭该应用后再迁移其数据目录。".localized, runningAppName)
-            showError = true
+            presentError(String(format: "「%@」正在运行中，请先关闭该应用后再迁移其数据目录。".localized, runningAppName))
             return
         }
 
@@ -236,7 +234,12 @@ extension DataDirsView {
         )
     }
 
-    // MARK: - 执行操作
+    // 任务提交与错误提示
+
+    func presentError(_ message: String) {
+        errorMessage = message
+        showError = true
+    }
 
     func submitDataTask(_ item: DataDirItem, title: String, destinations: [URL] = [],
                                 associatedApp: AppItem? = nil, mount: Bool = false,

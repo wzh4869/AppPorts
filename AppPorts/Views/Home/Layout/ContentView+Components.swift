@@ -174,7 +174,7 @@ extension ContentView {
     }
 
 
-    /// 侧栏页面切换按钮。
+    /// 侧栏页面导航项。
     struct TabButton: View {
         let title: String
         var systemImage: String? = nil
@@ -187,51 +187,55 @@ extension ContentView {
         @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
         var body: some View {
-            Button(action: action) {
-                HStack(spacing: 6) {
-                    if let systemImage {
-                        Image(systemName: systemImage)
-                            .font(.system(size: 14, weight: .medium))
-                            .frame(width: 20)
-                    }
-                    Text(title)
-                        .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    if needsAttention {
-                        Image(systemName: "exclamationmark.circle.fill")
-                            .foregroundStyle(Color.orange)
-                            .accessibilityLabel("需要处理".localized)
-                            .help("需要处理".localized)
-                    }
-                    if badgeCount > 0 {
-                        Text(badgeCount, format: .number)
-                            .font(.system(size: 11, weight: .semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(Color.white)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.accentColor, in: Capsule())
-                    }
+            Button(action: action, label: buttonLabel)
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .onHover { isHovered = $0 }
+                .animation(reduceMotion ? nil : AppMotion.interaction, value: isHovered)
+        }
+
+        private func buttonLabel() -> some View {
+            HStack(spacing: 6) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 14, weight: .medium))
+                        .frame(width: 20)
                 }
-                .foregroundColor(isSelected ? .accentColor : .secondary)
-                .padding(.horizontal, 6)
-                .frame(maxWidth: .infinity, minHeight: 32)
-                .background {
-                    if isSelected {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(Color.accentColor.opacity(0.12))
-                    } else {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(isHovered ? Color.primary.opacity(0.04) : .clear)
-                    }
+                Text(title)
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if needsAttention {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .foregroundStyle(Color.orange)
+                        .accessibilityLabel("需要处理".localized)
+                        .help("需要处理".localized)
                 }
-                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                if badgeCount > 0 {
+                    Text(badgeCount, format: .number)
+                        .font(.system(size: 11, weight: .semibold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Color.accentColor, in: Capsule())
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
-            .onHover { isHovered = $0 }
-            .animation(reduceMotion ? nil : AppMotion.interaction, value: isHovered)
+            .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity, minHeight: 32)
+            .background(backgroundFillColor, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+
+        private var backgroundFillColor: Color {
+            if isSelected {
+                Color.accentColor.opacity(0.12)
+            } else if isHovered {
+                Color.primary.opacity(0.04)
+            } else {
+                .clear
+            }
         }
     }
 

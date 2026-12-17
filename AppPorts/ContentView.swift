@@ -170,7 +170,6 @@ struct ContentView: View {
     @AppStorage("homeLocalAppSort") var localAppSort = AppListSort.nameAscending
     @AppStorage("homeExternalAppSort") var externalAppSort = AppListSort.nameAscending
 
-    // MARK: - Tab
     enum MainTab { case overview, apps, dataDirs, customDirs, tasks, settings }
     @State var mainTab: MainTab
     @State var hasOpenedDataDirs: Bool

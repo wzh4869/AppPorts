@@ -1,13 +1,16 @@
-//
-//  DataDirRowView.swift
-//  AppPorts
-//
-//  Created by shimoko.com on 2026/3/4.
-//
-
 import SwiftUI
 
-/// 数据目录列表行视图
+private extension DataDirPriority {
+    var badgeTint: Color {
+        switch self {
+        case .critical: .red
+        case .recommended: .orange
+        case .optional: .blue
+        }
+    }
+}
+
+/// 工具目录与通用数据目录列表行。
 struct DataDirRowView: View {
     let item: DataDirItem
     let isSelected: Bool
@@ -29,124 +32,30 @@ struct DataDirRowView: View {
     var activeStatus: String? = nil
     var onViewTask: (() -> Void)? = nil
 
-    @State private var isHovered = false
+    @State private var isRowHovered = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        content.onDisappear { PopupMenuPanel.shared.dismiss() }
+        rowContent.onDisappear { PopupMenuPanel.shared.dismiss() }
     }
 
-    private var content: some View {
+    private var rowContent: some View {
         HStack(spacing: 12) {
-            // 树形缩进指示
-            if level > 0 {
-                HStack(spacing: 0) {
-                    ForEach(0..<level, id: \.self) { _ in
-                        Rectangle()
-                            .fill(Color.primary.opacity(0.08))
-                            .frame(width: 1)
-                            .frame(height: 16)
-                            .padding(.leading, 8)
-                            .padding(.trailing, 8)
-                    }
-                }
-                .fixedSize()
-            }
-            // 图标
-            ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(iconColor.opacity(0.12))
-                    .frame(width: 38, height: 38)
-                Image(systemName: item.type.icon)
-                    .font(.system(size: 16))
-                    .foregroundColor(iconColor)
-            }
-
-            // 名称 + 路径 + 标签
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(item.name)
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundColor(.primary)
-                        .lineLimit(1)
-
-                    // 优先级标签
-                    PriorityBadge(priority: item.priority)
-
-                    if item.requiresMountMigration {
-                        Image(systemName: "shield.lefthalf.filled")
-                            .font(.system(size: 10))
-                            .foregroundColor(.purple.opacity(0.8))
-                            .help("沙盒应用：容器数据只能通过挂载迁移放到外部存储，符号链接会被系统拒绝".localized)
-                    }
-                }
-
-                Text(item.path.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
-                    .font(.system(size: 11))
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-
-                // 说明文字
-                let parentRestriction = item.status == DataDirStatus.parentRestricted ? item.nonMigratableReason : nil
-                Text(parentRestriction ?? item.description)
-                    .font(.system(size: 11))
-                    .foregroundColor(.secondary.opacity(parentRestriction == nil ? 0.7 : 1))
-                    .lineLimit(1)
-                    .help(parentRestriction ?? "")
-            }
+            treeIndentGuides
+            directoryIconBadge
+            directorySummaryColumn
 
             Spacer()
 
-            // 大小与状态徽章分列横向排布，避免「—」与多枚徽章竖向叠高
-            HStack(spacing: 10) {
-                Group {
-                    if let size = item.size {
-                        Text(size)
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundColor(size == "—" ? .secondary : .primary)
-                            .monospacedDigit()
-                    } else {
-                        Text("计算中...".localized)
-                            .font(.system(size: 11))
-                            .foregroundColor(.secondary.opacity(0.5))
-                    }
-                }
-                .lineLimit(1)
-                .frame(minWidth: 56, alignment: .trailing)
-
-                HStack(spacing: 6) {
-                    if activeStatus == nil, item.autoMountPaused {
-                        DataDirStatusBadge(status: DataDirStatus.mountPaused)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                            .help(ManualMountPauseError.paused.localizedDescription)
-                    }
-                    DataDirStatusBadge(status: activeStatus ?? item.displayedStatus)
-                        .lineLimit(1)
-                }
-            }
-            .fixedSize(horizontal: true, vertical: false)
-
-            // 操作按钮
-            operationButtons
+            sizeAndStatusGroup
+            actionControls
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(isSelected
-                      ? Color.accentColor.opacity(0.15)
-                      : (isHovered ? Color(nsColor: .controlBackgroundColor) : .clear))
-                .shadow(color: isHovered && !isSelected ? Color.black.opacity(0.04) : .clear, radius: 4, y: 2)
-                .animation(reduceMotion ? nil : AppMotion.interaction, value: isHovered)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(isHovered && !isSelected ? Color.primary.opacity(0.05) : .clear, lineWidth: 1)
-        )
+        .background(rowCardBackground)
+        .overlay(rowCardBorder)
         .contentShape(Rectangle())
-        .onHover { isHovered = $0 }
+        .onHover { isRowHovered = $0 }
         .accessibilityElement(children: .combine)
         .contextMenu {
             Button("在 Finder 中显示".localized) {
@@ -155,7 +64,122 @@ struct DataDirRowView: View {
         }
     }
 
-    private var operationButtons: some View {
+    @ViewBuilder
+    private var treeIndentGuides: some View {
+        if level > 0 {
+            HStack(spacing: 0) {
+                ForEach(0..<level, id: \.self) { _ in
+                    Rectangle()
+                        .fill(Color.primary.opacity(0.08))
+                        .frame(width: 1, height: 16)
+                        .padding(.horizontal, 8)
+                }
+            }
+            .fixedSize()
+        }
+    }
+
+    private var directoryIconBadge: some View {
+        let tint = item.priority.badgeTint
+        return ZStack {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(tint.opacity(0.12))
+                .frame(width: 38, height: 38)
+            Image(systemName: item.type.icon)
+                .font(.system(size: 16))
+                .foregroundStyle(tint)
+        }
+    }
+
+    private var directorySummaryColumn: some View {
+        let restrictionNotice = item.status == DataDirStatus.parentRestricted ? item.nonMigratableReason : nil
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 6) {
+                Text(item.name)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+
+                PriorityBadge(priority: item.priority)
+
+                if item.requiresMountMigration {
+                    Image(systemName: "shield.lefthalf.filled")
+                        .font(.system(size: 10))
+                        .foregroundStyle(Color.purple.opacity(0.8))
+                        .help("沙盒应用：容器数据只能通过挂载迁移放到外部存储，符号链接会被系统拒绝".localized)
+                }
+            }
+
+            Text(abbreviatedDisplayPath)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+
+            Text(restrictionNotice ?? item.description)
+                .font(.system(size: 11))
+                .foregroundStyle(Color.secondary.opacity(restrictionNotice == nil ? 0.7 : 1))
+                .lineLimit(1)
+                .help(restrictionNotice ?? "")
+        }
+    }
+
+    private var sizeAndStatusGroup: some View {
+        // 大小与状态徽章分列横向排布，避免「—」与多枚徽章竖向叠高
+        HStack(spacing: 10) {
+            Group {
+                if let formattedSize = item.size {
+                    Text(formattedSize)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(formattedSize == "—" ? Color.secondary : Color.primary)
+                        .monospacedDigit()
+                } else {
+                    Text("计算中...".localized)
+                        .font(.system(size: 11))
+                        .foregroundStyle(Color.secondary.opacity(0.5))
+                }
+            }
+            .lineLimit(1)
+            .frame(minWidth: 56, alignment: .trailing)
+
+            HStack(spacing: 6) {
+                if activeStatus == nil, item.autoMountPaused {
+                    DataDirStatusBadge(status: DataDirStatus.mountPaused)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .help(ManualMountPauseError.paused.localizedDescription)
+                }
+                DataDirStatusBadge(status: activeStatus ?? item.displayedStatus)
+                    .lineLimit(1)
+            }
+        }
+        .fixedSize(horizontal: true, vertical: false)
+    }
+
+    private var rowCardBackground: some View {
+        let fillColor: Color = if isSelected {
+            Color.accentColor.opacity(0.15)
+        } else if isRowHovered {
+            Color(nsColor: .controlBackgroundColor)
+        } else {
+            .clear
+        }
+        return RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .fill(fillColor)
+            .shadow(color: isRowHovered && !isSelected ? Color.black.opacity(0.04) : .clear, radius: 4, y: 2)
+            .animation(reduceMotion ? nil : AppMotion.interaction, value: isRowHovered)
+    }
+
+    private var rowCardBorder: some View {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+            .strokeBorder(isRowHovered && !isSelected ? Color.primary.opacity(0.05) : .clear, lineWidth: 1)
+    }
+
+    private var abbreviatedDisplayPath: String {
+        item.path.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")
+    }
+
+    private var actionControls: some View {
         DataDirOperationButtons(
             item: item,
             onMigrate: onMigrate,
@@ -171,14 +195,6 @@ struct DataDirRowView: View {
             prefersMountMigration: prefersMountMigration,
             onViewTask: onViewTask
         )
-    }
-
-    private var iconColor: Color {
-        switch item.priority {
-        case .critical:    return .red
-        case .recommended: return .orange
-        case .optional:    return .blue
-        }
     }
 }
 
@@ -301,11 +317,7 @@ struct DataDirOperationButtons: View {
                     .help("检测到已有符号链接，非 AppPorts 迁移结果".localized)
             }
         } else if !item.isMigratable {
-            // 不可迁移的目录：显示禁用按钮 + tooltip
-            Image(systemName: "lock.fill")
-                .font(.system(size: 13))
-                .foregroundColor(.secondary.opacity(0.5))
-                .help((item.nonMigratableReason ?? "此目录不支持迁移").localized)
+            lockedIndicator(tooltip: (item.nonMigratableReason ?? "此目录不支持迁移").localized)
         } else if item.status == "待规范" {
             if item.linkedDestination != nil {
                 Button(action: { onNormalizeManagedLink(item) }) {
@@ -371,26 +383,16 @@ struct DataDirOperationButtons: View {
                                 icon: "externaldrive.fill.badge.plus") { onMountMigrate?(item) }
                 .help("在外部存储上创建 APFS 卷并挂载到此目录（实验性）".localized)
             case .containerBlocked:
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 13))
-                    .foregroundColor(.secondary.opacity(0.5))
-                    .help("沙盒应用的容器数据不支持符号链接迁移".localized)
+                lockedIndicator(tooltip: "沙盒应用的容器数据不支持符号链接迁移".localized)
             case .nonMigratable(let reason):
-                // 结构性不可迁移：显示原因，不提供会立刻失败的按钮
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 13))
-                    .foregroundColor(.secondary.opacity(0.5))
-                    .help(reason)
+                lockedIndicator(tooltip: reason)
             case .mountOnly(let reason):
                 migrationButton(title: "挂载迁移".localized,
                                 icon: "externaldrive.fill.badge.plus",
                                 compact: inline) { onMountMigrate?(item) }
                 .help(reason)
             case .symlinkBlocked(let reason):
-                Image(systemName: "lock.fill")
-                    .font(.system(size: 13))
-                    .foregroundColor(.secondary.opacity(0.5))
-                    .help(reason)
+                lockedIndicator(tooltip: reason)
             case .splitButton:
                 splitMigrationButton()
             case .symlinkOnly:
@@ -398,6 +400,13 @@ struct DataDirOperationButtons: View {
                     .help("将数据目录迁移到外部存储".localized)
             }
         }
+    }
+
+    private func lockedIndicator(tooltip: String) -> some View {
+        Image(systemName: "lock.fill")
+            .font(.system(size: 13))
+            .foregroundStyle(Color.secondary.opacity(0.5))
+            .help(tooltip)
     }
 
     private func migrationButton(title: String, icon: String, compact: Bool = false, action: @escaping () -> Void) -> some View {
@@ -601,105 +610,82 @@ struct DataDirOperationButtons: View {
 
 }
 
-// MARK: - 优先级标签
-
+/// 迁移优先级胶囊标签。
 struct PriorityBadge: View {
     let priority: DataDirPriority
 
     var body: some View {
+        let tint = priority.badgeTint
         HStack(spacing: 4) {
             Circle()
-                .fill(color)
+                .fill(tint)
                 .frame(width: 6, height: 6)
             Text(priority.localizedTitle)
                 .font(.system(size: 10, weight: .semibold))
-                .foregroundColor(color)
+                .foregroundStyle(tint)
         }
         .padding(.horizontal, 7)
         .padding(.vertical, 3)
-        .background(color.opacity(0.1))
-        .clipShape(Capsule())
-    }
-
-    private var color: Color {
-        switch priority {
-        case .critical:    return .red
-        case .recommended: return .orange
-        case .optional:    return .blue
-        }
+        .background(tint.opacity(0.1), in: Capsule())
     }
 }
 
-// MARK: - 状态徽章
-
+/// 数据目录状态胶囊徽章。
 struct DataDirStatusBadge: View {
+    private struct Appearance {
+        let symbol: String
+        let tint: Color
+        let fill: Color
+    }
+
     let status: String
     var compact = true
     var isEmphasized = false
 
     var body: some View {
+        let style = resolvedAppearance
         HStack(spacing: 4) {
-            Image(systemName: statusIcon)
+            Image(systemName: style.symbol)
                 .font(.system(size: compact ? 8 : 10))
             Text(DataDirStatus.localized(status))
                 .font(.system(size: compact ? 10 : 11, weight: .medium))
         }
-        .foregroundColor(isEmphasized ? .white : foregroundColor)
+        .foregroundStyle(isEmphasized ? Color.white : style.tint)
         .padding(.horizontal, compact ? 7 : 8)
         .padding(.vertical, compact ? 3 : 4)
-        .background(isEmphasized ? Color.white.opacity(0.16) : backgroundColor)
-        .clipShape(Capsule())
+        .background(isEmphasized ? Color.white.opacity(0.16) : style.fill, in: Capsule())
     }
 
-    private var statusIcon: String {
+    private var resolvedAppearance: Appearance {
         switch status {
-        case "已链接": return "link"
-        case "待规范": return "arrow.triangle.2.circlepath"
-        case "现有软链": return "questionmark.circle"
-        case "用户目录入口": return "link"
-        case "待接回": return "arrow.triangle.branch"
-        case DataDirStatus.parentRestricted: return "lock"
-        case "本地", DataDirStatus.restored: return "internaldrive"
-        case "已挂载": return "externaldrive.fill.badge.checkmark"
-        case "待挂载": return "externaldrive.badge.plus"
-        case DataDirStatus.mountPaused: return "pause.circle"
-        case "卷丢失": return "externaldrive.badge.xmark"
-        case "处理中": return "arrow.triangle.2.circlepath"
-        case "等待中": return "clock"
-        case "已暂停": return "pause.circle"
-        default:       return "questionmark"
-        }
-    }
-
-    private var foregroundColor: Color {
-        switch status {
-        case "已链接": return .green
-        case "待规范": return .mint
-        case "现有软链": return .teal
-        case "待接回": return .indigo
-        case "本地", DataDirStatus.restored: return .secondary
-        case "已挂载": return .purple
-        case "待挂载", DataDirStatus.mountPaused, "已暂停": return .orange
-        case "卷丢失": return .red
-        case "处理中": return .blue
-        case "等待中": return .secondary
-        default:       return .gray
-        }
-    }
-
-    private var backgroundColor: Color {
-        switch status {
-        case "已链接": return .green.opacity(0.12)
-        case "待规范": return .mint.opacity(0.14)
-        case "现有软链": return .teal.opacity(0.14)
-        case "待接回": return .indigo.opacity(0.14)
-        case "本地", DataDirStatus.restored: return Color.primary.opacity(0.05)
-        case "已挂载": return .purple.opacity(0.12)
-        case "待挂载", DataDirStatus.mountPaused, "已暂停": return .orange.opacity(0.14)
-        case "卷丢失": return .red.opacity(0.12)
-        case "处理中": return .blue.opacity(0.12)
-        case "等待中": return Color.primary.opacity(0.06)
-        default:       return .gray.opacity(0.08)
+        case DataDirStatus.linked:
+            Appearance(symbol: "link", tint: .green, fill: .green.opacity(0.12))
+        case DataDirStatus.needsNormalization:
+            Appearance(symbol: "arrow.triangle.2.circlepath", tint: .mint, fill: .mint.opacity(0.14))
+        case DataDirStatus.existingSymlink:
+            Appearance(symbol: "questionmark.circle", tint: .teal, fill: .teal.opacity(0.14))
+        case "用户目录入口":
+            Appearance(symbol: "link", tint: .gray, fill: .gray.opacity(0.08))
+        case DataDirStatus.pendingRelink:
+            Appearance(symbol: "arrow.triangle.branch", tint: .indigo, fill: .indigo.opacity(0.14))
+        case DataDirStatus.parentRestricted:
+            Appearance(symbol: "lock", tint: .gray, fill: .gray.opacity(0.08))
+        case DataDirStatus.local, DataDirStatus.restored:
+            Appearance(symbol: "internaldrive", tint: .secondary, fill: Color.primary.opacity(0.05))
+        case DataDirStatus.mounted:
+            Appearance(symbol: "externaldrive.fill.badge.checkmark", tint: .purple, fill: .purple.opacity(0.12))
+        case DataDirStatus.pendingMount:
+            Appearance(symbol: "externaldrive.badge.plus", tint: .orange, fill: .orange.opacity(0.14))
+        case DataDirStatus.mountPaused, DataDirStatus.taskPaused:
+            Appearance(symbol: "pause.circle", tint: .orange, fill: .orange.opacity(0.14))
+        case DataDirStatus.volumeMissing:
+            Appearance(symbol: "externaldrive.badge.xmark", tint: .red, fill: .red.opacity(0.12))
+        case DataDirStatus.processing:
+            Appearance(symbol: "arrow.triangle.2.circlepath", tint: .blue, fill: .blue.opacity(0.12))
+        case DataDirStatus.queued:
+            Appearance(symbol: "clock", tint: .secondary, fill: Color.primary.opacity(0.06))
+        default:
+            Appearance(symbol: "questionmark", tint: .gray, fill: .gray.opacity(0.08))
         }
     }
 }

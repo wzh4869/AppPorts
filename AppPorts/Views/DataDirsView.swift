@@ -1,27 +1,12 @@
-//
-//  DataDirsView.swift
-//  AppPorts
-//
-//  Created by shimoko.com on 2026/3/4.
-//
-
 import SwiftUI
 
-// MARK: - 数据目录分组
-
-/// 按数据类型分组的目录集合
+/// 按 `DataDirType` 聚合的数据目录分组模型。
 struct DataDirGroup {
     let type: DataDirType
     let items: [DataDirItem]
 }
 
-// MARK: - 数据目录主视图
-
-/// 数据目录管理视图（主界面 Tab 三）
-///
-/// 展示两类数据目录：
-/// - 已知工具 dotFolder（~/.npm、~/.m2 等）
-/// - 本地应用在 ~/Library/ 下的关联数据（需用户选择应用）
+/// 数据目录管理主视图，承载「工具目录」与「应用数据」两个子页面。
 struct DataDirsView: View {
     @Environment(\.locale) var locale
     @ObservedObject var languageManager = LanguageManager.shared
@@ -29,11 +14,10 @@ struct DataDirsView: View {
     @ObservedObject var migrationTasks = MigrationTaskCenter.shared
     @ObservedObject var diskEjection = DiskEjectionController.shared
 
-    // MARK: - 外部依赖
     var isActive: Bool = true
-    /// 外部存储路径（共用 ContentView 中的选择）
+    /// 当前活动外置存储目录（与主界面共享）。
     let externalDriveURL: URL?
-    /// 本地已扫描的应用列表（供用户选择查关联目录用）
+    /// 本地已扫描的应用列表，供「应用数据」子页展示与检索。
     let localApps: [AppItem]
     /// 当前数据目录子页面，由 ContentView 顶部工具栏统一控制
     @Binding var selectedTab: DataTab
@@ -47,7 +31,7 @@ struct DataDirsView: View {
     let classicModeActive: Bool
     /// 父级工具栏触发刷新时递增。
     let refreshTrigger: Int
-    /// 选择外部存储路径的回调
+    /// 打开面板选择外置存储目录的回调。
     let onSelectExternalDrive: () -> URL?
     /// 多盘场景下切换当前活动外置盘的回调
     var onSwitchExternalDrive: ((URL) -> Void)? = nil
@@ -123,7 +107,7 @@ struct DataDirsView: View {
     }
     @State var targetDrivePickerRequest: DataDirTargetDrivePickerRequest?
 
-    // MARK: - 内部状态
+    // 页面内部状态
     @State var weChatPreferenceRevision = 0
     @State var weChatContainerIdentifier = PartialWeChatMigrationPolicy.bundleIdentifier
     @State var weChatMigrationItem: DataDirItem?
@@ -155,7 +139,7 @@ struct DataDirsView: View {
         AppDataAppListSortMode(rawValue: appListSortModeRaw) ?? .size
     }
 
-    // 确认弹窗
+    // 二次确认与风险弹窗状态
     @State var confirmRequest: WarningSheetRequest?
     @State var managedLinkNormalizationRequest: WarningSheetRequest?
     @State var managedLinkNormalizationItem: DataDirItem? = nil
@@ -182,11 +166,9 @@ struct DataDirsView: View {
     @State var cleanupResolution: CleanupResolution?
     @State var requestedRestoredPaths: Set<String>?
 
-    // 错误弹窗
+    // 错误提示与列表选中态
     @State var showError = false
     @State var errorMessage = ""
-
-    // 选中项（用于高亮）
     @State var selectedItemID: String? = nil
     @State var dotFolderScanToken = UUID()
     @State var libraryScanToken = UUID()
@@ -242,11 +224,25 @@ struct DataDirsView: View {
     @State var directorySearchText = ""
 
     enum DataTab: String, CaseIterable {
-        case toolDirs  = "工具目录"
-        case appDirs   = "应用数据"
+        case toolDirs = "工具目录"
+        case appDirs = "应用数据"
     }
 
-    let appDataStatusOrder = ["本地", DataDirStatus.restored, "已链接", "已挂载", "待挂载", "等待解锁", "卷丢失", "待规范", "现有软链", "用户目录入口", "待接回", "待完成", "未找到"]
+    let appDataStatusOrder = [
+        DataDirStatus.local,
+        DataDirStatus.restored,
+        DataDirStatus.linked,
+        DataDirStatus.mounted,
+        DataDirStatus.pendingMount,
+        DataDirStatus.waitingForUnlock,
+        DataDirStatus.volumeMissing,
+        DataDirStatus.needsNormalization,
+        DataDirStatus.existingSymlink,
+        "用户目录入口",
+        DataDirStatus.pendingRelink,
+        DataDirStatus.pendingCompletion,
+        DataDirStatus.missing,
+    ]
 
     var partialWeChatMigrationEnabled: Bool {
         _ = weChatPreferenceRevision
@@ -268,7 +264,4 @@ struct DataDirsView: View {
             scanLibraryDirs(for: app)
         })
     }
-
-    // MARK: - Body
-
 }

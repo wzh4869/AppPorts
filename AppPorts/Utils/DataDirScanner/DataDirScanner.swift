@@ -96,17 +96,11 @@ actor DataDirScanner {
         return isSandboxedApplication(app.displayURL)
     }
 
-    // MARK: - 内置已知 dotFolder 列表
-
     /// 供测试校验清单约束（例如外部目录名不得重复），不参与运行时行为。
     static var knownDotFolderRelativePaths: [String] {
         knownDotFolders.map(\.relativePath)
     }
 
-
-    // MARK: - 公共 API
-
-    /// 扫描所有内置已知 dotFolder
     /// 本轮扫描判定为「挂载暂停」的目录（卷未挂载或用户手动卸载）。
     ///
     /// 工具目录页据此跳过大小统计，并为只读占位生成可忽略的读问题；
@@ -115,11 +109,7 @@ actor DataDirScanner {
         pausedMountDirectories
     }
 
-    /// 扫描所有内置已知 dotFolder
-    ///
-    /// 过滤掉不存在的目录，检测每个目录的链接状态。
-    ///
-    /// - Returns: 存在于磁盘上的已知 dotFolder 列表（未计算大小）
+    /// 遍历内置工具目录清单，返回本机存在或外置槽位可接回的目录状态列表（不含体积测算）。
     func scanKnownDotFolders(externalRootURL: URL? = nil) -> [DataDirItem] {
         let scanID = AppLogger.shared.makeOperationID(prefix: "scanner-dot-folders")
         AppLogger.shared.logContext(
@@ -133,76 +123,11 @@ actor DataDirScanner {
         )
         refreshMountRecords(scope: .allPaths)
         volumeStateCache.removeAll(keepingCapacity: true)
-        var results: [DataDirItem] = []
 
-        for known in Self.knownDotFolders {
-            let fullPath = homeDir.appendingPathComponent(known.relativePath)
+        let sortedResults = Self.knownDotFolders
+            .compactMap { evaluateKnownDotFolder($0, externalRootURL: externalRootURL) }
+            .sorted { $0.priority < $1.priority }
 
-            var item = DataDirItem(
-                name: known.name.localized,
-                path: fullPath,
-                type: .dotFolder,
-                priority: known.priority,
-                description: known.description.localized,
-                isMigratable: known.isMigratable,
-                nonMigratableReason: known.nonMigratableReason?.localized
-            )
-
-            let entryExists = directoryExistsOrIsSymlink(at: fullPath)
-            if entryExists || mountRecord(for: fullPath) != nil {
-                let inspection = inspectItem(at: fullPath, type: .dotFolder)
-                applyInspectionResult(to: &item, inspection: inspection, externalRootURL: externalRootURL)
-                if item.canRestore {
-                    results.append(item)
-                    continue
-                }
-            }
-
-            if let parent = DataOperationSafety.redirectedAncestor(of: fullPath, below: homeDir, isMountPoint: isMountPoint) {
-                // An indexed copy can still require recovery when the local entry is missing.
-                let indexedLink = recoveryInspection.flatMap { inspection in
-                    inspection.validationError == nil ? inspection.managedLinks.first { $0.originalPath == item.id } : nil
-                }
-                if entryExists || indexedLink != nil {
-                    item.status = DataDirStatus.parentRestricted
-                    item.isMigratable = false
-                    item.nonMigratableReason = parent.localizedReason(relativeTo: homeDir)
-                    item.hasManagedLinkRecord = indexedLink != nil
-                    item.linkedDestination = indexedLink.map { URL(fileURLWithPath: $0.destinationPath) }
-                    results.append(item)
-                }
-                continue
-            }
-
-            if entryExists {
-                if known.checksEscapingRelativeSymlinks,
-                   item.isMigratable,
-                   item.status == DataDirStatus.local,
-                   Self.hasEscapingRelativeSymlink(in: fullPath) {
-                    item.symlinkMigrationBlockedReason = "该目录包含指向相邻目录的相对链接，仅支持挂载迁移".localized
-                }
-                results.append(item)
-                continue
-            }
-
-            if fileManager.fileExists(atPath: fullPath.path) {
-                continue
-            }
-
-            if let externalRootURL {
-                if let externalPath = ExternalDirectoryNaming.findExistingItemPath(
-                    itemName: item.path.lastPathComponent,
-                    for: .tools,
-                    externalRoot: externalRootURL
-                ) {
-                    item.status = "待接回"
-                    item.linkedDestination = externalPath
-                    results.append(item)
-                }
-            }
-        }
-
-        let sortedResults = results.sorted { $0.priority < $1.priority }
         AppLogger.shared.logContext(
             "DataDirScanner 完成工具目录扫描",
             details: [
@@ -213,6 +138,69 @@ actor DataDirScanner {
             level: "TRACE"
         )
         return sortedResults
+    }
+
+    private func evaluateKnownDotFolder(_ entry: KnownDotFolder, externalRootURL: URL?) -> DataDirItem? {
+        let targetURL = homeDir.appendingPathComponent(entry.relativePath)
+        var item = DataDirItem(
+            name: entry.name.localized,
+            path: targetURL,
+            type: .dotFolder,
+            priority: entry.priority,
+            description: entry.description.localized,
+            isMigratable: entry.isMigratable,
+            nonMigratableReason: entry.nonMigratableReason?.localized
+        )
+
+        let entryExists = directoryExistsOrIsSymlink(at: targetURL)
+        if entryExists || mountRecord(for: targetURL) != nil {
+            let inspection = inspectItem(at: targetURL, type: .dotFolder)
+            applyInspectionResult(to: &item, inspection: inspection, externalRootURL: externalRootURL)
+            if item.canRestore {
+                return item
+            }
+        }
+
+        if let parent = DataOperationSafety.redirectedAncestor(of: targetURL, below: homeDir, isMountPoint: isMountPoint) {
+            // An indexed copy can still require recovery when the local entry is missing.
+            let indexedLink = recoveryInspection.flatMap { inspection in
+                inspection.validationError == nil ? inspection.managedLinks.first { $0.originalPath == item.id } : nil
+            }
+            guard entryExists || indexedLink != nil else { return nil }
+            item.status = DataDirStatus.parentRestricted
+            item.isMigratable = false
+            item.nonMigratableReason = parent.localizedReason(relativeTo: homeDir)
+            item.hasManagedLinkRecord = indexedLink != nil
+            item.linkedDestination = indexedLink.map { URL(fileURLWithPath: $0.destinationPath) }
+            return item
+        }
+
+        if entryExists {
+            if entry.checksEscapingRelativeSymlinks,
+               item.isMigratable,
+               item.status == DataDirStatus.local,
+               Self.hasEscapingRelativeSymlink(in: targetURL) {
+                item.symlinkMigrationBlockedReason = "该目录包含指向相邻目录的相对链接，仅支持挂载迁移".localized
+            }
+            return item
+        }
+
+        if fileManager.fileExists(atPath: targetURL.path) {
+            return nil
+        }
+
+        if let externalRootURL,
+           let externalPath = ExternalDirectoryNaming.findExistingItemPath(
+               itemName: item.path.lastPathComponent,
+               for: .tools,
+               externalRoot: externalRootURL
+           ) {
+            item.status = DataDirStatus.pendingRelink
+            item.linkedDestination = externalPath
+            return item
+        }
+
+        return nil
     }
 
     /// 检查目录内是否存在指向目录外部的相对符号链接（例如 `.local/bin/tool -> ../share/...`）。

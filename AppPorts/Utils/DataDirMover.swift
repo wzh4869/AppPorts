@@ -160,7 +160,7 @@ actor DataDirMover {
         defer { runningMigrations.remove(id) }
         do {
             try requireCategoryWithinRoot(externalBaseURL, expectedRoot: expectedRoot)
-            try checkWritePermission(at: externalBaseURL)
+            try ensureWritableDirectory(at: externalBaseURL)
             if let destinationVolumeUUID {
                 try requireDestinationVolume(at: externalBaseURL, expected: destinationVolumeUUID)
             }
@@ -555,7 +555,7 @@ actor DataDirMover {
         defer { runningMigrations.remove(id) }
         do {
             try requireCategoryWithinRoot(destination.deletingLastPathComponent(), expectedRoot: expectedRoot)
-            try checkWritePermission(at: destination.deletingLastPathComponent())
+            try ensureWritableDirectory(at: destination.deletingLastPathComponent())
             try fileManager.createDirectory(at: staging, withIntermediateDirectories: false)
             try syncDirectory(at: staging.deletingLastPathComponent())
             transfer.stagingIdentity = try DataPathIdentity.capture(staging)
@@ -1882,9 +1882,13 @@ actor DataDirMover {
         }
     }
 
-    private func checkWritePermission(at url: URL) throws {
-        if !fileManager.fileExists(atPath: url.path) { try fileManager.createDirectory(at: url, withIntermediateDirectories: true) }
-        guard fileManager.isWritableFile(atPath: url.path) else { throw DataDirError.permissionDenied(url) }
+    private func ensureWritableDirectory(at directoryURL: URL) throws {
+        if !fileManager.fileExists(atPath: directoryURL.path) {
+            try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+        }
+        guard fileManager.isWritableFile(atPath: directoryURL.path) else {
+            throw DataDirError.permissionDenied(directoryURL)
+        }
     }
 
     /// Inspect the nearest existing directory without creating missing parents.
@@ -2043,58 +2047,48 @@ actor DataDirMover {
     }
 }
 
-// MARK: - 错误类型
-
-/// 数据目录迁移操作中的错误类型
-enum DataDirError: LocalizedError {
-    case permissionDenied(URL)
-    case destinationExists(URL)
-    case deletionFailed(Error)
-    case symlinkFailed(Error)
-    case copyFailed(Error)
-    case metadataWriteFailed(Error)
-    case notASymlink(URL)
-    case invalidSymlink(URL)
-    case externalNotFound(URL)
-    case destinationEscapesRoot(URL)
+/// 数据目录迁移、还原与链接整理阶段可能抛出的受控错误。
+enum DataDirError: Error {
+    case permissionDenied(URL), destinationExists(URL), destinationEscapesRoot(URL)
+    case deletionFailed(Error), symlinkFailed(Error), copyFailed(Error), metadataWriteFailed(Error)
+    case notASymlink(URL), invalidSymlink(URL), externalNotFound(URL)
     case sandboxSystemLink(URL)
     case protectedPath(URL, DataPathPolicy.Reason? = nil)
+}
 
+extension DataDirError: LocalizedError {
     var errorDescription: String? {
         switch self {
-        case .permissionDenied(let url):
-            return String(format: "没有写入权限：%@".localized, url.path)
-        case .destinationExists(let url):
-            return String(format: "目标路径已存在真实目录，无法覆盖：%@".localized, url.lastPathComponent)
-        case .deletionFailed(let error):
-            return String(format: "删除原目录失败：%@".localized, error.localizedDescription)
-        case .symlinkFailed(let error):
-            return String(format: "创建符号链接失败：%@".localized, error.localizedDescription)
-        case .copyFailed(let error):
-            return String(format: "复制失败：%@".localized, error.localizedDescription)
-        case .metadataWriteFailed(let error):
-            return String(format: "写入 AppPorts 链接标记失败：%@".localized, error.localizedDescription)
-        case .notASymlink(let url):
-            return String(format: "该目录不是符号链接，无法还原：%@".localized, url.lastPathComponent)
-        case .invalidSymlink(let url):
-            return String(format: "无法读取符号链接目标：%@".localized, url.lastPathComponent)
-        case .externalNotFound(let url):
-            return String(format: "外部存储目录不存在：%@".localized, url.path)
-        case .destinationEscapesRoot(let url):
-            return String(format: "外置目标目录「%@」指向了所选外置存储之外或不可用，已阻止操作。".localized, url.lastPathComponent)
-        case .sandboxSystemLink(let url):
-            return String(
-                format: "该符号链接是 macOS 沙盒系统目录入口，不是应用迁移数据，不能还原或解绑：%@".localized,
-                url.lastPathComponent
-            )
-        case .protectedPath(let url, let reason):
+        case let .permissionDenied(targetURL):
+            "没有写入权限：%@".localizedFormat(targetURL.path)
+        case let .destinationExists(targetURL):
+            "目标路径已存在真实目录，无法覆盖：%@".localizedFormat(targetURL.lastPathComponent)
+        case let .deletionFailed(underlying):
+            "删除原目录失败：%@".localizedFormat(underlying.localizedDescription)
+        case let .symlinkFailed(underlying):
+            "创建符号链接失败：%@".localizedFormat(underlying.localizedDescription)
+        case let .copyFailed(underlying):
+            "复制失败：%@".localizedFormat(underlying.localizedDescription)
+        case let .metadataWriteFailed(underlying):
+            "写入 AppPorts 链接标记失败：%@".localizedFormat(underlying.localizedDescription)
+        case let .notASymlink(targetURL):
+            "该目录不是符号链接，无法还原：%@".localizedFormat(targetURL.lastPathComponent)
+        case let .invalidSymlink(targetURL):
+            "无法读取符号链接目标：%@".localizedFormat(targetURL.lastPathComponent)
+        case let .externalNotFound(targetURL):
+            "外部存储目录不存在：%@".localizedFormat(targetURL.path)
+        case let .destinationEscapesRoot(targetURL):
+            "外置目标目录「%@」指向了所选外置存储之外或不可用，已阻止操作。".localizedFormat(targetURL.lastPathComponent)
+        case let .sandboxSystemLink(targetURL):
+            "该符号链接是 macOS 沙盒系统目录入口，不是应用迁移数据，不能还原或解绑：%@".localizedFormat(targetURL.lastPathComponent)
+        case let .protectedPath(targetURL, reason):
             if reason == .weChatCompatibility {
-                return String(
-                    format: "为保证微信数据稳定，不支持直接迁移此目录：%@。请在“应用数据”页选择微信，对账号目录迁移或开启“微信账号拆分迁移”。".localized,
-                    url.lastPathComponent
-                )
+                "为保证微信数据稳定，不支持直接迁移此目录：%@。请在“应用数据”页选择微信，对账号目录迁移或开启“微信账号拆分迁移”。"
+                    .localizedFormat(targetURL.lastPathComponent)
+            } else {
+                "该目录受 macOS 系统保护，无法迁移：%@。请改为迁移容器内的子目录。"
+                    .localizedFormat(targetURL.lastPathComponent)
             }
-            return String(format: "该目录受 macOS 系统保护，无法迁移：%@。请改为迁移容器内的子目录。".localized, url.lastPathComponent)
         }
     }
 }

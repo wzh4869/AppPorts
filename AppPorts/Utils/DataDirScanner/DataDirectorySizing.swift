@@ -1,27 +1,7 @@
 import Darwin
 import Foundation
 
-// MARK: - 数据目录扫描器
-
-/// 扫描应用关联数据目录和已知工具 dotFolder
-///
-/// 使用 Actor 模型在后台线程安全地执行扫描，不阻塞 UI。
-///
-/// ## 功能
-/// 1. 根据 AppItem（BundleID + AppName）扫描 ~/Library/ 关联目录
-/// 2. 扫描内置已知 dotFolder 列表（~/.npm、~/.m2 等）
-/// 3. 检测每个目录当前状态（本地 / 已链接 / 现有软链 / 未找到）
-///
-/// ## 使用示例
-/// ```swift
-/// let scanner = DataDirScanner()
-/// // 扫描工具目录
-/// let dotItems = await scanner.scanKnownDotFolders()
-/// // 扫描应用关联目录
-/// let libItems = await scanner.scanLibraryDirs(for: someApp)
-/// ```
-
-// MARK: - 快速目录大小计算（非 actor 隔离，支持并发）
+// 目录体积测算与内存缓存（非 Actor 隔离，供并发任务组与后台测速共用）。
 
 /// 内存目录大小缓存及并发失效 epoch 守卫，防止后台测量把已失效的旧目录体积回写到缓存。
 final class MemoryDirectorySizeCache: @unchecked Sendable {

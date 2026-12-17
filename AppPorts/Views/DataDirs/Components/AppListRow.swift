@@ -115,15 +115,20 @@ struct AppListRow: View {
         }
         .padding(.vertical, 7)
         .padding(.horizontal, 10)
-        .background(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(isSelected
-                      ? Color.accentColor.opacity(0.12)
-                      : (isHovered ? Color.primary.opacity(0.04) : .clear))
-        )
-        .contentShape(Rectangle())
+        .background(selectionFillColor, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .help(sizeDescription.isEmpty ? app.displayName : sizeDescription)
         .onHover { isHovered = $0 }
+    }
+
+    private var selectionFillColor: Color {
+        if isSelected {
+            Color.accentColor.opacity(0.12)
+        } else if isHovered {
+            Color.primary.opacity(0.04)
+        } else {
+            .clear
+        }
     }
 
     @ViewBuilder

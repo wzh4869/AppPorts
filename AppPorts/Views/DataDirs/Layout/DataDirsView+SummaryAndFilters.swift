@@ -14,11 +14,11 @@ extension DataDirsView {
         )
         let totalSize = DataDirDisplaySizeSummary(items: allItems,
             hasReadIssues: !readIssues.isEmpty || hasIdentityIssue)
-        let linked = items.filter { $0.status == "已链接" }.count
+        let linked = items.filter { $0.status == DataDirStatus.linked }.count
         let mounted = items.filter { DataDirStatus.mountStatuses.contains($0.status) }.count
-        let needsNormalization = items.filter { $0.status == "待规范" }.count
-        let existingSymlinks = items.filter { $0.status == "现有软链" && !$0.isUserDirectoryLink }.count
-        let relinkable = items.filter { $0.status == "待接回" }.count
+        let needsNormalization = items.filter { $0.status == DataDirStatus.needsNormalization }.count
+        let existingSymlinks = items.filter { $0.status == DataDirStatus.existingSymlink && !$0.isUserDirectoryLink }.count
+        let relinkable = items.filter { $0.status == DataDirStatus.pendingRelink }.count
         if displayedItems != nil {
             let visibleSize = DataDirDisplaySizeSummary(items: visibleItems)
             HStack(spacing: 8) {

@@ -2,14 +2,7 @@ import Darwin
 import Foundation
 
 extension DataDirScanner {
-    /// 扫描指定应用的关联数据目录
-    ///
-    /// 默认会在 `~/Library/` 标准子目录中查找，同时为少数特殊安装方式补充额外目录。
-    ///
-    /// - Parameters:
-    ///   - app: 要查找关联数据的应用
-    ///   - externalRootURL: 已选择的外部存储根目录。若存在，会额外扫描其镜像目录中的可接回数据。
-    /// - Returns: 找到的关联数据目录列表（未计算大小）
+    /// 按给定应用查找关联的 `~/Library/` 数据目录（不含体积测算）；若提供外置根目录，同时检查可接回的外部镜像目录。
     func scanLibraryDirs(for app: AppItem, externalRootURL: URL? = nil) -> [DataDirItem] {
         scanLibraryDirsWithDiagnostics(for: app, externalRootURL: externalRootURL).items
     }
@@ -332,32 +325,29 @@ extension DataDirScanner {
                                  sizeCachePolicy: sizeCachePolicy)
     }
 
-    /// 异步计算单个目录大小
+    /// 计算单个数据目录项的字节体积。
     ///
-    /// 遇到符号链接时：
-    /// - 标准沙盒链接（Desktop、Downloads 等指向 `~/` 的）→ 跳过，避免误计入用户个人文件
-    /// - 指向外部存储的链接 → 递归计算目标目录大小，确保已迁移数据被正确计量
-    ///
-    /// - Parameter item: 要计算大小的目录项
-    /// - Returns: 大小（字节）
+    /// 跳过指向用户主目录的系统沙盒快捷入口；对未记录 `linkedDestination` 的符号链接，先解析其真实目标再统计。
     func calculateSize(for item: DataDirItem) -> Int64 {
-        guard var scanURL = item.sizeMeasurementURL else { return 0 }
-        let resourceKeys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .isSymbolicLinkKey, .isDirectoryKey]
+        guard let measurementURL = item.sizeMeasurementURL else { return 0 }
+        let targetURL = resolvedMeasurementTarget(for: item, initialURL: measurementURL)
+        guard fileManager.fileExists(atPath: targetURL.path) else { return 0 }
 
-        if item.linkedDestination == nil,
-           let values = try? scanURL.resourceValues(forKeys: Set(resourceKeys)),
-           values.isSymbolicLink == true,
-           let resolvedURL = resolveSymlinkDestination(at: scanURL) {
-            scanURL = resolvedURL
-        }
-
-        guard fileManager.fileExists(atPath: scanURL.path) else { return 0 }
-
-        let result = fastDirectorySize(at: scanURL, fileManager: fileManager)
-        AppLogger.shared.log("[SizeDebug] \(item.name) | path=\(item.path.path) | scan=\(scanURL.path) | linked=\(item.linkedDestination?.path ?? "nil") | size=\(result) (\(result / (1024*1024)) MB)", level: "DEBUG")
-        return result
+        let totalBytes = fastDirectorySize(at: targetURL, fileManager: fileManager)
+        AppLogger.shared.log(
+            "[SizeDebug] \(item.name) | path=\(item.path.path) | scan=\(targetURL.path) | linked=\(item.linkedDestination?.path ?? "nil") | size=\(totalBytes) (\(totalBytes / (1024 * 1024)) MB)",
+            level: "DEBUG"
+        )
+        return totalBytes
     }
 
-    // MARK: - 私有辅助方法
-
+    private func resolvedMeasurementTarget(for item: DataDirItem, initialURL: URL) -> URL {
+        guard item.linkedDestination == nil,
+              let values = try? initialURL.resourceValues(forKeys: [.isSymbolicLinkKey]),
+              values.isSymbolicLink == true,
+              let destination = resolveSymlinkDestination(at: initialURL) else {
+            return initialURL
+        }
+        return destination
+    }
 }

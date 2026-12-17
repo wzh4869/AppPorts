@@ -3,43 +3,14 @@ import AppKit
 
 extension DataDirsView {
     var body: some View {
-        VStack(spacing: 0) {
-            // ── 主内容区（保留已访问子页面实例，避免切换重建 HSplitView 与目录树）────────
-            ZStack(alignment: .topLeading) {
-                if selectedTab == .toolDirs || hasOpenedToolDirs {
-                    toolDirsContent
-                        .padding(.horizontal, 10)
-                        .padding(.bottom, 10)
-                        .padding(.top, 2)
-                        .modifier(AppPageVisibility(isActive: isActive && selectedTab == .toolDirs))
-                }
-                if selectedTab == .appDirs || hasOpenedAppDirs {
-                    appDirsContent
-                        .modifier(AppListPanelStyle())
-                        .padding(.horizontal, 10)
-                        .padding(.bottom, 10)
-                        .padding(.top, 2)
-                        .modifier(AppPageVisibility(isActive: isActive && selectedTab == .appDirs))
-                }
+        tabContentContainer
+            .disabled(operationState.blocksInteraction)
+            .onAppear(perform: handleInitialAppearance)
+            .onDisappear {
+                isVisible = false
+                suspendDirectoryScans()
+                onBatchSizingChanged?(false)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .transaction { $0.animation = nil }
-        }
-        .disabled(operationState.blocksInteraction)
-        .onAppear {
-            isVisible = isActive
-            markSubTabOpened(selectedTab)
-            lastObservedTab = selectedTab
-            refreshExternalDriveMountPreference()
-            guard !hasLoadedDirectories else { return }
-            hasLoadedDirectories = true
-            reloadCurrentTab(useCachedAppData: true)
-        }
-        .onDisappear {
-            isVisible = false
-            suspendDirectoryScans()
-            onBatchSizingChanged?(false)
-        }
         .onChange(of: activeTabKey) { next in
             isVisible = next.isActive
             if next.isActive {
@@ -187,7 +158,6 @@ extension DataDirsView {
                 }
             }
         }
-        // 确认弹窗
         .warningSheet($confirmRequest)
         .warningSheet($managedLinkNormalizationRequest)
         .warningSheet($migrationRiskRequest)
@@ -236,13 +206,43 @@ extension DataDirsView {
                     DispatchQueue.main.async { showReadinessCheck = true }
                 })
         }
-        // 错误弹窗
-        .alert("操作失败".localized, isPresented: $showError) {
+        .alert("操作失败".localized, isPresented: $showError, actions: {
             Button("好的".localized, role: .cancel) {}
-        } message: {
-            Text(errorMessage)
-        }
-
+        }, message: {
+            Text(verbatim: errorMessage)
+        })
     }
 
+    private var tabContentContainer: some View {
+        // 保留已访问子页面实例，避免切换 Tab 时反复重建 HSplitView 与目录树状态。
+        ZStack(alignment: .topLeading) {
+            if selectedTab == .toolDirs || hasOpenedToolDirs {
+                toolDirsContent
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 10)
+                    .padding(.top, 2)
+                    .modifier(AppPageVisibility(isActive: isActive && selectedTab == .toolDirs))
+            }
+            if selectedTab == .appDirs || hasOpenedAppDirs {
+                appDirsContent
+                    .modifier(AppListPanelStyle())
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 10)
+                    .padding(.top, 2)
+                    .modifier(AppPageVisibility(isActive: isActive && selectedTab == .appDirs))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .transaction { $0.animation = nil }
+    }
+
+    private func handleInitialAppearance() {
+        isVisible = isActive
+        markSubTabOpened(selectedTab)
+        lastObservedTab = selectedTab
+        refreshExternalDriveMountPreference()
+        guard !hasLoadedDirectories else { return }
+        hasLoadedDirectories = true
+        reloadCurrentTab(useCachedAppData: true)
+    }
 }
