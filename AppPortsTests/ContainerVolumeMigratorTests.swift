@@ -3890,6 +3890,100 @@ struct ContainerVolumeMigratorTests {
         }
     }
 
+    @Test("Network share migration falls back to statfs when diskutil volumeInfo fails")
+    func networkShareRoutesToSparseBundleWhenDiskutilFails() async throws {
+        let workspace = try Workspace()
+        defer { workspace.cleanup() }
+        let defaults = UserDefaults.standard
+        let previousClassic = defaults.object(forKey: MigrationPreferences.classicDataMigrationKey)
+        defer {
+            if let previousClassic { defaults.set(previousClassic, forKey: MigrationPreferences.classicDataMigrationKey) }
+            else { defaults.removeObject(forKey: MigrationPreferences.classicDataMigrationKey) }
+        }
+        defaults.removeObject(forKey: MigrationPreferences.classicDataMigrationKey)
+
+        let source = try workspace.makeContainerDirectory(named: "SMBShare")
+        let router = RecordingRouter()
+        let engine = RecordingBackingEngine()
+        engine.provisionError = BackingVolumeError.commandFailed("stop before external writes")
+        let runner = FakeDiskCommandRunner()
+        runner.failWhen(prefix: ["info", "-plist"])
+        let migrator = workspace.makeMigrator(
+            runner: runner,
+            backingRouter: router,
+            sparseBundleEngine: engine,
+            redLineValidator: BackingMountRedLines(homeDirectory: workspace.rootURL.appendingPathComponent("Home")),
+            detectDestinationFileSystem: { _ in .network("SMBFS") }
+        )
+
+        _ = try? await migrator.migrate(
+            item: workspace.item(for: source),
+            externalRootURL: workspace.externalRootURL,
+            appName: "Chat",
+            bundleIdentifier: "com.example.chat",
+            progressHandler: nil
+        )
+
+        #expect(router.inputs.first?.fileSystem == .network("SMBFS"))
+        #expect(router.decisions.first?.strategy == .sharedPoolSparseBundle)
+        #expect(engine.provisions.map(\.strategy) == [.sharedPoolSparseBundle])
+    }
+
+    @Test("Offline sparsebundle imageNotFound maps to unavailable and other BackingVolumeErrors stay localized")
+    func offlineSparseRemountMapsToUnavailableAndLocalizesFailures() async throws {
+        let workspace = try Workspace()
+        defer { workspace.cleanup() }
+        let mountPoint = try workspace.makeContainerDirectory(named: "OfflineSparse")
+        let record = workspace.sparseRecord(mountPoint: mountPoint, volumeUUID: "OFFLINE-SPARSE-UUID")
+        try workspace.store.upsert(record)
+        let engine = RecordingBackingEngine()
+        engine.attachError = BackingVolumeError.imageNotFound(record.imagePath ?? "")
+        let migrator = workspace.makeMigrator(runner: FakeDiskCommandRunner(), sparseBundleEngine: engine)
+
+        let offlineOutcomes = await migrator.remountAvailableRecords()
+        #expect(offlineOutcomes.first?.state == .unavailable)
+
+        let failure = BackingVolumeError.commandFailed("raw English developer message")
+        engine.attachError = failure
+        let failedOutcomes = await migrator.remountAvailableRecords()
+        guard case .failed(let message)? = failedOutcomes.first?.state else {
+            Issue.record("expected .failed state, got \(failedOutcomes.map(\.state))")
+            return
+        }
+        #expect(message == SparseBundleRecoveryAdvisor.advice(for: failure)?.message)
+        #expect(!message.contains("raw English developer message"))
+    }
+
+    @Test("Sparsebundle migration rejects red-line mount points before creating journals or provisioning")
+    func sparseMigrationRejectsRedLineBeforeProvisioning() async throws {
+        let workspace = try Workspace()
+        defer { workspace.cleanup() }
+        // Place a real directory inside a `.app` bundle under Documents: DataOperationSafety
+        // allows it, while BackingMountRedLines must refuse before any journal or image exists.
+        let bundleChild = workspace.rootURL.appendingPathComponent("Home/Documents/Example.app/Contents/Resources")
+        try FileManager.default.createDirectory(at: bundleChild, withIntermediateDirectories: true)
+        let engine = RecordingBackingEngine()
+        let migrator = workspace.makeMigrator(
+            runner: FakeDiskCommandRunner(),
+            sparseBundleEngine: engine,
+            redLineValidator: BackingMountRedLines(homeDirectory: workspace.rootURL.appendingPathComponent("Home")),
+            backingStrategyOverride: .standaloneSparseBundle
+        )
+
+        await #expect(throws: BackingVolumeError.self) {
+            _ = try await migrator.migrate(
+                item: DataDirItem(name: "Resources", path: bundleChild, type: .custom, priority: .optional, description: "fixture"),
+                externalRootURL: workspace.externalRootURL,
+                appName: "Example",
+                bundleIdentifier: nil,
+                progressHandler: nil
+            )
+        }
+
+        #expect(engine.provisions.isEmpty)
+        #expect(try workspace.store.transfers().isEmpty)
+    }
+
     private final class Workspace {
         let rootURL: URL
         let externalRootURL: URL
@@ -3926,7 +4020,8 @@ struct ContainerVolumeMigratorTests {
             sparseBundleEngine: (any BackingVolumeEngine)? = nil,
             passphraseProvider: (any SparseBundlePassphraseProviding)? = nil,
             redLineValidator: (any BackingMountRedLineValidating)? = nil,
-            backingStrategyOverride: BackingStorageStrategy? = nil
+            backingStrategyOverride: BackingStorageStrategy? = nil,
+            detectDestinationFileSystem: @escaping @Sendable (URL) -> BackingDestinationFileSystem? = { BackingEngineRouter.detectFileSystem(at: $0) }
         ) -> ContainerVolumeMigrator {
             let counter = agentSyncCounter
             let externalRoot = externalRootURL.path
@@ -3953,7 +4048,8 @@ struct ContainerVolumeMigratorTests {
                 sparseBundleEngine: sparseBundleEngine,
                 passphraseProvider: passphraseProvider,
                 redLineValidator: redLineValidator,
-                backingStrategyOverride: backingStrategyOverride
+                backingStrategyOverride: backingStrategyOverride,
+                detectDestinationFileSystem: detectDestinationFileSystem
             )
         }
 

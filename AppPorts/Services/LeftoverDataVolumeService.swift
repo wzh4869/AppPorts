@@ -450,8 +450,23 @@ extension ContainerVolumeMigrator {
         // 4. Clean up the protected empty mount-point stub without ever deleting real local files.
         Self.removeEmptyProtectedMountStubIfSafe(at: record.mountPointURL)
 
-        // 5. Remove ledger entry, Finder shortcut, and synchronize background mount agent.
+        // 5. Remove ledger entry, retire any now-empty shared pool image, clear Finder shortcut, and synchronize agent.
         try store.removeLeftoverMount(record)
+        if let poolID = record.poolID,
+           let sparse = engine(for: .sparseBundle) as? SparseBundleBackend {
+            do {
+                try await sparse.retireEmptyPoolIfNeeded(poolID: poolID, volume: record.provisionedBackingVolume)
+            } catch {
+                AppLogger.shared.logError(
+                    "清理空共享稀疏映像池失败，已保留空池记录待后续回收",
+                    error: error,
+                    context: [
+                        ("pool_id", poolID.uuidString),
+                        ("image_path", record.imagePath ?? "")
+                    ]
+                )
+            }
+        }
         AppDataShortcutService.update(for: record, removing: true)
         synchronizeAgent(store)
 

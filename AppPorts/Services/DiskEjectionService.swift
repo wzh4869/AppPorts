@@ -146,6 +146,7 @@ struct DiskEjectionService: Sendable {
         }
         try persistPause()
         var drained: Set<String> = []
+        var mountedMemberIDs: Set<String> = []
         // Sample live APFS container logical usage right before unmounting so both
         // idle compaction and detached pre-mount auto-expansion have an accurate baseline.
         var sampledLogicalUsedByGroup: [String: Int64] = [:]
@@ -164,6 +165,7 @@ struct DiskEjectionService: Sendable {
                 do {
                     try await sparseBundleEngine.unmount(at: record.mountPointURL, force: false)
                     try lockOfflineMountPoint(record.mountPointURL)
+                    mountedMemberIDs.insert(record.id)
                 } catch {
                     AppLogger.shared.logError("弹出前卸载镜像数据卷失败，保留暂停且未弹出磁盘", error: error,
                                               context: [("mount_point", record.mountPointPath)])
@@ -182,6 +184,7 @@ struct DiskEjectionService: Sendable {
             try await detachSparseBundleImage(
                 volume,
                 members: members,
+                mountedMemberIDs: mountedMemberIDs,
                 sampledLogicalUsedBytes: sampledLogicalUsedByGroup[groupKey]
             )
         }
@@ -191,12 +194,13 @@ struct DiskEjectionService: Sendable {
                 volumeUUID: pool.volumeUUIDs.first ?? pool.id.uuidString, volumeName: "AppPortsPool-\(pool.poolIndex)",
                 imagePath: pool.imagePath, imageRelativePath: pool.imageRelativePath,
                 backingVolumeUUID: pool.backingVolumeUUID, poolID: pool.id
-            ), members: [], sampledLogicalUsedBytes: nil)
+            ), members: [], mountedMemberIDs: [], sampledLogicalUsedBytes: nil)
         }
     }
 
     private func detachSparseBundleImage(_ volume: ProvisionedBackingVolume,
                                          members: [ContainerMountRecord],
+                                         mountedMemberIDs: Set<String>,
                                          sampledLogicalUsedBytes: Int64?) async throws {
         do {
             try await sparseBundleEngine.detach(volume, force: false)
@@ -216,12 +220,51 @@ struct DiskEjectionService: Sendable {
             }
         }
         for member in members {
-            do { try mountStore.updateImageHealth(.clean, forVolumeUUID: member.volumeUUID) }
+            // Only a member that was actually mounted and cleanly unmounted clears
+            // its active-write `.dirty` flag. A pre-existing unmounted `.dirty` or
+            // `.maintenance` member must retain its fault state so the next mount
+            // still runs read-only `fsck_apfs -n`.
+            let nextHealth: SparseBundleHealthState
+            if mountedMemberIDs.contains(member.id) {
+                nextHealth = .clean
+            } else if let existing = member.imageHealth, existing == .dirty || existing == .maintenance {
+                nextHealth = existing
+            } else {
+                nextHealth = .clean
+            }
+            guard nextHealth != member.imageHealth else { continue }
+            do { try mountStore.updateImageHealth(nextHealth, forVolumeUUID: member.volumeUUID) }
             catch { AppLogger.shared.logError("更新镜像健康状态失败", error: error) }
         }
         if let poolID = volume.poolID {
-            do { try mountStore.updatePoolHealth(.clean, forPoolID: poolID) }
-            catch { AppLogger.shared.logError("更新共享池健康状态失败", error: error) }
+            let existingPoolHealth = (try? mountStore.pool(id: poolID))?.healthState
+            let nextPoolHealth: SparseBundleHealthState
+            if members.isEmpty {
+                if let existingPoolHealth, existingPoolHealth == .dirty || existingPoolHealth == .maintenance {
+                    nextPoolHealth = existingPoolHealth
+                } else {
+                    nextPoolHealth = .clean
+                }
+            } else if members.contains(where: { !mountedMemberIDs.contains($0.id) && $0.imageHealth == .maintenance }) {
+                nextPoolHealth = .maintenance
+            } else {
+                let derived = ManualSparseCompactService.postMaintenanceHealth(
+                    members: members,
+                    mountedMemberIDs: mountedMemberIDs
+                )
+                if derived == .clean,
+                   mountedMemberIDs.isDisjoint(with: Set(members.map(\.id))),
+                   let existingPoolHealth,
+                   existingPoolHealth == .dirty || existingPoolHealth == .maintenance {
+                    nextPoolHealth = existingPoolHealth
+                } else {
+                    nextPoolHealth = derived
+                }
+            }
+            if nextPoolHealth != existingPoolHealth {
+                do { try mountStore.updatePoolHealth(nextPoolHealth, forPoolID: poolID) }
+                catch { AppLogger.shared.logError("更新共享池健康状态失败", error: error) }
+            }
         }
     }
 

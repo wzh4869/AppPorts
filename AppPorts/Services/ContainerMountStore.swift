@@ -434,6 +434,16 @@ final class ContainerMountStore: @unchecked Sendable {
                 throw StoreError.conflict("Leftover volume still has pending recovery or cleanup records")
             }
             current.mounts.removeAll { $0 == existing }
+            if let poolID = existing.poolID,
+               let poolIndex = current.pools.firstIndex(where: { $0.id == poolID }) {
+                let upper = existing.volumeUUID.uppercased()
+                current.pools[poolIndex].volumeUUIDs.removeAll { $0.caseInsensitiveCompare(upper) == .orderedSame }
+                if current.pools[poolIndex].volumeUUIDs.isEmpty {
+                    current.pools[poolIndex].estimatedLogicalBytes = 0
+                } else if let logicalBytes = existing.lastKnownLogicalUsedBytes, logicalBytes > 0 {
+                    current.pools[poolIndex].estimatedLogicalBytes = max(0, current.pools[poolIndex].estimatedLogicalBytes - logicalBytes)
+                }
+            }
         }
     }
 

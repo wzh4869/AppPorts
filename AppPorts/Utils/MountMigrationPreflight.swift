@@ -59,17 +59,20 @@ struct MountMigrationPreflight: Sendable {
         var volumeInfo: @Sendable (URL) async -> DiskUtility.VolumeInfo?
         var availableCapacity: @Sendable (URL) -> Int64?
         var mountPoint: @Sendable (URL) -> String?
+        var fileSystem: @Sendable (URL) -> BackingDestinationFileSystem?
 
         init(
             pathExists: @escaping @Sendable (URL) -> Bool,
             volumeInfo: @escaping @Sendable (URL) async -> DiskUtility.VolumeInfo?,
             availableCapacity: @escaping @Sendable (URL) -> Int64?,
-            mountPoint: @escaping @Sendable (URL) -> String? = { DiskUtility.mountedVolumePath(containing: $0) }
+            mountPoint: @escaping @Sendable (URL) -> String? = { DiskUtility.mountedVolumePath(containing: $0) },
+            fileSystem: @escaping @Sendable (URL) -> BackingDestinationFileSystem? = { BackingEngineRouter.detectFileSystem(at: $0) }
         ) {
             self.pathExists = pathExists
             self.volumeInfo = volumeInfo
             self.availableCapacity = availableCapacity
             self.mountPoint = mountPoint
+            self.fileSystem = fileSystem
         }
     }
 
@@ -93,19 +96,35 @@ struct MountMigrationPreflight: Sendable {
     ///   - wantsPerAppEncryption: 用户为这个应用选择了独立加密
     func evaluate(destination: URL?, dataBytes: Int64, wantsPerAppEncryption: Bool = false) async -> Outcome {
         guard let destination else { return .noDestination }
-        guard probe.pathExists(destination), let info = await probe.volumeInfo(destination) else {
+        guard probe.pathExists(destination) else {
             return .destinationUnavailable
         }
-        let isAPFS = info.isAPFS && info.apfsContainerReference != nil
-        var route = resolveRoute(destination: destination, info: info, dataBytes: dataBytes, isAPFS: isAPFS,
+        let info = await probe.volumeInfo(destination)
+        let detectedFileSystem: BackingDestinationFileSystem?
+        if let info {
+            detectedFileSystem = nil
+            _ = info
+        } else if let networkFS = probe.fileSystem(destination), networkFS.isNetworkFileSystem {
+            // SMB / NFS / AFP / WebDAV shares have no block device so `diskutil info`
+            // fails even when the share is mounted; fall back to `statfs` only for
+            // confirmed network file systems so unreadable local disks stay unavailable.
+            detectedFileSystem = networkFS
+        } else {
+            return .destinationUnavailable
+        }
+        let isAPFS = info.map { $0.isAPFS && $0.apfsContainerReference != nil } ?? false
+        var route = resolveRoute(destination: destination, info: info, detectedFileSystem: detectedFileSystem,
+                          dataBytes: dataBytes, isAPFS: isAPFS,
                           classicEnabled: configuration.isClassicModeEnabled, wantsPerAppEncryption: wantsPerAppEncryption)
         // 经典模式只影响非 APFS 盘：APFS 上的物理子卷迁移不受它限制。
         if isAPFS, route.strategy == nil, route.reason == .classicModeActive {
-            route = resolveRoute(destination: destination, info: info, dataBytes: dataBytes, isAPFS: isAPFS,
+            route = resolveRoute(destination: destination, info: info, detectedFileSystem: detectedFileSystem,
+                          dataBytes: dataBytes, isAPFS: isAPFS,
                           classicEnabled: false, wantsPerAppEncryption: wantsPerAppEncryption)
         }
         guard let strategy = route.strategy else {
-            return .notAPFS(filesystem: info.filesystemType)
+            let fallbackFS = info?.filesystemType ?? detectedFileSystem?.displayName
+            return .notAPFS(filesystem: fallbackFS)
         }
         let available = probe.availableCapacity(destination)
         if dataBytes > 0, let available {
@@ -114,16 +133,22 @@ struct MountMigrationPreflight: Sendable {
                 return .insufficientSpace(requiredBytes: required, availableBytes: available)
             }
         }
-        if info.isEncrypted, strategy.engineKind == .apfsSubvolume { return .encrypted }
+        if info?.isEncrypted == true, strategy.engineKind == .apfsSubvolume { return .encrypted }
         return .ready(availableBytes: available, route: route)
     }
 
-    private func resolveRoute(destination: URL, info: DiskUtility.VolumeInfo, dataBytes: Int64,
+    private func resolveRoute(destination: URL, info: DiskUtility.VolumeInfo?,
+                       detectedFileSystem: BackingDestinationFileSystem?, dataBytes: Int64,
                        isAPFS: Bool, classicEnabled: Bool, wantsPerAppEncryption: Bool) -> BackingRouteDecision {
-        let fileSystem: BackingDestinationFileSystem? = isAPFS
-            ? .apfs
-            : BackingEngineRouter.detectFileSystem(at: destination)
-                ?? info.filesystemType.map { BackingEngineRouter.fileSystem(forType: $0) }
+        let fileSystem: BackingDestinationFileSystem?
+        if isAPFS {
+            fileSystem = .apfs
+        } else if let detectedFileSystem {
+            fileSystem = detectedFileSystem
+        } else {
+            fileSystem = probe.fileSystem(destination)
+                ?? info?.filesystemType.map { BackingEngineRouter.fileSystem(forType: $0) }
+        }
         let input = BackingRouteInput(
             destination: destination,
             fileSystem: fileSystem,

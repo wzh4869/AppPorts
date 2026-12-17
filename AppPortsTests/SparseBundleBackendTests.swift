@@ -257,6 +257,7 @@ struct SparseBundleBackendTests {
         #expect(volume.engine == .sparseBundle)
         #expect(volume.strategy == .sharedPoolSparseBundle)
         #expect(volume.poolID != nil)
+        #expect(volume.containerUUID?.isEmpty == false)
         #expect(volume.isEncrypted == false)
         let imagePath = try #require(volume.imagePath)
         #expect(SparseBundleBackend.isBundleDirectory(URL(fileURLWithPath: imagePath)))
@@ -267,6 +268,7 @@ struct SparseBundleBackendTests {
         let poolID = try #require(volume.poolID)
         let pool = try #require(try fixture.store.pool(id: poolID))
         #expect(pool.volumeUUIDs == [volume.volumeUUID.uppercased()])
+        #expect(pool.containerUUID == volume.containerUUID)
         #expect(pool.poolIndex == 1)
 
         // Attach is idempotent and the fresh image proves clean before mounting.

@@ -59,6 +59,14 @@ struct SparseBundleSafetyAndFaultTests {
         try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
         for url in [
             home,
+            URL(fileURLWithPath: "/"),
+            URL(fileURLWithPath: "/Applications"),
+            URL(fileURLWithPath: "/Library"),
+            URL(fileURLWithPath: "/System"),
+            URL(fileURLWithPath: "/usr"),
+            URL(fileURLWithPath: "/etc"),
+            URL(fileURLWithPath: "/var"),
+            URL(fileURLWithPath: "/tmp"),
             URL(fileURLWithPath: "/Applications/Utilities"),
             URL(fileURLWithPath: "/Library/Caches"),
             URL(fileURLWithPath: "/private/var/folders"),
@@ -410,6 +418,45 @@ struct SparseBundleSafetyAndFaultTests {
         #expect(f.engine.events == ["detach:/Volumes/USB/AppPorts/Image.sparsebundle"])
         #expect(f.engine.lockedPaths.isEmpty)
         f.ejected.expect([URL(fileURLWithPath: "/Volumes/USB")])
+    }
+
+    @Test("Ejecting preserves pre-existing unmounted dirty or maintenance health states")
+    func ejectPreservesUnmountedDirtyAndMaintenanceHealth() async throws {
+        let f = try EjectFixture(); defer { f.remove() }
+        let dirtyMount = f.root.appendingPathComponent("dirty-container")
+        let maintenanceMount = f.root.appendingPathComponent("maintenance-container")
+        let cleanMount = f.root.appendingPathComponent("clean-container")
+        let poolID = UUID()
+        let poolImage = "/Volumes/USB/AppPorts/AppPortsPool-1.sparsebundle"
+        try f.store.upsertPool(BackingPoolRecord(
+            id: poolID,
+            poolIndex: 1,
+            imagePath: poolImage,
+            imageRelativePath: "AppPorts/AppPortsPool-1.sparsebundle",
+            backingVolumeUUID: Self.diskUUID,
+            volumeUUIDs: ["VOL-DIRTY", "VOL-CLEAN"],
+            estimatedLogicalBytes: 0,
+            healthState: .dirty
+        ))
+        var dirtyRecord = f.record(volumeUUID: "VOL-DIRTY", imageHealth: .dirty, mountPoint: dirtyMount, imagePath: poolImage)
+        dirtyRecord.poolID = poolID
+        var cleanRecord = f.record(volumeUUID: "VOL-CLEAN", imageHealth: .dirty, mountPoint: cleanMount, imagePath: poolImage)
+        cleanRecord.poolID = poolID
+        let maintenanceRecord = f.record(volumeUUID: "VOL-MAINT", imageHealth: .maintenance, mountPoint: maintenanceMount,
+                                         imagePath: "/Volumes/USB/AppPorts/Maint.sparsebundle")
+        try f.store.upsert(dirtyRecord)
+        try f.store.upsert(cleanRecord)
+        try f.store.upsert(maintenanceRecord)
+        // Only VOL-CLEAN was actively mounted; VOL-DIRTY and VOL-MAINT were already unmounted with fault states.
+        f.mountState.mount(cleanMount)
+
+        _ = try await f.service().request(at: URL(fileURLWithPath: "/Volumes/USB"))
+
+        let byUUID = Dictionary(uniqueKeysWithValues: try f.store.recordsStrict().map { ($0.volumeUUID, $0.imageHealth) })
+        #expect(byUUID["VOL-CLEAN"] == .clean)
+        #expect(byUUID["VOL-DIRTY"] == .dirty)
+        #expect(byUUID["VOL-MAINT"] == .maintenance)
+        #expect(try f.store.pool(id: poolID)?.healthState == .dirty)
     }
 
     @Test("An app still writing to an image volume stops the eject before anything changes")

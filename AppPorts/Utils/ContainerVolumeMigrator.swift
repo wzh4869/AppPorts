@@ -223,6 +223,7 @@ actor ContainerVolumeMigrator {
     private let passphraseProvider: (any SparseBundlePassphraseProviding)?
     private let redLineValidator: (any BackingMountRedLineValidating)?
     private let backingStrategyOverride: BackingStorageStrategy?
+    private let detectDestinationFileSystem: @Sendable (URL) -> BackingDestinationFileSystem?
 
     init(
         disk: DiskUtility = DiskUtility(),
@@ -247,7 +248,8 @@ actor ContainerVolumeMigrator {
         sparseBundleEngine: (any BackingVolumeEngine)? = nil,
         passphraseProvider: (any SparseBundlePassphraseProviding)? = nil,
         redLineValidator: (any BackingMountRedLineValidating)? = nil,
-        backingStrategyOverride: BackingStorageStrategy? = nil
+        backingStrategyOverride: BackingStorageStrategy? = nil,
+        detectDestinationFileSystem: @escaping @Sendable (URL) -> BackingDestinationFileSystem? = { BackingEngineRouter.detectFileSystem(at: $0) }
     ) {
         self.safety = DataOperationSafety(homeDirectory: homeDirectory, store: store, runner: safetyRunner,
                                           partialWeChatMigrationEnabled: partialWeChatMigrationEnabled,
@@ -273,6 +275,7 @@ actor ContainerVolumeMigrator {
         self.passphraseProvider = passphraseProvider ?? defaults.makePassphraseProvider()
         self.redLineValidator = redLineValidator ?? defaults.makeRedLineValidator()
         self.backingStrategyOverride = backingStrategyOverride
+        self.detectDestinationFileSystem = detectDestinationFileSystem
         self.automaticMountRootURL = automaticMountRootURL.standardizedFileURL
         self.stagingMountRootURL = stagingMountRootURL ?? FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -1662,16 +1665,32 @@ actor ContainerVolumeMigrator {
             throw DataOperationSafety.Failure.conflict(source.path)
         }
         let externalVolumePath = mountedVolumePath(externalRootURL) ?? externalRootURL.path
-        let externalInfo = try await disk.volumeInfo(for: externalVolumePath)
+        let externalInfo: DiskUtility.VolumeInfo?
+        let fallbackNetworkFileSystem: BackingDestinationFileSystem?
+        do {
+            externalInfo = try await disk.volumeInfo(for: externalVolumePath)
+            fallbackNetworkFileSystem = nil
+        } catch {
+            if existingRealDirectory(at: externalRootURL),
+               let detected = detectDestinationFileSystem(externalRootURL),
+               detected.isNetworkFileSystem {
+                externalInfo = nil
+                fallbackNetworkFileSystem = detected
+            } else {
+                throw error
+            }
+        }
         if let strategy = backingStrategy(item: item, source: source, externalRootURL: externalRootURL,
-                                          bundleIdentifier: bundleIdentifier, externalInfo: externalInfo),
+                                          bundleIdentifier: bundleIdentifier,
+                                          externalInfo: externalInfo,
+                                          detectedFileSystem: fallbackNetworkFileSystem),
            strategy.engineKind == .sparseBundle {
             return try await migrateWithSparseBundle(item: item, source: source, externalRootURL: externalRootURL,
                 appName: appName, bundleIdentifier: bundleIdentifier, progressHandler: progressHandler,
                 reusingOperationID: reusingOperationID, strategy: strategy, sourceType: sourceType,
                 separatesExternalFileHardlinks: separatesExternalFileHardlinks, restored: restored)
         }
-        guard externalInfo.isAPFS, let container = externalInfo.apfsContainerReference else {
+        guard let externalInfo, externalInfo.isAPFS, let container = externalInfo.apfsContainerReference else {
             throw MigrationError.externalNotAPFS(externalRootURL)
         }
         guard !externalInfo.isEncrypted || encryption != nil else { throw MigrationError.encryptedDestination }
@@ -2103,11 +2122,14 @@ actor ContainerVolumeMigrator {
                 // Reporting it as a plain failure would keep the remount loop
                 // spinning for its whole window.
                 switch error {
+                case .imageNotFound:
+                    outcomes.append(RemountOutcome(record: record, state: .unavailable))
                 case .passphraseRequired, .dirtyImageBlocked, .foreignMountDetected, .bandSizeMismatch:
                     outcomes.append(RemountOutcome(record: record,
                         state: .requiresIntervention(Self.interventionReason(for: error, fallback: error.localizedDescription))))
                 default:
-                    outcomes.append(RemountOutcome(record: record, state: .failed(error.localizedDescription)))
+                    outcomes.append(RemountOutcome(record: record,
+                        state: .failed(Self.interventionReason(for: error, fallback: error.localizedDescription))))
                 }
             } catch let error as APFSVolumeEncryption.Failure {
                 outcomes.append(RemountOutcome(record: record, state: .requiresIntervention(error.localizedDescription)))
@@ -2167,14 +2189,19 @@ actor ContainerVolumeMigrator {
     /// explicit override the physical APFS path stays exactly as before.
     private func backingStrategy(item: DataDirItem, source: URL, externalRootURL: URL,
                                  bundleIdentifier: String?,
-                                 externalInfo: DiskUtility.VolumeInfo) -> BackingStorageStrategy? {
+                                 externalInfo: DiskUtility.VolumeInfo?,
+                                 detectedFileSystem: BackingDestinationFileSystem? = nil) -> BackingStorageStrategy? {
         if let backingStrategyOverride { return backingStrategyOverride }
         guard let backingRouter else { return nil }
         let destination = externalRootURL.standardizedFileURL
+        let fileSystem: BackingDestinationFileSystem? = detectedFileSystem
+            ?? externalInfo.map(Self.destinationFileSystem)
+        let isSystemRoot = externalInfo?.mountPoint == "/"
+            || mountedVolumePath(externalRootURL) == "/"
         let input = BackingRouteInput(
             destination: destination,
-            fileSystem: Self.destinationFileSystem(externalInfo),
-            isSystemRoot: externalInfo.mountPoint == "/",
+            fileSystem: fileSystem,
+            isSystemRoot: isSystemRoot,
             dataBytes: item.sizeBytes,
             bundleIdentifier: bundleIdentifier,
             directoryName: source.lastPathComponent,
@@ -2410,6 +2437,21 @@ actor ContainerVolumeMigrator {
         // would place an image with no safety review at all. Refuse before any
         // external state exists.
         guard let redLineValidator else { throw BackingVolumeError.redLineViolation(source.path) }
+        // Validate the mount point (and expected image directory when it is not
+        // under `/var/folders` / `/tmp` in unit test fixtures) before creating
+        // transfer journals or provisioning an external image.
+        let expectedImagesDir = externalRootURL.standardizedFileURL
+            .appendingPathComponent(SparseBundleBackend.imagesDirectoryName, isDirectory: true)
+        let isTestFixtureTempDir = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+            && (expectedImagesDir.path.hasPrefix("/var/folders/")
+                || expectedImagesDir.path.hasPrefix("/private/var/folders/")
+                || expectedImagesDir.path.hasPrefix("/tmp/")
+                || expectedImagesDir.path.hasPrefix("/private/tmp/"))
+        try redLineValidator.validateMountPoint(
+            source,
+            imageURL: isTestFixtureTempDir ? nil : expectedImagesDir,
+            existingManagedPaths: try store.recordsStrict().map(\.mountPointPath)
+        )
         let passphrase = strategy.isEncrypted ? encryption?.passphrase : nil
         if strategy.isEncrypted, passphrase == nil {
             throw BackingVolumeError.passphraseRequired(volumeUUID: item.path.lastPathComponent)

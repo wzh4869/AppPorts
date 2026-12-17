@@ -38,9 +38,26 @@ struct MountMigrationPreflightTests {
 
     @Test("An unreadable volume is treated as unavailable")
     func unreadableVolume() async {
-        let probe = FakeProbe(info: nil)
+        let probe = FakeProbe(info: nil, fileSystem: nil)
         let outcome = await MountMigrationPreflight(probe: probe.probe).evaluate(destination: destination, dataBytes: gigabyte)
         #expect(outcome == .destinationUnavailable)
+    }
+
+    @Test("Network shares fall back to statfs and route to sparse bundles even when diskutil info fails")
+    func networkShareRoutesToSparseBundleWithoutDiskutilInfo() async {
+        let probe = FakeProbe(info: nil, available: 100 * gigabyte, fileSystem: .network("SMBFS"))
+        let outcome = await preflight(probe).evaluate(destination: destination, dataBytes: gigabyte)
+        #expect(outcome == .ready(
+            availableBytes: 100 * gigabyte,
+            route: BackingRouteDecision(
+                strategy: .sharedPoolSparseBundle,
+                reason: .networkFileSystem,
+                warnings: [.networkSingleMacWriterOnly]
+            )
+        ))
+
+        let classicOutcome = await preflight(probe, classic: true).evaluate(destination: destination, dataBytes: gigabyte)
+        #expect(classicOutcome == .notAPFS(filesystem: "SMBFS"))
     }
 
     @Test("Non-APFS drives keep their file system for the guidance only while classic mode is on",
@@ -380,6 +397,7 @@ struct MountMigrationPreflightTests {
         let pathExists: Bool
         let info: DiskUtility.VolumeInfo?
         let available: Int64?
+        let fileSystem: BackingDestinationFileSystem?
 
         init(
             pathExists: Bool = true,
@@ -387,11 +405,13 @@ struct MountMigrationPreflightTests {
                 deviceIdentifier: "disk7s1", volumeUUID: "EXTERNAL-UUID", volumeName: "hano",
                 filesystemType: "apfs", apfsContainerReference: "disk7", mountPoint: "/Volumes/hano"
             ),
-            available: Int64? = nil
+            available: Int64? = nil,
+            fileSystem: BackingDestinationFileSystem? = nil
         ) {
             self.pathExists = pathExists
             self.info = info
             self.available = available
+            self.fileSystem = fileSystem
         }
 
         var volumeQueries: Int {
@@ -407,7 +427,8 @@ struct MountMigrationPreflightTests {
                     return self.info
                 },
                 availableCapacity: { _ in self.available },
-                mountPoint: { _ in "/Volumes/hano" }
+                mountPoint: { _ in "/Volumes/hano" },
+                fileSystem: { _ in self.fileSystem }
             )
         }
     }

@@ -63,15 +63,27 @@ actor SparseBundlePoolCoordinator {
     }
 
     @discardableResult
-    func register(volumeUUID: String, logicalBytes: Int64, in poolID: UUID) throws -> BackingPoolRecord {
+    func register(volumeUUID: String,
+                  logicalBytes: Int64,
+                  containerUUID: String? = nil,
+                  in poolID: UUID) throws -> BackingPoolRecord {
         guard var pool = try store.pool(id: poolID) else {
             throw BackingVolumeError.commandFailed("Shared pool ledger entry is missing.")
         }
         let upper = volumeUUID.uppercased()
-        guard !pool.volumeUUIDs.contains(upper) else { return pool }
-        pool.volumeUUIDs.append(upper)
-        pool.estimatedLogicalBytes += max(0, logicalBytes)
-        try store.upsertPool(pool)
+        var changed = false
+        if pool.containerUUID == nil, let containerUUID, !containerUUID.isEmpty {
+            pool.containerUUID = containerUUID
+            changed = true
+        }
+        if !pool.volumeUUIDs.contains(upper) {
+            pool.volumeUUIDs.append(upper)
+            pool.estimatedLogicalBytes += max(0, logicalBytes)
+            changed = true
+        }
+        if changed {
+            try store.upsertPool(pool)
+        }
         return pool
     }
 
@@ -278,14 +290,20 @@ struct SparseBundleBackend: BackingVolumeEngine {
             guard let uuid = info.volumeUUID, !uuid.isEmpty else {
                 throw BackingVolumeError.commandFailed("Pool subvolume did not report a Volume UUID.")
             }
-            let updated = try await coordinator.register(volumeUUID: uuid, logicalBytes: request.dataBytes, in: pool.id)
+            let containerUUID = try? await disk.apfsCreationContainerUUID(container)
+            let updated = try await coordinator.register(
+                volumeUUID: uuid,
+                logicalBytes: request.dataBytes,
+                containerUUID: containerUUID,
+                in: pool.id
+            )
             await detachQuietly(wholeDisk)
             return ProvisionedBackingVolume(
                 engine: .sparseBundle,
                 strategy: .sharedPoolSparseBundle,
                 volumeUUID: uuid,
                 volumeName: request.volumeName,
-                containerUUID: try? await disk.apfsCreationContainerUUID(container),
+                containerUUID: containerUUID ?? updated.containerUUID,
                 imagePath: updated.imagePath,
                 imageRelativePath: updated.imageRelativePath,
                 backingVolumeUUID: updated.backingVolumeUUID ?? request.backingVolumeUUID?.uppercased(),
@@ -465,16 +483,7 @@ struct SparseBundleBackend: BackingVolumeEngine {
                                                            logicalBytes: recordLogicalBytes)
             let hasRemainingRecords = try store.recordsStrict().contains(where: { $0.poolID == poolID })
             if updatedPool?.volumeUUIDs.isEmpty == true, !hasRemainingRecords {
-                // The last subvolume is gone and nothing references the pool:
-                // the empty image is dead weight on an external disk.
-                if let remaining = try await attachedEntities(for: imageURL) {
-                    try await requireNoMountedSubvolume(in: remaining)
-                    try await detachEntities(remaining)
-                }
-                try Self.removeBundle(at: imageURL)
-                _ = try? await coordinator.removePoolIfEmpty(poolID: poolID)
-                AppLogger.shared.logContext("已清理空共享稀疏映像池",
-                    details: [("image", imageURL.path), ("pool_id", poolID.uuidString)])
+                try await removeEmptyPoolBundle(at: imageURL, poolID: poolID)
                 return
             }
             if !wasAttached { try? await detachEntities(entities) }
@@ -482,6 +491,37 @@ struct SparseBundleBackend: BackingVolumeEngine {
             if !wasAttached { try? await detachEntities(entities) }
             throw error
         }
+    }
+
+    /// Retires an empty shared pool image and ledger entry after its last mount
+    /// record has already been removed (for example after leftover deletion).
+    func retireEmptyPoolIfNeeded(poolID: UUID, volume: ProvisionedBackingVolume) async throws {
+        guard let pool = try store.pool(id: poolID),
+              pool.volumeUUIDs.isEmpty,
+              try !store.recordsStrict().contains(where: { $0.poolID == poolID }) else { return }
+        let imageURL = Self.resolveLocalImageURL(
+            imagePath: pool.imagePath,
+            backingVolumeUUID: pool.backingVolumeUUID ?? volume.backingVolumeUUID,
+            imageRelativePath: pool.imageRelativePath ?? volume.imageRelativePath
+        ) ?? URL(fileURLWithPath: pool.imagePath)
+        guard Self.isBundleDirectory(imageURL) else {
+            _ = try await coordinator.removePoolIfEmpty(poolID: poolID)
+            return
+        }
+        try await removeEmptyPoolBundle(at: imageURL, poolID: poolID)
+    }
+
+    private func removeEmptyPoolBundle(at imageURL: URL, poolID: UUID) async throws {
+        // The last subvolume is gone and nothing references the pool:
+        // the empty image is dead weight on an external disk.
+        if let remaining = try await attachedEntities(for: imageURL) {
+            try await requireNoMountedSubvolume(in: remaining)
+            try await detachEntities(remaining)
+        }
+        try Self.removeBundle(at: imageURL)
+        _ = try? await coordinator.removePoolIfEmpty(poolID: poolID)
+        AppLogger.shared.logContext("已清理空共享稀疏映像池",
+            details: [("image", imageURL.path), ("pool_id", poolID.uuidString)])
     }
 
     /// Attaches a shared pool image without requiring `volumeUUID` to still exist,
@@ -533,7 +573,7 @@ struct SparseBundleBackend: BackingVolumeEngine {
         }
         let before = SparseBundleCommandSet.bandsPhysicalBytes(bundleURL: imageURL)
         progress?(before, before)
-        let monitor = CompactProgressMonitor(bandsURL: imageURL.appendingPathComponent("bands", isDirectory: true),
+        let monitor = CompactProgressMonitor(bundleURL: imageURL,
                                              total: before,
                                              progress: progress)
         monitor.start()
@@ -887,28 +927,28 @@ struct SparseBundleBackend: BackingVolumeEngine {
 /// Drives the optional `reclaim` progress callback from measured band usage
 /// rather than from `hdiutil compact`'s localized output.
 private final class CompactProgressMonitor: @unchecked Sendable {
-    private let bandsURL: URL
+    private let bundleURL: URL
     private let total: Int64
     private let progress: (@Sendable (Int64, Int64) -> Void)?
     private let lock = NSLock()
     private var task: Task<Void, Never>?
 
-    init(bandsURL: URL, total: Int64, progress: (@Sendable (Int64, Int64) -> Void)?) {
-        self.bandsURL = bandsURL
+    init(bundleURL: URL, total: Int64, progress: (@Sendable (Int64, Int64) -> Void)?) {
+        self.bundleURL = bundleURL
         self.total = total
         self.progress = progress
     }
 
     func start() {
         guard progress != nil else { return }
-        let bandsURL = self.bandsURL
+        let bundleURL = self.bundleURL
         let total = self.total
         let progress = self.progress
         let created = Task.detached(priority: .utility) {
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 400_000_000)
                 if Task.isCancelled { break }
-                progress?(SparseBundleCommandSet.bandsPhysicalBytes(bundleURL: bandsURL), total)
+                progress?(SparseBundleCommandSet.bandsPhysicalBytes(bundleURL: bundleURL), total)
             }
         }
         lock.lock()

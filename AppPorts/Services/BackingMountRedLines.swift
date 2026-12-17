@@ -88,7 +88,9 @@ struct BackingMountRedLines: BackingMountRedLineValidating {
     }
 
     private static func isSystemCore(_ path: String) -> Bool {
-        path == "/" || systemCorePaths.contains { path.hasPrefix($0 + "/") }
+        path == "/" || systemCorePaths.contains { root in
+            root != "/" && (path == root || path.hasPrefix(root + "/"))
+        }
     }
 
     /// Lexical and symlink-resolved forms. A link pointing back into a
