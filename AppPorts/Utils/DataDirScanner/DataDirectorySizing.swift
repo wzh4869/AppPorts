@@ -81,6 +81,7 @@ func sizeCacheKey(for path: String, isMountPoint: Bool) -> NSString {
 /// 子目录内容变更也会改变所有父目录的总大小，两种挂载状态的缓存都要失效。
 func invalidateSizeCache(for url: URL) {
     ToolDirectorySizeCacheStore.shared.invalidate(for: url)
+    ToolDirectorySizeCacheStore.customDirectories.invalidate(for: url)
     ToolDirectorySizeCacheStore.appDataDirectories.invalidate(for: url)
     MemoryDirectorySizeCache.shared.invalidate(for: url)
 }

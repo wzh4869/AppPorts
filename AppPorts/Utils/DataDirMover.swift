@@ -486,9 +486,39 @@ actor DataDirMover {
         try removeEntry(at: localPath)
     }
 
+    private func launchIdentifier(for localPath: URL) throws -> String? {
+        let local = localPath.standardizedFileURL
+        let path = local.path
+        if let existing = try store.managedLink(forOriginalPath: path)?.bundleIdentifier {
+            return existing
+        }
+        if let fromTransfer = try store.transfers().last(where: { $0.originalPath == path })?.bundleIdentifier {
+            return fromTransfer
+        }
+        if let inferred = inferredBundleIdentifier(local) {
+            return inferred
+        }
+        return DataDirScanner.knownDotFolders.first(where: {
+            homeDir.appendingPathComponent($0.relativePath).standardizedFileURL.path == path
+        })?.associatedAppBundleIdentifiers.first
+    }
+
     func normalizeManagedLinkAndComplete(localPath: URL, currentExternalPath: URL, normalizedExternalPath: URL,
                                          expectedRoot: URL? = nil, sourceType: DataDirType? = nil,
                                          progressHandler: FileCopier.ProgressHandler? = nil) async throws -> CompletionResult {
+        let identifier = try launchIdentifier(for: localPath)
+        if !ApplicationLaunchProtection.contains(identifier, directory: launchProtectionDirectory) {
+            return try await ApplicationLaunchProtection.run(identifier: identifier, directory: launchProtectionDirectory) {
+                try await self.normalizeManagedLinkAndComplete(
+                    localPath: localPath,
+                    currentExternalPath: currentExternalPath,
+                    normalizedExternalPath: normalizedExternalPath,
+                    expectedRoot: expectedRoot,
+                    sourceType: sourceType,
+                    progressHandler: progressHandler
+                )
+            }
+        }
         let path = localPath.standardizedFileURL.path
         guard completingPaths.insert(path).inserted else { throw DataOperationSafety.Failure.occupied(path) }
         defer { completingPaths.remove(path) }
@@ -499,10 +529,24 @@ actor DataDirMover {
         return await completeSuccessfulTransfer(operationID: operationID, direction: .migrate, progressHandler: progressHandler)
     }
 
-    func normalizeManagedLink(localPath: URL, currentExternalPath: URL, normalizedExternalPath: URL, expectedRoot: URL? = nil) async throws {
+    func normalizeManagedLink(localPath: URL, currentExternalPath: URL, normalizedExternalPath: URL,
+                              expectedRoot: URL? = nil, sourceType: DataDirType? = nil) async throws {
+        let identifier = try launchIdentifier(for: localPath)
+        if !ApplicationLaunchProtection.contains(identifier, directory: launchProtectionDirectory) {
+            return try await ApplicationLaunchProtection.run(identifier: identifier, directory: launchProtectionDirectory) {
+                try await self.normalizeManagedLink(
+                    localPath: localPath,
+                    currentExternalPath: currentExternalPath,
+                    normalizedExternalPath: normalizedExternalPath,
+                    expectedRoot: expectedRoot,
+                    sourceType: sourceType
+                )
+            }
+        }
         _ = try await normalizeRetainingOriginal(localPath: localPath, currentExternalPath: currentExternalPath,
                                                  normalizedExternalPath: normalizedExternalPath,
-                                                 expectedRoot: expectedRoot, progressHandler: nil)
+                                                 expectedRoot: expectedRoot, sourceType: sourceType,
+                                                 progressHandler: nil)
     }
 
     private func normalizeRetainingOriginal(localPath: URL, currentExternalPath: URL, normalizedExternalPath: URL,

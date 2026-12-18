@@ -74,6 +74,7 @@ actor CustomDirScanner {
 
     func measureSizes(for pairs: [CustomDirPair], forceRefresh: Bool = false) async -> [CustomDirPair] {
         let cache = sizeCache
+        let cacheEpoch = cache.currentEpoch()
         var snapshot = cache.load()
         let originalEntries = snapshot.entries
         var result = pairs
@@ -150,8 +151,10 @@ actor CustomDirScanner {
         guard !Task.isCancelled else { return pairs }
         let keys = Set(result.flatMap { [$0.local.id, $0.external.id] })
         snapshot.entries = snapshot.entries.filter { keys.contains($0.key) }
-        if snapshot.entries != originalEntries { cache.save(snapshot) }
-        sizeCacheUpdatedAt = snapshot.updatedAt
+        if snapshot.entries != originalEntries, cache.currentEpoch() == cacheEpoch {
+            cache.save(snapshot)
+        }
+        sizeCacheUpdatedAt = cache.load().updatedAt
         return result
     }
 

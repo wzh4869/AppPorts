@@ -533,6 +533,49 @@ final class CustomDirScannerTests: XCTestCase {
         }
     }
 
+    func testInvalidateSizeCacheClearsCustomDirectoriesCacheAndEpochGuardSkipsStaleSave() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let localURL = workspace.homeURL.appendingPathComponent("develop")
+        try createDirectoryWithPayload(at: localURL)
+        let config = CustomDirConfig(localPath: localURL.path, externalBasePath: workspace.externalBaseURL.path)
+
+        // 1. Verify global `invalidateSizeCache(for:)` invalidates `ToolDirectorySizeCacheStore.customDirectories`.
+        let sharedCustomCache = ToolDirectorySizeCacheStore.customDirectories
+        sharedCustomCache.removeAll()
+        defer { sharedCustomCache.removeAll() }
+
+        let sharedScanner = CustomDirScanner(
+            fileManager: fileManager,
+            isMountPoint: { _ in false },
+            volumeState: { _ in .init(isOnline: true, isLocked: false) },
+            sizeTraversal: { _, _ in DirectorySizeResult(bytes: 128) },
+            sizeCache: sharedCustomCache
+        )
+        let pairs = await sharedScanner.scan(configs: [config], mountRecords: [])
+        _ = await sharedScanner.measureSizes(for: pairs)
+        XCTAssertFalse(sharedCustomCache.load().entries.isEmpty)
+
+        invalidateSizeCache(for: localURL)
+        XCTAssertTrue(sharedCustomCache.load().entries.isEmpty)
+
+        // 2. Verify concurrent invalidation during `measureSizes` prevents stale bytes from overwriting disk cache.
+        let isolatedCache = ToolDirectorySizeCacheStore(fileURL: workspace.rootURL.appendingPathComponent("epoch-sizes.json"))
+        let invalidatingScanner = CustomDirScanner(
+            fileManager: fileManager,
+            isMountPoint: { _ in false },
+            volumeState: { _ in .init(isOnline: true, isLocked: false) },
+            sizeTraversal: { url, _ in
+                isolatedCache.invalidate(for: url)
+                return DirectorySizeResult(bytes: 999)
+            },
+            sizeCache: isolatedCache
+        )
+        _ = await invalidatingScanner.measureSizes(for: pairs)
+        XCTAssertTrue(isolatedCache.load().entries.isEmpty)
+    }
+
     private func makeMountStore(in rootURL: URL) throws -> ContainerMountStore {
         let url = rootURL.appendingPathComponent("mounts.plist")
         try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true)

@@ -116,12 +116,38 @@ enum ExternalVolumeCatalog {
         return String(store[range])
     }
 
-    private static func wholeDiskIdentifier(for url: URL, runner: any ShellCommandRunning) async -> String? {
+    static func wholeDiskIdentifier(for url: URL, runner: any ShellCommandRunning) async -> String? {
         guard let plist = await info(url.path, runner: runner) else { return nil }
+        if let container = plist["APFSContainerReference"] as? String,
+           let physicalStore = await physicalStoreIdentifier(forContainer: container, runner: runner) {
+            return wholeDiskIdentifier(fromPhysicalStore: physicalStore)
+        }
         let stores = plist["APFSPhysicalStores"] as? [[String: Any]]
         let store = (stores?.first?["APFSPhysicalStore"] as? String)
+            ?? (stores?.first?["DeviceIdentifier"] as? String)
             ?? (plist["ParentWholeDisk"] as? String)
         return store.flatMap(wholeDiskIdentifier(fromPhysicalStore:))
+    }
+
+    private static func physicalStoreIdentifier(
+        forContainer container: String,
+        runner: any ShellCommandRunning
+    ) async -> String? {
+        if let listPlist = await apfsList(container, runner: runner),
+           let containers = listPlist["Containers"] as? [[String: Any]],
+           let match = containers.first(where: { ($0["ContainerReference"] as? String) == container }) ?? containers.first,
+           let physicalStores = match["PhysicalStores"] as? [[String: Any]],
+           let store = (physicalStores.first?["DeviceIdentifier"] as? String)
+            ?? (physicalStores.first?["APFSPhysicalStore"] as? String) {
+            return store
+        }
+        if let containerInfo = await info(container, runner: runner),
+           let physicalStores = containerInfo["APFSPhysicalStores"] as? [[String: Any]],
+           let store = (physicalStores.first?["APFSPhysicalStore"] as? String)
+            ?? (physicalStores.first?["DeviceIdentifier"] as? String) {
+            return store
+        }
+        return nil
     }
 
     private static func containerReference(for url: URL, runner: any ShellCommandRunning) async -> String? {

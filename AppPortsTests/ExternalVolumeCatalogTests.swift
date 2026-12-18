@@ -60,4 +60,52 @@ struct ExternalVolumeCatalogTests {
             fallbackURL: nil
         ) == .unavailable)
     }
+
+    @Test("APFS volume resolves through its synthesized container to the physical whole disk")
+    func wholeDiskResolvesSynthesizedAPFSContainerToPhysicalStore() async throws {
+        let runner = StubDiskutilRunner(responses: [
+            ["info", "-plist", "/Volumes/ExternalSSD"]: [
+                "DeviceIdentifier": "disk5s1",
+                "ParentWholeDisk": "disk5",
+                "APFSContainerReference": "disk5"
+            ],
+            ["apfs", "list", "-plist", "disk5"]: [
+                "Containers": [[
+                    "ContainerReference": "disk5",
+                    "PhysicalStores": [[
+                        "DeviceIdentifier": "disk4s2"
+                    ]]
+                ]]
+            ],
+            ["info", "-plist", "/Volumes/ExFATDrive"]: [
+                "DeviceIdentifier": "disk6s1",
+                "ParentWholeDisk": "disk6"
+            ]
+        ])
+
+        let apfsDisk = await ExternalVolumeCatalog.wholeDiskIdentifier(
+            for: URL(fileURLWithPath: "/Volumes/ExternalSSD"),
+            runner: runner
+        )
+        #expect(apfsDisk == "disk4")
+
+        let exfatDisk = await ExternalVolumeCatalog.wholeDiskIdentifier(
+            for: URL(fileURLWithPath: "/Volumes/ExFATDrive"),
+            runner: runner
+        )
+        #expect(exfatDisk == "disk6")
+    }
+
+    private struct StubDiskutilRunner: ShellCommandRunning {
+        let responses: [[String]: [String: Any]]
+
+        func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+            guard executable == "/usr/sbin/diskutil",
+                  let dict = responses[arguments],
+                  let data = try? PropertyListSerialization.data(fromPropertyList: dict, format: .xml, options: 0) else {
+                return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data(), timedOut: false)
+            }
+            return ShellCommandResult(status: 0, standardOutput: data, standardError: Data(), timedOut: false)
+        }
+    }
 }

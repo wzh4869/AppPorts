@@ -148,6 +148,8 @@ actor DataDirScanner {
             type: .dotFolder,
             priority: entry.priority,
             description: entry.description.localized,
+            associatedAppName: entry.associatedAppNames.first,
+            associatedBundleIdentifier: entry.associatedAppBundleIdentifiers.first,
             isMigratable: entry.isMigratable,
             nonMigratableReason: entry.nonMigratableReason?.localized
         )
