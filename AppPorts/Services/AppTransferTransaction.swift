@@ -559,16 +559,17 @@ final class AppTransferTransaction {
     /// closed on them. Only a restore needs this: a migration reads the local app,
     /// which AppPorts never locks. Record the whole tree's immutable bits first,
     /// then clear them through the normal suspension path.
-    private func adoptLegacyLockIfNeeded(for record: AppTransferRecord) throws {
-        guard record.direction == .restore else { return }
+    @discardableResult
+    private func adoptLegacyLockIfNeeded(for record: AppTransferRecord) throws -> Bool {
+        guard record.direction == .restore else { return false }
         let source = URL(fileURLWithPath: record.sourcePath)
         // The root is not a reliable indicator: an app that was updated after
         // being locked can have an unlocked root with locked children. Record the
         // whole tree whenever anything in it is still locked.
         let destination = URL(fileURLWithPath: record.destinationPath)
-        _ = try protection.adoptLegacyLock(source, evidence: .init(
+        return try protection.adoptLegacyLock(source, evidence: .init(
             managedLocalEntry: portalMatches(destination, source) ? destination : nil,
-            sameApplicationSource: nil))
+            sameApplicationSource: nil)) != nil
     }
 
     private func protectionRecovery(_ journal: Journal) throws -> AppTransferProtectionRecovery {
@@ -576,12 +577,18 @@ final class AppTransferTransaction {
             // A journal written by the first attempt at a v1.9.0-locked tree
             // recorded empty tokens. An updated app can have an unlocked root
             // with locked children, so inspect the whole tree rather than gating
-            // only on the root's `UF_IMMUTABLE` bit.
-            if journal.record.direction == .restore, recovery.source == nil {
-                try adoptLegacyLockIfNeeded(for: journal.record)
-                let refreshed = try captureProtectionRecovery(for: journal.record)
-                if refreshed.source != nil {
-                    recovery = refreshed
+            // only on the root's `UF_IMMUTABLE` bit. Only capture a new source
+            // token when adoption actually recorded a legacy lock; calling
+            // `captureProtectionRecovery` unconditionally would also re-check
+            // `existingDestinationIdentity` and fail when cancelling a restore
+            // whose local portal was concurrently replaced by a real app.
+            if journal.record.direction == .restore, recovery.source == nil,
+               try adoptLegacyLockIfNeeded(for: journal.record) {
+                let source = URL(fileURLWithPath: journal.record.sourcePath)
+                try requireIdentity(journal.record.sourceIdentity, at: source)
+                if let sourceToken = try protection.captureForExchange(at: source) {
+                    try requireIdentity(journal.record.sourceIdentity, at: source)
+                    recovery = AppTransferProtectionRecovery(source: sourceToken, existingDestination: recovery.existingDestination)
                     journal.record.protectionRecovery = recovery
                     try journal.save()
                 }
