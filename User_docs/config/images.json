@@ -1,25 +1,25 @@
 {
-  "about-licenses-en-19885c75d4632a04.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/about-licenses-en-19885c75d4632a04.webp",
+  "about-licenses-en-6da684427a712c58.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/about-licenses-en-6da684427a712c58.webp",
     "width": 1280,
     "height": 1584,
-    "bytes": 61268,
+    "bytes": 61984,
     "locale": "en",
     "scene": "about-licenses"
   },
-  "about-licenses-zh-Hans-eca70d0cec4041dc.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/about-licenses-zh-Hans-eca70d0cec4041dc.webp",
+  "about-licenses-zh-Hans-06f4b4ee43abcab9.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/about-licenses-zh-Hans-06f4b4ee43abcab9.webp",
     "width": 1280,
     "height": 1584,
-    "bytes": 57410,
+    "bytes": 58158,
     "locale": "zh-Hans",
     "scene": "about-licenses"
   },
-  "about-licenses-zh-Hant-e65b9e5bd749c285.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/about-licenses-zh-Hant-e65b9e5bd749c285.webp",
+  "about-licenses-zh-Hant-402bceb53b48bed6.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/about-licenses-zh-Hant-402bceb53b48bed6.webp",
     "width": 1280,
     "height": 1584,
-    "bytes": 59994,
+    "bytes": 60718,
     "locale": "zh-Hant",
     "scene": "about-licenses"
   },
@@ -31,11 +31,11 @@
     "locale": "en",
     "scene": "alert-offline"
   },
-  "alert-offline-zh-Hans-05972571dfb0f416.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/alert-offline-zh-Hans-05972571dfb0f416.webp",
+  "alert-offline-zh-Hans-4c3e8a8aa8320064.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/alert-offline-zh-Hans-4c3e8a8aa8320064.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 39110,
+    "bytes": 40142,
     "locale": "zh-Hans",
     "scene": "alert-offline"
   },
@@ -47,27 +47,27 @@
     "locale": "zh-Hant",
     "scene": "alert-offline"
   },
-  "alert-writer-en-428de19c4abb50c9.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/alert-writer-en-428de19c4abb50c9.webp",
+  "alert-writer-en-16c14d73bcc06133.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/alert-writer-en-16c14d73bcc06133.webp",
     "width": 1120,
     "height": 518,
-    "bytes": 34724,
+    "bytes": 35036,
     "locale": "en",
     "scene": "alert-writer"
   },
-  "alert-writer-zh-Hans-7e029aa29a118688.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/alert-writer-zh-Hans-7e029aa29a118688.webp",
+  "alert-writer-zh-Hans-20514f9c9c2e336a.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/alert-writer-zh-Hans-20514f9c9c2e336a.webp",
     "width": 1120,
     "height": 518,
-    "bytes": 32554,
+    "bytes": 32856,
     "locale": "zh-Hans",
     "scene": "alert-writer"
   },
-  "alert-writer-zh-Hant-eb726269574e64e0.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/alert-writer-zh-Hant-eb726269574e64e0.webp",
+  "alert-writer-zh-Hant-6799c434c1014a87.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/alert-writer-zh-Hant-6799c434c1014a87.webp",
     "width": 1120,
     "height": 518,
-    "bytes": 33924,
+    "bytes": 34250,
     "locale": "zh-Hant",
     "scene": "alert-writer"
   },
@@ -79,19 +79,19 @@
     "locale": "en",
     "scene": "apps-capabilities"
   },
-  "apps-capabilities-zh-Hans-070274aaa079eb02.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/apps-capabilities-zh-Hans-070274aaa079eb02.webp",
+  "apps-capabilities-zh-Hans-8a70e54620d843d1.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/apps-capabilities-zh-Hans-8a70e54620d843d1.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 54938,
+    "bytes": 56002,
     "locale": "zh-Hans",
     "scene": "apps-capabilities"
   },
-  "apps-capabilities-zh-Hant-a8478f35540322df.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/apps-capabilities-zh-Hant-a8478f35540322df.webp",
+  "apps-capabilities-zh-Hant-c6f5d64656772140.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/apps-capabilities-zh-Hant-c6f5d64656772140.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 58640,
+    "bytes": 59732,
     "locale": "zh-Hant",
     "scene": "apps-capabilities"
   },
@@ -103,11 +103,11 @@
     "locale": "en",
     "scene": "apps-confirm"
   },
-  "apps-confirm-zh-Hans-b1b16d40f5fc7759.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/apps-confirm-zh-Hans-b1b16d40f5fc7759.webp",
+  "apps-confirm-zh-Hans-a6ee75c2f55ff444.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/apps-confirm-zh-Hans-a6ee75c2f55ff444.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 51158,
+    "bytes": 52224,
     "locale": "zh-Hans",
     "scene": "apps-confirm"
   },
@@ -127,11 +127,11 @@
     "locale": "en",
     "scene": "apps-library"
   },
-  "apps-library-zh-Hans-3720e17f5e866dbd.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/apps-library-zh-Hans-3720e17f5e866dbd.webp",
+  "apps-library-zh-Hans-5c22efcf5319d609.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/apps-library-zh-Hans-5c22efcf5319d609.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 47318,
+    "bytes": 48496,
     "locale": "zh-Hans",
     "scene": "apps-library"
   },
@@ -151,11 +151,11 @@
     "locale": "en",
     "scene": "apps-menu"
   },
-  "apps-menu-zh-Hans-d9a369c4c1d15416.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/apps-menu-zh-Hans-d9a369c4c1d15416.webp",
+  "apps-menu-zh-Hans-f90f891f4b66d207.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/apps-menu-zh-Hans-f90f891f4b66d207.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 51416,
+    "bytes": 52528,
     "locale": "zh-Hans",
     "scene": "apps-menu"
   },
@@ -175,11 +175,11 @@
     "locale": "en",
     "scene": "apps-select"
   },
-  "apps-select-zh-Hans-3720e17f5e866dbd.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/apps-select-zh-Hans-3720e17f5e866dbd.webp",
+  "apps-select-zh-Hans-5c22efcf5319d609.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/apps-select-zh-Hans-5c22efcf5319d609.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 47318,
+    "bytes": 48496,
     "locale": "zh-Hans",
     "scene": "apps-select"
   },
@@ -199,11 +199,11 @@
     "locale": "en",
     "scene": "data-browse"
   },
-  "data-browse-zh-Hans-d3c75c2fc532198e.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/data-browse-zh-Hans-d3c75c2fc532198e.webp",
+  "data-browse-zh-Hans-4f21abe4f82ad306.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/data-browse-zh-Hans-4f21abe4f82ad306.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 48870,
+    "bytes": 49910,
     "locale": "zh-Hans",
     "scene": "data-browse"
   },
@@ -223,11 +223,11 @@
     "locale": "en",
     "scene": "data-confirm"
   },
-  "data-confirm-zh-Hans-24412b90c404a294.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/data-confirm-zh-Hans-24412b90c404a294.webp",
+  "data-confirm-zh-Hans-25c4203cad1ffcec.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/data-confirm-zh-Hans-25c4203cad1ffcec.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 66428,
+    "bytes": 67520,
     "locale": "zh-Hans",
     "scene": "data-confirm"
   },
@@ -247,11 +247,11 @@
     "locale": "en",
     "scene": "data-method"
   },
-  "data-method-zh-Hans-5d03f869a38f9f5d.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/data-method-zh-Hans-5d03f869a38f9f5d.webp",
+  "data-method-zh-Hans-76d8363f7365f08f.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/data-method-zh-Hans-76d8363f7365f08f.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 53332,
+    "bytes": 54314,
     "locale": "zh-Hans",
     "scene": "data-method"
   },
@@ -271,19 +271,19 @@
     "locale": "en",
     "scene": "data-progress"
   },
-  "data-progress-zh-Hans-a19d458a812e8b05.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/data-progress-zh-Hans-a19d458a812e8b05.webp",
+  "data-progress-zh-Hans-e559141ce54bece5.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/data-progress-zh-Hans-e559141ce54bece5.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 53172,
+    "bytes": 54234,
     "locale": "zh-Hans",
     "scene": "data-progress"
   },
-  "data-progress-zh-Hant-e2428a691597b8bd.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/data-progress-zh-Hant-e2428a691597b8bd.webp",
+  "data-progress-zh-Hant-105ae592c877c204.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/data-progress-zh-Hant-105ae592c877c204.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 52764,
+    "bytes": 53886,
     "locale": "zh-Hant",
     "scene": "data-progress"
   },
@@ -295,11 +295,11 @@
     "locale": "en",
     "scene": "data-wechat"
   },
-  "data-wechat-zh-Hans-97f276d1f6c70035.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/data-wechat-zh-Hans-97f276d1f6c70035.webp",
+  "data-wechat-zh-Hans-a0d8edd320e98424.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/data-wechat-zh-Hans-a0d8edd320e98424.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 42326,
+    "bytes": 43686,
     "locale": "zh-Hans",
     "scene": "data-wechat"
   },
@@ -311,27 +311,27 @@
     "locale": "zh-Hant",
     "scene": "data-wechat"
   },
-  "install-drag-en-62611664ea7b858c.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/install-drag-en-62611664ea7b858c.webp",
+  "install-drag-en-5624b3b25e83885d.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/install-drag-en-5624b3b25e83885d.webp",
     "width": 1200,
     "height": 820,
-    "bytes": 31358,
+    "bytes": 31712,
     "locale": "en",
     "scene": "install-drag"
   },
-  "install-drag-zh-Hans-62611664ea7b858c.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/install-drag-zh-Hans-62611664ea7b858c.webp",
+  "install-drag-zh-Hans-5624b3b25e83885d.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/install-drag-zh-Hans-5624b3b25e83885d.webp",
     "width": 1200,
     "height": 820,
-    "bytes": 31358,
+    "bytes": 31712,
     "locale": "zh-Hans",
     "scene": "install-drag"
   },
-  "install-drag-zh-Hant-62611664ea7b858c.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/install-drag-zh-Hant-62611664ea7b858c.webp",
+  "install-drag-zh-Hant-5624b3b25e83885d.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/install-drag-zh-Hant-5624b3b25e83885d.webp",
     "width": 1200,
     "height": 820,
-    "bytes": 31358,
+    "bytes": 31712,
     "locale": "zh-Hant",
     "scene": "install-drag"
   },
@@ -343,11 +343,11 @@
     "locale": "en",
     "scene": "interface-app-data"
   },
-  "interface-app-data-zh-Hans-94d8452f984822a0.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/interface-app-data-zh-Hans-94d8452f984822a0.webp",
+  "interface-app-data-zh-Hans-ed4e3d665d66a788.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/interface-app-data-zh-Hans-ed4e3d665d66a788.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 49706,
+    "bytes": 50732,
     "locale": "zh-Hans",
     "scene": "interface-app-data"
   },
@@ -367,11 +367,11 @@
     "locale": "en",
     "scene": "interface-apps"
   },
-  "interface-apps-zh-Hans-72b245252a8f5688.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/interface-apps-zh-Hans-72b245252a8f5688.webp",
+  "interface-apps-zh-Hans-148ee28da05d292a.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/interface-apps-zh-Hans-148ee28da05d292a.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 47284,
+    "bytes": 48466,
     "locale": "zh-Hans",
     "scene": "interface-apps"
   },
@@ -391,11 +391,11 @@
     "locale": "en",
     "scene": "interface-folders"
   },
-  "interface-folders-zh-Hans-930c4d91c5267928.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/interface-folders-zh-Hans-930c4d91c5267928.webp",
+  "interface-folders-zh-Hans-f1899c2bbf953997.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/interface-folders-zh-Hans-f1899c2bbf953997.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 35130,
+    "bytes": 36222,
     "locale": "zh-Hans",
     "scene": "interface-folders"
   },
@@ -415,11 +415,11 @@
     "locale": "en",
     "scene": "interface-overview"
   },
-  "interface-overview-zh-Hans-8d72e15de9476e42.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/interface-overview-zh-Hans-8d72e15de9476e42.webp",
+  "interface-overview-zh-Hans-31ec206ff9f3ae44.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/interface-overview-zh-Hans-31ec206ff9f3ae44.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 57196,
+    "bytes": 58234,
     "locale": "zh-Hans",
     "scene": "interface-overview"
   },
@@ -439,11 +439,11 @@
     "locale": "en",
     "scene": "interface-tasks"
   },
-  "interface-tasks-zh-Hans-8670e2cfca465167.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/interface-tasks-zh-Hans-8670e2cfca465167.webp",
+  "interface-tasks-zh-Hans-a4510e0ec85bb9f6.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/interface-tasks-zh-Hans-a4510e0ec85bb9f6.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 50796,
+    "bytes": 51582,
     "locale": "zh-Hans",
     "scene": "interface-tasks"
   },
@@ -463,11 +463,11 @@
     "locale": "en",
     "scene": "interface-tools"
   },
-  "interface-tools-zh-Hans-2a2b86424728d9cb.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/interface-tools-zh-Hans-2a2b86424728d9cb.webp",
+  "interface-tools-zh-Hans-8c837756ada70a25.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/interface-tools-zh-Hans-8c837756ada70a25.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 56022,
+    "bytes": 57140,
     "locale": "zh-Hans",
     "scene": "interface-tools"
   },
@@ -479,27 +479,27 @@
     "locale": "zh-Hant",
     "scene": "interface-tools"
   },
-  "permissions-guide-en-cda441f9c0d676b2.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/permissions-guide-en-cda441f9c0d676b2.webp",
+  "permissions-guide-en-f186baf6372b8f8a.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/permissions-guide-en-f186baf6372b8f8a.webp",
     "width": 1480,
     "height": 232,
-    "bytes": 8180,
+    "bytes": 8392,
     "locale": "en",
     "scene": "permissions-guide"
   },
-  "permissions-guide-zh-Hans-94555815c35ee002.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/permissions-guide-zh-Hans-94555815c35ee002.webp",
+  "permissions-guide-zh-Hans-7c9feacdc8323f1e.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/permissions-guide-zh-Hans-7c9feacdc8323f1e.webp",
     "width": 1480,
     "height": 232,
-    "bytes": 8436,
+    "bytes": 8790,
     "locale": "zh-Hans",
     "scene": "permissions-guide"
   },
-  "permissions-guide-zh-Hant-d9bc27130bbfc992.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/permissions-guide-zh-Hant-d9bc27130bbfc992.webp",
+  "permissions-guide-zh-Hant-71056251a78fa000.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/permissions-guide-zh-Hant-71056251a78fa000.webp",
     "width": 1480,
     "height": 232,
-    "bytes": 8748,
+    "bytes": 9116,
     "locale": "zh-Hant",
     "scene": "permissions-guide"
   },
@@ -511,19 +511,19 @@
     "locale": "en",
     "scene": "permissions-readiness"
   },
-  "permissions-readiness-zh-Hans-d262cad69121b84e.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/permissions-readiness-zh-Hans-d262cad69121b84e.webp",
+  "permissions-readiness-zh-Hans-f337f4d5d6818f01.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/permissions-readiness-zh-Hans-f337f4d5d6818f01.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 53564,
+    "bytes": 54628,
     "locale": "zh-Hans",
     "scene": "permissions-readiness"
   },
-  "permissions-readiness-zh-Hant-c1d427c35f128543.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/permissions-readiness-zh-Hant-c1d427c35f128543.webp",
+  "permissions-readiness-zh-Hant-3bb208257b20091b.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/permissions-readiness-zh-Hant-3bb208257b20091b.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 56812,
+    "bytes": 58058,
     "locale": "zh-Hant",
     "scene": "permissions-readiness"
   },
@@ -535,19 +535,19 @@
     "locale": "en",
     "scene": "restore-recovery"
   },
-  "restore-recovery-zh-Hans-57912cf35bb3b5dc.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/restore-recovery-zh-Hans-57912cf35bb3b5dc.webp",
+  "restore-recovery-zh-Hans-27bb072f4aacc0b8.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/restore-recovery-zh-Hans-27bb072f4aacc0b8.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 50932,
+    "bytes": 52064,
     "locale": "zh-Hans",
     "scene": "restore-recovery"
   },
-  "restore-recovery-zh-Hant-6eb32b51e8ec44a4.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/restore-recovery-zh-Hant-6eb32b51e8ec44a4.webp",
+  "restore-recovery-zh-Hant-6ffbeda098c9bd23.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/restore-recovery-zh-Hant-6ffbeda098c9bd23.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 53436,
+    "bytes": 54532,
     "locale": "zh-Hant",
     "scene": "restore-recovery"
   },
@@ -559,19 +559,19 @@
     "locale": "en",
     "scene": "settings-about"
   },
-  "settings-about-zh-Hans-3d79d3c457894494.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/settings-about-zh-Hans-3d79d3c457894494.webp",
+  "settings-about-zh-Hans-35de5fdcca8eac3a.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/settings-about-zh-Hans-35de5fdcca8eac3a.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 34602,
+    "bytes": 35622,
     "locale": "zh-Hans",
     "scene": "settings-about"
   },
-  "settings-about-zh-Hant-066d2efe0bff4a04.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/settings-about-zh-Hant-066d2efe0bff4a04.webp",
+  "settings-about-zh-Hant-9f6a12af0626b833.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/settings-about-zh-Hant-9f6a12af0626b833.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 36810,
+    "bytes": 37864,
     "locale": "zh-Hant",
     "scene": "settings-about"
   },
@@ -583,43 +583,43 @@
     "locale": "en",
     "scene": "settings-classic"
   },
-  "settings-classic-zh-Hans-4baf2a077daf08f6.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/settings-classic-zh-Hans-4baf2a077daf08f6.webp",
+  "settings-classic-zh-Hans-5a23d0d0b55eda11.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/settings-classic-zh-Hans-5a23d0d0b55eda11.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 53418,
+    "bytes": 54554,
     "locale": "zh-Hans",
     "scene": "settings-classic"
   },
-  "settings-classic-zh-Hant-e8b69887165ad49e.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/settings-classic-zh-Hant-e8b69887165ad49e.webp",
+  "settings-classic-zh-Hant-f8c5345b51ac2c7f.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/settings-classic-zh-Hant-f8c5345b51ac2c7f.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 56544,
+    "bytes": 57530,
     "locale": "zh-Hant",
     "scene": "settings-classic"
   },
-  "settings-diagnostics-en-5f1330eaafde0664.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/settings-diagnostics-en-5f1330eaafde0664.webp",
+  "settings-diagnostics-en-b8391d8e93d9aa4d.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/settings-diagnostics-en-b8391d8e93d9aa4d.webp",
     "width": 1040,
     "height": 996,
-    "bytes": 61714,
+    "bytes": 62244,
     "locale": "en",
     "scene": "settings-diagnostics"
   },
-  "settings-diagnostics-zh-Hans-217885ac4d66c497.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/settings-diagnostics-zh-Hans-217885ac4d66c497.webp",
+  "settings-diagnostics-zh-Hans-f329ef2bee2a3d5b.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/settings-diagnostics-zh-Hans-f329ef2bee2a3d5b.webp",
     "width": 1040,
     "height": 932,
-    "bytes": 53658,
+    "bytes": 54158,
     "locale": "zh-Hans",
     "scene": "settings-diagnostics"
   },
-  "settings-diagnostics-zh-Hant-e554822655d080d3.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/settings-diagnostics-zh-Hant-e554822655d080d3.webp",
+  "settings-diagnostics-zh-Hant-ed2918331fab396b.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/settings-diagnostics-zh-Hant-ed2918331fab396b.webp",
     "width": 1040,
     "height": 932,
-    "bytes": 61692,
+    "bytes": 62278,
     "locale": "zh-Hant",
     "scene": "settings-diagnostics"
   },
@@ -631,19 +631,19 @@
     "locale": "en",
     "scene": "settings-general"
   },
-  "settings-general-zh-Hans-8231affd6b1999bc.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/settings-general-zh-Hans-8231affd6b1999bc.webp",
+  "settings-general-zh-Hans-87d4ad2c7f0ad86c.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/settings-general-zh-Hans-87d4ad2c7f0ad86c.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 44578,
+    "bytes": 45680,
     "locale": "zh-Hans",
     "scene": "settings-general"
   },
-  "settings-general-zh-Hant-c1db3fcff3da1e97.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/settings-general-zh-Hant-c1db3fcff3da1e97.webp",
+  "settings-general-zh-Hant-5edb8f70c0d5827d.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/settings-general-zh-Hant-5edb8f70c0d5827d.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 48426,
+    "bytes": 49546,
     "locale": "zh-Hant",
     "scene": "settings-general"
   },
@@ -655,19 +655,19 @@
     "locale": "en",
     "scene": "settings-migration"
   },
-  "settings-migration-zh-Hans-4baf2a077daf08f6.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/settings-migration-zh-Hans-4baf2a077daf08f6.webp",
+  "settings-migration-zh-Hans-5a23d0d0b55eda11.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/settings-migration-zh-Hans-5a23d0d0b55eda11.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 53418,
+    "bytes": 54554,
     "locale": "zh-Hans",
     "scene": "settings-migration"
   },
-  "settings-migration-zh-Hant-e8b69887165ad49e.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/settings-migration-zh-Hant-e8b69887165ad49e.webp",
+  "settings-migration-zh-Hant-f8c5345b51ac2c7f.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/settings-migration-zh-Hant-f8c5345b51ac2c7f.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 56544,
+    "bytes": 57530,
     "locale": "zh-Hant",
     "scene": "settings-migration"
   },
@@ -679,11 +679,11 @@
     "locale": "en",
     "scene": "signature-repair"
   },
-  "signature-repair-zh-Hans-b8f502b67c9273d9.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/signature-repair-zh-Hans-b8f502b67c9273d9.webp",
+  "signature-repair-zh-Hans-700ad0d0c0e8775a.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/signature-repair-zh-Hans-700ad0d0c0e8775a.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 55032,
+    "bytes": 56142,
     "locale": "zh-Hans",
     "scene": "signature-repair"
   },
@@ -703,19 +703,19 @@
     "locale": "en",
     "scene": "storage-eject"
   },
-  "storage-eject-zh-Hans-48338685a5945d79.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/storage-eject-zh-Hans-48338685a5945d79.webp",
+  "storage-eject-zh-Hans-9cf61cabde088157.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/storage-eject-zh-Hans-9cf61cabde088157.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 34744,
+    "bytes": 35820,
     "locale": "zh-Hans",
     "scene": "storage-eject"
   },
-  "storage-eject-zh-Hant-3c8816c84de94845.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/storage-eject-zh-Hant-3c8816c84de94845.webp",
+  "storage-eject-zh-Hant-f82deeb148e7e949.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/storage-eject-zh-Hant-f82deeb148e7e949.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 36294,
+    "bytes": 37422,
     "locale": "zh-Hant",
     "scene": "storage-eject"
   },
@@ -727,19 +727,19 @@
     "locale": "en",
     "scene": "storage-encrypted"
   },
-  "storage-encrypted-zh-Hans-6d7fb5ebc6491ec3.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/storage-encrypted-zh-Hans-6d7fb5ebc6491ec3.webp",
+  "storage-encrypted-zh-Hans-7601bb8d405069d7.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/storage-encrypted-zh-Hans-7601bb8d405069d7.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 37352,
+    "bytes": 38164,
     "locale": "zh-Hans",
     "scene": "storage-encrypted"
   },
-  "storage-encrypted-zh-Hant-039b16ceb7fb74f8.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/storage-encrypted-zh-Hant-039b16ceb7fb74f8.webp",
+  "storage-encrypted-zh-Hant-25353d7753f6981b.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/storage-encrypted-zh-Hant-25353d7753f6981b.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 38892,
+    "bytes": 39960,
     "locale": "zh-Hant",
     "scene": "storage-encrypted"
   },
@@ -751,19 +751,19 @@
     "locale": "en",
     "scene": "storage-image-menu"
   },
-  "storage-image-menu-zh-Hans-bd356d9ba57d3f80.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/storage-image-menu-zh-Hans-bd356d9ba57d3f80.webp",
+  "storage-image-menu-zh-Hans-b09b82cfe0571783.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/storage-image-menu-zh-Hans-b09b82cfe0571783.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 60888,
+    "bytes": 61966,
     "locale": "zh-Hans",
     "scene": "storage-image-menu"
   },
-  "storage-image-menu-zh-Hant-8a2bd76d6dffffcf.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/storage-image-menu-zh-Hant-8a2bd76d6dffffcf.webp",
+  "storage-image-menu-zh-Hant-3ba00f3f3540c54a.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/storage-image-menu-zh-Hant-3ba00f3f3540c54a.webp",
     "width": 1600,
     "height": 1040,
-    "bytes": 64784,
+    "bytes": 65850,
     "locale": "zh-Hant",
     "scene": "storage-image-menu"
   }

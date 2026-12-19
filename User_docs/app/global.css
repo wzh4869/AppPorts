@@ -102,7 +102,8 @@ html.dark .hero-shot-light, html:not(.dark) .hero-shot-dark { display: none; }
 .image-unavailable { display: block; padding: .7rem 1rem; border: 1px dashed var(--color-fd-border); border-radius: .5rem; font-size: .8rem; color: var(--color-fd-muted-foreground); }
 .docs-figure { margin-block: 1.25rem 1.5rem; }
 .docs-figure-frame { position: relative; border: 1px solid var(--color-fd-border); border-radius: .75rem; overflow: hidden; background: var(--color-fd-muted); box-shadow: 0 1px 2px #0000000a; }
-.docs-figure-frame img { display: block; width: 100%; height: auto; border-radius: 0; }
+.docs-figure-frame img { display: block; width: 100%; height: auto; margin: 0; border-radius: 0; }
+[data-rmiz-modal-img] { border-radius: 1.25rem; }
 .docs-figure-marker { position: absolute; transform: translate(-50%, -50%); width: 1.3rem; height: 1.3rem; border-radius: 999px; background: var(--brand); color: var(--color-fd-primary-foreground); font-size: .7rem; font-weight: 600; line-height: 1; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 25%, transparent); pointer-events: none; }
 .docs-figure figcaption { margin-top: .65rem; font-size: .8rem; line-height: 1.6; color: var(--color-fd-muted-foreground); text-align: center; }
 .fd-steps { margin-block: 1.5rem 2rem; }
