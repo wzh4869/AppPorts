@@ -1,43 +1,65 @@
 {
   "main": [
     {
-      "slug": "AppPorts",
-      "name": "简介",
-      "icon": "AppWindow"
+      "name": "开始",
+      "icon": "Flag",
+      "children": [
+        {
+          "slug": "AppPorts",
+          "name": "简介",
+          "icon": "AppWindow"
+        },
+        {
+          "slug": "consensus",
+          "name": "边界与共识",
+          "icon": "ShieldAlert"
+        },
+        {
+          "slug": "faststart",
+          "name": "快速开始",
+          "icon": "Rocket"
+        }
+      ]
     },
     {
-      "slug": "consensus",
-      "name": "边界与共识",
-      "icon": "ShieldAlert"
+      "name": "指南",
+      "icon": "Compass",
+      "children": [
+        {
+          "slug": "interface",
+          "name": "认识界面",
+          "icon": "LayoutDashboard"
+        },
+        {
+          "slug": "core",
+          "name": "迁移应用",
+          "icon": "Boxes"
+        },
+        {
+          "slug": "datamigrae/operation",
+          "name": "迁移数据",
+          "icon": "FolderOpen"
+        },
+        {
+          "slug": "restore",
+          "name": "还原、接回与解除链接",
+          "icon": "Undo2"
+        },
+        {
+          "slug": "storage-guide",
+          "name": "外置盘与日常使用",
+          "icon": "HardDrive"
+        },
+        {
+          "slug": "settings",
+          "name": "设置与权限",
+          "icon": "Settings"
+        }
+      ]
     },
     {
-      "slug": "faststart",
-      "name": "快速开始",
-      "icon": "Rocket"
-    },
-    {
-      "slug": "core",
-      "name": "迁移应用",
-      "icon": "Boxes"
-    },
-    {
-      "slug": "datamigrae/operation",
-      "name": "迁移数据",
-      "icon": "FolderOpen"
-    },
-    {
-      "slug": "restore",
-      "name": "还原、接回与解除链接",
-      "icon": "Undo2"
-    },
-    {
-      "slug": "storage-guide",
-      "name": "外置盘与日常使用",
-      "icon": "HardDrive"
-    },
-    {
-      "name": "原理",
-      "icon": "BookOpen",
+      "name": "深入了解",
+      "icon": "GraduationCap",
       "children": [
         {
           "slug": "migration-strategy/portal",
@@ -119,24 +141,40 @@
       ]
     },
     {
-      "slug": "settings",
-      "name": "设置与权限",
-      "icon": "Settings"
-    },
-    {
-      "slug": "changelog",
-      "name": "更新日志",
-      "icon": "ScrollText"
-    },
-    {
-      "slug": "sponsor",
-      "name": "赞助",
-      "icon": "Heart"
-    },
-    {
-      "slug": "contributing",
-      "name": "贡献者指南",
-      "icon": "BookOpen"
+      "name": "项目",
+      "icon": "Landmark",
+      "children": [
+        {
+          "slug": "changelog",
+          "name": "更新日志",
+          "icon": "ScrollText"
+        },
+        {
+          "slug": "sponsor",
+          "name": "赞助",
+          "icon": "Heart"
+        },
+        {
+          "slug": "contributing",
+          "name": "贡献者指南",
+          "icon": "GitPullRequest"
+        },
+        {
+          "slug": "licenses",
+          "name": "开源许可",
+          "icon": "Scale"
+        },
+        {
+          "slug": "privacy",
+          "name": "隐私政策",
+          "icon": "Lock"
+        },
+        {
+          "slug": "glossary",
+          "name": "名词解释",
+          "icon": "BookA"
+        }
+      ]
     },
     {
       "name": "历史功能归档",
@@ -163,21 +201,6 @@
           "icon": "FlaskConical"
         }
       ]
-    },
-    {
-      "slug": "licenses",
-      "name": "开源许可",
-      "icon": "Scale"
-    },
-    {
-      "slug": "privacy",
-      "name": "隐私政策",
-      "icon": "Lock"
-    },
-    {
-      "slug": "glossary",
-      "name": "名词解释",
-      "icon": "BookA"
     }
   ],
   "auxiliary": []

@@ -8,9 +8,9 @@
 
 從 macOS 27.3 起，系統設定不再支援把 AppPorts 圖示拖入「完全磁碟取用權限」或「App 管理」清單，改為分步圖示：完全磁碟取用在彈窗點左下角「略過系統保護」並逐項確認，再點左下角紅色「開啟完全磁碟存取」；App 管理在清單左下角點「+」選擇 AppPorts。macOS 27.2 及以下仍按下圖拖曳圖示。
 
-[![系統權限清單中找不到 AppPorts 時，將引導視窗中的 App 圖示拖到「完整磁碟存取權」清單。](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-permission-zh-hant-fdc9ef82e05fd7dd.png?sign=C-wmlw1XUgCIomgtSMBwPbjV8mJHbnF6onYppGIfF3E%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-permission-zh-hant-fdc9ef82e05fd7dd.png?sign=C-wmlw1XUgCIomgtSMBwPbjV8mJHbnF6onYppGIfF3E%3D%3A0)
-
-*macOS 27.2 及以下：系統權限清單中找不到 AppPorts 時，將引導視窗中的 App 圖示拖到「完整磁碟存取權」清單；macOS 27.3 及以上改為分步圖示。*
+::: figure macOS 27.2 及以下：系統權限清單中找不到 AppPorts 時，從這個引導視窗拖動應用程式圖示到「完整磁碟取用權限」清單；macOS 27.3 及以上改為分步圖示。
+![權限引導視窗](image:permissions-guide)
+:::
 
 ## 應用打不開或開啟後立即退出 {#launch}
 
@@ -21,6 +21,10 @@
 先結束應用，避免繼續向新建的空目錄寫入。開啟 AppPorts，確認對應資料為「已掛載」或連結正常，再檢查原應用是否獲准存取可移動宗卷。外接磁碟上的檔案還在，並不等於原應用已接到這些檔案。若本地和外部都出現新內容，保留兩份，反饋具體路徑型別與狀態，勿直接互相覆蓋。
 
 ## 顯示「外接磁碟未連線」或「孤立連結」 {#offline}
+
+::: figure 外接磁碟離線時，本機應用程式顯示「孤立連結」，外部儲存顯示「空檔案夾」，側欄的儲存顯示「無法讀取」。
+![外接磁碟未連接](image:alert-offline)
+:::
 
 重新連線原磁碟，在 Finder 或磁碟工具程式中檢查裝置是否出現，必要時解鎖，再重新整理 AppPorts。若卷宗線上但顯示「待掛載」，使用「掛載」（先前手動卸載過單個資料卷宗時，自動掛載會持續暫停，必須手動點選「掛載」或「恢復自動掛載」）。外接磁碟離線期間，受管本機目錄會呈現為唯讀可瀏覽的空目錄以防止誤寫入，看到空目錄並不代表資料已被刪除或已還原回本機。確認原磁碟和目標位置後仍異常，再[匯出診斷資訊](/docs/faq#feedback)。
 

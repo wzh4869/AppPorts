@@ -100,9 +100,9 @@ You may delete caches, logs, and preferences. Before deleting migration or recov
 - Each default-redacted export saves a private lookup map (`0600` file permissions, keeping up to the 10 most recent exports) under `~/Library/Application Support/AppPorts/DiagnosticMaps/` for local resolution via **Logs → Look Up Redacted Token…**. This map is never written to the export destination or `.zip` archive and is cleared together with **Clear Log**.
 - It does not upload or provide the file to any third party automatically. Sharing it with us is entirely your decision. See [Logs, Diagnostic Packages, and Privacy](/docs/principles/logging) for full redaction rules, package contents, and boundaries.
 
-[![Diagnostics export dialog. Including this Mac’s app list is unchecked by default. You choose the save location.](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-diagnostics-en-c1e3fed21079e128.png?sign=3bUYvlhGHcCYG7lsuVQlhVFPtnevKDD_0XHB5rXQZo8%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-diagnostics-en-c1e3fed21079e128.png?sign=3bUYvlhGHcCYG7lsuVQlhVFPtnevKDD_0XHB5rXQZo8%3D%3A0)
-
-*Diagnostics export dialog. Including this Mac’s app list is unchecked by default. You choose the save location.*
+::: figure The diagnostics export window. Allow Including This Mac’s App List is unticked by default, and you choose where to save.
+![Diagnostics export](image:settings-diagnostics)
+:::
 
 ## Article 9. System permissions {#section-9}
 

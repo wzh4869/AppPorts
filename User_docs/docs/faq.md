@@ -8,9 +8,9 @@
 
 从 macOS 27.3 起，系统设置不再支持把 AppPorts 图标拖入「完全磁盘访问权限」或「App 管理」列表，改为分步图示：完全磁盘访问在弹窗点左下角“绕过系统保护”并逐项确认，再点左下角红色“打开完全磁盘访问”；App 管理在列表左下角点“+”选择 AppPorts。macOS 27.2 及以下仍按下图拖动图标。
 
-[![系统权限列表中找不到 AppPorts 时，从这个引导窗口拖动应用图标到「完全磁盘访问权限」列表。](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-permission-zh-hans-b3d751e92a2ee0ec.png?sign=5J7L5VEZXqT9kXgDM8BsLhmMvH_CyoRM93ZqFifj_Gk%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-permission-zh-hans-b3d751e92a2ee0ec.png?sign=5J7L5VEZXqT9kXgDM8BsLhmMvH_CyoRM93ZqFifj_Gk%3D%3A0)
-
-*macOS 27.2 及以下：系统权限列表中找不到 AppPorts 时，从这个引导窗口拖动应用图标到「完全磁盘访问权限」列表；macOS 27.3 及以上改为分步图示。*
+::: figure macOS 27.2 及以下：系统权限列表中找不到 AppPorts 时，从这个引导窗口拖动应用图标到「完全磁盘访问权限」列表；macOS 27.3 及以上改为分步图示。
+![权限引导窗口](image:permissions-guide)
+:::
 
 ## 应用打不开或打开后立即退出 {#launch}
 
@@ -21,6 +21,10 @@
 先退出应用，避免继续向新建的空目录写入。打开 AppPorts，确认对应数据为“已挂载”或链接正常，再检查原应用是否获准访问可移动宗卷。外盘上的文件还在，并不等于原应用已接到这些文件。若本地和外部都出现新内容，保留两份，反馈具体路径类型与状态，勿直接互相覆盖。
 
 ## 显示“外置盘未连接”或“孤立链接” {#offline}
+
+::: figure 外置盘离线时，本地应用显示「孤立链接」，外部应用库显示「空文件夹」，侧栏的存储显示「无法读取」。
+![外置盘未连接](image:alert-offline)
+:::
 
 重新连接原盘，在 Finder 或磁盘工具中检查设备是否出现，必要时解锁，再刷新 AppPorts。若卷在线但显示“待挂载”，使用“挂载”（此前手动卸载过单个数据卷时，自动挂载会持续暂停，必须手动点击“挂载”或“恢复自动挂载”）。外置盘离线期间，受管本地目录会呈现为只读可遍历的空目录以防止误写入，看到空目录并不代表数据已被删除或已还原回本机。确认原盘和目标位置后仍异常，再[导出诊断信息](/docs/faq#feedback)。
 

@@ -22,9 +22,9 @@
 | 未知 | 当前无法确认迁移后的更新方式。 | 仍可尝试更新。点击徽章可查看守护是否已关闭。 |
 | 待迁出 | 识别到本地真实应用比外部副本更新。 | 核对版本和目标，再将本地新版迁出。 |
 
-[![旧版 AppPorts 的实机列表。Thunderbird 名下是「本地」，TPH 名下是「已链接」。Trae CN 还显示「签名待检查」，可以从这一行检查签名。](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-apps-live-panel-936ddc72877c892e.png?sign=337FzYmLfLNxE05XeK_eS8pW4fZP8Ir-IsHrdZn9PIs%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-apps-live-panel-936ddc72877c892e.png?sign=337FzYmLfLNxE05XeK_eS8pW4fZP8Ir-IsHrdZn9PIs%3D%3A0)
-
-*旧版 AppPorts 的实机列表。Thunderbird 名下是「本地」，TPH 名下是「已链接」。Trae CN 还显示「签名待检查」，可以从这一行检查签名。*
+::: figure 应用列表中的徽章：名称下方依次显示更新状态、位置与签名状态。
+![应用列表中的徽章](image:apps-library)
+:::
 
 Clash Verge、Visual Studio Code（含 Insiders）、Xcode 和 Claude 桌面端默认建议保留在本机，列表省略它们的更新状态徽章。选择迁出时会提示风险。
 

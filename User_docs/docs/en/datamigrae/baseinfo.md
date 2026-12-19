@@ -6,6 +6,10 @@ Apps usually look for data at a fixed location. AppPorts must do more than copy 
 
 For eligible ordinary directories, AppPorts offers two carriers. **Symlink Migration** moves data to external storage and leaves a symbolic link at the original location; access through that location follows the link to the external data. **Volume Mount** creates an APFS volume on the external drive and mounts it at the original directory, so the path stays unique; access through that location reads the volume's contents directly. An APFS external drive creates a native APFS volume directly; non-APFS external drives and network shares are automatically carried by a [sparse disk image](/docs/storage-guide#sparse-disk-image).
 
+::: figure The main Migrate button picks the carrier automatically from the destination storage; the other method is tucked into the drop-down menu on the right.
+![Choose the carrier](image:data-method)
+:::
+
 Tool caches, some application-support files and custom folders can choose either method as needed, subject to checks. A symbolic link depends on its target remaining in place, so moving external data manually can break the link. Volume Mount creates a native APFS volume on APFS drives and automatically uses a sparse disk image on non-APFS drives and network shares; volumes cannot be created on encrypted disks yet (Cannot create volumes on encrypted disks), and one directory maps to only one volume. For steps, see [Ordinary directories: symbolic link or volume mount](/docs/datamigrae/operation#linked).
 
 ## Container data: mount migration {#mount}

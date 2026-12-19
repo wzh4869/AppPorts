@@ -22,9 +22,9 @@
 | 未知 | 目前無法確認遷移後的更新方式。 | 仍可嘗試更新。點選徽章可查看守護是否已關閉。 |
 | 待遷出 | 識別到本地真實應用比外部副本更新。 | 核對版本和目標，再將本地新版遷出。 |
 
-[![舊版 AppPorts 的實際清單（簡體中文介面）。Thunderbird 在本機，TPH 已連結。Trae CN 另有簽署待檢查的標記，可在該列檢查簽署。](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-apps-live-panel-936ddc72877c892e.png?sign=337FzYmLfLNxE05XeK_eS8pW4fZP8Ir-IsHrdZn9PIs%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-apps-live-panel-936ddc72877c892e.png?sign=337FzYmLfLNxE05XeK_eS8pW4fZP8Ir-IsHrdZn9PIs%3D%3A0)
-
-*舊版 AppPorts 的實際清單（簡體中文介面）。Thunderbird 在本機，TPH 已連結。Trae CN 另有簽署待檢查的標記，可在該列檢查簽署。*
+::: figure 應用程式列表中的徽章：名稱下方依次顯示更新狀態、位置與簽名狀態。
+![應用程式列表中的徽章](image:apps-library)
+:::
 
 Clash Verge、Visual Studio Code（含 Insiders）、Xcode 和 Claude 桌面端建議保留在這部 Mac 上，列表會省略它們的更新狀態標籤。選擇移出時會提示風險。
 

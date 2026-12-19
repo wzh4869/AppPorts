@@ -1,147 +1,228 @@
-# External drives and daily use
+# External Drives and Daily Use
 
-The external drive becomes the real storage location for moved apps or data. Stable connectivity and enough space matter more than advertised speed. An external SSD is usually better for frequent app launches and small-file access.
+The external drive becomes the real home of the apps and data you move. A stable connection and enough space matter more than the speed on the box; if you launch apps or read and write small files often, an external SSD is usually the better choice.
 
-## Target storage formats and backing engine {#apfs}
+## Target storage formats and carriers {#apfs}
 
-AppPorts routes automatically by the target's underlying storage format: APFS external drives create native APFS volumes directly; non-APFS external drives (exFAT, HFS+, NTFS) and SMB / NFS / AFP / WebDAV network shares are automatically carried by a 64 MiB [sparse disk image](/docs/storage-guide#sparse-disk-image), with no reformatting or extra policy switch required.
+AppPorts routes automatically by the format of the target storage: an APFS external drive gets a native APFS volume; a non-APFS drive (exFAT, HFS+, NTFS) or an SMB / NFS / AFP / WebDAV network share is carried automatically by a 64 MiB [sparse disk image](#sparse-disk-image), with no reformatting and no extra policy switches.
 
-| Task | Storage requirements |
+| What you want to do | Storage requirement |
 | --- | --- |
-| Mount migration of container data | APFS external drives create native APFS data volumes; non-APFS drives and network shares are automatically carried by a sparse disk image, also preserving the original app signature. |
-| Volume Mount chosen for an ordinary directory, tool directory or custom folder | Automatically selected by target format: APFS external drives create native APFS volumes; non-APFS drives and network shares automatically use a sparse disk image. Volumes cannot be created on encrypted disks yet. |
-| Symbolic link or direct copy chosen for an ordinary app, tool directory or custom folder | Checked against the selected content, filesystem capabilities and permissions; do not judge them all from container requirements. See [what the destination cannot store about an app](/docs/storage-capabilities). |
-| Storing app bundles on a NAS (SMB share) or non-APFS drive | Direct copying is limited by server permissions and filesystem capabilities; you can create an [APFS app library image](/docs/storage-guide#app-library-image) to preserve full signatures and file attributes. |
+| Mount migration of container data | An APFS external drive gets a native APFS data volume; non-APFS drives and network shares are carried automatically by a sparse disk image, and the app keeps its original signature either way. |
+| Volume Mount for an ordinary directory, tool directory, or custom folder | Chosen automatically by the target format: an APFS external drive gets a native APFS volume; non-APFS drives and network shares use a sparse disk image automatically. Volumes cannot be created on encrypted disks yet. |
+| Symbolic Link or direct copy for an ordinary app, tool directory, or custom folder | Checked against the selected content, file system capabilities, and permissions; it cannot be judged by the container rules alone. See [what the target drive cannot store](/docs/storage-capabilities). |
+| Put app bundles on a NAS (SMB share) or a non-APFS drive | Direct copies are limited by server permissions and file system capabilities; create an [APFS app library image](#app-library-image) to keep the app signature and file attributes intact. |
 
-If you are only moving ordinary apps, you do not need to reformat a whole disk for container features: let a non-APFS drive or network share automatically use a sparse disk image, put app bundles inside an app library image, or keep container data local. For the reasons, see [data migration methods](/docs/datamigrae/baseinfo).
+If you only move ordinary apps, you do not need to reformat the whole drive for container features: let the non-APFS drive or network share use a sparse disk image automatically, put the app bundles in an app library image, or leave the container data on the Mac. The reasons are in [Data migration methods](/docs/datamigrae/baseinfo).
 
-**Migration ledger version note:** Users who rely only on physical APFS drives keep their existing ledger version unchanged; once a sparse disk image migration is recorded, the migration ledger upgrades to version 14. Older AppPorts versions that do not support version 14 refuse to load that ledger read-only to prevent accidental modification; do not force-overwrite the configuration while downgraded.
+::: details Learn more: ledger versions and performance
+**Migration ledger version**: if you only use a physical APFS drive, your ledger version stays as it is; once a sparse disk image migration is recorded, the ledger upgrades to version 14. Older AppPorts versions that do not support version 14 refuse to load that ledger in read-only mode to protect your data; do not force an overwrite while downgraded.
 
-**Performance note:** A sparse disk image involves double-layer I/O overhead, and its minimum space reclamation granularity is 64 MiB; for large projects or frequently used apps sensitive to read/write performance, prefer a native APFS external drive.
+**Performance**: a sparse disk image adds a second layer of I/O and reclaims space in 64 MiB chunks at the smallest; for large projects or frequently used apps that are sensitive to read and write performance, a native APFS external drive is still the better choice.
+:::
 
-## Overview and multiple external drives {#overview}
+## Overview and multiple drives {#overview}
 
-AppPorts launches into the **Overview** dashboard by default, bringing the current external drive status, space distribution, on-demand speed test, items that need attention and migrated content together on one screen; you can change the default launch page back to **App Migration**, **App Data**, **Tool Directories** or **Directory Migration** under **Settings → General & Readiness → [Startup](/docs/settings#startup)**.
+AppPorts opens on the Overview dashboard by default. It gathers the current drive status, the space breakdown, on-demand speed tests, pending items, and migrated content in one screen; under [Settings → General & Readiness → Startup](/docs/settings#startup) you can change the default startup page to App Migration, App Data, Tool Directories, or Directory Migration.
 
-**Drive status and segmented capacity bar:** see at a glance whether the current drive is **Online**, **Connected · Reconnecting data volumes**, **Offline** or **Network share unreachable**, and see used space on the drive split into **App Migration**, **Data Migration** and **Other Data** segments with a **Moved out %@** total.
+::: figure The Overview page: the external storage card, capacity segments, speed test, Needs Attention, and Migrated Content.
+![Overview page](image:interface-overview)
+:::
 
-**On-demand read/write speed test:** manually start a sequential write and cache-bypassing sequential read test (256 MB on local drives, 64 MB on network shares; temporary files are deleted immediately after the test, failure or cancellation, and at least twice the sample size must be free before testing). Results persist per volume and never run silently in the background.
+- **Drive status and the segmented capacity bar**: see at a glance whether the current drive is Online, Connected · Reconnecting data volumes, Offline, or Network share unreachable, and see the used space split into App Migration, Data Migration, and Other Data, with a total moved out.
+- **On-demand speed test**: click Test Speed to run a sequential write test and a cache-bypassing sequential read test yourself; the result is saved per volume, and the drive is never tested silently in the background.
+- **Needs Attention and Migrated Content**: Needs Attention gathers old copies waiting for cleanup, sparse images that need a password to unlock or repair, sparse images that were not disconnected cleanly last time or are close to their capacity limit, orphan volumes that are unmounted or stranded under `/Volumes/AppPorts-*`, leftover data volumes whose app was uninstalled, a disabled automatic mount agent, and abnormal external app signatures, each with a direct action button. Local old copies you chose to keep earlier are no longer raised again and again; they sit quietly under Retained Local Copies at the bottom of Migrated Content, where you can inspect or clean them up again at any time.
+- **Drag into Overview to move out**: select a large `.app` or a local folder in your home folder in Finder and drag it into the Overview window; a dotted focus overlay appears. After you drop it, a `.app` goes through the full app migration safety checks; a folder opens a confirmation panel where you choose the target drive and the carrier (Volume Mount or Symbolic Link) on the spot, and it is registered under Directory Migration automatically. Symbolic links, single loose files, items that already have a running task, or a state where no external storage has been chosen do not start a migration.
+- **Several drives side by side**: use + Add Drive in Overview or + Add External Storage in the sidebar to connect several drives or network shares, deduplicated by physical volume. With two or more connected, a side-by-side switcher appears at the top of Overview and in the sidebar, and Overview, App Migration, App Data, and Directory Migration all follow the active drive; if other drives still hold managed content, Overview shows how many more items are on other drives. Removing a drive from the list does not delete data on it; a drive that was connected temporarily but has nothing moved onto it is removed from the list automatically after it goes offline.
+- **Choosing a drive automatically when several are online**: when two or more connected drives are online at the same time, starting a move from App Migration, App Data, Tool Directories, or a drag onto Overview opens Choose Target Drive or Choose Target Drive for Data Migration automatically and filters out encrypted disks that do not support volume mounting (they show "Cannot create volumes on encrypted disks"); the drive you pick becomes the active drive. With a single drive you see no extra prompt.
 
-**Needs Attention and Migrated Content:** **Needs Attention** collects old copies awaiting cleanup, sparse images that need a passphrase to unlock or repair, sparse images disconnected unexpectedly last time or nearing their capacity limit, unmounted or stranded orphan volumes at `/Volumes/AppPorts-*`, leftover data volumes whose original app was uninstalled, a disabled automatic mount agent and abnormal external app signatures, with direct action buttons. Locally retained old copies you previously chose to keep no longer raise repeated reminders; they are quietly listed under **Retained Local Copies** at the bottom of **Migrated Content**, where you can inspect or clean them up again at any time.
+::: details Learn more: not supported yet, offline icons, and speed test details
+**No direct drive-to-drive migration yet**: moving directly between external drives without going through the Mac is planned for a later version; before you switch drives, [restore to the Mac](/docs/restore#data) first and then move to the new drive.
 
-**Drop into Overview to migrate out:** select a large `.app` or a local folder inside your home directory in Finder and drag it into the **Overview** window; a dashed focus overlay appears. After dropping, `.app` bundles go through the full app-migration safety checks, while folders show a confirmation panel where you choose the target drive and carrier (Volume Mount or Symbolic Link) on the spot and register them under **Directory Migration** automatically. Symbolic links, single loose files, an already running task or no external storage selected yet will not start a migration.
+**Offline app icons**: full app icons are cached locally when the drive is online and Overview has been opened; apps never cached before fall back to a generic app icon while offline.
 
-**Side-by-side switching between multiple external drives:** use **Add Drive** in Overview or **Add External Storage** in the sidebar to connect multiple external drives or network shares, deduplicated by physical volume. With two or more connected, a side-by-side switcher bar appears at the top of Overview and in the sidebar, and the Overview, App Migration, App Data and Directory Migration pages all follow the active drive; if other drives still hold managed content, Overview shows **%d more items on other drives**. Removing a record from the list does not delete data on the drive; a temporarily connected drive with nothing migrated out yet is removed from the list automatically after going offline.
+**Speed test details**: local drives use a 256 MB sample and network shares use 64 MB; the temporary file is deleted right after the test, a failure, or a cancel, and the test requires at least twice the sample size in free space before it starts.
+:::
 
-**Automatic target selection with multiple drives online:** when two or more connected external drives are online at the same time, starting a migration from App Migration, App Data, Tool Directories or drag-and-drop into Overview automatically shows **Choose Target Drive** or **Choose Target Drive for Data Migration** and filters encrypted disks that do not support volume mounting (showing **Cannot create volumes on encrypted disks**); the selected drive becomes the active drive. Single-drive users see no extra dialogs.
+## Automatic sparse disk images {#sparse-disk-image}
 
-**No direct drive-to-drive migration yet:** direct external-to-external migration without going through the Mac is planned for a later version; before changing drives, [restore to local](/docs/restore#data) first and then migrate to the new drive.
+When the target is a non-APFS drive (exFAT / HFS+ / NTFS) or an SMB / NFS / AFP / WebDAV network share, AppPorts creates a 64 MiB-chunk APFS sparse bundle image (`.sparsebundle`) automatically to carry the container data volumes and volume-mounted directories; you do not need to reformat the drive or create an image yourself. An APFS external drive, or an app library image that is already open, still uses native APFS sub-volumes directly, and a new sparse disk image is never nested inside an existing app library image.
 
-**Offline app icons:** complete app icons are cached locally when an external drive is online and Overview has been opened; apps that were never cached fall back to a generic app icon when offline.
+- **Shared pools and capacity**: data volumes go into a shared pool by default (each pool holds at most 15 data volumes / 64 GiB, and the next pool is created automatically when it is full); the virtual capacity of a new image adapts to the free space on the host drive (about 100 GiB to 2 TiB, falling back to 1 TiB when the capacity is unknown). When all data volumes inside an image are unmounted, idle automatic expansion and space reclamation are supported; you can also choose Reclaim Space, Expand, or Finder for a single sparse image in Overview.
+- **Reclaiming space and expanding**: before it runs, AppPorts checks for processes using the image and asks them to quit normally, then temporarily unmounts the data volumes inside the image and mounts them again when finished; the smallest chunk reclaimed is 64 MiB. Do not run apps inside the image while space is being reclaimed or the image is being expanded.
+- **Encryption on demand**: choose Migrate with encryption… in the app or data migration confirmation to create an independent AES-256 encrypted sparse disk image; the passphrase is stored in this Mac's keychain (or entered manually as prompted) and never written to migration records or logs.
+- **Unexpected disconnection and repair**: after an unclean disconnection or an unexpected unplug, AppPorts runs a read-only integrity check first; if it fails, mounting is blocked and Overview offers a backup reminder and Repair disk image. Back up the image file on the external drive before you try to repair it.
+- **Network shares**: an SMB share reconnects automatically after the network comes back; after Safe Disconnect, automatic mounting stays paused until you reconnect the share in a new Finder session.
+- **Compatibility with older app library images**: the 8 MiB-chunk app library images you created by hand earlier remain 100% compatible and reuse their original paths and network reconnection logic; new sparse disk images and app library images both use 64 MiB chunks.
 
-## Automatic sparse disk image {#sparse-disk-image}
+## Using an APFS app library image {#app-library-image}
 
-When the target is a non-APFS external drive (exFAT / HFS+ / NTFS) or an SMB / NFS / AFP / WebDAV network share, AppPorts automatically creates a 64 MiB-chunk APFS sparse bundle disk image (`.sparsebundle`) to carry container data volumes and volume-mounted directories, with no need to reformat the drive or create an image manually; APFS external drives and an already opened app library image still use native APFS subvolumes directly, and a new sparse disk image is never nested inside an existing app library image.
+In the menu to the right of Destination Storage in the sidebar (`…`), you can use an APFS sparse bundle image (`.sparsebundle`) as the external app library. It takes space only for what is actually written, which suits a mounted SMB share or an exFAT drive, and it keeps the signature and file attributes of app bundles placed directly on that kind of storage. You no longer need to create an image by hand to migrate app data: non-APFS drives and network shares use a [sparse disk image](#sparse-disk-image) automatically; older 8 MiB-chunk app library images remain compatible, new images use 64 MiB chunks, and a sparse disk image is never nested inside an existing app library image.
 
-- **Shared pools and capacity:** data volumes join a shared pool by default (at most 15 data volumes / 64 GiB per pool, rolling over to the next pool when full); a new image's virtual capacity adapts to free space on the host drive (about 100 GiB to 2 TiB, falling back to 1 TiB when capacity is unknown). When all data volumes inside the image are unmounted, automatic idle expansion and hole reclamation are supported; you can also manually choose **Reclaim Space**, **Expand** or **Finder** for an individual sparse image in Overview.
-- **Reclaim Space and Expand:** before starting, AppPorts checks processes using the image and requests a normal quit, then temporarily unmounts data volumes inside the image and remounts them automatically afterwards; the minimum reclaim granularity is 64 MiB. Do not run apps stored inside the image during reclamation or expansion.
-- **On-demand encryption:** choose **Migrate with encryption…** in the app migration or data migration confirmation dialog to create an independent AES-256 encrypted sparse disk image; the passphrase is saved in this Mac’s Keychain (or entered manually as prompted) and is never written to migration records or logs.
-- **Unexpected disconnect and repair:** after an unclean disconnect or unexpected unplug, AppPorts performs a read-only integrity check first; if the check fails, mounting is blocked and Overview offers a backup reminder and **Repair disk image**. Back up the image file on the external drive before attempting repair.
-- **Network shares:** after an SMB share comes back online it reconnects automatically; after **Safe Disconnect**, automatic mounting stays paused until the share is reconnected in a new Finder session.
-- **Legacy app library image compatibility:** previously manually created 8 MiB app library images remain 100% compatible and reuse their existing paths and network reconnection logic; new sparse disk images and app library images all use 64 MiB chunks.
+::: steps
 
-## Use an APFS app library image {#app-library-image}
+::: step Confirm where AppPorts and the host storage are
+Make sure AppPorts is in the Applications folder and the share or external drive that will hold the image is mounted in Finder.
+:::
 
-From the `…` menu beside Destination Storage in the sidebar, you can use an APFS sparse bundle disk image (`.sparsebundle`) as your external app library. It grows according to actual written data and works on mounted SMB shares or external drives such as exFAT to fully preserve signatures and file attributes for app bundles placed directly on such storage. Migrating app data no longer requires manually creating an image—non-APFS drives and network shares automatically use a [sparse disk image](/docs/storage-guide#sparse-disk-image); legacy 8 MiB-chunk app library images remain compatible, new images all use 64 MiB chunks, and a sparse disk image is never nested inside an existing app library image:
+::: step Create or open an image
+In the Destination Storage menu, under Disk Image (Only for NAS / Non-APFS Drives), choose Create APFS Image (fill in the location, disk name, and maximum size, then click Create and Use), or choose Open Existing Image….
 
-1. Make sure AppPorts is in Applications and the backing share or drive is mounted in Finder.
-2. In the Destination Storage menu, under the “Disk Image (Only for NAS / Non-APFS Drives)” group, choose Create APFS Image (set location, disk name and maximum capacity, then choose Create and Use), or choose Open Existing Image….
-3. AppPorts verifies both the backing storage identity (SMB share URL or underlying volume UUID) and the APFS volume UUID inside the image; it never overwrites existing files or guesses targets by volume name.
+::: figure The Destination Storage menu: Create APFS Image and Open Existing Image… sit in the Disk Image group.
+![Destination Storage menu](image:storage-image-menu)
+:::
+
+:::
+
+::: step Wait for verification
+AppPorts checks the identity of the host storage (the SMB share address or the underlying volume UUID) against the APFS volume UUID inside the image; it never overwrites existing files and never guesses the target from a volume name.
+:::
+
+:::
 
 ```mermaid
 flowchart TB
-    A["NAS share or non-APFS drive"]
-    B["The .sparsebundle stored there"]
-    C["Open the image to mount the APFS app library"]
+    A["NAS share or non-APFS external drive"]
+    B["The .sparsebundle image stored on it"]
+    C["Open the image and mount the APFS app library"]
     A --> B
     B --> C
 ```
 
-When Disk maintenance agent is enabled under Settings → Background agents, login, volume events and a one-minute background check attempt to reattach the currently selected app library image, and also reconnect managed data volumes and sparse disk images. Migrated apps whose local entries have been refreshed to format 8 also run a silent windowless preparation step before launch to reattach the required image and any associated data volumes inside it. After upgrading from an earlier build, open AppPorts once while the image is online so a scan can refresh existing local entries.
+After you turn on Disk maintenance agent under Settings → Background agents, every login, volume change, and once-a-minute background check tries to restore the currently selected app library image and reconnects managed data volumes and sparse disk images at the same time; apps with a refreshed local entry (version 8) also reconnect the image they need and the related data volumes inside it without a window before they launch on a double-click. If you upgraded from an earlier version, open AppPorts once while the image is online so the scan refreshes the local entries.
 
-When you no longer need the image mounted, choose Unmount Image from the eject menu under Destination Storage. **Unmounting an image persistently pauses automatic remounting**: restarting AppPorts, reconnecting the drive or reconnecting to the NAS will not clear the pause until you explicitly choose Mount Image Again (or reopen the image).
+When you no longer need the image mounted, choose Unmount Image from the Destination Storage menu. **Unmounting an image on purpose keeps automatic mounting paused**: restarting AppPorts, unplugging and replugging the drive, or reconnecting the NAS does not clear it; only choosing Mount Image Again (or opening that image again) resumes it.
 
-Keep these boundaries in mind:
+::: details Learn more: the limits of images
+- **Only for non-APFS storage**: disk images are only for a NAS (SMB share) or a non-APFS external disk such as exFAT or NTFS. If the drive itself is already APFS, simply choose a folder; no image is needed.
+- **An APFS drive can be set as the target storage directly**: if you select a drive that is already APFS in the Create APFS Image sheet, the sheet says the selected location is already an APFS drive and can be used as the target storage directly, with no extra disk image (the whole drive's space is available and no extra mounting step is needed), and offers Use Folder as Target Storage; the Read the full guide link in the sheet is this page.
+- **An image is not an independent backup**: image corruption, NAS failure, or a network outage still needs an independent backup; only one Mac writes to the same image at a time.
+- **After creation it becomes the current target storage**: apps and app data migrated afterwards are stored in that image by default, and the total is limited by the maximum size.
+- **Only the currently selected image is restored automatically**: historical images must be mounted again by hand; quitting AppPorts does not unmount an image, because apps moved out may still be running.
+- **Credentials, underlying mounts, and volume names**: if SMB credentials were not saved in the system, reconnect in Finder first, and an encrypted volume still has to be unlocked; the image mount path depends on the volume name, so renaming it in Finder makes verification fail, and renaming it back restores it.
+- **Signing originals still need a physical drive**: `AppPorts Backups` does not use disk images, and re-signing an app by hand still needs a suitable physical drive connected.
+:::
 
-- **Only for non-APFS storage:** a disk image applies only to a NAS (SMB share) or a non-APFS external drive such as exFAT or NTFS. If the external drive itself is already APFS, simply select a folder; no image is needed.
-- **An APFS external drive can be used as target storage directly:** when you select an external drive that is already APFS in the Create APFS Image dialog, the dialog reports “The selected location is already on an APFS external drive. You can use this folder directly as target storage without creating a disk image (full drive space, no extra mount step).” and offers a “Use Folder as Target Storage” button; the “Read the full guide” link in that dialog leads to this page.
-- **An image is not a backup:** image corruption, NAS failures and network interruptions still require independent backups. Write to one image from only one Mac at a time.
-- **Creating an image makes it the current target storage:** apps and app data migrated afterwards are stored in that image by default, and total usage is limited by its maximum capacity.
-- **Automatic recovery covers only the currently selected image:** historical images must be remounted manually, and quitting AppPorts does not unmount the image because migrated apps may still be running.
-- **Credentials, underlying mounts and volume names:** reconnect in Finder if macOS has no saved SMB credentials, and unlock encrypted volumes as usual. The image mount path depends on its volume name; renaming the volume in Finder causes identity verification to fail until renamed back.
-- **Signature originals still require a physical drive:** `AppPorts Backups` excludes disk images, so manual re-signing still requires a suitable local physical external drive.
+## Preparing APFS storage {#prepare-apfs}
 
-## Prepare APFS storage {#prepare-apfs}
+If the goal is to use native APFS volumes (for example, large apps with frequent read and write), prepare APFS storage with these steps; non-APFS drives and network shares need no reformatting for container data, because they use a sparse disk image automatically.
 
-If the goal is to use native APFS volumes (for example, large, frequently used apps), follow the steps below to prepare APFS storage; non-APFS external drives and network shares do not need to be reformatted for container data, because they automatically use a sparse disk image.
+::: steps
 
-1. Back up existing disk contents and inspect device and volume formats in Disk Utility.
-2. If suitable APFS storage already exists, select it in AppPorts and check again.
-3. If a format change is necessary, confirm the backup is usable and follow Disk Utility's instructions. **Erasing deletes data on the selected object**; it is not an ordinary settings toggle.
+::: step Back up and check the format
+Back up what is already on the drive, then check the format of the device and its volumes in Disk Utility.
+:::
 
-AppPorts creates dedicated data volumes for mount migration. You normally do not need to create one per directory or assign a fixed size yourself.
+::: step Choose existing APFS storage
+If a suitable APFS storage already exists, go back to AppPorts, select that location, and check again.
+:::
+
+::: step Erase only if the format really has to change
+Confirm the backup works first, then follow the Disk Utility instructions.
+:::
+
+:::
+
+::: danger Erasing a disk deletes the data on the selected target
+It is not an ordinary settings switch.
+:::
+
+AppPorts creates a dedicated data volume for each mount migration; you usually do not need to pre-create a volume or fix a size for each data directory yourself.
 
 ## Encrypted external drives {#encrypted-drives}
 
-AppPorts can create an independently encrypted data volume on an encrypted APFS destination. After preflight, enter and confirm a new data-volume password before continuing. The volume does not inherit the existing drive password, and existing passwords and files are unchanged. Multiple new volumes in a split WeChat migration share this setup.
+AppPorts can create an independent encrypted data volume on an encrypted APFS target. After the migration checks, enter and confirm the password under Set Data Volume Password, then continue; it does not inherit the drive's existing password and does not change the drive's password or files. The several new volumes of a split WeChat migration share the password set that time.
 
-[![A new encrypted data volume requires its own password and confirmation. The checkbox controls whether the password is saved in this Mac’s Keychain.](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-password-en-4e1a77099d44e674.png?sign=8QcDykY93c82funFhs0IECh9ErKBKFzmJKiGJNEF8d4%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-password-en-4e1a77099d44e674.png?sign=8QcDykY93c82funFhs0IECh9ErKBKFzmJKiGJNEF8d4%3D%3A0)
+::: figure A new encrypted data volume asks you to enter and confirm its own password; the checkbox controls whether the password is saved in this Mac's keychain.
+![Set a data volume password](image:storage-encrypted)
+:::
 
-*A new encrypted data volume requires its own password and confirmation. The checkbox controls whether the password is saved in this Mac’s Keychain.*
+"Save to this Mac's keychain and unlock automatically when the drive is connected" is checked by default and can be turned off. Saving is only for this Mac and does not sync the password; when it is not saved or the keychain is unavailable, you need to unlock manually and the background does not keep asking for the password. The password is never written to migration records or logs; an unsaved password is held in memory and may need to be entered again after the process quits. Keep the password safe: encrypted data cannot be recovered if the password is lost.
 
-The option to save the password in this Mac's Keychain for automatic unlocking is selected by default and can be cleared. Saved passwords remain on this Mac and do not sync. Without a saved password, or when Keychain is unavailable, unlock manually; the background agent does not repeatedly show password dialogs. Passwords are not written to migration records or logs. Unsaved passwords are held temporarily in the process, and may need entering again after quitting. Keep the password safe: forgotten passwords cannot recover encrypted data.
+On a non-APFS drive or network share, choose Migrate with encryption… in the migration confirmation to create an independent AES-256 encrypted sparse disk image; that passphrase can also be saved in this Mac's keychain, and after you switch Macs or delete the keychain item you need to enter it in Overview as prompted to unlock.
 
-On a non-APFS external drive or network share, choose Migrate with encryption… in the migration confirmation dialog to create an independent AES-256 encrypted sparse disk image; its passphrase can likewise be saved in this Mac’s Keychain, and after switching Macs or deleting the Keychain entry you need to enter the passphrase in Overview as prompted to unlock it.
+::: warning Unencrypted targets
+An ordinary unencrypted APFS target can be migrated to as well, but whoever finds a lost drive may be able to read the data; a password on another volume of the same drive does not mean the new volume is encrypted too. Read the prompt before migrating and confirm how the new volume is protected, and do not remove existing encryption just to pass a check.
+:::
 
-Ordinary unencrypted APFS destinations also work, but someone finding the disk may be able to read the data. Another encrypted volume on the same disk does not encrypt the new volume. Read preflight prompts and confirm the new volume's protection; do not remove existing encryption just to pass a check.
+## Does the drive remember who owns a file? {#owners}
 
-## Does the external drive remember file owners? {#owners}
+Some macOS storage does not keep file ownership: exFAT and FAT32 have no such field, and on HFS+ mounted with ownership ignored, new files are recorded under a placeholder user. Ordinary reading and writing are not affected, but a few apps that check ownership with administrator rights (for example clash-verge with its privileged background service) refuse to work and suggest a `chown` fix, a command the kernel silently drops on that kind of volume, so it looks successful but does nothing.
 
-Some macOS storage does not record file ownership: exFAT and FAT32 have no such field, and HFS+ mounted with ownership ignored writes new files as a placeholder user. Ordinary reads and writes are unaffected, but a few apps that check ownership as an administrator — clash-verge with its privileged service, for example — refuse to work and suggest a `chown` fix. On such volumes the kernel silently drops that command, so it looks successful while changing nothing.
+::: details Learn more: which situations are affected
+With volume mounts or container data mounts, non-APFS drives and network shares are carried by a sparse disk image whose inside is APFS and still records real ownership; the limitation below mainly appears when files are copied or symlinked directly onto a non-APFS drive (for example, putting an app bundle directly on an exFAT drive). APFS keeps real ownership even when mounted with ownership ignored, so it is outside this notice. When you migrate an ordinary data directory or a custom folder, AppPorts explains the drive's situation in the confirmation and does not block you from continuing. Keep that kind of app data on the Mac, or use an APFS drive; for HFS+, turn off "Ignore ownership on this volume" in Finder's Get Info and migrate again. exFAT has no such switch.
+:::
 
-With Volume Mount or mount migration of container data, non-APFS external drives and network shares are carried by a sparse disk image whose internal filesystem is APFS, so real ownership is still preserved; the limitation below mainly appears when files are copied directly or symlinked to a non-APFS drive (for example, placing an app bundle directly on an exFAT drive). APFS keeps the real owner even when mounted with ownership ignored, so it is out of scope here. When migrating an ordinary data directory or a custom folder, AppPorts explains the target's situation in the confirmation dialog without blocking the operation. Prefer keeping such app data local, or use an APFS disk; for HFS+ you can untick “Ignore ownership on this volume” in Finder's Show Info and migrate again. exFAT has no such switch.
+## Connecting and disconnecting every day {#daily}
 
-## Everyday connection and disconnection {#daily}
+::: steps
 
-- Connect the drive before use, open AppPorts (which launches into [Overview](/docs/storage-guide#overview) by default) and confirm the data state is Mounted or the link works.
-- Save work and quit apps using external data before disconnecting; prefer [Safe Eject](/docs/storage-guide#eject) in Overview, and use Safe Disconnect for network shares.
-- After connecting a drive, with Disk maintenance agent enabled the system automatically reconnects data volumes, sparse disk images and app library images after the disk comes online, unlocks and system authorization completes, and reports progress through Volume Reconnect System Notifications; it cannot guarantee completion before every login app starts.
-- Open AppPorts once after moving or updating it so background agents can verify its program location.
+::: step Connect the drive before use
+Open AppPorts (it starts in [Overview](#overview)) and confirm the data shows Mounted or that the link is normal.
+:::
 
-Migration is not a backup. Check whether your backup tool covers external storage, especially important messages, projects and personal files.
+::: step Quit apps before disconnecting
+Save your work and quit the apps using data on the drive; prefer [Safe Eject](#eject) in Overview, and use Safe Disconnect for network shares.
+:::
 
-## Space, drive changes and offline storage {#space}
+::: step Let the background agent reconnect automatically
+After you plug in the drive, a Mac with Disk maintenance agent on reconnects data volumes, sparse disk images, and the app library image automatically once the drive is online, unlocked, and authorized by the system, and reports progress through Volume Reconnect System Notifications; it cannot guarantee this happens before every app that launches at login.
+:::
 
-Leave room for updates, copies and recovery rather than filling the disk to the current folder size. APFS volumes and sparse disk images occupy space according to actual written data; available space may take time to update after deletion or restoration and may involve hole reclamation; the sidebar shows only actual capacity usage for Mac Storage and Destination Storage rather than estimating internal space saved from external logical sizes.
+::: step Open AppPorts once after moving or updating it
+Let the background agents check where the program is.
+:::
 
-The default shared pool for a sparse disk image holds at most 15 items / 64 GiB per pool, creating the next pool automatically when full; when the image approaches its capacity limit (usage reaches 85%), Overview → Needs Attention suggests Expand, and keeping enough free space on the host drive is recommended. Reclaiming space or expanding temporarily unmounts data volumes inside the image and remounts them automatically afterwards.
+:::
 
-You can register multiple external drives using **Add Drive** in Overview or **Add External Storage** in the sidebar, deduplicated by physical volume; with two or more connected, use the switcher bar at the top of Overview or in the sidebar to switch the active drive, and the four migration pages follow it. Removing a record from the list does not delete data on the drive. Before changing drives, [restore to local](/docs/restore#data) and then select the new destination to migrate again; direct external-to-external migration without going through the Mac is not supported yet. Dragging managed data directly or changing volume names or directory structure can break existing entries. If a drive cannot be found or data is not reconnected, start with [troubleshooting](/docs/faq#offline).
+::: warning Migration is not a backup
+Check whether your backup tool covers the external drive, especially important chat history, projects, and personal files.
+:::
 
-## Signature originals on external storage {#signature-backups}
+## Space, switching drives, and going offline {#space}
 
-After manually re-signing an official app, a visible `AppPorts Backups` folder may appear externally. AppPorts automatically selects a suitable drive for complete official originals. Its `README.txt` explains the purpose and consequences of deletion. This also applies when the installed app remains internal. Connect the drive that holds the original for recovery and keep the folder in place.
+Leave extra space for updates, copies, and restores, and do not fill the drive to the current folder size. APFS volumes and sparse disk images take space only for what is actually written, the available capacity after a delete or restore may update a little later and may involve space reclamation, and the sidebar only shows the real capacity used on the Mac's disk and the target storage instead of estimating saved space from the logical size of external files.
 
-Originals do not contain personal data and are not a separate disaster-recovery backup. Re-signing an internal app still needs temporary space; internal originals are removed only after a cross-volume save is verified. See [signature originals](/docs/settings#signature-backups) for selection, inspection and cleanup.
+::: details Learn more: sparse image capacity and switching drives
+The default shared pool of a sparse disk image holds at most 15 items / 64 GiB each, and the next pool is created automatically when it is full; when an image approaches its capacity limit (85% used), Needs Attention in Overview suggests expanding, so keep enough headroom on the host drive. Reclaiming space and expanding temporarily unmount the data volumes inside the image and mount them again when finished.
 
-Evidence: [unexpected disconnection](/docs/blog/why-mount-and-apfs#unplug-experiment) and [restart and automatic reconnection](/docs/blog/why-mount-and-apfs#startup-method).
+You can register several drives with + Add Drive in Overview or + Add External Storage in the sidebar, deduplicated by physical volume; with two or more connected, use the side-by-side switcher at the top of Overview or in the sidebar to switch the active drive, and the four migration pages follow along. Removing a drive from the list does not delete data on it. Before switching drives, [restore to the Mac](/docs/restore#data) first, then choose the new target and migrate again; moving directly between external drives without going through the Mac is not supported yet. Dragging managed data around or changing volume names or directory structures by hand can break existing entries. If the drive cannot be found or the data has not been reconnected, start with [troubleshooting](/docs/faq#offline).
+:::
 
-## Eject the entire external disk from AppPorts {#eject}
+## Signed originals on the drive {#signature-backups}
 
-1. Save your work, quit programs using apps or data on the drive, and wait for active file operations to finish. The **In Use** status in Overview shows desktop apps, system extensions (`.appex`) and background command-line processes accessing the external drive.
-2. Click **Safe Eject** on the external storage card in Overview. If something is using the drive, AppPorts lists the processes and requests a normal quit (it never force-kills or loses unsaved work); after confirmation it unmounts volumes, pauses automatic mounting for that drive and hands ejection to Finder. Sending the request does not mean ejection has completed; confirm the system result before unplugging.
-3. Use **Safe Disconnect** for network shares (SMB and others): automatic mounting stays paused after disconnecting; if **Share is still connected; automatic mounting is paused** appears, click **Retry Disconnect** or **Resume automatic mounting**; reconnecting the share in a new Finder session resumes automatic mounting.
-4. Without elevated privileges, `root` system processes cannot be enumerated; if a system-level service (such as Spotlight indexing) still holds the drive briefly, follow Finder's eject prompt and do not pull the cable.
-5. The eject menu under Destination Storage in the sidebar still offers **Eject External Disk**: this targets **the entire physical disk and all its volumes**, including dedicated volumes mounted at local data paths, rather than only the selected app library. AppPorts first waits briefly (up to 5 seconds) for transient background maintenance locks and pauses automatic mounting for that disk, and proactively pauses UI scanning, folder monitoring and 5-second sidebar capacity polling for that volume during unmount so macOS does not report AppPorts as holding the disk busy before asking Finder to eject it. If volumes remain mounted or the system refuses, quit programs using them and choose Retry Eject; do not pull the cable to force ejection. For permission errors, check Finder automation permission and keep the message.
+After you re-sign an official app by hand, a visible `AppPorts Backups` folder may appear on the drive. AppPorts picks a suitable drive automatically to keep the complete official original, and the `README.txt` inside explains its purpose and the effect of deleting it; the same applies when the app is still on the internal drive. To restore, reconnect the drive that holds the original and keep the folder where it is.
 
-After an explicit physical-disk eject request, automatic mounting stays paused even if Finder's ejection is cancelled or all volumes have unmounted, and automatic refreshing and monitoring for that target stay quiet (manual refresh still works). **Unplug and reconnect the device**; mounting and monitoring resume only after a new connection of the same disk is recognized. Refreshing the list, reopening AppPorts or waiting for a timeout does not replace reconnection, and there is no “cancel eject and resume mounting” button. Note that this differs from Unmount Image or clicking Unmount on an individual data volume: those pauses are not cleared by reconnecting a drive and require explicitly choosing Mount Image Again or Mount / Resume automatic mounting.
+The original contains no personal data and is not a separate disaster recovery copy either. Re-signing an app on the internal drive still needs temporary space, and the internal original is cleaned up only after the cross-volume copy has been verified. For how to choose the drive and how to inspect or clean up the copies, see [signed originals](/docs/settings#signature-backups).
+
+Experiment background: [the effect of unplugging a drive unexpectedly](/docs/blog/why-mount-and-apfs#unplug-experiment) · [restart and automatic reconnection](/docs/blog/why-mount-and-apfs#startup-method)
+
+## Eject the whole external drive from AppPorts {#eject}
+
+::: steps
+
+::: step Save your work and quit the programs using the drive
+Wait for file operations in progress to finish. The In Use state in Overview shows the desktop apps, system extensions (`.appex`), and background command-line processes that are accessing the drive.
+:::
+
+::: step Click Safe Eject
+Click Safe Eject on the external storage card in Overview. If something is using the drive, AppPorts lists the processes and asks them to quit normally (it never force-kills, so no unsaved work is lost); after you confirm, it unmounts the volumes, pauses automatic mounting for that drive, and then hands the drive to Finder to eject. A request having been sent does not mean the drive has been ejected; confirm the system result before you unplug.
+:::
+
+::: step Use Safe Disconnect for network shares
+After disconnecting, automatic mounting stays paused; if it says "Share is still connected; automatic mounting is paused", click Retry Disconnect or Resume automatic mounting; mounting resumes automatically after you reconnect the share in a new Finder session.
+:::
+
+:::
+
+::: figure The external storage card in Overview: Safe Eject asks the processes using the drive to quit first, then hands the drive to Finder to eject.
+![Safe Eject](image:storage-eject)
+:::
+
+::: details Learn more: when ejecting fails
+Without elevated privileges, `root` system processes cannot be listed; if the drive is still in use briefly by a system service (such as Spotlight indexing), follow Finder's eject prompt and do not unplug by force.
+
+The pop-up menu in the Destination Storage area of the sidebar still offers Eject External Disk: that action targets **the whole physical disk and all of its volumes**, including the dedicated volumes attached to local data directories, not just the currently selected app library. AppPorts first waits briefly for the background maintenance lock (up to 5 seconds) and pauses automatic mounting for that drive, and while unmounting it also pauses the interface scans, directory monitoring, and the sidebar's 5-second capacity polling for that drive so the system does not say "AppPorts is using it", then asks Finder to eject. If volumes are still mounted or the system refuses, quit the programs using them and use Retry Eject; do not unplug by force. If a permission error appears, check the Finder automation permission and keep the prompt.
+
+After you eject a physical drive on purpose, automatic mounting stays paused even if you cancel the Finder eject or all volumes have been unmounted, and the automatic refresh and monitoring of that drive stay silent (manual refresh still works). **Unplug and reinsert the device**; it resumes only after the same drive is recognized on a new connection. Refreshing the list, reopening AppPorts, or waiting for a timeout does not replace reinserting, and there is no "cancel eject and resume mounting" button. Note that this differs from Unmount Image or the Unmount of a single data volume in a data directory: those two are not resumed by reinserting the drive either, and need Mount Image Again or Mount / Resume automatic mounting by hand.
+:::

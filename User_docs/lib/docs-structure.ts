@@ -19,7 +19,7 @@ export function applyDocsStructure(root: Root, locale: Locale): Root {
   }
   collect(root.children);
   function build(entry: Entry): Node {
-    if (entry.children) return { type: 'folder', name: text(locale, entry.name), defaultOpen: false, children: entry.children.map(build) };
+    if (entry.children) return { type: 'folder', name: text(locale, entry.name), children: entry.children.map(build) };
     const page = pages.get(docUrl(locale, entry.slug!));
     if (!page) throw new Error(`Missing navigation page: ${entry.slug}`);
     return { ...page, name: text(locale, entry.name) };

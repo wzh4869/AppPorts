@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile, access, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { convert } from './prepare-fumadocs.mjs';
+import { convert, portableMarkdown } from './prepare-fumadocs.mjs';
 import { onRequest as latestEdgeHandler } from '../edge-functions/latest.json.js';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -19,8 +19,9 @@ async function html(file) {
   return cache.get(file);
 }
 const expected = [...navigation.main.flatMap(entry => entry.children ?? [entry]).map(entry => entry.slug), ...navigation.auxiliary].sort();
-assert.equal(expected.length, 31);
-assert.equal(pages.length, 93);
+const images = JSON.parse(await readFile(path.join(root, 'config/images.json'), 'utf8'));
+assert.equal(expected.length, 32);
+assert.equal(pages.length, 96);
 for (const locale of locales) {
   assert.deepEqual(pages.filter(page => page.locale === locale).map(page => page.slug).sort(), expected);
   for (const group of ['text', 'provider', 'descriptions']) {
@@ -36,7 +37,13 @@ const routes = [
 for (const route of routes) {
   const body = await html(route.file);
   assert.ok(body.includes(`<html lang="${route.locale}"`), `Wrong HTML language: ${route.url}`);
-  assert.ok(!body.includes('::: tip') && !body.includes('::: warning'), `Unconverted callout: ${route.url}`);
+  assert.ok(!body.includes(':::'), `Unconverted container: ${route.url}`);
+  assert.ok(!body.includes('/d/openlist/'), `Legacy cloud image link: ${route.url}`);
+  for (const [, src] of body.matchAll(/<img\b[^>]*\bsrc="([^"]+)"/g)) {
+    if (!/^https?:/.test(src)) continue;
+    const name = new URL(src.replaceAll('&amp;', '&')).pathname.split('/').pop();
+    assert.ok(name.endsWith('.webp') && Object.hasOwn(images, name), `Unregistered image ${src}: ${route.url}`);
+  }
   assert.ok(body.includes(`rel="canonical" href="https://docs-appports.shimoko.com${route.url === "/" ? "" : route.url}"`), `Wrong canonical: ${route.url}`);
   for (const locale of locales) {
     const alternate = route.slug ? url(locale, route.slug) : prefix(locale) || '/';
@@ -79,12 +86,16 @@ for (const route of routes) {
 }
 for (const page of pages) {
   const markdown = await readFile(path.join(out, 'docs-md', page.locale, page.slug + '.md'), 'utf8');
-  assert.ok(!/<(?:SponsorList|Mermaid|Callout)\b/.test(markdown), `Non-portable Markdown: ${page.url}`);
+  assert.ok(!/<(?:SponsorList|Mermaid|Callout|Steps|Step|Figure)\b/.test(markdown), `Non-portable Markdown: ${page.url}`);
+  assert.ok(!markdown.includes('/d/openlist/'), `Legacy cloud image link: ${page.url}`);
   assert.ok(markdown.startsWith('# ' + page.title), `Wrong exported title: ${page.url}`);
   const rendered = await html(page.url.slice(1) + '.html');
   for (const id of page.headings) assert.ok(rendered.includes(`id="${id}"`), `Missing heading: ${page.url}#${id}`);
+  assert.ok(!/<(?:figcaption|p><em)[^>]*>旧版 AppPorts/.test(rendered), `Outdated "旧版 AppPorts" caption: ${page.url}`);
   const canonical = pages.find(item => item.locale === 'zh-Hans' && item.slug === page.slug);
   assert.deepEqual(page.headings, canonical.headings, `Chapter mismatch: ${page.url}`);
+  if (page.slug === 'interface') assert.ok(rendered.includes('docs-figure'), `Interface page must use figures: ${page.url}`);
+  if (page.slug === 'faststart') assert.ok(rendered.includes('fd-steps'), `Quick start must use steps: ${page.url}`);
   if (page.slug === 'sponsor') {
     for (const value of ['a@shimoko.com', '350', '0.63', 'ฅฅฅฅ', '南极风🔒🔐（唐山锁之家）', '100', '非常好用', '好软件']) {
       assert.ok(markdown.includes(value), `Sponsor export missing ${value}: ${page.url}`);
@@ -105,18 +116,22 @@ for (const slug of [...expected, 'why-apfs', 'limitations', 'logging', 'troubles
 for (const slug of ['research/sandbox-symlink', 'research/sandbox-mountpoint', 'research/unplug-test', 'research/prelogin-mount', 'research/container-structure', 'research/data-integrity', 'why-apfs', 'limitations', 'logging', 'troubleshooting']) {
   for (const locale of locales) assert.ok(!await exists(path.join(out, prefix(locale), 'docs', slug + '.html')), `Retired route exported: ${locale}/${slug}`);
 }
-assert.equal(navigation.main[0].slug, 'AppPorts');
-assert.equal(navigation.main[1].slug, 'consensus');
-assert.equal(navigation.main.at(-1).slug, 'glossary');
-assert.equal(navigation.main.at(-1).name, '名词解释');
-assert.equal(navigation.main.flatMap(entry => entry.children ?? [entry]).length, 31);
+const articles = navigation.main.flatMap(entry => entry.children ?? [entry]);
+assert.deepEqual(navigation.main.map(entry => entry.name), ['开始', '指南', '深入了解', '博客', '帮助与支持', '项目', '历史功能归档']);
+assert.ok(navigation.main.every(entry => entry.children?.length), 'Every navigation group must list pages');
+assert.equal(articles.length, 32);
+assert.equal(articles[0].slug, 'AppPorts');
+assert.equal(articles[0].name, '简介');
+assert.equal(articles[1].slug, 'consensus');
+assert.equal(articles[2].slug, 'faststart');
+assert.equal(articles.at(-1).slug, 'archive/mount-experiments');
+assert.deepEqual(navigation.main.find(entry => entry.name === '指南').children.map(entry => entry.slug), ['interface', 'core', 'datamigrae/operation', 'restore', 'storage-guide', 'settings']);
+assert.deepEqual(navigation.main.find(entry => entry.name === '项目').children.map(entry => entry.slug), ['changelog', 'sponsor', 'contributing', 'licenses', 'privacy', 'glossary']);
+assert.deepEqual(navigation.main.find(entry => entry.name === '帮助与支持').children.map(entry => entry.slug), ['faq', 'macos-27', 'storage-capabilities']);
+assert.equal(navigation.main.at(-1).name, '历史功能归档');
+assert.equal(navigation.main.at(-1).children.length, 4);
 assert.deepEqual(navigation.auxiliary, []);
-assert.equal(navigation.main[navigation.main.findIndex(entry => entry.slug === 'sponsor') + 1].slug, 'contributing');
-assert.deepEqual(navigation.main.filter(entry => entry.children).map(entry => entry.name), ['原理', '博客', '帮助与支持', '历史功能归档']);
-assert.equal(navigation.main.find(entry => entry.name === '历史功能归档').children.length, 4);
-assert.ok(!navigation.main.some(entry => entry.slug === 'storage-capabilities'));
-assert.ok(navigation.main.find(entry => entry.name === '帮助与支持').children.some(entry => entry.slug === 'storage-capabilities'));
-for (const slug of ['settings', 'changelog', 'sponsor', 'licenses', 'privacy']) assert.ok(navigation.main.some(entry => entry.slug === slug));
+for (const group of navigation.main) for (const entry of group.children) assert.ok(catalogs['zh-Hans'].descriptions[entry.slug], `Missing description: ${entry.slug}`);
 assert.deepEqual(JSON.parse(await readFile(path.join(out, 'sponsors.json'))), JSON.parse(await readFile(path.join(root, '../sponsors.json'))));
 for (const asset of ['latest.json', 'logo.png']) assert.deepEqual(await readFile(path.join(out, asset)), await readFile(path.join(root, 'docs/public', asset)));
 const latestRaw = await readFile(path.join(root, 'docs/public/latest.json'), 'utf8');
@@ -209,6 +224,17 @@ assert.match(sample.body, /<details>/);
 assert.match(sample.body, /\/en\/docs\/faststart#install/);
 assert.match(sample.body, /echo ":::"/);
 assert.equal(convert('## A chapter {#chapter}').body.trim(), '## A chapter [#chapter]');
+const containers = convert('# Test\n\n::: steps\n\n::: step 安装应用\n\n把应用拖进「应用程序」文件夹。\n\n![拖拽安装](https://img.example.com/install-zh-hans-0123456789abcdef.webp)\n\n:::\n\n::: step 打开应用\n\n从「应用程序」打开 AppPorts。\n\n:::\n\n:::\n\n::: figure 总览页的五个标签 | markers 10,20;30,40\n\n![总览](https://img.example.com/overview-zh-hans-0123456789abcdef.webp)\n\n:::\n', 'zh-Hans');
+assert.match(containers.body, /<Steps>\s*<Step title="安装应用">/);
+const figureTag = containers.body.match(/<Figure[^>]*\/>/)?.[0];
+for (const attribute of ['src="https://img.example.com/overview-zh-hans-0123456789abcdef.webp"', 'alt="总览"', 'caption="总览页的五个标签"', 'markers="10,20;30,40"']) assert.ok(figureTag?.includes(attribute), `Figure must keep ${attribute}`);
+const portable = portableMarkdown(containers.tree, { sponsors: [] }, 'zh-Hans');
+assert.match(portable, /1\. \*\*安装应用\*\*/);
+assert.match(portable, /!\[总览\]\(https:\/\/img\.example\.com\/overview-zh-hans-0123456789abcdef\.webp\)\n\n\*总览页的五个标签\*/);
+assert.throws(() => convert('::: step 孤立步骤\n\n:::\n'), /step must be inside steps/);
+assert.throws(() => convert('::: steps\n\n::: steps\n\n:::\n\n:::\n'), /steps cannot nest/);
+assert.throws(() => convert('::: figure 图注 | markers 101,0\n\n![x](/a.webp)\n\n:::\n'), /Invalid figure markers/);
+assert.throws(() => convert('::: figure 图注\n\n![x](/a.webp)\n\n多余文字\n\n:::\n'), /exactly one image/);
 assert.throws(() => convert('::: warning Oops\n\ntext'), /Unclosed/);
 assert.throws(() => convert('## One {#same}\n\n## Two {#same}'), /Duplicate heading/);
 assert.equal(failures.length, 0, failures.join('\n'));

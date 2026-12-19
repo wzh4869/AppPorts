@@ -102,9 +102,9 @@ AppPorts（以下稱“本軟體”）是一款執行於 macOS 平臺的應用�
 - 每次預設脫敏匯出會在本機私有目錄 `~/Library/Application Support/AppPorts/DiagnosticMaps/`（檔案權限 `0600`，最多保留最近 10 份）留存單向反查所需的代號對照表，供「日誌 → 查詢脫敏代號…」在本機還原，該對照表絕不會寫入匯出目標目錄或 `.zip` 診斷包，且會在清空日誌時一併清除；
 - 本軟體不會自動上傳該檔案，亦不會將其提供給任何第三方。是否將其提供給我們，完全由您自行決定。脫敏規則、打包清單與邊界詳見[日誌、診斷包與隱私保護](/docs/principles/logging)。
 
-[![診斷套件匯出視窗。「允許包含本機應用程式列表」預設未勾選，儲存位置由你選擇。](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-diagnostics-zh-hant-d7fd49f9e2edd480.png?sign=eEyRHO9j7fYJVQpO4Cr0k-D5We0xG7OvPDweQHDFVoI%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-diagnostics-zh-hant-d7fd49f9e2edd480.png?sign=eEyRHO9j7fYJVQpO4Cr0k-D5We0xG7OvPDweQHDFVoI%3D%3A0)
-
-*診斷套件匯出視窗。「允許包含本機應用程式列表」預設未勾選，儲存位置由你選擇。*
+::: figure 診斷包匯出視窗。預設不勾選「允許包含本機應用程式列表」，儲存位置由你選擇。
+![診斷包匯出](image:settings-diagnostics)
+:::
 
 ## 第九條  系統權限 {#section-9}
 

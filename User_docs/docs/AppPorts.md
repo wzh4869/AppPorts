@@ -2,26 +2,31 @@
 
 AppPorts 是一款免费、开源的 macOS 应用与数据迁移工具。它帮助你把占空间的应用、应用数据和自己的文件夹放到外部存储，并管理本地入口、接回和还原。你可以保留需要的内容，同时为 Mac 的内置存储腾出空间。
 
+::: figure AppPorts 的「总览」页面：外置盘状态、已迁移内容和待处理事项集中在一屏。
+![AppPorts 总览](image:interface-overview)
+:::
+
 应用和数据可以分别迁移。例如，你可以只搬走一个大型应用，也可以把应用留在本机，只迁移它支持迁移的数据目录。不同内容有不同的限制，AppPorts 会根据所选项目提供相应操作。
 
 使用 AppPorts 前，请先了解[边界与共识](/docs/consensus)，看看它能做什么、不能做什么，以及为什么需要提前做好备份。
 
 ## 这份文档怎么用 {#reading}
 
-这份文档面向日常使用 AppPorts 的用户，帮助你完成准备、迁移、还原，以及遇到问题后的处理。
+这份文档面向日常使用 AppPorts 的用户，帮助你完成准备、迁移、还原，以及遇到问题后的处理。侧栏分为七组：
 
-- **第一次使用**：从[快速开始](/docs/faststart)完成安装和一次迁移。
-- **日常查看外置盘**：打开默认的[总览](/docs/storage-guide#overview)，查看状态、容量、测速、待处理事项与多块外置盘切换。
-- **已经知道要搬什么**：直接看[迁移应用](/docs/core)或[迁移数据](/docs/datamigrae/operation)。
-- **想把内容搬回来或恢复入口**：看[还原、接回与解除链接](/docs/restore)，其中也说明遗留数据卷的永久删除与孤儿卷认领。
-- **想知道为什么这样设计**：阅读“原理”；想了解实验过程与方案取舍，再看[博客](/docs/blog/overview)。
-- **遇到陌生名词或异常提示**：查[名词解释](/docs/glossary)、[徽章与状态](/docs/badges)或[常见问题与排查](/docs/faq)。
+| 你想做什么 | 去哪里 |
+| --- | --- |
+| 第一次使用，从安装到第一次迁移 | 开始：[快速开始](/docs/faststart) |
+| 认识每个页面和按钮，完成某一项操作 | 指南：[认识界面](/docs/interface)、[迁移应用](/docs/core)、[迁移数据](/docs/datamigrae/operation)、[还原与接回](/docs/restore)、[外置盘与日常使用](/docs/storage-guide)、[设置与权限](/docs/settings) |
+| 知道按钮背后的原因与边界 | 深入了解：[应用迁移方式](/docs/migration-strategy/portal)、[数据迁移方式](/docs/datamigrae/baseinfo)、[徽章与状态](/docs/badges) |
+| 阅读实验过程与方案取舍 | 博客：[博客文章列表](/docs/blog/overview) |
+| 遇到异常提示或陌生名词 | 帮助与支持：[常见问题与排查](/docs/faq)、[目标盘存不住哪些应用信息](/docs/storage-capabilities)、[名词解释](/docs/glossary) |
+| 查看版本变化、赞助或参与贡献 | 项目：[更新日志](/docs/changelog)、[赞助 AppPorts](/docs/sponsor)、[贡献者指南](/docs/contributing) |
+| 查看已停用的旧方式 | 历史功能归档：[归档索引](/docs/archive/overview) |
 
 当前文档按最新界面和行为整理，包含尚未随正式版发出的开发改动。已发布版本的变化见[更新日志](/docs/changelog)；使用较早版本时，请留意文中的版本说明。
 
 还可以参考 [DeepWiki 上的 AppPorts 文档](https://deepwiki.com/wzh4869/AppPorts)进一步了解项目。AppPorts 的来源，见[作者的博客文章](https://www.shimoko.com/p/appports/)。
-
-想了解迁移方案是怎样形成的，可以阅读[博客](/docs/blog/overview)：从实验过程与失败结果中，了解 AppPorts 的取舍。
 
 ## AppPorts 的产品哲学 {#philosophy}
 
@@ -39,8 +44,8 @@ AppPorts 是一款免费、开源的 macOS 应用与数据迁移工具。它帮�
 
 先了解要搬的是应用本体还是应用数据，再确认外置盘和权限。AppPorts 不会把不支持的目录变成可迁移目录，也不能保证任意应用在任意存储设备上都能照常工作。
 
-[![侧栏按内容分为「应用」「工具目录」「应用数据」和「目录迁移」。图中选中了「目录迁移」，右侧可添加本地文件夹。](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-navigation-e9d2f12c105517f2.png?sign=YXYXzqUxWXjfroVApwggGfQ0rJu9H2ScYHnjNVr6iMc%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-navigation-e9d2f12c105517f2.png?sign=YXYXzqUxWXjfroVApwggGfQ0rJu9H2ScYHnjNVr6iMc%3D%3A0)
-
-*旧版侧栏截图（当前版本默认启动页为「总览」，侧栏包含「总览」「应用迁移」「应用数据」「工具目录」和「目录迁移」）。图中选中了「目录迁移」，右侧可添加本地文件夹。*
+::: figure 「应用迁移」页面：左侧「Mac 本地应用」，右侧「外部应用库」；侧栏按内容分为六个页面入口。
+![应用迁移页](image:interface-apps)
+:::
 
 继续阅读：[边界与共识](/docs/consensus) · [快速开始](/docs/faststart) · [外置盘与日常使用](/docs/storage-guide) · [隐私政策](/docs/privacy) · [开源许可](/docs/licenses)

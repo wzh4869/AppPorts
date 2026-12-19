@@ -22,9 +22,9 @@ Resting the pointer on a clickable badge for about 0.25 seconds opens the same c
 | Unknown | AppPorts cannot confirm how this app will update after migration. | You can still try updating. Click the badge to check whether the guardian is off. |
 | Pending Move Out | A real local app appears newer than the external copy. | Check both versions and the destination, then move the newer local app out. |
 
-[![The Mac Local Apps list in an earlier AppPorts build (Simplified Chinese interface). Thunderbird is local and TPH is linked. Trae CN also has a pending signature check that you can run from its row.](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-apps-live-panel-936ddc72877c892e.png?sign=337FzYmLfLNxE05XeK_eS8pW4fZP8Ir-IsHrdZn9PIs%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-apps-live-panel-936ddc72877c892e.png?sign=337FzYmLfLNxE05XeK_eS8pW4fZP8Ir-IsHrdZn9PIs%3D%3A0)
-
-*The Mac Local Apps list in an earlier AppPorts build (Simplified Chinese interface). Thunderbird is local and TPH is linked. Trae CN also has a pending signature check that you can run from its row.*
+::: figure Badges in the app list: below the name, the update state, location, and signature state appear in order.
+![Badges in the app list](image:apps-library)
+:::
 
 AppPorts recommends keeping Clash Verge, Visual Studio Code (including Insiders), Xcode, and Claude desktop on your Mac. Their rows omit the update badge. If you choose to move them, AppPorts explains the risks.
 

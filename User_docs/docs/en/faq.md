@@ -8,9 +8,9 @@ If **App Management** or **Full Disk Access** is already on after an upgrade but
 
 Starting with macOS 27.3, System Settings no longer supports dragging the AppPorts icon into the Full Disk Access or App Management list and instead shows a step-by-step guide: for Full Disk Access, click **Bypass System Protection** in the bottom-left of the prompt and confirm each step, then click the red **Turn On Full Disk Access** in the bottom-left; for App Management, click `+` in the bottom-left of the list and choose AppPorts. macOS 27.2 and earlier still use the drag-the-icon guide below.
 
-[![If AppPorts is missing from Full Disk Access, drag the app icon from this guide into the macOS permission list.](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-permission-en-e8f21cc870df962b.png?sign=WAu9enIz4VllspwDjZtbsFUHXbVRj5_cqzRwmzExjqQ%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-permission-en-e8f21cc870df962b.png?sign=WAu9enIz4VllspwDjZtbsFUHXbVRj5_cqzRwmzExjqQ%3D%3A0)
-
-*macOS 27.2 and earlier: if AppPorts is missing from Full Disk Access, drag the app icon from this guide into the permission list; macOS 27.3 and later show a step-by-step guide.*
+::: figure macOS 27.2 and earlier: when AppPorts is missing from the permission list, drag the app icon from this guide window into the Full Disk Access list; macOS 27.3 and later show a step-by-step guide.
+![Permission guide window](image:permissions-guide)
+:::
 
 ## App will not open or quits immediately {#launch}
 
@@ -21,6 +21,10 @@ Check that the original external drive (or app library image) is online and the 
 Quit the app to avoid writing into a newly created empty directory. In AppPorts, check for Mounted or a working link, then check the original app's Removable Volumes permission. Files existing externally does not establish that the app is connected to them. If both locations contain new data, preserve both, report the path types and states, and do not overwrite either.
 
 ## External drive not connected or Orphaned Link {#offline}
+
+::: figure When the external drive is offline, local apps show Orphaned Link, the External Drive list shows Empty Folder, and the drive in the sidebar shows Unreadable.
+![Drive not connected](image:alert-offline)
+:::
 
 Reconnect the original drive, check Finder or Disk Utility, unlock it if needed, and refresh AppPorts. If the volume is online but shows Awaiting Mount, choose Mount (if you previously clicked Unmount on an individual data volume, automatic mounting stays paused until you explicitly choose Mount or Resume automatic mounting). While an external drive is offline, managed local directories appear as read-only, traversable empty folders to prevent accidental local writes; seeing an empty folder does not mean data was deleted or restored locally. If the original drive and destination are confirmed and the issue persists, [export diagnostics](/docs/faq#feedback).
 

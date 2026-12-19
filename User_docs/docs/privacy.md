@@ -102,9 +102,9 @@ AppPorts（以下称“本软件”）是一款运行于 macOS 平台的应用�
 - 每次默认脱敏导出会在本机私有目录 `~/Library/Application Support/AppPorts/DiagnosticMaps/`（文件权限 `0600`，最多保留最近 10 份）留存单向反查所需的代号对照表，供「日志 → 查找脱敏代号…」在本机还原，该对照表绝不会写入导出目标目录或 `.zip` 诊断包，且会在清空日志时一并清除；
 - 本软件不会自动上传该文件，亦不会将其提供给任何第三方。是否将其提供给我们，完全由您自行决定。脱敏规则、打包清单与边界详见[日志、诊断包与隐私保护](/docs/principles/logging)。
 
-[![诊断包导出窗口。默认不勾选「允许包含本机应用列表」，保存位置由你选择。](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-diagnostics-zh-hans-3642bfd368e295ab.png?sign=3btk3NkmpVvvFpUOzeDTgATr2yBpS2IywUYGaiToDuY%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-diagnostics-zh-hans-3642bfd368e295ab.png?sign=3btk3NkmpVvvFpUOzeDTgATr2yBpS2IywUYGaiToDuY%3D%3A0)
-
-*诊断包导出窗口。默认不勾选「允许包含本机应用列表」，保存位置由你选择。*
+::: figure 诊断包导出窗口。默认不勾选「允许包含本机应用列表」，保存位置由你选择。
+![诊断包导出](image:settings-diagnostics)
+:::
 
 ## 第九条  系统权限 {#section-9}
 
