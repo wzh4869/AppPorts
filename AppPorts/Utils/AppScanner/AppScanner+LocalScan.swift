@@ -237,15 +237,9 @@ extension AppScanner {
                     return fm.fileExists(atPath: realPath) ? AppStatus.linked : AppStatus.orphanedLink
                 }
             }
-            // 旧版 bash launcher：提取 REAL_APP='...'
-            if let script = try? String(contentsOf: launcherPath, encoding: .utf8) {
-                if let range = script.range(of: "REAL_APP='") {
-                    let afterQuote = script[range.upperBound...]
-                    if let endQuote = afterQuote.range(of: "'") {
-                        let realAppPath = String(afterQuote[..<endQuote.lowerBound])
-                        return fm.fileExists(atPath: realAppPath) ? AppStatus.linked : AppStatus.orphanedLink
-                    }
-                }
+            // 旧版 bash launcher：提取并反转义 REAL_APP='...'
+            if let realAppPath = Self.parseLegacyBashRealAppPath(at: launcherPath) {
+                return fm.fileExists(atPath: realAppPath) ? AppStatus.linked : AppStatus.orphanedLink
             }
         }
 
@@ -258,7 +252,7 @@ extension AppScanner {
             return FileManager.default.fileExists(atPath: externalURL.path) ? AppStatus.linked : AppStatus.orphanedLink
         }
 
-        // 旧版整体符号链接文件夹
+        // 旧版整体符号链接文件夹（遵循既有测试与迁移契约：整体目录软链即识别为已链接/孤立链接）
         if let linkDest = resolveSymlinkDestination(of: folderURL) {
             return FileManager.default.fileExists(atPath: linkDest.path) ? AppStatus.linked : AppStatus.orphanedLink
         }

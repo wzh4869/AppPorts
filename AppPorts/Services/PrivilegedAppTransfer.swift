@@ -15,6 +15,10 @@ enum PrivilegedAppTransfer {
         var candidateBaseline: AppTransferBaseline?
         var portalBaseline: AppTransferBaseline?
         var cleanupItem: AppTransferCleanupItem?
+        /// Set only when `action == .remove` and the active app was legitimately replaced
+        /// in-place by an AppPorts signature/official repair (verified against `SignatureFactStore`
+        /// by the non-privileged transaction immediately before authorization).
+        var verifiedActiveIdentity: DataPathIdentity?
         var contentFingerprints: [String: String] = [:]
 
         func preparedForAuthorization() throws -> Self {
@@ -376,7 +380,6 @@ enum PrivilegedAppTransfer {
         try require(record.sourceParentIdentity, at: parent)
         try require(record.destinationParentIdentity, at: destination.deletingLastPathComponent())
         try require(stageIdentity, at: stage)
-        try require(candidateIdentity, at: destination)
         // The app-bundle profile deliberately omits per-file digests. Bind the
         // password-prompt window to full fingerprints rather than weakening it
         // to file sizes or merely re-adopting whatever is present afterwards.
@@ -396,6 +399,7 @@ enum PrivilegedAppTransfer {
         case .exchange:
             guard !record.isSwitchComplete, let candidate = request.candidateBaseline,
                   let portalBaseline = request.portalBaseline else { throw CocoaError(.fileReadCorruptFile) }
+            try require(candidateIdentity, at: destination)
             try MigrationExecution.checkpoint()
             try require(record.sourceIdentity, at: source)
             try require(portalIdentity, at: portal)
@@ -456,13 +460,20 @@ enum PrivilegedAppTransfer {
             try DurableFileIO.syncDirectory(at: stage)
         case .remove:
             guard record.isSwitchComplete, record.signatureFactsCommitted,
+                  let activation = record.activation,
                   let item = request.cleanupItem, item.role == .source,
                   item.path == portal.path, item.originalPath == source.path,
                   item.identity.matchesFilesystemObject(record.sourceIdentity), item.deletionStarted,
                   record.cleanupItems.contains(where: { $0.id == item.id && $0.path == item.path && $0.deletionStarted }),
                   let tree = request.sourceBaseline.tree else { throw CocoaError(.fileReadCorruptFile) }
+            let activeURL = URL(fileURLWithPath: activation.path)
+            let expectedActiveIdentity = request.verifiedActiveIdentity ?? activation.identity
             try MigrationExecution.checkpoint()
-            try require(portalIdentity, at: source)
+            try require(activation.parentIdentity, at: activeURL.deletingLastPathComponent())
+            try require(expectedActiveIdentity, at: activeURL)
+            if record.successorActivation == nil {
+                try require(portalIdentity, at: source)
+            }
             try require(item.parentIdentity, at: stage)
             guard let retained = try TreeCopySession.retainedRemovalURL(at: portal, removalID: item.id) else { return }
             try MigrationExecution.checkpoint()
@@ -475,8 +486,11 @@ enum PrivilegedAppTransfer {
                 expectedVolumeUUID: item.identity.volumeUUID, removalID: item.id, requireSourceIdentity: true,
                 profile: .appBundle, willRemove: {
                     try MigrationExecution.checkpoint()
-                    try require(candidateIdentity, at: destination)
-                    try require(portalIdentity, at: source)
+                    try require(activation.parentIdentity, at: activeURL.deletingLastPathComponent())
+                    try require(expectedActiveIdentity, at: activeURL)
+                    if record.successorActivation == nil {
+                        try require(portalIdentity, at: source)
+                    }
                     try require(record.sourceParentIdentity, at: parent)
                     try require(stageIdentity, at: stage)
                 })

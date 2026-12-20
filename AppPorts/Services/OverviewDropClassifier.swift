@@ -105,11 +105,21 @@ struct OverviewDropClassifier {
                 continue
             }
 
-            // Regular local directory: enforce full CustomDirValidator boundary checks.
+            // Regular local directory: enforce full CustomDirValidator boundary checks,
+            // including pairwise overlap against folders already accepted in the same drop batch.
+            let batchPlaceholderExternal = externalDriveURL?.standardizedFileURL.path
+                ?? "/Volumes/.appports-drop-batch"
+            let batchConfigs = existingCustomDirConfigs + folders.map { accepted in
+                CustomDirConfig(
+                    localPath: accepted.standardizedFileURL.path,
+                    externalBasePath: batchPlaceholderExternal,
+                    carrier: .link
+                )
+            }
             do {
                 try CustomDirValidator.validateLocalDirectory(
                     url,
-                    existingConfigs: existingCustomDirConfigs,
+                    existingConfigs: batchConfigs,
                     homeURL: homeURL,
                     fileManager: fileManager
                 )

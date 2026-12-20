@@ -814,6 +814,29 @@ final class AppScannerTests: XCTestCase {
         try target.path.write(to: resources.appendingPathComponent("real_app_path.txt"), atomically: true, encoding: .utf8)
     }
 
+    func testLegacyBashLauncherWithApostrophePathResolvesAndExternalScanPreservesMASFlag() async throws {
+        let w = try makeWorkspace()
+        defer { cleanupWorkspace(w.rootURL) }
+
+        // 1. Legacy bash launcher with single quote escaped as `'\''` resolves cleanly everywhere.
+        let externalApp = w.externalRootURL.appendingPathComponent("Bob's App.app")
+        try createAppBundle(at: externalApp, payloadSize: 16, bundleID: "com.example.bobsapp")
+        let localStub = w.localAppsURL.appendingPathComponent("Bob's App.app")
+        let macos = localStub.appendingPathComponent("Contents/MacOS")
+        try fileManager.createDirectory(at: macos, withIntermediateDirectories: true)
+        let escaped = externalApp.path.replacingOccurrences(of: "'", with: "'\\''")
+        let script = "#!/bin/bash\nREAL_APP='\(escaped)'\nopen \"$REAL_APP\"\n"
+        try script.write(to: macos.appendingPathComponent("launcher"), atomically: true, encoding: .utf8)
+
+        let scanner = AppScanner(backupDirectoryURL: w.rootURL.appendingPathComponent("Signatures"), adHocProbe: { _ in false })
+        XCTAssertEqual(AppScanner.parseLegacyBashRealAppPath(from: script), externalApp.path)
+        XCTAssertEqual(scanner.resolveExternalRealApp(from: localStub)?.standardizedFileURL, externalApp.standardizedFileURL)
+        let isLinked = await scanner.isLocalApp(localStub, linkedTo: externalApp)
+        let localAppStatus = await scanner.detectLocalAppStatus(at: localStub)
+        XCTAssertTrue(isLinked)
+        XCTAssertEqual(localAppStatus, AppStatus.linked)
+    }
+
     private struct ScannerFixtureFile: Equatable {
         let identity: AppSearchExclusionService.FileIdentity
         let contents: Data?

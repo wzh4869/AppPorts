@@ -881,6 +881,8 @@ struct OverviewDashboardView: View {
                         if let pending = result.pendingMessage, !pending.isEmpty {
                             warnings.append(pending)
                         }
+                    } catch is CancellationError {
+                        throw CancellationError()
                     } catch {
                         warnings.append(error.localizedDescription)
                     }
@@ -1293,10 +1295,15 @@ struct OverviewDashboardView: View {
                     ? nil
                     : OverviewDropClassifier.rejectedSummary(result.rejected)
                 if !result.applications.isEmpty {
-                    if let rejectedNotice, result.folders.isEmpty {
+                    onDropApplications(result.applications)
+                    if !result.folders.isEmpty {
+                        activeSheet = .dropFolders(DropFoldersPrompt(
+                            folders: result.folders,
+                            rejectedNotice: rejectedNotice
+                        ))
+                    } else if rejectedNotice != nil {
                         model.statusNotice = String(format: "已跳过 %d 项不支持的对象".localized, result.rejected.count)
                     }
-                    onDropApplications(result.applications)
                 } else if !result.folders.isEmpty {
                     activeSheet = .dropFolders(DropFoldersPrompt(
                         folders: result.folders,
@@ -1535,6 +1542,12 @@ struct OverviewDashboardView: View {
                         .truncationMode(.middle)
                     monochromeBadge(drive.formatBadge)
                     Button {
+                        if !showsDriveInfoPopover, !isTargetSuppressed, drive.isOnline {
+                            appStoreInstall.refresh(
+                                for: driveURL,
+                                registeredDriveUUIDs: driveRegistry.registeredVolumeUUIDs
+                            )
+                        }
                         showsDriveInfoPopover.toggle()
                     } label: {
                         Image(systemName: "info.circle")
@@ -1552,6 +1565,7 @@ struct OverviewDashboardView: View {
                             breakdown: model.storageBreakdown,
                             categories: model.categories,
                             appStoreState: appStoreInstall.state,
+                            appStoreTargetEligible: appStoreInstall.isTargetVolumeEligible,
                             hasSearchExclusionLibrary: model.hasSearchExclusionLibrary,
                             isSuppressed: isTargetSuppressed,
                             onOpenSettings: {
@@ -3364,8 +3378,14 @@ private struct ReconnectVolumesPopover: View {
 
     private func status(of volume: OverviewDashboardModel.OfflineVolumeEntry, in progress: OverviewDashboardModel.ReconnectProgress) -> VolumeStatus {
         if volume.isMounted { return .mounted }
+        if let activeID = progress.currentMountingVolumeID {
+            return activeID == volume.id ? .mounting : .waiting
+        }
         if let name = progress.currentMountingName,
-           name == volume.directoryName || name == volume.appName || name == volume.mountPointPath {
+           name == volume.directoryName
+            || name == volume.appName
+            || name == (volume.appName.hasSuffix(".app") ? String(volume.appName.dropLast(4)) : volume.appName)
+            || name == volume.mountPointPath {
             return .mounting
         }
         return .waiting
@@ -3956,6 +3976,7 @@ private struct DriveDetailsPopover: View {
     let breakdown: OverviewDashboardModel.StorageBreakdown?
     let categories: [OverviewDashboardModel.CategorySummary]
     let appStoreState: AppStoreExternalInstallSettings.State
+    let appStoreTargetEligible: Bool
     let hasSearchExclusionLibrary: Bool?
     let isSuppressed: Bool
     let onOpenSettings: () -> Void
@@ -4001,6 +4022,9 @@ private struct DriveDetailsPopover: View {
     }
 
     private var appStoreStatusInfo: (icon: String, tint: Color, subtitle: String) {
+        guard drive.isOnline && !isSuppressed && appStoreTargetEligible else {
+            return ("bag", .secondary, "仅支持本地 APFS 外置盘，在线后可检测".localized)
+        }
         switch appStoreState {
         case .ready:
             return ("checkmark.seal.fill", .green, "已指向当前外置盘（大型应用直装外盘）".localized)

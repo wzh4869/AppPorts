@@ -224,6 +224,7 @@ struct SparseBundleBackend: BackingVolumeEngine {
             }
             await detachQuietly(wholeDisk)
             let shareLocation = Self.captureNetworkShare(for: imageURL)
+            let persistedBackingUUID = shareLocation == nil ? request.backingVolumeUUID?.uppercased() : nil
             return ProvisionedBackingVolume(
                 engine: .sparseBundle,
                 strategy: request.strategy,
@@ -233,7 +234,7 @@ struct SparseBundleBackend: BackingVolumeEngine {
                 imagePath: imageURL.path,
                 imageRelativePath: shareLocation?.relativePath ?? Self.storageRelativePath(for: imageURL,
                                                                                           fallbackDestination: request.destination),
-                backingVolumeUUID: request.backingVolumeUUID?.uppercased(),
+                backingVolumeUUID: persistedBackingUUID,
                 networkShareURL: shareLocation?.shareURL,
                 poolID: nil,
                 isEncrypted: encrypted)
@@ -270,12 +271,13 @@ struct SparseBundleBackend: BackingVolumeEngine {
             do { try requireBandSize(at: imageURL) }
             catch { try? FileManager.default.removeItem(at: imageURL); throw error }
             let shareLocation = Self.captureNetworkShare(for: imageURL)
+            let persistedBackingUUID = shareLocation == nil ? request.backingVolumeUUID : nil
             pool = try await coordinator.createPoolRecord(
                 index: index,
                 imageURL: imageURL,
                 imageRelativePath: shareLocation?.relativePath ?? Self.storageRelativePath(for: imageURL,
                                                                                           fallbackDestination: request.destination),
-                backingVolumeUUID: request.backingVolumeUUID,
+                backingVolumeUUID: persistedBackingUUID,
                 networkShareURL: shareLocation?.shareURL,
                 containerUUID: nil)
         }
@@ -320,7 +322,7 @@ struct SparseBundleBackend: BackingVolumeEngine {
                 containerUUID: containerUUID ?? updated.containerUUID,
                 imagePath: imageURL.path,
                 imageRelativePath: updated.imageRelativePath,
-                backingVolumeUUID: updated.backingVolumeUUID ?? request.backingVolumeUUID?.uppercased(),
+                backingVolumeUUID: updated.networkShareURL == nil ? (updated.backingVolumeUUID ?? request.backingVolumeUUID?.uppercased()) : nil,
                 networkShareURL: updated.networkShareURL,
                 poolID: updated.id,
                 isEncrypted: false)
@@ -350,18 +352,19 @@ struct SparseBundleBackend: BackingVolumeEngine {
     /// Resolves the on-disk `.sparsebundle` URL, actively reconnecting a recorded
     /// SMB share via NetFS when the share is currently disconnected.
     private func resolveImageURLForAttach(_ volume: ProvisionedBackingVolume) async throws -> URL {
-        if volume.backingVolumeUUID?.isEmpty != false {
-            // Network share (or an unrecorded local path): trust the recorded
-            // path only while the image is actually there, then reconnect SMB.
-            if let imagePath = volume.imagePath, !imagePath.isEmpty {
-                let direct = URL(fileURLWithPath: imagePath)
-                if Self.isBundleDirectory(direct) { return direct }
-            }
-            if let address = volume.networkShareURL,
-               let remote = URL(string: address),
+        if let address = volume.networkShareURL, !address.isEmpty {
+            if let remote = URL(string: address),
                AppLibraryImageRecovery.sanitizedShareURL(remote)?.absoluteString == address,
                let relative = volume.imageRelativePath,
                AppLibraryImageRecovery.validRelativePath(relative) {
+                if let mountedShare = AppLibraryImageRecovery.mountedShare(for: remote) {
+                    let candidate = mountedShare.appendingPathComponent(relative).standardizedFileURL
+                    if Self.isBundleDirectory(candidate) { return candidate }
+                }
+                if let imagePath = volume.imagePath, !imagePath.isEmpty {
+                    let direct = URL(fileURLWithPath: imagePath)
+                    if Self.isBundleDirectory(direct) { return direct }
+                }
                 if let root = try await reconnectNetworkShare(remote) {
                     let candidate = root.appendingPathComponent(relative)
                     if Self.isBundleDirectory(candidate) {
@@ -370,6 +373,14 @@ struct SparseBundleBackend: BackingVolumeEngine {
                         return candidate
                     }
                 }
+            } else if let imagePath = volume.imagePath, !imagePath.isEmpty {
+                let direct = URL(fileURLWithPath: imagePath)
+                if Self.isBundleDirectory(direct) { return direct }
+            }
+        } else if volume.backingVolumeUUID?.isEmpty != false {
+            if let imagePath = volume.imagePath, !imagePath.isEmpty {
+                let direct = URL(fileURLWithPath: imagePath)
+                if Self.isBundleDirectory(direct) { return direct }
             }
         } else if let resolved = Self.resolveLocalImageURL(imagePath: volume.imagePath,
                                                            backingVolumeUUID: volume.backingVolumeUUID,
@@ -638,6 +649,15 @@ struct SparseBundleBackend: BackingVolumeEngine {
 
     private func requireImageURL(_ volume: ProvisionedBackingVolume) throws -> URL {
         guard let imagePath = volume.imagePath, !imagePath.isEmpty else { throw BackingVolumeError.missingImagePath }
+        if let address = volume.networkShareURL,
+           let remote = URL(string: address),
+           AppLibraryImageRecovery.sanitizedShareURL(remote)?.absoluteString == address,
+           let relative = volume.imageRelativePath,
+           AppLibraryImageRecovery.validRelativePath(relative),
+           let mountedShare = AppLibraryImageRecovery.mountedShare(for: remote) {
+            let candidate = mountedShare.appendingPathComponent(relative).standardizedFileURL
+            if Self.isBundleDirectory(candidate) { return candidate }
+        }
         if let imageURL = Self.resolveLocalImageURL(imagePath: imagePath,
                                                     backingVolumeUUID: volume.backingVolumeUUID,
                                                     imageRelativePath: volume.imageRelativePath) {

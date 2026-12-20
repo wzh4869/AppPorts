@@ -150,21 +150,34 @@ extension AppScanner {
             }
         }
 
-        // Stub Portal（旧版 bash launcher）：从 launcher 脚本解析外部路径
+        // Stub Portal（旧版 bash launcher）：从 launcher 脚本解析并反转义 REAL_APP='...'
         let launcherPath = localURL.appendingPathComponent("Contents/MacOS/launcher")
-        if let script = try? String(contentsOf: launcherPath, encoding: .utf8) {
-            let pattern = "REAL_APP='([^']+)'"
-            if let regex = try? NSRegularExpression(pattern: pattern),
-               let match = regex.firstMatch(in: script, range: NSRange(script.startIndex..., in: script)),
-               let range = Range(match.range(at: 1), in: script) {
-                let path = String(script[range])
-                let url = URL(fileURLWithPath: path)
-                if FileManager.default.fileExists(atPath: url.path) {
-                    return url
-                }
+        if let path = Self.parseLegacyBashRealAppPath(at: launcherPath) {
+            let url = URL(fileURLWithPath: path)
+            if FileManager.default.fileExists(atPath: url.path) {
+                return url
             }
         }
 
+        return nil
+    }
+
+    /// 统一解析旧版 bash stub launcher 中的 `REAL_APP='...'`，还原单引号转义 `'\''`。
+    nonisolated static func parseLegacyBashRealAppPath(at launcherURL: URL) -> String? {
+        guard let script = try? String(contentsOf: launcherURL, encoding: .utf8) else { return nil }
+        return parseLegacyBashRealAppPath(from: script)
+    }
+
+    nonisolated static func parseLegacyBashRealAppPath(from script: String) -> String? {
+        for rawLine in script.split(whereSeparator: \.isNewline) {
+            let assignment = rawLine.trimmingCharacters(in: .whitespaces)
+            guard assignment.hasPrefix("REAL_APP='"), assignment.hasSuffix("'"),
+                  assignment.count > "REAL_APP=''".count else { continue }
+            let raw = String(assignment.dropFirst("REAL_APP='".count).dropLast())
+            let unescaped = raw.replacingOccurrences(of: "'\\''", with: "'")
+            guard !unescaped.isEmpty else { continue }
+            return unescaped
+        }
         return nil
     }
 

@@ -3,6 +3,7 @@ import AppKit
 
 extension ContentView {
     func refreshMASGuidance() {
+        guard !isExternalAccessSuppressed(for: externalDriveURL) else { return }
         appStoreInstall.refresh(
             for: externalDriveURL,
             registeredDriveUUIDs: ExternalDriveRegistry.shared.registeredVolumeUUIDs

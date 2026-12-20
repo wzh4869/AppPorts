@@ -371,6 +371,21 @@ final class OverviewDashboardModel: ObservableObject {
         let totalCount: Int
         let volumes: [OfflineVolumeEntry]
         let currentMountingName: String?
+        let currentMountingVolumeID: String?
+
+        init(
+            mountedCount: Int,
+            totalCount: Int,
+            volumes: [OfflineVolumeEntry],
+            currentMountingName: String?,
+            currentMountingVolumeID: String? = nil
+        ) {
+            self.mountedCount = mountedCount
+            self.totalCount = totalCount
+            self.volumes = volumes
+            self.currentMountingName = currentMountingName
+            self.currentMountingVolumeID = currentMountingVolumeID
+        }
 
         var fraction: Double { totalCount > 0 ? Double(mountedCount) / Double(totalCount) : 1 }
     }
@@ -481,6 +496,7 @@ final class OverviewDashboardModel: ObservableObject {
     private var cachedAttentionItemsByTarget: [String: [AttentionItem]] = [:]
     private var lastAppliedTargetKey: String?
     private var benchmarkTask: Task<Void, Never>?
+    private var benchmarkGeneration: UInt64 = 0
     private var activeAppsProbeTask: Task<Void, Never>?
     private var activeAppsProbeGeneration: UInt64 = 0
     private var reconnectGraceTask: Task<Void, Never>?
@@ -816,6 +832,8 @@ final class OverviewDashboardModel: ObservableObject {
 
     func runSpeedBenchmark(at externalDriveURL: URL?, sampleBytes: Int64? = nil) {
         guard !isBenchmarking, let externalDriveURL else { return }
+        benchmarkGeneration &+= 1
+        let generation = benchmarkGeneration
         isBenchmarking = true
         errorMessage = nil
         statusNotice = nil
@@ -825,10 +843,15 @@ final class OverviewDashboardModel: ObservableObject {
 
         benchmarkTask?.cancel()
         benchmarkTask = Task {
-            defer { self.isBenchmarking = false }
+            defer {
+                if self.benchmarkGeneration == generation {
+                    self.isBenchmarking = false
+                    self.benchmarkTask = nil
+                }
+            }
             do {
                 let result = try await benchmark.measure(in: externalDriveURL, sampleBytes: sampleBytes)
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, self.benchmarkGeneration == generation else { return }
                 if let cacheKey {
                     self.benchmarkResultsByTarget[cacheKey] = result
                 }
@@ -838,6 +861,7 @@ final class OverviewDashboardModel: ObservableObject {
             } catch is CancellationError {
                 return
             } catch {
+                guard self.benchmarkGeneration == generation else { return }
                 self.errorMessage = error.localizedDescription
             }
         }
@@ -866,6 +890,7 @@ final class OverviewDashboardModel: ObservableObject {
     }
 
     func cancelBenchmark() {
+        benchmarkGeneration &+= 1
         benchmarkTask?.cancel()
         benchmarkTask = nil
         isBenchmarking = false
@@ -2657,11 +2682,13 @@ final class OverviewDashboardModel: ObservableObject {
         volumes: [OfflineVolumeEntry],
         mountedCount: Int
     ) -> ReconnectProgress {
-        ReconnectProgress(
+        let nextVolume = volumes.first { !$0.isMounted }
+        return ReconnectProgress(
             mountedCount: mountedCount,
             totalCount: volumes.count,
             volumes: volumes,
-            currentMountingName: volumes.first { !$0.isMounted }.map { stripAppSuffix($0.appName) }
+            currentMountingName: nextVolume.map { stripAppSuffix($0.appName) },
+            currentMountingVolumeID: nextVolume?.id
         )
     }
 

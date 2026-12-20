@@ -195,12 +195,15 @@ extension DataDirsView {
         if requestAssociatedAppExit(for: item, continuing: { checkMountMigrationDestination(for: item, destination: destination) }) { return }
         guard !isCheckingMountDestination else { return }
         isCheckingMountDestination = true
-        let sourceAppID = selectedApp?.id
+        let sourceTab = selectedTab
+        let sourceAppID = selectedTab == .appDirs ? selectedApp?.id : nil
         Task { @MainActor in
             // 先只读检查目标盘（格式、加密、空间），再决定给确认框还是给引导。
             let outcome = await MountMigrationPreflight().evaluate(destination: destination, dataBytes: item.sizeBytes)
             isCheckingMountDestination = false
-            guard selectedApp?.id == sourceAppID, !operationState.blocksInteraction else { return }
+            guard selectedTab == sourceTab,
+                  (sourceTab != .appDirs || selectedApp?.id == sourceAppID),
+                  !operationState.blocksInteraction else { return }
             AppLogger.shared.logContext(
                 "挂载迁移前检查目标盘",
                 details: [
@@ -209,7 +212,7 @@ extension DataDirsView {
                     ("outcome", String(describing: outcome))
                 ]
             )
-            presentMountMigrationGuidance(for: item, destination: destination, outcome: outcome)
+            presentMountMigrationGuidance(for: item, destination: destination, outcome: outcome, sourceTab: sourceTab)
         }
     }
 
@@ -217,11 +220,14 @@ extension DataDirsView {
     func presentMountMigrationGuidance(
         for item: DataDirItem,
         destination: URL?,
-        outcome: MountMigrationPreflight.Outcome
+        outcome: MountMigrationPreflight.Outcome,
+        sourceTab: DataTab? = nil
     ) {
+        let effectiveTab = sourceTab ?? selectedTab
+        let displayAppName = effectiveTab == .appDirs ? (selectedApp?.displayName ?? item.name) : item.name
         let guidance = MountMigrationGuidance.make(
             outcome: outcome,
-            appName: selectedApp?.displayName ?? item.name,
+            appName: displayAppName,
             dataSize: item.size,
             sourcePath: item.path.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
             destinationPath: destination?.path

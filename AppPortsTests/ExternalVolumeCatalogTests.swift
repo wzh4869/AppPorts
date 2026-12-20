@@ -59,6 +59,25 @@ struct ExternalVolumeCatalogTests {
             catalog: catalog,
             fallbackURL: nil
         ) == .unavailable)
+
+        // A multi-volume physical APFS disk resolves paths under its non-representative volume too.
+        let multiVolumeDisk = ExternalVolumeCatalog.Candidate(
+            deviceIdentifier: "disk7",
+            model: "MultiVol SSD",
+            totalBytes: 4_000,
+            availableBytes: 2_000,
+            url: URL(fileURLWithPath: "/Volumes/DataA"),
+            mountedVolumeURLs: [
+                URL(fileURLWithPath: "/Volumes/DataA"),
+                URL(fileURLWithPath: "/Volumes/DataB")
+            ],
+            isEncrypted: false
+        )
+        #expect(ExternalVolumeCatalog.resolveTarget(
+            recordedBaseURL: URL(fileURLWithPath: "/Volumes/DataB/Projects"),
+            catalog: [diskA, multiVolumeDisk],
+            fallbackURL: diskA.url
+        ) == .ready(multiVolumeDisk.url))
     }
 
     @Test("APFS volume resolves through its synthesized container to the physical whole disk")

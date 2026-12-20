@@ -2394,6 +2394,44 @@ struct OverviewAndCompactTests {
         #expect(!statusB.isOnline)
     }
 
+    @Test("Cancelling and immediately restarting speed benchmark does not clear active state from stale defer")
+    @MainActor
+    func cancelAndImmediateRestartSpeedBenchmarkKeepsActiveState() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-BenchmarkGen-\(UUID().uuidString)", isDirectory: true)
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let defaultsSuite = "AppPorts.BenchmarkGen.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: defaultsSuite)!
+        defer { defaults.removePersistentDomain(forName: defaultsSuite) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let model = OverviewDashboardModel(
+            store: store,
+            defaults: defaults,
+            agentReadyProvider: { true },
+            liveAPFSVolumeDiscoverer: { _ in [] }
+        )
+
+        // Start a benchmark, immediately cancel, and immediately restart.
+        model.runSpeedBenchmark(at: drive, sampleBytes: 8 * 1024 * 1024)
+        #expect(model.isBenchmarking)
+        model.cancelBenchmark()
+        #expect(!model.isBenchmarking)
+        model.runSpeedBenchmark(at: drive, sampleBytes: 2 * 1024 * 1024)
+        #expect(model.isBenchmarking)
+
+        // Wait for the restarted benchmark to finish cleanly and persist its result.
+        for _ in 0..<200 where model.isBenchmarking {
+            try await Task.sleep(nanoseconds: 25_000_000)
+        }
+        #expect(!model.isBenchmarking)
+        #expect(model.benchmarkResultsByTarget[drive.standardizedFileURL.path] != nil)
+        #expect(model.errorMessage == nil)
+    }
+
     @MainActor
     private func waitForRefresh(_ model: OverviewDashboardModel) async throws {
         for _ in 0..<400 where model.isRefreshing {

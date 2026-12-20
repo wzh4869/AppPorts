@@ -415,4 +415,62 @@ struct MultiDriveAndDropTests {
         let afterRemoval = try store.removePauses { $0.connectionID == "boot:88" }
         #expect(afterRemoval.pauses == [keptPause])
     }
+
+    @Test("ExternalDriveRegistry.deduplicate transitively merges groups bridged by volume root and UUID")
+    @MainActor
+    func deduplicateTransitivelyMergesBridgedGroups() {
+        let entries = [
+            RegisteredExternalDrive(
+                id: "uuid:DISK-1",
+                path: "/Volumes/Disk1",
+                displayName: "Disk1",
+                volumeUUID: "DISK-1",
+                lastUsedAt: Date(timeIntervalSince1970: 100)
+            ),
+            RegisteredExternalDrive(
+                id: "path:/Volumes/Disk1Renamed/Apps",
+                path: "/Volumes/Disk1Renamed/Apps",
+                displayName: "Apps",
+                volumeUUID: nil,
+                lastUsedAt: Date(timeIntervalSince1970: 200)
+            ),
+            // Bridges group 0 (same UUID DISK-1) and group 1 (same volume root /Volumes/Disk1Renamed).
+            RegisteredExternalDrive(
+                id: "uuid:DISK-1-bridge",
+                path: "/Volumes/Disk1Renamed",
+                displayName: "Disk1Renamed",
+                volumeUUID: "DISK-1",
+                lastUsedAt: Date(timeIntervalSince1970: 300)
+            )
+        ]
+
+        let deduplicated = ExternalDriveRegistry.deduplicate(entries, preferredActivePath: "/Volumes/Disk1Renamed")
+        #expect(deduplicated.count == 1)
+        #expect(deduplicated.first?.path == "/Volumes/Disk1Renamed")
+        #expect(deduplicated.first?.id == "uuid:DISK-1")
+    }
+
+    @Test("OverviewDropClassifier rejects nested parent-child folders dropped in the same batch")
+    func dropClassifierRejectsNestedFoldersInSameBatch() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-DropOverlap-\(UUID().uuidString)", isDirectory: true)
+        let fakeHome = root.appendingPathComponent("Home", isDirectory: true)
+        let fakeExternal = root.appendingPathComponent("External", isDirectory: true)
+        let parentFolder = fakeHome.appendingPathComponent("Documents/Projects", isDirectory: true)
+        let childFolder = parentFolder.appendingPathComponent("ClientA", isDirectory: true)
+        try FileManager.default.createDirectory(at: fakeExternal, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: childFolder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let result = OverviewDropClassifier.classify(
+            urls: [parentFolder, childFolder],
+            externalDriveURL: fakeExternal,
+            existingCustomDirConfigs: [],
+            homeURL: fakeHome
+        )
+        #expect(result.folders.count == 1)
+        #expect(result.folders.first?.standardizedFileURL == parentFolder.standardizedFileURL)
+        #expect(result.rejected.count == 1)
+        #expect(result.rejected.first?.url.standardizedFileURL == childFolder.standardizedFileURL)
+    }
 }

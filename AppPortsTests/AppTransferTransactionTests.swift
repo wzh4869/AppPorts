@@ -3500,6 +3500,50 @@ final class AppTransferTransactionTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: source.path))
     }
 
+    func testPrivilegedRemoveSucceedsAfterAppRestoredToSuccessorActivation() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let local = w.local.appendingPathComponent("App.app")
+        let external = w.external.appendingPathComponent("App.app")
+        try makeApp(local, payload: "original")
+
+        // 1. Move out with cleanup paused so the retained local source copy remains.
+        let migrated = try await w.service(hook: { point, _ in
+            if point == .beforeCleanup { throw Interrupted() }
+        }).moveAndLink(appToMove: item(local), destinationURL: external, isRunning: false, progressHandler: nil)
+        XCTAssertTrue(migrated.isSwitchComplete)
+        XCTAssertFalse(migrated.isComplete)
+
+        // 2. Restore the app back to local, setting successorActivation on the pending migration.
+        let restored = try await w.service().moveBack(app: item(external), localDestinationURL: local, progressHandler: nil)
+        XCTAssertTrue(restored.transferResult.isComplete)
+        XCTAssertNotNil(try w.store.record(migrated.operationID).successorActivation)
+
+        // 3. Verify PrivilegedAppTransfer.perform(.remove) succeeds directly when the record carries
+        //    a verified successorActivation (without tripping over the superseded external candidate or portal).
+        var pending = try w.store.record(migrated.operationID)
+        let retainedItemIndex = try XCTUnwrap(pending.cleanupItems.firstIndex { $0.role == .source })
+        var retainedItem = pending.cleanupItems[retainedItemIndex]
+        retainedItem.deletionStarted = true
+        pending.cleanupItems[retainedItemIndex] = retainedItem
+        try w.store.save(pending)
+        let retainedURL = URL(fileURLWithPath: retainedItem.path)
+        let sourceBaseline = try w.store.baseline("source", operationID: migrated.operationID)
+        let request = try PrivilegedAppTransfer.Request(
+            action: .remove,
+            record: pending,
+            sourceBaseline: sourceBaseline,
+            cleanupItem: retainedItem,
+            verifiedActiveIdentity: try DataPathIdentity.capture(local)
+        ).preparedForAuthorization()
+        try PrivilegedAppTransfer.perform(request)
+
+        XCTAssertFalse(try AppTransferStore.exists(retainedURL))
+        XCTAssertTrue(try AppTransferStore.exists(local))
+        let retried = try await w.service().retryTransfer(operationID: migrated.operationID)
+        XCTAssertTrue(retried.isComplete, retried.warnings.joined(separator: "\n"))
+        XCTAssertTrue(try w.store.records().isEmpty)
+    }
+
     private func assertNoStages(_ workspace: Workspace, file: StaticString = #filePath, line: UInt = #line) throws {
         for directory in [workspace.local, workspace.external] {
             let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)

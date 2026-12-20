@@ -910,8 +910,10 @@ final class AppTransferTransaction {
                 let retained = try TreeCopySession.retainedRemovalURL(at: url, removalID: item.id) ?? url
                 guard item.role == .source, journal.record.direction == .migrate,
                       let reason = authorizationReason(for: error, at: retained) else { throw error }
+                let activeURL = URL(fileURLWithPath: journal.record.activeDestinationPath)
+                let verifiedActiveIdentity = try? DataPathIdentity.capture(activeURL)
                 try authorize(.init(action: .remove, record: journal.record, sourceBaseline: baseline,
-                                    cleanupItem: item), reason: reason)
+                                    cleanupItem: item, verifiedActiveIdentity: verifiedActiveIdentity), reason: reason)
             }
         } else if !item.deletionStarted {
             throw Self.failure("旧副本已不在记录位置，未将其视为已清理。".localized, at: url)

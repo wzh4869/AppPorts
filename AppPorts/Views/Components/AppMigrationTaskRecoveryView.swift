@@ -343,6 +343,8 @@ struct AppMigrationTaskRecoveryView: View {
                         if let pending = result.pendingMessage, !pending.isEmpty {
                             warnings.append("\(record.appName): \(pending)")
                         }
+                    } catch is CancellationError {
+                        throw CancellationError()
                     } catch {
                         warnings.append("\(record.appName): \(error.localizedDescription)")
                     }

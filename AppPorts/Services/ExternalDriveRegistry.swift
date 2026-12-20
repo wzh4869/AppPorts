@@ -644,8 +644,8 @@ final class ExternalDriveRegistry: ObservableObject {
             entry.path = DiskEjectionController.standardizedPath(rawEntry.path)
             entry.volumeUUID = rawEntry.volumeUUID?.uppercased()
 
-            if let matchIdx = groups.firstIndex(where: { group in
-                group.contains { existing in
+            let matchedIndices = groups.indices.filter { groupIndex in
+                groups[groupIndex].contains { existing in
                     if existing.path == entry.path { return true }
                     if let eu = existing.volumeUUID, !eu.isEmpty,
                        let nu = entry.volumeUUID, !nu.isEmpty,
@@ -659,8 +659,12 @@ final class ExternalDriveRegistry: ObservableObject {
                     }
                     return false
                 }
-            }) {
-                groups[matchIdx].append(entry)
+            }
+            if let primaryIndex = matchedIndices.first {
+                groups[primaryIndex].append(entry)
+                for extraIndex in matchedIndices.dropFirst().reversed() {
+                    groups[primaryIndex].append(contentsOf: groups.remove(at: extraIndex))
+                }
             } else {
                 groups.append([entry])
             }

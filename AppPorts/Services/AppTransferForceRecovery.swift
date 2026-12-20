@@ -70,7 +70,15 @@ struct AppTransferForceRecovery {
             }
             try DurableFileIO.syncDirectory(at: local.deletingLastPathComponent())
             progress.begin(.cleaning, detail: "强制回迁已完成，正在更新应用入口记录。".localized)
-            try AppSearchRecordStore.shared.markRestored(localURL: local, remainingExternal: true)
+            if record.usesFolderOperation {
+                let restoredApps = (try? fm.contentsOfDirectory(at: local, includingPropertiesForKeys: nil)
+                    .filter { $0.pathExtension == "app" }) ?? []
+                for appURL in restoredApps {
+                    try AppSearchRecordStore.shared.markRestored(localURL: appURL, remainingExternal: true)
+                }
+            } else {
+                try AppSearchRecordStore.shared.markRestored(localURL: local, remainingExternal: true)
+            }
             return "强制回迁已完成，未进行内容校验。外置盘原文件已保留，原任务已归档为未完成。".localized
                 + "\n" + "保留材料：".localized + stage.path
         } catch is CancellationError {
