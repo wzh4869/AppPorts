@@ -462,6 +462,48 @@ final class AppTransferTransactionTests: XCTestCase {
         XCTAssertNotNil(updateProtectionRequest(for: [suite], service: w.service()) { _ in })
     }
 
+    @MainActor
+    func testMoveBackUpdateNoticePromptsForWorkBuddyAndSupportsMixedSelection() throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let service = w.service()
+
+        let renamedWB = w.local.appendingPathComponent("RenamedWorkBuddy.app")
+        try makeApp(renamedWB, identifier: "com.tencent.workbuddy.mac", sparkle: true)
+        let ordinaryURL = w.local.appendingPathComponent("Ordinary.app")
+        try makeApp(ordinaryURL, identifier: "example.unrelated", sparkle: true)
+
+        let wbItem = item(renamedWB)
+        let ordinaryItem = item(ordinaryURL)
+
+        XCTAssertNil(ContentView.moveBackUpdateNoticeRequest(for: [ordinaryItem], service: service) { _ in
+            XCTFail("Unexpected move-back notice for unrelated app")
+        })
+
+        var singleChoice: [AppItem]?
+        let singleRequest = try XCTUnwrap(ContentView.moveBackUpdateNoticeRequest(for: [wbItem], service: service) {
+            singleChoice = $0
+        })
+        XCTAssertEqual(singleRequest.actions.map(\.title), ["继续迁移".localized])
+        singleRequest.actions[0].handler()
+        XCTAssertEqual(singleChoice?.map(\.path), [renamedWB])
+
+        var mixedChoice: [AppItem]?
+        let mixedRequest = try XCTUnwrap(ContentView.moveBackUpdateNoticeRequest(for: [wbItem, ordinaryItem], service: service) {
+            mixedChoice = $0
+        })
+        XCTAssertEqual(mixedRequest.actions.map(\.title), ["仅迁移其他应用".localized, "继续迁移".localized])
+        mixedRequest.actions[0].handler()
+        XCTAssertEqual(mixedChoice?.map(\.path), [ordinaryURL])
+        mixedRequest.actions[1].handler()
+        XCTAssertEqual(mixedChoice?.map(\.path), [renamedWB, ordinaryURL])
+
+        let folder = w.local.appendingPathComponent("WorkBuddySuite")
+        try makeApp(folder.appendingPathComponent("WorkBuddy.app"), identifier: "com.tencent.workbuddy.mac", sparkle: true)
+        var suite = item(folder)
+        suite.isFolder = true
+        XCTAssertNotNil(ContentView.moveBackUpdateNoticeRequest(for: [suite], service: service) { _ in })
+    }
+
     func testSparkleCacheLocksAreRemovedByRestoreBeforeNonLockedMigration() async throws {
         let w = try Workspace(); defer { w.cleanup() }
         let source = w.local.appendingPathComponent("App.app")

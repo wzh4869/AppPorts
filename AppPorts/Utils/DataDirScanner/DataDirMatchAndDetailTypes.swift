@@ -9,6 +9,7 @@ struct KnownDotFolder: Sendable {
     let description: String
     let isMigratable: Bool
     let nonMigratableReason: String?
+    let symlinkMigrationBlockedReason: String?
     let checksEscapingRelativeSymlinks: Bool
     let associatedAppBundleIdentifiers: [String]
     let associatedAppNames: [String]
@@ -18,6 +19,7 @@ struct KnownDotFolder: Sendable {
         name: String,
         priority: DataDirPriority = .optional,
         description: String,
+        symlinkMigrationBlockedReason: String? = nil,
         checksEscapingRelativeSymlinks: Bool = false,
         bundleIDs: [String] = [],
         appNames: [String] = []
@@ -29,6 +31,7 @@ struct KnownDotFolder: Sendable {
             description: description,
             isMigratable: true,
             nonMigratableReason: nil,
+            symlinkMigrationBlockedReason: symlinkMigrationBlockedReason,
             checksEscapingRelativeSymlinks: checksEscapingRelativeSymlinks,
             associatedAppBundleIdentifiers: bundleIDs,
             associatedAppNames: appNames
@@ -49,6 +52,7 @@ struct KnownDotFolder: Sendable {
             description: description,
             isMigratable: false,
             nonMigratableReason: reason,
+            symlinkMigrationBlockedReason: nil,
             checksEscapingRelativeSymlinks: false,
             associatedAppBundleIdentifiers: [],
             associatedAppNames: []

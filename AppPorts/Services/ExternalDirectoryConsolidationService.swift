@@ -474,7 +474,7 @@ struct ExternalDirectoryConsolidationService: Sendable {
             return appName?.isEmpty == false ? appName : bundleIdentifier
         }
         let standardized = localPath.standardizedFileURL.path
-        if let entry = DataDirScanner.knownDotFolders.first(where: {
+        if let entry = DataDirScanner.allKnownDotFoldersForMetadata.first(where: {
             homeDir.appendingPathComponent($0.relativePath).standardizedFileURL.path == standardized
         }) {
             for (index, id) in entry.associatedAppBundleIdentifiers.enumerated() where snapshot.identifiers.contains(id) {

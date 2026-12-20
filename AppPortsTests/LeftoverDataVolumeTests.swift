@@ -97,6 +97,74 @@ struct LeftoverDataVolumeTests {
         }
     }
 
+    @Test("Detects leftover volumes for WorkBuddy root, Qoder, and Qoder CN when host apps are absent")
+    func detectsWorkBuddyQoderAndQoderCNLeftoverVolumes() {
+        let home = URL(fileURLWithPath: "/tmp/leftover-test-home-wb-qoder")
+        let drive = URL(fileURLWithPath: "/Volumes/TestExternal")
+
+        let workBuddyRoot = ContainerMountRecord(
+            appName: "WorkBuddy 数据",
+            bundleIdentifier: nil,
+            dataDirType: DataDirType.dotFolder.rawValue,
+            mountPointPath: home.appendingPathComponent(".workbuddy").path,
+            volumeUUID: UUID().uuidString.uppercased(),
+            volumeName: "AppPorts-WorkBuddy",
+            externalRootPath: drive.path
+        )
+        let qoderRoot = ContainerMountRecord(
+            appName: "Qoder 数据",
+            bundleIdentifier: nil,
+            dataDirType: DataDirType.dotFolder.rawValue,
+            mountPointPath: home.appendingPathComponent(".qoder").path,
+            volumeUUID: UUID().uuidString.uppercased(),
+            volumeName: "AppPorts-Qoder",
+            externalRootPath: drive.path
+        )
+        let qoderCNRoot = ContainerMountRecord(
+            appName: "Qoder CN 数据",
+            bundleIdentifier: nil,
+            dataDirType: DataDirType.dotFolder.rawValue,
+            mountPointPath: home.appendingPathComponent(".qoder-cn").path,
+            volumeUUID: UUID().uuidString.uppercased(),
+            volumeName: "AppPorts-Qoder-CN",
+            externalRootPath: drive.path
+        )
+
+        let noneInstalled = InstalledAppPresenceSnapshot(
+            bundleIdentifiers: [],
+            appNames: [],
+            workspaceLookup: { _ in nil }
+        )
+        let detectedAll = LeftoverDataVolumeService.detectLeftoverVolumes(
+            mounts: [workBuddyRoot, qoderRoot, qoderCNRoot],
+            transfers: [],
+            cleanups: [],
+            preservedMaterials: [],
+            homeDirectory: home,
+            presence: noneInstalled,
+            isMountPoint: { _ in false },
+            measureSizeBytes: { _, _ in 1024 }
+        )
+        #expect(Set(detectedAll.map(\.record.volumeName)) == ["AppPorts-WorkBuddy", "AppPorts-Qoder", "AppPorts-Qoder-CN"])
+
+        let allInstalled = InstalledAppPresenceSnapshot(
+            bundleIdentifiers: ["com.tencent.workbuddy.mac", "com.qoder.app", "com.qodercn.app"],
+            appNames: ["WorkBuddy.app", "Qoder.app", "Qoder CN.app"],
+            workspaceLookup: { _ in nil }
+        )
+        let detectedNone = LeftoverDataVolumeService.detectLeftoverVolumes(
+            mounts: [workBuddyRoot, qoderRoot, qoderCNRoot],
+            transfers: [],
+            cleanups: [],
+            preservedMaterials: [],
+            homeDirectory: home,
+            presence: allInstalled,
+            isMountPoint: { _ in false },
+            measureSizeBytes: { _, _ in 1024 }
+        )
+        #expect(detectedNone.isEmpty)
+    }
+
     @Test("Trashed app URLs do not prevent leftover volume detection, and pending cleanups block detection")
     func trashedAppAndPendingCleanupGuards() throws {
         let root = FileManager.default.temporaryDirectory

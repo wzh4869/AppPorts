@@ -15,12 +15,22 @@ extension ContentView {
                 }
             }
         }
+        func afterRisk(_ selected: [AppItem], _ accepted: Set<URL>) {
+            guard !selected.isEmpty else { return }
+            if let notice = Self.moveBackUpdateNoticeRequest(for: selected, service: AppMigrationService(), onChoice: { confirmed in
+                DispatchQueue.main.async { proceed(confirmed, accepted) }
+            }) {
+                appMigrationRiskRequest = notice
+            } else {
+                proceed(selected, accepted)
+            }
+        }
         if let request = Self.migrationRiskRequest(for: apps, service: AppMigrationService(), onChoice: { selected, accepted in
-            DispatchQueue.main.async { proceed(selected, accepted) }
+            DispatchQueue.main.async { afterRisk(selected, accepted) }
         }) {
             appMigrationRiskRequest = request
         } else {
-            proceed(apps, [])
+            afterRisk(apps, [])
         }
     }
 
@@ -44,6 +54,36 @@ extension ContentView {
         return WarningSheetRequest(title: "应用本体迁移需要确认".localized, tint: .orange,
             intro: String(format: "以下应用默认保留在本机。迁出后，应用或依赖它的工具可能无法正常工作。\n\n%@".localized, names),
             actions: actions)
+    }
+
+    static func moveBackUpdateNoticeRequest(for apps: [AppItem], service: AppMigrationService,
+                                            onChoice: @escaping ([AppItem]) -> Void) -> WarningSheetRequest? {
+        var affected: [AppItem] = []
+        var ordinary: [AppItem] = []
+        for app in apps {
+            if service.moveBackUpdateNoticeBundles(for: app).isEmpty {
+                ordinary.append(app)
+            } else {
+                affected.append(app)
+            }
+        }
+        guard !affected.isEmpty else { return nil }
+        let names = affected.map(\.displayName).localizedListJoined
+        var actions: [WarningAction] = []
+        if !ordinary.isEmpty {
+            actions.append(WarningAction("仅迁移其他应用".localized) { onChoice(ordinary) })
+        }
+        actions.append(WarningAction("继续迁移".localized, style: .preferred, isDefault: true) { onChoice(apps) })
+        return WarningSheetRequest(
+            title: "需迁回本机才能更新".localized,
+            icon: "arrow.triangle.2.circlepath",
+            tint: .orange,
+            intro: String(
+                format: "以下应用迁移到外部存储后，应用内更新会要求先移回“应用程序”文件夹：\n\n%@\n\n迁移后仍可正常启动和使用；后续需要更新时，请先通过 AppPorts 迁回本机完成更新，再重新迁出。".localized,
+                names
+            ),
+            actions: actions
+        )
     }
 
     func performLinkIn() {

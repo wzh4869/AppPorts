@@ -277911,6 +277911,1650 @@
           }
         }
       }
+    },
+    "需迁回" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يلزم الإرجاع"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠍⠕⠧⠑ ⠃⠁⠉⠅"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurückverschieben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move back"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removi"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover de vuelta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À rapatrier"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "वापस ले जाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pindah balik"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta indietro"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "戻して更新"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "복원 필요"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terugzetten"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przywróć"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover de volta"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нужен возврат"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ต้องย้ายกลับ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geri taşı"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cần chuyển về"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需迁回"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需遷回"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需遷囙"
+          }
+        }
+      }
+    },
+    "此应用在外置存储上无法直接应用内更新。需要更新时，请先通过 AppPorts 迁回本机再更新，更新完成后可再次迁出。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يمكن تحديث هذا التطبيق مباشرة من داخل التطبيق أثناء وجوده على وحدة تخزين خارجية. عند الحاجة للتحديث، استخدم AppPorts لإرجاعه إلى هذا الـ Mac أولًا، ثم أعد نقله بعد التحديث."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠊⠎ ⠁⠏⠏ ⠉⠁⠝⠝⠕⠞ ⠥⠏⠙⠁⠞⠑ ⠊⠝ ⠏⠇⠁⠉⠑ ⠕⠝ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠎⠞⠕⠗⠁⠛⠑⠲ ⠠⠺⠓⠑⠝ ⠁⠝ ⠥⠏⠙⠁⠞⠑ ⠊⠎ ⠝⠑⠑⠙⠑⠙⠂ ⠍⠕⠧⠑ ⠊⠞ ⠃⠁⠉⠅ ⠞⠕ ⠞⠓⠊⠎ ⠠⠍⠁⠉ ⠺⠊⠞⠓ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠋⠊⠗⠎⠞⠂ ⠥⠏⠙⠁⠞⠑ ⠊⠞⠂ ⠁⠝⠙ ⠞⠓⠑⠝ ⠍⠕⠧⠑ ⠊⠞ ⠕⠥⠞ ⠁⠛⠁⠊⠝⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese App kann auf externem Speicher nicht direkt in der App aktualisiert werden. Wenn ein Update nötig ist, verschiebe sie zuerst mit AppPorts zurück auf diesen Mac, aktualisiere sie und lagere sie danach wieder aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This app cannot update in place on external storage. When an update is needed, move it back to this Mac with AppPorts first, update it, and then move it out again."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĉi tiu aplikaĵo ne povas rekte ĝisdatiĝi sur ekstera disko. Kiam ĝisdatigo necesas, unue movu ĝin reen al ĉi tiu Mac per AppPorts, ĝisdatigu ĝin kaj poste denove elmovu ĝin."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta app no puede actualizarse directamente en el almacenamiento externo. Cuando necesites actualizarla, muévela primero de vuelta a este Mac con AppPorts, actualízala y vuelve a moverla fuera."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette app ne peut pas se mettre à jour directement sur un stockage externe. Lorsqu’une mise à jour est nécessaire, rapatriez-la d’abord sur ce Mac avec AppPorts, mettez-la à jour, puis déplacez-la à nouveau."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "यह ऐप बाहरी स्टोरेज पर सीधे ऐप के भीतर अपडेट नहीं हो सकता। अपडेट ज़रूरी होने पर, पहले AppPorts से इसे इस Mac पर वापस लाएँ, अपडेट करें और फिर दोबारा बाहर ले जाएँ।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikasi ini tidak dapat memperbarui diri langsung di penyimpanan eksternal. Saat perlu pembaruan, pindahkan kembali ke Mac ini melalui AppPorts terlebih dahulu, perbarui, lalu pindahkan keluar lagi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa app non può aggiornarsi direttamente sullo storage esterno. Quando è necessario un aggiornamento, riportala prima su questo Mac con AppPorts, aggiornala e poi spostala di nuovo fuori."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアプリは外部ストレージ上ではアプリ内アップデートを直接実行できません。更新が必要なときは、先に AppPorts でこの Mac に戻してから更新し、完了後に再度外付けへ移動してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 앱은 외장 저장소에서 직접 앱 내 업데이트를 할 수 없습니다. 업데이트가 필요하면 먼저 AppPorts로 이 Mac으로 되돌린 뒤 업데이트하고, 완료 후 다시 외부로 이동하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze app kan op externe opslag niet direct in de app bijwerken. Wanneer een update nodig is, zet de app eerst via AppPorts terug op deze Mac, werk hem bij en verplaats hem daarna weer naar buiten."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta aplikacja nie może aktualizować się bezpośrednio na dysku zewnętrznym. Gdy wymagana jest aktualizacja, najpierw przywróć ją na tego Maca za pomocą AppPorts, zaktualizuj i ponownie przenieś na zewnątrz."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta app não consegue atualizar diretamente no armazenamento externo. Quando precisar de atualizar, mova-a primeiro de volta para este Mac com o AppPorts, atualize-a e volte a movê-la para fora."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Это приложение не может обновляться напрямую с внешнего накопителя. Когда потребуется обновление, сначала верните его на этот Mac через AppPorts, обновите, а затем снова перенесите."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แอปนี้ไม่สามารถอัปเดตภายในแอปโดยตรงบนที่จัดเก็บข้อมูลภายนอกได้ เมื่อต้องการอัปเดต ให้ย้ายกลับมายัง Mac เครื่องนี้ด้วย AppPorts ก่อน อัปเดต แล้วค่อยย้ายออกไปอีกครั้ง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu uygulama harici depolamada doğrudan uygulama içi güncelleme yapamaz. Güncelleme gerektiğinde önce AppPorts ile bu Mac’e geri taşıyın, güncelleyin ve ardından yeniden dışarı taşıyın."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ứng dụng này không thể cập nhật trực tiếp trong ứng dụng trên bộ nhớ ngoài. Khi cần cập nhật, hãy dùng AppPorts chuyển về máy Mac này trước, cập nhật rồi chuyển ra lại."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此应用在外置存储上无法直接应用内更新。需要更新时，请先通过 AppPorts 迁回本机再更新，更新完成后可再次迁出。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此應用在外接儲存空間上無法直接於應用內更新。需要更新時，請先透過 AppPorts 遷回本機再更新，更新完成後可再次遷出。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此應苚在外置儲蒧上無法直接應苚內浭新。需浭新時，先透過 AppPorts 遷囙本機再浭新，完事後可再次遷出。"
+          }
+        }
+      }
+    },
+    "需迁回本机才能更新" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يجب الإرجاع إلى هذا الـ Mac للتحديث"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠍⠕⠧⠑ ⠃⠁⠉⠅ ⠞⠕ ⠥⠏⠙⠁⠞⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zum Aktualisieren zurückverschieben"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move back to update"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removu al ĉi tiu Mac por ĝisdatigi"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover de vuelta para actualizar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rapatrier pour mettre à jour"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपडेट करने के लिए वापस लाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pindahkan balik untuk memperbarui"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riporta sul Mac per aggiornare"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新するには Mac に戻す必要があります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트하려면 Mac으로 복원 필요"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zet terug om bij te werken"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przywróć, aby zaktualizować"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover de volta para atualizar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Верните на Mac для обновления"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ต้องย้ายกลับมายัง Mac เพื่ออัปเดต"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncellemek için geri taşıyın"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển về Mac để cập nhật"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需迁回本机才能更新"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需遷回本機才能更新"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需遷囙本機才能浭新"
+          }
+        }
+      }
+    },
+    "以下应用迁移到外部存储后，应用内更新会要求先移回“应用程序”文件夹：\n\n%@\n\n迁移后仍可正常启动和使用；后续需要更新时，请先通过 AppPorts 迁回本机完成更新，再重新迁出。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بعد نقل التطبيقات التالية إلى وحدة تخزين خارجية، سيطلب المحدّث الداخلي إرجاعها إلى مجلد \"التطبيقات\" أولًا:\n\n%@\n\nسيظل بإمكانك تشغيلها واستخدامها بشكل طبيعي بعد النقل. وعند الحاجة للتحديث لاحقًا، أرجعها عبر AppPorts إلى هذا الـ Mac لتحديثها ثم أعد نقلها."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠋⠞⠑⠗ ⠍⠕⠧⠊⠝⠛ ⠞⠓⠑⠎⠑ ⠁⠏⠏⠎ ⠞⠕ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠎⠞⠕⠗⠁⠛⠑⠂ ⠞⠓⠑⠊⠗ ⠃⠥⠊⠇⠞⠤⠊⠝ ⠥⠏⠙⠁⠞⠑⠗ ⠗⠑⠟⠥⠊⠗⠑⠎ ⠍⠕⠧⠊⠝⠛ ⠞⠓⠑⠍ ⠃⠁⠉⠅ ⠞⠕ ⠞⠓⠑ ⠠⠁⠏⠏⠇⠊⠉⠁⠞⠊⠕⠝⠎ ⠋⠕⠇⠙⠑⠗ ⠋⠊⠗⠎⠞⠒\n\n%@\n\n⠠⠞⠓⠑⠽ ⠎⠞⠊⠇⠇ ⠇⠁⠥⠝⠉⠓ ⠁⠝⠙ ⠺⠕⠗⠅ ⠝⠕⠗⠍⠁⠇⠇⠽ ⠁⠋⠞⠑⠗ ⠍⠕⠧⠊⠝⠛⠲ ⠠⠺⠓⠑⠝ ⠁⠝ ⠥⠏⠙⠁⠞⠑ ⠊⠎ ⠝⠑⠑⠙⠑⠙ ⠇⠁⠞⠑⠗⠂ ⠍⠕⠧⠑ ⠞⠓⠑⠍ ⠃⠁⠉⠅ ⠞⠕ ⠞⠓⠊⠎ ⠠⠍⠁⠉ ⠺⠊⠞⠓ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎⠂ ⠥⠏⠙⠁⠞⠑⠂ ⠁⠝⠙ ⠞⠓⠑⠝ ⠍⠕⠧⠑ ⠞⠓⠑⠍ ⠕⠥⠞ ⠁⠛⠁⠊⠝⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach dem Auslagern auf externen Speicher verlangen die folgenden Apps bei In-App-Updates, zuerst in den Ordner „Programme“ zurückverschoben zu werden:\n\n%@\n\nSie starten und funktionieren nach dem Verschieben ganz normal. Wenn später ein Update ansteht, verschiebe sie mit AppPorts zurück auf diesen Mac, aktualisiere sie und lagere sie erneut aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "After moving these apps to external storage, their built-in updater requires moving them back to the Applications folder first:\n\n%@\n\nThey still launch and work normally after moving. When an update is needed later, move them back to this Mac with AppPorts, update, and then move them out again."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post movo al ekstera disko, la interna ĝisdatigilo de la jenaj aplikaĵoj postulas unue movi ilin reen al la dosierujo Aplikaĵoj:\n\n%@\n\nIli daŭre startas kaj funkcias normale. Kiam ĝisdatigo necesas poste, movu ilin reen per AppPorts, ĝisdatigu kaj poste denove elmovu ilin."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tras mover estas apps al almacenamiento externo, su actualizador integrado pedirá devolverlas primero a la carpeta Aplicaciones:\n\n%@\n\nSeguirán iniciándose y funcionando con normalidad. Cuando necesites actualizarlas, muévelas de vuelta con AppPorts, actualiza y vuelve a moverlas fuera."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois déplacées sur un stockage externe, le programme de mise à jour intégré de ces apps demande de les replacer d’abord dans le dossier Applications :\n\n%@\n\nElles continueront de se lancer et de fonctionner normalement. Lorsqu’une mise à jour sera nécessaire, rapatriez-les avec AppPorts, mettez-les à jour, puis déplacez-les à nouveau."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इन ऐप को बाहरी स्टोरेज पर ले जाने के बाद, इनका इन-ऐप अपडेटर पहले इन्हें Applications फ़ोल्डर में वापस लाने को कहेगा:\n\n%@\n\nस्थानांतरण के बाद भी ये सामान्य रूप से खुलेंगे और चलेंगे। आगे अपडेट के समय AppPorts से इन्हें इस Mac पर वापस लाएँ, अपडेट करें और फिर दोबारा बाहर ले जाएँ।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Setelah dipindahkan ke penyimpanan eksternal, pembaru bawaan aplikasi berikut akan meminta dipindahkan kembali ke folder Applications terlebih dahulu:\n\n%@\n\nAplikasi tetap berjalan normal setelah dipindahkan. Saat perlu memperbarui nanti, pindahkan kembali dengan AppPorts, perbarui, lalu pindahkan keluar lagi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dopo aver spostato queste app sullo storage esterno, il loro updater integrato chiederà di riportarle prima nella cartella Applicazioni:\n\n%@\n\nContinueranno ad avviarsi e funzionare normalmente. Quando servirà un aggiornamento, riportale su questo Mac con AppPorts, aggiorna e poi spostale di nuovo fuori."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次のアプリは外部ストレージへ移動すると、アプリ内アップデート時に「アプリケーション」フォルダへ戻すよう求められます：\n\n%@\n\n移動後も通常どおり起動・利用できます。更新するときは、先に AppPorts でこの Mac に戻して更新してから再度移動してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다음 앱은 외장 저장소로 이동한 뒤 앱 내 업데이트를 실행하면 먼저 응용 프로그램 폴더로 옮기라는 안내가 표시됩니다.\n\n%@\n\n이동 후에도 정상적으로 실행하고 사용할 수 있습니다. 나중에 업데이트할 때는 AppPorts로 이 Mac으로 되돌려 업데이트한 뒤 다시 이동하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na verplaatsing naar externe opslag vraagt de ingebouwde updater van deze apps om ze eerst terug te zetten in de map Apps:\n\n%@\n\nZe starten en werken daarna nog steeds normaal. Wanneer later een update nodig is, zet je ze met AppPorts terug op deze Mac, werk je bij en verplaats je ze weer naar buiten."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po przeniesieniu tych aplikacji na dysk zewnętrzny ich wbudowany aktualizator poprosi najpierw o przeniesienie ich z powrotem do folderu Aplikacje:\n\n%@\n\nPo przeniesieniu nadal będą działać normalnie. Gdy później zechcesz je zaktualizować, przywróć je przez AppPorts na tego Maca, zaktualizuj i przenieś ponownie."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Depois de mover estas apps para o armazenamento externo, o atualizador integrado pede que voltem primeiro para a pasta Aplicações:\n\n%@\n\nContinuam a abrir e a funcionar normalmente. Quando precisar de atualizar, mova-as de volta com o AppPorts, atualize e volte a movê-las para fora."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "После переноса этих приложений на внешний накопитель встроенное обновление попросит сначала вернуть их в папку «Программы»:\n\n%@\n\nПосле переноса они продолжат запускаться и работать как обычно. Когда понадобится обновление, сначала верните их на этот Mac через AppPorts, обновите и снова перенесите."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "หลังจากย้ายแอปเหล่านี้ไปยังที่จัดเก็บข้อมูลภายนอก ตัวอัปเดตในแอปจะขอให้ย้ายกลับไปยังโฟลเดอร์ Applications ก่อน:\n\n%@\n\nหลังย้ายแล้วยังเปิดและใช้งานได้ตามปกติ เมื่อต้องการอัปเดตภายหลัง ให้ย้ายกลับมายัง Mac เครื่องนี้ด้วย AppPorts อัปเดต แล้วค่อยย้ายออกไปอีกครั้ง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu uygulamalar harici depolamaya taşındıktan sonra, uygulama içi güncelleyici önce Uygulamalar klasörüne geri taşınmalarını ister:\n\n%@\n\nTaşındıktan sonra normal şekilde açılıp çalışmaya devam ederler. Güncelleme gerektiğinde AppPorts ile bu Mac’e geri taşıyıp güncelleyin ve sonra yeniden dışarı taşıyın."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sau khi chuyển các ứng dụng sau ra bộ nhớ ngoài, trình cập nhật trong ứng dụng sẽ yêu cầu chuyển về thư mục Ứng dụng trước:\n\n%@\n\nChúng vẫn mở và hoạt động bình thường sau khi chuyển. Khi cần cập nhật sau này, hãy dùng AppPorts chuyển về máy Mac này để cập nhật rồi chuyển ra lại."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以下应用迁移到外部存储后，应用内更新会要求先移回“应用程序”文件夹：\n\n%@\n\n迁移后仍可正常启动和使用；后续需要更新时，请先通过 AppPorts 迁回本机完成更新，再重新迁出。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以下應用遷移到外接儲存空間後，應用內更新會要求先移回「應用程式」資料夾：\n\n%@\n\n遷移後仍可正常啟動與使用；後續需要更新時，請先透過 AppPorts 遷回本機完成更新，再重新遷出。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "以下應苚遷到外部儲蒧後，應苚內浭新會要求先移囙「應苚程式」資米夾：\n\n%@\n\n遷完仍可正常啟動使苚；後續需浭新時，先透過 AppPorts 遷囙本機浭新完再重遷出。"
+          }
+        }
+      }
+    },
+    "WorkBuddy 数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بيانات WorkBuddy"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠺⠕⠗⠅⠠⠃⠥⠙⠙⠽ ⠠⠙⠁⠞⠁"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy-Daten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy Data"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datumoj de WorkBuddy"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datos de WorkBuddy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Données WorkBuddy"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy डेटा"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data WorkBuddy"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dati di WorkBuddy"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy データ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 데이터"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy-gegevens"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dane WorkBuddy"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dados do WorkBuddy"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Данные WorkBuddy"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ข้อมูล WorkBuddy"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy Verileri"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu WorkBuddy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 資料"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 數魪"
+          }
+        }
+      }
+    },
+    "WorkBuddy 运行时、插件与本地会话数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بيئات تشغيل WorkBuddy والإضافات وبيانات الجلسات المحلية"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠺⠕⠗⠅⠠⠃⠥⠙⠙⠽ ⠗⠥⠝⠞⠊⠍⠑⠎⠂ ⠏⠇⠥⠛⠊⠝⠎⠂ ⠁⠝⠙ ⠇⠕⠉⠁⠇ ⠎⠑⠎⠎⠊⠕⠝ ⠙⠁⠞⠁"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy-Laufzeitumgebungen, Plugins und lokale Sitzungsdaten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy runtimes, plugins, and local session data"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rultempaj medioj, kromaĵoj kaj lokaj seancodatumoj de WorkBuddy"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entornos de ejecución, complementos y datos de sesión locales de WorkBuddy"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Environnements d’exécution, extensions et données de session locales de WorkBuddy"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy रनटाइम, प्लग-इन और स्थानीय सत्र डेटा"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runtime, plugin, dan data sesi lokal WorkBuddy"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambienti di esecuzione, plugin e dati delle sessioni locali di WorkBuddy"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy のランタイム、プラグイン、ローカルセッションデータ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 런타임, 플러그인 및 로컬 세션 데이터"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy-runtimes, plug-ins en lokale sessiegegevens"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Środowiska uruchomieniowe, wtyczki i lokalne dane sesji WorkBuddy"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambientes de execução, plugins e dados de sessão locais do WorkBuddy"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Среды выполнения, плагины и локальные данные сессий WorkBuddy"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รันไทม์ ปลั๊กอิน และข้อมูลเซสชันในเครื่องของ WorkBuddy"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy çalışma zamanları, eklentiler ve yerel oturum verileri"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Môi trường thực thi, plugin và dữ liệu phiên cục bộ của WorkBuddy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 运行时、插件与本地会话数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 執行階段、外掛程式與本機工作階段資料"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 運行時、插件與本機對話數魪"
+          }
+        }
+      }
+    },
+    "WorkBuddy 会校验目录与插件是否为符号链接，仅支持挂载迁移（APFS 盘使用 APFS 卷，非 APFS 盘使用稀疏磁盘镜像）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتحقق WorkBuddy مما إذا كانت المجلدات والإضافات روابط رمزية، لذلك يدعم ترحيل الربط فقط (وحدة تخزين APFS على أقراص APFS، وصورة قرص متفرقة على الأقراص الأخرى)."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠺⠕⠗⠅⠠⠃⠥⠙⠙⠽ ⠧⠑⠗⠊⠋⠊⠑⠎ ⠞⠓⠁⠞ ⠊⠞⠎ ⠙⠊⠗⠑⠉⠞⠕⠗⠊⠑⠎ ⠁⠝⠙ ⠏⠇⠥⠛⠊⠝⠎ ⠁⠗⠑ ⠝⠕⠞ ⠎⠽⠍⠇⠊⠝⠅⠎⠂ ⠎⠕ ⠕⠝⠇⠽ ⠍⠕⠥⠝⠞ ⠍⠊⠛⠗⠁⠞⠊⠕⠝ ⠊⠎ ⠎⠥⠏⠏⠕⠗⠞⠑⠙ ⠐⠣⠠⠁⠠⠏⠠⠋⠠⠎ ⠧⠕⠇⠥⠍⠑ ⠕⠝ ⠠⠁⠠⠏⠠⠋⠠⠎ ⠙⠗⠊⠧⠑⠎⠂ ⠎⠏⠁⠗⠎⠑ ⠃⠥⠝⠙⠇⠑ ⠊⠍⠁⠛⠑ ⠕⠝ ⠕⠞⠓⠑⠗ ⠙⠗⠊⠧⠑⠎⠐⠜⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy prüft, ob Verzeichnisse und Plugins symbolische Links sind; daher wird nur Mount-Migration unterstützt (APFS-Volume auf APFS-Laufwerken, Sparsebundle auf anderen)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy verifies that its directories and plugins are not symlinks, so only mount migration is supported (APFS volume on APFS drives, sparse bundle image on other drives)."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy kontrolas, ĉu dosierujoj kaj kromaĵoj estas simbolaj ligiloj, do nur muntomigrado estas subtenata (APFS-volumo sur APFS-diskoj, maldensa bildo sur aliaj)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy comprueba si sus directorios y complementos son enlaces simbólicos, por lo que solo admite migración por montaje (volumen APFS en discos APFS e imagen dispersa en otros)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy vérifie que ses dossiers et extensions ne sont pas des liens symboliques ; seule la migration par montage est prise en charge (volume APFS sur disque APFS, image sparse bundle sinon)."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy जाँचता है कि उसकी निर्देशिकाएँ और प्लग-इन सिमलिंक तो नहीं हैं, इसलिए केवल माउंट माइग्रेशन समर्थित है (APFS ड्राइव पर APFS वॉल्यूम, अन्य ड्राइव पर स्पार्स डिस्क इमेज)।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy memeriksa apakah direktori dan plugin berupa tautan simbolik, sehingga hanya migrasi kait yang didukung (volume APFS di drive APFS, sparse bundle di drive lain)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy verifica che cartelle e plugin non siano link simbolici, quindi è supportata solo la migrazione con mount (volume APFS su dischi APFS, sparse bundle su altri dischi)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy はディレクトリとプラグインがシンボリックリンクでないことを検証するため、マウント移行のみ対応しています（APFS ドライブは APFS ボリューム、その他はスパースディスクイメージ）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy는 디렉터리와 플러그인이 심볼릭 링크인지 확인하므로 마운트 마이그레이션만 지원됩니다(APFS 드라이브는 APFS 볼륨, 그 외는 스파스 디스크 이미지)."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy controleert of mappen en plug-ins geen symbolische links zijn; daarom wordt alleen aankoppelmigratie ondersteund (APFS-volume op APFS-schijven, sparse bundle op andere)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy sprawdza, czy katalogi i wtyczki nie są dowiązaniami symbolicznymi, dlatego obsługiwana jest wyłącznie migracja przez montowanie (wolumin APFS lub rzadki obraz dysku)."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O WorkBuddy verifica se os diretórios e plugins não são ligações simbólicas, por isso apenas a migração por montagem é suportada (volume APFS em discos APFS, sparse bundle noutros)."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy проверяет, что каталоги и плагины не являются символическими ссылками, поэтому поддерживается только миграция монтированием (том APFS или разреженный образ диска)."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy ตรวจสอบว่าโฟลเดอร์และปลั๊กอินเป็นลิงก์สัญลักษณ์หรือไม่ จึงรองรับเฉพาะการย้ายแบบเมานต์ (โวลุ่ม APFS บนไดรฟ์ APFS และอิมเมจดิสก์แบบ sparse บนไดรฟ์อื่น)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy dizinlerin ve eklentilerin sembolik bağlantı olup olmadığını denetlediği için yalnızca bağlama geçişi desteklenir (APFS disklerde APFS birimi, diğerlerinde seyrek disk görüntüsü)."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy kiểm tra thư mục và plugin có phải liên kết tượng trưng không, nên chỉ hỗ trợ di chuyển dạng gắn kết (ổ APFS dùng phân vùng APFS, ổ khác dùng ảnh đĩa thưa)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 会校验目录与插件是否为符号链接，仅支持挂载迁移（APFS 盘使用 APFS 卷，非 APFS 盘使用稀疏磁盘镜像）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 會校驗目錄與外掛程式是否為符號連結，僅支援掛載遷移（APFS 磁碟使用 APFS 卷宗，非 APFS 磁碟使用稀疏磁碟映像）"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "WorkBuddy 會驗目錄跟插件係毋係符號連結，僅支援掛載遷（APFS 盤苚 APFS 卷，非 APFS 盤苚稀疏磁碟鏡像）"
+          }
+        }
+      }
+    },
+    "该目录下存在已迁移的子目录，请先还原后再迁移根目录" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يحتوي هذا المجلد على مجلدات فرعية تم ترحيلها مسبقًا. أرجعها أولًا قبل ترحيل المجلد الجذر."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠊⠎ ⠙⠊⠗⠑⠉⠞⠕⠗⠽ ⠉⠕⠝⠞⠁⠊⠝⠎ ⠁⠇⠗⠑⠁⠙⠽ ⠍⠊⠛⠗⠁⠞⠑⠙ ⠎⠥⠃⠙⠊⠗⠑⠉⠞⠕⠗⠊⠑⠎⠲ ⠠⠗⠑⠎⠞⠕⠗⠑ ⠞⠓⠑⠍ ⠋⠊⠗⠎⠞ ⠃⠑⠋⠕⠗⠑ ⠍⠊⠛⠗⠁⠞⠊⠝⠛ ⠞⠓⠑ ⠗⠕⠕⠞ ⠙⠊⠗⠑⠉⠞⠕⠗⠽⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieses Verzeichnis enthält bereits migrierte Unterordner. Stelle sie zuerst wieder her, bevor du das Stammverzeichnis migrierst."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This directory contains already migrated subdirectories. Restore them first before migrating the root directory."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĉi tiu dosierujo enhavas jam migritajn subdosierujojn. Restarigu ilin antaŭ ol migri la radikan dosierujon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este directorio contiene subdirectorios ya migrados. Restáuralos primero antes de migrar el directorio raíz."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce dossier contient des sous-dossiers déjà migrés. Restaurez-les d’abord avant de migrer le dossier racine."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस निर्देशिका में पहले से माइग्रेट की गई उप-निर्देशिकाएँ मौजूद हैं। रूट निर्देशिका को माइग्रेट करने से पहले उन्हें वापस लाएँ।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direktori ini berisi subdirektori yang sudah dimigrasi. Pulihkan terlebih dahulu sebelum memigrasi direktori root."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa cartella contiene sottocartelle già migrate. Ripristinale prima di migrare la cartella radice."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このディレクトリには移行済みのサブディレクトリがあります。ルートディレクトリを移行する前に、まず復元してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 디렉터리 안에 이미 마이그레이션된 하위 디렉터리가 있습니다. 루트 디렉터리를 마이그레이션하기 전에 먼저 복원하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze map bevat al gemigreerde submappen. Zet ze eerst terug voordat je de hoofdmap migreert."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ten katalog zawiera już zmigrowane podkatalogi. Najpierw je przywróć, zanim zmigrujesz katalog główny."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este diretório contém subdiretórios já migrados. Restaure-os primeiro antes de migrar o diretório raiz."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В этом каталоге есть уже перенесённые подкаталоги. Сначала восстановите их, прежде чем переносить корневой каталог."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไดเรกทอรีนี้มีไดเรกทอรีย่อยที่ย้ายแล้ว โปรดกู้คืนก่อนที่จะย้ายไดเรกทอรีหลัก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu dizin zaten taşınmış alt dizinler içeriyor. Kök dizini taşımadan önce lütfen bunları geri yükleyin."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thư mục này có các thư mục con đã được di chuyển. Hãy khôi phục chúng trước khi di chuyển thư mục gốc."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该目录下存在已迁移的子目录，请先还原后再迁移根目录"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此目錄下存在已遷移的子目錄，請先還原後再遷移根目錄"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "該目錄下存在巳遷嘅子目錄，請先還原後再遷根目錄"
+          }
+        }
+      }
+    },
+    "Qoder 数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بيانات Qoder"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠟⠕⠙⠑⠗ ⠠⠙⠁⠞⠁"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder-Daten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder Data"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datumoj de Qoder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datos de Qoder"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Données Qoder"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder डेटा"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data Qoder"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dati di Qoder"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder データ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder 데이터"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder-gegevens"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dane Qoder"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dados do Qoder"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Данные Qoder"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ข้อมูล Qoder"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder Verileri"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu Qoder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder 数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder 資料"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder 數魪"
+          }
+        }
+      }
+    },
+    "Qoder 国际版运行时、插件与会话数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بيئات تشغيل Qoder العالمي والإضافات وبيانات الجلسات"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠟⠕⠙⠑⠗ ⠠⠛⠇⠕⠃⠁⠇ ⠗⠥⠝⠞⠊⠍⠑⠎⠂ ⠏⠇⠥⠛⠊⠝⠎⠂ ⠁⠝⠙ ⠎⠑⠎⠎⠊⠕⠝ ⠙⠁⠞⠁"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laufzeitumgebungen, Plugins und Sitzungsdaten von Qoder (Global)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder Global runtimes, plugins, and session data"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rultempaj medioj, kromaĵoj kaj seancodatumoj de Qoder Global"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entornos de ejecución, complementos y datos de sesión de Qoder Global"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Environnements d’exécution, extensions et données de session de Qoder Global"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder Global रनटाइम, प्लग-इन और सत्र डेटा"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runtime, plugin, dan data sesi Qoder Global"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambienti di esecuzione, plugin e dati delle sessioni di Qoder Global"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder 国際版のランタイム、プラグイン、セッションデータ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder 글로벌 버전 런타임, 플러그인 및 세션 데이터"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runtimes, plug-ins en sessiegegevens van Qoder Global"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Środowiska uruchomieniowe, wtyczki i dane sesji Qoder Global"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambientes de execução, plugins e dados de sessão do Qoder Global"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Среды выполнения, плагины и данные сессий Qoder Global"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รันไทม์ ปลั๊กอิน และข้อมูลเซสชันของ Qoder Global"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder Global çalışma zamanları, eklentiler ve oturum verileri"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Môi trường thực thi, plugin và dữ liệu phiên của Qoder Global"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder 国际版运行时、插件与会话数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder 國際版執行階段、外掛程式與工作階段資料"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder 國際版運行時、插件與對話數魪"
+          }
+        }
+      }
+    },
+    "Qoder CN 数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بيانات Qoder CN"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠟⠕⠙⠑⠗ ⠠⠉⠠⠝ ⠠⠙⠁⠞⠁"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder-CN-Daten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder CN Data"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datumoj de Qoder CN"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datos de Qoder CN"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Données Qoder CN"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder CN डेटा"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Data Qoder CN"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dati di Qoder CN"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder CN データ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder CN 데이터"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder CN-gegevens"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dane Qoder CN"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dados do Qoder CN"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Данные Qoder CN"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ข้อมูล Qoder CN"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder CN Verileri"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dữ liệu Qoder CN"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder CN 数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder CN 資料"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder CN 數魪"
+          }
+        }
+      }
+    },
+    "Qoder CN 国内版运行时、插件与会话数据" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بيئات تشغيل Qoder CN والإضافات وبيانات الجلسات"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠟⠕⠙⠑⠗ ⠠⠉⠠⠝ ⠗⠥⠝⠞⠊⠍⠑⠎⠂ ⠏⠇⠥⠛⠊⠝⠎⠂ ⠁⠝⠙ ⠎⠑⠎⠎⠊⠕⠝ ⠙⠁⠞⠁"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laufzeitumgebungen, Plugins und Sitzungsdaten von Qoder CN (Festlandchina)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder CN runtimes, plugins, and session data"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rultempaj medioj, kromaĵoj kaj seancodatumoj de Qoder CN"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entornos de ejecución, complementos y datos de sesión de Qoder CN"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Environnements d’exécution, extensions et données de session de Qoder CN"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder CN रनटाइम, प्लग-इन और सत्र डेटा"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runtime, plugin, dan data sesi Qoder CN"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambienti di esecuzione, plugin e dati delle sessioni di Qoder CN"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder CN 中国版のランタイム、プラグイン、セッションデータ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder CN 중국 버전 런타임, 플러그인 및 세션 데이터"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Runtimes, plug-ins en sessiegegevens van Qoder CN"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Środowiska uruchomieniowe, wtyczki i dane sesji Qoder CN"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ambientes de execução, plugins e dados de sessão do Qoder CN"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Среды выполнения, плагины и данные сессий Qoder CN"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รันไทม์ ปลั๊กอิน และข้อมูลเซสชันของ Qoder CN"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder CN çalışma zamanları, eklentiler ve oturum verileri"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Môi trường thực thi, plugin và dữ liệu phiên của Qoder CN"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder CN 国内版运行时、插件与会话数据"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder CN 國內版執行階段、外掛程式與工作階段資料"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qoder CN 國內版運行時、插件與對話數魪"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

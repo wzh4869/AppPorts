@@ -124,8 +124,34 @@ actor DataDirScanner {
         refreshMountRecords(scope: .allPaths)
         volumeStateCache.removeAll(keepingCapacity: true)
 
-        let sortedResults = Self.knownDotFolders
+        let migratedLegacyItems = Self.legacyMigratedDotFolders
             .compactMap { evaluateKnownDotFolder($0, externalRootURL: externalRootURL) }
+            .filter { item in
+                guard item.status != DataDirStatus.parentRestricted else { return false }
+                return item.status != DataDirStatus.local
+                    || item.hasManagedLinkRecord
+                    || item.hasMountTransferRecord
+                    || item.recoveryOperationID != nil
+            }
+        let migratedLegacyPaths = migratedLegacyItems.map { $0.path.standardizedFileURL.path }
+
+        let activeItems = Self.knownDotFolders
+            .compactMap { evaluateKnownDotFolder($0, externalRootURL: externalRootURL) }
+            .map { item -> DataDirItem in
+                guard item.status == DataDirStatus.local else { return item }
+                let parentPath = item.path.standardizedFileURL.path
+                let hasMigratedLegacyChild = migratedLegacyPaths.contains { legacyPath in
+                    DataPathTopology.relationship(parentPath, legacyPath) == .ancestor
+                }
+                guard hasMigratedLegacyChild else { return item }
+                var blocked = item
+                blocked.isMigratable = false
+                blocked.nonMigratableReason = "该目录下存在已迁移的子目录，请先还原后再迁移根目录".localized
+                blocked.symlinkMigrationBlockedReason = nil
+                return blocked
+            }
+
+        let sortedResults = (activeItems + migratedLegacyItems)
             .sorted { $0.priority < $1.priority }
 
         AppLogger.shared.logContext(
@@ -178,11 +204,13 @@ actor DataDirScanner {
         }
 
         if entryExists {
-            if entry.checksEscapingRelativeSymlinks,
-               item.isMigratable,
-               item.status == DataDirStatus.local,
-               Self.hasEscapingRelativeSymlink(in: targetURL) {
-                item.symlinkMigrationBlockedReason = "该目录包含指向相邻目录的相对链接，仅支持挂载迁移".localized
+            if item.isMigratable, item.status == DataDirStatus.local {
+                if let blockedReason = entry.symlinkMigrationBlockedReason {
+                    item.symlinkMigrationBlockedReason = blockedReason.localized
+                } else if entry.checksEscapingRelativeSymlinks,
+                          Self.hasEscapingRelativeSymlink(in: targetURL) {
+                    item.symlinkMigrationBlockedReason = "该目录包含指向相邻目录的相对链接，仅支持挂载迁移".localized
+                }
             }
             return item
         }
@@ -191,7 +219,8 @@ actor DataDirScanner {
             return nil
         }
 
-        if let externalRootURL,
+        if entry.symlinkMigrationBlockedReason == nil,
+           let externalRootURL,
            let externalPath = ExternalDirectoryNaming.findExistingItemPath(
                itemName: item.path.lastPathComponent,
                for: .tools,

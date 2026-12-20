@@ -1349,6 +1349,14 @@ struct AppMigrationService {
         }
     }
 
+    /// 返回迁出后需要迁回本机才能完成应用内更新的真实应用包（例如 WorkBuddy）。
+    func moveBackUpdateNoticeBundles(for app: AppItem) -> [URL] {
+        migrationBundles(for: app).filter { url in
+            guard case .success(let identity) = AppIdentityResolver.resolve(at: url) else { return false }
+            return AppUpdateRoute.detectMechanism(identity) == .known(.moveBackToUpdate)
+        }
+    }
+
     private func migrationBundles(for app: AppItem) -> [URL] {
         guard app.usesFolderOperation else { return [app.path] }
         let children = (try? fileManager.contentsOfDirectory(at: app.path,

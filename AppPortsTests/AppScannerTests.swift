@@ -242,7 +242,7 @@ final class AppScannerTests: XCTestCase {
             ("com.aone.keka", sparkle2, true), ("uk.co.bzwrd.macperfmonitor", sparkle2, true),
             ("com.portkiller.app", sparkle2, true), ("com.qoder.app", shipIt, true),
             ("ai.opencode.desktop", shipIt, true), ("com.deepseek.dsh", shipIt, false),
-            ("com.tencent.workbuddy.mac", shipIt, false), ("com.github.GitHubClient", shipIt, false),
+            ("com.github.GitHubClient", shipIt, false),
             ("example.unverified", sparkle2, false)
         ]
         for (id, helper, _) in samples {
@@ -254,12 +254,28 @@ final class AppScannerTests: XCTestCase {
             try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
             try createScannerStub(at: w.localAppsURL.appendingPathComponent(app.lastPathComponent), pointingTo: app, bundleID: id)
         }
+        let workBuddyApp = w.externalRootURL.appendingPathComponent("com.tencent.workbuddy.mac.app")
+        try createAppBundle(at: workBuddyApp, payloadSize: 16, bundleID: "com.tencent.workbuddy.mac")
+        let workBuddyShipIt = workBuddyApp.appendingPathComponent("Contents/Frameworks").appendingPathComponent(shipIt)
+        try fileManager.createDirectory(at: workBuddyShipIt.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data([1]).write(to: workBuddyShipIt)
+        try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: workBuddyShipIt.path)
+        try createScannerStub(at: w.localAppsURL.appendingPathComponent(workBuddyApp.lastPathComponent), pointingTo: workBuddyApp, bundleID: "com.tencent.workbuddy.mac")
+
         let rows = await scanner.scanLocalApps(at: w.localAppsURL, runningAppURLs: [])
         for (id, helper, native) in samples {
             let row = try XCTUnwrap(rows.first { $0.path.lastPathComponent == id + ".app" })
             XCTAssertEqual(row.updateRoute.availability(in: .init(guardian: .disabled)), native ? .inApp : .guardianDisabled, id)
             XCTAssertEqual(row.updateRoute.availability(in: .init(guardian: .unavailable)), native ? .inApp : .guardianUnavailable, id)
             XCTAssertEqual(row.updateRoute.availability(in: .init(guardian: .ready)), helper == shipIt ? .shipIt : .inApp, id)
+        }
+        let workBuddyRow = try XCTUnwrap(rows.first { $0.path.lastPathComponent == "com.tencent.workbuddy.mac.app" })
+        XCTAssertEqual(workBuddyRow.updateRoute, .moveBackToUpdate)
+        for guardian in [UpdateRecommendationContext.Guardian.disabled, .unavailable, .ready] {
+            let availability = workBuddyRow.updateRoute.availability(in: .init(guardian: guardian))
+            XCTAssertEqual(availability, .moveBackToUpdate)
+            XCTAssertEqual(availability.badgeTitle, "需迁回")
+            XCTAssertFalse(availability.isAvailable)
         }
         let helper = w.externalRootURL.appendingPathComponent("com.colliderli.iina.app/Contents/Frameworks/" + sparkle2)
         try fileManager.setAttributes([.posixPermissions: 0o644], ofItemAtPath: helper.path)

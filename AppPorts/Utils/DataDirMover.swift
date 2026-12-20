@@ -498,7 +498,7 @@ actor DataDirMover {
         if let inferred = inferredBundleIdentifier(local) {
             return inferred
         }
-        return DataDirScanner.knownDotFolders.first(where: {
+        return DataDirScanner.allKnownDotFoldersForMetadata.first(where: {
             homeDir.appendingPathComponent($0.relativePath).standardizedFileURL.path == path
         })?.associatedAppBundleIdentifiers.first
     }

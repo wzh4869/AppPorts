@@ -121,6 +121,36 @@ extension DataDirScanner {
             appNames: ["Antigravity IDE.app"]
         ),
         .migratable(
+            ".workbuddy",
+            name: "WorkBuddy 数据",
+            priority: .optional,
+            description: "WorkBuddy 运行时、插件与本地会话数据",
+            symlinkMigrationBlockedReason: "WorkBuddy 会校验目录与插件是否为符号链接，仅支持挂载迁移（APFS 盘使用 APFS 卷，非 APFS 盘使用稀疏磁盘镜像）",
+            bundleIDs: ["com.tencent.workbuddy.mac"],
+            appNames: ["WorkBuddy.app"]
+        ),
+        .migratable(
+            ".qoder",
+            name: "Qoder 数据",
+            priority: .optional,
+            description: "Qoder 国际版运行时、插件与会话数据",
+            bundleIDs: ["com.qoder.app"],
+            appNames: ["Qoder.app"]
+        ),
+        .migratable(
+            ".qoder-cn",
+            name: "Qoder CN 数据",
+            priority: .optional,
+            description: "Qoder CN 国内版运行时、插件与会话数据",
+            bundleIDs: ["com.qodercn.app"],
+            appNames: ["Qoder CN.app"]
+        ),
+    ]
+
+    /// 曾作为独立子目录收录、现已收敛到父根目录的历史工具目录条目。
+    /// 仅当检测到老用户已有迁移/挂载/软链记录时展示以便还原，同时阻止父目录重叠迁移。
+    static let legacyMigratedDotFolders: [KnownDotFolder] = [
+        .migratable(
             ".workbuddy/binaries",
             name: "WorkBuddy 运行时",
             priority: .optional,
@@ -137,6 +167,9 @@ extension DataDirScanner {
             appNames: ["WorkBuddy.app"]
         ),
     ]
+
+    /// 包含主清单与历史兼容子目录的元数据全集，供遗留数据卷识别、旧目录整理与运行态校验查询。
+    static let allKnownDotFoldersForMetadata: [KnownDotFolder] = knownDotFolders + legacyMigratedDotFolders
 
     // MARK: - 编辑器与自动化浏览器
 

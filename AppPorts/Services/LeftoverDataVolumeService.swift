@@ -191,7 +191,7 @@ enum LeftoverDataVolumeService {
         transfers: [DataTransferRecord],
         cleanups: [ContainerCleanupRecord],
         preservedMaterials: [DataTransferMaterial],
-        knownDotFolders: [KnownDotFolder] = DataDirScanner.knownDotFolders,
+        knownDotFolders: [KnownDotFolder] = DataDirScanner.allKnownDotFoldersForMetadata,
         homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
         presence: InstalledAppPresenceSnapshot,
         isMountPoint: (URL) -> Bool = { DiskUtility.isMountPoint($0) },
