@@ -35,6 +35,7 @@ extension DataDirScanner {
         .migratable("Library/Caches/pip", name: "pip 下载缓存", priority: .optional, description: "pip 下载的包缓存"),
         .migratable("Library/Caches/Homebrew", name: "Homebrew 下载缓存", priority: .optional, description: "Homebrew 下载过的安装包"),
         .migratable("Library/Caches/Yarn", name: "Yarn 缓存", priority: .optional, description: "Yarn 下载缓存"),
+        .migratable("Library/Caches/pnpm", name: "pnpm 缓存", priority: .optional, description: "pnpm 元数据与 dlx 临时缓存"),
     ]
 
     // MARK: - AI 模型与语料
@@ -218,6 +219,14 @@ extension DataDirScanner {
             priority: .critical,
             description: "多个命令行工具的配置目录，包含硬编码路径",
             reason: "该目录包含绝对路径配置，整体迁移可能导致工具配置失效"
+        ),
+        // Note: pnpm store 只读展示与清理引导决策见 .agents/notes/implemented/feature/2026-12-20-pnpm-store-只读展示与清理引导.md
+        .restricted(
+            "Library/pnpm/store",
+            name: "pnpm 包仓库",
+            priority: .optional,
+            description: "pnpm 全局依赖仓库，建议先运行 pnpm store prune 清理无用缓存",
+            reason: "pnpm 依赖仓库需与项目同盘共享文件，迁至外置盘会导致内盘装包退化为完整拷贝，建议运行 pnpm store prune 清理无用缓存"
         ),
     ]
 }

@@ -2815,6 +2815,64 @@ final class DataDirScannerTests: XCTestCase {
         }
     }
 
+    func testPnpmStoreIsReadOnlyWithCleanupGuidanceAndPnpmCacheIsMigratable() async throws {
+        let registered = Set(DataDirScanner.knownDotFolderRelativePaths)
+        XCTAssertTrue(registered.contains("Library/pnpm/store"))
+        XCTAssertTrue(registered.contains("Library/Caches/pnpm"))
+
+        // Case 1: Both local directories exist -> store is read-only & excluded from reclaimable space; cache is migratable.
+        do {
+            let workspace = try makeWorkspace()
+            defer { cleanupWorkspace(workspace.rootURL) }
+            let storeURL = workspace.homeURL.appendingPathComponent("Library/pnpm/store")
+            let cacheURL = workspace.homeURL.appendingPathComponent("Library/Caches/pnpm")
+            try fileManager.createDirectory(at: storeURL, withIntermediateDirectories: true)
+            try fileManager.createDirectory(at: cacheURL, withIntermediateDirectories: true)
+
+            let scanner = DataDirScanner(
+                homeDir: workspace.homeURL,
+                mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("scanner-records.plist"))
+            )
+            let items = await scanner.scanKnownDotFolders()
+            let itemsByPath = Dictionary(uniqueKeysWithValues: items.map { ($0.path.standardizedFileURL.path, $0) })
+
+            var storeItem = try XCTUnwrap(itemsByPath[storeURL.standardizedFileURL.path])
+            XCTAssertEqual(storeItem.status, DataDirStatus.local)
+            XCTAssertFalse(storeItem.isMigratable)
+            XCTAssertTrue(storeItem.isMigrationUnsupported)
+            XCTAssertTrue(storeItem.description.contains("pnpm store prune"))
+            XCTAssertTrue(try XCTUnwrap(storeItem.nonMigratableReason).contains("pnpm store prune"))
+            storeItem.sizeBytes = 10_000_000
+            storeItem.size = "10 MB"
+
+            var cacheItem = try XCTUnwrap(itemsByPath[cacheURL.standardizedFileURL.path])
+            XCTAssertEqual(cacheItem.status, DataDirStatus.local)
+            XCTAssertTrue(cacheItem.isMigratable)
+            XCTAssertFalse(cacheItem.requiresMountMigration)
+            XCTAssertNil(cacheItem.symlinkMigrationBlockedReason)
+            cacheItem.sizeBytes = 2_000_000
+            cacheItem.size = "2 MB"
+
+            let summary = DataDirSpaceSummary(items: [storeItem, cacheItem], allItems: [storeItem, cacheItem])
+            XCTAssertEqual(summary.reclaimableBytes, 2_000_000)
+        }
+
+        // Case 2: Restricted Library/pnpm/store absent locally but external tools dir has a folder named "store" -> never offers pendingRelink.
+        do {
+            let workspace = try makeWorkspace()
+            defer { cleanupWorkspace(workspace.rootURL) }
+            let externalTools = workspace.externalRootURL.appendingPathComponent(ExternalDirectoryNaming.targetDirectoryName(for: .tools))
+            try fileManager.createDirectory(at: externalTools.appendingPathComponent("store"), withIntermediateDirectories: true)
+            let scanner = DataDirScanner(
+                homeDir: workspace.homeURL,
+                mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("records.plist"))
+            )
+            let items = await scanner.scanKnownDotFolders(externalRootURL: workspace.externalRootURL)
+            let storePath = workspace.homeURL.appendingPathComponent("Library/pnpm/store").standardizedFileURL.path
+            XCTAssertFalse(items.contains { $0.path.standardizedFileURL.path == storePath })
+        }
+    }
+
     func testStrictAppDataMatchingRejectsCrossAppFalsePositivesAndKeepsVendorPaths() async throws {
         let workspace = try makeWorkspace()
         defer { cleanupWorkspace(workspace.rootURL) }

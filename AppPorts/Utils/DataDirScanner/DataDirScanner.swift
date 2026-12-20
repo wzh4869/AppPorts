@@ -219,7 +219,8 @@ actor DataDirScanner {
             return nil
         }
 
-        if entry.symlinkMigrationBlockedReason == nil,
+        if entry.isMigratable,
+           entry.symlinkMigrationBlockedReason == nil,
            let externalRootURL,
            let externalPath = ExternalDirectoryNaming.findExistingItemPath(
                itemName: item.path.lastPathComponent,

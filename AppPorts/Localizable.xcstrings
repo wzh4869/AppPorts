@@ -279692,6 +279692,691 @@
           }
         }
       }
+    },
+    "pnpm 缓存" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ذاكرة pnpm المؤقتة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠏⠝⠏⠍ ⠠⠉⠁⠉⠓⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm-Cache"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm Cache"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm-kaŝmemoro"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caché de pnpm"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache pnpm"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm कैश"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Singgahan pnpm"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache pnpm"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm キャッシュ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 캐시"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm-cache"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pamięć podręczna pnpm"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache do pnpm"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кэш pnpm"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แคช pnpm"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm önbelleği"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bộ nhớ đệm pnpm"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 缓存"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 快取"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 緩邨"
+          }
+        }
+      }
+    },
+    "pnpm 元数据与 dlx 临时缓存" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "بيانات pnpm الوصفية وذاكرة dlx المؤقتة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠏⠝⠏⠍ ⠍⠑⠞⠁⠙⠁⠞⠁ ⠁⠝⠙ ⠞⠑⠍⠏⠕⠗⠁⠗⠽ ⠙⠇⠭ ⠉⠁⠉⠓⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm-Metadaten und temporärer dlx-Cache"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm metadata and temporary dlx cache"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metadatumoj de pnpm kaj provizora dlx-kaŝmemoro"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metadatos de pnpm y caché temporal de dlx"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Métadonnées pnpm et cache temporaire dlx"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm मेटाडेटा और अस्थायी dlx कैश"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metadata pnpm dan singgahan sementara dlx"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metadati pnpm e cache temporanea dlx"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm のメタデータと dlx 一時キャッシュ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 메타데이터 및 dlx 임시 캐시"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm-metadata en tijdelijke dlx-cache"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metadane pnpm i tymczasowa pamięć podręczna dlx"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metadados do pnpm e cache temporário do dlx"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Метаданные pnpm и временный кэш dlx"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เมตาดาตาของ pnpm และแคชชั่วคราวของ dlx"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm üst verileri ve geçici dlx önbelleği"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siêu dữ liệu pnpm và bộ nhớ đệm tạm của dlx"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 元数据与 dlx 临时缓存"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 中繼資料與 dlx 暫存快取"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 元數魪與 dlx 臨時緩邨"
+          }
+        }
+      }
+    },
+    "pnpm 包仓库" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مخزن حزم pnpm"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠏⠝⠏⠍ ⠠⠏⠁⠉⠅⠁⠛⠑ ⠠⠎⠞⠕⠗⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm-Paket-Store"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm Package Store"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm-pakaĵdeponejo"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Almacén de paquetes pnpm"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dépôt de paquets pnpm"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm पैकेज स्टोर"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Penyimpanan Paket pnpm"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivio pacchetti pnpm"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm パッケージストア"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 패키지 스토어"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm-pakketopslag"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Magazyn pakietów pnpm"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repositório de pacotes pnpm"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хранилище пакетов pnpm"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คลังแพ็กเกจ pnpm"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm Paket Deposu"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kho gói pnpm"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 包仓库"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 套件儲存庫"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 包倉厙"
+          }
+        }
+      }
+    },
+    "pnpm 全局依赖仓库，建议先运行 pnpm store prune 清理无用缓存" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مخزن تبعيات pnpm العام. يُنصح بتشغيل pnpm store prune أولًا لإزالة الحزم غير المستخدمة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠛⠇⠕⠃⠁⠇ ⠏⠝⠏⠍ ⠏⠁⠉⠅⠁⠛⠑ ⠎⠞⠕⠗⠑⠲ ⠠⠗⠥⠝ ⠏⠝⠏⠍ ⠎⠞⠕⠗⠑ ⠏⠗⠥⠝⠑ ⠋⠊⠗⠎⠞ ⠞⠕ ⠗⠑⠍⠕⠧⠑ ⠥⠝⠥⠎⠑⠙ ⠏⠁⠉⠅⠁⠛⠑⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Globaler pnpm-Paket-Store. Führe zuerst pnpm store prune aus, um ungenutzte Pakete zu entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Global pnpm package store. Run pnpm store prune first to remove unused packages"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĝenerala pakaĵdeponejo de pnpm. Unue rulu pnpm store prune por forigi neuzatajn pakaĵojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Almacén global de paquetes pnpm. Ejecuta primero pnpm store prune para eliminar paquetes sin usar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dépôt global de paquets pnpm. Exécutez d’abord pnpm store prune pour supprimer les paquets inutilisés"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "वैश्विक pnpm पैकेज स्टोर। अनुपयोगी पैकेज हटाने के लिए पहले pnpm store prune चलाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Penyimpanan paket global pnpm. Jalankan pnpm store prune terlebih dahulu untuk menghapus paket yang tidak terpakai"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivio globale dei pacchetti pnpm. Esegui prima pnpm store prune per rimuovere i pacchetti inutilizzati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm グローバルパッケージストア。不要なキャッシュは先に pnpm store prune で整理してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 전역 패키지 스토어. 먼저 pnpm store prune을 실행해 미사용 캐시를 정리하세요"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Globale pnpm-pakketopslag. Voer eerst pnpm store prune uit om ongebruikte pakketten te verwijderen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Globalny magazyn pakietów pnpm. Najpierw uruchom pnpm store prune, aby usunąć nieużywane pakiety"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Repositório global de pacotes pnpm. Execute pnpm store prune primeiro para remover pacotes não utilizados"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Глобальное хранилище пакетов pnpm. Сначала выполните pnpm store prune для очистки неиспользуемых пакетов"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คลังแพ็กเกจส่วนกลางของ pnpm แนะนำให้รัน pnpm store prune เพื่อล้างแพ็กเกจที่ไม่ได้ใช้ก่อน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genel pnpm paket deposu. Kullanılmayan paketleri temizlemek için önce pnpm store prune çalıştırın"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kho gói toàn cục của pnpm. Hãy chạy pnpm store prune trước để dọn các gói không còn dùng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 全局依赖仓库，建议先运行 pnpm store prune 清理无用缓存"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 全域相依套件儲存庫，建議先執行 pnpm store prune 清理無用快取"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 全侷依賴倉厙，建議先運行 pnpm store prune 清理無用緩邨"
+          }
+        }
+      }
+    },
+    "pnpm 依赖仓库需与项目同盘共享文件，迁至外置盘会导致内盘装包退化为完整拷贝，建议运行 pnpm store prune 清理无用缓存" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يجب أن يبقى مخزن pnpm على نفس وحدة التخزين مع مشاريعك لمشاركة الملفات؛ نقله إلى قرص خارجي يجعل التثبيت المحلي ينسخ الملفات بالكامل. شغّل pnpm store prune لإزالة الحزم غير المستخدمة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠑ ⠏⠝⠏⠍ ⠎⠞⠕⠗⠑ ⠍⠥⠎⠞ ⠎⠞⠁⠽ ⠕⠝ ⠞⠓⠑ ⠎⠁⠍⠑ ⠧⠕⠇⠥⠍⠑ ⠁⠎ ⠽⠕⠥⠗ ⠏⠗⠕⠚⠑⠉⠞⠎ ⠞⠕ ⠎⠓⠁⠗⠑ ⠋⠊⠇⠑⠎⠆ ⠍⠕⠧⠊⠝⠛ ⠊⠞ ⠞⠕ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠎⠞⠕⠗⠁⠛⠑ ⠉⠁⠥⠎⠑⠎ ⠇⠕⠉⠁⠇ ⠊⠝⠎⠞⠁⠇⠇⠎ ⠞⠕ ⠋⠁⠇⠇ ⠃⠁⠉⠅ ⠞⠕ ⠋⠥⠇⠇ ⠉⠕⠏⠊⠑⠎⠲ ⠠⠗⠥⠝ ⠏⠝⠏⠍ ⠎⠞⠕⠗⠑ ⠏⠗⠥⠝⠑ ⠞⠕ ⠗⠑⠍⠕⠧⠑ ⠥⠝⠥⠎⠑⠙ ⠏⠁⠉⠅⠁⠛⠑⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der pnpm-Store muss auf demselben Volume wie deine Projekte bleiben, um Dateien zu teilen; das Auslagern auf externe Laufwerke erzwingt vollständige Kopien bei lokalen Installationen. Führe pnpm store prune aus, um ungenutzte Pakete zu entfernen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The pnpm store must stay on the same volume as your projects to share files; moving it to external storage causes local installs to fall back to full copies. Run pnpm store prune to remove unused packages"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La pnpm-deponejo devas resti sur la sama volumo kiel viaj projektoj por kunhavi dosierojn; movi ĝin al ekstera disko devigas lokajn instalojn fari plenajn kopiojn. Rulu pnpm store prune por forigi neuzatajn pakaĵojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El almacén de pnpm debe permanecer en el mismo volumen que tus proyectos para compartir archivos; moverlo a almacenamiento externo hace que las instalaciones locales realicen copias completas. Ejecuta pnpm store prune para eliminar paquetes sin usar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le dépôt pnpm doit rester sur le même volume que vos projets pour partager les fichiers ; le déplacer sur un disque externe force des copies complètes lors des installations locales. Exécutez pnpm store prune pour supprimer les paquets inutilisés"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "फ़ाइलें साझा करने के लिए pnpm स्टोर को आपके प्रोजेक्ट्स के समान वॉल्यूम पर रहना चाहिए; इसे बाहरी ड्राइव पर ले जाने से स्थानीय इंस्टॉल पूर्ण कॉपी में बदल जाते हैं। अनुपयोगी पैकेज हटाने के लिए pnpm store prune चलाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Penyimpanan pnpm harus berada di volume yang sama dengan proyek Anda agar bisa berbagi file; memindahkannya ke penyimpanan eksternal membuat instalasi lokal menyalin file secara penuh. Jalankan pnpm store prune untuk menghapus paket yang tidak terpakai"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’archivio pnpm deve restare sullo stesso volume dei tuoi progetti per condividere i file; spostarlo su un disco esterno costringe le installazioni locali a eseguire copie complete. Esegui pnpm store prune per rimuovere i pacchetti inutilizzati"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm ストアはプロジェクトと同じボリュームでファイルを共有する必要があります。外付けディスクへ移すとローカルでのインストールがフルコピーに劣化するため、pnpm store prune で不要なキャッシュを整理してください"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 스토어는 프로젝트와 같은 볼륨에 있어야 파일을 공유할 수 있습니다. 외장 디스크로 옮기면 로컬 설치가 전체 복사로 저하되므로 pnpm store prune으로 미사용 캐시를 정리하세요"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De pnpm-opslag moet op hetzelfde volume blijven als je projecten om bestanden te delen; verplaatsen naar externe opslag dwingt lokale installaties tot volledige kopieën. Voer pnpm store prune uit om ongebruikte pakketten te verwijderen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Magazyn pnpm musi pozostać na tym samym woluminie co projekty, aby współdzielić pliki; przeniesienie go na dysk zewnętrzny spowoduje pełne kopiowanie przy lokalnej instalacji. Uruchom pnpm store prune, aby usunąć nieużywane pakiety"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O repositório pnpm precisa ficar no mesmo volume dos projetos para compartilhar arquivos; movê-lo para armazenamento externo faz instalações locais copiarem tudo por completo. Execute pnpm store prune para remover pacotes não utilizados"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хранилище pnpm должно находиться на одном томе с проектами для общего использования файлов; перенос на внешний диск заставит локальные установки выполнять полное копирование. Выполните pnpm store prune для очистки неиспользуемых пакетов"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คลัง pnpm ต้องอยู่บนโวลุ่มเดียวกับโปรเจกต์เพื่อแชร์ไฟล์ การย้ายไปยังไดรฟ์ภายนอกจะทำให้การติดตั้งบนเครื่องเปลี่ยนเป็นการคัดลอกไฟล์เต็มรูปแบบ แนะนำให้รัน pnpm store prune เพื่อล้างแพ็กเกจที่ไม่ได้ใช้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm deposunun dosyaları paylaşabilmesi için projelerinizle aynı birimde kalması gerekir; harici diske taşımak yerel kurulumların tam kopyaya düşmesine yol açar. Kullanılmayan paketleri temizlemek için pnpm store prune çalıştırın"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kho pnpm cần nằm cùng ổ đĩa với dự án để chia sẻ tệp; chuyển sang ổ ngoài sẽ khiến cài đặt cục bộ phải sao chép toàn bộ. Hãy chạy pnpm store prune để dọn các gói không còn dùng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 依赖仓库需与项目同盘共享文件，迁至外置盘会导致内盘装包退化为完整拷贝，建议运行 pnpm store prune 清理无用缓存"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 相依套件儲存庫需與專案同磁碟共用檔案，移至外接磁碟會導致內接磁碟安裝套件退化為完整複製，建議執行 pnpm store prune 清理無用快取"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "pnpm 依賴倉厙需與項目同盤共享文件，遷至外置盤會導致內盤裝包退化為完整拷貝，建議運行 pnpm store prune 清理無用緩邨"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
