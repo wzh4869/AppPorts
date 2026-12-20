@@ -442,7 +442,7 @@
 				INFOPLIST_FILE = Tools/DockTilePlugin/AppPorts-Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "AppPorts 需要控制 Finder 来弹出外置硬盘。";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2025-2026 Shimoko.com/wzh4869 and contributors. All rights reserved.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2025-2026 Shimoko.com/wzh4869 and contributors.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
@@ -480,7 +480,7 @@
 				INFOPLIST_FILE = Tools/DockTilePlugin/AppPorts-Info.plist;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSAppleEventsUsageDescription = "AppPorts 需要控制 Finder 来弹出外置硬盘。";
-				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2025-2026 Shimoko.com/wzh4869 and contributors. All rights reserved.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2025-2026 Shimoko.com/wzh4869 and contributors.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",

@@ -201,7 +201,7 @@ Thanks to the following named sponsors (kept in sync with `sponsors.json`; anony
 
 ## 📄 License & Policies
 
-This project is open-source under the [Apache License 2.0](LICENSE).
+This project is open-source under the [GNU General Public License v3.0 or later](LICENSE) (`GPL-3.0-or-later`).
 
 See also: [Privacy Policy](PRIVACY.md) · [Security Policy](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 

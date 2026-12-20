@@ -4,23 +4,17 @@ AppPorts 的實現與文件使用了以下專案。使用或分發時，請遵�
 
 ## AppPorts {#section-1}
 
-AppPorts 使用 [Apache License 2.0](https://github.com/wzh4869/AppPorts/blob/main/LICENSE)。應用圖示由本專案製作。許可全文與 [NOTICE](https://github.com/wzh4869/AppPorts/blob/main/NOTICE)（版權歸屬：AppPorts © 2025–2026 shimoko.com）隨應用程式一起散布，原始碼副本分別為儲存庫根目錄的 `LICENSE` 和 `NOTICE`；應用程式「關於」視窗中的「Apache License 2.0」連結指向儲存庫中的同一份文字。
+AppPorts 使用 [GNU General Public License v3.0 or later](https://github.com/wzh4869/AppPorts/blob/main/LICENSE)（`GPL-3.0-or-later`）。版權歸屬為 AppPorts © 2025–2026 shimoko.com 及貢獻者，應用圖示由本專案製作。完整的 GNU GPLv3 許可全文隨應用程式一起散布，原始碼副本位於儲存庫根目錄的 `LICENSE`；應用程式「關於」視窗中的「GNU GPL v3.0 or later」連結指向儲存庫中的同一份文字。
 
-::: figure 在「關於 AppPorts」的「版權與授權」中，可分別開啟 Apache License 2.0、第三方授權說明和隱私政策。
+::: figure 在「關於 AppPorts」的「版權與授權」中，可分別開啟 GNU GPL v3.0 or later、第三方授權說明和隱私政策。
 ![關於視窗的版權與授權](image:about-licenses)
 :::
 
-## 參考與使用的第三方專案 {#section-2}
+## 參考的第三方專案 {#section-2}
 
-目錄體積掃描等實現參考了 [Pearcleaner](https://github.com/alienator88/Pearcleaner)。它以 **Apache 2.0 with Commons Clause** 釋出，這是原始碼可見的 fair-code 許可，並非 OSI 認可的開源許可。
+目錄體積掃描與更新事件觸發等設計思路參考了 [Pearcleaner](https://github.com/alienator88/Pearcleaner)（例如不對目錄使用 Spotlight 估算體積、透過事件觸發檢查更新日誌）。Pearcleaner 以 **Apache 2.0 with Commons Clause** 釋出（原始碼可見的 fair-code 許可，並非 OSI 認可的開源許可）。
 
-除 Apache 2.0 條款外，Commons Clause 還禁止“銷售”以該軟體功能為主要價值的產品或服務。使用時需保留完整許可證，包括：
-
-```text
-Software: Pearcleaner
-License: Apache 2.0 with Commons Clause
-Licensor: alienator88
-```
+AppPorts **未包含、複製或複用任何 Pearcleaner 原始碼**；目前目錄體積遍歷由本專案使用原生 `getattrlistbulk` 獨立實現。此處僅作設計思路致謝與來源說明。
 
 ## 應用內的第三方程式碼 {#third-party-code}
 

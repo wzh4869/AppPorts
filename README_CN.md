@@ -201,7 +201,7 @@ AppPorts 完全免费、开源、无广告，项目由个人在业余时间维�
 
 ## 📄 许可证与政策
 
-本项目基于 [Apache License 2.0](LICENSE) 开源。
+本项目基于 [GNU General Public License v3.0 or later](LICENSE)（`GPL-3.0-or-later`）开源。
 
 相关文档：[隐私政策](PRIVACY.md) · [安全政策](SECURITY.md) · [行为准则](CODE_OF_CONDUCT.md)
 
