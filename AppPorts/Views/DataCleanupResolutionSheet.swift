@@ -9,6 +9,7 @@ struct DataCleanupResolutionSheet: View {
     var title: String = "处理异常".localized
     var onShowAll: (() -> Void)?
     var onRetryAll: (() -> Void)?
+    var onCleanupAllRetained: (([UUID]) -> Void)? = nil
     let onRetry: (UUID) -> Void
     let onChanged: () -> Void
     let onPermissions: () -> Void
@@ -73,9 +74,19 @@ struct DataCleanupResolutionSheet: View {
             if let errorMessage {
                 Text(verbatim: errorMessage).font(AppDialogTypography.body).foregroundStyle(.red).textSelection(.enabled)
             }
+            let cleanableRetainedIDs = visibleTransfers
+                .filter(\.isDataSwitchComplete)
+                .map(\.id)
             HStack {
                 if let onShowAll {
                     Button("查看全部待处理项".localized, action: onShowAll)
+                }
+                if let onCleanupAllRetained, !cleanableRetainedIDs.isEmpty {
+                    Button(cleanableRetainedIDs.count > 1 ? "一键清理全部旧副本".localized : "一键清理旧副本".localized) {
+                        dismiss()
+                        onCleanupAllRetained(cleanableRetainedIDs)
+                    }
+                    .buttonStyle(.borderedProminent)
                 }
                 if let onRetryAll, !pendingCleanups.isEmpty || !remountInterventions.isEmpty || preservedMaterials.contains(where: { $0.recoveryRecord != nil }) {
                     Button("重试所有待处理项".localized) { dismiss(); onRetryAll() }

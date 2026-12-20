@@ -388,7 +388,8 @@ struct OverviewAndCompactTests {
         let model = OverviewDashboardModel(
             store: store,
             isMountPoint: { _ in false },
-            agentReadyProvider: { false }
+            agentReadyProvider: { false },
+            lowSpaceEvaluator: { _ in false }
         )
         model.refresh(externalDriveURL: drive, externalApps: [signatureApp], legacyImageRecord: nil)
         try await waitForRefresh(model)
@@ -1704,6 +1705,565 @@ struct OverviewAndCompactTests {
         } else {
             Issue.record("Expected expandSparseImage action")
         }
+    }
+
+    @MainActor
+    @Test("Low external space threshold covers small drives and avoids premature alerts on large drives")
+    func lowExternalSpaceThresholdCoversSmallAndLargeDrives() {
+        let gib: Int64 = 1_073_741_824
+        // 64 GiB drive: 5 GiB (< 10 GiB) -> low; 12 GiB (18.75%) -> ok
+        #expect(OverviewDashboardModel.isExternalSpaceLow(StorageSpaceSnapshot(total: 64 * gib, available: 5 * gib)))
+        #expect(!OverviewDashboardModel.isExternalSpaceLow(StorageSpaceSnapshot(total: 64 * gib, available: 12 * gib)))
+        // 256 GiB drive: 20 GiB (7.8% < 10% and < 50 GiB) -> low; 30 GiB (11.7%) -> ok
+        #expect(OverviewDashboardModel.isExternalSpaceLow(StorageSpaceSnapshot(total: 256 * gib, available: 20 * gib)))
+        #expect(!OverviewDashboardModel.isExternalSpaceLow(StorageSpaceSnapshot(total: 256 * gib, available: 30 * gib)))
+        // 4 TB drive: 300 GiB (7.5% but >= 50 GiB) -> NOT low; 40 GiB (< 10% and < 50 GiB) -> low
+        #expect(!OverviewDashboardModel.isExternalSpaceLow(StorageSpaceSnapshot(total: 4096 * gib, available: 300 * gib)))
+        #expect(OverviewDashboardModel.isExternalSpaceLow(StorageSpaceSnapshot(total: 4096 * gib, available: 40 * gib)))
+        // 100 GiB drive: 9 GiB (< 10 GiB) -> low
+        #expect(OverviewDashboardModel.isExternalSpaceLow(StorageSpaceSnapshot(total: 100 * gib, available: 9 * gib)))
+    }
+
+    @Test("Pending app transfers surface one-click cleanup, recovery sheet, and multi-drive attention dot")
+    @MainActor
+    func pendingAppTransfersSurfaceOneClickCleanupAndMultiDriveDot() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewAppTransfer-\(UUID().uuidString)", isDirectory: true)
+        let driveA = root.appendingPathComponent("DriveA", isDirectory: true)
+        let driveB = root.appendingPathComponent("DriveB", isDirectory: true)
+        try FileManager.default.createDirectory(at: driveA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: driveB, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let dummyID = DataPathIdentity(device: 1, inode: 1)
+
+        var committedRecord = AppTransferRecord(
+            operationID: UUID(),
+            appName: "Xcode.app",
+            direction: .migrate,
+            usesFolderOperation: false,
+            sourcePath: "/Applications/Xcode.app",
+            destinationPath: driveA.appendingPathComponent("Xcode.app").path,
+            sourceIdentity: dummyID,
+            sourceParentIdentity: dummyID,
+            destinationParentIdentity: dummyID,
+            createdAt: Date(),
+            stagePath: root.appendingPathComponent("stageA").path,
+            portalStagePath: nil,
+            portalKind: nil,
+            protectDestination: false
+        )
+        committedRecord.committedAt = Date()
+        committedRecord.phase = .committed
+
+        let otherDriveRecord = AppTransferRecord(
+            operationID: UUID(),
+            appName: "Docker.app",
+            direction: .migrate,
+            usesFolderOperation: false,
+            sourcePath: "/Applications/Docker.app",
+            destinationPath: driveB.appendingPathComponent("Docker.app").path,
+            sourceIdentity: dummyID,
+            sourceParentIdentity: dummyID,
+            destinationParentIdentity: dummyID,
+            createdAt: Date(),
+            stagePath: root.appendingPathComponent("stageB").path,
+            portalStagePath: nil,
+            portalKind: nil,
+            protectDestination: false
+        )
+
+        let regA = RegisteredExternalDrive(id: "drive-a", path: driveA.path, displayName: "DriveA")
+        let regB = RegisteredExternalDrive(id: "drive-b", path: driveB.path, displayName: "DriveB")
+
+        let model = OverviewDashboardModel(
+            store: store,
+            agentReadyProvider: { true },
+            liveAPFSVolumeDiscoverer: { _ in [] },
+            appTransferInventoryProvider: {
+                AppTransferStore.Inventory(records: [committedRecord, otherDriveRecord], issues: [])
+            }
+        )
+
+        // Focusing DriveA: committed record only -> one-click cleanup primary + details secondary, and DriveB gets dot.
+        model.refresh(
+            externalDriveURL: driveA,
+            externalApps: [],
+            legacyImageRecord: nil,
+            registeredDrives: [regA, regB]
+        )
+        try await waitForRefresh(model)
+
+        let itemA = try #require(model.attentionItems.first(where: { $0.kind == .appTransferPending }))
+        #expect(itemA.action == .cleanupAllAppTransfers([committedRecord.operationID]))
+        #expect(itemA.secondaryAction == .openAppTransferRecoverySheet)
+        #expect(model.otherDriveAttentionIDs.contains("drive-b"))
+
+        // Focusing DriveB: uncommitted record -> recovery sheet primary, and DriveA gets dot.
+        model.refresh(
+            externalDriveURL: driveB,
+            externalApps: [],
+            legacyImageRecord: nil,
+            registeredDrives: [regA, regB]
+        )
+        try await waitForRefresh(model)
+
+        let itemB = try #require(model.attentionItems.first(where: { $0.kind == .appTransferPending }))
+        #expect(itemB.action == .openAppTransferRecoverySheet)
+        #expect(itemB.secondaryAction == nil)
+        #expect(model.otherDriveAttentionIDs.contains("drive-a"))
+    }
+
+    @Test("Pure retained data copies offer one-click cleanup and kept copies expose retained cleanup IDs")
+    @MainActor
+    func pendingDataRetainedCopiesOfferOneClickCleanup() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewDataCleanup-\(UUID().uuidString)", isDirectory: true)
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let baseline = try PropertyListSerialization.data(
+            fromPropertyList: [String: Any](),
+            format: .binary,
+            options: 0
+        )
+
+        var pendingTransfer = DataTransferRecord(
+            mode: .symlink,
+            direction: .migrate,
+            appName: "WeChat",
+            dataDirType: "custom",
+            originalPath: root.appendingPathComponent("local-wechat").path,
+            activePath: root.appendingPathComponent("local-wechat").path,
+            destinationPath: drive.appendingPathComponent("wechat").path,
+            backupPath: root.appendingPathComponent("local-wechat.bak").path,
+            sourceIdentity: DataPathIdentity(device: 1, inode: 10)
+        )
+        try store.beginTransfer(pendingTransfer)
+        pendingTransfer.phase = .copying
+        try store.updateTransfer(pendingTransfer)
+        pendingTransfer.phase = .verified
+        pendingTransfer.destinationIdentity = DataPathIdentity(device: 2, inode: 11)
+        pendingTransfer.baseline = baseline
+        try store.updateTransfer(pendingTransfer)
+        pendingTransfer.phase = .switching
+        try store.updateTransfer(pendingTransfer)
+        pendingTransfer.phase = .awaitingUserVerification
+        pendingTransfer.recoverableReason = "permission denied"
+        try store.updateTransfer(pendingTransfer)
+
+        var keptTransfer = DataTransferRecord(
+            mode: .symlink,
+            direction: .migrate,
+            appName: "Slack",
+            dataDirType: "custom",
+            originalPath: root.appendingPathComponent("local-slack").path,
+            activePath: root.appendingPathComponent("local-slack").path,
+            destinationPath: drive.appendingPathComponent("slack").path,
+            backupPath: root.appendingPathComponent("local-slack.bak").path,
+            sourceIdentity: DataPathIdentity(device: 1, inode: 20)
+        )
+        try store.beginTransfer(keptTransfer)
+        keptTransfer.phase = .copying
+        try store.updateTransfer(keptTransfer)
+        keptTransfer.phase = .verified
+        keptTransfer.destinationIdentity = DataPathIdentity(device: 2, inode: 21)
+        keptTransfer.baseline = baseline
+        try store.updateTransfer(keptTransfer)
+        keptTransfer.phase = .switching
+        try store.updateTransfer(keptTransfer)
+        keptTransfer.phase = .awaitingUserVerification
+        try store.updateTransfer(keptTransfer)
+        try store.setCleanupDisposition(.keep, expected: keptTransfer)
+
+        let model = OverviewDashboardModel(
+            store: store,
+            agentReadyProvider: { true },
+            liveAPFSVolumeDiscoverer: { _ in [] }
+        )
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+
+        let ledgerItem = try #require(model.attentionItems.first(where: { $0.kind == .pendingLedger }))
+        #expect(ledgerItem.action == .cleanupPendingDataTransfers([pendingTransfer.id]))
+        #expect(ledgerItem.secondaryAction == .openPendingRecoverySheet)
+
+        let retainedCat = try #require(model.categories.first(where: { $0.kind == .retainedBackups }))
+        #expect(retainedCat.retainedCleanupOperationIDs == [keptTransfer.id])
+    }
+
+    @Test("Update guardian attention surfaces only when external apps exist and guardian reports an issue")
+    @MainActor
+    func updateGuardianNotReadySurfacesOnlyWithExternalApps() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewGuardian-\(UUID().uuidString)", isDirectory: true)
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let model = OverviewDashboardModel(
+            store: store,
+            agentReadyProvider: { true },
+            liveAPFSVolumeDiscoverer: { _ in [] },
+            updateGuardianIssueProvider: { .notReady }
+        )
+
+        // No external apps -> no guardian warning.
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+        #expect(!model.attentionItems.map(\.kind).contains(.updateGuardianNotReady))
+
+        // With external app -> guardian warning appears and links to Settings.
+        let app = AppItem(
+            name: "Cursor.app",
+            path: drive.appendingPathComponent("Cursor.app"),
+            status: "已链接",
+            isSystemApp: false,
+            isRunning: false,
+            sizeBytes: 1_500_000_000
+        )
+        model.refresh(externalDriveURL: drive, externalApps: [app], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+        let item = try #require(model.attentionItems.first(where: { $0.kind == .updateGuardianNotReady }))
+        #expect(item.action == .openSettings)
+    }
+
+    @Test("Per-item APFS volume sizes, symlink sizes, and app overflow populate sorted detail items")
+    @MainActor
+    func perItemAPFSAndSymlinkSizesAndAppOverflowPopulateSortedDetails() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewPerItemSizes-\(UUID().uuidString)", isDirectory: true)
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let uuidSmall = "11111111-2222-3333-4444-555555555555"
+        let uuidLarge = "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE"
+        try store.upsert(ContainerMountRecord(
+            appName: "Alpha.app",
+            bundleIdentifier: "com.example.alpha",
+            dataDirType: "containers",
+            mountPointPath: root.appendingPathComponent("alpha-mp").path,
+            volumeUUID: uuidSmall,
+            volumeName: "AppPorts-Alpha",
+            externalRootPath: drive.path
+        ))
+        try store.upsert(ContainerMountRecord(
+            appName: "Beta.app",
+            bundleIdentifier: "com.example.beta",
+            dataDirType: "containers",
+            mountPointPath: root.appendingPathComponent("beta-mp").path,
+            volumeUUID: uuidLarge,
+            volumeName: "AppPorts-Beta",
+            externalRootPath: drive.path
+        ))
+
+        let linkSmallPath = drive.appendingPathComponent("SmallLink").path
+        let linkLargePath = drive.appendingPathComponent("LargeLink").path
+        try store.upsertManagedLink(ManagedDataLinkRecord(
+            operationID: UUID(),
+            originalPath: root.appendingPathComponent("orig-small").path,
+            destinationPath: linkSmallPath,
+            destinationIdentity: DataPathIdentity(device: 2, inode: 101),
+            appName: "Custom",
+            dataDirType: "custom"
+        ))
+        try store.upsertManagedLink(ManagedDataLinkRecord(
+            operationID: UUID(),
+            originalPath: root.appendingPathComponent("orig-large").path,
+            destinationPath: linkLargePath,
+            destinationIdentity: DataPathIdentity(device: 2, inode: 102),
+            appName: "Custom",
+            dataDirType: "custom"
+        ))
+
+        let apps = (1...15).map { idx in
+            AppItem(
+                name: "App\(idx).app",
+                path: drive.appendingPathComponent("App\(idx).app"),
+                status: "已链接",
+                isSystemApp: false,
+                isRunning: false,
+                sizeBytes: Int64(idx) * 1_000_000_000
+            )
+        }
+
+        let normSmall = DiskEjectionController.standardizedPath(linkSmallPath)
+        let normLarge = DiskEjectionController.standardizedPath(linkLargePath)
+        let model = OverviewDashboardModel(
+            store: store,
+            isMountPoint: { _ in true },
+            agentReadyProvider: { true },
+            liveAPFSVolumeDiscoverer: { _ in [] },
+            apfsVolumeUsageMapProvider: { _, _ in
+                [uuidSmall: 5_000_000_000, uuidLarge: 25_000_000_000]
+            },
+            directorySizeMapProvider: { _ in
+                [normSmall: 2_000_000_000, normLarge: 9_000_000_000]
+            }
+        )
+
+        model.refresh(externalDriveURL: drive, externalApps: apps, legacyImageRecord: nil)
+        try await waitForRefresh(model)
+
+        // Wait briefly for the async storageBreakdownTask to populate per-item sizes.
+        for _ in 0..<100 {
+            let apfs = model.categories.first(where: { $0.kind == .apfsVolumes })
+            let sym = model.categories.first(where: { $0.kind == .symlinks })
+            if apfs?.items.first?.sizeBytes != nil && sym?.items.first?.sizeBytes != nil {
+                break
+            }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+
+        let appsCat = try #require(model.categories.first(where: { $0.kind == .apps }))
+        #expect(appsCat.items.count == 5)
+        #expect(appsCat.overflowCount == 10)
+        #expect(appsCat.items.first?.title == "App15.app")
+        #expect(appsCat.items.first?.sizeBytes == 15_000_000_000)
+        #expect(appsCat.items.first?.launchURL != nil)
+
+        let apfsCat = try #require(model.categories.first(where: { $0.kind == .apfsVolumes }))
+        #expect(apfsCat.items.count == 2)
+        #expect(apfsCat.items[0].volumeUUID == uuidLarge)
+        #expect(apfsCat.items[0].sizeBytes == 25_000_000_000)
+        #expect(apfsCat.items[1].volumeUUID == uuidSmall)
+        #expect(apfsCat.items[1].sizeBytes == 5_000_000_000)
+
+        let symCat = try #require(model.categories.first(where: { $0.kind == .symlinks }))
+        #expect(symCat.items.count == 2)
+        #expect(symCat.items[0].sizeBytes == 9_000_000_000)
+        #expect(symCat.items[1].sizeBytes == 2_000_000_000)
+    }
+
+    @Test("Low external space attention routes to leftover cleanup, sparse compact, or Finder reveal")
+    @MainActor
+    func lowExternalSpaceAttentionRoutesToBestRecoveryAction() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewLowSpaceRoute-\(UUID().uuidString)", isDirectory: true)
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let app = AppItem(
+            name: "Heavy.app",
+            path: drive.appendingPathComponent("Heavy.app"),
+            status: "已链接",
+            isSystemApp: false,
+            isRunning: false,
+            sizeBytes: 10_000_000_000
+        )
+
+        // 1. Only external apps -> routes to revealInFinder(drive)
+        let modelFinder = OverviewDashboardModel(
+            store: store,
+            agentReadyProvider: { true },
+            liveAPFSVolumeDiscoverer: { _ in [] },
+            lowSpaceEvaluator: { _ in true }
+        )
+        modelFinder.refresh(externalDriveURL: drive, externalApps: [app], legacyImageRecord: nil)
+        try await waitForRefresh(modelFinder)
+        let finderItem = try #require(modelFinder.attentionItems.first(where: { $0.kind == .lowExternalSpace }))
+        #expect(finderItem.action == .revealInFinder(drive))
+
+        // 2. With sparse image -> routes to compactSparseImage
+        let sparseImage = drive.appendingPathComponent("AppPorts.sparsebundle", isDirectory: true)
+        try FileManager.default.createDirectory(at: sparseImage, withIntermediateDirectories: true)
+        let sparseMountPoint = root.appendingPathComponent("SparseMount", isDirectory: true)
+        try FileManager.default.createDirectory(at: sparseMountPoint, withIntermediateDirectories: true)
+        try store.upsert(ContainerMountRecord(
+            appName: "WeChat",
+            bundleIdentifier: "com.tencent.xinWeChat",
+            dataDirType: "containers",
+            mountPointPath: sparseMountPoint.path,
+            volumeUUID: UUID().uuidString.uppercased(),
+            volumeName: "AppPorts-WeChat",
+            externalRootPath: drive.path,
+            backingEngine: .sparseBundle,
+            imagePath: sparseImage.path,
+            imageHealth: .clean
+        ))
+        let modelSparse = OverviewDashboardModel(
+            store: store,
+            isMountPoint: { _ in true },
+            agentReadyProvider: { true },
+            liveAPFSVolumeDiscoverer: { _ in [] },
+            lowSpaceEvaluator: { _ in true }
+        )
+        modelSparse.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(modelSparse)
+        let sparseItem = try #require(modelSparse.attentionItems.first(where: { $0.kind == .lowExternalSpace }))
+        if case .compactSparseImage = sparseItem.action {
+            // expected
+        } else {
+            Issue.record("Expected compactSparseImage action, got \(sparseItem.action)")
+        }
+    }
+
+    @Test("Live local symlink discovery detects pre-index symlinks without touching external volumes and deduplicates ledger entries")
+    @MainActor
+    func liveLocalSymlinkDiscoveryDetectsLegacySymlinksAndDeduplicates() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewLiveSymlinks-\(UUID().uuidString)", isDirectory: true)
+        let fakeHome = root.appendingPathComponent("Home", isDirectory: true)
+        let appSupport = fakeHome.appendingPathComponent("Library/Application Support", isDirectory: true)
+        let caches = fakeHome.appendingPathComponent("Library/Caches", isDirectory: true)
+        try FileManager.default.createDirectory(at: appSupport, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: caches, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        // Symlinks point to non-existent `/Volumes/TestDisk/...` paths to prove discovery works offline with zero volume I/O.
+        let targetDrive = URL(fileURLWithPath: "/Volumes/TestDisk/appdisks")
+        let otherDriveDest = "/Volumes/OtherDisk/appdisks/Application Support/OtherApp"
+        let codeLink = appSupport.appendingPathComponent("Code")
+        let cacheLink = caches.appendingPathComponent("DemoCache")
+        let otherLink = appSupport.appendingPathComponent("OtherApp")
+        let localLink = appSupport.appendingPathComponent("LocalLink")
+
+        try FileManager.default.createSymbolicLink(
+            atPath: codeLink.path,
+            withDestinationPath: "/Volumes/TestDisk/appdisks/Application Support/Code"
+        )
+        try FileManager.default.createSymbolicLink(
+            atPath: cacheLink.path,
+            withDestinationPath: "/Volumes/TestDisk/appdisks/Caches/DemoCache"
+        )
+        try FileManager.default.createSymbolicLink(
+            atPath: otherLink.path,
+            withDestinationPath: otherDriveDest
+        )
+        try FileManager.default.createSymbolicLink(
+            atPath: localLink.path,
+            withDestinationPath: "/tmp/not-external"
+        )
+
+        let discovered = OverviewDashboardModel.discoverLiveExternalSymlinks(
+            for: targetDrive,
+            targetVolumeRoot: "/Volumes/TestDisk",
+            homeDirectory: fakeHome,
+            customLocalPaths: []
+        )
+        #expect(discovered.map(\.displayName) == ["Code", "DemoCache"])
+
+        // When Code is already in managedLinks, refresh deduplicates it and includes DemoCache + per-item size.
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let recordedDest = drive.appendingPathComponent("Code").path
+        let liveDest = drive.appendingPathComponent("DemoCache").path
+        try store.upsertManagedLink(ManagedDataLinkRecord(
+            operationID: UUID(),
+            originalPath: codeLink.path,
+            destinationPath: recordedDest,
+            destinationIdentity: DataPathIdentity(device: 1, inode: 1),
+            appName: "Code",
+            dataDirType: "Application Support"
+        ))
+
+        let normRecorded = DiskEjectionController.standardizedPath(recordedDest)
+        let normLive = DiskEjectionController.standardizedPath(liveDest)
+        let model = OverviewDashboardModel(
+            store: store,
+            agentReadyProvider: { true },
+            liveAPFSVolumeDiscoverer: { _ in [] },
+            liveSymlinkDiscoverer: { _, _ in
+                [
+                    OverviewDashboardModel.LiveExternalSymlink(
+                        originalPath: codeLink.path,
+                        destinationPath: recordedDest,
+                        displayName: "Code"
+                    ),
+                    OverviewDashboardModel.LiveExternalSymlink(
+                        originalPath: cacheLink.path,
+                        destinationPath: liveDest,
+                        displayName: "DemoCache"
+                    )
+                ]
+            },
+            directorySizeMapProvider: { _ in
+                [normRecorded: 3_000_000_000, normLive: 8_000_000_000]
+            }
+        )
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+
+        for _ in 0..<100 {
+            if model.categories.first(where: { $0.kind == .symlinks })?.items.first?.sizeBytes != nil {
+                break
+            }
+            try await Task.sleep(nanoseconds: 20_000_000)
+        }
+
+        let symCat = try #require(model.categories.first(where: { $0.kind == .symlinks }))
+        #expect(symCat.count == 2)
+        #expect(symCat.items.count == 2)
+        #expect(symCat.items[0].title == "DemoCache")
+        #expect(symCat.items[0].sizeBytes == 8_000_000_000)
+        #expect(symCat.items[0].revealURL?.standardizedFileURL.path == DiskEjectionController.standardizedPath(liveDest))
+        #expect(symCat.items[0].localEntryURL?.standardizedFileURL.path == DiskEjectionController.standardizedPath(cacheLink.path))
+        #expect(symCat.items[1].title == "Code")
+        #expect(symCat.items[1].sizeBytes == 3_000_000_000)
+        #expect(symCat.items[1].localEntryURL?.standardizedFileURL.path == DiskEjectionController.standardizedPath(codeLink.path))
+        #expect(model.totalDataItemsCount == 2)
+    }
+
+    @Test("Speed benchmark result formats relative age and Overview tracks search exclusion library while respecting suppression")
+    @MainActor
+    func benchmarkRelativeAgeAndSearchExclusionDetectionRespectSuppression() async throws {
+        let now = Date()
+        let justNow = ExternalDriveSpeedBenchmark.Result(
+            writeBytesPerSecond: 600_000_000,
+            readBytesPerSecond: 700_000_000,
+            sampleBytes: 64 * 1024 * 1024,
+            measuredAt: now.addingTimeInterval(-15)
+        )
+        #expect(justNow.formattedRelativeAge(relativeTo: now, locale: Locale(identifier: "zh-Hans")) == "刚刚".localized)
+
+        let hoursAgo = ExternalDriveSpeedBenchmark.Result(
+            writeBytesPerSecond: 600_000_000,
+            readBytesPerSecond: 700_000_000,
+            sampleBytes: 64 * 1024 * 1024,
+            measuredAt: now.addingTimeInterval(-7200)
+        )
+        let ageText = hoursAgo.formattedRelativeAge(relativeTo: now, locale: Locale(identifier: "en"))
+        #expect(!ageText.isEmpty)
+        #expect(ageText != "刚刚".localized)
+
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewDriveInfo-\(UUID().uuidString)", isDirectory: true)
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let model = OverviewDashboardModel(
+            store: store,
+            agentReadyProvider: { true },
+            liveAPFSVolumeDiscoverer: { _ in [] }
+        )
+
+        // Online without AppPorts.noindex -> false
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+        #expect(model.hasSearchExclusionLibrary == false)
+
+        // Create AppPorts.noindex -> true
+        let noindexDir = AppSearchExclusionService.library(in: drive)
+        try FileManager.default.createDirectory(at: noindexDir, withIntermediateDirectories: true)
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+        #expect(model.hasSearchExclusionLibrary == true)
+
+        // When suppressed -> nil (never touches external volume)
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil, suppressVolumeAccess: true)
+        try await waitForRefresh(model)
+        #expect(model.hasSearchExclusionLibrary == nil)
     }
 
     @MainActor

@@ -26,6 +26,7 @@ extension ContentView {
             }
 
             if operationState.blocksInteraction, let operationTab,
+               !(mainTab == .overview && migrationTasks.hasUnfinishedJobs),
                mainTab != operationTab || (mainTab == .dataDirs && selectedDataDirsTab != operationDataTab) {
                 HStack(spacing: 10) {
                     Image(systemName: "arrow.triangle.2.circlepath")
@@ -64,7 +65,13 @@ extension ContentView {
                         localApps: localApps,
                         onSelectExternalDrive: { _ = openPanelForExternalDrive() },
                         onOpenAppsTab: { mainTab = .apps },
+                        onOpenDataDirsTab: {
+                            selectedDataDirsTab = .appDirs
+                            mainTab = .dataDirs
+                        },
                         onOpenSettingsTab: { mainTab = .settings },
+                        onOpenTasksTab: { mainTab = .tasks },
+                        onOpenSearchExclusion: { showSearchExclusion = true },
                         onRemountLibraryImage: {
                             AppLibraryImageController.shared.remount { mountedURL in
                                 externalDriveURL = mountedURL

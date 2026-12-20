@@ -183,6 +183,43 @@ final class OverviewAppIconCache {
         return NSWorkspace.shared.icon(for: .folder)
     }
 
+    @MainActor
+    func icon(forDetailItem item: OverviewDashboardModel.DetailItem) -> NSImage {
+        if let identifier = item.bundleIdentifier, !identifier.isEmpty,
+           let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: identifier),
+           Self.isLocalURL(url) {
+            return NSWorkspace.shared.icon(forFile: url.path)
+        }
+        if let iconPath = item.iconPath, !iconPath.isEmpty {
+            if let cached = cachedIcon(forKey: iconPath) {
+                return cached
+            }
+            if Self.isLocalURL(URL(fileURLWithPath: iconPath)),
+               FileManager.default.fileExists(atPath: iconPath) {
+                return NSWorkspace.shared.icon(forFile: iconPath)
+            }
+        }
+        switch item.iconKind {
+        case .app:
+            let appName = item.title.hasSuffix(".app") ? item.title : item.title + ".app"
+            let localApp = URL(fileURLWithPath: "/Applications").appendingPathComponent(appName)
+            if FileManager.default.fileExists(atPath: localApp.path) {
+                return NSWorkspace.shared.icon(forFile: localApp.path)
+            }
+            return NSWorkspace.shared.icon(for: .applicationBundle)
+        case .volume:
+            let owner = item.title.components(separatedBy: " · ").first ?? item.title
+            let bundleName = owner.hasSuffix(".app") ? owner : owner + ".app"
+            let localApp = URL(fileURLWithPath: "/Applications").appendingPathComponent(bundleName)
+            if FileManager.default.fileExists(atPath: localApp.path) {
+                return NSWorkspace.shared.icon(forFile: localApp.path)
+            }
+            return NSWorkspace.shared.icon(for: .folder)
+        case .symlink, .retainedBackup:
+            return NSWorkspace.shared.icon(for: .folder)
+        }
+    }
+
     // MARK: - Local cache
 
     @MainActor

@@ -1137,4 +1137,278 @@ final class AppSettingsRenderTests: XCTestCase {
             destination: output.appendingPathComponent("04-multidrive-sheets-and-popover.png")
         )
     }
+
+    @MainActor
+    func testRenderOverviewAttentionAndInteractiveDetails() async throws {
+        guard let outputDir = ProcessInfo.processInfo.environment["APPPORTS_RENDER_UI_OUTPUT"], !outputDir.isEmpty else {
+            throw XCTSkip("Set APPPORTS_RENDER_UI_OUTPUT for overview visual review")
+        }
+        LanguageManager.shared.language = "zh-Hans"
+        let output = URL(fileURLWithPath: outputDir, isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+
+        let suiteName = "com.shimoko.AppPorts.OverviewPhase12Render.\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suiteName))
+        defaults.removePersistentDomain(forName: suiteName)
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let gib: Int64 = 1_073_741_824
+        let hanoURL = URL(fileURLWithPath: "/Volumes/hano")
+        let ssd2URL = URL(fileURLWithPath: "/Volumes/SSD2-Media")
+
+        let registry = ExternalDriveRegistry(defaults: defaults)
+        let hanoReg = registry.register(url: hanoURL, displayName: "hano", volumeUUID: "HANO-UUID-01", formatHint: "APFS", probeVolume: false)
+        let ssd2Reg = registry.register(url: ssd2URL, displayName: "SSD2-Media", volumeUUID: "SSD2-UUID-02", formatHint: "exFAT", probeVolume: false)
+
+        let liveStatuses: [String: ExternalDriveLiveStatus] = [
+            hanoReg.id: ExternalDriveLiveStatus(drive: hanoReg, isOnline: true, formatLabel: "APFS", availableBytes: 42 * gib, totalBytes: 1000 * gib, isEncrypted: false),
+            ssd2Reg.id: ExternalDriveLiveStatus(drive: ssd2Reg, isOnline: true, formatLabel: "exFAT", availableBytes: 2150 * gib, totalBytes: 4000 * gib, isEncrypted: false)
+        ]
+
+        let idleStoreRoot = FileManager.default.temporaryDirectory.appendingPathComponent("OverviewPhase12RenderIdle-\(UUID())")
+        try FileManager.default.createDirectory(at: idleStoreRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: idleStoreRoot) }
+        let cleanEjection = DiskEjectionController(
+            service: DiskEjectionService(store: ContainerMountStore(fileURL: idleStoreRoot.appendingPathComponent("s.plist"))),
+            operationState: AppOperationState(notificationCenter: NotificationCenter())
+        )
+
+        let space = StorageSpaceSnapshot(total: 1000 * gib, available: 42 * gib)
+        let localSpace = StorageSpaceSnapshot(total: 512 * gib, available: 148 * gib)
+        let drive = OverviewDashboardModel.DriveSnapshot(
+            displayPath: hanoURL.path,
+            formatBadge: "APFS",
+            isOnline: true,
+            statusText: "正常在线".localized,
+            fileSystem: .apfs,
+            space: space,
+            localSpace: localSpace,
+            legacyImageRecord: nil,
+            isNetworkShare: false
+        )
+        let breakdown = OverviewDashboardModel.makeStorageBreakdown(
+            space: space,
+            appMigrationBytes: 118 * gib,
+            apfsVolumeDataBytes: 142 * gib,
+            sparseImageDataBytes: 0,
+            symlinkDataBytes: 24 * gib,
+            appCount: 18
+        )
+
+        let activeApps: [OverviewDashboardModel.ActiveExternalApp] = [
+            OverviewDashboardModel.ActiveExternalApp(pid: 1001, name: "Cursor", bundleIdentifier: nil, bundlePath: "/Volumes/hano/Cursor.app", detail: "正在从外置盘运行"),
+            OverviewDashboardModel.ActiveExternalApp(pid: 1002, name: "微信", bundleIdentifier: nil, bundlePath: nil, detail: "使用数据卷 ~/Library/Containers/com.tencent.xinWeChat/Data")
+        ]
+
+        let sampleOpID = UUID()
+        let sampleDataID = UUID()
+        let attentionItems: [OverviewDashboardModel.AttentionItem] = [
+            OverviewDashboardModel.AttentionItem(
+                kind: .appTransferPending,
+                iconName: "arrow.triangle.2.circlepath.circle",
+                title: String(format: "有 %d 项应用迁移旧副本待清理".localized, 2),
+                detail: String(format: "%@ · 应用已完成切换，旧副本或暂存目录待清理；点击可一键安全清理并释放空间".localized, "Xcode、Docker"),
+                actionTitle: "一键清理".localized,
+                action: .cleanupAllAppTransfers([sampleOpID]),
+                isActionEnabled: true,
+                isProminent: true,
+                secondaryActionTitle: "查看详情".localized,
+                secondaryAction: .openAppTransferRecoverySheet
+            ),
+            OverviewDashboardModel.AttentionItem(
+                kind: .pendingLedger,
+                iconName: "exclamationmark.triangle",
+                title: String(format: "有 %d 项数据旧副本待清理".localized, 1),
+                detail: "数据已安全切换，旧副本尚未清理完；一键清理会先核对一致性，不会强制删除有差异的文件".localized,
+                actionTitle: "一键清理".localized,
+                action: .cleanupPendingDataTransfers([sampleDataID]),
+                isActionEnabled: true,
+                isProminent: true,
+                secondaryActionTitle: "查看详情".localized,
+                secondaryAction: .openPendingRecoverySheet
+            ),
+            OverviewDashboardModel.AttentionItem(
+                kind: .lowExternalSpace,
+                iconName: "externaldrive.badge.exclamationmark",
+                title: String(format: "外置盘剩余空间较低（仅剩 %@）".localized, "42 GB"),
+                detail: "可用空间偏低，可能影响外置应用更新或稀疏映像扩容；建议清理遗留卷、回收映像空间或整理无用文件".localized,
+                actionTitle: "在 Finder 中查看".localized,
+                action: .revealInFinder(hanoURL),
+                isActionEnabled: true,
+                isProminent: false
+            ),
+            OverviewDashboardModel.AttentionItem(
+                kind: .updateGuardianNotReady,
+                iconName: "shield.slash",
+                title: "后台更新守护未就绪".localized,
+                detail: "已开启更新守护但当前未检测到后台进程，外置应用自动更新失败时可能无法及时接手".localized,
+                actionTitle: "前往设置".localized,
+                action: .openSettings,
+                isActionEnabled: true,
+                isProminent: false
+            )
+        ]
+
+        let categories: [OverviewDashboardModel.CategorySummary] = [
+            OverviewDashboardModel.CategorySummary(
+                kind: .apps,
+                title: "外置应用".localized,
+                badge: nil,
+                detail: "已从本机迁往外置存储，桌面启动无感".localized,
+                count: 18,
+                countText: String(format: "%d 个".localized, 18),
+                sizeText: "118 GB",
+                compactTarget: nil,
+                revealURL: hanoURL,
+                items: [
+                    OverviewDashboardModel.DetailItem(
+                        id: "app-1",
+                        title: "Xcode.app",
+                        subtitle: "/Volumes/hano/Applications/Xcode.app",
+                        status: "已链接".localized,
+                        sizeBytes: 42 * gib,
+                        iconKind: .app,
+                        launchURL: hanoURL.appendingPathComponent("Applications/Xcode.app"),
+                        revealURL: hanoURL.appendingPathComponent("Applications/Xcode.app"),
+                        copyPath: "/Volumes/hano/Applications/Xcode.app",
+                        isOnline: true
+                    ),
+                    OverviewDashboardModel.DetailItem(
+                        id: "app-2",
+                        title: "Docker.app",
+                        subtitle: "/Volumes/hano/Applications/Docker.app",
+                        status: "已链接".localized,
+                        sizeBytes: 14 * gib,
+                        iconKind: .app,
+                        launchURL: hanoURL.appendingPathComponent("Applications/Docker.app"),
+                        revealURL: hanoURL.appendingPathComponent("Applications/Docker.app"),
+                        copyPath: "/Volumes/hano/Applications/Docker.app",
+                        isOnline: true
+                    )
+                ],
+                overflowCount: 16
+            ),
+            OverviewDashboardModel.CategorySummary(
+                kind: .apfsVolumes,
+                title: "直连数据卷".localized,
+                badge: "物理 APFS".localized,
+                detail: "微信、Docker、Xcode 等 · 性能无损".localized,
+                count: 3,
+                countText: String(format: "%d 项".localized, 3),
+                sizeText: "142 GB",
+                compactTarget: nil,
+                revealURL: nil,
+                items: [
+                    OverviewDashboardModel.DetailItem(
+                        id: "vol-1",
+                        title: "微信 · Data",
+                        subtitle: "~/Library/Containers/com.tencent.xinWeChat/Data",
+                        status: "在线".localized,
+                        sizeBytes: 68 * gib,
+                        volumeUUID: "VOL-1",
+                        iconKind: .volume,
+                        revealURL: URL(fileURLWithPath: NSHomeDirectory() + "/Library/Containers/com.tencent.xinWeChat/Data"),
+                        isOnline: true
+                    ),
+                    OverviewDashboardModel.DetailItem(
+                        id: "vol-2",
+                        title: "Docker · Data",
+                        subtitle: "~/Library/Containers/com.docker.docker/Data",
+                        status: "在线".localized,
+                        sizeBytes: 41 * gib,
+                        volumeUUID: "VOL-2",
+                        iconKind: .volume,
+                        revealURL: URL(fileURLWithPath: NSHomeDirectory() + "/Library/Containers/com.docker.docker/Data"),
+                        isOnline: true
+                    )
+                ]
+            ),
+            OverviewDashboardModel.CategorySummary(
+                kind: .symlinks,
+                title: "快捷链接".localized,
+                badge: "符号链接".localized,
+                detail: "huggingface、.gradle 等非沙盒目录映射".localized,
+                count: 2,
+                countText: String(format: "%d 项".localized, 2),
+                sizeText: "24 GB",
+                compactTarget: nil,
+                revealURL: hanoURL,
+                items: [
+                    OverviewDashboardModel.DetailItem(
+                        id: "sym-1",
+                        title: "huggingface",
+                        subtitle: "/Volumes/hano/AppPortsData/.cache/huggingface",
+                        status: "符号链接".localized,
+                        sizeBytes: 17 * gib,
+                        iconKind: .symlink,
+                        revealURL: hanoURL.appendingPathComponent("AppPortsData/.cache/huggingface"),
+                        isOnline: true
+                    )
+                ]
+            ),
+            OverviewDashboardModel.CategorySummary(
+                kind: .retainedBackups,
+                title: "本地旧副本".localized,
+                badge: "已保留".localized,
+                detail: "确认外置数据正常后，可重新尝试清理或打开查看以释放本机空间".localized,
+                count: 1,
+                countText: String(format: "%d 项".localized, 1),
+                sizeText: nil,
+                compactTarget: nil,
+                revealURL: nil,
+                items: [],
+                overflowCount: 0,
+                retainedCleanupOperationIDs: [UUID()]
+            )
+        ]
+
+        let model = OverviewDashboardModel(defaults: defaults)
+        model.applySyntheticSnapshot(
+            drive: drive,
+            categories: categories,
+            totalAppsCount: 18,
+            totalDataItemsCount: 5,
+            attentionItems: attentionItems,
+            activeExternalApps: activeApps,
+            storageBreakdown: breakdown,
+            otherDrivesAssetCount: 4,
+            otherDriveAttentionIDs: [ssd2Reg.id],
+            driveStatusesByID: liveStatuses,
+            benchmarkResultsByTarget: [
+                hanoURL.path: ExternalDriveSpeedBenchmark.Result(
+                    writeBytesPerSecond: 1_850_000_000,
+                    readBytesPerSecond: 2_320_000_000,
+                    sampleBytes: 64 * 1024 * 1024,
+                    measuredAt: Date()
+                )
+            ]
+        )
+
+        let view = OverviewDashboardView(
+            externalDriveURL: hanoURL,
+            externalApps: [],
+            onSelectExternalDrive: {},
+            onOpenAppsTab: {},
+            onOpenSettingsTab: {},
+            onRemountLibraryImage: {},
+            onRefreshAll: {},
+            model: model,
+            diskEjection: cleanEjection,
+            driveRegistry: registry,
+            skipAutoRefresh: true,
+            hidePermissionReminder: true,
+            forcedExpandedCategories: [.apps, .apfsVolumes, .symlinks]
+        )
+
+        try await render(
+            view.environment(\.colorScheme, .light),
+            size: NSSize(width: 860, height: 1280),
+            destination: output.appendingPathComponent("overview-final-light.png")
+        )
+        try await render(
+            view.environment(\.colorScheme, .dark),
+            size: NSSize(width: 860, height: 1280),
+            destination: output.appendingPathComponent("overview-final-dark.png")
+        )
+    }
 }

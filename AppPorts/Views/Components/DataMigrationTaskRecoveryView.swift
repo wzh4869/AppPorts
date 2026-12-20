@@ -32,6 +32,7 @@ struct DataMigrationTaskRecoveryView: View {
                     remountInterventions: remountInterventions,
                     title: title, onShowAll: showingAll ? nil : { showingAll = true },
                     onRetryAll: showingAll ? { submitRetry(nil) } : nil,
+                    onCleanupAllRetained: { submitCleanupAllRetained($0) },
                     onRetry: { submitRetry($0) }, onChanged: { Task { await loadRecords() } }, onPermissions: {
                         FullDiskAccessGuide.shared.openSettings()
                     })
@@ -103,6 +104,23 @@ struct DataMigrationTaskRecoveryView: View {
                 try Task.checkCancellation()
                 return warnings.isEmpty ? nil : warnings.joined(separator: "\n\n")
             })
+    }
+
+    private func submitCleanupAllRetained(_ operationIDs: [UUID]) {
+        guard !operationIDs.isEmpty else { return }
+        MigrationTaskCenter.shared.submit(
+            title: operationIDs.count > 1 ? "一键清理全部旧副本".localized : "一键清理旧副本".localized,
+            category: job?.category ?? .appData,
+            resources: MigrationResources(paths: [], keys: ["all-file-operations"], dataOperationIDs: Set(operationIDs)),
+            operation: { _ in
+                var warnings: [String] = []
+                for id in operationIDs {
+                    try Task.checkCancellation()
+                    warnings += await OperationMaintenance.shared.runManagedDataOperations(retryOperationID: id)
+                }
+                return warnings.isEmpty ? nil : warnings.joined(separator: "\n\n")
+            }
+        )
     }
 
 }

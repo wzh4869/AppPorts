@@ -27,6 +27,20 @@ struct ExternalDriveSpeedBenchmark: Sendable {
             )
         }
 
+        func formattedRelativeAge(
+            relativeTo now: Date = Date(),
+            locale: Locale = LanguageManager.shared.formattingLocale
+        ) -> String {
+            let elapsed = now.timeIntervalSince(measuredAt)
+            if elapsed < 60 {
+                return "刚刚".localized
+            }
+            let formatter = RelativeDateTimeFormatter()
+            formatter.locale = locale
+            formatter.unitsStyle = .short
+            return formatter.localizedString(for: measuredAt, relativeTo: now)
+        }
+
         static func formatRate(_ mbPerSecond: Double) -> String {
             if mbPerSecond >= 100 {
                 return String(format: "%.0f MB/s", mbPerSecond)
