@@ -487,7 +487,7 @@ struct AboutView: View {
                     Text(verbatim: "© 2025–2026 shimoko.com")
                         .foregroundStyle(.secondary)
                     Link(destination: URL(string: "https://github.com/wzh4869/AppPorts/blob/main/LICENSE")!) {
-                        Text(verbatim: "GNU GPL v3.0 or later")
+                        Text(verbatim: "GNU General Public License v3.0")
                     }
                     Link(destination: DocumentationLink.url(page: "licenses")) {
                         Text("开放源代码许可证".localized)

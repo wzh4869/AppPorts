@@ -4,9 +4,9 @@ AppPorts and its documentation use the following projects. Follow each project's
 
 ## AppPorts {#section-1}
 
-AppPorts is licensed under the [GNU General Public License v3.0 or later](https://github.com/wzh4869/AppPorts/blob/main/LICENSE) (`GPL-3.0-or-later`). Copyright is held by AppPorts © 2025–2026 shimoko.com and contributors, and the app icon was created by this project. The full GNU GPLv3 license text ships with the app; its source copy is `LICENSE` at the repository root. The "GNU GPL v3.0 or later" link in the app's About window points to the same text in the repository.
+AppPorts is licensed under the [GNU General Public License v3.0 or later](https://github.com/wzh4869/AppPorts/blob/main/LICENSE) (`GPL-3.0-or-later`). Copyright is held by AppPorts © 2025–2026 shimoko.com and contributors, and the app icon was created by this project. The full GNU GPLv3 license text ships with the app; its source copy is `LICENSE` at the repository root. The "GNU General Public License v3.0" link in the app's About window points to the same text in the repository.
 
-::: figure In Copyright and License under About AppPorts, you can open GNU GPL v3.0 or later, the third-party license notices, and the privacy policy.
+::: figure In Copyright and License under About AppPorts, you can open GNU General Public License v3.0, the third-party license notices, and the privacy policy.
 ![Copyright and License in About](image:about-licenses)
 :::
 

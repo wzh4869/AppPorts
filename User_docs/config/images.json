@@ -1,25 +1,25 @@
 {
-  "about-licenses-en-6da684427a712c58.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/about-licenses-en-6da684427a712c58.webp",
+  "about-licenses-en-86359d99e25c48b9.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/about-licenses-en-86359d99e25c48b9.webp",
     "width": 1280,
     "height": 1584,
-    "bytes": 61984,
+    "bytes": 62428,
     "locale": "en",
     "scene": "about-licenses"
   },
-  "about-licenses-zh-Hans-06f4b4ee43abcab9.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/about-licenses-zh-Hans-06f4b4ee43abcab9.webp",
+  "about-licenses-zh-Hans-1f3d26f68e17a186.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/about-licenses-zh-Hans-1f3d26f68e17a186.webp",
     "width": 1280,
     "height": 1584,
-    "bytes": 58158,
+    "bytes": 58372,
     "locale": "zh-Hans",
     "scene": "about-licenses"
   },
-  "about-licenses-zh-Hant-402bceb53b48bed6.webp": {
-    "url": "https://pic.cdn.shimoko.com/appports/about-licenses-zh-Hant-402bceb53b48bed6.webp",
+  "about-licenses-zh-Hant-be15ecbd20f4062e.webp": {
+    "url": "https://pic.cdn.shimoko.com/appports/about-licenses-zh-Hant-be15ecbd20f4062e.webp",
     "width": 1280,
     "height": 1584,
-    "bytes": 60718,
+    "bytes": 62032,
     "locale": "zh-Hant",
     "scene": "about-licenses"
   },

@@ -4,9 +4,9 @@ AppPorts 的实现与文档使用了以下项目。使用或分发时，请遵�
 
 ## AppPorts {#section-1}
 
-AppPorts 使用 [GNU General Public License v3.0 or later](https://github.com/wzh4869/AppPorts/blob/main/LICENSE)（`GPL-3.0-or-later`）。版权归属为 AppPorts © 2025–2026 shimoko.com 及贡献者，应用图标由本项目制作。完整的 GNU GPLv3 许可全文随应用一起分发，源码副本位于仓库根目录的 `LICENSE`；应用「关于」窗口中的「GNU GPL v3.0 or later」链接指向仓库中的同一份文本。
+AppPorts 使用 [GNU General Public License v3.0 or later](https://github.com/wzh4869/AppPorts/blob/main/LICENSE)（`GPL-3.0-or-later`）。版权归属为 AppPorts © 2025–2026 shimoko.com 及贡献者，应用图标由本项目制作。完整的 GNU GPLv3 许可全文随应用一起分发，源码副本位于仓库根目录的 `LICENSE`；应用「关于」窗口中的「GNU General Public License v3.0」链接指向仓库中的同一份文本。
 
-::: figure 在「关于 AppPorts」的「版权与许可」中，可分别打开 GNU GPL v3.0 or later、第三方许可证说明和隐私政策。
+::: figure 在「关于 AppPorts」的「版权与许可」中，可分别打开 GNU General Public License v3.0、第三方许可证说明和隐私政策。
 ![关于窗口的版权与许可](image:about-licenses)
 :::
 
