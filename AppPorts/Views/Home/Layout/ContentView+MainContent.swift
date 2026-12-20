@@ -99,7 +99,7 @@ extension ContentView {
                     DataDirsView(
                         isActive: mainTab == .dataDirs,
                         externalDriveURL: externalDriveURL,
-                        localApps: localApps.filter(\.showsAppData),
+                        localApps: (localApps.isEmpty ? localScanState.preview : localApps).filter(\.showsAppData),
                         selectedTab: $selectedDataDirsTab,
                         selectedApp: $selectedDataDirsApp,
                         isScanning: $isDataDirsScanning,

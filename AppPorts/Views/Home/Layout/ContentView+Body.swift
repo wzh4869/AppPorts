@@ -220,7 +220,9 @@ extension ContentView {
             scanBothApps()
         }
         .onChange(of: mainTab) { newTab in
-            if newTab == .apps, needsAppRescan, !operationState.isBusy,
+            if (newTab == .apps || newTab == .dataDirs),
+               (needsAppRescan || localApps.isEmpty),
+               !operationState.isBusy,
                !isExternalVolumeSuppressedAndMounted(externalDriveURL) {
                 scanLocalApps()
                 needsAppRescan = false
@@ -264,7 +266,7 @@ extension ContentView {
                 stopMonitoringExternal()
             }
             AppLibraryAgentSync.shared.selectionDidChange()
-            if mainTab == .apps {
+            if mainTab == .apps || mainTab == .dataDirs {
                 scanBothApps()
             } else {
                 scanExternalApps()
