@@ -3,15 +3,18 @@ import SwiftUI
 private extension DataDirPriority {
     var badgeTint: Color {
         switch self {
-        case .critical: .red
-        case .recommended: .orange
-        case .optional: .blue
+        case .critical: AppSemanticColors.danger
+        case .recommended: AppSemanticColors.caution
+        case .optional: AppSemanticColors.info
         }
     }
 }
 
 /// 工具目录与通用数据目录列表行。
 struct DataDirRowView: View {
+    static let sizeStatusColumnMinWidth: CGFloat = 132
+    static let actionColumnMinWidth: CGFloat = 152
+
     let item: DataDirItem
     let isSelected: Bool
     var level: Int = 0
@@ -105,7 +108,7 @@ struct DataDirRowView: View {
                 if item.requiresMountMigration {
                     Image(systemName: "shield.lefthalf.filled")
                         .font(.system(size: 10))
-                        .foregroundStyle(Color.purple.opacity(0.8))
+                        .foregroundStyle(AppSemanticColors.externalStorage.opacity(0.85))
                         .help("沙盒应用：容器数据只能通过挂载迁移放到外部存储，符号链接会被系统拒绝".localized)
                 }
             }
@@ -154,6 +157,7 @@ struct DataDirRowView: View {
             }
         }
         .fixedSize(horizontal: true, vertical: false)
+        .frame(minWidth: Self.sizeStatusColumnMinWidth, alignment: .trailing)
     }
 
     private var rowCardBackground: some View {
@@ -195,6 +199,7 @@ struct DataDirRowView: View {
             prefersMountMigration: prefersMountMigration,
             onViewTask: onViewTask
         )
+        .frame(minWidth: Self.actionColumnMinWidth, alignment: .trailing)
     }
 }
 
@@ -262,20 +267,20 @@ struct DataDirOperationButtons: View {
         } else if item.status == DataDirStatus.restored, let onMountRestore {
             HStack(spacing: 6) {
                 if item.isMigratable {
-                    migrationButton(title: "迁移".localized, icon: "externaldrive.fill.badge.plus") { onMigrate(item) }
+                    migrationButton(title: "迁移".localized, icon: "externaldrive.badge.plus") { onMigrate(item) }
                 }
                 migrationButton(title: "查看旧副本".localized, icon: "externaldrive") { onMountRestore(item) }
             }
         } else if !item.weChatSplitMembers.isEmpty {
             HStack(spacing: 6) {
                 if item.autoMountPaused, let onMount {
-                    migrationButton(title: item.status == DataDirStatus.mounted ? "恢复自动挂载".localized : "挂载".localized, icon: "externaldrive.fill.badge.checkmark", compact: inline) { onMount(item) }
+                    migrationButton(title: item.status == DataDirStatus.mounted ? "恢复自动挂载".localized : "挂载".localized, icon: "externaldrive.badge.checkmark", compact: inline) { onMount(item) }
                 } else if item.status == DataDirStatus.waitingForUnlock, let onMount {
                     migrationButton(title: "解锁".localized, icon: "lock.open") { onMount(item) }
                 } else if item.weChatSplitMembers.count < item.weChatExpectedMemberCount
                     || item.weChatSplitMembers.contains(where: { $0.status != DataDirStatus.mounted }) {
                     migrationButton(title: (item.status == DataDirStatus.local ? "迁移" : "继续").localized,
-                                    icon: "externaldrive.fill.badge.plus") { onMigrate(item) }
+                                    icon: "externaldrive.badge.plus") { onMigrate(item) }
                 }
                 if item.weChatSplitMembers.contains(where: { $0.canRestore || $0.recoveryOperationID != nil }),
                    let onMountRestore {
@@ -297,7 +302,7 @@ struct DataDirOperationButtons: View {
             if item.linkedDestination != nil {
                 Button(action: { onManageExistingLink(item) }) {
                     HStack(spacing: 5) {
-                        Image(systemName: existingContainerRecovery ? "arrow.uturn.backward.circle.fill" : "slider.horizontal.3")
+                        Image(systemName: existingContainerRecovery ? "arrow.uturn.backward.circle" : "slider.horizontal.3")
                         Text(existingContainerRecovery ? "还原".localized : "链接详情".localized)
                     }
                     .font(.system(size: 12, weight: .medium))
@@ -305,7 +310,8 @@ struct DataDirOperationButtons: View {
                     .padding(.horizontal, inline ? 8 : 10)
                     .padding(.vertical, inline ? 7 : 5)
                     .background(
-                        Capsule().fill(Color.teal)
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(existingContainerRecovery ? AppSemanticColors.caution : AppSemanticColors.accent)
                     )
                 }
                 .buttonStyle(.plain)
@@ -313,7 +319,7 @@ struct DataDirOperationButtons: View {
             } else {
                 Image(systemName: "questionmark.circle")
                     .font(.system(size: 13))
-                    .foregroundColor(.teal.opacity(0.85))
+                    .foregroundColor(AppSemanticColors.highlight.opacity(0.85))
                     .help("检测到已有符号链接，非 AppPorts 迁移结果".localized)
             }
         } else if !item.isMigratable {
@@ -330,7 +336,8 @@ struct DataDirOperationButtons: View {
                     .padding(.horizontal, inline ? 8 : 10)
                     .padding(.vertical, inline ? 7 : 5)
                     .background(
-                        Capsule().fill(Color.mint)
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(AppSemanticColors.accent)
                     )
                 }
                 .buttonStyle(.plain)
@@ -351,7 +358,8 @@ struct DataDirOperationButtons: View {
                     .padding(.horizontal, inline ? 8 : 10)
                     .padding(.vertical, inline ? 7 : 5)
                     .background(
-                        Capsule().fill(Color.indigo)
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(AppSemanticColors.accent)
                     )
                 }
                 .buttonStyle(.plain)
@@ -370,17 +378,20 @@ struct DataDirOperationButtons: View {
                     .foregroundColor(.accentColor)
                     .padding(.horizontal, inline ? 8 : 10)
                     .padding(.vertical, inline ? 7 : 5)
-                    .background(Capsule().stroke(Color.accentColor.opacity(0.6), lineWidth: 1))
+                    .background(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .strokeBorder(Color.accentColor.opacity(0.6), lineWidth: 1)
+                    )
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("迁移".localized)
                 .help("经典模式：用符号链接迁移（不推荐）".localized)
                 migrationButton(title: "挂载迁移".localized,
-                                icon: "externaldrive.fill.badge.plus") { onMountMigrate?(item) }
+                                icon: "externaldrive.badge.plus") { onMountMigrate?(item) }
                 .help("在外部存储上创建 APFS 卷并挂载到此目录（实验性）".localized)
             case .containerMountOnly:
                 migrationButton(title: "迁移".localized,
-                                icon: "externaldrive.fill.badge.plus") { onMountMigrate?(item) }
+                                icon: "externaldrive.badge.plus") { onMountMigrate?(item) }
                 .help("在外部存储上创建 APFS 卷并挂载到此目录（实验性）".localized)
             case .containerBlocked:
                 lockedIndicator(tooltip: "沙盒应用的容器数据不支持符号链接迁移".localized)
@@ -388,7 +399,7 @@ struct DataDirOperationButtons: View {
                 lockedIndicator(tooltip: reason)
             case .mountOnly(let reason):
                 migrationButton(title: "挂载迁移".localized,
-                                icon: "externaldrive.fill.badge.plus",
+                                icon: "externaldrive.badge.plus",
                                 compact: inline) { onMountMigrate?(item) }
                 .help(reason)
             case .symlinkBlocked(let reason):
@@ -396,14 +407,14 @@ struct DataDirOperationButtons: View {
             case .splitButton:
                 splitMigrationButton()
             case .symlinkOnly:
-                migrationButton(title: "迁移".localized, icon: "arrow.right.circle.fill") { onMigrate(item) }
+                migrationButton(title: "迁移".localized, icon: "arrow.right.circle") { onMigrate(item) }
                     .help("将数据目录迁移到外部存储".localized)
             }
         }
     }
 
     private func lockedIndicator(tooltip: String) -> some View {
-        Image(systemName: "lock.fill")
+        Image(systemName: "lock")
             .font(.system(size: 13))
             .foregroundStyle(Color.secondary.opacity(0.5))
             .help(tooltip)
@@ -420,7 +431,10 @@ struct DataDirOperationButtons: View {
             .foregroundColor(.white)
             .padding(.horizontal, inline ? 8 : 10)
             .padding(.vertical, inline ? 7 : 5)
-            .background(Capsule().fill(Color.accentColor))
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(Color.accentColor)
+            )
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
@@ -436,7 +450,7 @@ struct DataDirOperationButtons: View {
     /// 背后的行；popover 能点，但尖角、间距、空间不足时自动翻到上方都改不了。
     private func splitMigrationButton(compact: Bool = false) -> some View {
         let primaryTitle = prefersMountMigration ? "挂载迁移".localized : "迁移".localized
-        let primaryIcon = prefersMountMigration ? "externaldrive.fill.badge.plus" : "arrow.right.circle.fill"
+        let primaryIcon = prefersMountMigration ? "externaldrive.badge.plus" : "arrow.right.circle"
         let primaryHelp = prefersMountMigration
             ? "推荐：在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized
             : "将数据目录迁移到外部存储".localized
@@ -485,8 +499,8 @@ struct DataDirOperationButtons: View {
             .background(PopupMenuAnchor { anchorView = $0 })
         }
         .fixedSize()
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.accentColor))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.accentColor))
+        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 
     private func presentAlternateMigrationMenu() {
@@ -508,7 +522,7 @@ struct DataDirOperationButtons: View {
             }
         } else {
             card = MountMenuCard(
-                icon: "externaldrive.fill.badge.plus",
+                icon: "externaldrive.badge.plus",
                 title: "挂载迁移".localized,
                 subtitle: "在外置存储上创建 APFS 卷并挂载到此目录，路径保持唯一".localized
             ) {
@@ -522,14 +536,17 @@ struct DataDirOperationButtons: View {
     private func restoreButton(compact: Bool = false) -> some View {
         Button(action: { onRestore(item) }) {
             HStack(spacing: 5) {
-                Image(systemName: "arrow.uturn.backward.circle.fill")
+                Image(systemName: "arrow.uturn.backward.circle")
                 if !compact { Text("还原".localized) }
             }
             .font(.system(size: 12, weight: .medium))
             .foregroundColor(.white)
             .padding(.horizontal, inline ? 8 : 10)
             .padding(.vertical, inline ? 7 : 5)
-            .background(Capsule().fill(Color.orange))
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(AppSemanticColors.caution)
+            )
         }
         .buttonStyle(.plain)
         .accessibilityLabel("还原".localized)
@@ -539,7 +556,7 @@ struct DataDirOperationButtons: View {
     private func mountRestoreButton(action: @escaping (DataDirItem) -> Void, compact: Bool = false) -> some View {
         Button(action: { action(item) }) {
             HStack(spacing: 5) {
-                Image(systemName: "arrow.uturn.backward.circle.fill")
+                Image(systemName: "arrow.uturn.backward.circle")
                 if !compact { Text("还原".localized).lineLimit(1) }
             }
                 .fixedSize(horizontal: true, vertical: true)
@@ -547,7 +564,10 @@ struct DataDirOperationButtons: View {
                 .foregroundColor(.white)
                 .padding(.horizontal, inline ? 8 : 10)
                 .padding(.vertical, inline ? 7 : 5)
-                .background(Capsule().fill(Color.orange))
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(AppSemanticColors.caution)
+                )
         }
         .buttonStyle(.plain)
         .accessibilityLabel("还原".localized)
@@ -563,15 +583,22 @@ struct DataDirOperationButtons: View {
             } else if item.status == DataDirStatus.mounted, let onUnmount {
                 Button(action: { onUnmount(item) }) {
                     HStack(spacing: 5) {
-                        Image(systemName: "eject.fill")
+                        Image(systemName: "eject")
                             .font(.system(size: inline ? 14 : 12))
                         if !inline { Text("卸载".localized) }
                     }
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(.white)
+                    .foregroundColor(.primary)
                     .padding(.horizontal, inline ? 8 : 10)
                     .padding(.vertical, inline ? 7 : 5)
-                    .background(Capsule().fill(Color.gray))
+                    .background(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(Color.primary.opacity(0.06))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.75)
+                    )
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("卸载".localized)
@@ -579,7 +606,7 @@ struct DataDirOperationButtons: View {
             } else if [DataDirStatus.pendingMount, DataDirStatus.waitingForUnlock].contains(item.status), let onMount {
                 Button(action: { onMount(item) }) {
                     HStack(spacing: 5) {
-                        Image(systemName: "externaldrive.fill.badge.checkmark")
+                        Image(systemName: "externaldrive.badge.checkmark")
                             .font(.system(size: inline ? 14 : 12))
                         if !inline { Text(item.status == DataDirStatus.waitingForUnlock ? "解锁".localized : "挂载".localized) }
                     }
@@ -587,7 +614,10 @@ struct DataDirOperationButtons: View {
                     .foregroundColor(.white)
                     .padding(.horizontal, inline ? 8 : 10)
                     .padding(.vertical, inline ? 7 : 5)
-                    .background(Capsule().fill(Color.purple))
+                    .background(
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(AppSemanticColors.accent)
+                    )
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(item.status == DataDirStatus.waitingForUnlock ? "解锁".localized : "挂载".localized)
@@ -659,33 +689,33 @@ struct DataDirStatusBadge: View {
     private var resolvedAppearance: Appearance {
         switch status {
         case DataDirStatus.linked:
-            Appearance(symbol: "link", tint: .green, fill: .green.opacity(0.12))
+            Appearance(symbol: "link", tint: AppSemanticColors.positive, fill: AppSemanticColors.positive.opacity(0.12))
         case DataDirStatus.needsNormalization:
-            Appearance(symbol: "arrow.triangle.2.circlepath", tint: .mint, fill: .mint.opacity(0.14))
+            Appearance(symbol: "arrow.triangle.2.circlepath", tint: AppSemanticColors.caution, fill: AppSemanticColors.caution.opacity(0.14))
         case DataDirStatus.existingSymlink:
-            Appearance(symbol: "questionmark.circle", tint: .teal, fill: .teal.opacity(0.14))
+            Appearance(symbol: "questionmark.circle", tint: AppSemanticColors.highlight, fill: AppSemanticColors.highlight.opacity(0.12))
         case "用户目录入口":
-            Appearance(symbol: "link", tint: .gray, fill: .gray.opacity(0.08))
+            Appearance(symbol: "link", tint: AppSemanticColors.neutral, fill: Color.primary.opacity(0.06))
         case DataDirStatus.pendingRelink:
-            Appearance(symbol: "arrow.triangle.branch", tint: .indigo, fill: .indigo.opacity(0.14))
+            Appearance(symbol: "arrow.triangle.branch", tint: AppSemanticColors.caution, fill: AppSemanticColors.caution.opacity(0.14))
         case DataDirStatus.parentRestricted:
-            Appearance(symbol: "lock", tint: .gray, fill: .gray.opacity(0.08))
+            Appearance(symbol: "lock", tint: AppSemanticColors.neutral, fill: Color.primary.opacity(0.06))
         case DataDirStatus.local, DataDirStatus.restored:
-            Appearance(symbol: "internaldrive", tint: .secondary, fill: Color.primary.opacity(0.05))
+            Appearance(symbol: "internaldrive", tint: AppSemanticColors.neutral, fill: Color.primary.opacity(0.06))
         case DataDirStatus.mounted:
-            Appearance(symbol: "externaldrive.fill.badge.checkmark", tint: .purple, fill: .purple.opacity(0.12))
+            Appearance(symbol: "externaldrive.badge.checkmark", tint: AppSemanticColors.externalStorage, fill: AppSemanticColors.externalStorage.opacity(0.12))
         case DataDirStatus.pendingMount:
-            Appearance(symbol: "externaldrive.badge.plus", tint: .orange, fill: .orange.opacity(0.14))
+            Appearance(symbol: "externaldrive.badge.plus", tint: AppSemanticColors.caution, fill: AppSemanticColors.caution.opacity(0.14))
         case DataDirStatus.mountPaused, DataDirStatus.taskPaused:
-            Appearance(symbol: "pause.circle", tint: .orange, fill: .orange.opacity(0.14))
+            Appearance(symbol: "pause.circle", tint: AppSemanticColors.caution, fill: AppSemanticColors.caution.opacity(0.14))
         case DataDirStatus.volumeMissing:
-            Appearance(symbol: "externaldrive.badge.xmark", tint: .red, fill: .red.opacity(0.12))
+            Appearance(symbol: "externaldrive.badge.xmark", tint: AppSemanticColors.danger, fill: AppSemanticColors.danger.opacity(0.12))
         case DataDirStatus.processing:
-            Appearance(symbol: "arrow.triangle.2.circlepath", tint: .blue, fill: .blue.opacity(0.12))
+            Appearance(symbol: "arrow.triangle.2.circlepath", tint: AppSemanticColors.info, fill: AppSemanticColors.info.opacity(0.12))
         case DataDirStatus.queued:
-            Appearance(symbol: "clock", tint: .secondary, fill: Color.primary.opacity(0.06))
+            Appearance(symbol: "clock", tint: AppSemanticColors.neutral, fill: Color.primary.opacity(0.06))
         default:
-            Appearance(symbol: "questionmark", tint: .gray, fill: .gray.opacity(0.08))
+            Appearance(symbol: "questionmark", tint: AppSemanticColors.neutral, fill: Color.primary.opacity(0.06))
         }
     }
 }

@@ -74,7 +74,7 @@ struct MigrationTaskList: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 12) {
+            HStack(spacing: isEmbedded ? 8 : 12) {
                 if !isEmbedded {
                     Text("任务中心".localized)
                         .font(.system(size: 14, weight: .semibold))
@@ -101,16 +101,27 @@ struct MigrationTaskList: View {
                             }
                         }
                     }
+                    .buttonStyle(EmbeddedTaskToolbarCapsuleButtonStyle())
                     .help("查看全部待处理项".localized)
-                }
-                Button(selection.count == center.jobs.count ? "取消全选".localized : "全选".localized) {
-                    selection = selection.count == center.jobs.count ? [] : Set(center.jobs.map(\.id))
-                }
-                .disabled(center.jobs.isEmpty)
-                Button("清空已完成".localized) { center.clearCompleted() }
-                    .disabled(!center.jobs.contains { $0.status == .completed })
-                    .help("只清空已完成的任务记录，不删除文件".localized)
-                if !isEmbedded {
+
+                    Button(selection.count == center.jobs.count ? "取消全选".localized : "全选".localized) {
+                        selection = selection.count == center.jobs.count ? [] : Set(center.jobs.map(\.id))
+                    }
+                    .buttonStyle(EmbeddedTaskToolbarCapsuleButtonStyle())
+                    .disabled(center.jobs.isEmpty)
+
+                    Button("清空已完成".localized) { center.clearCompleted() }
+                        .buttonStyle(EmbeddedTaskToolbarCapsuleButtonStyle())
+                        .disabled(!center.jobs.contains { $0.status == .completed })
+                        .help("只清空已完成的任务记录，不删除文件".localized)
+                } else {
+                    Button(selection.count == center.jobs.count ? "取消全选".localized : "全选".localized) {
+                        selection = selection.count == center.jobs.count ? [] : Set(center.jobs.map(\.id))
+                    }
+                    .disabled(center.jobs.isEmpty)
+                    Button("清空已完成".localized) { center.clearCompleted() }
+                        .disabled(!center.jobs.contains { $0.status == .completed })
+                        .help("只清空已完成的任务记录，不删除文件".localized)
                     Button("关闭".localized) { center.showsList = false }
                 }
             }
@@ -228,10 +239,10 @@ private struct MigrationTaskRow: View {
 
     private var fallbackIcon: String {
         switch job.category {
-        case .apps: return "app.fill"
-        case .appData: return "externaldrive.fill"
-        case .tools: return "wrench.and.screwdriver.fill"
-        case .directories: return "folder.fill"
+        case .apps: return "cube"
+        case .appData: return "cylinder"
+        case .tools: return "wrench.and.screwdriver"
+        case .directories: return "folder.badge.gearshape"
         }
     }
 
@@ -253,7 +264,7 @@ private struct MigrationTaskRow: View {
                 } label: {
                     Image(systemName: selected ? "checkmark.square.fill" : "square")
                         .font(.system(size: 16))
-                        .foregroundStyle(selected ? Color.blue : Color.secondary)
+                        .foregroundStyle(selected ? Color.accentColor : Color.secondary)
                         .frame(width: 24, height: 24)
                         .contentShape(Rectangle())
                 }
@@ -545,6 +556,40 @@ private struct BlockedAppMigrationButton: View {
                 if didQuit, canRetry() { retry() }
                 else { waiting = false }
             } catch { waiting = false }
+        }
+    }
+}
+
+private struct EmbeddedTaskToolbarCapsuleButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        BodyView(configuration: configuration)
+    }
+
+    private struct BodyView: View {
+        let configuration: Configuration
+        @Environment(\.isEnabled) private var isEnabled
+        @Environment(\.accessibilityReduceMotion) private var reduceMotion
+        @State private var isHovered = false
+
+        var body: some View {
+            configuration.label
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(isEnabled ? Color.primary.opacity(0.85) : Color.secondary.opacity(0.45))
+                .padding(.horizontal, 11)
+                .frame(height: 28)
+                .background(
+                    Capsule()
+                        .fill(isHovered && isEnabled ? Color.primary.opacity(0.05) : AppSurfaceColors.content)
+                )
+                .overlay(
+                    Capsule()
+                        .strokeBorder(Color.primary.opacity(isEnabled ? 0.08 : 0.05), lineWidth: 0.75)
+                )
+                .contentShape(Capsule())
+                .opacity(isEnabled && configuration.isPressed ? 0.78 : 1)
+                .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.97 : 1)
+                .animation(reduceMotion ? nil : AppMotion.interaction, value: configuration.isPressed)
+                .onHover { isHovered = $0 }
         }
     }
 }

@@ -125,9 +125,13 @@ extension ContentView {
             }
             .foregroundColor(.secondary)
             .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(Color.primary.opacity(0.06))
-            .clipShape(Capsule())
+            .frame(height: 26)
+            .background(Color.primary.opacity(0.045))
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+            )
         }
         .menuStyle(.borderlessButton)
         .fixedSize()

@@ -215,6 +215,7 @@ struct ContentView: View {
     @State var customDirsRefreshTrigger = 0
     @State var customDirsAddTrigger = 0
     @State var toolDirsSearchText = ""
+    @State var toolDirsMigrationFilter: DataDirsView.ToolDirectoryMigrationFilter = .all
     @State var appDataSearchText = ""
     @State var isAppDataBatchSizing = false
     @AppStorage("appDataAppListSortMode") var appDataAppListSortModeRaw = AppDataAppListSortMode.size.rawValue

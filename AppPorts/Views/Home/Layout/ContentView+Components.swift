@@ -18,10 +18,14 @@ extension ContentView {
         
         var body: some View {
             HStack(spacing: 10) {
-                Image(systemName: icon)
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundColor(tint)
-                    .frame(width: 28, height: 28)
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(tint.opacity(0.11))
+                    .frame(width: 34, height: 34)
+                    .overlay(
+                        Image(systemName: icon)
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(tint)
+                    )
                     .frame(width: iconColumnWidth, height: 34)
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -36,10 +40,10 @@ extension ContentView {
                             if let btnText = actionButtonText, let action = onAction {
                                 Button(action: action) {
                                     Text(btnText)
-                                        .font(.system(size: btnText == "＋" ? 18 : 13, weight: .medium))
+                                        .font(.system(size: btnText == "＋" ? 17 : 13, weight: .medium))
                                         .foregroundColor(.accentColor)
-                                        .padding(.horizontal, 10)
-                                        .frame(minWidth: 36, minHeight: 34)
+                                        .padding(.horizontal, 6)
+                                        .frame(minWidth: 28, minHeight: 28)
                                         .contentShape(Rectangle())
                                 }
                                 .buttonStyle(AppPressButtonStyle())
@@ -57,11 +61,11 @@ extension ContentView {
                                                 .controlSize(.small)
                                         } else {
                                             Image(systemName: "arrow.clockwise")
-                                                .font(.system(size: 16, weight: .medium))
+                                                .font(.system(size: 14, weight: .medium))
                                                 .foregroundColor(.secondary)
                                         }
                                     }
-                                    .frame(width: 34, height: 34)
+                                    .frame(width: 28, height: 28)
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(AppPressButtonStyle())
@@ -72,7 +76,7 @@ extension ContentView {
                         }
                         .fixedSize()
                     }
-                    .frame(minHeight: 24)
+                    .frame(height: 28)
 
                     HStack(spacing: 6) {
                         if !subtitle.isEmpty {
@@ -103,10 +107,9 @@ extension ContentView {
             .padding(.leading, 12)
             .padding(.trailing, 8)
             .padding(.vertical, 6)
-            .frame(minHeight: 56)
-            .overlay(alignment: .bottom) { Divider() }
+            .frame(height: 54)
             .padding(.horizontal, 12)
-            .padding(.bottom, 4)
+            .padding(.bottom, 2)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
         }
@@ -252,10 +255,10 @@ extension ContentView {
                 label()
                     .frame(width: 28, height: 28)
                     .background(
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        Circle()
                             .fill(!isDisabled && isHovered ? Color.primary.opacity(0.08) : .clear)
                     )
-                    .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .contentShape(Circle())
             }
             .buttonStyle(.plain)
             .foregroundColor(isDisabled ? .secondary.opacity(0.45) : (isHovered ? .primary : .secondary))

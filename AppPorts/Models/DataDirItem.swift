@@ -220,6 +220,16 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
         !isMigratable && !canRestore && !hasMountTransferRecord && recoveryOperationID == nil
     }
 
+    /// 工具目录是否处于已迁移状态（已链接、挂载迁移各状态、待规范或待接回）。
+    var isToolDirectoryMigrated: Bool {
+        status == DataDirStatus.linked
+            || DataDirStatus.mountStatuses.contains(status)
+            || status == DataDirStatus.needsNormalization
+            || status == DataDirStatus.pendingRelink
+            || hasManagedLinkRecord
+            || hasMountTransferRecord
+    }
+
     func matchesToolDirectoryVisibility(showZeroByteDirectories: Bool, showNonMigratableDirectories: Bool) -> Bool {
         status == DataDirStatus.parentRestricted
             || ((showNonMigratableDirectories || !isMigrationUnsupported) && (showZeroByteDirectories || !isEmptyLocalDirectory))

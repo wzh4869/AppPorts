@@ -253,8 +253,8 @@ private struct DismissibleVisibilityPill: View {
             .padding(.horizontal, 8)
             .padding(.vertical, 2.5)
             .background(Color.accentColor.opacity(isHovered ? 0.18 : 0.11))
-            .clipShape(Capsule())
-            .contentShape(Capsule())
+            .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
         .buttonStyle(.plain)
         .fixedSize()
@@ -330,15 +330,15 @@ struct DirectoryVisibilityChip: View {
                     .font(.system(size: 11.5, weight: .medium))
             }
             .foregroundColor(isOn ? .accentColor : .secondary)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4.5)
+            .padding(.horizontal, 9)
+            .frame(height: 26)
             .background(chipBackground)
             .overlay(
-                Capsule()
-                    .strokeBorder(chipBorder, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(chipBorder, lineWidth: 0.5)
             )
-            .clipShape(Capsule())
-            .contentShape(Capsule())
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(.plain)
         .fixedSize()

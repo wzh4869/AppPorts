@@ -57,15 +57,31 @@ struct AppListFooterStyle: ViewModifier {
     var columnTrailingInset: CGFloat?
 
     func body(content: Content) -> some View {
-        content
-            .font(.system(size: 13, weight: .medium))
-            .controlSize(.regular)
-            .lineLimit(1)
-            .minimumScaleFactor(0.85)
-            .padding(.leading, 12)
-            // The native ellipsis ends just inside its action column.
-            .padding(.trailing, columnTrailingInset.map { $0 + 4 } ?? 12)
-            .padding(.vertical, 10)
+        HStack(spacing: 0) {
+            Spacer(minLength: 0)
+            content
+        }
+        .font(.system(size: 12.5, weight: .medium))
+        .controlSize(.regular)
+        .lineLimit(1)
+        .minimumScaleFactor(0.85)
+        .padding(.leading, 12)
+        // The native ellipsis ends just inside its action column.
+        .padding(.trailing, columnTrailingInset.map { $0 + 4 } ?? 12)
+        .padding(.top, 18)
+        .padding(.bottom, 10)
+        .background(
+            LinearGradient(
+                stops: [
+                    .init(color: AppSurfaceColors.content.opacity(0), location: 0),
+                    .init(color: AppSurfaceColors.content.opacity(0.86), location: 0.48),
+                    .init(color: AppSurfaceColors.content, location: 1)
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .allowsHitTesting(false)
+        )
     }
 }
 
@@ -106,20 +122,33 @@ struct AppListPrimaryButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
+        let isActivePrimary = isEnabled && !isSecondary
         configuration.label
-            .foregroundColor(isEnabled ? (isSecondary ? .primary : .white) : .secondary)
+            .foregroundColor(isEnabled ? (isSecondary ? .primary : .white) : .secondary.opacity(0.75))
             .padding(.horizontal, 14)
-            .padding(.vertical, 4)
+            .padding(.vertical, 5)
             .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isEnabled && !isSecondary ? Color.accentColor : Color(nsColor: .controlBackgroundColor))
+                Capsule()
+                    .fill(isActivePrimary ? Color.accentColor : AppSurfaceColors.content.opacity(isEnabled ? 0.96 : 0.88))
             )
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.08)))
-            .shadow(color: .black.opacity(0.08), radius: 4, y: 2)
-            .opacity(isEnabled && configuration.isPressed ? 0.8 : 1)
+            .overlay(
+                Capsule()
+                    .strokeBorder(
+                        isActivePrimary
+                            ? Color.clear
+                            : Color.primary.opacity(isEnabled ? 0.14 : 0.08),
+                        lineWidth: 0.75
+                    )
+            )
+            .shadow(
+                color: isActivePrimary ? Color.accentColor.opacity(0.22) : Color.black.opacity(isEnabled ? 0.07 : 0.04),
+                radius: isActivePrimary ? 6 : 4,
+                y: 2
+            )
+            .opacity(isEnabled && configuration.isPressed ? 0.82 : 1)
             .scaleEffect(!reduceMotion && isEnabled && configuration.isPressed ? 0.97 : 1)
             .animation(reduceMotion ? nil : AppMotion.interaction, value: configuration.isPressed)
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(Capsule())
     }
 }
 

@@ -18,17 +18,12 @@ struct AppBadgeLayout: Codable, Equatable, Sendable {
 
         var color: Color {
             switch text {
-            case "未知", "检测中": return .secondary
-            case AppStatus.linked, "锁定迁移": return .green
-            case AppStatus.unlinked, AppStatus.external, "非锁定迁移", "签名待检查", "已暂停": return .orange
-            case AppStatus.partialLinked, "等待中": return .yellow
-            case AppStatus.orphanedLink, "签名已替换": return .red
-            case AppStatus.pendingMoveOut: return .cyan
-            case "运行中": return .purple
-            case "系统": return .gray
-            case "非原生": return .pink
-            case "已重签名": return .teal
-            default: return .blue
+            case "未知", "检测中", "等待中", "系统", "非原生": return AppSemanticColors.neutral
+            case AppStatus.linked, "锁定迁移": return AppSemanticColors.positive
+            case AppStatus.unlinked, AppStatus.external, AppStatus.partialLinked, AppStatus.pendingMoveOut, "非锁定迁移", "签名待检查", "已暂停", "需迁回": return AppSemanticColors.caution
+            case AppStatus.orphanedLink, "签名已替换": return AppSemanticColors.danger
+            case "运行中", "已重签名": return AppSemanticColors.highlight
+            default: return AppSemanticColors.info
             }
         }
 
@@ -121,6 +116,7 @@ private func localizedStatusBadgeText(_ text: String) -> String {
     case "更新": return "更新".localized
     case "自有": return "自有".localized
     case "可用": return "可用".localized
+    case "需迁回": return "需迁回".localized
     case "检测中": return "检测中".localized
     case "未知": return "未知".localized
     case "锁定迁移":
@@ -183,7 +179,7 @@ private struct AppBadgePresentation {
             if let locked = app.bundleIsLocked, locked || app.needsLock {
                 result.append(BadgeConfig(
                     text: locked ? "锁定迁移" : "非锁定迁移",
-                    icon: locked ? "lock.fill" : "lock.open",
+                    icon: locked ? "lock" : "lock.open",
                     isTappable: true
                 ))
             } else {
@@ -204,9 +200,9 @@ private struct AppBadgePresentation {
 
         // 2. 类型标签
         if app.isRunning {
-            result.append(BadgeConfig(text: "运行中", icon: "play.fill", isTappable: false))
+            result.append(BadgeConfig(text: "运行中", icon: "play.circle", isTappable: false))
         } else if app.isSystemApp {
-            result.append(BadgeConfig(text: "系统", icon: "lock.fill", isTappable: false))
+            result.append(BadgeConfig(text: "系统", icon: "lock", isTappable: false))
         } else if app.isIOSApp {
             result.append(BadgeConfig(text: "非原生", icon: "iphone", isTappable: false))
         } else if app.isAppStoreApp {
@@ -221,7 +217,7 @@ private struct AppBadgePresentation {
         if !app.isSystemApp && !app.isIOSApp && !app.isFolder &&
             app.status != AppStatus.orphanedLink && app.status != AppStatus.pendingMoveOut {
             if app.bundleIsLocked == true && [AppStatus.external, AppStatus.unlinked].contains(app.status) {
-                result.append(BadgeConfig(text: "锁定迁移", icon: "lock.fill", isTappable: true))
+                result.append(BadgeConfig(text: "锁定迁移", icon: "lock", isTappable: true))
             } else if app.bodyMigrationPolicy == .standard && (app.bundleIsLocked != true || app.status == AppStatus.local) {
                 let available = updateAvailability.isAvailable
                 if available && updateContext.guardian != .disabled {
@@ -243,7 +239,7 @@ private struct AppBadgePresentation {
             return BadgeConfig(text: "签名待检查", icon: "questionmark.circle", isTappable: true)
         }
         if app.isResigned {
-            return BadgeConfig(text: "已重签名", icon: "seal.fill", isTappable: false)
+            return BadgeConfig(text: "已重签名", icon: "seal", isTappable: false)
         }
         return nil
     }
@@ -252,12 +248,12 @@ private struct AppBadgePresentation {
 /// 应用状态徽章视图
 ///
 /// 以胶囊形状的徽章显示应用的当前状态，包括：
-/// - ✅ 已链接（绿色）：应用已迁移到外部存储并创建了符号链接
-/// - ▶️ 运行中（紫色）：应用当前正在运行
-/// - 🔒 系统（灰色）：macOS 系统应用
-/// - 📱 非原生（粉色）：iOS/iPadOS 应用（通过 Apple Silicon 运行）
-/// - 🏪 商店（蓝色）：Mac App Store 应用
-/// - 📀 未链接（橙色）：应用在外部存储但未链接回本地
+/// - 已链接 / 锁定迁移（绿色）：应用已迁移到外部存储并建立符号链接
+/// - 运行中 / 已重签名（靛蓝）：应用正在运行或已重签名
+/// - 系统 / 非原生 / 等待中（中性灰）：macOS 系统应用、iOS/iPadOS 应用或等待任务
+/// - 商店 / 可用 / 自有 / 处理中（强调色）：商店或更新状态与进行中任务
+/// - 未链接 / 外部 / 部分链接 / 待迁出（橙色）：需留意的迁移或更新状态
+/// - 链接失效 / 签名已替换（红色）：异常状态
 ///
 /// ## 设计特点
 /// - 使用 SF Symbols 图标增强视觉识别

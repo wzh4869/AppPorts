@@ -40,28 +40,28 @@ extension DataDirsView {
                 if linked > 0 {
                     statsDotSeparator()
                     summaryNavigationLabel("%lld 个已链接".localizedFormat(Int64(linked)),
-                        color: .green,
+                        color: AppSemanticColors.positive,
                         filter: .linked, onSelect: onSelectSummary)
                 }
                 if mounted > 0 {
                     statsDotSeparator()
                     summaryNavigationLabel("%lld 个挂载迁移".localizedFormat(Int64(mounted)),
-                        color: .purple,
+                        color: AppSemanticColors.externalStorage,
                         filter: .mounted, onSelect: onSelectSummary)
                 }
                 if needsNormalization > 0 {
                     statsDotSeparator()
-                    toolDirStatusBadge("%lld 个待整理".localizedFormat(Int64(needsNormalization)), color: .mint)
+                    toolDirStatusBadge("%lld 个待整理".localizedFormat(Int64(needsNormalization)), color: AppSemanticColors.caution)
                 }
                 if existingSymlinks > 0 {
                     statsDotSeparator()
                     summaryNavigationLabel("%lld 个现有软链".localizedFormat(Int64(existingSymlinks)),
-                        color: .teal,
+                        color: AppSemanticColors.highlight,
                         filter: .existingSymlink, onSelect: onSelectSummary)
                 }
                 if relinkable > 0 {
                     statsDotSeparator()
-                    toolDirStatusBadge("%lld 个待接回".localizedFormat(Int64(relinkable)), color: .indigo)
+                    toolDirStatusBadge("%lld 个待接回".localizedFormat(Int64(relinkable)), color: AppSemanticColors.caution)
                 }
                 Spacer()
             }
@@ -74,7 +74,7 @@ extension DataDirsView {
 
                 if summary.isIncomplete {
                     statsDotSeparator()
-                    toolDirStatusBadge("空间统计不完整".localized, color: .orange)
+                    toolDirStatusBadge("空间统计不完整".localized, color: AppSemanticColors.caution)
                 } else if summary.isCalculating {
                     statsDotSeparator()
                     Text("计算中...".localized)
@@ -90,23 +90,23 @@ extension DataDirsView {
 
                 if linked > 0 {
                     statsDotSeparator()
-                    toolDirStatusBadge("%lld 个已链接".localizedFormat(Int64(linked)), color: .green)
+                    toolDirStatusBadge("%lld 个已链接".localizedFormat(Int64(linked)), color: AppSemanticColors.positive)
                 }
                 if mounted > 0 {
                     statsDotSeparator()
-                    toolDirStatusBadge("%lld 个挂载迁移".localizedFormat(Int64(mounted)), color: .purple)
+                    toolDirStatusBadge("%lld 个挂载迁移".localizedFormat(Int64(mounted)), color: AppSemanticColors.externalStorage)
                 }
                 if needsNormalization > 0 {
                     statsDotSeparator()
-                    toolDirStatusBadge("%lld 个待整理".localizedFormat(Int64(needsNormalization)), color: .mint)
+                    toolDirStatusBadge("%lld 个待整理".localizedFormat(Int64(needsNormalization)), color: AppSemanticColors.caution)
                 }
                 if existingSymlinks > 0 {
                     statsDotSeparator()
-                    toolDirStatusBadge("%lld 个现有软链".localizedFormat(Int64(existingSymlinks)), color: .teal)
+                    toolDirStatusBadge("%lld 个现有软链".localizedFormat(Int64(existingSymlinks)), color: AppSemanticColors.highlight)
                 }
                 if relinkable > 0 {
                     statsDotSeparator()
-                    toolDirStatusBadge("%lld 个待接回".localizedFormat(Int64(relinkable)), color: .indigo)
+                    toolDirStatusBadge("%lld 个待接回".localizedFormat(Int64(relinkable)), color: AppSemanticColors.caution)
                 }
                 Spacer()
             }
@@ -198,8 +198,9 @@ extension DataDirsView {
     var filteredDotFolderItems: [DataDirItem] {
         let query = toolDirsSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
         let visible = dotFolderItems.filter {
-            $0.matchesToolDirectoryVisibility(showZeroByteDirectories: showZeroByteDirectories,
-                                               showNonMigratableDirectories: showNonMigratableToolDirectories)
+            toolDirsMigrationFilter.matches($0)
+                && $0.matchesToolDirectoryVisibility(showZeroByteDirectories: showZeroByteDirectories,
+                                                     showNonMigratableDirectories: showNonMigratableToolDirectories)
                 && (query.isEmpty
                     || $0.name.localizedCaseInsensitiveContains(query)
                     || $0.path.path.localizedCaseInsensitiveContains(query)

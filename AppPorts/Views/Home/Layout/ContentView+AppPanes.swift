@@ -115,7 +115,7 @@ extension ContentView {
         .padding(2)
         .background(AppSurfaceColors.content)
         .clipShape(Capsule())
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75))
         .fixedSize()
         .onChange(of: appConnectionFilter) { _ in
             pruneHiddenAppSelections()
@@ -148,7 +148,7 @@ extension ContentView {
             HeaderView(
                 title: "Mac 本地应用".localized,
                 subtitle: localAppsSubtitle,
-                icon: "desktopcomputer",
+                icon: "laptopcomputer",
                 iconColumnWidth: 40,
                 appCount: entries.count,
                 actionButtonText: "＋",
@@ -236,11 +236,10 @@ extension ContentView {
             HeaderView(
                 title: "外部应用库".localized,
                 subtitle: externalDriveURL?.path ?? "未选择".localized,
-                icon: "externaldrive.fill",
+                icon: "externaldrive",
                 iconColumnWidth: 40,
                 appCount: entries.count,
                 sizeSummary: sizeSummary,
-                tint: .teal,
                 onRefresh: { scanExternalApps(forceSizeRefresh: true) },
                 isRefreshing: externalScanState.isScanning
             )

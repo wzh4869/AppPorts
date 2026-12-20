@@ -80,9 +80,9 @@ struct AppListRow: View {
 
                     // 已重签名标记
                     if app.isResigned {
-                        Image(systemName: "seal.fill")
+                        Image(systemName: "seal")
                             .font(.system(size: 9))
-                            .foregroundColor(.teal)
+                            .foregroundColor(AppSemanticColors.highlight)
                             .help("此应用已被 Ad-hoc 重签名".localized)
                     }
 

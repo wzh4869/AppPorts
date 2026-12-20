@@ -111,7 +111,7 @@ extension DataDirsView {
         confirmRequest = WarningSheetRequest(
             title: "现有软链".localized,
             icon: "link",
-            tint: .blue,
+            tint: .accentColor,
             intro: String(format: "检测到「%@」已经是一个现有软链。\n\n软链路径：%@\n目标路径：%@\n\n选择「规范化管理」后，AppPorts 会将这条软链接纳入受管状态，后续可直接还原。".localized,
                 item.name, item.path.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"), linkedDest.path),
             bullets: canNormalize ? [] : [
@@ -184,7 +184,7 @@ extension DataDirsView {
         let request = WarningSheetRequest(
             title: "确认规范化管理".localized,
             icon: "questionmark.circle.fill",
-            tint: .blue,
+            tint: .accentColor,
             intro: String(format: "请确认是否继续规范化管理「%@」。\n\n现在的路径：%@\n规范后路径：%@\n\n%@".localized,
                 item.name, currentPath, normalizedPath, note),
             onCancel: { clearManagedLinkNormalizationState() },

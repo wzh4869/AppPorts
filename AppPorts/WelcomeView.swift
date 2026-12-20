@@ -412,7 +412,7 @@ struct WelcomeView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-                .tint(.blue)
+                .tint(.accentColor)
                 .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .disabled(isPrimaryButtonDisabled)
                 .keyboardShortcut(.defaultAction)

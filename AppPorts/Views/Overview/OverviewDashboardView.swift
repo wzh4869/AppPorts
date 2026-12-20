@@ -1647,7 +1647,7 @@ struct OverviewDashboardView: View {
     }
 
     private var dataSegmentColor: Color {
-        Color(.sRGB, red: 50 / 255, green: 173 / 255, blue: 230 / 255, opacity: 1)
+        AppSemanticColors.externalStorage
     }
 
     private var otherSegmentColor: Color {

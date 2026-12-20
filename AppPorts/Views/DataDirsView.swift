@@ -43,6 +43,8 @@ struct DataDirsView: View {
     var onRestoreSignature: ((AppItem) -> Void)? = nil
     /// 工具目录页搜索关键词（与统一顶栏联动）
     @Binding var toolDirsSearchText: String
+    /// 工具目录页迁移状态筛选（与统一顶栏分段控件联动）
+    @Binding var toolDirsMigrationFilter: ToolDirectoryMigrationFilter
     /// 应用数据左侧应用搜索关键词（与统一顶栏联动）
     @Binding var appSearchText: String
     /// 左侧应用批量测算状态变化回调（供统一顶栏排序按钮展示进度）
@@ -61,6 +63,7 @@ struct DataDirsView: View {
         classicModeActive: Bool,
         refreshTrigger: Int,
         toolDirsSearchText: Binding<String> = .constant(""),
+        toolDirsMigrationFilter: Binding<ToolDirectoryMigrationFilter> = .constant(.all),
         appSearchText: Binding<String> = .constant(""),
         onBatchSizingChanged: ((Bool) -> Void)? = nil,
         onSelectExternalDrive: @escaping () -> URL?,
@@ -81,6 +84,7 @@ struct DataDirsView: View {
         self.classicModeActive = classicModeActive
         self.refreshTrigger = refreshTrigger
         self._toolDirsSearchText = toolDirsSearchText
+        self._toolDirsMigrationFilter = toolDirsMigrationFilter
         self._appSearchText = appSearchText
         self.onBatchSizingChanged = onBatchSizingChanged
         self.onSelectExternalDrive = onSelectExternalDrive
@@ -228,6 +232,29 @@ struct DataDirsView: View {
     enum DataTab: String, CaseIterable {
         case toolDirs = "工具目录"
         case appDirs = "应用数据"
+    }
+
+    enum ToolDirectoryMigrationFilter: String, CaseIterable {
+        case all, migrated, unmigrated
+
+        var title: String {
+            switch self {
+            case .all: return "全部".localized
+            case .migrated: return "已迁移".localized
+            case .unmigrated: return "未迁移".localized
+            }
+        }
+
+        func matches(_ item: DataDirItem) -> Bool {
+            switch self {
+            case .all:
+                return true
+            case .migrated:
+                return item.isToolDirectoryMigrated
+            case .unmigrated:
+                return !item.isToolDirectoryMigrated
+            }
+        }
     }
 
     let appDataStatusOrder = [

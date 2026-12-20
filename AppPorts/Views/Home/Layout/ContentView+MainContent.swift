@@ -107,6 +107,7 @@ extension ContentView {
                         classicModeActive: classicModeActive,
                         refreshTrigger: dataDirsRefreshTrigger,
                         toolDirsSearchText: $toolDirsSearchText,
+                        toolDirsMigrationFilter: $toolDirsMigrationFilter,
                         appSearchText: $appDataSearchText,
                         onBatchSizingChanged: { isAppDataBatchSizing = $0 },
                         onSelectExternalDrive: openPanelForExternalDrive,
@@ -199,6 +200,7 @@ extension ContentView {
                 if selectedDataDirsTab == .toolDirs {
                     toolbarSearchField(target: .toolDirs, placeholder: "搜索目录或路径…".localized, text: $toolDirsSearchText)
                     Spacer(minLength: 8)
+                    toolDirsTrailingControls
                     toolbarRefreshButton(isRefreshing: isDataDirsScanning) {
                         dataDirsRefreshTrigger += 1
                     }
@@ -223,10 +225,20 @@ extension ContentView {
                 Button {
                     customDirsAddTrigger += 1
                 } label: {
-                    Label("添加目录迁移".localized, systemImage: "plus")
+                    HStack(spacing: 5) {
+                        Image(systemName: "plus")
+                            .font(.system(size: 11.5, weight: .semibold))
+                        Text("添加目录迁移".localized)
+                            .font(.system(size: 12, weight: .medium))
+                    }
+                    .foregroundStyle(Color.white)
+                    .padding(.horizontal, 12)
+                    .frame(height: 28)
+                    .background(Color.accentColor, in: Capsule())
+                    .contentShape(Capsule())
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.regular)
+                .buttonStyle(AppPressButtonStyle())
+                .opacity(operationState.blocksInteraction ? 0.55 : 1)
                 .fixedSize()
                 toolbarRefreshButton(isRefreshing: isCustomDirsScanning) {
                     customDirsRefreshTrigger += 1
@@ -257,14 +269,13 @@ extension ContentView {
                 .onExitCommand { text.wrappedValue = "" }
             if text.wrappedValue.isEmpty {
                 Text(verbatim: "⌘F")
-                    .font(.system(size: 10.5))
+                    .font(.system(size: 10.5, weight: .medium))
                     .foregroundColor(.secondary)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.primary.opacity(0.055))
-                    .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
+                    .padding(.horizontal, 7)
+                    .frame(height: 18)
+                    .background(Color.primary.opacity(0.055), in: Capsule())
                     .overlay(
-                        RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                        Capsule()
                             .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
                     )
                     .accessibilityHidden(true)
@@ -277,11 +288,12 @@ extension ContentView {
                 .accessibilityLabel("清除搜索".localized)
             }
         }
-        .padding(.horizontal, 10)
+        .padding(.leading, 10)
+        .padding(.trailing, text.wrappedValue.isEmpty ? 5 : 8)
         .frame(width: 300, height: 28)
         .background(AppSurfaceColors.content)
         .clipShape(Capsule())
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75))
     }
 
     func toolbarRefreshButton(isRefreshing: Bool, action: @escaping () -> Void) -> some View {
@@ -298,6 +310,30 @@ extension ContentView {
                     .font(.system(size: 13, weight: .medium))
             }
         }
+    }
+
+    var toolDirsTrailingControls: some View {
+        HStack(spacing: 2) {
+            ForEach(DataDirsView.ToolDirectoryMigrationFilter.allCases, id: \.self) { filter in
+                Button { toolDirsMigrationFilter = filter } label: {
+                    Text(filter.title)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundColor(toolDirsMigrationFilter == filter ? Color.white : .secondary)
+                        .padding(.horizontal, 12)
+                        .frame(height: 24)
+                        .background(toolDirsMigrationFilter == filter ? Color.accentColor : .clear)
+                        .clipShape(Capsule())
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(AppPressButtonStyle())
+                .accessibilityAddTraits(toolDirsMigrationFilter == filter ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background(AppSurfaceColors.content)
+        .clipShape(Capsule())
+        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75))
+        .fixedSize()
     }
 
     var appDataSortMenu: some View {
@@ -336,7 +372,7 @@ extension ContentView {
         .frame(height: 28)
         .background(AppSurfaceColors.content)
         .clipShape(Capsule())
-        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75))
         .help(String(format: "排序：%@".localized, currentSortMode.localizedTitle))
         .accessibilityLabel(String(format: "排序：%@".localized, currentSortMode.localizedTitle))
     }
@@ -379,23 +415,18 @@ extension ContentView {
                 }
                 .disabled(operationState.blocksInteraction)
                 Spacer(minLength: 0)
-                Button {
+                SidebarAppearanceButton(
+                    systemImage: appAppearance == "system"
+                        ? "circle.lefthalf.filled"
+                        : (appAppearance == "dark" ? "moon" : "sun.max"),
+                    appearanceTitle: appearanceTitle
+                ) {
                     switch appAppearance {
                     case "system": appAppearance = "light"
                     case "light": appAppearance = "dark"
                     default: appAppearance = "system"
                     }
-                } label: {
-                    Image(systemName: appAppearance == "system"
-                          ? "circle.lefthalf.filled"
-                          : (appAppearance == "dark" ? "moon" : "sun.max"))
-                        .frame(width: 32, height: 30)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .help("外观".localized + " · " + appearanceTitle)
-                .accessibilityLabel("外观".localized)
-                .accessibilityValue(appearanceTitle)
             }
             .font(.system(size: 14))
             .foregroundColor(.primary)
@@ -437,4 +468,28 @@ extension ContentView {
         }
     }
 
+}
+
+private struct SidebarAppearanceButton: View {
+    let systemImage: String
+    let appearanceTitle: String
+    let action: () -> Void
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .frame(width: 32, height: 30)
+                .background(
+                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                        .fill(isHovered ? Color.primary.opacity(0.06) : Color.clear)
+                )
+                .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovered = $0 }
+        .help("外观".localized + " · " + appearanceTitle)
+        .accessibilityLabel("外观".localized)
+        .accessibilityValue(appearanceTitle)
+    }
 }

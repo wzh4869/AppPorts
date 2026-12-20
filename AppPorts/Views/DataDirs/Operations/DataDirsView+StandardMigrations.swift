@@ -118,7 +118,7 @@ extension DataDirsView {
         WarningSheetRequest(
             title: title,
             icon: "questionmark.circle.fill",
-            tint: .blue,
+            tint: .accentColor,
             intro: message,
             actions: [WarningAction(actionTitle, style: .preferred, handler: action)]
         )
@@ -234,7 +234,7 @@ extension DataDirsView {
         mountMigrationRequest = WarningSheetRequest(
             title: guidance.title,
             icon: guidance.icon,
-            tint: guidance.isReady ? .blue : .orange,
+            tint: guidance.isReady ? .accentColor : .orange,
             intro: guidance.intro,
             bullets: guidance.bullets.map { WarningBullet($0.icon, $0.text) },
             detail: guidance.detail,

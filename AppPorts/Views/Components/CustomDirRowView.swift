@@ -29,11 +29,14 @@ struct CustomDirRowView: View {
     var body: some View {
         AppListColumns {
             HStack(spacing: 10) {
-                Image(systemName: entry.kind == .local ? "folder.fill" : "externaldrive.fill")
-                    .font(.system(size: 24))
-                    .symbolRenderingMode(.hierarchical)
-                    .foregroundColor(entry.kind == .local ? .accentColor : .teal)
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.accentColor.opacity(0.11))
                     .frame(width: 32, height: 32)
+                    .overlay(
+                        Image(systemName: entry.kind == .local ? "folder" : "externaldrive")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(Color.accentColor)
+                    )
                 VStack(alignment: .leading, spacing: 5) {
                     Text(entry.name)
                         .font(.system(size: 14, weight: .medium))
@@ -52,12 +55,17 @@ struct CustomDirRowView: View {
                         if let onViewTask {
                             Button(action: onViewTask) {
                                 Label("查看进度".localized, systemImage: "clock.arrow.circlepath")
-                                    .font(.system(size: 10, weight: .medium))
+                                    .font(.system(size: 11, weight: .medium))
                                     .foregroundColor(.accentColor)
-                                    .padding(.horizontal, 6)
-                                    .padding(.vertical, 2)
-                                    .background(Color.accentColor.opacity(0.10))
-                                    .cornerRadius(5)
+                                    .padding(.horizontal, 8)
+                                    .frame(height: 22)
+                                    .background(Color.accentColor.opacity(0.08))
+                                    .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                            .strokeBorder(Color.accentColor.opacity(0.18), lineWidth: 0.75)
+                                    )
+                                    .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                             }
                             .buttonStyle(.plain)
                             .help("查看进度".localized)
@@ -140,32 +148,33 @@ private struct CustomDirStatusBadge: View {
 
     private var color: Color {
         switch status {
-        case CustomDirStatus.local, "处理中":
-            return .blue
+        case CustomDirStatus.local:
+            return AppSemanticColors.neutral
+        case "处理中":
+            return AppSemanticColors.info
         case CustomDirStatus.linked:
-            return .green
-        case CustomDirStatus.pendingRelink, "已暂停":
-            return .orange
-        case CustomDirStatus.orphanedLink, CustomDirStatus.destinationConflict:
-            return .red
+            return AppSemanticColors.positive
         case CustomDirStatus.mounted:
-            return .green
-        case CustomDirStatus.pendingMount, CustomDirStatus.waitingForUnlock:
-            return .orange
-        case CustomDirStatus.volumeMissing:
-            return .red
+            return AppSemanticColors.externalStorage
+        case CustomDirStatus.pendingRelink, "已暂停", CustomDirStatus.pendingMount, CustomDirStatus.waitingForUnlock:
+            return AppSemanticColors.caution
+        case CustomDirStatus.orphanedLink, CustomDirStatus.destinationConflict, CustomDirStatus.volumeMissing:
+            return AppSemanticColors.danger
         default:
-            return .secondary
+            return AppSemanticColors.neutral
         }
     }
 
     var body: some View {
         Text(CustomDirStatus.localized(status))
-            .font(.system(size: 10, weight: .semibold))
+            .font(.system(size: 10, weight: .medium, design: .rounded))
             .foregroundColor(color)
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(color.opacity(0.12))
-            .cornerRadius(5)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .background(color.opacity(0.1))
+            .clipShape(Capsule())
+            .overlay(
+                Capsule().stroke(color.opacity(0.2), lineWidth: 0.5)
+            )
     }
 }

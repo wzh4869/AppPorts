@@ -347,10 +347,8 @@ struct CustomDirsView: View {
             ContentView.HeaderView(
                 title: "本地文件夹".localized,
                 subtitle: "%lld 个目录".localizedFormat(Int64(configs.count)),
-                icon: "folder.fill",
-                iconColumnWidth: 40,
-                actionButtonText: "＋",
-                onAction: { showAddSheet = true }
+                icon: "folder",
+                iconColumnWidth: 40
             )
 
             directoryColumnHeader
@@ -416,9 +414,8 @@ struct CustomDirsView: View {
             ContentView.HeaderView(
                 title: externalTitle,
                 subtitle: "%lld 个目录".localizedFormat(Int64(externalCount)),
-                icon: "externaldrive.fill",
-                iconColumnWidth: 40,
-                tint: .teal
+                icon: "externaldrive",
+                iconColumnWidth: 40
             )
 
             directoryColumnHeader
@@ -1459,7 +1456,7 @@ private struct AddCustomDirSheet: View {
                     sheetFooterLabel(title: "迁移".localized, icon: "arrow.right")
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.blue)
+                .tint(.accentColor)
                 // 卷挂载不需要外部文件夹，用 externalBaseURL 判断会把它永久禁用。
                 .disabled(operationState.blocksInteraction || localURL == nil || !canSubmit)
             }
