@@ -280,9 +280,21 @@ struct SparseBundleBackend: BackingVolumeEngine {
                 containerUUID: nil)
         }
 
-        let imageURL = URL(fileURLWithPath: pool.imagePath)
+        let imageURL: URL
+        if let shareURLString = pool.networkShareURL,
+           let remote = URL(string: shareURLString),
+           let relative = pool.imageRelativePath, !relative.isEmpty,
+           let mountedShare = AppLibraryImageRecovery.mountedShare(for: remote) {
+            imageURL = mountedShare.appendingPathComponent(relative).standardizedFileURL
+        } else {
+            imageURL = Self.resolveLocalImageURL(
+                imagePath: pool.imagePath,
+                backingVolumeUUID: pool.backingVolumeUUID,
+                imageRelativePath: pool.imageRelativePath
+            ) ?? URL(fileURLWithPath: pool.imagePath)
+        }
+        let wasAttached = (try await attachedEntities(for: imageURL)) != nil
         let entities = try await attachImage(imageURL, encrypted: false, passphrase: nil)
-        let wholeDisk = SparseBundleCommandSet.deviceIdentifier(entities.first?["dev-entry"])
         do {
             let container = try await containerReference(in: entities)
             let device = try await addSubvolume(inContainer: container, name: request.volumeName)
@@ -297,21 +309,25 @@ struct SparseBundleBackend: BackingVolumeEngine {
                 containerUUID: containerUUID,
                 in: pool.id
             )
-            await detachQuietly(wholeDisk)
+            if !wasAttached {
+                try? await detachEntities(entities)
+            }
             return ProvisionedBackingVolume(
                 engine: .sparseBundle,
                 strategy: .sharedPoolSparseBundle,
                 volumeUUID: uuid,
                 volumeName: request.volumeName,
                 containerUUID: containerUUID ?? updated.containerUUID,
-                imagePath: updated.imagePath,
+                imagePath: imageURL.path,
                 imageRelativePath: updated.imageRelativePath,
                 backingVolumeUUID: updated.backingVolumeUUID ?? request.backingVolumeUUID?.uppercased(),
                 networkShareURL: updated.networkShareURL,
                 poolID: updated.id,
                 isEncrypted: false)
         } catch {
-            await detachQuietly(wholeDisk)
+            if !wasAttached {
+                try? await detachEntities(entities)
+            }
             throw error
         }
     }

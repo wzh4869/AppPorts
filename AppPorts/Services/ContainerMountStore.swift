@@ -417,9 +417,10 @@ final class ContainerMountStore: @unchecked Sendable {
                 let samePath = DataPathTopology.relationship(transfer.originalPath, record.mountPointPath) == .same
                 let sameUUID = self.sameUUID(transfer.createdVolumeUUID, record.volumeUUID)
                     || self.sameUUID(transfer.sourceIdentity.volumeUUID, record.volumeUUID)
+                    || self.sameUUID(transfer.destinationIdentity?.volumeUUID, record.volumeUUID)
+                    || self.sameUUID(transfer.destinationVolumeUUID, record.volumeUUID)
                     || self.sameUUID(transfer.recoveryMountRecord?.volumeUUID, record.volumeUUID)
-                guard samePath || sameUUID else { return false }
-                return !transfer.isDataSwitchComplete || (transfer.retainedCopyRemovedAt == nil && transfer.needsAttention)
+                return samePath || sameUUID
             }
             let hasBlockingCleanup = current.cleanups.contains { cleanup in
                 DataPathTopology.relationship(cleanup.mountRecord.mountPointPath, record.mountPointPath) == .same

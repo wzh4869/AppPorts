@@ -438,6 +438,8 @@ final class OverviewDashboardModel: ObservableObject {
         let externalApps: [AppItem]
         let legacyImageRecord: AppLibraryImageService.Record?
         let suppressVolumeAccess: Bool
+        let registeredDrives: [RegisteredExternalDrive]
+        let suppressedDriveIDs: Set<String>
     }
 
     private let store: ContainerMountStore
@@ -777,7 +779,9 @@ final class OverviewDashboardModel: ObservableObject {
             localApps: localAppsSnapshot,
             externalApps: appsSnapshot,
             legacyImageRecord: imageRecord,
-            suppressVolumeAccess: suppressVolumeAccess
+            suppressVolumeAccess: suppressVolumeAccess,
+            registeredDrives: registeredDrives,
+            suppressedDriveIDs: suppressedDriveIDs
         )
         lastRefreshInputs = inputs
 
@@ -2695,7 +2699,9 @@ final class OverviewDashboardModel: ObservableObject {
                 localApps: inputs.localApps,
                 externalApps: inputs.externalApps,
                 legacyImageRecord: inputs.legacyImageRecord,
-                suppressVolumeAccess: inputs.suppressVolumeAccess
+                suppressVolumeAccess: inputs.suppressVolumeAccess,
+                registeredDrives: inputs.registeredDrives,
+                suppressedDriveIDs: inputs.suppressedDriveIDs
             )
         }
     }
@@ -3640,11 +3646,12 @@ final class OverviewDashboardModel: ObservableObject {
         }
 
         // 3. Sparse Disk Image OR Legacy App Library Image (only if active legacy image or sparse mounts > 0)
+        let allowVolumeIO = !suppressVolumeAccess && driveSnapshot?.isOnline == true
         if let legacy = activeLegacyImage {
-            let resolvedLegacy = (try? AppLibraryImageRecovery.resolveLocalImage(legacy)) ?? legacy
+            let resolvedLegacy = allowVolumeIO ? ((try? AppLibraryImageRecovery.resolveLocalImage(legacy)) ?? legacy) : legacy
             let imageURL = URL(fileURLWithPath: resolvedLegacy.imagePath)
-            let bandsBytes = SparseBundleCommandSet.bandsPhysicalBytes(bundleURL: imageURL)
-            let virtualCapacityBytes = SparseBundleCommandSet.readVirtualCapacityBytes(bundleURL: imageURL)
+            let bandsBytes = allowVolumeIO ? SparseBundleCommandSet.bandsPhysicalBytes(bundleURL: imageURL) : 0
+            let virtualCapacityBytes = allowVolumeIO ? SparseBundleCommandSet.readVirtualCapacityBytes(bundleURL: imageURL) : nil
             let capacityStatus = virtualCapacityBytes.map {
                 SparseBundleCommandSet.VirtualCapacityStatus(virtualCapacityBytes: $0, usedBytes: bandsBytes)
             }
@@ -3671,7 +3678,7 @@ final class OverviewDashboardModel: ObservableObject {
                     isOnline: mounted
                 )
             }
-            let hostCapacity = SparseBundleCommandSet.hostStorageCapacity(for: imageURL)
+            let hostCapacity = allowVolumeIO ? SparseBundleCommandSet.hostStorageCapacity(for: imageURL) : nil
             let legacyActionItem = SparseImageActionItem(
                 id: "library:\(imageURL.path)",
                 displayName: imageName,
@@ -3712,11 +3719,16 @@ final class OverviewDashboardModel: ObservableObject {
             let poolsByID = Dictionary(uniqueKeysWithValues: inspection.pools.map { ($0.id, $0) })
             var membersByPath: [String: [ContainerMountRecord]] = [:]
             for rec in sparseMounts {
-                let effectivePath = SparseBundleBackend.resolveLocalImageURL(
-                    imagePath: rec.imagePath,
-                    backingVolumeUUID: rec.backingVolumeUUID,
-                    imageRelativePath: rec.imageRelativePath
-                )?.path ?? rec.imagePath
+                let effectivePath: String?
+                if allowVolumeIO {
+                    effectivePath = SparseBundleBackend.resolveLocalImageURL(
+                        imagePath: rec.imagePath,
+                        backingVolumeUUID: rec.backingVolumeUUID,
+                        imageRelativePath: rec.imageRelativePath
+                    )?.path ?? rec.imagePath
+                } else {
+                    effectivePath = rec.imagePath
+                }
                 guard let effectivePath, !effectivePath.isEmpty else { continue }
                 membersByPath[effectivePath, default: []].append(rec)
             }
@@ -3724,19 +3736,21 @@ final class OverviewDashboardModel: ObservableObject {
             let sparseImageEntries: [SparseImageActionItem] = groupedPaths.compactMap { path in
                 guard let members = membersByPath[path], !members.isEmpty else { return nil }
                 let imageURL = URL(fileURLWithPath: path)
-                let bandsBytes = SparseBundleCommandSet.bandsPhysicalBytes(bundleURL: imageURL)
-                let virtualCapacityBytes = SparseBundleCommandSet.readVirtualCapacityBytes(bundleURL: imageURL)
+                let bandsBytes = allowVolumeIO ? SparseBundleCommandSet.bandsPhysicalBytes(bundleURL: imageURL) : 0
+                let virtualCapacityBytes = allowVolumeIO ? SparseBundleCommandSet.readVirtualCapacityBytes(bundleURL: imageURL) : nil
                 let poolID = members.first?.poolID
-                let hostCapacity = SparseBundleCommandSet.hostStorageCapacity(for: imageURL)
-                let liveMountedUsed: Int64? = members.first(where: { isMountPoint($0.mountPointURL) }).flatMap { mountedMember in
-                    guard let values = try? mountedMember.mountPointURL.resourceValues(
-                        forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey]
-                    ),
-                          let total = values.volumeTotalCapacity,
-                          let avail = values.volumeAvailableCapacity,
-                          total > 0 else { return nil }
-                    return Int64(max(0, total - avail))
-                }
+                let hostCapacity = allowVolumeIO ? SparseBundleCommandSet.hostStorageCapacity(for: imageURL) : nil
+                let liveMountedUsed: Int64? = allowVolumeIO
+                    ? members.first(where: { isMountPoint($0.mountPointURL) }).flatMap { mountedMember in
+                        guard let values = try? mountedMember.mountPointURL.resourceValues(
+                            forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey]
+                        ),
+                              let total = values.volumeTotalCapacity,
+                              let avail = values.volumeAvailableCapacity,
+                              total > 0 else { return nil }
+                        return Int64(max(0, total - avail))
+                    }
+                    : nil
                 let logicalUsed: Int64
                 if let poolID, let pool = poolsByID[poolID] {
                     logicalUsed = pool.lastKnownLogicalUsedBytes ?? 0

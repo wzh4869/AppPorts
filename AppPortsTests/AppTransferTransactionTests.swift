@@ -3465,6 +3465,41 @@ final class AppTransferTransactionTests: XCTestCase {
         XCTAssertEqual(afterExternal.stageStartedAt, initialStageStartedAt)
     }
 
+    func testStartCancelsJournalWhenExistingDestinationBaselineCaptureFails() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let source = w.local.appendingPathComponent("App.app")
+        let destination = w.external.appendingPathComponent("App.app")
+        try makeApp(source, payload: "new-app")
+        try makeApp(destination, payload: "existing-app")
+
+        let choice = try XCTUnwrap(w.service().replacementChoice(for: item(source), destinationURL: destination))
+
+        // Make an existing file inside destination unreadable so captureBaseline fails before copy starts.
+        let unreadable = destination.appendingPathComponent("Contents/Resources/locked.bin")
+        try FileManager.default.createDirectory(at: unreadable.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("secret".utf8).write(to: unreadable)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: unreadable.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: unreadable.path) }
+        guard !FileManager.default.isReadableFile(atPath: unreadable.path) else {
+            throw XCTSkip("Current process bypasses 000 permissions")
+        }
+
+        do {
+            _ = try await w.service().moveAndLink(
+                appToMove: item(source),
+                destinationURL: destination,
+                isRunning: false,
+                replacementChoice: choice,
+                progressHandler: nil
+            )
+            XCTFail("Expected baseline capture failure")
+        } catch {}
+
+        // Journal must be cancelled cleanly rather than stuck in `.intentSaved` with missing baseline.
+        XCTAssertTrue(try w.store.records().isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: source.path))
+    }
+
     private func assertNoStages(_ workspace: Workspace, file: StaticString = #filePath, line: UInt = #line) throws {
         for directory in [workspace.local, workspace.external] {
             let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)

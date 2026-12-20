@@ -67,16 +67,28 @@ final class MigrationTaskControl: @unchecked Sendable {
         condition.broadcast()
     }
 
+    /// Wakes threads sleeping in `checkpoint()` without marking the shared
+    /// outer control as cancelled (used when a child task group cancels siblings
+    /// after a non-cancellation I/O error).
+    func wakePausedWaiters() {
+        condition.lock()
+        condition.broadcast()
+        condition.unlock()
+    }
+
     /// Used only in file traversal and copy loops, never on the main thread.
     func checkpoint() throws {
         condition.lock()
         defer { condition.unlock() }
-        while state.pauseRequested && !state.cancelled && !state.criticalSection && !Thread.isMainThread {
+        while state.pauseRequested && !state.cancelled && !state.criticalSection
+              && !Thread.isMainThread && !Task.isCancelled {
             setPausedLocked(true)
-            condition.wait()
+            condition.wait(until: Date(timeIntervalSinceNow: 0.1))
         }
-        setPausedLocked(false)
-        if state.cancelled { throw CancellationError() }
+        if !state.pauseRequested || state.cancelled || state.criticalSection {
+            setPausedLocked(false)
+        }
+        if state.cancelled || Task.isCancelled { throw CancellationError() }
     }
 
     func checkpointAsync() async throws {

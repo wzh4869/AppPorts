@@ -16,13 +16,17 @@ final class MemoryDirectorySizeCache: @unchecked Sendable {
     var epoch: UInt64 = 0
     var clearedEpoch: UInt64 = 0
     var invalidatedEpochByPath: [String: UInt64] = [:]
+    private var cachedPathsByKey: [NSString: (path: String, canonicalPath: String)] = [:]
 
     func object(forKey key: NSString) -> NSNumber? {
         lock.withLock { cache.object(forKey: key) }
     }
 
     func removeObject(forKey key: NSString) {
-        lock.withLock { cache.removeObject(forKey: key) }
+        lock.withLock {
+            cache.removeObject(forKey: key)
+            cachedPathsByKey.removeValue(forKey: key)
+        }
     }
 
     func hasEntry(for path: String) -> Bool {
@@ -44,20 +48,43 @@ final class MemoryDirectorySizeCache: @unchecked Sendable {
             }
             guard !invalidated else { return }
             cache.setObject(NSNumber(value: bytes), forKey: key)
+            cachedPathsByKey[key] = (path: path, canonicalPath: canonicalPath)
+            if cachedPathsByKey.count > 1200 {
+                cachedPathsByKey = cachedPathsByKey.filter { cache.object(forKey: $0.key) != nil }
+            }
         }
     }
 
     func invalidate(for url: URL) {
         let standardizedPath = url.standardizedFileURL.path
+        let canonicalPath = url.resolvingSymlinksInPath().standardizedFileURL.path
+        let targetPaths = canonicalPath == standardizedPath ? [standardizedPath] : [standardizedPath, canonicalPath]
         lock.withLock {
             epoch &+= 1
-            invalidatedEpochByPath[standardizedPath] = epoch
-            var cursor = standardizedPath
-            while !cursor.isEmpty {
-                cache.removeObject(forKey: sizeCacheKey(for: cursor, isMountPoint: true))
-                cache.removeObject(forKey: sizeCacheKey(for: cursor, isMountPoint: false))
-                guard cursor != "/" else { break }
-                cursor = (cursor as NSString).deletingLastPathComponent
+            for target in targetPaths {
+                invalidatedEpochByPath[target] = epoch
+                var cursor = target
+                while !cursor.isEmpty {
+                    let mountKey = sizeCacheKey(for: cursor, isMountPoint: true)
+                    let plainKey = sizeCacheKey(for: cursor, isMountPoint: false)
+                    cache.removeObject(forKey: mountKey)
+                    cache.removeObject(forKey: plainKey)
+                    cachedPathsByKey.removeValue(forKey: mountKey)
+                    cachedPathsByKey.removeValue(forKey: plainKey)
+                    guard cursor != "/" else { break }
+                    cursor = (cursor as NSString).deletingLastPathComponent
+                }
+            }
+            let overlappingKeys = cachedPathsByKey.compactMap { key, entry -> NSString? in
+                let overlaps = targetPaths.contains { target in
+                    AppDataSizeCachePolicy.pathsOverlap(entry.path, target)
+                        || AppDataSizeCachePolicy.pathsOverlap(entry.canonicalPath, target)
+                }
+                return overlaps ? key : nil
+            }
+            for key in overlappingKeys {
+                cache.removeObject(forKey: key)
+                cachedPathsByKey.removeValue(forKey: key)
             }
         }
     }
@@ -67,6 +94,7 @@ final class MemoryDirectorySizeCache: @unchecked Sendable {
             epoch &+= 1
             clearedEpoch = epoch
             invalidatedEpochByPath.removeAll()
+            cachedPathsByKey.removeAll()
             cache.removeAllObjects()
         }
     }

@@ -867,7 +867,7 @@ struct OverviewDashboardView: View {
         MigrationTaskCenter.shared.submit(
             title: title,
             category: .apps,
-            resources: MigrationResources(paths: [], keys: ["all-file-operations"]),
+            resources: MigrationResources(paths: [], keys: ["all-file-operations"], dataOperationIDs: Set(operationIDs)),
             operation: { _ in
                 var warnings: [String] = []
                 let service = AppMigrationService()
@@ -2469,7 +2469,8 @@ struct OverviewDashboardView: View {
             .buttonStyle(.bordered)
         case .sparseImages:
             let images = category.sparseImages
-            let actionDisabled = operations.isBusy || diskEjection.isWorking || isCheckingMaintenanceBlockers
+            let sparseActionsBlocked = model.drive?.isOnline != true || isTargetSuppressed
+            let actionDisabled = operations.isBusy || diskEjection.isWorking || isCheckingMaintenanceBlockers || sparseActionsBlocked
             HStack(spacing: 8) {
                 if images.count > 1 {
                     Menu("回收空间".localized) {
@@ -2500,6 +2501,7 @@ struct OverviewDashboardView: View {
                         }
                     }
                     .fixedSize()
+                    .disabled(sparseActionsBlocked)
                 } else if let single = images.first {
                     Button("回收空间".localized) {
                         prepareCompactPrompt(for: single.compactTarget)
@@ -2521,6 +2523,7 @@ struct OverviewDashboardView: View {
                         Text(verbatim: "Finder")
                     }
                     .buttonStyle(.bordered)
+                    .disabled(sparseActionsBlocked)
                 } else {
                     if let target = category.compactTarget {
                         Button("回收空间".localized) {
@@ -2536,6 +2539,7 @@ struct OverviewDashboardView: View {
                             Text(verbatim: "Finder")
                         }
                         .buttonStyle(.bordered)
+                        .disabled(sparseActionsBlocked)
                     }
                 }
             }
@@ -2572,7 +2576,8 @@ struct OverviewDashboardView: View {
     }
 
     private func sparseImageEntryRow(_ image: OverviewDashboardModel.SparseImageActionItem) -> some View {
-        let actionDisabled = operations.isBusy || diskEjection.isWorking || isCheckingMaintenanceBlockers
+        let sparseActionsBlocked = model.drive?.isOnline != true || isTargetSuppressed
+        let actionDisabled = operations.isBusy || diskEjection.isWorking || isCheckingMaintenanceBlockers || sparseActionsBlocked
         let sizeDetail: String = {
             let physical = LocalizedByteCountFormatter.string(fromByteCount: image.bandsBytes)
             if let ceiling = image.virtualCapacityBytes, ceiling > 0 {
@@ -2627,6 +2632,7 @@ struct OverviewDashboardView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
+                .disabled(sparseActionsBlocked)
             }
             .fixedSize()
         }
@@ -2692,6 +2698,7 @@ struct OverviewDashboardView: View {
             format: "修复数据镜像「%@」".localized,
             record.mountPointURL.lastPathComponent
         )
+        let dashboardModel = model
         MigrationTaskCenter.shared.submit(
             title: title,
             category: .directories,
@@ -2710,7 +2717,11 @@ struct OverviewDashboardView: View {
                     )
                 }
                 try? store.setRemountIntervention(volumeUUID: record.volumeUUID, reason: nil)
-                return SparseBundleRecoveryAdvisor.advice(for: report).message
+                let notice = SparseBundleRecoveryAdvisor.advice(for: report).message
+                await MainActor.run {
+                    dashboardModel.statusNotice = notice
+                }
+                return nil
             },
             completion: {
                 model.beginManualReconnectWatch(for: externalDriveURL)
@@ -2744,19 +2755,26 @@ struct OverviewDashboardView: View {
                 keys: ["all-file-operations"]
             )
             let title = String(format: "回收空间 · %@".localized, target.displayName)
+            let dashboardModel = model
             MigrationTaskCenter.shared.submit(
                 title: title,
                 category: .directories,
                 resources: resources,
                 operation: { progress in
                     let outcome = try await service.compact(target, progress: progress)
+                    let notice: String
                     if outcome.reclaimedBytes > 0 {
-                        return String(
+                        notice = String(
                             format: "已回收 %@ 空间，相关数据卷已自动挂回".localized,
                             LocalizedByteCountFormatter.string(fromByteCount: outcome.reclaimedBytes)
                         )
+                    } else {
+                        notice = "稀疏磁盘映像整理完成，相关数据卷已自动挂回".localized
                     }
-                    return "稀疏磁盘映像整理完成，相关数据卷已自动挂回".localized
+                    await MainActor.run {
+                        dashboardModel.statusNotice = notice
+                    }
+                    return nil
                 },
                 completion: {
                     triggerModelRefresh()
@@ -2789,6 +2807,7 @@ struct OverviewDashboardView: View {
                 keys: ["all-file-operations"]
             )
             let title = String(format: "扩大上限 · %@".localized, target.displayName)
+            let dashboardModel = model
             MigrationTaskCenter.shared.submit(
                 title: title,
                 category: .directories,
@@ -2799,10 +2818,14 @@ struct OverviewDashboardView: View {
                         newCapacityGiB: newCapacityGiB,
                         progress: progress
                     )
-                    return String(
+                    let notice = String(
                         format: "容量上限已扩大至 %@，相关数据卷已自动挂回".localized,
                         LocalizedByteCountFormatter.string(fromByteCount: outcome.afterCapacityBytes)
                     )
+                    await MainActor.run {
+                        dashboardModel.statusNotice = notice
+                    }
+                    return nil
                 },
                 completion: {
                     triggerModelRefresh()
@@ -2927,6 +2950,7 @@ struct OverviewDashboardView: View {
                 ? String(format: "已永久删除「%@」的遗留数据卷".localized, items[0].displayAppName)
                 : String(format: "已永久删除 %d 个遗留数据卷".localized, items.count)
 
+            let dashboardModel = model
             MigrationTaskCenter.shared.submit(
                 title: title,
                 category: .directories,
@@ -2948,10 +2972,12 @@ struct OverviewDashboardView: View {
                         ))
                         try await migrator.deleteLeftoverVolume(record: item.record)
                     }
+                    await MainActor.run {
+                        dashboardModel.statusNotice = successMessage
+                    }
                     return nil
                 },
                 completion: {
-                    model.statusNotice = successMessage
                     onRefreshAll()
                     triggerModelRefresh(immediateOnSwitch: true)
                 }

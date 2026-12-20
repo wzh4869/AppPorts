@@ -18,6 +18,7 @@ struct WriterResolutionSheet: View {
     @State private var errorMessage: String?
     /// 被杀掉后又被父应用拉起的进程，杀子进程解决不了，只能退出父应用。
     @State private var restarted = false
+    @State private var actionTask: Task<Void, Never>?
 
     init(targetPath: String, processes: [WriterProcess], onFinished: @escaping (Bool) -> Void) {
         self.targetPath = targetPath
@@ -134,7 +135,11 @@ struct WriterResolutionSheet: View {
                 Button("全选".localized) { selection = Set(all.map(\.pid)) }
                 Button("全不选".localized) { selection.removeAll() }
                 Spacer()
-                Button("取消".localized) { onFinished(false) }
+                Button("取消".localized) {
+                    actionTask?.cancel()
+                    actionTask = nil
+                    onFinished(false)
+                }
                     .keyboardShortcut(.cancelAction)
                 terminateSelectedButton
             }
@@ -142,6 +147,10 @@ struct WriterResolutionSheet: View {
         .padding(20)
         .appDialogTypography()
         .frame(width: 560)
+        .onDisappear {
+            actionTask?.cancel()
+            actionTask = nil
+        }
     }
 
     private func row(_ process: WriterProcess) -> some View {
@@ -175,7 +184,8 @@ struct WriterResolutionSheet: View {
     @ViewBuilder
     private func quitParentButton(named parent: String, isDefault: Bool) -> some View {
         let button = Button(String(format: "退出 %@ 并继续".localized, parent)) {
-            Task { await quitParentAndRetry(named: parent) }
+            actionTask?.cancel()
+            actionTask = Task { await quitParentAndRetry(named: parent) }
         }
         .disabled(busy)
         if isDefault {
@@ -188,7 +198,8 @@ struct WriterResolutionSheet: View {
     @ViewBuilder
     private var terminateSelectedButton: some View {
         let button = Button(busy ? "正在结束…".localized : "结束所选并继续".localized) {
-            Task { await terminateSelected() }
+            actionTask?.cancel()
+            actionTask = Task { await terminateSelected() }
         }
         .disabled(busy || selection.isEmpty)
         if prefersQuittingSingleParentApp {
@@ -202,6 +213,10 @@ struct WriterResolutionSheet: View {
     private func quitParentAndRetry(named parentName: String) async {
         busy = true
         errorMessage = nil
+        defer {
+            busy = false
+            actionTask = nil
+        }
         let unique = Self.parentPIDsToQuit(named: parentName, in: all)
         for pid in unique where pid != 1 {
             // 先按 PID 拿到应用并请求正常退出：GUI 应用会走自己的「保存并退出」流程。
@@ -218,18 +233,21 @@ struct WriterResolutionSheet: View {
         // 应用退出需要时间，轮询等待它真的释放目录。
         var still: [WriterProcess] = []
         for _ in 0..<10 {
+            guard !Task.isCancelled else { return }
             try? await Task.sleep(nanoseconds: 500_000_000)
+            guard !Task.isCancelled else { return }
             let safety = DataOperationSafety()
             do {
                 still = try await safety.detectWriterProcessesForOperation(at: URL(fileURLWithPath: targetPath))
             } catch {
-                busy = false
+                guard !Task.isCancelled else { return }
                 errorMessage = "无法检查目录是否被占用，已停止操作：".localized + targetPath
                 return
             }
+            guard !Task.isCancelled else { return }
             if still.isEmpty { break }
         }
-        busy = false
+        guard !Task.isCancelled else { return }
         guard still.isEmpty else {
             remaining = still
             selection = Set(still.map(\.pid))
@@ -245,9 +263,14 @@ struct WriterResolutionSheet: View {
     private func terminateSelected() async {
         busy = true
         errorMessage = nil
+        defer {
+            busy = false
+            actionTask = nil
+        }
         let previousPIDs = Set(all.map(\.pid))
         let targets = all.filter { selection.contains($0.pid) }
         let survivors = await DataOperationSafety.terminate(processes: targets)
+        guard !Task.isCancelled else { return }
         if !survivors.isEmpty {
             AppLogger.shared.logContext("结束进程后仍有存活", details: [
                 ("path", targetPath), ("pids", survivors.map(String.init).joined(separator: ","))
@@ -259,11 +282,11 @@ struct WriterResolutionSheet: View {
         do {
             still = try await safety.detectWriterProcessesForOperation(at: URL(fileURLWithPath: targetPath))
         } catch {
-            busy = false
+            guard !Task.isCancelled else { return }
             errorMessage = "无法检查目录是否被占用，已停止操作：".localized + targetPath
             return
         }
-        busy = false
+        guard !Task.isCancelled else { return }
         guard still.isEmpty else {
             remaining = still
             selection = Set(still.map(\.pid))
@@ -292,6 +315,7 @@ final class WriterInterventionPanel {
     static let shared = WriterInterventionPanel()
     private var window: NSWindow?
     private var continuation: CheckedContinuation<Bool, Never>?
+    private var activeRequestID: UUID?
     /// 等待展示的请求。写入者的处理必须串行，否则 continuation 会被覆盖。
     private var pending: [(String, [WriterProcess], CheckedContinuation<Bool, Never>)] = []
 
@@ -317,9 +341,11 @@ final class WriterInterventionPanel {
     private func drainIfIdle() {
         guard continuation == nil, !pending.isEmpty else { return }
         let (targetPath, processes, continuation) = pending.removeFirst()
+        let requestID = UUID()
+        self.activeRequestID = requestID
         self.continuation = continuation
         let view = WriterResolutionSheet(targetPath: targetPath, processes: processes) { [weak self] proceed in
-            self?.finish(proceed)
+            self?.finish(proceed, requestID: requestID)
         }
         let hosting = NSHostingView(rootView: view)
         var size = hosting.fittingSize
@@ -335,7 +361,7 @@ final class WriterInterventionPanel {
         window.level = .modalPanel
         // 标题栏的红色关闭按钮是启用的：不接管它的话 continuation 永远不返回，
         // 等待中的目录操作会一直挂在那里。关闭视同「取消」。
-        window.onClose = { [weak self] in self?.finish(false) }
+        window.onClose = { [weak self] in self?.finish(false, requestID: requestID) }
         window.center()
         self.window = window
         NSApp.activate(ignoringOtherApps: true)
@@ -345,7 +371,9 @@ final class WriterInterventionPanel {
         ])
     }
 
-    private func finish(_ proceed: Bool) {
+    private func finish(_ proceed: Bool, requestID: UUID) {
+        guard activeRequestID == requestID else { return }
+        activeRequestID = nil
         AppLogger.shared.logContext("占用处理界面结束", details: [("proceed", proceed ? "1" : "0")])
         let window = self.window
         self.window = nil

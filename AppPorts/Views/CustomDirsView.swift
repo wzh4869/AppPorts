@@ -886,7 +886,7 @@ struct CustomDirsView: View {
         AppLogger.shared.logContext(
             "用户请求断开目录迁移链接",
             details: [
-                ("name", entry.name),
+                ("item_name", entry.name),
                 ("local_path", entry.url.path),
                 ("external_path", entry.counterpartURL.path),
                 ("status", entry.status)

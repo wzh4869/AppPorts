@@ -342,10 +342,10 @@ struct ExternalDirectoryNamingSettingsView: View {
             + plan.legacyDirectories
             + plan.emptyLegacyDirectories
         let resources = MigrationResources(paths: urls, keys: ["all-file-operations"])
-        isConsolidating = true
+        let existingJobIDs = Set(MigrationTaskCenter.shared.jobs.map(\.id))
         consolidationNotice = nil
 
-        MigrationTaskCenter.shared.submit(
+        let submittedJobID = MigrationTaskCenter.shared.submit(
             title: "整理外置目录".localized,
             category: .appData,
             resources: resources,
@@ -367,5 +367,8 @@ struct ExternalDirectoryNamingSettingsView: View {
                 refreshConsolidationPlan()
             }
         )
+        if !existingJobIDs.contains(submittedJobID) {
+            isConsolidating = true
+        }
     }
 }

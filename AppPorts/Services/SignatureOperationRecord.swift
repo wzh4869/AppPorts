@@ -393,6 +393,22 @@ struct SignatureRemovalManifest: Codable, Equatable, Sendable {
             }
             try requireIdentity(observed, entry, device: expectedDevice)
             if entry.kind == S_IFLNK {
+                if observed.st_flags & UInt32(UF_IMMUTABLE) != 0 {
+                    let linkFD = openat(parentFD, name, O_RDONLY | O_SYMLINK | O_NONBLOCK | O_CLOEXEC)
+                    guard linkFD >= 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+                    defer { close(linkFD) }
+                    var opened = stat()
+                    guard fstat(linkFD, &opened) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+                    try requireIdentity(opened, entry, device: expectedDevice)
+                    guard unlockCopiedFlags, opened.st_nlink == 1,
+                          fchflags(linkFD, opened.st_flags & ~UInt32(UF_IMMUTABLE)) == 0 else {
+                        throw CodeSigner.SigningError.lockedApplication(root.appendingPathComponent(path))
+                    }
+                    guard fstatat(parentFD, name, &observed, AT_SYMLINK_NOFOLLOW) == 0 else {
+                        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                    }
+                    try requireIdentity(observed, entry, device: expectedDevice)
+                }
                 guard unlinkat(parentFD, name, 0) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
                 return
             }

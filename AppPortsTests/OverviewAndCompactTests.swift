@@ -2266,6 +2266,134 @@ struct OverviewAndCompactTests {
         #expect(model.hasSearchExclusionLibrary == nil)
     }
 
+    @Test("Suppressed overview refresh skips sparsebundle bands and Info.plist disk reads")
+    @MainActor
+    func suppressedOverviewRefreshSkipsSparseImageDiskIO() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewSuppressedSparse-\(UUID().uuidString)", isDirectory: true)
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        let bundleURL = drive.appendingPathComponent("AppPortsPool-1.sparsebundle", isDirectory: true)
+        let bandsURL = bundleURL.appendingPathComponent("bands", isDirectory: true)
+        try FileManager.default.createDirectory(at: bandsURL, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let gib: Int64 = 1_073_741_824
+        let plist: [String: Any] = ["band-size": 67_108_864, "size": 100 * gib]
+        let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        try plistData.write(to: bundleURL.appendingPathComponent("Info.plist"))
+        try Data(repeating: 0xAB, count: 16_384).write(to: bandsURL.appendingPathComponent("0"))
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let volUUID = UUID().uuidString.uppercased()
+        try store.upsert(ContainerMountRecord(
+            appName: "Demo.app",
+            bundleIdentifier: "com.example.demo",
+            dataDirType: "containers",
+            mountPointPath: root.appendingPathComponent("Mount").path,
+            volumeUUID: volUUID,
+            volumeName: "AppPorts-Demo",
+            externalRootPath: drive.path,
+            backingEngine: .sparseBundle,
+            imagePath: bundleURL.path,
+            imageHealth: .clean
+        ))
+
+        let model = OverviewDashboardModel(
+            store: store,
+            isMountPoint: { _ in false },
+            agentReadyProvider: { true },
+            liveAPFSVolumeDiscoverer: { _ in [] }
+        )
+
+        // Online unsuppressed refresh reads real bands and virtual capacity.
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil, suppressVolumeAccess: false)
+        try await waitForRefresh(model)
+        let onlineImage = try #require(model.categories.first { $0.kind == .sparseImages }?.sparseImages.first)
+        #expect(onlineImage.bandsBytes > 0)
+        #expect(onlineImage.virtualCapacityBytes == 100 * gib)
+
+        // Suppressed refresh skips sparsebundle disk I/O completely.
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil, suppressVolumeAccess: true)
+        try await waitForRefresh(model)
+        let suppressedImage = try #require(model.categories.first { $0.kind == .sparseImages }?.sparseImages.first)
+        #expect(suppressedImage.bandsBytes == 0)
+        #expect(suppressedImage.virtualCapacityBytes == nil)
+    }
+
+    @Test("Finishing reconnect window preserves registeredDrives and suppressedDriveIDs in follow-up refresh")
+    @MainActor
+    func reconnectWindowCompletionPreservesRegisteredDrives() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-ReconnectDrives-\(UUID().uuidString)", isDirectory: true)
+        let driveA = root.appendingPathComponent("DriveA", isDirectory: true)
+        let driveB = root.appendingPathComponent("DriveB", isDirectory: true)
+        let mountA = root.appendingPathComponent("MountA", isDirectory: true)
+        try FileManager.default.createDirectory(at: driveA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: driveB, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: mountA, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        try store.upsert(ContainerMountRecord(
+            appName: "AppA.app",
+            bundleIdentifier: "com.example.appa",
+            dataDirType: "containers",
+            mountPointPath: mountA.path,
+            volumeUUID: UUID().uuidString.uppercased(),
+            volumeName: "AppPorts-AppA",
+            externalRootPath: driveA.path
+        ))
+
+        let registeredA = RegisteredExternalDrive(
+            id: "drive-a",
+            path: DiskEjectionController.standardizedPath(driveA.path),
+            displayName: "DriveA",
+            volumeUUID: nil
+        )
+        let registeredB = RegisteredExternalDrive(
+            id: "drive-b",
+            path: DiskEjectionController.standardizedPath(driveB.path),
+            displayName: "DriveB",
+            volumeUUID: nil
+        )
+
+        let mounted = MountedPathBox()
+        let mountAPath = mountA.standardizedFileURL.path
+        let model = OverviewDashboardModel(
+            store: store,
+            isMountPoint: { mounted.contains($0.standardizedFileURL.path) },
+            agentReadyProvider: { true },
+            liveAPFSVolumeDiscoverer: { _ in [] },
+            reconnectGraceDuration: 0.4,
+            initialReconnectProbeDuration: 0.2,
+            reconnectPostLockGraceDuration: 0.1,
+            reconnectMaxDuration: 1.0,
+            reconnectPollInterval: 0.03
+        )
+
+        // Start reconnect watch while mountA is still unmounted.
+        model.beginManualReconnectWatch(for: driveA)
+        model.refresh(
+            externalDriveURL: driveA,
+            externalApps: [],
+            legacyImageRecord: nil,
+            registeredDrives: [registeredA, registeredB],
+            suppressedDriveIDs: [registeredB.id]
+        )
+        try await waitForRefresh(model)
+
+        // Mount comes back, causing finishReconnectWindow to trigger its follow-up refresh.
+        mounted.set([mountAPath])
+        for _ in 0..<80 where model.reconnectProgress != nil {
+            try await Task.sleep(nanoseconds: 25_000_000)
+        }
+        try await waitForRefresh(model)
+
+        #expect(model.reconnectProgress == nil)
+        let statusB = try #require(model.driveStatusesByID[registeredB.id])
+        #expect(!statusB.isOnline)
+    }
+
     @MainActor
     private func waitForRefresh(_ model: OverviewDashboardModel) async throws {
         for _ in 0..<400 where model.isRefreshing {

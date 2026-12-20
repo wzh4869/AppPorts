@@ -269,9 +269,10 @@ enum LeftoverDataVolumeService {
             let samePath = DataPathTopology.relationship(transfer.originalPath, record.mountPointPath) == .same
             let sameUUID = transfer.createdVolumeUUID?.uppercased() == recordUUID
                 || transfer.sourceIdentity.volumeUUID?.uppercased() == recordUUID
+                || transfer.destinationIdentity?.volumeUUID?.uppercased() == recordUUID
+                || transfer.destinationVolumeUUID?.uppercased() == recordUUID
                 || transfer.recoveryMountRecord?.volumeUUID.uppercased() == recordUUID
-            guard samePath || sameUUID else { return false }
-            return !transfer.isDataSwitchComplete || (transfer.retainedCopyRemovedAt == nil && transfer.needsAttention)
+            return samePath || sameUUID
         }
         if hasBlockingTransfer { return true }
 
@@ -377,6 +378,9 @@ extension ContainerVolumeMigrator {
 
         try store.recheckWriterAdmission()
         let inspection = try store.recordsForInspection()
+        if let validationError = inspection.validationError {
+            throw validationError
+        }
         guard inspection.mounts.contains(where: {
             $0.mountPointPath == record.mountPointPath
                 && $0.volumeUUID.caseInsensitiveCompare(record.volumeUUID) == .orderedSame
@@ -410,8 +414,6 @@ extension ContainerVolumeMigrator {
             }
             if let mountPath = info.mountPoint, !mountPath.isEmpty {
                 activeMountURL = URL(fileURLWithPath: mountPath)
-            } else if isMountPoint(record.mountPointURL) {
-                activeMountURL = record.mountPointURL
             }
         case .sparseBundle:
             let resolvedURL = SparseBundleBackend.resolveLocalImageURL(
@@ -428,8 +430,9 @@ extension ContainerVolumeMigrator {
             }
         }
 
-        // 2. Check open file writers and unmount if currently mounted.
+        // 2. Verify volume identity, check open file writers, and unmount if currently mounted.
         if let mountURL = activeMountURL {
+            try await requireExpectedVolume(record.volumeUUID, at: mountURL)
             let writers = try await detectWriters(mountURL)
             if !writers.isEmpty {
                 throw LeftoverDeletionError.occupied(path: mountURL.path, processes: writers)
@@ -456,6 +459,9 @@ extension ContainerVolumeMigrator {
            let sparse = engine(for: .sparseBundle) as? SparseBundleBackend {
             do {
                 try await sparse.retireEmptyPoolIfNeeded(poolID: poolID, volume: record.provisionedBackingVolume)
+                if (try? store.pool(id: poolID)) != nil {
+                    try? await detachSparseBundleImageIfIdle(record)
+                }
             } catch {
                 AppLogger.shared.logError(
                     "清理空共享稀疏映像池失败，已保留空池记录待后续回收",

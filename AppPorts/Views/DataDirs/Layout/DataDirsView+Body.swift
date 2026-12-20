@@ -157,7 +157,7 @@ extension DataDirsView {
                 } else {
                     encryptedMigrationRequest = nil
                     DispatchQueue.main.async {
-                        performMountMigrate(request.item, destination: request.destination, encryption: credentials)
+                        performMountMigrate(request.item, destination: request.destination, encryption: credentials, strategy: .apfsSubvolume)
                     }
                 }
             }

@@ -298,11 +298,22 @@ final class MigrationTaskCenter: ObservableObject {
         return activeJob(overlappingSubject: urls) != nil
     }
 
-    private func conflictingUnfinishedJob(for resources: MigrationResources) -> MigrationJob? {
+    private func conflictingUnfinishedJob(for resources: MigrationResources,
+                                          category: MigrationCategory) -> MigrationJob? {
         jobs.first { job in
             guard !job.status.isFinished, job.supportsExecutionControls else { return false }
             if job.resources.keys.contains("all-file-operations") && resources.keys.contains("all-file-operations") {
-                return job.resources.dataOperationIDs == resources.dataOperationIDs
+                let jobHasSubjects = !job.resources.subjectPaths.isEmpty
+                let incomingHasSubjects = !resources.subjectPaths.isEmpty
+                if jobHasSubjects && incomingHasSubjects {
+                    return job.resources.overlapsSubject(with: resources)
+                }
+                if jobHasSubjects || incomingHasSubjects {
+                    return false
+                }
+                return job.category == category
+                    && job.resources.keys == resources.keys
+                    && job.resources.dataOperationIDs == resources.dataOperationIDs
             }
             return job.resources.overlapsSubject(with: resources)
         }
@@ -364,7 +375,7 @@ final class MigrationTaskCenter: ObservableObject {
         } else {
             retryIndex = nil
         }
-        if retry == nil, let existing = conflictingUnfinishedJob(for: resources) {
+        if retry == nil, let existing = conflictingUnfinishedJob(for: resources, category: category) {
             if presentDetails { openJobDetail(existing) }
             return existing.id
         }
@@ -404,12 +415,16 @@ final class MigrationTaskCenter: ObservableObject {
 
     func cancel(_ ids: Set<UUID>) {
         let now = ProcessInfo.processInfo.systemUptime
+        var queuedCompletions: [@MainActor () -> Void] = []
         for job in jobs where ids.contains(job.id) && job.supportsExecutionControls && !job.status.isFinished {
             job.control.cancel(at: now)
             if job.status == .queued {
                 job.status = .cancelled
                 job.finishedAt = now
                 job.operation = nil
+                if let completion = job.completion {
+                    queuedCompletions.append(completion)
+                }
                 job.completion = nil
                 job.recoveryHandler = nil
             } else {
@@ -417,6 +432,9 @@ final class MigrationTaskCenter: ObservableObject {
                 // its journal-driven recovery and returned from the operation.
                 job.worker?.cancel()
             }
+        }
+        for completion in queuedCompletions {
+            completion()
         }
         scheduleRunnableJobs()
         publishCount()

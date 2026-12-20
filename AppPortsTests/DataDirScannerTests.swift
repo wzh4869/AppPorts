@@ -889,6 +889,46 @@ final class DataDirScannerTests: XCTestCase {
         XCTAssertEqual(fastDirectorySize(at: directoryURL), 0)
     }
 
+    func testInvalidateEvictsDescendantAndSymlinkCanonicalMemoryCaches() throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        // 1. Invalidating an ancestor directory must also evict cached descendants.
+        let parentDir = workspace.homeURL.appendingPathComponent("ParentApp")
+        let childDir = parentDir.appendingPathComponent("Sub/Media")
+        try createDirectoryWithPayload(at: childDir)
+        XCTAssertEqual(fastDirectorySize(at: childDir), 7)
+        XCTAssertEqual(fastDirectorySize(at: parentDir), 7)
+
+        try Data(repeating: 0x41, count: 256).write(to: childDir.appendingPathComponent("payload.txt"))
+        invalidateSizeCache(for: parentDir)
+        XCTAssertEqual(fastDirectorySize(at: childDir), 256)
+        XCTAssertEqual(fastDirectorySize(at: parentDir), 256)
+
+        // 2. Invalidating via canonical real path evicts symlink-ancestor-keyed entry (and blocks stale epoch writes).
+        let realParent = workspace.externalRootURL.appendingPathComponent("RealCacheParent")
+        let realTarget = realParent.appendingPathComponent("TargetDir")
+        let symlinkParent = workspace.homeURL.appendingPathComponent("SymlinkCacheParent")
+        let aliasTarget = symlinkParent.appendingPathComponent("TargetDir")
+        try createDirectoryWithPayload(at: realTarget)
+        try fileManager.createSymbolicLink(at: symlinkParent, withDestinationURL: realParent)
+
+        let staleEpoch = MemoryDirectorySizeCache.shared.currentEpoch()
+        XCTAssertEqual(fastDirectorySize(at: aliasTarget), 7)
+        try Data(repeating: 0x42, count: 512).write(to: realTarget.appendingPathComponent("payload.txt"))
+        invalidateSizeCache(for: realTarget)
+
+        // Stale epoch write for symlink alias must be rejected after realTarget invalidation.
+        MemoryDirectorySizeCache.shared.store(
+            7,
+            forKey: sizeCacheKey(for: aliasTarget.standardizedFileURL.path, isMountPoint: false),
+            path: aliasTarget.standardizedFileURL.path,
+            canonicalPath: realTarget.resolvingSymlinksInPath().standardizedFileURL.path,
+            startedAtEpoch: staleEpoch
+        )
+        XCTAssertEqual(fastDirectorySize(at: aliasTarget), 512)
+    }
+
     // MARK: - 工具目录的卷挂载
 
     /// 工具目录扫描传 bundleID = nil，挂载账本必须照样生效；

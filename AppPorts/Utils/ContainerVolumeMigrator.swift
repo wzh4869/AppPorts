@@ -725,6 +725,7 @@ actor ContainerVolumeMigrator {
             guard let uuid = transfer.sourceIdentity.volumeUUID, let backupPath = transfer.backupPath else {
                 throw DataOperationSafety.Failure.inspection(local.path)
             }
+            try await attachRecoveryBackingVolume(transfer)
             let info = try await disk.volumeInfo(for: uuid)
             try requirePreparationLedger(transfer)
             guard info.volumeUUID?.caseInsensitiveCompare(uuid) == .orderedSame else {
@@ -1272,6 +1273,7 @@ actor ContainerVolumeMigrator {
     /// Accept recorded landing locations and the exact, marked automatic mount
     /// of this saved volume. Other user-selected mount locations stay untouched.
     private func verifiedResumeVolume(_ uuid: String, allowedAt paths: [URL], state: VerifiedMountResume) async throws -> URL? {
+        try await attachRecoveryBackingVolume(state.transfer)
         let info = try await disk.volumeInfo(for: uuid)
         try requireVerifiedResumeLedger(state)
         guard info.isAPFS, info.volumeUUID?.caseInsensitiveCompare(uuid) == .orderedSame else {
@@ -1834,7 +1836,15 @@ actor ContainerVolumeMigrator {
             throw ManualMountPauseError.paused
         }
         try await mountRecordedVolume(record, interactive: interactive)
-        if resumingManualPause { try store.setManuallyUnmounted(false, record: record) }
+        if resumingManualPause {
+            // `mountRecordedVolume` may update `imageHealth` (.dirty) or relocate `imagePath`
+            // on renamed disks; reload the latest snapshot before clearing manual pause.
+            let latest = try store.recordsStrict().first {
+                $0.mountPointPath == record.mountPointPath
+                    && $0.volumeUUID.caseInsensitiveCompare(record.volumeUUID) == .orderedSame
+            } ?? record
+            try store.setManuallyUnmounted(false, record: latest)
+        }
     }
 
     private func mountRecordedVolume(_ record: ContainerMountRecord, interactive: Bool) async throws {
@@ -2067,7 +2077,18 @@ actor ContainerVolumeMigrator {
                 targetNames: onlineTargetNames
             )
         }
-        for record in records {
+        for initialRecord in records {
+            // Earlier iterations (e.g., sibling members of a shared pool on a renamed host disk
+            // or auto-expand health transitions) may have updated persisted fields in `store`.
+            let record: ContainerMountRecord
+            if let fresh = try? store.recordsStrict().first(where: {
+                $0.mountPointPath == initialRecord.mountPointPath
+                    && $0.volumeUUID.caseInsensitiveCompare(initialRecord.volumeUUID) == .orderedSame
+            }) {
+                record = fresh
+            } else {
+                record = initialRecord
+            }
             if record.imageHealth == .maintenance {
                 // An image under maintenance is deliberately offline: the
                 // background agent never mounts it and never repairs it.
@@ -2205,7 +2226,7 @@ actor ContainerVolumeMigrator {
             dataBytes: item.sizeBytes,
             bundleIdentifier: bundleIdentifier,
             directoryName: source.lastPathComponent,
-            wantsPerAppEncryption: encryption != nil,
+            wantsPerAppEncryption: encryption != nil && !(externalInfo?.isAPFS == true && externalInfo?.isEncrypted == true),
             isClassicModeEnabled: MigrationPreferences.isClassicDataMigrationActive,
             poolPolicy: PoolPolicy())
         let decision = backingRouter.resolve(input)
@@ -2356,7 +2377,7 @@ actor ContainerVolumeMigrator {
 
     /// Detaches an image once no subvolume inside it is still mounted. A pool
     /// image stays attached for its remaining siblings.
-    private func detachSparseBundleImageIfIdle(_ record: ContainerMountRecord) async throws {
+    func detachSparseBundleImageIfIdle(_ record: ContainerMountRecord) async throws {
         guard record.effectiveBackingEngine == .sparseBundle else { return }
         let volume = record.provisionedBackingVolume
         if let poolID = volume.poolID {
@@ -2368,6 +2389,44 @@ actor ContainerVolumeMigrator {
         try await engine(for: .sparseBundle).detach(volume, force: false)
     }
 
+    /// Proves a sparsebundle-backed volume is genuinely gone without relying on
+    /// an already-disappeared synthesized APFS container.
+    func sparseBundleBackingVolumeIsGone(
+        record: ContainerMountRecord,
+        expectedContainerUUID: String?,
+        uuid: String
+    ) async throws -> Bool {
+        guard let rawImagePath = record.imagePath, !rawImagePath.isEmpty else { return false }
+        let imageURL: URL
+        if let shareURLString = record.networkShareURL,
+           let remote = URL(string: shareURLString),
+           let relative = record.imageRelativePath, !relative.isEmpty,
+           let mountedShare = AppLibraryImageRecovery.mountedShare(for: remote) {
+            imageURL = mountedShare.appendingPathComponent(relative).standardizedFileURL
+        } else {
+            imageURL = SparseBundleBackend.resolveLocalImageURL(
+                imagePath: rawImagePath,
+                backingVolumeUUID: record.backingVolumeUUID,
+                imageRelativePath: record.imageRelativePath
+            ) ?? URL(fileURLWithPath: rawImagePath)
+        }
+        guard let poolID = record.poolID else {
+            // A standalone bundle is the whole volume: its file is the proof.
+            return !SparseBundleBackend.isBundleDirectory(imageURL)
+        }
+        // A pool image outlives its subvolumes, so attach the pool image directly
+        // without requiring the already-deleted subvolume to still exist.
+        guard SparseBundleBackend.isBundleDirectory(imageURL) else { return true }
+        let expectedContainer = (try? store.pool(id: poolID))?.containerUUID ?? expectedContainerUUID
+        if let backend = engine(for: .sparseBundle) as? SparseBundleBackend {
+            return try await backend.verifySubvolumeAbsent(inPoolImage: imageURL,
+                                                           volumeUUID: uuid,
+                                                           expectedContainerUUID: expectedContainer)
+        }
+        guard let container = expectedContainer else { return false }
+        return try await !disk.apfsVolumeIsPresent(uuid, inContainer: container)
+    }
+
     /// Proves the retained source volume is really gone. A detached image makes
     /// an ordinary container query answer "absent", so a sparsebundle record
     /// must prove absence through its own image instead of through diskutil.
@@ -2377,27 +2436,11 @@ actor ContainerVolumeMigrator {
             guard let container = transfer.cleanupVolumeContainerUUID else { return false }
             return try await !disk.apfsVolumeIsPresent(uuid, inContainer: container)
         }
-        guard let rawImagePath = record.imagePath, !rawImagePath.isEmpty else { return false }
-        let imageURL = SparseBundleBackend.resolveLocalImageURL(
-            imagePath: rawImagePath,
-            backingVolumeUUID: record.backingVolumeUUID,
-            imageRelativePath: record.imageRelativePath
-        ) ?? URL(fileURLWithPath: rawImagePath)
-        guard let poolID = record.poolID else {
-            // A standalone bundle is the whole volume: its file is the proof.
-            return !SparseBundleBackend.isBundleDirectory(imageURL)
-        }
-        // A pool image outlives its subvolumes, so attach the pool image directly
-        // without requiring the already-deleted subvolume to still exist.
-        guard SparseBundleBackend.isBundleDirectory(imageURL) else { return true }
-        let expectedContainer = (try? store.pool(id: poolID))?.containerUUID ?? transfer.cleanupVolumeContainerUUID
-        if let backend = engine(for: .sparseBundle) as? SparseBundleBackend {
-            return try await backend.verifySubvolumeAbsent(inPoolImage: imageURL,
-                                                           volumeUUID: uuid,
-                                                           expectedContainerUUID: expectedContainer)
-        }
-        guard let container = expectedContainer else { return false }
-        return try await !disk.apfsVolumeIsPresent(uuid, inContainer: container)
+        return try await sparseBundleBackingVolumeIsGone(
+            record: record,
+            expectedContainerUUID: transfer.cleanupVolumeContainerUUID,
+            uuid: uuid
+        )
     }
 
     private func backingVolume(for uuid: String, transfer: DataTransferRecord?) -> ProvisionedBackingVolume {

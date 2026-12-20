@@ -470,7 +470,7 @@ actor TreeCopySession {
         if actual.entries.first?.kind == .directory {
             // Excluded names were never content-verified. Their mere presence
             // blocks cleanup before any deletion, including product markers.
-            guard Set(try directoryNames(descriptor.value)) == Set((index.children[""] ?? []).map { ($0 as NSString).lastPathComponent }) else {
+            guard Set(try contentDirectoryNames(descriptor.value, profile: profile)) == Set((index.children[""] ?? []).map { ($0 as NSString).lastPathComponent }) else {
                 throw TreeCopyError.verificationFailed(root.path)
             }
         }
@@ -572,7 +572,7 @@ actor TreeCopySession {
                                      profile: profile), expected,
                              identities: true, compareOwnership: !ownershipIsIgnored, profile: profile)
             let expectedChildren = index.children[path] ?? []
-            guard Set(try directoryNames(fd)) == Set(expectedChildren.map { ($0 as NSString).lastPathComponent }) else { throw TreeCopyError.verificationFailed(path) }
+            guard Set(try contentDirectoryNames(fd, profile: profile)) == Set(expectedChildren.map { ($0 as NSString).lastPathComponent }) else { throw TreeCopyError.verificationFailed(path) }
             guard fchmod(fd, expected.mode | 0o700) == 0 else { throw posix(path) }
             var removed = false
             defer { if !removed { _ = fchmod(fd, expected.mode) } }
@@ -583,6 +583,9 @@ actor TreeCopySession {
                                ownershipIsIgnored: ownershipIsIgnored, removalID: removalID, profile: profile)
             }
             try MigrationExecution.checkpoint()
+            if profile.toleratesUnsupportedResourceFork {
+                try removeResidualAppleDoubleSidecars(in: fd, expectedDevice: expected.identity.device, path: path)
+            }
             guard try directoryNames(fd).isEmpty else { throw TreeCopyError.verificationFailed(path) }
             try requireNamedIdentity(parent: parent, name: name, expected: expected.identity)
             guard unlinkat(parent, name, AT_REMOVEDIR) == 0 else { throw posix(path) }
@@ -594,8 +597,9 @@ actor TreeCopySession {
             // verification. A writer recreating the original name leaves new
             // data behind and makes the parent nonempty; it is not unlinked.
             let quarantinedName = removalName(removalID ?? UUID())
+            let allowRenameFallback = profile.toleratesUnsupportedPermissions
             if name != quarantinedName {
-                guard renameatx_np(parent, name, parent, quarantinedName, UInt32(RENAME_EXCL)) == 0 else { throw posix(path) }
+                guard renameExclusivelyAt(parent: parent, from: name, to: quarantinedName, allowFallback: allowRenameFallback) else { throw posix(path) }
             }
             var removed = false
             defer {
@@ -603,7 +607,7 @@ actor TreeCopySession {
                     // Never replace a new entry at the original name. A crash
                     // or failed restoration leaves recognizable retained data
                     // under the recorded root for explicit recovery.
-                    _ = renameatx_np(parent, quarantinedName, parent, name, UInt32(RENAME_EXCL))
+                    _ = renameExclusivelyAt(parent: parent, from: quarantinedName, to: name, allowFallback: allowRenameFallback)
                 }
             }
             let quarantined = try openNode(parent: parent, name: quarantinedName, expectedDevice: expected.identity.device)
@@ -617,6 +621,47 @@ actor TreeCopySession {
             removed = true
         }
         DataTransferSession.progress?.activity(completedItem: true)
+    }
+
+    nonisolated private static func contentDirectoryNames(_ fd: Int32, profile: TreeCopyProfile) throws -> [String] {
+        var names = try directoryNames(fd)
+        if profile.toleratesUnsupportedResourceFork {
+            names.removeAll { $0.hasPrefix("._") }
+        }
+        return names
+    }
+
+    nonisolated private static func removeResidualAppleDoubleSidecars(
+        in fd: Int32, expectedDevice: Int32, path: String
+    ) throws {
+        let remaining = try directoryNames(fd)
+        guard !remaining.isEmpty else { return }
+        for entryName in remaining {
+            guard entryName.hasPrefix("._") else { throw TreeCopyError.verificationFailed(path) }
+            var info = stat()
+            guard fstatat(fd, entryName, &info, AT_SYMLINK_NOFOLLOW) == 0,
+                  info.st_dev == expectedDevice,
+                  (info.st_mode & S_IFMT) == S_IFREG else {
+                throw TreeCopyError.verificationFailed(path)
+            }
+            guard unlinkat(fd, entryName, 0) == 0 || errno == ENOENT else { throw posix(path) }
+        }
+    }
+
+    nonisolated private static func renameExclusivelyAt(
+        parent: Int32, from: String, to: String, allowFallback: Bool
+    ) -> Bool {
+        if renameatx_np(parent, from, parent, to, UInt32(RENAME_EXCL)) == 0 {
+            return true
+        }
+        guard allowFallback, errno == ENOTSUP || errno == EINVAL else { return false }
+        var existing = stat()
+        if fstatat(parent, to, &existing, AT_SYMLINK_NOFOLLOW) == 0 {
+            errno = EEXIST
+            return false
+        }
+        guard errno == ENOENT else { return false }
+        return renameat(parent, from, parent, to) == 0
     }
 
     nonisolated private static func requireNamedIdentity(parent: Int32, name: String, expected: TreeCopySnapshot.Identity) throws {
@@ -740,8 +785,13 @@ actor TreeCopySession {
                 } catch {
                     group.cancelAll()
                     // A sibling may already be sleeping in a paused checkpoint.
-                    // Wake the operation's control before the group joins it.
-                    control?.cancel()
+                    // Wake paused siblings without cancelling the shared outer control
+                    // unless the failure itself is a cancellation.
+                    if error is CancellationError {
+                        control?.cancel()
+                    } else {
+                        control?.wakePausedWaiters()
+                    }
                     throw error
                 }
                 return counts

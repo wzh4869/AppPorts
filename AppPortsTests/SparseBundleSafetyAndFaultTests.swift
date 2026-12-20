@@ -631,6 +631,202 @@ struct SparseBundleSafetyAndFaultTests {
         #expect(lsofCalls.first?.arguments.contains(DiskEjectionController.standardizedPath(otherMounted.path)) == false)
     }
 
+    @Test("Provisioning a new subvolume in an already-attached shared pool never detaches the pool")
+    func provisionPoolSubvolumeKeepsAlreadyAttachedPoolAttached() async throws {
+        let root = try makeHome()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        let bundle = drive.appendingPathComponent("AppPorts Volumes/AppPortsPool-1.sparsebundle", isDirectory: true)
+        try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+        try Data("info".utf8).write(to: bundle.appendingPathComponent("Info.plist"))
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let poolID = UUID()
+        let existingUUID = UUID().uuidString.uppercased()
+        let addedUUID = UUID().uuidString.uppercased()
+        try store.upsertPool(BackingPoolRecord(
+            id: poolID,
+            poolIndex: 1,
+            imagePath: bundle.path,
+            imageRelativePath: "AppPorts Volumes/AppPortsPool-1.sparsebundle",
+            volumeUUIDs: [existingUUID],
+            estimatedLogicalBytes: 1024,
+            healthState: .clean
+        ))
+
+        let runner = AttachedPoolProvisionRunner(bundlePath: bundle.path, addedVolumeUUID: addedUUID)
+        let disk = DiskUtility(runner: runner, commandTimeout: 5, administratorRunner: nil)
+        let backend = SparseBundleBackend(store: store, disk: disk, runner: runner, commandTimeout: 5)
+        let provisioned = try await backend.provision(BackingProvisionRequest(
+            operationID: UUID(),
+            volumeName: "AppPorts-SecondApp",
+            dataBytes: 2048,
+            strategy: .sharedPoolSparseBundle,
+            destination: drive
+        ))
+
+        #expect(provisioned.volumeUUID == addedUUID)
+        #expect(provisioned.poolID == poolID)
+        #expect(runner.detachCallCount == 0)
+    }
+
+    @Test("Idle sparsebundle compact guards all pool members and marks every member dirty on failure")
+    func idleCompactGuardsAllPoolMembersAndMarksAllDirtyOnFailure() async throws {
+        let root = try makeHome()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let poolID = UUID()
+        let imagePath = root.appendingPathComponent("AppPortsPool-1.sparsebundle").path
+        let mountA = root.appendingPathComponent("MountA", isDirectory: true)
+        let mountB = root.appendingPathComponent("MountB", isDirectory: true)
+        try FileManager.default.createDirectory(at: mountA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: mountB, withIntermediateDirectories: true)
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        try store.upsertPool(BackingPoolRecord(
+            id: poolID,
+            poolIndex: 1,
+            imagePath: imagePath,
+            volumeUUIDs: ["POOL-VOL-A", "POOL-VOL-B"],
+            estimatedLogicalBytes: 200_000_000,
+            lastKnownLogicalUsedBytes: 200_000_000,
+            healthState: .clean
+        ))
+        try store.upsert(sparseRecord(volumeUUID: "POOL-VOL-A", mountPoint: mountA.path, imagePath: imagePath, imageHealth: .clean, poolID: poolID))
+        try store.upsert(sparseRecord(volumeUUID: "POOL-VOL-B", mountPoint: mountB.path, imagePath: imagePath, imageHealth: .clean, poolID: poolID))
+
+        let engine = FailingReclaimPoolEngine()
+        let lockURL = root.appendingPathComponent("operation.lock")
+
+        // 1. Sibling member B is mounted -> skip compact completely.
+        let skippedReports = await OperationMaintenance.runIdleSparseBundleCompactIfNeeded(
+            store: store,
+            engine: engine,
+            lock: OperationLock(fileURL: lockURL, writerAdmissionCheck: {}),
+            isMountPoint: { $0.standardizedFileURL.path == mountB.standardizedFileURL.path }
+        )
+        #expect(skippedReports.isEmpty)
+        #expect(engine.reclaimAttempts == 0)
+
+        // 2. Both unmounted, reclaim fails -> BOTH members and pool are marked `.dirty`.
+        let failedReports = await OperationMaintenance.runIdleSparseBundleCompactIfNeeded(
+            store: store,
+            engine: engine,
+            lock: OperationLock(fileURL: lockURL, writerAdmissionCheck: {}),
+            isMountPoint: { _ in false }
+        )
+        #expect(failedReports.isEmpty)
+        #expect(engine.reclaimAttempts == 1)
+        let healthByUUID = Dictionary(uniqueKeysWithValues: try store.recordsStrict().map { ($0.volumeUUID, $0.imageHealth) })
+        #expect(healthByUUID["POOL-VOL-A"] == .dirty)
+        #expect(healthByUUID["POOL-VOL-B"] == .dirty)
+        #expect(try store.pool(id: poolID)?.healthState == .dirty)
+    }
+
+    private final class AttachedPoolProvisionRunner: ShellCommandRunning, @unchecked Sendable {
+        let bundlePath: String
+        let addedVolumeUUID: String
+        private let lock = NSLock()
+        private(set) var detachCallCount = 0
+
+        init(bundlePath: String, addedVolumeUUID: String) {
+            self.bundlePath = bundlePath
+            self.addedVolumeUUID = addedVolumeUUID
+        }
+
+        func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+            if executable.hasSuffix("hdiutil") {
+                if arguments == ["info", "-plist"] {
+                    let plist: [String: Any] = [
+                        "images": [[
+                            "image-path": bundlePath,
+                            "system-entities": [
+                                ["dev-entry": "/dev/disk19", "content-hint": "GUID_partition_scheme"],
+                                ["dev-entry": "/dev/disk19s1", "content-hint": "Apple_APFS"],
+                                ["dev-entry": "/dev/disk20s1", "content-hint": "41504653-0000-11AA-AA11-00306543ECAC"]
+                            ]
+                        ]]
+                    ]
+                    let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+                    return ShellCommandResult(status: 0, standardOutput: data, standardError: Data(), timedOut: false)
+                }
+                if arguments.first == "detach" {
+                    lock.withLock { detachCallCount += 1 }
+                    return ShellCommandResult(status: 0, standardOutput: Data(), standardError: Data(), timedOut: false)
+                }
+            }
+            if executable.hasSuffix("diskutil") {
+                if arguments.prefix(2) == ["info", "-plist"] {
+                    let target = arguments.last ?? ""
+                    let plist: [String: Any]
+                    if target == "disk20s2" || target == addedVolumeUUID {
+                        plist = [
+                            "DeviceIdentifier": "disk20s2",
+                            "VolumeUUID": addedVolumeUUID,
+                            "VolumeName": "AppPorts-SecondApp",
+                            "FilesystemType": "apfs",
+                            "APFSContainerReference": "disk20"
+                        ]
+                    } else {
+                        plist = [
+                            "DeviceIdentifier": "disk20s1",
+                            "VolumeUUID": "EXISTING-UUID",
+                            "VolumeName": "AppPorts-FirstApp",
+                            "FilesystemType": "apfs",
+                            "APFSContainerReference": "disk20"
+                        ]
+                    }
+                    let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+                    return ShellCommandResult(status: 0, standardOutput: data, standardError: Data(), timedOut: false)
+                }
+                if arguments.prefix(2) == ["apfs", "addVolume"] {
+                    let out = "Created new APFS Volume disk20s2\n"
+                    return ShellCommandResult(status: 0, standardOutput: Data(out.utf8), standardError: Data(), timedOut: false)
+                }
+            }
+            return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data("unexpected".utf8), timedOut: false)
+        }
+    }
+
+    private final class FailingReclaimPoolEngine: BackingVolumeEngine, @unchecked Sendable {
+        let kind = BackingEngineKind.sparseBundle
+        private let lock = NSLock()
+        private var attempts = 0
+        var reclaimAttempts: Int { lock.withLock { attempts } }
+
+        func provision(_ request: BackingProvisionRequest) async throws -> ProvisionedBackingVolume {
+            throw BackingVolumeError.unsupportedStrategy(request.strategy)
+        }
+        func attach(_ volume: ProvisionedBackingVolume, passphrase: String?) async throws -> AttachedBackingVolume {
+            throw BackingVolumeError.commandFailed("unused")
+        }
+        func verifyBeforeMount(_ volume: ProvisionedBackingVolume, device: String) async throws -> BackingHealthReport {
+            BackingHealthReport(status: .clean, toolUsed: "fsck_apfs", summary: "")
+        }
+        func mount(_ volume: ProvisionedBackingVolume, at mountPoint: URL, requireOwnership: Bool) async throws {}
+        func unmount(at mountPoint: URL, force: Bool) async throws {}
+        func detach(_ volume: ProvisionedBackingVolume, force: Bool) async throws {}
+        func release(
+            _ volume: ProvisionedBackingVolume,
+            requireUnmounted: Bool,
+            evidence: DiskUtility.DeletionAuthorizationEvidence?,
+            beforeRelease: @escaping @Sendable () throws -> Void
+        ) async throws {}
+        func evaluateCompactNeed(_ volume: ProvisionedBackingVolume, logicalUsedBytes: Int64) async throws -> CompactEvaluation {
+            CompactEvaluation(logicalUsedBytes: logicalUsedBytes, bandsPhysicalBytes: logicalUsedBytes + 3 * 1024 * 1024 * 1024)
+        }
+        func reclaim(
+            _ volume: ProvisionedBackingVolume,
+            passphrase: String?,
+            progress: (@Sendable (Int64, Int64) -> Void)?
+        ) async throws -> BackingReclaimReport {
+            lock.withLock { attempts += 1 }
+            throw BackingVolumeError.commandFailed("compact interrupted")
+        }
+        func repair(_ volume: ProvisionedBackingVolume, device: String) async throws -> BackingHealthReport {
+            BackingHealthReport(status: .clean, toolUsed: "fsck_apfs", summary: "")
+        }
+    }
+
     // MARK: 辅助
 
     private func sparseRecord(

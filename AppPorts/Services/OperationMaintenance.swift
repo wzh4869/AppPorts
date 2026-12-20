@@ -152,24 +152,25 @@ actor OperationMaintenance {
             )?.path ?? record.imagePath
             guard let imagePath = effectiveImagePath, !imagePath.isEmpty,
                   handled.insert(imagePath).inserted else { continue }
-            // Never touch an image hosted on a paused/ejecting disk or network share.
-            if ejection.blocks(
-                volumeUUIDs: [record.volumeUUID, record.backingVolumeUUID],
-                paths: [record.mountPointPath, record.externalRootPath, imagePath]
-            ) {
-                continue
-            }
-            // An attached image cannot be compacted or resized; keep normal mount behaviour.
-            let stillMounted = records.contains { candidate in
+            let members = records.filter { candidate in
                 let samePool = record.poolID != nil && candidate.poolID == record.poolID
                 let candidatePath = SparseBundleBackend.resolveLocalImageURL(
                     imagePath: candidate.imagePath,
                     backingVolumeUUID: candidate.backingVolumeUUID,
                     imageRelativePath: candidate.imageRelativePath
                 )?.path ?? candidate.imagePath
-                return (samePool || candidatePath == imagePath) && isMountPoint(candidate.mountPointURL)
+                return samePool || candidatePath == imagePath
             }
-            guard !stillMounted else { continue }
+            guard !members.isEmpty else { continue }
+            // Never touch an image if any member is under maintenance, mounted, or blocked by ejection.
+            guard members.allSatisfy({ member in
+                member.imageHealth != .maintenance
+                    && !isMountPoint(member.mountPointURL)
+                    && !ejection.blocks(
+                        volumeUUIDs: [member.volumeUUID, member.backingVolumeUUID],
+                        paths: [member.mountPointPath, member.externalRootPath, imagePath]
+                    )
+            }) else { continue }
             let volume = record.provisionedBackingVolume
             // Step 1: Compact dead bands first (only when measured logical usage exists;
             // reading nil as 0 would reclaim on every idle pass).
@@ -190,23 +191,55 @@ actor OperationMaintenance {
                     }
                 }
                 if canCompact {
-                    let priorHealth = record.imageHealth ?? .clean
-                    if (try? store.updateImageHealth(.maintenance, forVolumeUUID: record.volumeUUID)) != nil {
+                    let priorHealthByUUID = Dictionary(uniqueKeysWithValues: members.map {
+                        ($0.volumeUUID.uppercased(), $0.imageHealth ?? .clean)
+                    })
+                    let priorPoolHealth = pool?.healthState ?? (priorHealthByUUID.values.contains(.dirty) ? .dirty : .clean)
+                    var markedMembers: [ContainerMountRecord] = []
+                    var markedAll = true
+                    for member in members {
+                        do {
+                            try store.updateImageHealth(.maintenance, forVolumeUUID: member.volumeUUID)
+                            markedMembers.append(member)
+                        } catch {
+                            markedAll = false
+                            for marked in markedMembers {
+                                let prior = priorHealthByUUID[marked.volumeUUID.uppercased()] ?? .clean
+                                try? store.updateImageHealth(prior, forVolumeUUID: marked.volumeUUID)
+                            }
+                            break
+                        }
+                    }
+                    if markedAll {
+                        if let poolID = record.poolID {
+                            try? store.updatePoolHealth(.maintenance, forPoolID: poolID)
+                        }
                         do {
                             let report = try await engine.reclaim(volume, passphrase: passphrase, progress: nil)
                             reports.append(report)
+                            // Compaction moves bands around; it proves nothing about the
+                            // file system. Only a repair may clear a dirty image.
+                            let restoredPoolHealth: SparseBundleHealthState =
+                                (priorPoolHealth == .dirty || priorHealthByUUID.values.contains(.dirty)) ? .dirty : .clean
+                            for member in members {
+                                let prior = priorHealthByUUID[member.volumeUUID.uppercased()] ?? .clean
+                                try store.updateImageHealth(prior == .dirty ? .dirty : .clean, forVolumeUUID: member.volumeUUID)
+                            }
                             if let poolID = record.poolID, var updated = try store.pool(id: poolID) {
+                                updated.healthState = restoredPoolHealth
                                 updated.lastCompactAt = report.completedAt
                                 updated.lastCompactBytesReclaimed = report.reclaimedBytes
                                 updated.lastKnownLogicalUsedBytes = logical
                                 try store.upsertPool(updated)
                             }
-                            // Compaction moves bands around; it proves nothing about the
-                            // file system. Only a repair may clear a dirty image.
-                            try store.updateImageHealth(priorHealth == .dirty ? .dirty : .clean, forVolumeUUID: record.volumeUUID)
                         } catch {
-                            // An unconfirmed exit must not leave the record looking healthy.
-                            try? store.updateImageHealth(.dirty, forVolumeUUID: record.volumeUUID)
+                            // An unconfirmed exit must not leave any member of the image looking healthy.
+                            for member in members {
+                                try? store.updateImageHealth(.dirty, forVolumeUUID: member.volumeUUID)
+                            }
+                            if let poolID = record.poolID {
+                                try? store.updatePoolHealth(.dirty, forPoolID: poolID)
+                            }
                             AppLogger.shared.logError("空闲回收稀疏包空间失败", error: error,
                                 errorCode: "SPARSEBUNDLE-IDLE-COMPACT-FAILED")
                         }

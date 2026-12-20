@@ -493,6 +493,148 @@ struct LeftoverDataVolumeTests {
         #expect((rootUsed ?? 0) > 0)
     }
 
+    @Test("Any DataTransferRecord referencing a volume path or UUID blocks leftover detection")
+    func anyTransferRecordBlocksLeftoverDetection() {
+        let home = URL(fileURLWithPath: "/tmp/leftover-transfer-guard-home")
+        let drive = URL(fileURLWithPath: "/Volumes/TestExternal")
+        let mountPath = home.appendingPathComponent("Library/Application Support/GhostApp").path
+        let volUUID = UUID().uuidString.uppercased()
+        let record = ContainerMountRecord(
+            appName: "GhostApp.app",
+            bundleIdentifier: "com.example.ghostapp",
+            dataDirType: DataDirType.applicationSupport.rawValue,
+            mountPointPath: mountPath,
+            volumeUUID: volUUID,
+            volumeName: "AppPorts-GhostApp",
+            externalRootPath: drive.path
+        )
+        // Even a switched-complete transfer with retained copy kept must block leftover deletion.
+        var transfer = DataTransferRecord(
+            mode: .mount,
+            direction: .migrate,
+            appName: "GhostApp.app",
+            dataDirType: DataDirType.applicationSupport.rawValue,
+            originalPath: mountPath,
+            activePath: mountPath,
+            destinationPath: mountPath,
+            backupPath: mountPath + ".backup",
+            sourceIdentity: DataPathIdentity(device: 1, inode: 2),
+            phase: .awaitingUserVerification
+        )
+        transfer.cleanupDisposition = .keep
+        transfer.destinationVolumeUUID = volUUID
+
+        let detected = LeftoverDataVolumeService.detectLeftoverVolumes(
+            mounts: [record],
+            transfers: [transfer],
+            cleanups: [],
+            preservedMaterials: [],
+            homeDirectory: home,
+            presence: InstalledAppPresenceSnapshot(bundleIdentifiers: [], appNames: [], workspaceLookup: { _ in nil }),
+            isMountPoint: { _ in false },
+            measureSizeBytes: { _, _ in nil }
+        )
+        #expect(detected.isEmpty)
+    }
+
+    @Test("deleteLeftoverVolume refuses corrupted store and mismatched mounted volume UUID")
+    func deleteLeftoverVolumeFailsClosedOnCorruptedStoreAndMismatchedMount() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-LeftoverGuard-\(UUID().uuidString)", isDirectory: true)
+        let mountDir = root.appendingPathComponent("Mount", isDirectory: true)
+        try FileManager.default.createDirectory(at: mountDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let volUUID = UUID().uuidString.uppercased()
+        let record = ContainerMountRecord(
+            appName: "Ghost.app",
+            bundleIdentifier: "com.example.ghost",
+            dataDirType: DataDirType.applicationSupport.rawValue,
+            mountPointPath: mountDir.path,
+            volumeUUID: volUUID,
+            volumeName: "AppPorts-Ghost",
+            externalRootPath: root.path
+        )
+
+        // 1. Corrupt ledger file -> inspection.validationError must abort deletion before touching anything.
+        let corruptStoreURL = root.appendingPathComponent("corrupt.plist")
+        try Data("not a valid plist".utf8).write(to: corruptStoreURL)
+        let corruptStore = ContainerMountStore(fileURL: corruptStoreURL)
+        let corruptMigrator = ContainerVolumeMigrator(
+            store: corruptStore,
+            isMountPoint: { _ in false },
+            synchronizeAgent: { _ in }
+        )
+        await #expect(throws: Error.self) {
+            try await corruptMigrator.deleteLeftoverVolume(record: record, detectWriters: { _ in [] })
+        }
+
+        // 2. Valid ledger, APFS volume mounted at mountDir belongs to a DIFFERENT UUID -> must refuse unmount/delete.
+        let goodStore = ContainerMountStore(fileURL: root.appendingPathComponent("good.plist"))
+        try goodStore.upsert(record)
+        let runner = MismatchedMountRunner(expectedUUID: volUUID, mountedPath: mountDir.path)
+        let disk = DiskUtility(runner: runner, commandTimeout: 5, administratorRunner: nil)
+        let migrator = ContainerVolumeMigrator(
+            disk: disk,
+            store: goodStore,
+            isMountPoint: { $0.standardizedFileURL.path == mountDir.standardizedFileURL.path },
+            synchronizeAgent: { _ in }
+        )
+        await #expect(throws: Error.self) {
+            try await migrator.deleteLeftoverVolume(record: record, detectWriters: { _ in [] })
+        }
+        #expect(runner.unmountCalls == 0)
+        #expect(runner.deleteCalls == 0)
+    }
+
+    private final class MismatchedMountRunner: ShellCommandRunning, @unchecked Sendable {
+        let expectedUUID: String
+        let mountedPath: String
+        private let lock = NSLock()
+        private(set) var unmountCalls = 0
+        private(set) var deleteCalls = 0
+
+        init(expectedUUID: String, mountedPath: String) {
+            self.expectedUUID = expectedUUID
+            self.mountedPath = mountedPath
+        }
+
+        func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+            if arguments.prefix(2) == ["info", "-plist"] {
+                let target = arguments.last ?? ""
+                if target == expectedUUID {
+                    let plist: [String: Any] = [
+                        "DeviceIdentifier": "disk8s2",
+                        "VolumeUUID": expectedUUID,
+                        "VolumeName": "AppPorts-Ghost",
+                        "FilesystemType": "apfs",
+                        "APFSContainerReference": "disk8",
+                        "MountPoint": ""
+                    ]
+                    let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+                    return ShellCommandResult(status: 0, standardOutput: data, standardError: Data(), timedOut: false)
+                }
+                let otherPlist: [String: Any] = [
+                    "DeviceIdentifier": "disk8s9",
+                    "VolumeUUID": "DIFFERENT-VOLUME-UUID",
+                    "VolumeName": "OtherData",
+                    "FilesystemType": "apfs",
+                    "APFSContainerReference": "disk8",
+                    "MountPoint": mountedPath
+                ]
+                let data = try PropertyListSerialization.data(fromPropertyList: otherPlist, format: .xml, options: 0)
+                return ShellCommandResult(status: 0, standardOutput: data, standardError: Data(), timedOut: false)
+            }
+            if arguments.first == "unmount" {
+                lock.withLock { unmountCalls += 1 }
+            }
+            if arguments.prefix(2) == ["apfs", "deleteVolume"] {
+                lock.withLock { deleteCalls += 1 }
+            }
+            return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data("blocked".utf8), timedOut: false)
+        }
+    }
+
     private final class FakePoolDeletionRunner: ShellCommandRunning, @unchecked Sendable {
         let bundlePath: String
         let volumeUUID: String

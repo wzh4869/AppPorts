@@ -661,6 +661,9 @@ struct AppMigrationService {
             guard (error as? POSIXError)?.code == .ENOENT else { return .retry }
             return .terminal("记录中的源应用已不在原位。")
         }
+        if !record.hasExistingDestinationBaseline, record.existingDestinationIdentity != nil {
+            return .terminal("替换目标的初始核验记录尚未保存，旧记录已归档，可重新操作。")
+        }
         if AppTransferJournalIntegrity.missingManifests(for: record, store: transferStore,
                                                        onlyConfirmedMissing: true) {
             return .terminal("校验清单缺失，记录无法再次验证。")
@@ -709,6 +712,16 @@ struct AppMigrationService {
         for record in inventory.records {
             guard case .terminal(let reason) = retryDisposition(for: record), !record.isSwitchComplete else { continue }
             do {
+                if !record.hasExistingDestinationBaseline, record.existingDestinationIdentity != nil {
+                    // Best-effort cancel restores any suspended update protection and removes
+                    // the unstarted journal cleanly; if the path changed, fall through to archive.
+                    if (try? transferTransaction().cancel(record.operationID)) != nil {
+                        AppLogger.shared.logContext("应用位置记录已自动取消并恢复保护，保留所有副本",
+                            details: [("operation_id", record.operationID.uuidString), ("app", record.appName),
+                                      ("reason", reason)])
+                        continue
+                    }
+                }
                 guard try transferStore.archive(record.operationID) != nil else { continue }
                 // The diagnostic package deliberately ships no record files, so
                 // the facts that explain *why* the record could not advance have
@@ -2755,6 +2768,19 @@ private final class PortalStaging {
                 throw CocoaError(.fileWriteInvalidFileName)
             }
             if expected.kind == S_IFLNK {
+                let raw = try current(parentFD, name: name)
+                if raw.st_flags & UInt32(UF_IMMUTABLE) != 0 {
+                    let linkFD = openat(parentFD, name, O_RDONLY | O_SYMLINK | O_NONBLOCK | O_CLOEXEC)
+                    guard linkFD >= 0 else { throw Self.posixError(root) }
+                    defer { close(linkFD) }
+                    var value = stat()
+                    guard fstat(linkFD, &value) == 0, Entry(value) == expected else { throw CocoaError(.fileWriteInvalidFileName) }
+                    guard value.st_nlink == 1 else { throw CocoaError(.fileWriteNoPermission) }
+                    guard fchflags(linkFD, value.st_flags & ~UInt32(UF_IMMUTABLE)) == 0 else { throw Self.posixError(root) }
+                    guard expected.sameIdentity(Entry(try current(parentFD, name: name))) else {
+                        throw CocoaError(.fileWriteInvalidFileName)
+                    }
+                }
                 guard unlinkat(parentFD, name, 0) == 0 else { throw Self.posixError(root) }
                 return
             }

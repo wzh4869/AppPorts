@@ -231,6 +231,29 @@ struct AuditRegressionTests {
         #expect(scanned.isIOSApp)
         #expect(scanned.isAppStoreApp)
     }
+
+    @Test("SignatureSnapshot.remove clears UF_IMMUTABLE on symlinks before unlinking without touching target")
+    func signatureSnapshotRemoveHandlesImmutableSymlinks() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ImmutableSymlinkCleanup-" + UUID().uuidString)
+            .resolvingSymlinksInPath()
+        let dir = root.appendingPathComponent("App.app/Contents/Frameworks")
+        let targetFile = root.appendingPathComponent("ExternalTarget.txt")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data("keep-me".utf8).write(to: targetFile)
+        let link = dir.appendingPathComponent("Current")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: targetFile)
+        #expect(lchflags(link.path, UInt32(UF_IMMUTABLE)) == 0)
+        defer {
+            _ = lchflags(link.path, 0)
+            try? FileManager.default.removeItem(at: root)
+        }
+
+        try SignatureSnapshot.remove(root.appendingPathComponent("App.app"))
+
+        #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("App.app").path))
+        #expect(try String(contentsOf: targetFile, encoding: .utf8) == "keep-me")
+    }
 }
 
 private final class DescriptorCloseTracker: @unchecked Sendable {

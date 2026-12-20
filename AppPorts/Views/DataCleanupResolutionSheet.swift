@@ -75,7 +75,7 @@ struct DataCleanupResolutionSheet: View {
                 Text(verbatim: errorMessage).font(AppDialogTypography.body).foregroundStyle(.red).textSelection(.enabled)
             }
             let cleanableRetainedIDs = visibleTransfers
-                .filter(\.isDataSwitchComplete)
+                .filter { $0.isDataSwitchComplete && (updated[$0.id] ?? $0.cleanupDisposition) != .keep }
                 .map(\.id)
             HStack {
                 if let onShowAll {

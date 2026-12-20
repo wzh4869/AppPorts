@@ -355,7 +355,7 @@ struct ManualSparseCompactService: Sendable {
             members: members,
             mountedMemberIDs: Set(mountedMembers.map(\.id))
         )
-        let migrator = BackingEngineWiring.migrator()
+        let migrator = makeMigrator()
 
         // 1. Unmount mounted subvolumes non-forced and seal offline mount points.
         progress?.begin(.preparing, detail: "正在卸载映像内的数据卷…".localized)
@@ -407,8 +407,7 @@ struct ManualSparseCompactService: Sendable {
         progress?.begin(.switching, detail: "正在重新挂载数据卷…".localized)
         var remounted = 0
         for member in mountedMembers {
-            var refreshed = member
-            refreshed.imageHealth = postHealth
+            let refreshed = try reloadRecord(matching: member)
             try await migrator.mount(record: refreshed, resumingManualPause: false)
             remounted += 1
         }
@@ -434,7 +433,7 @@ struct ManualSparseCompactService: Sendable {
         isEncrypted: Bool,
         progress: DataTransferProgress?
     ) async throws -> Outcome {
-        let migrator = BackingEngineWiring.migrator()
+        let migrator = makeMigrator()
         let allRecords = try store.recordsStrict()
         let uuidSet = Set(volumeUUIDs.map { $0.uppercased() })
         let members = allRecords.filter { rec in
@@ -528,8 +527,7 @@ struct ManualSparseCompactService: Sendable {
         progress?.begin(.switching, detail: "正在重新挂载数据卷…".localized)
         var remounted = 0
         for member in mountedMembers {
-            var refreshed = member
-            refreshed.imageHealth = postHealth
+            let refreshed = try reloadRecord(matching: member)
             try await migrator.mount(record: refreshed, resumingManualPause: false)
             remounted += 1
         }
@@ -547,6 +545,29 @@ struct ManualSparseCompactService: Sendable {
             afterBytes: report.afterBytes,
             remountedCount: remounted
         )
+    }
+
+    private func makeMigrator() -> ContainerVolumeMigrator {
+        BackingEngineWiring.registerRuntimeDefaults()
+        return ContainerVolumeMigrator(
+            disk: disk,
+            store: store,
+            isMountPoint: isMountPoint,
+            backingRouter: BackingEngineRouter(),
+            sparseBundleEngine: sparseBackend,
+            passphraseProvider: passphraseProvider,
+            redLineValidator: BackingEngineWiring.redLineValidator()
+        )
+    }
+
+    private func reloadRecord(matching member: ContainerMountRecord) throws -> ContainerMountRecord {
+        guard let latest = try store.recordsStrict().first(where: {
+            $0.mountPointPath == member.mountPointPath
+                && $0.volumeUUID.caseInsensitiveCompare(member.volumeUUID) == .orderedSame
+        }) else {
+            throw DataOperationSafety.Failure.conflict(member.mountPointPath)
+        }
+        return latest
     }
 
     private func compactAppLibraryImage(

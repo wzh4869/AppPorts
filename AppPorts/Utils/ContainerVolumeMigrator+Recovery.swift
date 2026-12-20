@@ -400,7 +400,7 @@ extension ContainerVolumeMigrator {
     /// Recovery must bring it back online before it inspects, unmounts or
     /// releases that subvolume, or a rolled-back migration would deadlock and
     /// the local directory would stay missing.
-    private func attachRecoveryBackingVolume(_ transfer: DataTransferRecord) async throws {
+    func attachRecoveryBackingVolume(_ transfer: DataTransferRecord) async throws {
         guard let record = transfer.recoveryMountRecord,
               record.effectiveBackingEngine == .sparseBundle else { return }
         try await ensureSparseBundleOnline(record, interactive: false)
@@ -568,9 +568,6 @@ extension ContainerVolumeMigrator {
               stagingPath == stagingMountRootURL.appendingPathComponent(transfer.operationID.uuidString).path else {
             throw DataOperationSafety.Failure.inspection(uuid)
         }
-        try await attachRecoveryBackingVolume(transfer)
-        let container = try await resolvedCreationContainerUUID(transfer, uuid: uuid)
-        try requireExclusiveMigrationCandidate(transfer)
         let staging = URL(fileURLWithPath: stagingPath)
         let parent = staging.deletingLastPathComponent()
         func requireParent() throws {
@@ -599,6 +596,21 @@ extension ContainerVolumeMigrator {
             try synchronizeCleanupParent(parent)
             try requireParent()
         }
+        if let record = transfer.recoveryMountRecord,
+           record.effectiveBackingEngine == .sparseBundle,
+           try await sparseBundleBackingVolumeIsGone(
+               record: record,
+               expectedContainerUUID: transfer.volumeCreationContainerUUID,
+               uuid: uuid
+           ) {
+            try requireExclusiveMigrationCandidate(transfer)
+            _ = try await currentRollbackSource(transfer)
+            try removePlaceholder()
+            return
+        }
+        try await attachRecoveryBackingVolume(transfer)
+        let container = try await resolvedCreationContainerUUID(transfer, uuid: uuid)
+        try requireExclusiveMigrationCandidate(transfer)
         if try await !disk.apfsVolumeIsPresent(uuid, inContainer: container) {
             try requireExclusiveMigrationCandidate(transfer)
             _ = try await currentRollbackSource(transfer)
@@ -715,8 +727,18 @@ extension ContainerVolumeMigrator {
                 throw DataOperationSafety.Failure.conflict(stagingPath)
             }
         }
-        guard try await !disk.apfsVolumeIsPresent(uuid, inContainer: container) else {
-            throw DataOperationSafety.Failure.inspection(uuid)
+        if let record = transfer.recoveryMountRecord, record.effectiveBackingEngine == .sparseBundle {
+            guard try await sparseBundleBackingVolumeIsGone(
+                record: record,
+                expectedContainerUUID: container,
+                uuid: uuid
+            ) else {
+                throw DataOperationSafety.Failure.inspection(uuid)
+            }
+        } else {
+            guard try await !disk.apfsVolumeIsPresent(uuid, inContainer: container) else {
+                throw DataOperationSafety.Failure.inspection(uuid)
+            }
         }
         try removePlaceholder()
     }
@@ -742,6 +764,7 @@ extension ContainerVolumeMigrator {
         let local = record.mountPointURL
         if !isMountPoint(local) {
             try safety.requireLocalRestoreParent(at: local, isMountPoint: isMountPoint)
+            try await attachRecoveryBackingVolume(transfer)
             let hint = try await knownMountPoint(for: record, operationID: transfer.operationID.uuidString)
             if case .mounted(let current) = hint {
                 try await requireNoKnownWriters(at: current, bundleIdentifier: transfer.bundleIdentifier)
@@ -767,6 +790,9 @@ extension ContainerVolumeMigrator {
         }
         try store.finishAutomaticMountRollback(transfer, preserving: "AppPorts 正在自动清理本次操作的临时数据。".localized) {
             try requireRestoredMount(transfer)
+        }
+        if record.effectiveBackingEngine == .sparseBundle {
+            try store.updateImageHealth(.dirty, forVolumeUUID: record.volumeUUID)
         }
         transfer = try store.transfer(operationID: transfer.operationID) ?? transfer
         var retained: String?

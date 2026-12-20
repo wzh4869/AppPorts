@@ -543,6 +543,86 @@ struct MigrationTaskCenterTests {
         #expect(reopened.jobs.first(where: { $0.id == retainedID })?.rolledBackCleanly == false)
     }
 
+    @Test("Exclusive all-file-operations jobs with distinct subjects or categories queue separately without swallowing")
+    func distinctSubjectAllFileOperationsQueueSeparately() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let hold = try #require(fixture.state.begin())
+        let imageA = fixture.root.appendingPathComponent("PoolA.sparsebundle")
+        let imageB = fixture.root.appendingPathComponent("PoolB.sparsebundle")
+
+        let compactA = fixture.center.submit(
+            title: "Compact A",
+            category: .directories,
+            resources: MigrationResources(paths: [imageA], keys: ["all-file-operations"]),
+            operation: { _ in nil }
+        )
+        let compactB = fixture.center.submit(
+            title: "Compact B",
+            category: .directories,
+            resources: MigrationResources(paths: [imageB], keys: ["all-file-operations"]),
+            operation: { _ in nil }
+        )
+        let globalData = fixture.center.submit(
+            title: "Retry Data",
+            category: .appData,
+            resources: MigrationResources(paths: [], keys: ["all-file-operations"]),
+            operation: { _ in nil }
+        )
+        let globalApps = fixture.center.submit(
+            title: "Cleanup Apps",
+            category: .apps,
+            resources: MigrationResources(paths: [], keys: ["all-file-operations"]),
+            operation: { _ in nil }
+        )
+
+        // All four represent distinct work items and must not swallow one another.
+        #expect(Set([compactA, compactB, globalData, globalApps]).count == 4)
+
+        // Duplicate clicks on the same subject or same global category still deduplicate.
+        let duplicateA = fixture.center.submit(
+            title: "Compact A again",
+            category: .directories,
+            resources: MigrationResources(paths: [imageA], keys: ["all-file-operations"]),
+            operation: { _ in nil }
+        )
+        let duplicateData = fixture.center.submit(
+            title: "Retry Data again",
+            category: .appData,
+            resources: MigrationResources(paths: [], keys: ["all-file-operations"]),
+            operation: { _ in nil }
+        )
+        #expect(duplicateA == compactA)
+        #expect(duplicateData == globalData)
+
+        fixture.center.cancel([compactA, compactB, globalData, globalApps])
+        fixture.state.finish(hold)
+    }
+
+    @Test("Cancelling a queued job invokes its completion closure so UI busy flags cannot stick")
+    func cancellingQueuedJobInvokesCompletion() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let hold = try #require(fixture.state.begin())
+        var completionCalled = false
+
+        let id = fixture.center.submit(
+            title: "Queued Consolidation",
+            category: .appData,
+            resources: MigrationResources(paths: [fixture.root.appendingPathComponent("Dir")], keys: ["all-file-operations"]),
+            operation: { _ in nil },
+            completion: { completionCalled = true }
+        )
+        let job = try #require(fixture.center.jobs.first(where: { $0.id == id }))
+        #expect(job.status == .queued)
+        #expect(!completionCalled)
+
+        fixture.center.cancel([id])
+        #expect(job.status == .cancelled)
+        #expect(completionCalled)
+        fixture.state.finish(hold)
+    }
+
     @MainActor
     private struct Fixture {
         let root: URL

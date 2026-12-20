@@ -441,6 +441,27 @@ enum SignatureSnapshot {
             guard observed.st_dev == expectedDevice else { throw TreeCopyError.mountBoundary(path) }
             guard matches(observed, expected) else { throw CodeSigner.SigningError.applicationChanged }
             if kind == S_IFLNK {
+                if observed.st_flags & UInt32(UF_IMMUTABLE) != 0 {
+                    let linkFD = openat(parentFD, name, O_RDONLY | O_SYMLINK | O_NONBLOCK | O_CLOEXEC)
+                    guard linkFD >= 0 else { throw posixError(at: nodeURL) }
+                    defer { close(linkFD) }
+                    var opened = stat()
+                    guard fstat(linkFD, &opened) == 0 else { throw posixError(at: nodeURL) }
+                    guard opened.st_dev == expectedDevice else { throw TreeCopyError.mountBoundary(path) }
+                    guard matches(opened, expected) else { throw CodeSigner.SigningError.applicationChanged }
+                    guard opened.st_nlink == 1,
+                          fchflags(linkFD, opened.st_flags & ~UInt32(UF_IMMUTABLE)) == 0 else {
+                        throw CodeSigner.SigningError.lockedApplication(nodeURL)
+                    }
+                    guard fstatat(parentFD, name, &observed, AT_SYMLINK_NOFOLLOW) == 0 else { throw posixError(at: nodeURL) }
+                    guard observed.st_dev == expectedDevice,
+                          observed.st_ino == expected.st_ino,
+                          (observed.st_mode & S_IFMT) == kind,
+                          observed.st_birthtimespec.tv_sec == expected.st_birthtimespec.tv_sec,
+                          observed.st_birthtimespec.tv_nsec == expected.st_birthtimespec.tv_nsec else {
+                        throw CodeSigner.SigningError.applicationChanged
+                    }
+                }
                 guard unlinkat(parentFD, name, 0) == 0 else { throw posixError(at: nodeURL) }
                 return
             }

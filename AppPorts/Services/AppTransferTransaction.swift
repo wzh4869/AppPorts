@@ -232,10 +232,16 @@ final class AppTransferTransaction {
                 do {
                     try store.writeBaseline(try captureBaseline(destination), named: "existing", operationID: id)
                 } catch {
-                    // Nothing was copied yet: end this intent instead of leaving a
-                    // record whose only outcome is the refusal on the next attempt.
-                    throw Self.failure("无法记录替换目标的初始状态，本次操作尚未开始，未改动任何一方：".localized
+                    // Nothing was copied yet: end this intent and restore suspended
+                    // protection instead of leaving a record whose only outcome is
+                    // refusal on the next attempt.
+                    let failure = Self.failure("无法记录替换目标的初始状态，本次操作尚未开始，未改动任何一方：".localized
                         + error.localizedDescription, at: destination)
+                    if (try? cancel(id)) != nil {
+                        // Bypass outer `handle()` so it does not resurrect the deleted journal.
+                        throw AbortedBeforeCopy(underlying: failure)
+                    }
+                    throw failure
                 }
                 journal.record.hasExistingDestinationBaseline = true
                 try journal.save()
@@ -253,7 +259,13 @@ final class AppTransferTransaction {
             }
             try journal.save()
             return try await continueTransfer(journal, progress: progress)
+        } catch let aborted as AbortedBeforeCopy {
+            throw aborted.underlying
         } catch { return try handle(error, journal: journal) }
+    }
+
+    private struct AbortedBeforeCopy: Error {
+        let underlying: Error
     }
 
     private func shouldResume(_ record: AppTransferRecord, from source: URL, to destination: URL) -> Bool {

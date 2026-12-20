@@ -1180,6 +1180,49 @@ final class AppLoggerTests: XCTestCase {
         )
     }
 
+    func testRedactionHandlesApostrophePathsLocalizedTaskQuotesAndJSONEmbeddedPlist() {
+        let session = DiagnosticRedactionSession(mode: .redactedPaths)
+
+        // 1. Paths containing in-word apostrophes redact completely while keeping single-quoted wrappers intact.
+        let apostropheLog = """
+        [2026-12-20 12:00:00] [ERROR] failed on /Volumes/Bob's SSD/My Secret/report.pdf and /Users/o'connor/Documents/Tax.xlsx
+        [2026-12-20 12:00:01] [ERROR] url=file:///Volumes/Bob's%20SSD/Secret%20Dir user='/Users/alice'
+        [2026-12-20 12:00:02] [ERROR] json="\\/Volumes\\/Bob's SSD\\/SecretDir\\/file.txt"
+        """
+        let redactedLog = session.redactLogText(apostropheLog)
+        XCTAssertFalse(redactedLog.contains("Bob's"))
+        XCTAssertFalse(redactedLog.contains("o'connor"))
+        XCTAssertFalse(redactedLog.contains("My Secret"))
+        XCTAssertFalse(redactedLog.contains("SecretDir"))
+        XCTAssertTrue(redactedLog.contains("user='/Users/<redacted-user>'"))
+        XCTAssertTrue(redactedLog.contains("file:///Volumes/<redacted-volume>/"))
+
+        // 2. Non-Chinese localized task title quote pairs redact custom directory names.
+        for localizedTitle in [
+            #"Mount Migration "SecretWorkspace""#,
+            "Mount Migration “SecretWorkspace”",
+            "Migration „SecretWorkspace“",
+            "Migration « SecretWorkspace »"
+        ] {
+            let redactedTitle = session.redactFieldValue(localizedTitle, forKey: "task_title")
+            XCTAssertFalse(redactedTitle.contains("SecretWorkspace"), "Failed for title: \(localizedTitle) -> \(redactedTitle)")
+            XCTAssertTrue(redactedTitle.contains("<item_"), "Expected token for title: \(localizedTitle) -> \(redactedTitle)")
+        }
+
+        // 3. JSON-embedded XML plist output redacts VolumeName / IORegistryEntryName.
+        let jsonPayload: [String: Any] = [
+            "output": "<dict>\n<key>VolumeName</key>\n<string>Bob's Private Disk</string>\n</dict>",
+            "item_name": "SecretWorkspace"
+        ]
+        let redactedJSON = session.redactJSONValue(jsonPayload) as? [String: Any]
+        let outputValue = redactedJSON?["output"] as? String ?? ""
+        let itemValue = redactedJSON?["item_name"] as? String ?? ""
+        XCTAssertFalse(outputValue.contains("Bob's Private Disk"))
+        XCTAssertTrue(outputValue.contains("<string><redacted-volume></string>"))
+        XCTAssertFalse(itemValue.contains("SecretWorkspace"))
+        XCTAssertTrue(itemValue.hasPrefix("<item_"))
+    }
+
     private func stringValues(in value: Any) -> [String] {
         if let string = value as? String { return [string] }
         if let array = value as? [Any] { return array.flatMap(stringValues) }

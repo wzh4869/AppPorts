@@ -1396,6 +1396,61 @@ final class TreeCopySessionTests: XCTestCase {
         } catch is TreeCopyError {}
     }
 
+    func testRemoveVerifiedCopyCleansAppleDoubleSidecarsForAppBundleOnly() async throws {
+        let w = try workspace()
+        defer { cleanup(w.root) }
+        let file = w.source.appendingPathComponent("payload.bin")
+        try Data("app-bytes".utf8).write(to: file)
+
+        // 1. `.appBundle` tolerates and cleans residual `._*` AppleDouble regular sidecars.
+        let appCopy = w.root.appendingPathComponent("AppCopy.app")
+        let appSnapshot = try await TreeCopySession(profile: .appBundle).copy(from: w.source, to: appCopy)
+        try Data("appledouble".utf8).write(to: appCopy.appendingPathComponent("._payload.bin"))
+        try TreeCopySession.removeVerifiedCopy(at: appCopy, against: appSnapshot, profile: .appBundle)
+        XCTAssertFalse(fm.fileExists(atPath: appCopy.path))
+
+        // 2. `.strictData` still rejects unexpected `._*` sidecars instead of silently deleting them.
+        let dataCopy = w.root.appendingPathComponent("DataCopy")
+        let dataSnapshot = try await TreeCopySession(profile: .strictData).copy(from: w.source, to: dataCopy)
+        try Data("appledouble".utf8).write(to: dataCopy.appendingPathComponent("._payload.bin"))
+        XCTAssertThrowsError(try TreeCopySession.removeVerifiedCopy(at: dataCopy, against: dataSnapshot, profile: .strictData))
+        XCTAssertTrue(fm.fileExists(atPath: dataCopy.path))
+    }
+
+    func testMigrationTaskControlCheckpointUnblocksOnTaskCancellationAndWakeDoesNotCancel() async throws {
+        let control = MigrationTaskControl()
+        control.pause()
+
+        // 1. Swift Task cancellation unblocks sync `checkpoint()` promptly with CancellationError.
+        let pausedTask = Task.detached {
+            try control.checkpoint()
+        }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        pausedTask.cancel()
+        do {
+            try await pausedTask.value
+            XCTFail("Expected CancellationError when Swift Task is cancelled while paused")
+        } catch is CancellationError {}
+        XCTAssertFalse(control.snapshot().cancelled)
+
+        // 2. `wakePausedWaiters()` wakes a cancelled child waiter immediately without mutating `cancelled` state.
+        let woken = XCTestExpectation(description: "wakePausedWaiters unblocks")
+        let waiter = Task.detached {
+            do {
+                try control.checkpoint()
+            } catch is CancellationError {
+                woken.fulfill()
+            } catch {}
+        }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        waiter.cancel()
+        control.wakePausedWaiters()
+        await fulfillment(of: [woken], timeout: 2.0)
+        await waiter.value
+        XCTAssertFalse(control.snapshot().cancelled)
+        control.resume()
+    }
+
     private func posix() -> NSError { NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }
     private func assertFails(_ operation: () async throws -> TreeCopySnapshot, file: StaticString = #filePath, line: UInt = #line) async {
         do { _ = try await operation(); XCTFail("Unsafe copy succeeded", file: file, line: line) } catch {}
