@@ -800,9 +800,14 @@ struct DataOperationSafety: Sendable {
             guard info.st_dev == root.st_dev else { throw Failure.conflict(child.path) }
             if info.st_mode & S_IFMT == S_IFLNK {
                 enumerator.skipDescendants()
-                let target = child.resolvingSymlinksInPath()
-                let markers = [target.appendingPathComponent(".appports-link-metadata.plist"),
-                               URL(fileURLWithPath: target.path + ".appports-link-metadata.plist")]
+                let target = child.resolvingSymlinksInPath().standardizedFileURL
+                let sidecar = target.deletingLastPathComponent()
+                    .appendingPathComponent(".\(target.lastPathComponent).appports-link-metadata.plist")
+                let markers = [
+                    target.appendingPathComponent(".appports-link-metadata.plist"),
+                    sidecar,
+                    URL(fileURLWithPath: target.path + ".appports-link-metadata.plist")
+                ]
                 if markers.contains(where: { FileManager.default.fileExists(atPath: $0.path) }) {
                     throw Failure.conflict(child.path)
                 }

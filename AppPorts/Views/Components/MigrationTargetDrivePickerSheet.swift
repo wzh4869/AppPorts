@@ -47,14 +47,16 @@ enum MigrationTargetDriveLoader {
     @MainActor
     static func loadOptions(
         activeDriveURL: URL?,
-        registry: ExternalDriveRegistry = .shared,
-        diskEjection: DiskEjectionController = .shared,
+        registry: ExternalDriveRegistry? = nil,
+        diskEjection: DiskEjectionController? = nil,
         includeEncryptionProbe: Bool = false
     ) async -> [MigrationTargetDriveOption] {
-        let drives = registry.drives
+        let resolvedRegistry = registry ?? .shared
+        let resolvedDiskEjection = diskEjection ?? .shared
+        let drives = resolvedRegistry.drives
         let activePath = activeDriveURL.map { DiskEjectionController.standardizedPath($0.path) }
         let suppressedIDs: Set<String> = Set(drives.compactMap { drive in
-            diskEjection.suppressesVolumeAccess(at: drive.url) ? drive.id : nil
+            resolvedDiskEjection.suppressesVolumeAccess(at: drive.url) ? drive.id : nil
         })
 
         return await Task.detached(priority: .userInitiated) {

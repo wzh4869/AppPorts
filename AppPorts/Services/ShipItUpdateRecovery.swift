@@ -781,7 +781,7 @@ final class ShipItUpdateRecovery: @unchecked Sendable {
     static func refreshPortal(_ record: AppSearchRecord) async throws {
         let local = URL(fileURLWithPath: record.localPath), external = URL(fileURLWithPath: record.externalPath)
         // A user-deleted entry stays deleted. An existing stub already launches by the same path.
-        guard AppPortalMaintenance.entries(at: local).contains(where: { $0.externalURL == external }) else { return }
+        guard AppPortalMaintenance.entries(at: local).contains(where: { Self.pathsMatch($0.externalURL.path, external.path) }) else { return }
         let plist = NSDictionary(contentsOf: local.appendingPathComponent("Contents/Info.plist"))
         guard plist?["CFBundleExecutable"] as? String == "launcher" else { return }
         guard AppMigrationService().refreshStubPortal(at: local, from: external, force: true) else {

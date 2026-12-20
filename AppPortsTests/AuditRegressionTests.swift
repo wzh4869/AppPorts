@@ -254,6 +254,36 @@ struct AuditRegressionTests {
         #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("App.app").path))
         #expect(try String(contentsOf: targetFile, encoding: .utf8) == "keep-me")
     }
+
+    @Test("DataOperationSafety.requireNoManagedDescendants detects dotted single-file link sidecar markers")
+    func requireNoManagedDescendantsDetectsDottedSidecarMarker() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SidecarDescendant-" + UUID().uuidString)
+            .resolvingSymlinksInPath()
+        let home = root.appendingPathComponent("Home")
+        let parentDir = home.appendingPathComponent("Library/Preferences")
+        let externalDir = root.appendingPathComponent("External")
+        try FileManager.default.createDirectory(at: parentDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: externalDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let targetFile = externalDir.appendingPathComponent("com.example.app.plist")
+        let dottedSidecar = externalDir.appendingPathComponent(".com.example.app.plist.appports-link-metadata.plist")
+        try Data("prefs".utf8).write(to: targetFile)
+        try Data("marker".utf8).write(to: dottedSidecar)
+        try FileManager.default.createSymbolicLink(
+            at: parentDir.appendingPathComponent("com.example.app.plist"),
+            withDestinationURL: targetFile
+        )
+
+        let safety = DataOperationSafety(
+            homeDirectory: home,
+            store: ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        )
+        #expect(throws: DataOperationSafety.Failure.self) {
+            try safety.requireNoManagedDescendants(at: parentDir)
+        }
+    }
 }
 
 private final class DescriptorCloseTracker: @unchecked Sendable {

@@ -14,7 +14,7 @@ protocol MigrationNotificationDelivering: Sendable {
 @MainActor
 final class MigrationNotificationService: NSObject, ObservableObject {
     static let shared = MigrationNotificationService()
-    static let enabledDefaultsKey = "migrationSystemNotificationsEnabled"
+    nonisolated static let enabledDefaultsKey = "migrationSystemNotificationsEnabled"
     private nonisolated static let jobIDUserInfoKey = "jobID"
 
     enum Outcome: Equatable, Sendable {

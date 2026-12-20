@@ -52,7 +52,7 @@ enum ContainerMountAgentInstaller {
         // 等锁期间最后一条记录可能已被还原；此时不要重新安装刚卸载的代理。
         guard (try? requiresAgent(store: store)) == true else { return }
         do {
-            try install()
+            try install(store: store)
         } catch {
             AppLogger.shared.logError(
                 "启动时校准自动挂载代理失败",
@@ -121,7 +121,7 @@ enum ContainerMountAgentInstaller {
             try removeAgent(label: label, definitionURL: agentPlistURL)
             return
         }
-        try install()
+        try install(store: store)
     }
 
     /// 代理的 LaunchAgent 定义。

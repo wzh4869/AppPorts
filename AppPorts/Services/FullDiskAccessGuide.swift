@@ -116,8 +116,8 @@ final class PermissionStepGuideState: ObservableObject {
 @MainActor
 final class FullDiskAccessGuide {
     static let shared = FullDiskAccessGuide()
-    static let panelSize = NSSize(width: 640, height: 116)
-    static let stepGuidePanelSize = NSSize(width: 640, height: 168)
+    nonisolated static let panelSize = NSSize(width: 640, height: 116)
+    nonisolated static let stepGuidePanelSize = NSSize(width: 640, height: 168)
 
     private var panel: NSPanel?
     private var followTask: Task<Void, Never>?

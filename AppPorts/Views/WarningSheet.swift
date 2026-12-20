@@ -324,7 +324,7 @@ extension WarningSheet {
 @MainActor
 enum AppModalPanel {
     typealias Scheduler = (@escaping @MainActor () -> Void) -> Void
-    typealias ModalRunner = (NSPanel) -> NSApplication.ModalResponse
+    typealias ModalRunner = @MainActor (NSPanel) -> NSApplication.ModalResponse
 
     private static var isPresenting = false
 
@@ -338,23 +338,25 @@ enum AppModalPanel {
                 MainActor.assumeIsolated(work)
             }
         },
-        runModal: @escaping ModalRunner = { panel in
-            panel.center()
-            panel.makeKeyAndOrderFront(nil)
-            return NSApp.runModal(for: panel)
-        },
-        hasActiveModal: @escaping () -> Bool = { NSApp.modalWindow != nil },
+        runModal: ModalRunner? = nil,
+        hasActiveModal: (@MainActor () -> Bool)? = nil,
         @ViewBuilder content: @escaping (_ stopModal: @escaping (NSApplication.ModalResponse) -> Void) -> Content,
         completion: @escaping @MainActor (NSApplication.ModalResponse) -> Void = { _ in }
     ) {
-        guard !isPresenting, !hasActiveModal() else {
+        let resolvedRunModal: ModalRunner = runModal ?? { panel in
+            panel.center()
+            panel.makeKeyAndOrderFront(nil)
+            return NSApp.runModal(for: panel)
+        }
+        let resolvedHasActiveModal: @MainActor () -> Bool = hasActiveModal ?? { NSApp.modalWindow != nil }
+        guard !isPresenting, !resolvedHasActiveModal() else {
             completion(.abort)
             return
         }
         isPresenting = true
 
         schedule {
-            guard !hasActiveModal() else {
+            guard !resolvedHasActiveModal() else {
                 isPresenting = false
                 completion(.abort)
                 return
@@ -385,7 +387,7 @@ enum AppModalPanel {
                     panel.delegate = nil
                     isPresenting = false
                 }
-                return runModal(panel)
+                return resolvedRunModal(panel)
             }
             completion(response)
         }

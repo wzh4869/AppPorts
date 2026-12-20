@@ -63,7 +63,12 @@ enum PrivilegedDataCleanup {
         guard current.isDataSwitchComplete else { throw CocoaError(.fileReadCorruptFile) }
         let active = URL(fileURLWithPath: current.activePath)
         var info = stat()
-        guard lstat(active.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else {
+        guard lstat(active.path, &info) == 0 else {
+            throw TreeCopyError.sourceChanged(active.path)
+        }
+        let kind = info.st_mode & S_IFMT
+        let allowsRegularFile = current.mode == .symlink
+        guard kind == S_IFDIR || (allowsRegularFile && kind == S_IFREG) else {
             throw TreeCopyError.sourceChanged(active.path)
         }
         try require(current.destinationIdentity, at: active)

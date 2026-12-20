@@ -72,8 +72,8 @@ struct OverviewDashboardView: View {
         onRemoveRegisteredDrive: @escaping (RegisteredExternalDrive) -> Void = { _ in },
         onDropApplications: @escaping ([URL]) -> Void = { _ in },
         model: OverviewDashboardModel? = nil,
-        diskEjection: DiskEjectionController = .shared,
-        driveRegistry: ExternalDriveRegistry = .shared,
+        diskEjection: DiskEjectionController? = nil,
+        driveRegistry: ExternalDriveRegistry? = nil,
         initialExpandedCategories: Set<OverviewDashboardModel.CategoryKind> = [],
         initialDropTargeted: Bool = false,
         skipAutoRefresh: Bool = false,
@@ -103,8 +103,8 @@ struct OverviewDashboardView: View {
         self.forcedExpandedCategories = forcedExpandedCategories
         self.demoSlice = demoSlice
         _model = StateObject(wrappedValue: model ?? OverviewDashboardModel())
-        _diskEjection = ObservedObject(wrappedValue: diskEjection)
-        _driveRegistry = ObservedObject(wrappedValue: driveRegistry)
+        _diskEjection = ObservedObject(wrappedValue: diskEjection ?? .shared)
+        _driveRegistry = ObservedObject(wrappedValue: driveRegistry ?? .shared)
         _expandedCategories = State(initialValue: initialExpandedCategories)
         _isDropTargeted = State(initialValue: initialDropTargeted)
     }

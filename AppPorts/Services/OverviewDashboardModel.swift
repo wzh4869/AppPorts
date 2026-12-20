@@ -287,7 +287,7 @@ final class OverviewDashboardModel: ObservableObject {
         let displayName: String
     }
 
-    static let maxPreviewAppsCount = 5
+    nonisolated static let maxPreviewAppsCount = 5
 
     struct LiveMountedAPFSVolume: Equatable, Codable, Sendable {
         let volumeUUID: String
@@ -511,7 +511,7 @@ final class OverviewDashboardModel: ObservableObject {
         store: ContainerMountStore = .shared,
         benchmark: ExternalDriveSpeedBenchmark = ExternalDriveSpeedBenchmark(),
         defaults: UserDefaults = .standard,
-        iconCache: OverviewAppIconCache = .shared,
+        iconCache: OverviewAppIconCache? = nil,
         isMountPoint: @escaping @Sendable (URL) -> Bool = { DiskUtility.isMountPoint($0) },
         agentReadyProvider: @escaping @Sendable () -> Bool = {
             BackgroundAgentPreferences.diskMaintenanceEnabled() && ContainerMountAgentInstaller.isInstalled
@@ -523,12 +523,16 @@ final class OverviewDashboardModel: ObservableObject {
         kernelMountTableProvider: @escaping @Sendable () -> [String: String] = {
             (try? DiskUtility.kernelMountTable()) ?? [:]
         },
-        liveAPFSVolumeDiscoverer: @escaping @Sendable (URL) -> [LiveMountedAPFSVolume] = OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for:),
+        liveAPFSVolumeDiscoverer: @escaping @Sendable (URL) -> [LiveMountedAPFSVolume] = {
+            OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for: $0)
+        },
         liveSymlinkDiscoverer: (@Sendable (URL, String?) -> [LiveExternalSymlink])? = nil,
         appPresenceProvider: (@Sendable ([AppItem], [AppItem]) -> InstalledAppPresenceSnapshot)? = nil,
         appTransferInventoryProvider: (@Sendable () -> AppTransferStore.Inventory)? = nil,
         updateGuardianIssueProvider: (@MainActor () -> UpdateGuardianIssue?)? = nil,
-        lowSpaceEvaluator: @escaping @Sendable (StorageSpaceSnapshot) -> Bool = OverviewDashboardModel.isExternalSpaceLow,
+        lowSpaceEvaluator: @escaping @Sendable (StorageSpaceSnapshot) -> Bool = {
+            OverviewDashboardModel.isExternalSpaceLow($0)
+        },
         apfsVolumeUsageProvider: (@Sendable (URL, Set<String>) async -> Int64?)? = nil,
         apfsVolumeUsageMapProvider: (@Sendable (URL, Set<String>) async -> [String: Int64]?)? = nil,
         directorySizeProvider: (@Sendable ([String]) async -> Int64)? = nil,
@@ -549,7 +553,7 @@ final class OverviewDashboardModel: ObservableObject {
         self.store = store
         self.benchmark = benchmark
         self.defaults = defaults
-        self.iconCache = iconCache
+        self.iconCache = iconCache ?? .shared
         self.isMountPoint = isMountPoint
         self.agentReadyProvider = agentReadyProvider
         self.remountActiveProvider = remountActiveProvider
@@ -563,13 +567,12 @@ final class OverviewDashboardModel: ObservableObject {
                 targetVolumeRoot: targetVolumeRoot
             )
         }
-        self.appPresenceProvider = appPresenceProvider ?? (
-            !isRunningTests
-                ? { localApps, externalApps in
-                    InstalledAppPresenceSnapshot.capture(localApps: localApps, externalApps: externalApps)
-                }
-                : nil
-        )
+        let defaultPresenceProvider: (@Sendable ([AppItem], [AppItem]) -> InstalledAppPresenceSnapshot)? = isRunningTests
+            ? nil
+            : { @Sendable localApps, externalApps in
+                InstalledAppPresenceSnapshot.capture(localApps: localApps, externalApps: externalApps)
+            }
+        self.appPresenceProvider = appPresenceProvider ?? defaultPresenceProvider
         self.appTransferInventoryProvider = appTransferInventoryProvider ?? {
             guard !isRunningTests else {
                 return AppTransferStore.Inventory(records: [], issues: [])
@@ -1157,7 +1160,9 @@ final class OverviewDashboardModel: ObservableObject {
         legacyImageRecord: AppLibraryImageService.Record?,
         store: ContainerMountStore = .shared,
         isMountPoint: @escaping @Sendable (URL) -> Bool = { DiskUtility.isMountPoint($0) },
-        liveAPFSVolumeDiscoverer: @escaping @Sendable (URL) -> [LiveMountedAPFSVolume] = OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for:),
+        liveAPFSVolumeDiscoverer: @escaping @Sendable (URL) -> [LiveMountedAPFSVolume] = {
+            OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for: $0)
+        },
         kernelMountTableProvider: @escaping @Sendable () -> [String: String] = {
             (try? DiskUtility.kernelMountTable()) ?? [:]
         },
@@ -1683,7 +1688,7 @@ final class OverviewDashboardModel: ObservableObject {
         timeout: TimeInterval = 10,
         extensionForceGracePeriod: TimeInterval = 2,
         pollIntervalNanoseconds: UInt64 = 200_000_000,
-        runningSnapshot: () -> [TerminableProcess] = OverviewDashboardModel.snapshotTerminableProcesses,
+        runningSnapshot: @MainActor () -> [TerminableProcess] = OverviewDashboardModel.snapshotTerminableProcesses,
         sendTerminate: (pid_t) -> Void = { pid in
             _ = NSRunningApplication(processIdentifier: pid)?.terminate()
         },
@@ -3247,7 +3252,9 @@ final class OverviewDashboardModel: ObservableObject {
         registeredDrives: [RegisteredExternalDrive] = [],
         suppressedDriveIDs: Set<String> = [],
         isMountPoint: @Sendable (URL) -> Bool = { DiskUtility.isMountPoint($0) },
-        liveAPFSVolumeDiscoverer: @Sendable (URL) -> [LiveMountedAPFSVolume] = OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for:),
+        liveAPFSVolumeDiscoverer: @Sendable (URL) -> [LiveMountedAPFSVolume] = {
+            OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for: $0)
+        },
         liveSymlinkDiscoverer: @Sendable (URL, String?) -> [LiveExternalSymlink] = { _, _ in [] },
         appPresenceProvider: (@Sendable ([AppItem], [AppItem]) -> InstalledAppPresenceSnapshot)? = nil,
         appTransferInventoryProvider: @Sendable () -> AppTransferStore.Inventory = {

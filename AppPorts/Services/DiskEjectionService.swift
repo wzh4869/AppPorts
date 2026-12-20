@@ -612,9 +612,10 @@ final class DiskEjectionController: ObservableObject {
                         || (ExternalDriveRegistry.externalVolumeRoot(from: mountPath).map { targetRoots.contains($0) } ?? false)
                 }
             }) else { return }
+            let controller = self
             await MainActor.run {
-                self?.pauses = snapshot.pauses
-                self?.imagePauses = snapshot.images
+                controller?.pauses = snapshot.pauses
+                controller?.imagePauses = snapshot.images
             }
         }
     }
@@ -688,9 +689,10 @@ final class DiskEjectionController: ObservableObject {
                 }
                 return !hasPathAssets && !hasUUIDAssets
             }) else { return }
+            let controller = self
             await MainActor.run {
-                self?.pauses = snapshot.pauses
-                self?.imagePauses = snapshot.images
+                controller?.pauses = snapshot.pauses
+                controller?.imagePauses = snapshot.images
             }
         }
     }

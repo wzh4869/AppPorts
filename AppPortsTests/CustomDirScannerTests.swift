@@ -171,6 +171,47 @@ final class CustomDirScannerTests: XCTestCase {
         XCTAssertEqual(result.first?.local.status, CustomDirStatus.pendingMount)
     }
 
+    func testScannerClearsVolumeStateCacheBetweenScansAndLocalizesWaitingForUnlock() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let localURL = workspace.homeURL.appendingPathComponent("develop").standardizedFileURL
+        try createDirectoryWithPayload(at: localURL)
+        let config = CustomDirConfig(localPath: localURL.path, externalBasePath: workspace.externalBaseURL.path)
+        let mountRecord = ContainerMountRecord(
+            appName: "develop",
+            bundleIdentifier: nil,
+            dataDirType: DataDirType.custom.rawValue,
+            mountPointPath: localURL.path,
+            volumeUUID: "11111111-2222-3333-4444-555555555555",
+            volumeName: "AppPorts-develop-test",
+            externalRootPath: workspace.externalBaseURL.path,
+            isEncrypted: true
+        )
+
+        final class MutableVolumeState: @unchecked Sendable {
+            private let lock = NSLock()
+            private var value = DiskUtility.VolumePresenceAndLockState(isOnline: true, isLocked: true)
+            func get() -> DiskUtility.VolumePresenceAndLockState { lock.withLock { value } }
+            func set(_ newValue: DiskUtility.VolumePresenceAndLockState) { lock.withLock { value = newValue } }
+        }
+        let liveState = MutableVolumeState()
+        let scanner = CustomDirScanner(
+            fileManager: fileManager,
+            mountStore: try makeMountStore(in: workspace.rootURL),
+            isMountPoint: { _ in false },
+            volumeState: { _ in liveState.get() }
+        )
+
+        let firstScan = await scanner.scan(configs: [config], mountRecords: [mountRecord])
+        XCTAssertEqual(firstScan.first?.local.status, CustomDirStatus.waitingForUnlock)
+        XCTAssertEqual(CustomDirStatus.localized(CustomDirStatus.waitingForUnlock), DataDirStatus.localized(DataDirStatus.waitingForUnlock))
+
+        liveState.set(.init(isOnline: true, isLocked: false))
+        let secondScan = await scanner.scan(configs: [config], mountRecords: [mountRecord])
+        XCTAssertEqual(secondScan.first?.local.status, CustomDirStatus.pendingMount)
+    }
+
     func testScannerReportsExternalPendingRelinkWhenLocalPathIsMissing() async throws {
         let workspace = try makeWorkspace()
         defer { cleanupWorkspace(workspace.rootURL) }

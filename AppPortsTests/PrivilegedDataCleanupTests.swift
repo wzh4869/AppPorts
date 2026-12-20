@@ -106,4 +106,40 @@ struct PrivilegedDataCleanupTests {
         #expect(!DataCleanupFailure.isPermissionFailure(POSIXError(.EIO)))
         #expect(!DataCleanupResolution.requiresAdministrator(fixture.request.transfer))
     }
+
+    @Test("Administrator cleanup accepts symlink transfers whose active target is a single regular file")
+    func allowsSingleRegularFileActiveTargetForSymlinkTransfer() throws {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent("AppPortsDataCleanupFileTests-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let retained = root.appendingPathComponent("OldPrefs.plist")
+        let active = root.appendingPathComponent("CurrentPrefs.plist")
+        try Data("prefs".utf8).write(to: retained)
+        try Data("prefs".utf8).write(to: active)
+
+        let identity = try DataPathIdentity.capture(retained)
+        let baseline = try PropertyListEncoder().encode(TreeCopySession.snapshot(at: retained))
+        var transfer = DataTransferRecord(
+            mode: .symlink,
+            direction: .restore,
+            appName: "Example",
+            dataDirType: DataDirType.preferences.rawValue,
+            originalPath: active.path,
+            activePath: active.path,
+            destinationPath: active.path,
+            backupPath: retained.path,
+            sourceIdentity: identity,
+            destinationIdentity: try DataPathIdentity.capture(active),
+            backupIdentity: identity,
+            phase: .cleanupRequested,
+            baseline: baseline
+        )
+        transfer.cleanupParentIdentity = try DataPathIdentity.capture(root)
+
+        try PrivilegedDataCleanup.perform(.init(transfer: transfer, currentLocation: transfer))
+        #expect(!FileManager.default.fileExists(atPath: retained.path))
+        #expect(try String(contentsOf: active, encoding: .utf8) == "prefs")
+    }
 }

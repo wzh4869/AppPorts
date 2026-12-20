@@ -164,7 +164,7 @@ extension ContentView {
                     scanned = cached
                 } else {
                     let fresh = await Task.detached(priority: .userInitiated) {
-                        AppScanner().scanLocalApps(
+                        await AppScanner().scanLocalApps(
                             at: parentURL,
                             runningAppURLs: runningURLs,
                             externalAppsDir: externalDir,

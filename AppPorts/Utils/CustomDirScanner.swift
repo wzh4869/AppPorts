@@ -60,6 +60,7 @@ actor CustomDirScanner {
 
     func scan(configs: [CustomDirConfig], mountRecords suppliedMountRecords: [ContainerMountRecord]? = nil,
               calculateSizes: Bool = false, forceSizeRefresh: Bool = false) async -> [CustomDirPair] {
+        volumeStateCache.removeAll()
         let mountRecords = suppliedMountRecords ?? mountStore.records()
         var result: [CustomDirPair] = []
         for config in configs {
