@@ -296,7 +296,7 @@ extension ShipItUpdateRecovery {
         if saved.cleanup == nil {
             saved.cleanup = try rollbackCleanupPaths(saved.candidate, saved: saved).compactMap { path in
                 guard try SignatureSnapshot.entryExists(path) else { return nil }
-                guard path == path.resolvingSymlinksInPath().standardizedFileURL else { throw RollbackError.changed }
+                guard Self.pathsMatch(path.path, path.resolvingSymlinksInPath().standardizedFileURL.path) else { throw RollbackError.changed }
                 return OwnedPath(url: path, identity: try DataPathIdentity.capture(path))
             }
             try saveRollback(saved)
@@ -316,7 +316,7 @@ extension ShipItUpdateRecovery {
         if saved.rejectedUpdate != nil {
             // rmdir removes only empty, per-attempt containers. Keep shared logs and other downloads.
             let download = saved.candidate.request.updateBundleURL.deletingLastPathComponent()
-            if download.deletingLastPathComponent() == saved.candidate.stateURL.deletingLastPathComponent(),
+            if Self.pathsMatch(download.deletingLastPathComponent().path, saved.candidate.stateURL.deletingLastPathComponent().path),
                download.lastPathComponent.hasPrefix("update.") { _ = rmdir(download.path) }
             let native = saved.source.url.deletingLastPathComponent()
             if isNativeTemporaryRoot(native, identifier: saved.candidate.request.bundleIdentifier) { _ = rmdir(native.path) }

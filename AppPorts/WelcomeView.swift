@@ -129,7 +129,7 @@ struct WelcomeView: View {
                     .padding(.trailing, 120)
 
                     WhatsNewPageView(page: page)
-                        .id(page.id)
+                        .id("\(page.id)-\(languageManager.language)")
                 }
                 .frame(maxWidth: contentMaxWidth, alignment: .leading)
                 .padding(.horizontal, 36)
@@ -164,6 +164,7 @@ struct WelcomeView: View {
                     .padding(.trailing, 120)
 
                     BoundaryConsensusContentView()
+                        .id(languageManager.language)
                 }
                 .frame(maxWidth: contentMaxWidth, alignment: .leading)
                 .padding(.horizontal, 36)
@@ -303,6 +304,7 @@ struct WelcomeView: View {
                     selection: $externalStorageSelection,
                     errorMessage: $externalStorageError
                 )
+                .id(languageManager.language)
             case .readiness, .whatsNew, .boundaryConsensus:
                 readinessCards
             }
@@ -314,6 +316,7 @@ struct WelcomeView: View {
 
     private var appIconCard: some View {
         AppIconPickerView()
+            .id(languageManager.language)
             .editorialCardStyle(padding: 18)
     }
 
@@ -357,6 +360,7 @@ struct WelcomeView: View {
             showsLegacyPermissionReset: false,
             neutralUnselectedDrive: true
         )
+        .id(languageManager.language)
     }
 
     // MARK: - 底部操作栏

@@ -4,6 +4,7 @@ import Foundation
 /// The caller owns the application mutation coordinator and the operation lock.
 struct AppTransferForceRecovery {
     let store: AppTransferStore
+    var searchRecordStore: AppSearchRecordStore = .shared
 
     func run(operationID: UUID, restore: Bool, progress: DataTransferProgress) async throws -> String {
         if !restore {
@@ -62,22 +63,44 @@ struct AppTransferForceRecovery {
             if try AppTransferStore.exists(local) {
                 try AppTransferTransaction.exchange(candidate, local)
                 // Only remove a symlink. Existing real apps/portals stay in the recovery folder.
+                // After the real app has been swapped back into `local`, post-commit cleanup
+                // and index updates are best-effort so they never misreport a completed recovery as failed.
                 if (try? fm.destinationOfSymbolicLink(atPath: candidate.path)) != nil {
-                    try fm.removeItem(at: candidate)
+                    do {
+                        try fm.removeItem(at: candidate)
+                    } catch {
+                        AppLogger.shared.logError("强制回迁已完成，清理已替换的旧符号链接失败", error: error,
+                                                  context: [("path", candidate.path)])
+                    }
                 }
             } else {
                 try AppTransferTransaction.moveExclusively(candidate, local)
             }
-            try DurableFileIO.syncDirectory(at: local.deletingLastPathComponent())
+            do {
+                try DurableFileIO.syncDirectory(at: local.deletingLastPathComponent())
+            } catch {
+                AppLogger.shared.logError("强制回迁已完成，同步本地父目录失败", error: error,
+                                          context: [("path", local.deletingLastPathComponent().path)])
+            }
             progress.begin(.cleaning, detail: "强制回迁已完成，正在更新应用入口记录。".localized)
             if record.usesFolderOperation {
                 let restoredApps = (try? fm.contentsOfDirectory(at: local, includingPropertiesForKeys: nil)
                     .filter { $0.pathExtension == "app" }) ?? []
                 for appURL in restoredApps {
-                    try AppSearchRecordStore.shared.markRestored(localURL: appURL, remainingExternal: true)
+                    do {
+                        try searchRecordStore.markRestored(localURL: appURL, remainingExternal: true)
+                    } catch {
+                        AppLogger.shared.logError("强制回迁已完成，更新应用搜索记录失败", error: error,
+                                                  context: [("path", appURL.path)])
+                    }
                 }
             } else {
-                try AppSearchRecordStore.shared.markRestored(localURL: local, remainingExternal: true)
+                do {
+                    try searchRecordStore.markRestored(localURL: local, remainingExternal: true)
+                } catch {
+                    AppLogger.shared.logError("强制回迁已完成，更新应用搜索记录失败", error: error,
+                                              context: [("path", local.path)])
+                }
             }
             return "强制回迁已完成，未进行内容校验。外置盘原文件已保留，原任务已归档为未完成。".localized
                 + "\n" + "保留材料：".localized + stage.path

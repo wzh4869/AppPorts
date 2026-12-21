@@ -139,7 +139,7 @@ enum AppSearchExclusionService {
     static func prepareLibrary(_ directory: URL, fileManager fm: FileManager = .default) throws {
         let parent = directory.deletingLastPathComponent()
         guard directory.lastPathComponent == libraryName,
-              parent.resolvingSymlinksInPath().standardizedFileURL == parent.standardizedFileURL else {
+              parent.resolvingSymlinksInPath().standardizedFileURL.path == parent.standardizedFileURL.path else {
             throw failure("应用存储路径存在冲突或已改变，未执行操作。".localized)
         }
         // lstat-style attributes also see a dangling symlink.

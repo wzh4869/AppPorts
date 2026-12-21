@@ -89,17 +89,24 @@ final class AppDelegate: NSObject {
     }
 
     @objc private func handleDocuments(_ event: NSAppleEventDescriptor, withReplyEvent reply: NSAppleEventDescriptor) {
-        guard let items = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject)), items.numberOfItems > 0 else {
+        guard let items = event.paramDescriptor(forKeyword: AEKeyword(keyDirectObject)) else {
             reject(reply)
             return
         }
         var urls: [URL] = []
-        for index in 1...items.numberOfItems {
-            guard let url = items.atIndex(index)?.fileURLValue else {
-                reject(reply)
-                return
+        if items.numberOfItems > 0 {
+            for index in 1...items.numberOfItems {
+                guard let url = items.atIndex(index)?.fileURLValue else {
+                    reject(reply)
+                    return
+                }
+                urls.append(url)
             }
-            urls.append(url)
+        } else if let singleURL = items.fileURLValue {
+            urls.append(singleURL)
+        } else {
+            reject(reply)
+            return
         }
         openRealApplication(urls: urls)
     }

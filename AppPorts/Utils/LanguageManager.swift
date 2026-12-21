@@ -33,6 +33,18 @@ class LanguageManager: ObservableObject {
     /// 单例实例
     static let shared = LanguageManager()
     
+    /// 供后台线程安全读取当前语言代码的轻量锁与快照，避免与主线程 `@Published var language` 发生数据竞争。
+    private let languageLock = NSLock()
+    private var _currentLanguage: String
+    private let defaults: UserDefaults?
+
+    /// 线程安全读取当前语言代码（供后台线程 `.localized` 与格式化调用）。
+    var currentLanguage: String {
+        languageLock.lock()
+        defer { languageLock.unlock() }
+        return _currentLanguage
+    }
+
     /// 当前选择的语言代码
     ///
     /// 可能的值：
@@ -45,8 +57,11 @@ class LanguageManager: ObservableObject {
     /// - Note: 变更时自动保存到 UserDefaults 并触发 UI 更新
     @Published var language: String {
         didSet {
+            languageLock.lock()
+            _currentLanguage = language
+            languageLock.unlock()
             // 保存到用户偏好设置
-            UserDefaults.standard.set(language, forKey: "selectedLanguage")
+            defaults?.set(language, forKey: "selectedLanguage")
         }
     }
     
@@ -56,7 +71,17 @@ class LanguageManager: ObservableObject {
     ///
     /// 从 UserDefaults 加载上次保存的语言设置，默认为 "system"
     private init() {
-        self.language = UserDefaults.standard.string(forKey: "selectedLanguage") ?? "system"
+        let initial = UserDefaults.standard.string(forKey: "selectedLanguage") ?? "system"
+        self.defaults = .standard
+        self._currentLanguage = initial
+        self.language = initial
+    }
+
+    /// 测试隔离构造器：不读写全局 `UserDefaults.standard`，也不触发主菜单观察者。
+    init(initialLanguage: String, defaults: UserDefaults? = nil) {
+        self.defaults = defaults
+        self._currentLanguage = initialLanguage
+        self.language = initialLanguage
     }
     
     // MARK: - 计算属性
@@ -69,10 +94,11 @@ class LanguageManager: ObservableObject {
     ///   - 如果设置为 "system"，返回 `Locale.current`
     ///   - 否则返回对应语言代码的 Locale
     var locale: Locale {
-        if language == "system" {
+        let current = currentLanguage
+        if current == "system" {
             return Locale.current
         } else {
-            return Locale(identifier: language)
+            return Locale(identifier: current)
         }
     }
 
@@ -81,12 +107,12 @@ class LanguageManager: ObservableObject {
     /// 盲文沿用 `br` 语言代码，但 ISO 639-1 中 `br` 代表布列塔尼语；
     /// 若直接交给 Foundation 格式化会输出 `okted` / `Go`，因此回退为英语。
     var formattingLocale: Locale {
-        Self.formattingLocale(for: language)
+        Self.formattingLocale(for: currentLanguage)
     }
 
     /// 当前界面应使用的排版方向（供 `.environment(\.layoutDirection, ...)` 注入）。
     var layoutDirection: LayoutDirection {
-        Self.layoutDirection(for: language)
+        Self.layoutDirection(for: currentLanguage)
     }
 
     static func formattingLocale(for language: String, bundle: Bundle = .main) -> Locale {
@@ -153,7 +179,7 @@ extension String {
 
     func localizedFormat(
         arguments: [CVarArg],
-        language: String = LanguageManager.shared.language,
+        language: String = LanguageManager.shared.currentLanguage,
         bundle: Bundle = .main
     ) -> String {
         let format = localizedTemplate(language: language, bundle: bundle)
@@ -195,7 +221,7 @@ extension String {
     ///   "Welcome".localized  // 返回 "欢迎"（如果当前语言是中文）
     ///   ```
     var localized: String {
-        let selectedLang = LanguageManager.shared.language
+        let selectedLang = LanguageManager.shared.currentLanguage
         if selectedLang == "system" {
             return NSLocalizedString(self, comment: "")
         }
@@ -220,7 +246,7 @@ extension String {
 
     /// Deferred translations use the requested fallback, independently of the system language.
     func localized(fallbackLanguage: String, supportedLanguages: [String]? = nil,
-                   language: String = LanguageManager.shared.language,
+                   language: String = LanguageManager.shared.currentLanguage,
                    bundle: Bundle = .main) -> String {
         let preferences = language == "system" ? Locale.preferredLanguages : [language]
         let selected = Bundle.preferredLocalizations(from: bundle.localizations, forPreferences: preferences).first

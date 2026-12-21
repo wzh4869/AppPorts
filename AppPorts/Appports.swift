@@ -170,13 +170,13 @@ struct AppMoverApp: App {
                     }
                 } else {
                     ContentView()
+                        .id(languageManager.language)
                 }
             }
 
             .environment(\.locale, languageManager.locale)
             .environment(\.layoutDirection, languageManager.layoutDirection)
 
-            .id(languageManager.language)
             .frame(idealWidth: initialSize.width, idealHeight: initialSize.height)
             .background(MainWindowAppearance(appearance: appAppearance))
             

@@ -184,7 +184,7 @@ extension AppScanner {
                     signatureCheckUnavailable: signing.signatureCheckUnavailable,
                     containerKind: .standaloneApp
                 )
-                candidates.append(makeCandidate(for: app, bundleURL: externalTargetURL, priority: 40, localEntry: localItemURL))
+                candidates.append(makeCandidate(for: app, bundleURL: externalTargetURL, priority: 40, localEntry: localItemURL, checkFrameworks: true))
                 continue
             }
 
@@ -261,7 +261,7 @@ extension AppScanner {
                     signatureCheckUnavailable: signing.signatureCheckUnavailable,
                     containerKind: .standaloneApp
                 )
-                candidates.append(makeCandidate(for: app, bundleURL: itemURL, priority: 15))
+                candidates.append(makeCandidate(for: app, bundleURL: itemURL, priority: 15, localEntry: localAppURL, checkFrameworks: true))
             }
         }
 

@@ -284,6 +284,300 @@ struct AuditRegressionTests {
             try safety.requireNoManagedDescendants(at: parentDir)
         }
     }
+
+    @Test("SignatureSnapshot.remove and SignatureRemovalManifest.remove delete bundles with internal hardlinks")
+    func signatureRemovalHandlesInternalHardlinks() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("HardlinkCleanup-" + UUID().uuidString)
+            .resolvingSymlinksInPath()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        // 1. SignatureSnapshot.remove
+        let appA = root.appendingPathComponent("HardlinkA.app")
+        let binA = appA.appendingPathComponent("Contents/Resources/bin")
+        try FileManager.default.createDirectory(at: binA, withIntermediateDirectories: true)
+        let fileA1 = binA.appendingPathComponent("tool1")
+        let fileA2 = binA.appendingPathComponent("tool2")
+        try Data("shared-binary".utf8).write(to: fileA1)
+        #expect(link(fileA1.path, fileA2.path) == 0)
+
+        try SignatureSnapshot.remove(appA)
+        #expect(!FileManager.default.fileExists(atPath: appA.path))
+
+        // 2. SignatureRemovalManifest.capture + remove
+        let appB = root.appendingPathComponent("HardlinkB.app")
+        let binB = appB.appendingPathComponent("Contents/Resources/bin")
+        try FileManager.default.createDirectory(at: binB, withIntermediateDirectories: true)
+        let fileB1 = binB.appendingPathComponent("python3")
+        let fileB2 = binB.appendingPathComponent("python3.12")
+        try Data("shared-python".utf8).write(to: fileB1)
+        #expect(link(fileB1.path, fileB2.path) == 0)
+
+        let manifest = try SignatureRemovalManifest.capture(at: appB)
+        try manifest.remove(at: appB, allowingPartial: false, unlockCopiedFlags: false)
+        #expect(!FileManager.default.fileExists(atPath: appB.path))
+    }
+
+    @Test("AppMigrationTaskRecoveryView.filterInventory matches dataOperationIDs when job paths are empty")
+    func appRecoveryFilterMatchesDataOperationIDsWithEmptyPaths() {
+        let targetID = UUID()
+        let otherID = UUID()
+        let targetRecord = AppTransferRecord(
+            operationID: targetID,
+            appName: "Target.app",
+            direction: .migrate,
+            usesFolderOperation: false,
+            sourcePath: "/Applications/Target.app",
+            destinationPath: "/Volumes/SSD/AppPorts.noindex/Target.app",
+            sourceIdentity: DataPathIdentity(device: 1, inode: 10),
+            sourceParentIdentity: DataPathIdentity(device: 1, inode: 2),
+            destinationParentIdentity: DataPathIdentity(device: 2, inode: 3),
+            createdAt: Date(),
+            stagePath: "/Volumes/SSD/.stage-target",
+            portalStagePath: nil,
+            portalKind: "stub",
+            protectDestination: false
+        )
+        let unrelatedRecord = AppTransferRecord(
+            operationID: otherID,
+            appName: "Other.app",
+            direction: .migrate,
+            usesFolderOperation: false,
+            sourcePath: "/Applications/Other.app",
+            destinationPath: "/Volumes/SSD/AppPorts.noindex/Other.app",
+            sourceIdentity: DataPathIdentity(device: 1, inode: 11),
+            sourceParentIdentity: DataPathIdentity(device: 1, inode: 2),
+            destinationParentIdentity: DataPathIdentity(device: 2, inode: 3),
+            createdAt: Date(),
+            stagePath: "/Volumes/SSD/.stage-other",
+            portalStagePath: nil,
+            portalKind: "stub",
+            protectDestination: false
+        )
+        let targetIssue = AppTransferRecordIssue(
+            url: URL(fileURLWithPath: "/tmp/\(targetID.uuidString).plist"),
+            appName: "Target.app",
+            message: "corrupt",
+            knownPaths: []
+        )
+        let unrelatedIssue = AppTransferRecordIssue(
+            url: URL(fileURLWithPath: "/tmp/\(otherID.uuidString).plist"),
+            appName: "Other.app",
+            message: "other",
+            knownPaths: []
+        )
+        let inventory = AppTransferStore.Inventory(
+            records: [targetRecord, unrelatedRecord],
+            issues: [targetIssue, unrelatedIssue]
+        )
+
+        let filtered = AppMigrationTaskRecoveryView.filterInventory(
+            inventory,
+            paths: [],
+            operationIDs: [targetID],
+            scopeDrive: nil
+        )
+        #expect(filtered.records.map(\.operationID) == [targetID])
+        #expect(filtered.issues.map(\.url) == [targetIssue.url])
+    }
+
+    @Test("Volume-backed directory tasks declare apfs-layout resource key to serialize concurrent pool access")
+    func volumeDirectoryResourcesSerializeViaApfsLayoutKey() {
+        let dirA = MigrationResources(
+            paths: [URL(fileURLWithPath: "/Users/test/DirA"), URL(fileURLWithPath: "/Volumes/SSD/DirA")],
+            keys: ["apfs-layout"]
+        )
+        let dirB = MigrationResources(
+            paths: [URL(fileURLWithPath: "/Users/test/DirB"), URL(fileURLWithPath: "/Volumes/SSD/DirB")],
+            keys: ["apfs-layout"]
+        )
+        let linkB = MigrationResources(
+            paths: [URL(fileURLWithPath: "/Users/test/DirB"), URL(fileURLWithPath: "/Volumes/SSD/DirB")],
+            keys: []
+        )
+        #expect(dirA.conflicts(with: dirB))
+        #expect(!dirA.conflicts(with: linkB))
+    }
+
+    @Test("AppScanner.scanExternalApps preserves self-updater framework flags on linked standalone apps")
+    func externalScanPreservesFrameworkFlagsOnLinkedApps() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ExternalScanFrameworks-" + UUID().uuidString)
+            .resolvingSymlinksInPath()
+        let localApps = root.appendingPathComponent("Applications", isDirectory: true)
+        let externalRoot = root.appendingPathComponent("External", isDirectory: true)
+        let externalApp = externalRoot.appendingPathComponent("ElectronTool.app", isDirectory: true)
+        let resourcesDir = externalApp.appendingPathComponent("Contents/Resources", isDirectory: true)
+        let frameworksDir = externalApp.appendingPathComponent("Contents/Frameworks/Electron Framework.framework", isDirectory: true)
+        let macOSDir = externalApp.appendingPathComponent("Contents/MacOS", isDirectory: true)
+        try FileManager.default.createDirectory(at: localApps, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: resourcesDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: frameworksDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: macOSDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let info: [String: Any] = [
+            "CFBundleIdentifier": "com.example.electrontool",
+            "CFBundleName": "ElectronTool",
+            "CFBundleExecutable": "ElectronTool",
+            "CFBundleShortVersionString": "1.0.0"
+        ]
+        try PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0)
+            .write(to: externalApp.appendingPathComponent("Contents/Info.plist"))
+        try Data("#!/bin/sh\n".utf8).write(to: macOSDir.appendingPathComponent("ElectronTool"))
+        try Data("provider: generic\n".utf8).write(to: resourcesDir.appendingPathComponent("app-update.yml"))
+        try FileManager.default.createSymbolicLink(
+            at: localApps.appendingPathComponent("ElectronTool.app"),
+            withDestinationURL: externalApp
+        )
+
+        let scanner = AppScanner(backupDirectoryURL: root.appendingPathComponent("Backups"), adHocProbe: { _ in false })
+        let items = await scanner.scanExternalApps(at: externalRoot, localAppsDir: localApps, runningAppURLs: [])
+        let scanned = try #require(items.first(where: { $0.name == "ElectronTool.app" }))
+        #expect(scanned.status == AppStatus.linked)
+        #expect(scanned.hasSelfUpdater)
+        #expect(scanned.needsLock)
+    }
+
+    @Test("AppSearchExclusionService.prepareLibrary accepts NFC/NFD Unicode equivalent parent volume paths")
+    func prepareLibraryAcceptsUnicodeEquivalentParentPath() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("UnicodePrepare-" + UUID().uuidString)
+            .resolvingSymlinksInPath()
+        let nfdParent = root.appendingPathComponent("Cafe\u{0301}", isDirectory: true)
+        try FileManager.default.createDirectory(at: nfdParent, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        // Pass the NFC-composed variant of the exact same directory.
+        let nfcLibrary = root.appendingPathComponent("Caf\u{00E9}").appendingPathComponent(AppSearchExclusionService.libraryName)
+        try AppSearchExclusionService.prepareLibrary(nfcLibrary)
+        #expect(FileManager.default.fileExists(atPath: nfcLibrary.path))
+    }
+
+    @Test("SignatureRecoveryDependencyCheck accepts internal container symlinks under a symlinked home directory")
+    func signatureRecoveryDependencyCheckHandlesSymlinkedHome() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SymlinkedHomeSigCheck-" + UUID().uuidString)
+            .resolvingSymlinksInPath()
+        let realHome = root.appendingPathComponent("RealHome", isDirectory: true)
+        let homeAlias = root.appendingPathComponent("HomeAlias")
+        let bundleID = "com.example.symlinkhome"
+        let containerData = realHome.appendingPathComponent("Library/Containers/\(bundleID)/Data/Documents", isDirectory: true)
+        let internalTarget = containerData.appendingPathComponent("InternalTarget", isDirectory: true)
+        let internalLink = containerData.appendingPathComponent("InternalLink")
+        try FileManager.default.createDirectory(at: internalTarget, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: internalLink, withDestinationURL: internalTarget)
+        try FileManager.default.createSymbolicLink(at: homeAlias, withDestinationURL: realHome)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let inspection = await SignatureRecoveryDependencyCheck.inspect(
+            bundleIdentifier: bundleID,
+            applicationGroups: [],
+            homeDirectory: homeAlias,
+            store: store
+        )
+        #expect(inspection.linkedItems.isEmpty)
+        #expect(inspection.readIssues.isEmpty)
+    }
+
+    @Test("AppTransferForceRecovery succeeds after swapping the real app back even if post-commit search record update fails")
+    func forceRecoverySucceedsEvenWhenPostCommitSearchRecordUpdateFails() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ForceRecoveryPostCommit-" + UUID().uuidString)
+            .resolvingSymlinksInPath()
+        let localDir = root.appendingPathComponent("LocalApps", isDirectory: true)
+        let externalDir = root.appendingPathComponent("ExternalApps", isDirectory: true)
+        let storeDir = root.appendingPathComponent("Transfers", isDirectory: true)
+        let brokenSearchPath = root.appendingPathComponent("BrokenSearchStoreDir", isDirectory: true)
+        try FileManager.default.createDirectory(at: localDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: externalDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: storeDir, withIntermediateDirectories: true)
+        // Placing a directory at the JSON file path forces AppSearchRecordStore.markRestored to throw.
+        try FileManager.default.createDirectory(at: brokenSearchPath, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let externalApp = externalDir.appendingPathComponent("Sample.app", isDirectory: true)
+        let payload = externalApp.appendingPathComponent("Contents/Info.plist")
+        try FileManager.default.createDirectory(at: payload.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("<plist/>".utf8).write(to: payload)
+
+        let localEntry = localDir.appendingPathComponent("Sample.app")
+        try FileManager.default.createSymbolicLink(at: localEntry, withDestinationURL: externalApp)
+
+        let opID = UUID()
+        let record = AppTransferRecord(
+            operationID: opID,
+            appName: "Sample.app",
+            direction: .migrate,
+            usesFolderOperation: false,
+            sourcePath: localEntry.path,
+            destinationPath: externalApp.path,
+            sourceIdentity: try DataPathIdentity.capture(localEntry),
+            sourceParentIdentity: try DataPathIdentity.capture(localDir),
+            destinationParentIdentity: try DataPathIdentity.capture(externalDir),
+            createdAt: Date(),
+            stagePath: root.appendingPathComponent("Stage").path,
+            portalStagePath: nil,
+            portalKind: nil,
+            protectDestination: false
+        )
+        let transferStore = AppTransferStore(directoryURL: storeDir)
+        try transferStore.save(record)
+
+        let failingSearchStore = AppSearchRecordStore(fileURL: brokenSearchPath)
+        let recovery = AppTransferForceRecovery(store: transferStore, searchRecordStore: failingSearchStore)
+        let summary = try await recovery.run(operationID: opID, restore: true, progress: DataTransferProgress())
+        #expect(!summary.isEmpty)
+        // Verify the real app directory now lives at `localEntry` (not a symlink).
+        var info = stat()
+        #expect(lstat(localEntry.path, &info) == 0)
+        #expect((info.st_mode & S_IFMT) == S_IFDIR)
+        #expect(FileManager.default.fileExists(atPath: localEntry.appendingPathComponent("Contents/Info.plist").path))
+    }
+
+    @Test("LanguageManager concurrent background reads during main-thread language updates remain safe")
+    func languageManagerConcurrentLocalizationReadsRemainThreadSafe() async {
+        let manager = LanguageManager(initialLanguage: "zh-Hans")
+
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { @MainActor in
+                for index in 0..<200 {
+                    manager.language = (index % 2 == 0) ? "en" : "zh-Hans"
+                }
+            }
+            for _ in 0..<4 {
+                group.addTask {
+                    for _ in 0..<200 {
+                        let code = manager.currentLanguage
+                        let locale = manager.locale
+                        let formatting = manager.formattingLocale
+                        let direction = manager.layoutDirection
+                        let text = "无法迁移".localized(fallbackLanguage: "en", language: code)
+                        #expect(code == "en" || code == "zh-Hans")
+                        #expect(!locale.identifier.isEmpty)
+                        #expect(!formatting.identifier.isEmpty)
+                        #expect(direction == .leftToRight)
+                        #expect(!text.isEmpty)
+                    }
+                }
+            }
+        }
+        #expect(manager.currentLanguage == manager.language)
+    }
+
+    @Test("Single-item file Apple Event descriptor reports numberOfItems == 0 and exposes fileURLValue")
+    func singleItemOpenDocumentsDescriptorMatchesStubLauncherFix() throws {
+        let fileURL = URL(fileURLWithPath: "/tmp/sample-document.txt")
+        let singleDescriptor = NSAppleEventDescriptor(fileURL: fileURL)
+        #expect(singleDescriptor.numberOfItems == 0)
+        #expect(singleDescriptor.fileURLValue?.standardizedFileURL == fileURL.standardizedFileURL)
+
+        let listDescriptor = NSAppleEventDescriptor.list()
+        listDescriptor.insert(singleDescriptor, at: 1)
+        #expect(listDescriptor.numberOfItems == 1)
+        #expect(listDescriptor.atIndex(1)?.fileURLValue?.standardizedFileURL == fileURL.standardizedFileURL)
+    }
 }
 
 private final class DescriptorCloseTracker: @unchecked Sendable {
