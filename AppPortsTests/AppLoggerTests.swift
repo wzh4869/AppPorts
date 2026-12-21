@@ -1223,6 +1223,37 @@ final class AppLoggerTests: XCTestCase {
         XCTAssertTrue(itemValue.hasPrefix("<item_"))
     }
 
+    func testRedactionCoversTrailingCommandPathsAndPreservesHiddenFileURLTokens() {
+        let session = DiagnosticRedactionSession(mode: .redactedPaths)
+
+        // 1. Multiple paths separated by command flags (e.g. `-mountpoint` / `-mountPoint`) must ALL be redacted.
+        let cmdLog = """
+        [2026-12-21 12:00:00] [DIAG] command: hdiutil attach /Volumes/PrivateSSD/AppPorts Volumes/AppPortsPool-1.sparsebundle -mountpoint /Users/alice_secret/Library/Containers/com.example.demo/Data
+        [2026-12-21 12:00:00] [DIAG] command: diskutil mount -mountPoint /Volumes/PrivateSSD/Temp -mountOptions noowners /Users/bob_secret/Library/Containers/com.example.demo/Data
+        """
+        let redactedCmd = session.redactLogText(cmdLog)
+        XCTAssertFalse(redactedCmd.contains("PrivateSSD"))
+        XCTAssertFalse(redactedCmd.contains("alice_secret"))
+        XCTAssertFalse(redactedCmd.contains("bob_secret"))
+        XCTAssertTrue(redactedCmd.contains("/Volumes/<redacted-volume>/"))
+        XCTAssertTrue(redactedCmd.contains("-mountpoint /Users/<redacted-user>/Library/Containers/com.example.demo/Data"))
+        XCTAssertTrue(redactedCmd.contains("-mountOptions noowners /Users/<redacted-user>/Library/Containers/com.example.demo/Data"))
+
+        // 2. Hidden dotfiles & AppleDouble entries inside `file://` URLs must not be double-redacted.
+        let urlLog = """
+        [2026-12-21 12:00:01] [DIAG] a=file:///Volumes/PrivateSSD/.secret_env b=file:///Volumes/PrivateSSD/._secret_resource
+        """
+        let redactedURL = session.redactLogText(urlLog)
+        XCTAssertFalse(redactedURL.contains("PrivateSSD"))
+        XCTAssertFalse(redactedURL.contains("secret_env"))
+        XCTAssertFalse(redactedURL.contains("secret_resource"))
+        let record = session.makeMapRecord(createdAt: "2026-12-21T12:00:00Z")
+        let tokenOriginals = Array((record?.tokens.values).map(Array.init) ?? [])
+        XCTAssertFalse(tokenOriginals.contains { $0.contains("<item_") })
+        XCTAssertTrue(tokenOriginals.contains("secret_env") || tokenOriginals.contains(".secret_env"))
+        XCTAssertTrue(tokenOriginals.contains("secret_resource") || tokenOriginals.contains("._secret_resource"))
+    }
+
     private func stringValues(in value: Any) -> [String] {
         if let string = value as? String { return [string] }
         if let array = value as? [Any] { return array.flatMap(stringValues) }

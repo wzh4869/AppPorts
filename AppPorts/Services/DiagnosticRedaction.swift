@@ -223,7 +223,7 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
         pattern: #"(?m)^((?:路径|检查源端目录|校验目标端目录|校验源端目录|读取目录|复制源端|复制目标端|Path|Source|Destination|.*?(?:保留原件|保留两端|保留数据|后重试|然后继续|子目录|原迁移|权限))[:：][ \t]*)([^\r\n]+)$"#
     )
     private static let commandFlagSplitRegex = try! NSRegularExpression(
-        pattern: #"[ \t]+-(?:mountOptions|mountPoint|nomount|plist|force|nobrowse|owners|noowners)\b"#
+        pattern: #"[ \t]+-(?:mountOptions|mount[Pp]oint|nomount|plist|force|nobrowse|owners|noowners)\b"#
     )
     private static let issueLineRegex = try! NSRegularExpression(
         pattern: #"^(.+?)([ \t]+\[permissionDenied=(?:true|false)\]:.*)$"#
@@ -581,7 +581,11 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
         return replaceMatches(Self.absolutePathInTextRegex, in: text) { rawMatch in
             let (pathSlice, trailingSuffix) = self.splitTrailingCommandOrSentence(rawMatch)
             let redacted = self.redactStructuredPath(pathSlice)
-            return redacted + trailingSuffix
+            // 截断出的尾部命令参数或附加说明可能仍含后续绝对路径（如 `-mountpoint /Users/...`），继续脱敏。
+            let redactedSuffix = (!trailingSuffix.isEmpty && trailingSuffix.count < rawMatch.count)
+                ? self.redactInlinePaths(in: trailingSuffix)
+                : trailingSuffix
+            return redacted + redactedSuffix
         }
         .applying { current in
             guard let originalHomePrefix else { return current }
@@ -704,9 +708,10 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
                 continue
             }
 
-            // 3. 已经是脱敏占位符则原样保留
+            // 3. 已经是脱敏占位符则原样保留（含隐藏文件与 AppleDouble 形式 `.<item_...>` / `._<item_...>`）
             if segment == "<redacted-user>" || segment == "<redacted-volume>"
-                || segment.hasPrefix("<item_") || segment.hasPrefix("<account_") {
+                || segment.hasPrefix("<item_") || segment.hasPrefix("<account_")
+                || segment.hasPrefix(".<item_") || segment.hasPrefix("._<item_") {
                 outputSegments.append(segment)
                 continue
             }
