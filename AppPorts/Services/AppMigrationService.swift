@@ -504,12 +504,12 @@ struct AppMigrationService {
         } else if replaceExistingSameApplication {
             confirmedReplacement = try self.replacementChoice(for: appToMove, destinationURL: destinationURL)
         } else { confirmedReplacement = nil }
-        let mayReplace = externalTargetReplacementReason(for: appToMove, destinationURL: destinationURL) != nil
-            || confirmedReplacement != nil
+        let replacementReason = externalTargetReplacementReason(for: appToMove, destinationURL: destinationURL)
+        let mayReplace = replacementReason != nil || confirmedReplacement != nil
         // Re-migrating over a v1.9.0-locked external copy needs the same adoption
         // as a restore: without a provenance record the replacement's copy step
         // fails closed on the very lock this app already carries.
-        if confirmedReplacement != nil {
+        if confirmedReplacement != nil || replacementReason == "pending_move_out" {
             try adoptLegacyLockOnReplacement(of: appToMove.path, at: destinationURL)
         }
         let kind: LocalPortalKind = portalCreationOverride != nil ? .wholeAppSymlink
@@ -1181,6 +1181,28 @@ struct AppMigrationService {
             candidate.path.standardizedFileURL == standardized
                 || candidate.bundleURL?.standardizedFileURL == standardized
         }
+    }
+
+    /// Resolves a local portal to its external counterpart even when the target
+    /// drive is not the currently active pane or has not been scanned yet.
+    func resolveMoveBackTarget(for app: AppItem, in externalApps: [AppItem]) throws -> AppItem {
+        if let counterpart = externalCounterpart(of: app, in: externalApps) {
+            return counterpart
+        }
+        guard !app.usesFolderOperation,
+              app.status == AppStatus.linked || app.status == AppStatus.partialLinked,
+              localPortalKind(at: app.path) != nil else {
+            return app
+        }
+        let realURL = try CodeSigner.resolveAppURL(at: app.path).standardizedFileURL
+        guard realURL.path != app.path.standardizedFileURL.path else {
+            throw CodeSigner.SigningError.applicationUnavailable(app.path)
+        }
+        var resolved = app
+        resolved.path = realURL
+        resolved.name = realURL.lastPathComponent
+        resolved.bundleURL = nil
+        return resolved
     }
 
     func localDestinationForRestore(

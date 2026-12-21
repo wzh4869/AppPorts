@@ -195,8 +195,18 @@ extension ContentView {
     func performMoveBack(app: AppItem) {
         if let job = activeJob(for: app) { migrationTasks.openJobDetail(job); return }
         // 已链接的应用：传进来的可能是本地入口记录，不是本体。直接用它会变成「入口还原到入口自己」，
-        // 入口检查认不出，于是报「本地已存在同名真实文件，无法覆盖」。先换成外部本体记录。
-        let target = AppMigrationService().externalCounterpart(of: app, in: externalApps) ?? app
+        // 入口检查认不出，于是报「本地已存在同名真实文件，无法覆盖」。先换成外部本体记录，
+        // 多盘切换或外置盘未扫描完时也直接从入口解析真实外置路径。
+        let service = AppMigrationService()
+        let knownExternalApps = externalApps + externalAppsCacheByPath.values.flatMap { $0 }
+        let target: AppItem
+        do {
+            target = try service.resolveMoveBackTarget(for: app, in: knownExternalApps)
+        } catch {
+            showError(title: "错误".localized, message: error.localizedDescription)
+            return
+        }
+        if let job = activeJob(for: target) { migrationTasks.openJobDetail(job); return }
         // 还原读取的是外部副本。如果那块盘本来就存不住 ACL/硬链接/资源叉/权限位，
         // 这份副本在迁出时就已经缺了这些信息，还原补不回来。先说明再动手。
         if degradedRestoreRequest == nil,

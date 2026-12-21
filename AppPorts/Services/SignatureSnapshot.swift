@@ -418,18 +418,28 @@ enum SignatureSnapshot {
         var parentInfo = stat()
         guard fstat(parent, &parentInfo) == 0 else { throw posixError(at: root.deletingLastPathComponent()) }
         let expectedDevice = parentInfo.st_dev
+        // Unlinking one hardlink updates the shared inode's st_ctimespec and decrements st_nlink.
+        // Track our own unlinks per inode so internal hardlinks do not trigger false conflicts.
+        var unlinkedCounts: [ino_t: nlink_t] = [:]
 
         func matches(_ observed: stat, _ expected: stat) -> Bool {
-            observed.st_dev == expectedDevice &&
-            observed.st_ino == expected.st_ino &&
-            (observed.st_mode & S_IFMT) == (expected.st_mode & S_IFMT) &&
-            observed.st_birthtimespec.tv_sec == expected.st_birthtimespec.tv_sec &&
-            observed.st_birthtimespec.tv_nsec == expected.st_birthtimespec.tv_nsec &&
-            observed.st_mtimespec.tv_sec == expected.st_mtimespec.tv_sec &&
-            observed.st_mtimespec.tv_nsec == expected.st_mtimespec.tv_nsec &&
-            observed.st_ctimespec.tv_sec == expected.st_ctimespec.tv_sec &&
-            observed.st_ctimespec.tv_nsec == expected.st_ctimespec.tv_nsec &&
-            ((expected.st_mode & S_IFMT) != S_IFREG || observed.st_size == expected.st_size)
+            let priorUnlinks = unlinkedCounts[expected.st_ino] ?? 0
+            let ctimeValid = priorUnlinks > 0 || (
+                observed.st_ctimespec.tv_sec == expected.st_ctimespec.tv_sec &&
+                observed.st_ctimespec.tv_nsec == expected.st_ctimespec.tv_nsec
+            )
+            let linkCountValid = expected.st_nlink > priorUnlinks
+                && observed.st_nlink == expected.st_nlink - priorUnlinks
+            return observed.st_dev == expectedDevice &&
+                observed.st_ino == expected.st_ino &&
+                (observed.st_mode & S_IFMT) == (expected.st_mode & S_IFMT) &&
+                observed.st_birthtimespec.tv_sec == expected.st_birthtimespec.tv_sec &&
+                observed.st_birthtimespec.tv_nsec == expected.st_birthtimespec.tv_nsec &&
+                observed.st_mtimespec.tv_sec == expected.st_mtimespec.tv_sec &&
+                observed.st_mtimespec.tv_nsec == expected.st_mtimespec.tv_nsec &&
+                ctimeValid &&
+                linkCountValid &&
+                ((expected.st_mode & S_IFMT) != S_IFREG || observed.st_size == expected.st_size)
         }
 
         func removeNode(parentFD: Int32, name: String, path: String) throws {
@@ -463,6 +473,7 @@ enum SignatureSnapshot {
                     }
                 }
                 guard unlinkat(parentFD, name, 0) == 0 else { throw posixError(at: nodeURL) }
+                unlinkedCounts[expected.st_ino, default: 0] += 1
                 return
             }
             let fd = openat(parentFD, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
@@ -492,6 +503,9 @@ enum SignatureSnapshot {
                 throw CodeSigner.SigningError.applicationChanged
             }
             guard unlinkat(parentFD, name, kind == S_IFDIR ? AT_REMOVEDIR : 0) == 0 else { throw posixError(at: nodeURL) }
+            if kind == S_IFREG {
+                unlinkedCounts[expected.st_ino, default: 0] += 1
+            }
         }
         try removeNode(parentFD: parent, name: root.lastPathComponent, path: "")
     }

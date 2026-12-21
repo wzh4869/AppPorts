@@ -36,7 +36,10 @@ struct SignatureRepairSheet: View {
     @State private var containerIdentityIssue: AppIdentityIssue?
 
     private var appIsOnExternalDrive: Bool {
-        app.status == AppStatus.linked || app.status == AppStatus.partialLinked
+        app.status == AppStatus.linked
+            || app.status == AppStatus.partialLinked
+            || app.status == AppStatus.unlinked
+            || app.status == AppStatus.external
     }
 
     private var stepOneDone: Bool { !isScanning && containerIdentityIssue == nil && containerReadIssues.isEmpty && linkedContainerItems.isEmpty }
@@ -181,11 +184,13 @@ struct SignatureRepairSheet: View {
                 Spacer()
                 Button(signatureRestored ? "关闭".localized : "以后再说".localized) { onDismiss() }
                     .keyboardShortcut(.cancelAction)
+                    .disabled(isRestoring)
             }
         }
         .padding(24)
         .appDialogTypography()
         .frame(width: 560)
+        .interactiveDismissDisabled(isRestoring)
         .onAppear {
             refreshSignatureState()
             scanContainerItems()

@@ -30,7 +30,10 @@ extension ContentView {
 
     func signatureRepairSheet(for app: AppItem) -> some View {
         SignatureRepairSheet(
-            app: localApps.first(where: { $0.id == app.id }) ?? app,
+            app: localApps.first(where: { $0.id == app.id })
+                ?? externalApps.first(where: { $0.id == app.id })
+                ?? externalAppsCacheByPath.values.lazy.flatMap({ $0 }).first(where: { $0.id == app.id })
+                ?? app,
             onRestoreSignature: { target in
                 DispatchQueue.main.async { performRestoreSignature(app: target) }
             },

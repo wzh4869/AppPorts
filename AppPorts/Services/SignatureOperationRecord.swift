@@ -384,6 +384,9 @@ struct SignatureRemovalManifest: Codable, Equatable, Sendable {
         // Read this live descriptor: st_dev can change after reconnecting the
         // same volume, but every node in this operation must belong to it.
         let expectedDevice = parentInfo.st_dev
+        // Unlinking one hardlink updates the shared inode's st_ctimespec and decrements st_nlink.
+        // Track our own unlinks per inode so internal hardlinks in app bundles do not trigger false conflicts.
+        var unlinkedCounts: [ino_t: nlink_t] = [:]
         func removeNode(parentFD: Int32, name: String, path: String) throws {
             guard let entry = byPath[path] else { throw CodeSigner.SigningError.snapshotInvalid }
             var observed = stat()
@@ -410,6 +413,7 @@ struct SignatureRemovalManifest: Codable, Equatable, Sendable {
                     try requireIdentity(observed, entry, device: expectedDevice)
                 }
                 guard unlinkat(parentFD, name, 0) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+                unlinkedCounts[observed.st_ino, default: 0] += 1
                 return
             }
             let fd = openat(parentFD, name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
@@ -419,15 +423,31 @@ struct SignatureRemovalManifest: Codable, Equatable, Sendable {
             guard fstat(fd, &opened) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
             try requireIdentity(opened, entry, device: expectedDevice)
             if entry.kind == S_IFREG {
-                guard let expectedStat = verifiedStats[path],
-                      opened.st_dev == expectedStat.st_dev,
+                guard let expectedStat = verifiedStats[path] else {
+                    throw CodeSigner.SigningError.applicationChanged
+                }
+                let priorUnlinks = unlinkedCounts[opened.st_ino] ?? 0
+                let ctimeUnchanged = opened.st_ctimespec.tv_sec == expectedStat.st_ctimespec.tv_sec
+                    && opened.st_ctimespec.tv_nsec == expectedStat.st_ctimespec.tv_nsec
+                let linkCountValid = expectedStat.st_nlink > priorUnlinks
+                    && opened.st_nlink == expectedStat.st_nlink - priorUnlinks
+                let nodeURL = path.isEmpty ? root : root.appendingPathComponent(path)
+                let metadataOrContentValid: Bool
+                if ctimeUnchanged {
+                    metadataOrContentValid = true
+                } else if priorUnlinks > 0 {
+                    metadataOrContentValid = try SignatureSnapshot.singleNodeFingerprint(at: nodeURL, info: opened) == entry.fingerprint
+                } else {
+                    metadataOrContentValid = false
+                }
+                guard opened.st_dev == expectedStat.st_dev,
                       opened.st_ino == expectedStat.st_ino,
                       (opened.st_mode & 0o7777) == (expectedStat.st_mode & 0o7777),
                       opened.st_size == expectedStat.st_size,
                       opened.st_mtimespec.tv_sec == expectedStat.st_mtimespec.tv_sec,
                       opened.st_mtimespec.tv_nsec == expectedStat.st_mtimespec.tv_nsec,
-                      opened.st_ctimespec.tv_sec == expectedStat.st_ctimespec.tv_sec,
-                      opened.st_ctimespec.tv_nsec == expectedStat.st_ctimespec.tv_nsec else {
+                      linkCountValid,
+                      metadataOrContentValid else {
                     throw CodeSigner.SigningError.applicationChanged
                 }
             }
@@ -441,6 +461,9 @@ struct SignatureRemovalManifest: Codable, Equatable, Sendable {
             guard fstatat(parentFD, name, &observed, AT_SYMLINK_NOFOLLOW) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
             try requireIdentity(observed, entry, device: expectedDevice)
             guard unlinkat(parentFD, name, entry.kind == S_IFDIR ? AT_REMOVEDIR : 0) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+            if entry.kind == S_IFREG {
+                unlinkedCounts[opened.st_ino, default: 0] += 1
+            }
         }
         try removeNode(parentFD: parent, name: root.lastPathComponent, path: "")
     }

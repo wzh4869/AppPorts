@@ -41,7 +41,7 @@ enum SignatureRecoveryDependencyCheck {
             .scanSignatureDependencies(bundleIdentifier: bundleIdentifier, applicationGroups: applicationGroups)
         let roots = [homeDirectory.appendingPathComponent("Library/Containers/" + bundleIdentifier)]
             + applicationGroups.map { homeDirectory.appendingPathComponent("Library/Group Containers/" + $0) }
-        let allowedRoots = roots.map { $0.standardizedFileURL.path }
+        let allowedRoots = roots.map { $0.standardizedFileURL.resolvingSymlinksInPath().path }
         let linked = scan.items.filter { item in
             guard !item.isUserDirectoryLink, let target = item.linkedDestination else { return false }
             let path = target.standardizedFileURL.resolvingSymlinksInPath().path
