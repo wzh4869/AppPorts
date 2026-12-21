@@ -33,12 +33,12 @@ enum PrivilegedDataCleanup {
             allowPartialRemoval: true, expectedVolumeUUID: request.transfer.backupIdentity?.volumeUUID,
             removalID: request.transfer.operationID, requireSourceIdentity: true, willRemove: {
                 try requireCurrentLocation(request.currentLocation)
-                try require(request.transfer.cleanupParentIdentity, at: context.retained.deletingLastPathComponent())
+                try require(request.transfer.cleanupParentIdentity, at: context.parent)
             })
-        try DurableFileIO.syncDirectory(at: context.retained.deletingLastPathComponent())
+        try DurableFileIO.syncDirectory(at: context.parent)
     }
 
-    private static func validatedContext(_ request: Request) throws -> (retained: URL, baseline: TreeCopySnapshot) {
+    private static func validatedContext(_ request: Request) throws -> (retained: URL, parent: URL, baseline: TreeCopySnapshot) {
         let transfer = request.transfer
         guard transfer.mode == .symlink, transfer.isDataSwitchComplete, transfer.phase == .cleanupRequested,
               transfer.retainedCopyRemovedAt == nil, transfer.cleanupParentIdentity != nil,
@@ -47,16 +47,17 @@ enum PrivilegedDataCleanup {
             throw CocoaError(.fileReadCorruptFile)
         }
         let retained = URL(fileURLWithPath: path)
+        let parent = retained.deletingLastPathComponent().resolvingSymlinksInPath()
         let active = URL(fileURLWithPath: request.currentLocation.activePath)
         guard !DataPathTopology.overlaps(DataPathTopology.relationship(retained.path, active.path)),
               !DiskUtility.isMountPoint(retained),
               let actual = try TreeCopySession.retainedRemovalURL(at: retained, removalID: transfer.operationID) else {
             throw TreeCopyError.unsafeLayout(path)
         }
-        try require(transfer.cleanupParentIdentity, at: retained.deletingLastPathComponent())
+        try require(transfer.cleanupParentIdentity, at: parent)
         try require(transfer.backupIdentity, at: actual)
         try requireCurrentLocation(request.currentLocation)
-        return (retained, try PropertyListDecoder().decode(TreeCopySnapshot.self, from: baseline))
+        return (retained, parent, try PropertyListDecoder().decode(TreeCopySnapshot.self, from: baseline))
     }
 
     private static func requireCurrentLocation(_ current: DataTransferRecord) throws {

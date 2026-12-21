@@ -142,4 +142,80 @@ struct PrivilegedDataCleanupTests {
         #expect(!FileManager.default.fileExists(atPath: retained.path))
         #expect(try String(contentsOf: active, encoding: .utf8) == "prefs")
     }
+
+    @Test("Administrator cleanup resolves symlinked parent directories the same way DataDirMover records them")
+    func acceptsSymlinkedParentDirectoryMatchingDataDirMover() throws {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent("AppPortsDataCleanupSymlinkParent-" + UUID().uuidString)
+        let realParent = root.appendingPathComponent("RealHome/Library", isDirectory: true)
+        let aliasParent = root.appendingPathComponent("HomeAlias")
+        try FileManager.default.createDirectory(at: realParent, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: aliasParent, withDestinationURL: realParent)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let retainedThroughAlias = aliasParent.appendingPathComponent("OldCopy")
+        let active = root.appendingPathComponent("CurrentData")
+        try FileManager.default.createDirectory(at: realParent.appendingPathComponent("OldCopy"), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: active, withIntermediateDirectories: true)
+        try Data("old".utf8).write(to: retainedThroughAlias.appendingPathComponent("payload"))
+        try Data("new".utf8).write(to: active.appendingPathComponent("payload"))
+
+        let identity = try DataPathIdentity.capture(retainedThroughAlias)
+        let baseline = try PropertyListEncoder().encode(TreeCopySession.snapshot(at: retainedThroughAlias))
+        var transfer = DataTransferRecord(
+            mode: .symlink,
+            direction: .restore,
+            appName: "Example",
+            dataDirType: DataDirType.logs.rawValue,
+            originalPath: active.path,
+            activePath: active.path,
+            destinationPath: active.path,
+            backupPath: retainedThroughAlias.path,
+            sourceIdentity: identity,
+            destinationIdentity: try DataPathIdentity.capture(active),
+            backupIdentity: identity,
+            phase: .cleanupRequested,
+            baseline: baseline
+        )
+        // DataDirMover captures cleanupParentIdentity on `retained.deletingLastPathComponent().resolvingSymlinksInPath()`.
+        transfer.cleanupParentIdentity = try DataPathIdentity.capture(retainedThroughAlias.deletingLastPathComponent().resolvingSymlinksInPath())
+
+        try PrivilegedDataCleanup.perform(.init(transfer: transfer, currentLocation: transfer))
+        #expect(!FileManager.default.fileExists(atPath: realParent.appendingPathComponent("OldCopy").path))
+        #expect(try String(contentsOf: active.appendingPathComponent("payload"), encoding: .utf8) == "new")
+    }
+
+    @Test("Nested non-user ownership triggers administrator cleanup and pread errors are not masked as sourceChanged")
+    func detectsNestedOwnershipAndPreservesRealReadErrno() throws {
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent("AppPortsDataCleanupNested-" + UUID().uuidString)
+        let nestedDir = root.appendingPathComponent("OldCopy/Subdir", isDirectory: true)
+        try FileManager.default.createDirectory(at: nestedDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = nestedDir.appendingPathComponent("nested.dat")
+        try Data("hello".utf8).write(to: file)
+
+        let oldCopy = root.appendingPathComponent("OldCopy")
+        let myUID = geteuid()
+        #expect(!DataCleanupResolution.containsEntryRequiringAdministrator(at: oldCopy, currentUID: myUID))
+        // Simulating a different effective UID verifies recursive detection of entries owned by another UID (e.g. root).
+        #expect(DataCleanupResolution.containsEntryRequiringAdministrator(at: oldCopy, currentUID: myUID &+ 1))
+
+        // Verify FileDataCopyStream preserves non-EINTR pread errno instead of throwing TreeCopyError.sourceChanged.
+        let dest = root.appendingPathComponent("dest.dat")
+        let destFD = open(dest.path, O_CREAT | O_RDWR | O_TRUNC, 0o600)
+        #expect(destFD >= 0)
+        defer { if destFD >= 0 { close(destFD) } }
+        // Passing an invalid source descriptor (-1) causes pread to fail with EBADF (< 0).
+        var stream = FileDataCopyStream(from: -1, to: destFD, size: 16, path: file.path, isCompressed: true)
+        do {
+            _ = try stream.copyNextChunk()
+            Issue.record("Expected pread failure to throw POSIX EBADF")
+        } catch let error as TreeCopyError {
+            Issue.record("pread error must not be masked as TreeCopyError: \(error)")
+        } catch let error as NSError {
+            #expect(error.domain == NSPOSIXErrorDomain)
+            #expect(error.code == Int(EBADF))
+        }
+    }
 }
