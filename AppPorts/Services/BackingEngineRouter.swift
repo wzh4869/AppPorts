@@ -135,6 +135,8 @@ enum BackingEngineWiring {
         let store = ContainerMountStore.shared
         return ContainerVolumeMigrator(
             store: store,
+            partialWeChatMigrationEnabled: partialWeChatMigrationEnabled,
+            weChatContainerIdentifier: weChatContainerIdentifier,
             encryption: encryption,
             backingRouter: BackingEngineRouter(),
             sparseBundleEngine: SparseBundleBackend(store: store, disk: DiskUtility()),

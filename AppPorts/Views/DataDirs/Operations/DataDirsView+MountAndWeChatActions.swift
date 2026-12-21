@@ -27,7 +27,7 @@ extension DataDirsView {
         if retrying == nil, !AppInstallationLocation.confirmIfNeeded() { return }
         if retrying == nil, weChatMigrationMode.isSplit, selectedWeChatPolicy.isAccount(item.path) {
             performWeChatSplitOperation(item, mode: weChatMigrationMode, restoring: false,
-                                        destination: destination, encryption: encryption, retrying: retrying)
+                                        destination: destination, encryption: encryption, strategy: strategy, retrying: retrying)
             return
         }
         guard let dest = destination ?? externalDriveURL else { return }
@@ -187,12 +187,13 @@ extension DataDirsView {
                                                restoring: Bool,
                                                destination: URL? = nil,
                                                encryption: APFSVolumeEncryption.Credentials? = nil,
+                                               strategy: BackingStorageStrategy? = nil,
                                                retrying: MigrationJob.RetryToken? = nil) {
         if let retrying, !MigrationTaskCenter.shared.canRetry(retrying) { return }
         let resolvedDestination = destination ?? externalDriveURL
         if requestAssociatedAppExit(for: item, retrying: retrying, continuing: {
             performWeChatSplitOperation(item, mode: mode, restoring: restoring,
-                                        destination: resolvedDestination, encryption: encryption, retrying: retrying)
+                                        destination: resolvedDestination, encryption: encryption, strategy: strategy, retrying: retrying)
         }) { return }
         let appName = selectedApp?.displayName ?? item.name
         let splitEnabled = partialWeChatMigrationEnabled
@@ -213,7 +214,7 @@ extension DataDirsView {
                        destinations: members, mount: true, retrying: retrying, recovery: { error, retry in
             presentAPFSFailure(error, item: item, retryToken: retry, retry: {
                 performWeChatSplitOperation(item, mode: mode, restoring: restoring,
-                                            destination: resolvedDestination, encryption: encryption, retrying: retry)
+                                            destination: resolvedDestination, encryption: encryption, strategy: strategy, retrying: retry)
             })
         }) { progress in
             let fresh: DataDirItem
@@ -227,7 +228,7 @@ extension DataDirsView {
                 preverifiedSources = []
             }
             let service = WeChatAccountMigrationService(enabled: splitEnabled,
-                containerIdentifier: containerIdentifier, encryption: encryption)
+                containerIdentifier: containerIdentifier, encryption: encryption, strategy: strategy)
             let activeUnits: [URL]
             if restoring {
                 activeUnits = members
