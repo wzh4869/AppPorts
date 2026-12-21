@@ -185,12 +185,45 @@ extension ContentView {
                     showError(title: "无法迁移".localized, message: "未识别到可迁移的本地应用。".localized)
                     return
                 }
+                if let blockedMessage = Self.moveOutBlockedMessage(for: resolved, hasActiveJob: { activeJob(for: $0) != nil }) {
+                    showError(title: "无法迁移".localized, message: blockedMessage)
+                    return
+                }
                 if presentAppPortsMigrationNotice(for: resolved, onContinue: { others in
                     DispatchQueue.main.async { self.beginMoveOutWithOptionalDrivePicker(for: others) }
                 }) { return }
                 beginMoveOutWithOptionalDrivePicker(for: resolved)
             }
         }
+    }
+
+    /// 当所选应用全部因系统应用、运行中、已迁移或存在进行中任务而被排除时，返回可读的阻止原因；
+    /// 只要其中仍有至少一个可进入迁移校验（含需在后续按设置提示的 App Store / iOS 应用），返回 `nil`。
+    nonisolated static func moveOutBlockedMessage(
+        for apps: [AppItem],
+        hasActiveJob: (AppItem) -> Bool
+    ) -> String? {
+        guard !apps.isEmpty else { return nil }
+        let hasMovableCandidate = apps.contains { app in
+            !app.isSystemApp && !app.isRunning && app.status != AppStatus.linked && !hasActiveJob(app)
+        }
+        guard !hasMovableCandidate else { return nil }
+        if apps.contains(where: hasActiveJob) {
+            return "任务正在处理中".localized
+        }
+        if let running = apps.first(where: \.isRunning) {
+            if apps.count == 1 {
+                return String(format: "「%@」正在运行中，请先退出应用。".localized, running.displayName)
+            }
+            return "该应用正在运行。请先退出应用，然后再试。".localized
+        }
+        if apps.contains(where: \.isSystemApp) {
+            return "系统自带应用无法迁移。".localized
+        }
+        if apps.contains(where: { $0.status == AppStatus.linked }) {
+            return "已迁移到外部存储".localized
+        }
+        return "未识别到可迁移的本地应用。".localized
     }
 
     func performMoveOut(selectedApps: [AppItem], destinationOverride: URL? = nil) {
@@ -276,7 +309,12 @@ extension ContentView {
             return
         }
         
-        guard !validApps.isEmpty else { return }
+        guard !validApps.isEmpty else {
+            if let blockedMessage = Self.moveOutBlockedMessage(for: selectedApps, hasActiveJob: { activeJob(for: $0) != nil }) {
+                showError(title: "无法迁移".localized, message: blockedMessage)
+            }
+            return
+        }
 
         // 迁移前统一检查「App 管理」权限与受保护应用（App Store / root 拥有），合并为单个提示避免连弹。
         let needsAppManagement = AppManagementPermission.state() == .denied

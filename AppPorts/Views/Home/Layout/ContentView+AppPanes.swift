@@ -117,15 +117,6 @@ extension ContentView {
         .clipShape(Capsule())
         .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.75))
         .fixedSize()
-        .onChange(of: appConnectionFilter) { _ in
-            pruneHiddenAppSelections()
-        }
-        .onChange(of: searchText) { _ in
-            pruneHiddenAppSelections()
-        }
-        .onChange(of: localAppFilter) { _ in
-            pruneHiddenAppSelections()
-        }
     }
 
     var appListFilters: some View {

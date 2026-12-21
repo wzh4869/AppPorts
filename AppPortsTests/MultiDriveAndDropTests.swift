@@ -473,4 +473,229 @@ struct MultiDriveAndDropTests {
         #expect(result.rejected.count == 1)
         #expect(result.rejected.first?.url.standardizedFileURL == childFolder.standardizedFileURL)
     }
+
+    @Test("CustomDirsView.resolveVolumeMigrationTarget supports online non-APFS/SMB drives without redirecting to unrelated APFS")
+    func customDirVolumeTargetResolutionSupportsOnlineNonAPFS() {
+        let apfsDrive = URL(fileURLWithPath: "/Volumes/APFS_SSD")
+        let exfatDrive = URL(fileURLWithPath: "/Volumes/ExFAT_Share")
+        let offlineDrive = URL(fileURLWithPath: "/Volumes/Offline_USB")
+        let apfsCandidate = ExternalVolumeCatalog.Candidate(
+            deviceIdentifier: "disk5",
+            model: "SSD",
+            totalBytes: 1_000_000_000,
+            availableBytes: 500_000_000,
+            url: apfsDrive,
+            mountedVolumeURLs: [apfsDrive],
+            isEncrypted: false
+        )
+
+        // 1. Online non-APFS/SMB recorded drive must stay on itself, never redirected to APFS fallback.
+        let resolvedExfat = CustomDirsView.resolveVolumeMigrationTarget(
+            recordedBaseURL: exfatDrive,
+            catalog: [apfsCandidate],
+            fallbackURL: apfsDrive,
+            isOnlineExternal: { $0.path == exfatDrive.path }
+        )
+        if case .ready(let target) = resolvedExfat {
+            #expect(target == exfatDrive)
+        } else {
+            Issue.record("Expected online non-APFS recorded drive to resolve as .ready")
+        }
+
+        // 2. Offline recorded drive falls back to an online non-APFS/SMB fallback drive when APFS catalog is empty.
+        let resolvedFallback = CustomDirsView.resolveVolumeMigrationTarget(
+            recordedBaseURL: offlineDrive,
+            catalog: [],
+            fallbackURL: exfatDrive,
+            isOnlineExternal: { $0.path == exfatDrive.path }
+        )
+        if case .ready(let target) = resolvedFallback {
+            #expect(target == exfatDrive)
+        } else {
+            Issue.record("Expected online non-APFS fallback drive to resolve as .ready")
+        }
+
+        // 3. Offline recorded drive with offline fallback resolves as .unavailable.
+        let unavailable = CustomDirsView.resolveVolumeMigrationTarget(
+            recordedBaseURL: offlineDrive,
+            catalog: [],
+            fallbackURL: offlineDrive,
+            isOnlineExternal: { _ in false }
+        )
+        if case .unavailable = unavailable {
+            // Expected
+        } else {
+            Issue.record("Expected .unavailable when neither recorded nor fallback drive is online")
+        }
+    }
+
+    @Test("CustomDirConfigStore.updateCarrier updates externalBasePath when volume migration falls back to another drive")
+    @MainActor
+    func customDirConfigStoreUpdateCarrierSyncsExternalBasePath() throws {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-CustomStoreSync-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        let home = root.appendingPathComponent("Home", isDirectory: true)
+        let localDir = home.appendingPathComponent("Work", isDirectory: true)
+        let driveA = root.appendingPathComponent("DriveA", isDirectory: true)
+        let driveB = root.appendingPathComponent("DriveB", isDirectory: true)
+        try FileManager.default.createDirectory(at: localDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: driveA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: driveB, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = CustomDirConfigStore(defaults: defaults)
+        let config = CustomDirConfig(localPath: localDir.path, externalBasePath: driveA.path, carrier: .link)
+        try store.insert(config, homeURL: home)
+
+        try store.updateCarrier(.volume, externalBasePath: driveB.path, for: config.id)
+        let updated = try #require(store.configs.first)
+        #expect(updated.carrier == .volume)
+        #expect(updated.externalBasePath == driveB.path)
+    }
+
+    @Test("ExternalDriveRegistry deduplicates renamed drive entries during register and updateMetadata")
+    @MainActor
+    func externalDriveRegistryDeduplicatesOnRegisterAndUpdateMetadata() {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let registry = ExternalDriveRegistry(defaults: defaults)
+        let oldURL = URL(fileURLWithPath: "/Volumes/SSD_Old")
+        let newURL = URL(fileURLWithPath: "/Volumes/SSD_New")
+
+        // Seed an old UUID-backed entry and a path-only entry for the renamed mount path.
+        _ = registry.register(url: oldURL, displayName: "SSD_Old", volumeUUID: "RENAME-UUID-1", probeVolume: false)
+        _ = registry.register(url: newURL, displayName: "SSD_New", volumeUUID: nil, probeVolume: false)
+        #expect(registry.drives.count == 2)
+
+        // Probing/registering the renamed path with the physical UUID must collapse duplicates to 1 unique ID.
+        let merged = registry.register(url: newURL, displayName: "SSD_New", volumeUUID: "RENAME-UUID-1", probeVolume: false)
+        #expect(registry.drives.count == 1)
+        #expect(Set(registry.drives.map(\.id)).count == 1)
+        #expect(merged.id == "uuid:RENAME-UUID-1")
+        #expect(merged.path == newURL.path)
+
+        // Repeat the same collision path via `updateMetadata`.
+        let anotherURL = URL(fileURLWithPath: "/Volumes/SSD_ThirdName")
+        _ = registry.register(url: anotherURL, displayName: "SSD_ThirdName", volumeUUID: nil, probeVolume: false)
+        #expect(registry.drives.count == 2)
+        registry.updateMetadata(for: anotherURL, volumeUUID: "RENAME-UUID-1", formatHint: "APFS", isNetworkShare: false)
+        #expect(registry.drives.count == 1)
+        #expect(Set(registry.drives.map(\.id)).count == 1)
+        #expect(registry.drives.first?.path == anotherURL.path)
+        #expect(registry.drives.first?.formatHint == "APFS")
+    }
+
+    @Test("Offline drive pruning refuses to prune on corrupt ledger and preserves drives with native APFS or external backup records")
+    @MainActor
+    func pruneOfflineDrivesGuardsLedgerAndRecognizesNativeAPFSAndBackup() throws {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-PruneGuard-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let registry = ExternalDriveRegistry(defaults: defaults)
+        let onlineDrive = registry.register(url: URL(fileURLWithPath: "/Volumes/OnlineSSD"), volumeUUID: "ONLINE-UUID", probeVolume: false)
+        let offlineDrive = registry.register(url: URL(fileURLWithPath: "/Volumes/OfflineAPFS"), volumeUUID: "APFS-SUBVOL-UUID", probeVolume: false)
+
+        // 1. Corrupt ledger file -> `recordsForInspection()` throws -> must NOT prune offline drives.
+        let corruptFile = root.appendingPathComponent("corrupt-mounts.plist")
+        try Data("not-a-valid-plist".utf8).write(to: corruptFile)
+        let corruptStore = ContainerMountStore(fileURL: corruptFile)
+        let removedOnCorrupt = registry.pruneOfflineUnmigratedDrives(
+            store: corruptStore,
+            isOnlineCheck: { $0.id == onlineDrive.id }
+        )
+        #expect(removedOnCorrupt.isEmpty)
+        #expect(registry.drives.count == 2)
+
+        // 2. Native APFS mount record matched by `volumeUUID` protects offline drive from pruning.
+        let mountRecord = ContainerMountRecord(
+            appName: "Example",
+            bundleIdentifier: "com.example.apfs",
+            dataDirType: DataDirType.containers.rawValue,
+            mountPointPath: "/Users/test/Library/Containers/com.example.apfs",
+            volumeUUID: "APFS-SUBVOL-UUID",
+            volumeName: "AppPorts-Example",
+            externalRootPath: "/Volumes/RenamedSSD",
+            backingEngine: .apfsSubvolume
+        )
+        let apfsInspection = ContainerMountStore.Inspection(
+            mounts: [mountRecord],
+            cleanups: [],
+            transfers: [],
+            managedLinks: [],
+            remountInterventions: [:],
+            preservedMaterials: [],
+            pools: [],
+            validationError: nil
+        )
+        #expect(ExternalDriveRegistry.hasMigratedAssets(
+            for: offlineDrive,
+            inspection: apfsInspection,
+            customDirConfigs: [],
+            legacyImageRecord: nil,
+            linkedAppTargetPaths: []
+        ))
+
+        // 3. Symlink-restore transfer with external `backupPath` protects offline drive from pruning.
+        let restoreBackupDrive = RegisteredExternalDrive(
+            id: "uuid:RESTORE-DISK-UUID",
+            path: "/Volumes/RestoreDisk",
+            displayName: "RestoreDisk",
+            volumeUUID: "RESTORE-DISK-UUID"
+        )
+        let restoreTransfer = DataTransferRecord(
+            mode: .symlink,
+            direction: .restore,
+            appName: "Example",
+            dataDirType: DataDirType.applicationSupport.rawValue,
+            originalPath: "/Users/test/Library/Application Support/Example",
+            activePath: "/Users/test/Library/Application Support/Example",
+            destinationPath: "/Users/test/Library/Application Support/Example",
+            backupPath: "/Volumes/RestoreDisk/AppData/Example",
+            sourceIdentity: DataPathIdentity(device: 1, inode: 2, volumeUUID: "RESTORE-DISK-UUID"),
+            backupIdentity: DataPathIdentity(device: 1, inode: 2, volumeUUID: "RESTORE-DISK-UUID")
+        )
+        let backupInspection = ContainerMountStore.Inspection(
+            mounts: [],
+            cleanups: [],
+            transfers: [restoreTransfer],
+            managedLinks: [],
+            remountInterventions: [:],
+            preservedMaterials: [],
+            pools: [],
+            validationError: nil
+        )
+        #expect(ExternalDriveRegistry.hasMigratedAssets(
+            for: restoreBackupDrive,
+            inspection: backupInspection,
+            customDirConfigs: [],
+            legacyImageRecord: nil,
+            linkedAppTargetPaths: []
+        ))
+    }
+
+    @Test("ContentView.moveOutBlockedMessage explains non-movable apps and yields nil when any app is movable")
+    func moveOutBlockedMessageExplainsBlockedDrops() {
+        let running = AppItem(name: "Running.app", path: URL(fileURLWithPath: "/Applications/Running.app"), status: AppStatus.local, isRunning: true)
+        let system = AppItem(name: "Safari.app", path: URL(fileURLWithPath: "/System/Applications/Safari.app"), status: AppStatus.local, isSystemApp: true)
+        let linked = AppItem(name: "Moved.app", path: URL(fileURLWithPath: "/Applications/Moved.app"), status: AppStatus.linked)
+        let movable = AppItem(name: "Normal.app", path: URL(fileURLWithPath: "/Applications/Normal.app"), status: AppStatus.local)
+
+        #expect(ContentView.moveOutBlockedMessage(for: [], hasActiveJob: { _ in false }) == nil)
+        #expect(ContentView.moveOutBlockedMessage(for: [running, movable], hasActiveJob: { _ in false }) == nil)
+        #expect(ContentView.moveOutBlockedMessage(for: [running], hasActiveJob: { _ in false }) == String(format: "「%@」正在运行中，请先退出应用。".localized, running.displayName))
+        #expect(ContentView.moveOutBlockedMessage(for: [system], hasActiveJob: { _ in false }) == "系统自带应用无法迁移。".localized)
+        #expect(ContentView.moveOutBlockedMessage(for: [linked], hasActiveJob: { _ in false }) == "已迁移到外部存储".localized)
+        #expect(ContentView.moveOutBlockedMessage(for: [movable], hasActiveJob: { _ in true }) == "任务正在处理中".localized)
+    }
 }

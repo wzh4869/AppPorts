@@ -228,6 +228,15 @@ extension ContentView {
                 needsAppRescan = false
             }
         }
+        .onChange(of: appConnectionFilter) { _ in
+            pruneHiddenAppSelections()
+        }
+        .onChange(of: searchText) { _ in
+            pruneHiddenAppSelections()
+        }
+        .onChange(of: localAppFilter) { _ in
+            pruneHiddenAppSelections()
+        }
         .onChange(of: operationState.isBusy) { isBusy in
             if isBusy {
                 operationTab = mainTab
@@ -269,6 +278,9 @@ extension ContentView {
             if mainTab == .apps || mainTab == .dataDirs {
                 scanBothApps()
             } else {
+                localAppScanTask?.cancel()
+                localAppScanTask = nil
+                localScanState.cancelInFlight()
                 scanExternalApps()
                 needsAppRescan = true
             }
