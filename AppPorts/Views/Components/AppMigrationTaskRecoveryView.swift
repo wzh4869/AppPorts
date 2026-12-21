@@ -198,55 +198,70 @@ struct AppMigrationTaskRecoveryView: View {
         appManagementState = state
     }
 
+    nonisolated static func filterInventory(
+        _ inventory: AppTransferStore.Inventory,
+        paths: Set<String>?,
+        operationIDs: Set<UUID>,
+        scopeDrive: URL?
+    ) -> (records: [AppTransferRecord], issues: [AppTransferRecordIssue]) {
+        if let paths {
+            let matches = inventory.records.filter {
+                operationIDs.contains($0.operationID)
+                    || paths.contains($0.sourcePath)
+                    || paths.contains($0.destinationPath)
+            }
+            let relatedIssues = inventory.issues.filter { issue in
+                let issueID = UUID(uuidString: issue.url.deletingPathExtension().lastPathComponent)
+                return (issueID.map { operationIDs.contains($0) } ?? false)
+                    || !paths.isDisjoint(with: issue.knownPaths)
+            }
+            return (matches, relatedIssues)
+        } else if let scopeDrive {
+            let scopeRoot = ExternalDriveRegistry.externalVolumeRoot(from: scopeDrive.path)
+            let matches = inventory.records.filter { rec in
+                ExternalDriveRegistry.belongsToDrive(
+                    recordPath: rec.destinationPath,
+                    recordVolumeUUID: nil,
+                    targetURL: scopeDrive,
+                    targetVolumeRoot: scopeRoot,
+                    targetVolumeUUID: nil
+                ) || ExternalDriveRegistry.belongsToDrive(
+                    recordPath: rec.sourcePath,
+                    recordVolumeUUID: nil,
+                    targetURL: scopeDrive,
+                    targetVolumeRoot: scopeRoot,
+                    targetVolumeUUID: nil
+                )
+            }
+            let relatedIssues = inventory.issues.filter { issue in
+                issue.knownPaths.isEmpty || issue.knownPaths.contains { path in
+                    ExternalDriveRegistry.belongsToDrive(
+                        recordPath: path,
+                        recordVolumeUUID: nil,
+                        targetURL: scopeDrive,
+                        targetVolumeRoot: scopeRoot,
+                        targetVolumeUUID: nil
+                    )
+                }
+            }
+            return (matches, relatedIssues)
+        } else {
+            return (inventory.records, inventory.issues)
+        }
+    }
+
     private func loadRecords() async {
         loading = true
         let paths = job?.resources.paths
+        let operationIDs = job?.resources.dataOperationIDs ?? []
         let scopeDrive = scopeDriveURL
         let result = await Task.detached(priority: .utility) { () -> ([AppTransferRecord], [AppTransferRecordIssue], String, AppManagementPermission.State) in
             let permissionState = AppManagementPermission.state()
             do {
                 let inventory = try AppMigrationService().pendingTransferInspection()
-                let matches: [AppTransferRecord]
-                let relatedIssues: [AppTransferRecordIssue]
-                if let paths {
-                    matches = inventory.records.filter {
-                        paths.contains($0.sourcePath) || paths.contains($0.destinationPath)
-                    }
-                    relatedIssues = inventory.issues.filter { !paths.isDisjoint(with: $0.knownPaths) }
-                } else if let scopeDrive {
-                    let scopeRoot = ExternalDriveRegistry.externalVolumeRoot(from: scopeDrive.path)
-                    matches = inventory.records.filter { rec in
-                        ExternalDriveRegistry.belongsToDrive(
-                            recordPath: rec.destinationPath,
-                            recordVolumeUUID: nil,
-                            targetURL: scopeDrive,
-                            targetVolumeRoot: scopeRoot,
-                            targetVolumeUUID: nil
-                        ) || ExternalDriveRegistry.belongsToDrive(
-                            recordPath: rec.sourcePath,
-                            recordVolumeUUID: nil,
-                            targetURL: scopeDrive,
-                            targetVolumeRoot: scopeRoot,
-                            targetVolumeUUID: nil
-                        )
-                    }
-                    relatedIssues = inventory.issues.filter { issue in
-                        issue.knownPaths.isEmpty || issue.knownPaths.contains { path in
-                            ExternalDriveRegistry.belongsToDrive(
-                                recordPath: path,
-                                recordVolumeUUID: nil,
-                                targetURL: scopeDrive,
-                                targetVolumeRoot: scopeRoot,
-                                targetVolumeUUID: nil
-                            )
-                        }
-                    }
-                } else {
-                    matches = inventory.records
-                    relatedIssues = inventory.issues
-                }
-                let issues = relatedIssues.map(\.message).joined(separator: "\n")
-                return (matches, relatedIssues, issues, permissionState)
+                let filtered = Self.filterInventory(inventory, paths: paths, operationIDs: operationIDs, scopeDrive: scopeDrive)
+                let issues = filtered.issues.map(\.message).joined(separator: "\n")
+                return (filtered.records, filtered.issues, issues, permissionState)
             } catch { return ([], [], error.localizedDescription, permissionState) }
         }.value
         guard !Task.isCancelled else { return }

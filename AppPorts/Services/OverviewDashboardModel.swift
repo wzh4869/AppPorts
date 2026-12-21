@@ -706,11 +706,9 @@ final class OverviewDashboardModel: ObservableObject {
         storageBreakdownTask?.cancel()
         storageBreakdownTask = nil
         storageBreakdownGeneration &+= 1
-        benchmarkTask?.cancel()
-        benchmarkTask = nil
+        cancelBenchmark()
         cancelActiveAppsProbe()
         isRefreshing = false
-        isBenchmarking = false
         cancelReconnectWindow()
     }
 
@@ -864,7 +862,7 @@ final class OverviewDashboardModel: ObservableObject {
             } catch is CancellationError {
                 return
             } catch {
-                guard self.benchmarkGeneration == generation else { return }
+                guard !Task.isCancelled, self.benchmarkGeneration == generation else { return }
                 self.errorMessage = error.localizedDescription
             }
         }
@@ -2493,9 +2491,14 @@ final class OverviewDashboardModel: ObservableObject {
     func beginManualReconnectWatch(for externalDriveURL: URL?) {
         guard let externalDriveURL, drive?.isOnline == true, reconnectProgress == nil else { return }
         let targetKey = externalDriveURL.standardizedFileURL.path
+        let inspection = try? store.recordsForInspection()
+        let interventionUUIDs = Set((inspection?.remountInterventions.keys ?? Dictionary<String, String>().keys).map { $0.uppercased() })
         let excludedIDs = Set(
-            ((try? store.recordsForInspection().mounts) ?? [])
-                .filter { $0.imageHealth == .maintenance }
+            (inspection?.mounts ?? [])
+                .filter {
+                    $0.imageHealth == .maintenance
+                        || (!isMountPoint($0.mountPointURL) && interventionUUIDs.contains($0.volumeUUID.uppercased()))
+                }
                 .map(\.id)
         )
         let candidates = offlineVolumes.filter { !excludedIDs.contains($0.id) }
@@ -2703,7 +2706,9 @@ final class OverviewDashboardModel: ObservableObject {
         isPartial: Bool,
         showNotice: Bool = true
     ) {
+        let runningTask = reconnectGraceTask
         reconnectGraceTask = nil
+        runningTask?.cancel()
         reconnectTargetKey = nil
         reconnectProgress = nil
         if showNotice {
@@ -3410,18 +3415,32 @@ final class OverviewDashboardModel: ObservableObject {
                 scopedMountUUIDs.contains(cleanup.mountRecord.volumeUUID.uppercased())
                     || matchesSelected(cleanup.mountRecord.imagePath ?? cleanup.mountRecord.externalRootPath, cleanup.mountRecord.backingVolumeUUID)
             }
-            let scopedTransfers = fullInspection.transfers.filter { transfer in
-                if let rec = transfer.recoveryMountRecord {
-                    return matchesSelected(rec.imagePath ?? rec.externalRootPath, rec.backingVolumeUUID)
+            func externalVolumeUUID(for path: String?, candidate: String?) -> String? {
+                guard let path, ExternalDriveRegistry.externalVolumeRoot(from: path) != nil else { return nil }
+                return candidate
+            }
+            func transferMatchesDrive(
+                _ transfer: DataTransferRecord,
+                matcher: (String?, String?) -> Bool
+            ) -> Bool {
+                if let rec = transfer.recoveryMountRecord,
+                   matcher(rec.imagePath ?? rec.externalRootPath, rec.backingVolumeUUID) {
+                    return true
                 }
-                return matchesSelected(transfer.destinationPath, nil)
+                return matcher(transfer.destinationPath, externalVolumeUUID(for: transfer.destinationPath, candidate: transfer.destinationVolumeUUID))
+                    || matcher(transfer.backupPath, externalVolumeUUID(for: transfer.backupPath, candidate: transfer.backupIdentity?.volumeUUID))
+                    || matcher(transfer.activePath, externalVolumeUUID(for: transfer.activePath, candidate: transfer.sourceIdentity.volumeUUID))
+            }
+            let scopedTransfers = fullInspection.transfers.filter { transfer in
+                transferMatchesDrive(transfer, matcher: matchesSelected)
             }
             let scopedInterventions = fullInspection.remountInterventions.filter { key, _ in
                 scopedMountUUIDs.contains(key.uppercased())
             }
             let scopedPreserved = fullInspection.preservedMaterials.filter { material in
                 if let rec = material.recoveryRecord {
-                    return matchesSelected(rec.destinationPath, nil)
+                    return transferMatchesDrive(rec, matcher: matchesSelected)
+                        || material.paths.contains { matchesSelected($0, nil) }
                 }
                 return true
             }
@@ -3457,22 +3476,15 @@ final class OverviewDashboardModel: ObservableObject {
                 }
                 let otherTransfers = fullInspection.transfers.filter { transfer in
                     guard transfer.cleanupDisposition != .keep, transfer.retainedCopyRemovedAt == nil else { return false }
-                    if let rec = transfer.recoveryMountRecord {
-                        return ExternalDriveRegistry.belongsToDrive(
-                            recordPath: rec.imagePath ?? rec.externalRootPath,
-                            recordVolumeUUID: rec.backingVolumeUUID,
+                    return transferMatchesDrive(transfer) { path, uuid in
+                        ExternalDriveRegistry.belongsToDrive(
+                            recordPath: path,
+                            recordVolumeUUID: uuid,
                             targetURL: other.url,
                             targetVolumeRoot: otherRoot,
                             targetVolumeUUID: other.volumeUUID
                         )
                     }
-                    return ExternalDriveRegistry.belongsToDrive(
-                        recordPath: transfer.destinationPath,
-                        recordVolumeUUID: nil,
-                        targetURL: other.url,
-                        targetVolumeRoot: otherRoot,
-                        targetVolumeUUID: other.volumeUUID
-                    )
                 }
                 let hasOtherAppTransfers = fullAppTransfers.records.contains { rec in
                     ExternalDriveRegistry.belongsToDrive(

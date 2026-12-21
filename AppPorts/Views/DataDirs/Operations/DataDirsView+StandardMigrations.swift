@@ -10,7 +10,7 @@ extension DataDirsView {
            !validateDestinationParent(dest.appendingPathComponent(item.path.lastPathComponent), under: resolvedRoot) {
             return
         }
-        let preparation = appDataPreparation(for: app, destination: dest)
+        let preparation = appDataPreparation(for: app, destination: resolvedRoot)
         submitDataTask(item, title: "迁移「%@」".localizedFormat(item.name),
                        destinations: [dest.appendingPathComponent(item.path.lastPathComponent)], associatedApp: associatedApp) { progress in
             let fresh = try await preparation?.refresh(item, progress: progress) ?? item

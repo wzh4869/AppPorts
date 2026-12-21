@@ -2432,6 +2432,153 @@ struct OverviewAndCompactTests {
         #expect(model.errorMessage == nil)
     }
 
+    @Test("Multi-drive Overview retains symlink-restore transfers and flags other-drive attention")
+    @MainActor
+    func multiDriveScopingIncludesSymlinkRestoreTransfersAndOtherDriveAttention() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-MultiDriveSymlinkRestore-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        let driveA = root.appendingPathComponent("DriveA", isDirectory: true)
+        let driveB = root.appendingPathComponent("DriveB", isDirectory: true)
+        let localDir = root.appendingPathComponent("Home/Library/Application Support/MyApp", isDirectory: true)
+        let retainedBackupOnA = driveA.appendingPathComponent("Application Support/MyApp", isDirectory: true)
+        try FileManager.default.createDirectory(at: driveA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: driveB, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: localDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: retainedBackupOnA, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let localID = try DataPathIdentity.capture(localDir)
+        let backupID = try DataPathIdentity.capture(retainedBackupOnA)
+        let restoreID = UUID()
+        var transfer = DataTransferRecord(
+            operationID: restoreID,
+            mode: .symlink,
+            direction: .restore,
+            appName: "MyApp",
+            bundleIdentifier: "com.example.myapp",
+            dataDirType: DataDirType.applicationSupport.rawValue,
+            originalPath: localDir.path,
+            activePath: localDir.path,
+            destinationPath: localDir.path,
+            backupPath: retainedBackupOnA.path,
+            stagingPath: root.appendingPathComponent("stage-\(restoreID.uuidString)").path,
+            sourceIdentity: backupID
+        )
+        try store.beginTransfer(transfer)
+        transfer.phase = .copying
+        try store.updateTransfer(transfer)
+        transfer.baseline = Data([0x01])
+        transfer.destinationIdentity = localID
+        transfer.backupIdentity = backupID
+        transfer.phase = .verified
+        try store.updateTransfer(transfer)
+        transfer.phase = .switching
+        try store.updateTransfer(transfer)
+        try store.finalizeTransfer(operationID: restoreID, baseline: Data([0x01]))
+
+        let regA = RegisteredExternalDrive(
+            id: "path:\(driveA.path)",
+            path: driveA.path,
+            displayName: "DriveA",
+            volumeUUID: nil
+        )
+        let regB = RegisteredExternalDrive(
+            id: "path:\(driveB.path)",
+            path: driveB.path,
+            displayName: "DriveB",
+            volumeUUID: nil
+        )
+        let model = OverviewDashboardModel(store: store, isMountPoint: { _ in false }, agentReadyProvider: { true })
+
+        // 1. Selecting DriveA surfaces the symlink restore's retained copy in pendingLedger.
+        model.refresh(externalDriveURL: driveA, externalApps: [], legacyImageRecord: nil, registeredDrives: [regA, regB])
+        try await waitForRefresh(model)
+        #expect(model.attentionItems.contains(where: { $0.kind == .pendingLedger }))
+
+        // 2. Selecting DriveB flags DriveA in `otherDriveAttentionIDs` and does not show DriveA's transfer on DriveB.
+        model.refresh(externalDriveURL: driveB, externalApps: [], legacyImageRecord: nil, registeredDrives: [regA, regB])
+        try await waitForRefresh(model)
+        #expect(model.otherDriveAttentionIDs.contains(regA.id))
+        #expect(!model.attentionItems.contains(where: { $0.kind == .pendingLedger }))
+
+        // 3. Marking the symlink restore as `.keep` surfaces it under DriveA's `.retainedBackups` category (not DriveB).
+        let currentTransfer = try #require(try store.transfer(operationID: restoreID))
+        try store.setCleanupDisposition(.keep, expected: currentTransfer)
+        model.refresh(externalDriveURL: driveA, externalApps: [], legacyImageRecord: nil, registeredDrives: [regA, regB])
+        try await waitForRefresh(model)
+        #expect(model.categories.contains(where: { $0.kind == .retainedBackups }))
+        model.refresh(externalDriveURL: driveB, externalApps: [], legacyImageRecord: nil, registeredDrives: [regA, regB])
+        try await waitForRefresh(model)
+        #expect(!model.categories.contains(where: { $0.kind == .retainedBackups }))
+    }
+
+    @Test("finishReconnectWindow cancels orphaned polling task and yieldForEjection suppresses benchmark I/O errors")
+    @MainActor
+    func finishReconnectCancelsPollingAndYieldSuppressesBenchmarkError() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-YieldReconnect-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        let mountA = root.appendingPathComponent("MountA", isDirectory: true)
+        let mountB = root.appendingPathComponent("MountB", isDirectory: true)
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: mountA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: mountB, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let uuidA = UUID().uuidString.uppercased()
+        let uuidB = UUID().uuidString.uppercased()
+        try store.upsert(ContainerMountRecord(
+            appName: "AppA", bundleIdentifier: "com.example.a", dataDirType: "containers",
+            mountPointPath: mountA.path, volumeUUID: uuidA, volumeName: "VolA", externalRootPath: drive.path
+        ))
+        try store.upsert(ContainerMountRecord(
+            appName: "AppB", bundleIdentifier: "com.example.b", dataDirType: "containers",
+            mountPointPath: mountB.path, volumeUUID: uuidB, volumeName: "VolB", externalRootPath: drive.path
+        ))
+        try store.setRemountIntervention(volumeUUID: uuidB, reason: "Needs password")
+
+        let mounted = MountedPathBox()
+        let model = OverviewDashboardModel(
+            store: store,
+            isMountPoint: { mounted.contains($0.standardizedFileURL.path) },
+            agentReadyProvider: { true },
+            reconnectGraceDuration: 0.4,
+            reconnectPollInterval: 0.05
+        )
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+
+        // Manual reconnect watch excludes intervention-blocked uuidB, tracking only uuidA.
+        model.beginManualReconnectWatch(for: drive)
+        #expect(model.reconnectProgress?.totalCount == 1)
+
+        // Once uuidA mounts, refresh triggers finishReconnectWindow and cancels the sleeping poll task.
+        mounted.set([mountA.standardizedFileURL.path])
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+        #expect(model.reconnectProgress == nil)
+        #expect(model.reconnectNotice?.isPartial == false)
+
+        // Waiting past multiple poll intervals must never resurrect reconnectProgress or overwrite the success notice.
+        try await Task.sleep(nanoseconds: 200_000_000)
+        #expect(model.reconnectProgress == nil)
+        #expect(model.reconnectNotice?.isPartial == false)
+
+        // Yielding for ejection while a benchmark fails with non-CancellationError never surfaces an error alert.
+        let missingDrive = root.appendingPathComponent("MissingDrive", isDirectory: true)
+        let failingModel = OverviewDashboardModel(store: store, agentReadyProvider: { true })
+        failingModel.runSpeedBenchmark(at: missingDrive, sampleBytes: 2 * 1024 * 1024)
+        #expect(failingModel.isBenchmarking)
+        failingModel.yieldForEjection()
+        #expect(!failingModel.isBenchmarking)
+        try await Task.sleep(nanoseconds: 150_000_000)
+        #expect(failingModel.errorMessage == nil)
+    }
+
     @MainActor
     private func waitForRefresh(_ model: OverviewDashboardModel) async throws {
         for _ in 0..<400 where model.isRefreshing {

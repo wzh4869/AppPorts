@@ -1350,9 +1350,8 @@ struct OverviewDashboardView: View {
         }
 
         Task { @MainActor in
-            var insertedPairs: [CustomDirPair] = []
-            var resolvedTargets: [UUID: URL] = [:]
-
+            let effectiveBaseURL: URL
+            let volumeTargetURL: URL?
             if carrier == .volume {
                 let catalog = await ExternalVolumeCatalog.available()
                 switch ExternalVolumeCatalog.resolveTarget(
@@ -1364,95 +1363,96 @@ struct OverviewDashboardView: View {
                     model.errorMessage = "加密磁盘暂不支持创建卷".localized
                     return
                 case .ready(let volumeURL):
-                    for folder in folders {
-                        let config = CustomDirConfig(
-                            localPath: folder.standardizedFileURL.path,
-                            externalBasePath: volumeURL.standardizedFileURL.path,
-                            carrier: .volume
-                        )
-                        do {
-                            try CustomDirConfigStore.shared.insert(config)
-                            let scanned = await CustomDirScanner().scan(configs: [config], mountRecords: [])
-                            if let pair = scanned.first {
-                                insertedPairs.append(pair)
-                                resolvedTargets[config.id] = volumeURL
-                            }
-                        } catch {
-                            model.errorMessage = error.localizedDescription
-                            return
-                        }
-                    }
+                    effectiveBaseURL = volumeURL
+                    volumeTargetURL = volumeURL
                 case .unavailable:
                     // Non-APFS / SMB / sparsebundle backing: fall back directly to targetDrive.url.
-                    for folder in folders {
-                        let config = CustomDirConfig(
-                            localPath: folder.standardizedFileURL.path,
-                            externalBasePath: targetDrive.path,
-                            carrier: .volume
-                        )
-                        do {
-                            try CustomDirConfigStore.shared.insert(config)
-                            let scanned = await CustomDirScanner().scan(configs: [config], mountRecords: [])
-                            if let pair = scanned.first {
-                                insertedPairs.append(pair)
-                                resolvedTargets[config.id] = targetDrive.url
-                            }
-                        } catch {
-                            model.errorMessage = error.localizedDescription
-                            return
-                        }
-                    }
+                    effectiveBaseURL = targetDrive.url
+                    volumeTargetURL = targetDrive.url
                 }
             } else {
-                for folder in folders {
-                    let config = CustomDirConfig(
-                        localPath: folder.standardizedFileURL.path,
-                        externalBasePath: targetDrive.path,
-                        carrier: .link
-                    )
-                    do {
-                        try CustomDirConfigStore.shared.insert(config)
-                        let scanned = await CustomDirScanner().scan(configs: [config], mountRecords: [])
-                        if let pair = scanned.first {
-                            insertedPairs.append(pair)
-                        }
-                    } catch {
-                        model.errorMessage = error.localizedDescription
-                        return
-                    }
-                }
+                effectiveBaseURL = targetDrive.url
+                volumeTargetURL = nil
             }
 
-            guard !insertedPairs.isEmpty else { return }
+            // Pre-validate the entire dropped batch before persisting anything so
+            // basename collisions or writer cancellation never leave orphan configs.
+            var plannedConfigs: [CustomDirConfig] = []
+            var simulatedConfigs = CustomDirConfigStore.shared.configs
+            for folder in folders {
+                let config = CustomDirConfig(
+                    localPath: folder.standardizedFileURL.path,
+                    externalBasePath: effectiveBaseURL.standardizedFileURL.path,
+                    carrier: carrier
+                )
+                do {
+                    try CustomDirValidator.validate(
+                        localURL: config.localURL,
+                        externalBaseURL: config.externalBaseURL,
+                        existingConfigs: simulatedConfigs
+                    )
+                } catch {
+                    model.errorMessage = error.localizedDescription
+                    return
+                }
+                simulatedConfigs.append(config)
+                plannedConfigs.append(config)
+            }
 
-            for pair in insertedPairs {
+            for config in plannedConfigs {
                 let writers: [WriterProcess]
                 do {
-                    writers = try await DataOperationSafety().detectWriterProcessesForOperation(at: pair.config.localURL)
+                    writers = try await DataOperationSafety().detectWriterProcessesForOperation(at: config.localURL)
                 } catch {
                     AppLogger.shared.logError(
                         "总览拖放目录迁移前占用探测失败",
                         error: error,
-                        context: [("local_path", pair.config.localPath)]
+                        context: [("local_path", config.localPath)]
                     )
-                    model.errorMessage = "无法检查目录是否被占用，已停止操作：".localized + pair.config.localPath
+                    model.errorMessage = "无法检查目录是否被占用，已停止操作：".localized + config.localPath
                     return
                 }
                 if !writers.isEmpty {
                     let allowed = await WriterInterventionPanel.shared.present(
-                        targetPath: pair.config.localPath,
+                        targetPath: config.localPath,
                         processes: writers
                     )
                     guard allowed else { return }
                 }
             }
 
+            var insertedPairs: [CustomDirPair] = []
+            var insertedIDs: [UUID] = []
+            var resolvedTargets: [UUID: URL] = [:]
+            for config in plannedConfigs {
+                do {
+                    try CustomDirConfigStore.shared.insert(config)
+                    insertedIDs.append(config.id)
+                    let scanned = await CustomDirScanner().scan(configs: [config], mountRecords: [])
+                    if let pair = scanned.first {
+                        insertedPairs.append(pair)
+                        if let volumeTargetURL {
+                            resolvedTargets[config.id] = volumeTargetURL
+                        }
+                    }
+                } catch {
+                    for id in insertedIDs {
+                        try? CustomDirConfigStore.shared.remove(id: id)
+                    }
+                    model.errorMessage = error.localizedDescription
+                    return
+                }
+            }
+
+            guard !insertedPairs.isEmpty else { return }
+
             for (index, pair) in insertedPairs.enumerated() {
                 let targetVolume = resolvedTargets[pair.config.id]
+                let keys: Set<String> = carrier == .volume ? ["apfs-layout"] : []
                 MigrationTaskCenter.shared.submit(
                     title: "迁移目录".localized + " · " + pair.config.displayName,
                     category: .directories,
-                    resources: MigrationResources(paths: [pair.config.localURL, pair.config.externalDestinationURL]),
+                    resources: MigrationResources(paths: [pair.config.localURL, pair.config.externalDestinationURL], keys: keys),
                     presentDetails: index == 0,
                     operation: { progress in
                         try await MigrationExecution.control?.checkpointAsync()

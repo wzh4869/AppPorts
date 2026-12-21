@@ -171,7 +171,7 @@ extension DataDirsView {
                 title: "选择数据迁移目标盘".localized,
                 subtitle: String(format: "当前有多块外置盘在线，请选择「%@」要迁往的外置存储：".localized, request.item.name),
                 activeDriveURL: externalDriveURL,
-                requireNonEncryptedForVolume: request.isMountMigration,
+                requireNonEncryptedForVolume: false,
                 confirmTitle: "继续".localized,
                 onCancel: { targetDrivePickerRequest = nil },
                 onConfirm: { chosen in
