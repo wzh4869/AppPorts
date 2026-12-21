@@ -182,9 +182,12 @@ final class ExternalDriveRegistry: ObservableObject {
             }
             if existing != original {
                 drives[existingIndex] = existing
+                drives = Self.deduplicate(drives, preferredActivePath: existing.path)
                 save()
             }
-            return existing
+            return drives.first(where: { $0.path == existing.path })
+                ?? drives.first(where: { $0.id == existing.id })
+                ?? existing
         }
 
         let canonicalID = Self.canonicalID(standardizedPath: standardized, volumeUUID: probedUUID)
@@ -262,14 +265,10 @@ final class ExternalDriveRegistry: ObservableObject {
         var changed = false
         if let uuid = volumeUUID?.uppercased(), !uuid.isEmpty, updated.volumeUUID != uuid {
             updated.volumeUUID = uuid
-            let nextID = Self.canonicalID(standardizedPath: updated.path, volumeUUID: uuid)
-            if !drives.contains(where: { $0.id == nextID && $0.path != updated.path }) {
-                updated.id = nextID
-            }
             changed = true
         }
         let expectedID = Self.canonicalID(standardizedPath: updated.path, volumeUUID: updated.volumeUUID)
-        if updated.id != expectedID, !drives.contains(where: { $0.id == expectedID && $0.path != updated.path }) {
+        if updated.id != expectedID {
             updated.id = expectedID
             changed = true
         }
@@ -283,6 +282,7 @@ final class ExternalDriveRegistry: ObservableObject {
         }
         if changed {
             drives[index] = updated
+            drives = Self.deduplicate(drives, preferredActivePath: updated.path)
             save()
         }
     }
@@ -405,7 +405,10 @@ final class ExternalDriveRegistry: ObservableObject {
         isOnlineCheck: ((RegisteredExternalDrive) -> Bool)? = nil
     ) -> [RegisteredExternalDrive] {
         guard drives.count >= 2 else { return [] }
-        let inspection = try? store.recordsForInspection()
+        guard let inspection = try? store.recordsForInspection(),
+              inspection.validationError == nil else {
+            return []
+        }
         let onlineProbe: (RegisteredExternalDrive) -> Bool = isOnlineCheck ?? { drive in
             if drive.path.hasPrefix("/Volumes/") {
                 return DiskEjectionController.mountedExternalVolumeRoot(for: drive.url) != nil
@@ -464,19 +467,56 @@ final class ExternalDriveRegistry: ObservableObject {
         }
 
         if let inspection {
-            if inspection.mounts.contains(where: { matches($0.imagePath ?? $0.externalRootPath, $0.backingVolumeUUID) }) {
+            if inspection.mounts.contains(where: {
+                matches($0.imagePath ?? $0.externalRootPath, $0.backingVolumeUUID)
+                    || matches($0.externalRootPath, $0.volumeUUID)
+            }) {
                 return true
             }
-            if inspection.cleanups.contains(where: { matches($0.mountRecord.imagePath ?? $0.mountRecord.externalRootPath, $0.mountRecord.backingVolumeUUID) }) {
+            if inspection.cleanups.contains(where: {
+                matches($0.mountRecord.imagePath ?? $0.mountRecord.externalRootPath, $0.mountRecord.backingVolumeUUID)
+                    || matches($0.mountRecord.externalRootPath, $0.mountRecord.volumeUUID)
+            }) {
                 return true
             }
-            if inspection.transfers.contains(where: { matches($0.destinationPath, $0.destinationVolumeUUID) }) {
+            if inspection.transfers.contains(where: { transfer in
+                if matches(transfer.destinationPath, transfer.destinationVolumeUUID) {
+                    return true
+                }
+                if let createdUUID = transfer.createdVolumeUUID,
+                   matches(transfer.destinationPath, createdUUID) {
+                    return true
+                }
+                if let backupPath = transfer.backupPath {
+                    let backupUUID = externalVolumeRoot(from: backupPath) != nil
+                        ? transfer.backupIdentity?.volumeUUID
+                        : nil
+                    if matches(backupPath, backupUUID) {
+                        return true
+                    }
+                }
+                return false
+            }) {
                 return true
             }
             if inspection.managedLinks.contains(where: { matches($0.destinationPath) }) {
                 return true
             }
             if inspection.pools.contains(where: { matches($0.imagePath, $0.backingVolumeUUID) }) {
+                return true
+            }
+            if inspection.preservedMaterials.contains(where: { material in
+                if let mount = material.recoveryRecord?.recoveryMountRecord,
+                   matches(mount.imagePath ?? mount.externalRootPath, mount.backingVolumeUUID)
+                    || matches(mount.externalRootPath, mount.volumeUUID) {
+                    return true
+                }
+                if let uuid = material.volumeUUID,
+                   matches(material.paths.first, uuid) {
+                    return true
+                }
+                return material.paths.contains(where: { matches($0) })
+            }) {
                 return true
             }
         }

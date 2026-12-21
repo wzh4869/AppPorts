@@ -115,6 +115,70 @@ struct ExternalVolumeCatalogTests {
         #expect(exfatDisk == "disk6")
     }
 
+    @Test("Mixed-partition physical disk never lets a non-APFS partition overwrite an encrypted APFS candidate")
+    func mixedPartitionDiskNeverLetsNonAPFSOverwriteEncryptedAPFS() async {
+        let encryptedAPFS = URL(fileURLWithPath: "/Volumes/SecretAPFS")
+        let plainAPFS = URL(fileURLWithPath: "/Volumes/PlainAPFS")
+        let exfatPart = URL(fileURLWithPath: "/Volumes/SharedExFAT")
+        let runner = StubDiskutilRunner(responses: [
+            ["info", "-plist", encryptedAPFS.path]: [
+                "DeviceIdentifier": "disk5s1",
+                "ParentWholeDisk": "disk5",
+                "APFSContainerReference": "disk5",
+                "FilesystemType": "apfs",
+                "FileVault": true,
+                "VolumeUUID": "ENC-APFS-UUID"
+            ],
+            ["info", "-plist", plainAPFS.path]: [
+                "DeviceIdentifier": "disk5s2",
+                "ParentWholeDisk": "disk5",
+                "APFSContainerReference": "disk5",
+                "FilesystemType": "apfs",
+                "FileVault": false,
+                "VolumeUUID": "PLAIN-APFS-UUID"
+            ],
+            ["info", "-plist", exfatPart.path]: [
+                "DeviceIdentifier": "disk4s3",
+                "ParentWholeDisk": "disk4",
+                "FilesystemType": "exfat",
+                "VolumeUUID": "EXFAT-UUID"
+            ],
+            ["apfs", "list", "-plist", "disk5"]: [
+                "Containers": [[
+                    "ContainerReference": "disk5",
+                    "CapacityFree": Int64(500_000_000_000),
+                    "PhysicalStores": [["DeviceIdentifier": "disk4s2"]]
+                ]]
+            ],
+            ["info", "-plist", "disk4"]: [
+                "DeviceIdentifier": "disk4",
+                "Internal": false,
+                "MediaName": "Mixed SSD",
+                "TotalSize": Int64(1_000_000_000_000)
+            ]
+        ])
+
+        // Order 1: Encrypted APFS followed by ExFAT on the same physical disk must stay encrypted APFS.
+        let encThenExfat = await ExternalVolumeCatalog.collectCandidates(from: [encryptedAPFS, exfatPart], runner: runner)
+        #expect(encThenExfat.count == 1)
+        #expect(encThenExfat.first?.url == encryptedAPFS)
+        #expect(encThenExfat.first?.isEncrypted == true)
+        #expect(encThenExfat.first?.allMountedVolumeURLs == [encryptedAPFS])
+
+        // Order 2: ExFAT followed by Encrypted APFS yields the same APFS-only candidate.
+        let exfatThenEnc = await ExternalVolumeCatalog.collectCandidates(from: [exfatPart, encryptedAPFS], runner: runner)
+        #expect(exfatThenEnc.count == 1)
+        #expect(exfatThenEnc.first?.url == encryptedAPFS)
+        #expect(exfatThenEnc.first?.isEncrypted == true)
+
+        // Order 3: Encrypted APFS followed by unencrypted APFS on the same disk still upgrades to plain APFS.
+        let encThenPlain = await ExternalVolumeCatalog.collectCandidates(from: [encryptedAPFS, plainAPFS], runner: runner)
+        #expect(encThenPlain.count == 1)
+        #expect(encThenPlain.first?.url == plainAPFS)
+        #expect(encThenPlain.first?.isEncrypted == false)
+        #expect(encThenPlain.first?.allMountedVolumeURLs == [encryptedAPFS, plainAPFS])
+    }
+
     private struct StubDiskutilRunner: ShellCommandRunning {
         let responses: [[String]: [String: Any]]
 

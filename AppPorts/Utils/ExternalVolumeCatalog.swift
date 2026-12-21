@@ -74,7 +74,6 @@ enum ExternalVolumeCatalog {
     }
 
     static func available(runner: any ShellCommandRunning = ProcessCommandRunner()) async -> [Candidate] {
-        let disk = DiskUtility(runner: runner)
         let keys: Set<URLResourceKey> = [
             .volumeUUIDStringKey, .volumeIsInternalKey, .volumeIsLocalKey,
             .volumeIsReadOnlyKey, .volumeAvailableCapacityKey
@@ -82,21 +81,35 @@ enum ExternalVolumeCatalog {
         let roots = FileManager.default.mountedVolumeURLs(
             includingResourceValuesForKeys: Array(keys), options: [.skipHiddenVolumes]
         ) ?? []
-
-        var byDisk: [String: Candidate] = [:]
-        for root in roots {
+        let physicalWritableRoots = roots.filter { root in
             guard let values = try? root.resourceValues(forKeys: keys),
                   values.volumeIsInternal == false,
                   values.volumeIsLocal == true,
                   values.volumeIsReadOnly == false,
-                  SignatureBackupStorage.isPhysicalExternalVolume(root) else { continue }
-            guard let device = await wholeDiskIdentifier(for: root, runner: runner) else { continue }
+                  SignatureBackupStorage.isPhysicalExternalVolume(root) else { return false }
+            return true
+        }
+        return await collectCandidates(from: physicalWritableRoots, runner: runner)
+    }
+
+    static func collectCandidates(
+        from roots: [URL],
+        runner: any ShellCommandRunning = ProcessCommandRunner()
+    ) async -> [Candidate] {
+        let disk = DiskUtility(runner: runner)
+        var byDisk: [String: Candidate] = [:]
+        for root in roots {
+            // 仅真正属于 APFS 容器的卷才参与 APFS 目录候选；同一物理盘上的 ExFAT/NTFS
+            // 分区既不能新立条目，也不能在先遇到加密 APFS 卷后冒充未加密 APFS 代表卷覆盖它。
+            guard let container = await containerReference(for: root, runner: runner),
+                  let available = await containerFreeBytes(container, runner: runner),
+                  let device = await wholeDiskIdentifier(for: root, runner: runner) else { continue }
             // 迁移以「该盘上任意一个已挂载卷」为入口路径。若那个卷是加密的，
             // ContainerVolumeMigrator 要求提供密码，而这条流程没有收集密码的入口，
             // 会在迁移中途抛 encryptedDestination。所以优先挑未加密的代表卷；
             // 整盘都加密时仍保留该盘，由界面标注原因并禁用，便于用户理解为何选不了。
             let encrypted = await isEncryptedVolume(root, disk: disk)
-            // 同一个盘只留一项，但保留该物理盘全部已挂载卷路径供 `matchingCandidate` 精确匹配；
+            // 同一个盘只留一项，但保留该物理盘全部已挂载 APFS 卷路径供 `matchingCandidate` 精确匹配；
             // 仅「先遇到加密卷、后遇到未加密卷」时替换代表卷，让迁移入口尽量不需要密码。
             if var existing = byDisk[device] {
                 var allURLs = existing.allMountedVolumeURLs
@@ -104,8 +117,6 @@ enum ExternalVolumeCatalog {
                     allURLs.append(root)
                 }
                 if existing.isEncrypted && !encrypted {
-                    let container = await containerReference(for: root, runner: runner)
-                    let available = await containerFreeBytes(container, runner: runner) ?? existing.availableBytes
                     byDisk[device] = Candidate(
                         deviceIdentifier: existing.deviceIdentifier,
                         model: existing.model,
@@ -125,8 +136,6 @@ enum ExternalVolumeCatalog {
                   (diskInfo["Internal"] as? Bool) == false,
                   let model = diskInfo["MediaName"] as? String,
                   let total = diskInfo["TotalSize"] as? Int64 else { continue }
-            let container = await containerReference(for: root, runner: runner)
-            guard let available = await containerFreeBytes(container, runner: runner) else { continue }
             byDisk[device] = Candidate(deviceIdentifier: device, model: model,
                                        totalBytes: total, availableBytes: available, url: root,
                                        mountedVolumeURLs: [root], isEncrypted: encrypted)

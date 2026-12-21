@@ -633,7 +633,8 @@ final class DiskEjectionController: ObservableObject {
             let lock = service.makeLock()
             guard lock.tryAcquire() else { return }
             defer { lock.release() }
-            let inspection = try? store.recordsForInspection()
+            guard let inspection = try? store.recordsForInspection(),
+                  inspection.validationError == nil else { return }
             guard let snapshot = try? service.pauses.removePauses(matching: { pause in
                 guard service.physicalState(pause.connectionID) == .offline else { return false }
                 let pauseUUIDs = Set(pause.volumeUUIDs.map { $0.uppercased() })
