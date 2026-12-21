@@ -152,7 +152,9 @@ final class ContainerMountStore: @unchecked Sendable {
     /// The caller holds OperationLock across saving intent and changing mounts.
     func setManuallyUnmounted(_ paused: Bool, record: ContainerMountRecord) throws {
         try mutate { document in
-            guard document.mounts.contains(record) else { throw StoreError.conflict(record.mountPointPath) }
+            guard document.mounts.contains(where: { $0.matchesIdentity(of: record) }) else {
+                throw StoreError.conflict(record.mountPointPath)
+            }
             document.manualMountPauses[record.volumeUUID.uppercased()] = paused ? record.mountPointPath : nil
         }
     }
@@ -568,13 +570,16 @@ final class ContainerMountStore: @unchecked Sendable {
                 guard let record = expected.recoveryMountRecord,
                       record.mountPointPath == expected.originalPath,
                       self.sameUUID(record.volumeUUID, expected.sourceIdentity.volumeUUID),
-                      existing == nil || existing == record else {
+                      existing == nil || existing!.matchesIdentity(of: record) else {
                     throw StoreError.conflict("Rollback no longer owns the original mount")
                 }
-                try self.putMount(record, into: &current)
+                if existing == nil {
+                    try self.putMount(record, into: &current)
+                }
                 current.remountInterventions.removeValue(forKey: record.volumeUUID.uppercased())
             } else if let existing {
-                guard existing == expected.recoveryMountRecord else {
+                guard let expectedMount = expected.recoveryMountRecord,
+                      existing.matchesIdentity(of: expectedMount) else {
                     throw StoreError.conflict("Rollback cannot remove a different mount")
                 }
                 current.mounts.removeAll { $0 == existing }
@@ -824,8 +829,8 @@ final class ContainerMountStore: @unchecked Sendable {
                     throw StoreError.conflict("Restore mount does not match source identity")
                 }
                 if let existing = current.mounts.first(where: { DataPathTopology.relationship($0.mountPointPath, mount.mountPointPath) == .same }) {
-                    guard existing == mount else { throw StoreError.conflict("Recorded mount changed") }
-                    current.mounts.removeAll { $0 == mount }
+                    guard existing.matchesIdentity(of: mount) else { throw StoreError.conflict("Recorded mount changed") }
+                    current.mounts.removeAll { $0 == existing }
                 }
             } else if transfer.mode == .mount {
                 throw StoreError.invalidState("Mount restore requires its mount record")
@@ -1193,7 +1198,8 @@ final class ContainerMountStore: @unchecked Sendable {
               old.originalSourceMountFlags == nil || old.originalSourceMountFlags == transfer.originalSourceMountFlags,
               old.preparationRemovalBaseline == nil || old.preparationRemovalBaseline == transfer.preparationRemovalBaseline,
               old.preparationRemovalParentIdentity == nil || old.preparationRemovalParentIdentity == transfer.preparationRemovalParentIdentity,
-              old.recoveryMountRecord == nil || old.recoveryMountRecord == transfer.recoveryMountRecord,
+              old.recoveryMountRecord == nil
+                || (transfer.recoveryMountRecord.map { old.recoveryMountRecord!.matchesIdentity(of: $0) } ?? false),
               old.cleanupParentIdentity == transfer.cleanupParentIdentity
                 || (old.phase == .cleanupRequested && transfer.phase == .cleanupRequested && old.cleanupParentIdentity == nil),
               old.cleanupVolumeContainerUUID == transfer.cleanupVolumeContainerUUID

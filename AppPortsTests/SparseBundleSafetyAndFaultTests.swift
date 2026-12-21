@@ -1074,6 +1074,272 @@ struct SparseBundleSafetyAndFaultTests {
         func removePassphrase(forVolumeUUID uuid: String) {}
     }
 
+    @Test("Wrong passphrase on encrypted sparsebundle attach throws passphraseRequired and evicts stored passphrase")
+    func wrongPassphraseThrowsPassphraseRequiredAndEvictsStoredPassphrase() async throws {
+        let root = try makeHome()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let bundle = root.appendingPathComponent("AppPorts-Secret.sparsebundle", isDirectory: true)
+        try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+        try Data("ok".utf8).write(to: bundle.appendingPathComponent("Info.plist"))
+        let mountPoint = root.appendingPathComponent("Library/Containers/com.example.secret/Data/Documents/Payload", isDirectory: true)
+        try FileManager.default.createDirectory(at: mountPoint, withIntermediateDirectories: true)
+
+        let volumeUUID = "ENC-VOL-UUID-1234"
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let record = ContainerMountRecord(
+            appName: "Secret",
+            bundleIdentifier: "com.example.secret",
+            dataDirType: DataDirType.containers.rawValue,
+            mountPointPath: mountPoint.path,
+            volumeUUID: volumeUUID,
+            volumeName: "AppPorts-Secret",
+            externalRootPath: root.path,
+            isEncrypted: true,
+            backingEngine: .sparseBundle,
+            imagePath: bundle.path,
+            imageHealth: .clean
+        )
+        try store.upsert(record)
+
+        // 1. Authentication failure classifies as `.passphraseRequired(volumeUUID:)` instead of `.commandFailed`.
+        let authFailRunner = HdiutilErrorRunner(stderr: "hdiutil: attach failed - Authentication error\n")
+        let backend = SparseBundleBackend(
+            store: store,
+            disk: DiskUtility(runner: authFailRunner, commandTimeout: 5, administratorRunner: nil),
+            runner: authFailRunner,
+            commandTimeout: 5
+        )
+        do {
+            _ = try await backend.attach(record.provisionedBackingVolume, passphrase: "wrong-password-123")
+            Issue.record("Expected passphraseRequired on hdiutil authentication failure")
+        } catch BackingVolumeError.passphraseRequired(let reportedUUID) {
+            #expect(reportedUUID == volumeUUID)
+        }
+
+        // 2. Non-authentication failure (e.g. Resource busy) stays `.commandFailed` so valid passphrases are not evicted.
+        let busyRunner = HdiutilErrorRunner(stderr: "hdiutil: attach failed - Resource busy\n")
+        let busyBackend = SparseBundleBackend(
+            store: store,
+            disk: DiskUtility(runner: busyRunner, commandTimeout: 5, administratorRunner: nil),
+            runner: busyRunner,
+            commandTimeout: 5
+        )
+        do {
+            _ = try await busyBackend.attach(record.provisionedBackingVolume, passphrase: "valid-password-123")
+            Issue.record("Expected commandFailed on non-authentication failure")
+        } catch BackingVolumeError.commandFailed {
+            // Expected
+        }
+
+        // 3. ContainerVolumeMigrator.mount evicts the bad stored passphrase and records remount intervention.
+        let passphrases = SparseBundleEncryptionService(inMemory: true)
+        try passphrases.savePassphrase("wrong-password-123", forVolumeUUID: volumeUUID, saveToKeychain: false)
+        #expect(try passphrases.passphrase(forVolumeUUID: volumeUUID, interactive: true) == "wrong-password-123")
+
+        let migrator = ContainerVolumeMigrator(
+            disk: DiskUtility(runner: authFailRunner, commandTimeout: 5, administratorRunner: nil),
+            store: store,
+            isMountPoint: { _ in false },
+            homeDirectory: root,
+            sparseBundleEngine: backend,
+            passphraseProvider: passphrases
+        )
+        do {
+            try await migrator.mount(record: record, resumingManualPause: true)
+            Issue.record("Expected passphraseRequired from migrator.mount")
+        } catch BackingVolumeError.passphraseRequired(let reportedUUID) {
+            #expect(reportedUUID == volumeUUID)
+        }
+        #expect(try passphrases.passphrase(forVolumeUUID: volumeUUID, interactive: true) == nil)
+        #expect(try store.remountIntervention(forVolumeUUID: volumeUUID) != nil)
+    }
+
+    @Test("ContainerMountRecord runtime metadata changes do not deadlock restore or automatic rollback")
+    func runtimeMetadataChangesDoNotDeadlockRestoreOrRollback() throws {
+        let root = try makeHome()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let mountPoint = root.appendingPathComponent("Library/Containers/com.example.meta/Data", isDirectory: true)
+        try FileManager.default.createDirectory(at: mountPoint, withIntermediateDirectories: true)
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+
+        let original = ContainerMountRecord(
+            appName: "Meta",
+            bundleIdentifier: "com.example.meta",
+            dataDirType: DataDirType.containers.rawValue,
+            mountPointPath: mountPoint.path,
+            volumeUUID: "VOL-META-1",
+            volumeName: "AppPorts-Meta",
+            externalRootPath: "/Volumes/USB",
+            backingEngine: .sparseBundle,
+            imagePath: "/Volumes/USB/AppPorts Volumes/AppPorts-Meta.sparsebundle",
+            imageRelativePath: "AppPorts Volumes/AppPorts-Meta.sparsebundle",
+            backingVolumeUUID: "DISK-META-1",
+            imageHealth: .clean
+        )
+        try store.upsert(original)
+
+        // Simulate disk rename (`/Volumes/USB 1`), dirty health transition, and logical usage update.
+        try store.updateImagePath("/Volumes/USB 1/AppPorts Volumes/AppPorts-Meta.sparsebundle", forVolumeUUID: original.volumeUUID)
+        try store.updateImageHealth(.dirty, forVolumeUUID: original.volumeUUID)
+        try store.updateLastKnownLogicalUsedBytes(4_096_000, forVolumeUUID: original.volumeUUID)
+        let refreshed = try #require(store.recordsStrict().first)
+        #expect(refreshed != original)
+        #expect(refreshed.matchesIdentity(of: original))
+
+        // Mutating an immutable contract field must still be rejected.
+        var differentDisk = original
+        differentDisk.backingVolumeUUID = "DISK-OTHER"
+        #expect(!refreshed.matchesIdentity(of: differentDisk))
+
+        // `setManuallyUnmounted` accepts the pre-refresh record snapshot.
+        try store.setManuallyUnmounted(true, record: original)
+        try store.setManuallyUnmounted(false, record: original)
+
+        // `beginRestore` succeeds even though `transfer.recoveryMountRecord` captured `original` before relocation.
+        let restoreID = UUID()
+        var restore = DataTransferRecord(
+            operationID: restoreID,
+            mode: .mount,
+            direction: .restore,
+            appName: original.appName,
+            bundleIdentifier: original.bundleIdentifier,
+            dataDirType: original.dataDirType,
+            originalPath: original.mountPointPath,
+            activePath: original.mountPointPath,
+            destinationPath: original.mountPointPath,
+            backupPath: root.appendingPathComponent("recovery-\(restoreID.uuidString)").path,
+            stagingPath: root.appendingPathComponent(".appports-restore-staging-\(restoreID.uuidString)").path,
+            sourceIdentity: DataPathIdentity(volumeUUID: original.volumeUUID)
+        )
+        restore.recoveryMountRecord = original
+        try store.beginTransfer(restore)
+
+        // Automatic rollback preserves the fresher `refreshed` mount metadata instead of failing conflict.
+        try store.finishAutomaticMountRollback(restore, preserving: nil, verifyingFilesystem: {})
+        #expect(try store.recordsStrict().first == refreshed)
+
+        // Starting a fresh restore and calling `beginRestore` removes the refreshed mount cleanly.
+        let restoreID2 = UUID()
+        let resolvedIdentity = try DataPathIdentity.capture(mountPoint)
+        let resolvedSource = DataPathIdentity(
+            device: resolvedIdentity.device ?? 1,
+            inode: resolvedIdentity.inode ?? 1,
+            volumeUUID: original.volumeUUID
+        )
+        var restore2 = DataTransferRecord(
+            operationID: restoreID2,
+            mode: .mount,
+            direction: .restore,
+            appName: original.appName,
+            bundleIdentifier: original.bundleIdentifier,
+            dataDirType: original.dataDirType,
+            originalPath: original.mountPointPath,
+            activePath: original.mountPointPath,
+            destinationPath: original.mountPointPath,
+            backupPath: root.appendingPathComponent("recovery-\(restoreID2.uuidString)").path,
+            stagingPath: root.appendingPathComponent(".appports-restore-staging-\(restoreID2.uuidString)").path,
+            sourceIdentity: resolvedSource
+        )
+        restore2.recoveryMountRecord = original
+        try store.beginTransfer(restore2)
+        restore2.phase = .copying
+        try store.updateTransfer(restore2)
+        restore2.baseline = Data([0x01])
+        restore2.destinationIdentity = resolvedIdentity
+        restore2.backupIdentity = resolvedSource
+        restore2.phase = .verified
+        try store.updateTransfer(restore2)
+        try store.beginRestore(transfer: restore2, removingMount: original)
+        #expect(try store.recordsStrict().isEmpty)
+    }
+
+    @Test("Ejection pause blocks records by backingVolumeUUID and imagePath, and unmounting an already-unmounted sparsebundle re-seals UF_IMMUTABLE")
+    func ejectionPauseBlocksBackingIdentityAndAlreadyUnmountedSparseBundleResealsImmutable() async throws {
+        let root = try makeHome()
+        defer {
+            let mountDir = root.appendingPathComponent("Library/Containers/com.example.seal/Data", isDirectory: true)
+            try? MountPointLease.clearImmutableFlag(at: mountDir)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: mountDir.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let mountPoint = root.appendingPathComponent("Library/Containers/com.example.seal/Data", isDirectory: true)
+        try FileManager.default.createDirectory(at: mountPoint, withIntermediateDirectories: true)
+        try MountPointLease.lockOfflineMountPoint(at: mountPoint, engine: .sparseBundle)
+
+        let volumeUUID = UUID().uuidString.uppercased()
+        let backingUUID = UUID().uuidString.uppercased()
+        let imagePath = "/Volumes/ExtDisk/AppPorts Volumes/AppPorts-Seal.sparsebundle"
+        let record = ContainerMountRecord(
+            appName: "Seal",
+            bundleIdentifier: "com.example.seal",
+            dataDirType: DataDirType.containers.rawValue,
+            mountPointPath: mountPoint.path,
+            volumeUUID: volumeUUID,
+            volumeName: "AppPorts-Seal",
+            externalRootPath: "/Volumes/ExtDisk",
+            backingEngine: .sparseBundle,
+            imagePath: imagePath,
+            imageRelativePath: "AppPorts Volumes/AppPorts-Seal.sparsebundle",
+            backingVolumeUUID: backingUUID,
+            imageHealth: .clean
+        )
+
+        // 1. Pause keyed by physical disk `backingUUID` blocks the sparsebundle record even when subvolume UUID isn't listed.
+        let physicalPause = DiskEjectionPauseStore.Pause(disk: ExternalDiskInventory.Disk(
+            deviceIdentifier: "disk7",
+            connectionID: "conn-1",
+            displayName: "ExtDisk",
+            volumeUUIDs: [backingUUID],
+            containerUUIDs: [],
+            mountPaths: ["/Volumes/OtherName"]
+        ))
+        #expect(DiskEjectionPauseStore.Snapshot(pauses: [physicalPause]).blocks(record))
+
+        // 2. Image pause keyed by `imagePath` blocks the record even when subvolume UUID differs.
+        let imagePause = DiskEjectionPauseStore.ImagePause(
+            imagePath: imagePath,
+            volumeUUIDs: [UUID().uuidString.uppercased()],
+            mountPaths: ["/Volumes/OtherName"]
+        )
+        #expect(DiskEjectionPauseStore.Snapshot(pauses: [], images: [imagePause]).blocks(record))
+
+        // 3. Unmounting an already-unmounted sparsebundle preserves UF_IMMUTABLE on the offline stub.
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        try store.upsert(record)
+        let migrator = ContainerVolumeMigrator(
+            disk: DiskUtility(runner: TrackGInfoRunner(), commandTimeout: 5, administratorRunner: nil),
+            store: store,
+            isMountPoint: { _ in false },
+            homeDirectory: root
+        )
+        try await migrator.unmount(record: record)
+        var info = stat()
+        #expect(lstat(mountPoint.path, &info) == 0)
+        #expect(info.st_flags & UInt32(UF_IMMUTABLE) != 0)
+    }
+
+    private struct HdiutilErrorRunner: ShellCommandRunning {
+        let stderr: String
+        func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+            try respond(arguments: arguments)
+        }
+        func run(executable: String, arguments: [String], standardInput: Data, timeout: TimeInterval) async throws -> ShellCommandResult {
+            try respond(arguments: arguments)
+        }
+        private func respond(arguments: [String]) throws -> ShellCommandResult {
+            if arguments.first == "info" {
+                let empty: [String: Any] = ["images": []]
+                return ShellCommandResult(
+                    status: 0,
+                    standardOutput: try PropertyListSerialization.data(fromPropertyList: empty, format: .xml, options: 0),
+                    standardError: Data(),
+                    timedOut: false
+                )
+            }
+            return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data(stderr.utf8), timedOut: false)
+        }
+    }
+
     private struct TrackGInfoRunner: ShellCommandRunning {
         func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
             let info: [String: Any] = ["DeviceIdentifier": "disk7s1", "VolumeUUID": SparseBundleSafetyAndFaultTests.diskUUID,

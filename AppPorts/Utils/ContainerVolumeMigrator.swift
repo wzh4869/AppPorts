@@ -221,8 +221,8 @@ actor ContainerVolumeMigrator {
     private let backingRouter: (any BackingRouteResolving)?
     private let sparseBundleEngine: any BackingVolumeEngine
     private let passphraseProvider: (any SparseBundlePassphraseProviding)?
-    private let redLineValidator: (any BackingMountRedLineValidating)?
-    private let backingStrategyOverride: BackingStorageStrategy?
+    let redLineValidator: (any BackingMountRedLineValidating)?
+    let backingStrategyOverride: BackingStorageStrategy?
     private let detectDestinationFileSystem: @Sendable (URL) -> BackingDestinationFileSystem?
 
     init(
@@ -388,7 +388,7 @@ actor ContainerVolumeMigrator {
         }
         if let pending = try pendingMountTransfer(at: record.mountPointPath, direction: .restore) {
             guard pending.sourceIdentity.volumeUUID?.caseInsensitiveCompare(record.volumeUUID) == .orderedSame,
-                  pending.recoveryMountRecord == nil || pending.recoveryMountRecord == record else {
+                  pending.recoveryMountRecord == nil || pending.recoveryMountRecord!.matchesIdentity(of: record) else {
                 throw DataOperationSafety.Failure.conflict(record.mountPointPath)
             }
             let message = try await resumeVerifiedTransfer(operationID: pending.operationID, progressHandler: progressHandler)
@@ -662,7 +662,7 @@ actor ContainerVolumeMigrator {
         if transfer.direction == .restore {
             guard let mount = try store.recordsStrict().first(where: { $0.mountPointPath == transfer.originalPath }),
                   mount.volumeUUID.caseInsensitiveCompare(transfer.sourceIdentity.volumeUUID ?? "") == .orderedSame,
-                  transfer.recoveryMountRecord == nil || transfer.recoveryMountRecord == mount else {
+                  transfer.recoveryMountRecord == nil || transfer.recoveryMountRecord!.matchesIdentity(of: mount) else {
                 throw RecoveryJournalChanged(operation: DataOperationSafety.Failure.conflict(transfer.originalPath))
             }
         }
@@ -1168,8 +1168,10 @@ actor ContainerVolumeMigrator {
     }
 
     func requireVerifiedResumeLedger(_ state: VerifiedMountResume) throws {
+        let currentMounts = try store.recordsStrict()
         guard try store.transfers() == state.transfers,
-              try store.recordsStrict() == state.mounts,
+              currentMounts.count == state.mounts.count,
+              zip(currentMounts, state.mounts).allSatisfy({ $0.matchesIdentity(of: $1) }),
               try store.managedLinks() == state.links,
               try store.pendingCleanups() == state.cleanups else {
             throw DataOperationSafety.Failure.conflict(state.transfer.originalPath)
@@ -1220,7 +1222,7 @@ actor ContainerVolumeMigrator {
         }
         let ownedIDs = try transferAncestors(of: transfer, in: state.transfers)
         let mount = state.mounts.first { $0.mountPointPath == transfer.originalPath }
-        if let mount, let expected = transfer.recoveryMountRecord, mount != expected {
+        if let mount, let expected = transfer.recoveryMountRecord, !mount.matchesIdentity(of: expected) {
             throw DataOperationSafety.Failure.conflict(local.path)
         }
         for url in [local, backup, staging] {
@@ -1492,7 +1494,7 @@ actor ContainerVolumeMigrator {
             guard recorded.volumeUUID.caseInsensitiveCompare(switching.sourceIdentity.volumeUUID ?? "") == .orderedSame,
                   recorded.appName == switching.appName, recorded.bundleIdentifier == switching.bundleIdentifier,
                   recorded.dataDirType == switching.dataDirType,
-                  switching.recoveryMountRecord == nil || switching.recoveryMountRecord == recorded else {
+                  switching.recoveryMountRecord == nil || switching.recoveryMountRecord!.matchesIdentity(of: recorded) else {
                 throw DataOperationSafety.Failure.conflict(switching.originalPath)
             }
             switching.recoveryMountRecord = switching.recoveryMountRecord ?? recorded
@@ -1502,7 +1504,7 @@ actor ContainerVolumeMigrator {
             try store.beginRestore(transfer: switching, removingMount: record)
             state.transfer = switching
             state.transfers = state.transfers.map { $0.operationID == switching.operationID ? switching : $0 }
-            state.mounts.removeAll { $0 == record }
+            state.mounts.removeAll { $0.matchesIdentity(of: record) }
         } else {
             // Older transactions can already have removed their mount entry.
             // There is no record to reconstruct or delete in that case.
@@ -1849,9 +1851,10 @@ actor ContainerVolumeMigrator {
 
     private func mountRecordedVolume(_ record: ContainerMountRecord, interactive: Bool) async throws {
         let mountPoint = record.mountPointURL
-        guard try !DiskEjectionPauseStore(store: store).snapshot().blocks(volumeUUIDs: [record.volumeUUID],
-            paths: [record.mountPointPath, record.externalRootPath]) else { throw DiskEjectionError.paused }
-        guard try store.recordsStrict().contains(record) else { throw DataOperationSafety.Failure.conflict(mountPoint.path) }
+        guard try !DiskEjectionPauseStore(store: store).snapshot().blocks(record) else { throw DiskEjectionError.paused }
+        guard try store.recordsStrict().contains(where: { $0.matchesIdentity(of: record) }) else {
+            throw DataOperationSafety.Failure.conflict(mountPoint.path)
+        }
         try safety.requireExistingMigrationPolicy(at: mountPoint, bundleIdentifier: record.bundleIdentifier)
         let ownedIDs = try ownedMigrationTransferIDs(for: record)
         if !isMountPoint(mountPoint),
@@ -1891,9 +1894,18 @@ actor ContainerVolumeMigrator {
             try await prepareSparseBundleMount(record, interactive: interactive)
         }
         let operationID = AppLogger.shared.makeOperationID(prefix: "container-mount")
-        let hint = try await knownMountPoint(for: record, operationID: operationID)
-        try await mountVolume(record.volumeUUID, at: mountPoint, operationID: operationID, knownMountPoint: hint,
-                              requireOwnership: requiresOwnership)
+        do {
+            let hint = try await knownMountPoint(for: record, operationID: operationID)
+            try await mountVolume(record.volumeUUID, at: mountPoint, operationID: operationID, knownMountPoint: hint,
+                                  requireOwnership: requiresOwnership)
+        } catch {
+            if record.effectiveBackingEngine == .sparseBundle,
+               !isMountPoint(mountPoint),
+               fileManager.fileExists(atPath: mountPoint.path) {
+                try? MountPointLease.lockOfflineMountPoint(at: mountPoint, engine: .sparseBundle)
+            }
+            throw error
+        }
         if record.effectiveBackingEngine == .sparseBundle {
             try store.updateImageHealth(.dirty, forVolumeUUID: record.volumeUUID)
         }
@@ -1915,9 +1927,8 @@ actor ContainerVolumeMigrator {
         let mountPoint = record.mountPointURL
         do {
             guard try !store.isManuallyUnmounted(record),
-                  try !DiskEjectionPauseStore(store: store).snapshot().blocks(volumeUUIDs: [record.volumeUUID],
-                      paths: [record.mountPointPath, record.externalRootPath]),
-                  try store.recordsStrict().contains(record),
+                  try !DiskEjectionPauseStore(store: store).snapshot().blocks(record),
+                  try store.recordsStrict().contains(where: { $0.matchesIdentity(of: record) }),
                   isMountPoint(mountPoint),
                   try store.remountIntervention(forVolumeUUID: record.volumeUUID) == nil else { return false }
             try safety.requireExistingMigrationPolicy(at: mountPoint, bundleIdentifier: record.bundleIdentifier)
@@ -1989,12 +2000,19 @@ actor ContainerVolumeMigrator {
     /// 卸载记录对应的卷，并把空挂载点重新锁住。
     func unmount(record: ContainerMountRecord, force: Bool = false) async throws {
         let mountPoint = record.mountPointURL
-        guard try store.recordsStrict().contains(record) else { throw DataOperationSafety.Failure.conflict(mountPoint.path) }
+        guard try store.recordsStrict().contains(where: { $0.matchesIdentity(of: record) }) else {
+            throw DataOperationSafety.Failure.conflict(mountPoint.path)
+        }
         try store.setManuallyUnmounted(true, record: record)
         guard isMountPoint(mountPoint) else {
             if fileManager.fileExists(atPath: mountPoint.path) {
-                let lease = try makeMountPointLease(mountPoint)
-                try lease.verifyBeforeMount()
+                do {
+                    let lease = try makeMountPointLease(mountPoint)
+                    try lease.verifyBeforeMount()
+                }
+                if record.effectiveBackingEngine == .sparseBundle {
+                    try MountPointLease.lockOfflineMountPoint(at: mountPoint, engine: .sparseBundle)
+                }
             }
             return
         }
@@ -2055,7 +2073,7 @@ actor ContainerVolumeMigrator {
             guard record.imageHealth != .maintenance,
                   !isMountPoint(record.mountPointURL),
                   (try? store.isManuallyUnmounted(record)) != true,
-                  !ejection.blocks(volumeUUIDs: [record.volumeUUID], paths: [record.mountPointPath, record.externalRootPath]),
+                  !ejection.blocks(record),
                   let targetName = Self.onlineBackingTargetName(for: record) else {
                 continue
             }
@@ -2109,7 +2127,7 @@ actor ContainerVolumeMigrator {
                 outcomes.append(RemountOutcome(record: record, state: .failed(error.localizedDescription)))
                 continue
             }
-            if ejection.blocks(volumeUUIDs: [record.volumeUUID], paths: [record.mountPointPath, record.externalRootPath]) {
+            if ejection.blocks(record) {
                 outcomes.append(RemountOutcome(record: record, state: .requiresIntervention(DiskEjectionError.paused.localizedDescription)))
                 continue
             }
@@ -2326,7 +2344,18 @@ actor ContainerVolumeMigrator {
                 needsVerify = true
             }
         }
-        let attached = try await engine.attach(volume, passphrase: passphrase)
+        let attached: AttachedBackingVolume
+        do {
+            attached = try await engine.attach(volume, passphrase: passphrase)
+        } catch BackingVolumeError.passphraseRequired {
+            if volume.isEncrypted, passphrase != nil {
+                passphraseProvider?.removePassphrase(forVolumeUUID: volume.volumeUUID)
+            }
+            let failure = BackingVolumeError.passphraseRequired(volumeUUID: volume.volumeUUID)
+            try? store.setRemountIntervention(volumeUUID: record.volumeUUID,
+                reason: Self.interventionReason(for: failure, fallback: failure.localizedDescription))
+            throw failure
+        }
         if needsVerify {
             let report = try await engine.verifyBeforeMount(volume, device: attached.volumeDevice)
             guard report.status == .clean else {
@@ -2680,7 +2709,9 @@ actor ContainerVolumeMigrator {
         await progressHandler?(.working(.preparing))
         let mountPoint = record.mountPointURL
         // Exact history ownership is required. A stale UI value cannot authorize recovery.
-        guard try store.recordsStrict().contains(record) else { throw MigrationError.alreadyManaged(mountPoint) }
+        guard try store.recordsStrict().contains(where: { $0.matchesIdentity(of: record) }) else {
+            throw MigrationError.alreadyManaged(mountPoint)
+        }
         try store.reconcileLegacyCleanups(for: record)
         let transfers = try store.transfers()
         let prior = transfers.first {

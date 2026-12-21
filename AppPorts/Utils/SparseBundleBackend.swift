@@ -31,9 +31,16 @@ actor SparseBundlePoolCoordinator {
         let directory = SparseBundleBackend.resolvedPath(imagesDirectory)
         let reusable = pools.filter { pool in
             guard pool.canAccept(additionalBytes: dataBytes, policy: policy) else { return false }
+            let requestedUUID = backingVolumeUUID.flatMap { $0.isEmpty ? nil : $0 }
+            let poolUUID = pool.backingVolumeUUID.flatMap { $0.isEmpty ? nil : $0 }
+            if let requestedUUID, let poolUUID {
+                return poolUUID.caseInsensitiveCompare(requestedUUID) == .orderedSame
+            }
+            if requestedUUID != nil || poolUUID != nil {
+                return false
+            }
             let poolDirectory = SparseBundleBackend.resolvedPath(URL(fileURLWithPath: pool.imagePath).deletingLastPathComponent())
-            let sameBacking = backingVolumeUUID.map { pool.backingVolumeUUID?.caseInsensitiveCompare($0) == .orderedSame } ?? false
-            return sameBacking || poolDirectory == directory
+            return poolDirectory == directory
         }
         if let chosen = reusable.min(by: { $0.poolIndex < $1.poolIndex }) { return .existing(chosen) }
         let nextIndex = (pools.map(\.poolIndex).max() ?? 0) + 1
@@ -212,7 +219,8 @@ struct SparseBundleBackend: BackingVolumeEngine {
         do { try requireBandSize(at: imageURL) }
         catch { try? FileManager.default.removeItem(at: imageURL); throw error }
 
-        let entities = try await attachImage(imageURL, encrypted: encrypted, passphrase: request.passphrase)
+        let entities = try await attachImage(imageURL, volumeUUID: request.volumeName,
+                                             encrypted: encrypted, passphrase: request.passphrase)
         let wholeDisk = SparseBundleCommandSet.deviceIdentifier(entities.first?["dev-entry"])
         do {
             let attached = try await resolveVolume(volumeUUID: nil, entities: entities, wasAlreadyAttached: false)
@@ -345,7 +353,8 @@ struct SparseBundleBackend: BackingVolumeEngine {
         if let entities = try await attachedEntities(for: imageURL) {
             return try await resolveVolume(volumeUUID: volume.volumeUUID, entities: entities, wasAlreadyAttached: true)
         }
-        let entities = try await attachImage(imageURL, encrypted: volume.isEncrypted, passphrase: passphrase)
+        let entities = try await attachImage(imageURL, volumeUUID: volume.volumeUUID,
+                                             encrypted: volume.isEncrypted, passphrase: passphrase)
         return try await resolveVolume(volumeUUID: volume.volumeUUID, entities: entities, wasAlreadyAttached: false)
     }
 
@@ -520,22 +529,98 @@ struct SparseBundleBackend: BackingVolumeEngine {
         }
     }
 
+    enum PoolRetirementTarget: Equatable, Sendable {
+        case bundle(URL)
+        case hostOnlineBundleMissing
+        case hostOffline
+    }
+
+    static func resolveRetirementTarget(
+        imagePath: String,
+        backingVolumeUUID: String?,
+        imageRelativePath: String?,
+        networkShareURL: String?,
+        mountedVolumes: [URL]? = nil,
+        volumeUUID: (URL) -> String? = { DiskUtility.mountedVolumeUUID(at: $0) },
+        mountedShare: (URL) -> URL? = { AppLibraryImageRecovery.mountedShare(for: $0) }
+    ) -> PoolRetirementTarget {
+        // 1. Network share (SMB): resolve via the currently mounted share root.
+        if let shareAddress = networkShareURL, !shareAddress.isEmpty,
+           let remote = URL(string: shareAddress) {
+            if let shareRoot = mountedShare(remote) {
+                if let relative = imageRelativePath, AppLibraryImageRecovery.validRelativePath(relative) {
+                    let candidate = shareRoot.appendingPathComponent(relative)
+                    if isBundleDirectory(candidate) { return .bundle(candidate) }
+                    return .hostOnlineBundleMissing
+                }
+                let direct = URL(fileURLWithPath: imagePath)
+                if DiskEjectionController.path(direct.path, isWithin: shareRoot.path),
+                   isBundleDirectory(direct) {
+                    return .bundle(direct)
+                }
+                return .hostOnlineBundleMissing
+            }
+            return .hostOffline
+        }
+        // 2. Local physical volume with recorded backingVolumeUUID: resolve by UUID only.
+        if let uuid = backingVolumeUUID, !uuid.isEmpty {
+            if let resolved = resolveLocalImageURL(
+                imagePath: imagePath,
+                backingVolumeUUID: uuid,
+                imageRelativePath: imageRelativePath,
+                mountedVolumes: mountedVolumes,
+                volumeUUID: volumeUUID
+            ) {
+                return .bundle(resolved)
+            }
+            let volumes = mountedVolumes ?? FileManager.default.mountedVolumeURLs(
+                includingResourceValuesForKeys: [.volumeUUIDStringKey], options: []) ?? []
+            let matches = volumes.filter { volumeUUID($0)?.caseInsensitiveCompare(uuid) == .orderedSame }
+            if matches.count == 1 {
+                return .hostOnlineBundleMissing
+            }
+            let direct = URL(fileURLWithPath: imagePath)
+            if !direct.path.hasPrefix("/Volumes/"),
+               volumeUUID(direct.deletingLastPathComponent())?.caseInsensitiveCompare(uuid) == .orderedSame {
+                return .hostOnlineBundleMissing
+            }
+            return .hostOffline
+        }
+        // 3. Legacy/local pool without backingVolumeUUID or networkShareURL: inspect recorded path.
+        let direct = URL(fileURLWithPath: imagePath)
+        if isBundleDirectory(direct) {
+            return .bundle(direct)
+        }
+        if let volumeRoot = ExternalDriveRegistry.externalVolumeRoot(from: direct.path) {
+            guard DiskUtility.isMountPoint(URL(fileURLWithPath: volumeRoot)) else {
+                return .hostOffline
+            }
+        }
+        return .hostOnlineBundleMissing
+    }
+
     /// Retires an empty shared pool image and ledger entry after its last mount
     /// record has already been removed (for example after leftover deletion).
     func retireEmptyPoolIfNeeded(poolID: UUID, volume: ProvisionedBackingVolume) async throws {
         guard let pool = try store.pool(id: poolID),
               pool.volumeUUIDs.isEmpty,
               try !store.recordsStrict().contains(where: { $0.poolID == poolID }) else { return }
-        let imageURL = Self.resolveLocalImageURL(
+        switch Self.resolveRetirementTarget(
             imagePath: pool.imagePath,
             backingVolumeUUID: pool.backingVolumeUUID ?? volume.backingVolumeUUID,
-            imageRelativePath: pool.imageRelativePath ?? volume.imageRelativePath
-        ) ?? URL(fileURLWithPath: pool.imagePath)
-        guard Self.isBundleDirectory(imageURL) else {
+            imageRelativePath: pool.imageRelativePath ?? volume.imageRelativePath,
+            networkShareURL: volume.networkShareURL
+        ) {
+        case .bundle(let imageURL):
+            try await removeEmptyPoolBundle(at: imageURL, poolID: poolID)
+        case .hostOnlineBundleMissing:
             _ = try await coordinator.removePoolIfEmpty(poolID: poolID)
+        case .hostOffline:
+            // Backing volume or network share is currently offline (or ambiguous): never fall back
+            // to a raw `/Volumes/...` path that could belong to another disk, and keep the empty
+            // pool ledger entry so cleanup finishes once the real backing volume reconnects.
             return
         }
-        try await removeEmptyPoolBundle(at: imageURL, poolID: poolID)
     }
 
     private func removeEmptyPoolBundle(at imageURL: URL, poolID: UUID) async throws {
@@ -609,6 +694,9 @@ struct SparseBundleBackend: BackingVolumeEngine {
             commands.compactArguments(imagePath: imageURL.path, encrypted: volume.isEncrypted),
             passphrase: volume.isEncrypted ? passphrase : nil)
         guard result.status == 0, !result.timedOut else {
+            if volume.isEncrypted, !result.timedOut, Self.isAuthenticationFailure(result.combinedText) {
+                throw BackingVolumeError.passphraseRequired(volumeUUID: volume.volumeUUID)
+            }
             throw BackingVolumeError.commandFailed(result.combinedText)
         }
         let after = SparseBundleCommandSet.bandsPhysicalBytes(bundleURL: imageURL)
@@ -639,6 +727,9 @@ struct SparseBundleBackend: BackingVolumeEngine {
             commands.resizeArguments(imagePath: imageURL.path, newCapacityGiB: newCapacityGiB, encrypted: volume.isEncrypted),
             passphrase: volume.isEncrypted ? passphrase : nil)
         guard result.status == 0, !result.timedOut else {
+            if volume.isEncrypted, !result.timedOut, Self.isAuthenticationFailure(result.combinedText) {
+                throw BackingVolumeError.passphraseRequired(volumeUUID: volume.volumeUUID)
+            }
             throw BackingVolumeError.commandFailed(result.combinedText)
         }
         let after = SparseBundleCommandSet.readVirtualCapacityBytes(bundleURL: imageURL) ?? targetBytes
@@ -814,14 +905,24 @@ struct SparseBundleBackend: BackingVolumeEngine {
         }
     }
 
-    private func attachImage(_ imageURL: URL, encrypted: Bool, passphrase: String?) async throws -> [[String: Any]] {
+    static func isAuthenticationFailure(_ output: String) -> Bool {
+        output.localizedCaseInsensitiveContains("authentication error")
+            || output.localizedCaseInsensitiveContains("incorrect passphrase")
+            || output.localizedCaseInsensitiveContains("wrong passphrase")
+    }
+
+    private func attachImage(_ imageURL: URL, volumeUUID: String? = nil, encrypted: Bool, passphrase: String?) async throws -> [[String: Any]] {
+        let reportedVolumeUUID = volumeUUID ?? imageURL.lastPathComponent
         if let entities = try await attachedEntities(for: imageURL), !entities.isEmpty { return entities }
         if encrypted, passphrase?.isEmpty != false {
-            throw BackingVolumeError.passphraseRequired(volumeUUID: imageURL.lastPathComponent)
+            throw BackingVolumeError.passphraseRequired(volumeUUID: reportedVolumeUUID)
         }
         let result = try await runHdiutil(commands.attachArguments(imagePath: imageURL.path, encrypted: encrypted),
                                           passphrase: encrypted ? passphrase : nil)
         guard result.status == 0, !result.timedOut else {
+            if encrypted, !result.timedOut, Self.isAuthenticationFailure(result.combinedText) {
+                throw BackingVolumeError.passphraseRequired(volumeUUID: reportedVolumeUUID)
+            }
             throw BackingVolumeError.commandFailed(result.combinedText)
         }
         // `hdiutil attach -plist` describes every entity in full, including

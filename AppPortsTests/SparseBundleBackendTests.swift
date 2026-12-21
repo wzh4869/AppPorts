@@ -136,6 +136,43 @@ struct SparseBundleBackendTests {
         else { Issue.record("A foreign host disk must not reuse a pool") }
         #expect(foreignIndex == 2)
 
+        // A different host disk never shares another disk's pool even when that pool
+        // still has capacity and shares the same mount directory name.
+        let imagesWithCapacity = images.appendingPathComponent("SharedName", isDirectory: true)
+        let openPool = try await coordinator.createPoolRecord(
+            index: 3,
+            imageURL: imagesWithCapacity.appendingPathComponent("AppPortsPool-3.sparsebundle", isDirectory: true),
+            imageRelativePath: "AppPorts Volumes/AppPortsPool-3.sparsebundle",
+            backingVolumeUUID: "HOST-A",
+            containerUUID: nil
+        )
+        try await coordinator.register(volumeUUID: "SUB-OPEN", logicalBytes: 1024, in: openPool.id)
+        let foreignOnSameMountName = try await coordinator.resolvePool(
+            imagesDirectory: imagesWithCapacity,
+            backingVolumeUUID: "HOST-B",
+            dataBytes: 1024,
+            policy: policy
+        )
+        if case .create(let index, _) = foreignOnSameMountName {
+            #expect(index == 4)
+        } else {
+            Issue.record("A foreign host disk must not reuse a non-full pool at the same mount path")
+        }
+
+        // Same host UUID still reuses the pool even when mounted under a renamed volume path.
+        let renamedMountDir = images.appendingPathComponent("RenamedMount", isDirectory: true)
+        let sameHostRenamed = try await coordinator.resolvePool(
+            imagesDirectory: renamedMountDir,
+            backingVolumeUUID: "HOST-A",
+            dataBytes: 1024,
+            policy: policy
+        )
+        if case .existing(let matched) = sameHostRenamed {
+            #expect(matched.id == openPool.id)
+        } else {
+            Issue.record("Same host UUID must still reuse its existing pool after a volume rename")
+        }
+
         #expect(try await coordinator.remove(volumeUUID: "SUB-A", from: pool.id)?.volumeUUIDs == ["SUB-B"])
         #expect(try await coordinator.remove(volumeUUID: "MISSING", from: pool.id)?.volumeUUIDs == ["SUB-B"])
         #expect(try await coordinator.remove(volumeUUID: "SUB-A", from: UUID()) == nil)
@@ -486,6 +523,62 @@ struct SparseBundleBackendTests {
         let leftovers = (try? FileManager.default.contentsOfDirectory(atPath: images.path)) ?? []
         #expect(leftovers.isEmpty)
         #expect(try fixture.store.pools().isEmpty)
+    }
+
+    @Test("Empty pool retirement resolves relocated SMB shares and stays conservative when backing storage is offline")
+    func resolveRetirementTargetRespectsNetworkSharesAndOfflineHosts() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+
+        // 1. Relocated SMB share: resolves bundle via mounted share root + relative path.
+        let smbMount = fixture.root.appendingPathComponent("Volumes/NAS-1", isDirectory: true)
+        let smbBundle = smbMount.appendingPathComponent("AppPorts Volumes/AppPortsPool-1.sparsebundle", isDirectory: true)
+        try FileManager.default.createDirectory(at: smbBundle, withIntermediateDirectories: true)
+        let smbFound = SparseBundleBackend.resolveRetirementTarget(
+            imagePath: "/Volumes/NAS/AppPorts Volumes/AppPortsPool-1.sparsebundle",
+            backingVolumeUUID: nil,
+            imageRelativePath: "AppPorts Volumes/AppPortsPool-1.sparsebundle",
+            networkShareURL: "smb://nas.local/Share",
+            mountedShare: { _ in smbMount }
+        )
+        #expect(smbFound == .bundle(smbBundle))
+
+        // 2. Offline SMB share: never touches raw path, stays `.hostOffline`.
+        let smbOffline = SparseBundleBackend.resolveRetirementTarget(
+            imagePath: smbBundle.path,
+            backingVolumeUUID: nil,
+            imageRelativePath: "AppPorts Volumes/AppPortsPool-1.sparsebundle",
+            networkShareURL: "smb://nas.local/Share",
+            mountedShare: { _ in nil }
+        )
+        #expect(smbOffline == .hostOffline)
+
+        // 3. Local physical disk offline while another disk occupies the raw path: stays `.hostOffline`.
+        let impostorDisk = fixture.root.appendingPathComponent("Volumes/USB", isDirectory: true)
+        let impostorBundle = impostorDisk.appendingPathComponent("AppPorts Volumes/AppPortsPool-1.sparsebundle", isDirectory: true)
+        try FileManager.default.createDirectory(at: impostorBundle, withIntermediateDirectories: true)
+        let localOffline = SparseBundleBackend.resolveRetirementTarget(
+            imagePath: impostorBundle.path,
+            backingVolumeUUID: "REAL-USB-UUID",
+            imageRelativePath: "AppPorts Volumes/AppPortsPool-1.sparsebundle",
+            networkShareURL: nil,
+            mountedVolumes: [impostorDisk],
+            volumeUUID: { _ in "IMPOSTOR-USB-UUID" }
+        )
+        #expect(localOffline == .hostOffline)
+
+        // 4. Local physical disk uniquely online and bundle already absent: reports `.hostOnlineBundleMissing`.
+        let realDisk = fixture.root.appendingPathComponent("Volumes/USB-Real", isDirectory: true)
+        try FileManager.default.createDirectory(at: realDisk, withIntermediateDirectories: true)
+        let localMissing = SparseBundleBackend.resolveRetirementTarget(
+            imagePath: "/Volumes/USB/AppPorts Volumes/AppPortsPool-1.sparsebundle",
+            backingVolumeUUID: "REAL-USB-UUID",
+            imageRelativePath: "AppPorts Volumes/AppPortsPool-1.sparsebundle",
+            networkShareURL: nil,
+            mountedVolumes: [realDisk],
+            volumeUUID: { $0 == realDisk ? "REAL-USB-UUID" : nil }
+        )
+        #expect(localMissing == .hostOnlineBundleMissing)
     }
 
     // MARK: - Helpers
