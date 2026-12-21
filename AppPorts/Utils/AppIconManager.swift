@@ -178,13 +178,15 @@ final class AppIconManager: ObservableObject {
         return fallback()
     }
 
+    private static let highResolutionWorkspaceIconSize = NSSize(width: 512, height: 512)
+
     static func nativeBundleIcon(for bundle: Bundle) -> NSImage {
         if let url = previewResourceURL(for: .liquidGlass, in: bundle),
            let image = NSImage(contentsOf: url) {
             return image
         }
         if bundle.bundleURL.pathExtension.lowercased() == "app" {
-            return NSWorkspace.shared.icon(forFile: bundle.bundlePath)
+            return highResolutionWorkspaceIcon(forFile: bundle.bundlePath)
         }
         return NSImage(named: NSImage.applicationIconName) ?? NSApplication.shared.applicationIconImage
     }
@@ -193,7 +195,16 @@ final class AppIconManager: ObservableObject {
         guard isAppBundle(bundle.bundleURL), !hasCustomFinderIcon(at: bundle.bundleURL) else {
             return nil
         }
-        return NSWorkspace.shared.icon(forFile: bundle.bundlePath)
+        return highResolutionWorkspaceIcon(forFile: bundle.bundlePath)
+    }
+
+    private static func highResolutionWorkspaceIcon(forFile path: String) -> NSImage {
+        let icon = NSWorkspace.shared.icon(forFile: path)
+        // `NSWorkspace.shared.icon(forFile:)` defaults to 32×32 pt; assigning it directly to
+        // `NSApplication.applicationIconImage` causes AppKit to rasterize a single 64×64 px bitmap
+        // and discard higher-resolution representations, leaving the Dock/Cmd+Tab icon blurry.
+        icon.size = highResolutionWorkspaceIconSize
+        return icon
     }
 
     static func hasCustomFinderIcon(at bundleURL: URL) -> Bool {

@@ -361,4 +361,23 @@ final class AppIconManagerTests: XCTestCase {
         XCTAssertEqual(customIconPresentWhenApplyCalled, false)
         XCTAssertEqual(events, ["persist:nil", "applyImage:nil", "notify:liquidGlass:false"])
     }
+
+    func testLiveRestoredDefaultIconPreservesHighResolutionSize() throws {
+        let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("AppPortsIconHiRes-\(UUID().uuidString)")
+        let fakeAppURL = tempRoot.appendingPathComponent("Synthetic.app")
+        try FileManager.default.createDirectory(at: fakeAppURL.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let fakeBundle = try XCTUnwrap(Bundle(url: fakeAppURL))
+        let restoredIcon = try XCTUnwrap(AppIconManager.liveRestoredDefaultIcon(for: fakeBundle))
+        XCTAssertGreaterThanOrEqual(restoredIcon.size.width, 512)
+        XCTAssertGreaterThanOrEqual(restoredIcon.size.height, 512)
+
+        let cgImage = try XCTUnwrap(restoredIcon.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        XCTAssertGreaterThanOrEqual(cgImage.width, 512)
+        XCTAssertGreaterThanOrEqual(cgImage.height, 512)
+
+        FileManager.default.createFile(atPath: fakeAppURL.appendingPathComponent("Icon\r").path, contents: Data())
+        XCTAssertNil(AppIconManager.liveRestoredDefaultIcon(for: fakeBundle))
+    }
 }
