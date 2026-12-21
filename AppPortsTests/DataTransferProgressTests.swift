@@ -357,6 +357,69 @@ struct DataTransferProgressTests {
         #expect(progress.snapshot().fraction == nil)
     }
 
+    @Test func switchingBeforeCopyClearsCriticalSectionWhenEnteringScanOrCopy() async throws {
+        let control = MigrationTaskControl()
+        let progress = DataTransferProgress()
+        try await MigrationExecution.$control.withValue(control) {
+            progress.begin(.switching)
+            control.pause()
+            #expect(control.snapshot().criticalSection)
+            try await control.checkpointAsync()
+            #expect(!control.snapshot().paused)
+
+            progress.begin(.scanning)
+            #expect(!control.snapshot().criticalSection)
+
+            progress.begin(.switching)
+            #expect(control.snapshot().criticalSection)
+
+            progress.begin(.copying)
+            #expect(!control.snapshot().criticalSection)
+
+            let waiter = Task.detached {
+                try await MigrationExecution.$control.withValue(control) {
+                    try await control.checkpointAsync()
+                }
+            }
+            for _ in 0..<50 {
+                if control.snapshot().paused { break }
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+            #expect(control.snapshot().paused)
+            control.resume()
+            try await waiter.value
+            #expect(!control.snapshot().paused)
+        }
+    }
+
+    @Test func fileDataAndResourceForkStreamsHonorExternalCancellationCheck() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("StreamCheckpoint-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let srcURL = root.appendingPathComponent("src.bin")
+        let dstURL = root.appendingPathComponent("dst.bin")
+        try Data(repeating: 0x42, count: 4096).write(to: srcURL)
+        let srcFD = open(srcURL.path, O_RDONLY)
+        let dstFD = open(dstURL.path, O_RDWR | O_CREAT | O_TRUNC, 0o600)
+        #expect(srcFD >= 0 && dstFD >= 0)
+        defer {
+            if srcFD >= 0 { close(srcFD) }
+            if dstFD >= 0 { close(dstFD) }
+        }
+
+        var stream = FileDataCopyStream(from: srcFD, to: dstFD, size: 4096, path: srcURL.path, isCompressed: true)
+        MigrationExecution.$externalCancellationCheck.withValue({ true }) {
+            #expect(throws: CancellationError.self) {
+                _ = try stream.copyNextChunk()
+            }
+            #expect(throws: CancellationError.self) {
+                _ = try ResourceForkStream.digest(of: Data(repeating: 0x55, count: 4096))
+            }
+        }
+    }
+
     private func fixture() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("DataTransferProgress-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)

@@ -43,7 +43,7 @@ enum ResourceForkStream {
         func read(into buffer: UnsafeMutableRawBufferPointer, at offset: Int64) throws -> Int {
             guard offset >= 0 else { throw failure(EINVAL) }
             while true {
-                try Task.checkCancellation()
+                try MigrationExecution.checkpoint()
                 let count: Int
                 if let position = UInt32(exactly: offset) {
                     count = fgetxattr(fileDescriptor, attributeName, buffer.baseAddress, buffer.count, position, 0)
@@ -60,7 +60,7 @@ enum ResourceForkStream {
             guard writable, offset >= 0 else { throw failure(EINVAL) }
             if let position = UInt32(exactly: offset) {
                 while true {
-                    try Task.checkCancellation()
+                    try MigrationExecution.checkpoint()
                     if fsetxattr(fileDescriptor, attributeName, buffer.baseAddress, buffer.count, position, 0) == 0 { return }
                     if errno != EINTR { throw failure() }
                 }
@@ -68,7 +68,7 @@ enum ResourceForkStream {
             let descriptor = try largeOffsetDescriptor()
             var written = 0
             while written < buffer.count {
-                try Task.checkCancellation()
+                try MigrationExecution.checkpoint()
                 let count = pwrite(descriptor, buffer.baseAddress?.advanced(by: written), buffer.count - written,
                                    off_t(offset + Int64(written)))
                 if count < 0, errno == EINTR { continue }
@@ -125,7 +125,7 @@ enum ResourceForkStream {
         var buffer = [UInt8](repeating: 0, count: bufferByteCount)
         var offset: Int64 = 0
         while offset < byteCount {
-            try Task.checkCancellation()
+            try MigrationExecution.checkpoint()
             let wanted = min(buffer.count, Int(byteCount - offset))
             let count = try buffer.withUnsafeMutableBytes {
                 try handle.read(into: UnsafeMutableRawBufferPointer(rebasing: $0.prefix(wanted)), at: offset)
@@ -134,7 +134,7 @@ enum ResourceForkStream {
             try buffer.withUnsafeBytes { try body(UnsafeRawBufferPointer(rebasing: $0.prefix(count))) }
             offset += Int64(count)
         }
-        try Task.checkCancellation()
+        try MigrationExecution.checkpoint()
     }
 
     static func digest(in handle: Handle, byteCount: Int64) throws -> Data {
@@ -153,7 +153,7 @@ enum ResourceForkStream {
         try data.withUnsafeBytes { bytes in
             var offset = 0
             while offset < bytes.count {
-                try Task.checkCancellation()
+                try MigrationExecution.checkpoint()
                 let end = min(bytes.count, offset + bufferByteCount)
                 hash.update(bufferPointer: UnsafeRawBufferPointer(rebasing: bytes[offset..<end]))
                 offset = end

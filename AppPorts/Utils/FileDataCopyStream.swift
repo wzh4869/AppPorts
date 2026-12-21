@@ -41,7 +41,7 @@ struct FileDataCopyStream {
     /// logical size and sparse holes have also been applied successfully.
     mutating func copyNextChunk() throws -> Int64? {
         guard !finished else { return nil }
-        try Task.checkCancellation()
+        try MigrationExecution.checkpoint()
         while offset < size {
             if usesExtentFallback || offset < extentEnd {
                 let end = usesExtentFallback ? off_t(size) : extentEnd
@@ -63,6 +63,10 @@ struct FileDataCopyStream {
             }
             if data > offset { holes.append((offset, min(data, size))) }
             let hole = extentSeek(source, data, SEEK_HOLE)
+            if hole < 0 {
+                if errno == ENXIO { throw TreeCopyError.sourceChanged(path) }
+                throw failure()
+            }
             guard hole > data else { throw TreeCopyError.sourceChanged(path) }
             offset = data
             extentEnd = min(hole, size)
@@ -75,10 +79,11 @@ struct FileDataCopyStream {
     private mutating func copyChunk(until end: off_t) throws -> Int {
         let count: Int
         while true {
-            try Task.checkCancellation()
+            try MigrationExecution.checkpoint()
             let wanted = min(buffer.count, Int(end - offset))
             let read = pread(source, &buffer, wanted, offset)
             if read < 0, errno == EINTR { continue }
+            if read < 0 { throw failure() }
             guard read > 0 else { throw TreeCopyError.sourceChanged(path) }
             count = read
             break
@@ -86,7 +91,7 @@ struct FileDataCopyStream {
         try buffer.withUnsafeBytes { bytes in
             var written = 0
             while written < count {
-                try Task.checkCancellation()
+                try MigrationExecution.checkpoint()
                 let result = pwrite(destination, bytes.baseAddress!.advanced(by: written), count - written, offset + off_t(written))
                 if result < 0, errno == EINTR { continue }
                 guard result > 0 else { throw failure() }
@@ -97,7 +102,7 @@ struct FileDataCopyStream {
     }
 
     private func finish() throws {
-        try Task.checkCancellation()
+        try MigrationExecution.checkpoint()
         guard ftruncate(destination, size) == 0 else { throw failure() }
         guard !usesExtentFallback else { return }
         // APFS may eagerly allocate holes during extension. Re-punch only the

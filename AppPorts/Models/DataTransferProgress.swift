@@ -249,7 +249,7 @@ final class DataTransferProgress: @unchecked Sendable {
     func begin(_ stage: DataTransferStage, detail: String = "", currentFile: String = "", title: String = "") {
         if stage == .switching || stage == .recovering {
             MigrationExecution.control?.setCriticalSection(true)
-        } else if stage == .cleaning {
+        } else if stage == .cleaning || stage == .scanning || stage == .copying {
             MigrationExecution.control?.setCriticalSection(false)
         }
         lock.lock(); defer { lock.unlock() }
