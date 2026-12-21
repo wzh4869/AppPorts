@@ -587,6 +587,73 @@ struct LeftoverDataVolumeTests {
         #expect(runner.deleteCalls == 0)
     }
 
+    @Test("deleteLeftoverVolume checks writers and unmounts a foreign-mounted sparsebundle subvolume before releasing")
+    func deleteLeftoverVolumeUnmountsForeignMountedSparseBundleSubvolume() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-ForeignSparseLeftover-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        let localMount = root.appendingPathComponent("LocalMount", isDirectory: true)
+        let foreignMount = root.appendingPathComponent("Volumes/AppPorts-Foreign", isDirectory: true)
+        let bundleURL = drive.appendingPathComponent("AppPorts Volumes/AppPortsPool-1.sparsebundle", isDirectory: true)
+        try FileManager.default.createDirectory(at: localMount, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: foreignMount, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: bundleURL, withIntermediateDirectories: true)
+        try Data("info".utf8).write(to: bundleURL.appendingPathComponent("Info.plist"))
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let poolID = UUID()
+        let volumeUUID = UUID().uuidString.uppercased()
+        try store.upsertPool(BackingPoolRecord(
+            id: poolID,
+            poolIndex: 1,
+            imagePath: bundleURL.path,
+            imageRelativePath: "AppPorts Volumes/AppPortsPool-1.sparsebundle",
+            backingVolumeUUID: nil,
+            volumeUUIDs: [volumeUUID],
+            estimatedLogicalBytes: 64_000_000,
+            healthState: .clean
+        ))
+        let record = ContainerMountRecord(
+            appName: "Foreign.app",
+            bundleIdentifier: "com.example.foreign",
+            dataDirType: DataDirType.applicationSupport.rawValue,
+            mountPointPath: localMount.path,
+            volumeUUID: volumeUUID,
+            volumeName: "AppPorts-Foreign",
+            externalRootPath: drive.path,
+            backingEngine: .sparseBundle,
+            imagePath: bundleURL.path,
+            imageRelativePath: "AppPorts Volumes/AppPortsPool-1.sparsebundle",
+            poolID: poolID
+        )
+        try store.upsert(record)
+
+        let runner = FakePoolDeletionRunner(bundlePath: bundleURL.path, volumeUUID: volumeUUID, initialMountPoint: foreignMount.path)
+        let disk = DiskUtility(runner: runner, commandTimeout: 5, administratorRunner: nil)
+        let backend = SparseBundleBackend(store: store, disk: disk, runner: runner, commandTimeout: 5)
+        var inspectedWriterPaths: [String] = []
+        let migrator = ContainerVolumeMigrator(
+            disk: disk,
+            store: store,
+            isMountPoint: { $0.standardizedFileURL.path == foreignMount.standardizedFileURL.path },
+            mountedVolumeUUID: { $0.standardizedFileURL.path == foreignMount.standardizedFileURL.path ? volumeUUID : nil },
+            synchronizeAgent: { _ in },
+            sparseBundleEngine: backend
+        )
+
+        try await migrator.deleteLeftoverVolume(record: record, detectWriters: { url in
+            inspectedWriterPaths.append(url.standardizedFileURL.path)
+            return []
+        })
+
+        #expect(inspectedWriterPaths == [foreignMount.standardizedFileURL.path])
+        #expect(runner.unmountCalls == 1)
+        #expect(!FileManager.default.fileExists(atPath: bundleURL.path))
+        #expect(try store.recordsStrict().isEmpty)
+    }
+
     private final class MismatchedMountRunner: ShellCommandRunning, @unchecked Sendable {
         let expectedUUID: String
         let mountedPath: String
@@ -640,10 +707,14 @@ struct LeftoverDataVolumeTests {
         let volumeUUID: String
         private let lock = NSLock()
         private var attached = false
+        private var mountPoint: String
+        private(set) var unmountCalls = 0
 
-        init(bundlePath: String, volumeUUID: String) {
+        init(bundlePath: String, volumeUUID: String, initialMountPoint: String = "") {
             self.bundlePath = bundlePath
             self.volumeUUID = volumeUUID
+            self.mountPoint = initialMountPoint
+            self.attached = !initialMountPoint.isEmpty
         }
 
         func run(
@@ -685,16 +756,24 @@ struct LeftoverDataVolumeTests {
             }
             if executable.hasSuffix("diskutil") {
                 if arguments.prefix(2) == ["info", "-plist"] {
+                    let currentMount = lock.withLock { mountPoint }
                     let plist: [String: Any] = [
                         "DeviceIdentifier": "disk9s2",
                         "VolumeUUID": volumeUUID,
                         "VolumeName": "AppPorts-PooledOld",
                         "FilesystemType": "apfs",
                         "APFSContainerReference": "disk9",
-                        "MountPoint": ""
+                        "MountPoint": currentMount
                     ]
                     let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
                     return ShellCommandResult(status: 0, standardOutput: data, standardError: Data(), timedOut: false)
+                }
+                if arguments.first == "unmount" {
+                    lock.withLock {
+                        unmountCalls += 1
+                        mountPoint = ""
+                    }
+                    return ShellCommandResult(status: 0, standardOutput: Data("Unmounted\n".utf8), standardError: Data(), timedOut: false)
                 }
                 if arguments.prefix(2) == ["apfs", "deleteVolume"] {
                     return ShellCommandResult(status: 0, standardOutput: Data("Deleted\n".utf8), standardError: Data(), timedOut: false)

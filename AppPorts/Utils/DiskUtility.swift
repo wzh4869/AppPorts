@@ -850,13 +850,15 @@ struct DiskUtility: Sendable {
         }
     }
 
-    /// 路径本身是否为挂载点（而不是挂载卷内的普通目录或未挂载的空目录）。
+    /// 路径本身是否为挂载点（而不是挂载卷内的普通目录、符号链接或未挂载的空目录）。
     static func isMountPoint(_ url: URL) -> Bool {
         let standardized = url.standardizedFileURL
         let path = standardized.path
         var childStat = stat()
         guard lstat(path, &childStat) == 0 else { return false }
-        if (childStat.st_mode & S_IFMT) == S_IFDIR, path != "/" {
+        // 挂载点本身必须是目录；指向挂载点的符号链接绝不是挂载点。
+        guard (childStat.st_mode & S_IFMT) == S_IFDIR else { return false }
+        if path != "/" {
             var parentStat = stat()
             if stat(standardized.deletingLastPathComponent().path, &parentStat) == 0,
                childStat.st_dev == parentStat.st_dev,

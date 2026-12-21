@@ -641,6 +641,29 @@ struct DataOperationSafetyTests {
         #expect(WriterResolutionSheet.parentPIDsToQuit(named: "zsh", in: processes) == [91000])
     }
 
+    @Test("探测时记录的启动时刻与当前不符（PID 被复用）时，terminate 绝不向新进程发信号")
+    func terminateSkipsProcessWhenRecordedStartTimeDiffers() async throws {
+        let innocent = Process()
+        innocent.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        innocent.arguments = ["30"]
+        try innocent.run()
+        defer {
+            if innocent.isRunning { innocent.terminate() }
+            innocent.waitUntilExit()
+        }
+        let pid = innocent.processIdentifier
+        let staleRecord = WriterProcess(
+            pid: pid,
+            name: "old-writer",
+            paths: [],
+            startTime: "Mon Jan  1 00:00:00 2001"
+        )
+        let survivors = await DataOperationSafety.terminate(processes: [staleRecord], graceMilliseconds: 100)
+        #expect(survivors.isEmpty)
+        #expect(innocent.isRunning)
+        #expect(kill(pid, 0) == 0)
+    }
+
     private struct NoWriters: ShellCommandRunning {
         func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
             #expect(executable == "/usr/sbin/lsof")

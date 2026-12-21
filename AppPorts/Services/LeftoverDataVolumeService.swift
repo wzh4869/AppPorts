@@ -416,17 +416,41 @@ extension ContainerVolumeMigrator {
                 activeMountURL = URL(fileURLWithPath: mountPath)
             }
         case .sparseBundle:
-            let resolvedURL = SparseBundleBackend.resolveLocalImageURL(
-                imagePath: record.imagePath,
-                backingVolumeUUID: record.backingVolumeUUID,
-                imageRelativePath: record.imageRelativePath
-            ) ?? record.imagePath.map { URL(fileURLWithPath: $0) }
+            let resolvedURL: URL?
+            if let shareAddress = record.networkShareURL, !shareAddress.isEmpty,
+               let remote = URL(string: shareAddress) {
+                if let shareRoot = AppLibraryImageRecovery.mountedShare(for: remote) {
+                    if let relative = record.imageRelativePath,
+                       AppLibraryImageRecovery.validRelativePath(relative) {
+                        resolvedURL = shareRoot.appendingPathComponent(relative)
+                    } else if let rawPath = record.imagePath,
+                              DiskEjectionController.path(rawPath, isWithin: shareRoot.path) {
+                        resolvedURL = URL(fileURLWithPath: rawPath)
+                    } else {
+                        resolvedURL = nil
+                    }
+                } else {
+                    resolvedURL = nil
+                }
+            } else {
+                resolvedURL = SparseBundleBackend.resolveLocalImageURL(
+                    imagePath: record.imagePath,
+                    backingVolumeUUID: record.backingVolumeUUID,
+                    imageRelativePath: record.imageRelativePath
+                ) ?? (record.backingVolumeUUID == nil
+                    ? record.imagePath.map { URL(fileURLWithPath: $0) }
+                    : nil)
+            }
             guard let imageURL = resolvedURL,
                   FileManager.default.fileExists(atPath: imageURL.path) else {
                 throw LeftoverDeletionError.backingUnavailable(displayName)
             }
             if isMountPoint(record.mountPointURL) {
                 activeMountURL = record.mountPointURL
+            } else if let info = try? await disk.volumeInfo(for: record.volumeUUID),
+                      info.volumeUUID?.caseInsensitiveCompare(record.volumeUUID) == .orderedSame,
+                      let mountPath = info.mountPoint, !mountPath.isEmpty {
+                activeMountURL = URL(fileURLWithPath: mountPath)
             }
         }
 

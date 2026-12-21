@@ -20,6 +20,8 @@ struct WriterProcess: Identifiable, Sendable, Equatable {
     var parentName: String? = nil
     /// 父进程是否位于 `.app` 应用包内（可安全通过正常退出应用来释放子进程）。
     var parentIsApplication: Bool = false
+    /// 探测占用当时记录的进程启动时刻（`ps -o lstart=`），防止确认窗口停留期间 PID 复用后误杀无关进程。
+    var startTime: String? = nil
 
     var id: Int32 { pid }
     var displayName: String { name.isEmpty ? "PID \(pid)" : "\(name) (\(pid))" }
@@ -288,7 +290,21 @@ struct DataOperationSafety: Sendable {
                                           ownPID: ProcessInfo.processInfo.processIdentifier,
                                           under: wholeVolumeMountPoint == nil ? inspected.path : nil,
                                           mode: mode)
-        return await Self.addingParentInfo(to: writers, runner: runner)
+        let withParents = await Self.addingParentInfo(to: writers, runner: runner)
+        return await Self.addingStartTimes(to: withParents, runner: runner)
+    }
+
+    /// 在探测占用时记录每个写入者的启动时刻，供后续结束进程时核对身份，避免 PID 复用误杀新进程。
+    static func addingStartTimes(to processes: [WriterProcess],
+                                 runner: any ShellCommandRunning = ProcessCommandRunner()) async -> [WriterProcess] {
+        guard !processes.isEmpty else { return processes }
+        let times = await processStartTimes(for: processes.map(\.pid), runner: runner)
+        guard !times.isEmpty else { return processes }
+        return processes.map { process in
+            var updated = process
+            updated.startTime = times[process.pid]
+            return updated
+        }
     }
 
     /// 一次 `ps` 批量取回父进程，填充 `parentPID` / `parentName`。
@@ -393,9 +409,21 @@ struct DataOperationSafety: Sendable {
                           runner: any ShellCommandRunning = ProcessCommandRunner()) async -> [Int32] {
         guard !processes.isEmpty else { return [] }
         let pids = processes.map(\.pid)
-        let expected = await processStartTimes(for: pids, runner: runner)
+        let live = await processStartTimes(for: pids, runner: runner)
+        var expected: [Int32: String] = [:]
         var signaled: [Int32] = []
-        for process in processes where expected[process.pid] != nil {
+        var skipped: [Int32] = []
+        for process in processes {
+            guard let liveStart = live[process.pid] else {
+                skipped.append(process.pid)
+                continue
+            }
+            // 若探测时已捕获启动时刻，发信号前必须仍匹配；不匹配说明原进程已退出且 PID 被复用。
+            if let recordedStart = process.startTime, recordedStart != liveStart {
+                skipped.append(process.pid)
+                continue
+            }
+            expected[process.pid] = process.startTime ?? liveStart
             if kill(process.pid, SIGTERM) != 0, errno != ESRCH {
                 AppLogger.shared.logContext("结束进程失败", details: [
                     ("pid", String(process.pid)), ("errno", String(errno))
@@ -403,12 +431,12 @@ struct DataOperationSafety: Sendable {
             }
             signaled.append(process.pid)
         }
-        let skipped = pids.filter { expected[$0] == nil }
         if !skipped.isEmpty {
-            AppLogger.shared.logContext("跳过已退出的进程，未发送信号", details: [
+            AppLogger.shared.logContext("跳过已退出或 PID 已复用的进程，未发送信号", details: [
                 ("pids", skipped.map(String.init).joined(separator: ","))
             ])
         }
+        guard !signaled.isEmpty else { return [] }
         try? await Task.sleep(nanoseconds: UInt64(graceMilliseconds) * 1_000_000)
         // 升级到 SIGKILL 前再确认一次身份：这段时间里 PID 同样可能易主。
         let current = await processStartTimes(for: signaled, runner: runner)
