@@ -380,4 +380,46 @@ final class AppIconManagerTests: XCTestCase {
         FileManager.default.createFile(atPath: fakeAppURL.appendingPathComponent("Icon\r").path, contents: Data())
         XCTAssertNil(AppIconManager.liveRestoredDefaultIcon(for: fakeBundle))
     }
+
+    func testMissingCustomIconResourceDoesNotCacheFallbackIntoOverride() throws {
+        let suite = "AppIconManagerMissingResource-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let tempRoot = FileManager.default.temporaryDirectory.appendingPathComponent("AppPortsMissingIcon-\(UUID().uuidString)")
+        let fakeAppURL = tempRoot.appendingPathComponent("MissingIcons.app")
+        try FileManager.default.createDirectory(at: fakeAppURL.appendingPathComponent("Contents/Resources"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let fakeBundle = try XCTUnwrap(Bundle(url: fakeAppURL))
+        defaults.set(AppIconChoice.azure.rawValue, forKey: AppIconManager.defaultsKey)
+
+        var appliedOverrides: [NSImage?] = []
+        var persistedImages: [NSImage?] = []
+        let fallbackMarker = NSImage(size: NSSize(width: 64, height: 64))
+
+        let manager = AppIconManager(
+            defaults: defaults,
+            bundle: fakeBundle,
+            appliesInTests: true,
+            defaultIconProvider: { fallbackMarker },
+            applyImage: { appliedOverrides.append($0) },
+            persistBundleIcon: { image, _ in
+                persistedImages.append(image)
+                return true
+            },
+            notifyDockPlugin: { _, _ in }
+        )
+
+        // Previewing a missing custom icon returns the fallback without poisoning `imageCache`.
+        _ = manager.previewImage(for: .azure)
+        _ = manager.previewImage(for: .frost)
+
+        manager.applyStoredIconIfNeeded()
+        manager.select(.frost)
+
+        XCTAssertEqual(appliedOverrides.count, 2)
+        XCTAssertTrue(appliedOverrides.allSatisfy { $0 == nil }, "Missing custom icon must apply nil override instead of cached fallback")
+        XCTAssertTrue(persistedImages.isEmpty, "Missing custom icon must not persist fallback image onto .app/Icon\\r")
+    }
 }

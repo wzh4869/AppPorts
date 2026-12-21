@@ -142,9 +142,12 @@ final class AppIconManager: ObservableObject {
 
         let initialChoice = AppIconChoice.resolved(from: defaults.string(forKey: Self.defaultsKey))
         self.selectedChoice = initialChoice
-        let preview = Self.bundledPreviewImage(for: initialChoice, in: bundle, fallback: resolvedDefaultProvider)
-        self.imageCache[initialChoice] = preview
-        self.currentIconImage = preview
+        if let bundled = Self.bundledPreviewImageIfPresent(for: initialChoice, in: bundle) {
+            self.imageCache[initialChoice] = bundled
+            self.currentIconImage = bundled
+        } else {
+            self.currentIconImage = resolvedDefaultProvider()
+        }
     }
 
     static func resourceURL(for choice: AppIconChoice, in bundle: Bundle) -> URL? {
@@ -166,16 +169,17 @@ final class AppIconManager: ObservableObject {
         return NSImage(contentsOf: url)
     }
 
+    static func bundledPreviewImageIfPresent(for choice: AppIconChoice, in bundle: Bundle) -> NSImage? {
+        guard let url = previewResourceURL(for: choice, in: bundle) else { return nil }
+        return NSImage(contentsOf: url)
+    }
+
     static func bundledPreviewImage(
         for choice: AppIconChoice,
         in bundle: Bundle,
         fallback: () -> NSImage
     ) -> NSImage {
-        if let url = previewResourceURL(for: choice, in: bundle),
-           let image = NSImage(contentsOf: url) {
-            return image
-        }
-        return fallback()
+        bundledPreviewImageIfPresent(for: choice, in: bundle) ?? fallback()
     }
 
     private static let highResolutionWorkspaceIconSize = NSSize(width: 512, height: 512)
@@ -253,9 +257,11 @@ final class AppIconManager: ObservableObject {
         if let cached = imageCache[choice] {
             return cached
         }
-        let image = Self.bundledPreviewImage(for: choice, in: bundle, fallback: defaultIconProvider)
-        imageCache[choice] = image
-        return image
+        if let bundled = Self.bundledPreviewImageIfPresent(for: choice, in: bundle) {
+            imageCache[choice] = bundled
+            return bundled
+        }
+        return defaultIconProvider()
     }
 
     func applyStoredIconIfNeeded() {
