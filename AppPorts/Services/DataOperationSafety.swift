@@ -220,7 +220,7 @@ struct DataOperationSafety: Sendable {
         )
     }
 
-    private func resolveInspectedTarget(at url: URL) throws -> (url: URL, isDirectory: Bool)? {
+    private func resolveInspectedTarget(at url: URL) throws -> (url: URL, isDirectory: Bool, isSocket: Bool)? {
         var info = stat()
         guard lstat(url.path, &info) == 0 else {
             if errno == ENOENT { return nil }
@@ -231,15 +231,15 @@ struct DataOperationSafety: Sendable {
         // 还原场景传入的正是本地链接路径，所以这里解析一次真实目标再判断。
         // 链接目标不存在时保留原行为：只检查链接本身。
         var inspected = url
-        var directory = info.st_mode & S_IFMT == S_IFDIR
-        if info.st_mode & S_IFMT == S_IFLNK {
+        var modeType = info.st_mode & S_IFMT
+        if modeType == S_IFLNK {
             var target = stat()
             if stat(url.path, &target) == 0 {
                 inspected = URL(fileURLWithPath: url.path).resolvingSymlinksInPath()
-                directory = target.st_mode & S_IFMT == S_IFDIR
+                modeType = target.st_mode & S_IFMT
             }
         }
-        return (inspected, directory)
+        return (inspected, modeType == S_IFDIR, modeType == S_IFSOCK)
     }
 
     /// 探测占用目标目录的进程，供「结束进程」界面使用。
@@ -286,10 +286,17 @@ struct DataOperationSafety: Sendable {
         }
         // `lsof +f -- <mountPoint>` 已经按整个目标文件系统筛选，去掉路径前缀过滤以与
         // `requireNoKnownWriters` 保持一致（避免 `/tmp` ↔ `/private/tmp` 或已 unlink 句柄漏判）。
-        let writers = Self.writerProcesses(in: result.stdoutText,
-                                          ownPID: ProcessInfo.processInfo.processIdentifier,
-                                          under: wholeVolumeMountPoint == nil ? inspected.path : nil,
-                                          mode: mode)
+        var writers = Self.writerProcesses(in: result.stdoutText,
+                                           ownPID: ProcessInfo.processInfo.processIdentifier,
+                                           under: wholeVolumeMountPoint == nil ? inspected.path : nil,
+                                           mode: mode)
+        // macOS 上 `lsof +D` / `+f` 不会匹配目录树内活跃的 Unix domain socket（`.sock`），
+        // 需追加一次轻量 `lsof -U` 按等价路径前缀检出仍在监听或绑定该目录的进程。
+        if directory || target.isSocket {
+            let socketHolders = try await detectUnixSocketProcesses(at: inspected,
+                                                                    excludingRootEntries: excludingRootEntries)
+            writers = Self.mergingWriterProcesses(writers, socketHolders)
+        }
         let withParents = await Self.addingParentInfo(to: writers, runner: runner)
         return await Self.addingStartTimes(to: withParents, runner: runner)
     }
@@ -474,6 +481,7 @@ struct DataOperationSafety: Sendable {
             throw Failure.inspection(url.path)
         }
         let directory = info.st_mode & S_IFMT == S_IFDIR
+        let isSocket = info.st_mode & S_IFMT == S_IFSOCK
         let selection: [String]
         let timeout: TimeInterval
         if preferWholeVolumeInspection, directory,
@@ -526,9 +534,14 @@ struct DataOperationSafety: Sendable {
             ], level: "WARN")
             throw Failure.inspection(url.path)
         }
-        let writers = Self.writerProcesses(in: result.stdoutText,
+        var writers = Self.writerProcesses(in: result.stdoutText,
                                            ownPID: ProcessInfo.processInfo.processIdentifier,
                                            mode: mode)
+        if directory || isSocket {
+            let socketHolders = try await detectUnixSocketProcesses(at: url,
+                                                                    excludingRootEntries: excludingRootEntries)
+            writers = Self.mergingWriterProcesses(writers, socketHolders)
+        }
         guard writers.isEmpty else {
             switch mode {
             case .writersOnly:
@@ -537,6 +550,56 @@ struct DataOperationSafety: Sendable {
                 throw Failure.volumeHolders(url.path, writers)
             }
         }
+    }
+
+    /// 补充探测绑定在目标目录树下的活跃 Unix domain socket（`S_IFSOCK`）持有进程。
+    ///
+    /// macOS 上 `lsof +D` / `+f` 仅按常规 vnode 匹配文件，不会列出活跃的 `AF_UNIX` 套接字；
+    /// `lsof -nP -U -F pcftan` 直接查询内核 socket 表（通常约 50 ms），无需遍历目录。
+    private func detectUnixSocketProcesses(at inspected: URL,
+                                           excludingRootEntries: Set<String>) async throws -> [WriterProcess] {
+        let result = try await runner.run(executable: "/usr/sbin/lsof",
+            arguments: ["-nP", "-U", "-F", "pcftan"], timeout: 30)
+        let unexplained = Self.unexplainedLsofDiagnostics(in: result.stderrText, root: inspected,
+                                                          excludingRootEntries: excludingRootEntries)
+        func boundedDiagnostic(_ lines: [String]) -> String {
+            let joined = lines.joined(separator: "\n")
+            guard joined.count > 512 else { return joined }
+            return String(joined.prefix(512)) + "…"
+        }
+        let permissionLines = unexplained.filter {
+            let lower = $0.lowercased()
+            return lower.contains("permission denied") || lower.contains("operation not permitted")
+        }
+        if !permissionLines.isEmpty {
+            let failingPath = permissionLines.compactMap(Self.lsofWarningTargetPath(in:)).first ?? inspected.path
+            AppLogger.shared.logContext("Unix socket 占用检查被拒绝访问", details: [
+                ("path", inspected.path),
+                ("failing_path", failingPath),
+                ("status", String(result.status)),
+                ("stderr", boundedDiagnostic(unexplained))
+            ], level: "WARN")
+            throw Failure.accessDenied(failingPath)
+        }
+        guard !result.timedOut else {
+            AppLogger.shared.logContext("Unix socket 占用检查超时", details: [
+                ("path", inspected.path),
+                ("status", String(result.status)),
+                ("stderr", boundedDiagnostic(unexplained))
+            ], level: "WARN")
+            throw Failure.inspectionTimedOut(inspected.path)
+        }
+        guard [0, 1].contains(result.status), unexplained.isEmpty else {
+            AppLogger.shared.logContext("Unix socket 占用检查失败", details: [
+                ("path", inspected.path),
+                ("status", String(result.status)),
+                ("stderr", boundedDiagnostic(unexplained))
+            ], level: "WARN")
+            throw Failure.inspection(inspected.path)
+        }
+        return Self.unixSocketProcesses(in: result.stdoutText,
+                                        ownPID: ProcessInfo.processInfo.processIdentifier,
+                                        under: inspected.path)
     }
 
     static func unexplainedLsofDiagnostics(in stderr: String, root: URL,
@@ -710,6 +773,98 @@ struct DataOperationSafety: Sendable {
         }
         finishProcess()
         return result
+    }
+
+    /// 解析 `lsof -nP -U -F pcftan` 输出，仅提取类型为 `unix` 且绑定路径位于 `rootPath` 下的活跃进程。
+    ///
+    /// 活跃 Unix domain socket 表示仍有进程在该目录内提供或使用 IPC 通道，无论访问标记如何都视为占用。
+    static func unixSocketProcesses(in output: String, ownPID: Int32,
+                                    under rootPath: String,
+                                    pathLimit: Int = 3) -> [WriterProcess] {
+        let roots = Self.equivalentFilterRoots(for: rootPath)
+        var pid: Int32?, name: String?
+        var descriptor: String?, descriptorType: String?
+        var descriptorPaths: [String] = []
+        var matched = false
+        var paths: [String] = []
+        var result: [WriterProcess] = []
+
+        func pathMatches(_ value: String) -> Bool {
+            roots.contains { root in
+                root == "/" ? value.hasPrefix("/") : (value == root || value.hasPrefix(root + "/"))
+            }
+        }
+        func finishDescriptor() {
+            defer { descriptorPaths = [] }
+            guard descriptor != nil, descriptorType?.lowercased() == "unix" else { return }
+            let matching = descriptorPaths.filter(pathMatches)
+            guard !matching.isEmpty else { return }
+            matched = true
+            for path in matching where paths.count < pathLimit && !paths.contains(path) {
+                paths.append(path)
+            }
+        }
+        func finishProcess() {
+            finishDescriptor()
+            if let pid, pid != ownPID, matched {
+                result.append(WriterProcess(pid: pid, name: name ?? "", paths: paths))
+            }
+            paths = []
+        }
+        for line in output.split(separator: "\n") {
+            guard let marker = line.first else { continue }
+            let value = String(line.dropFirst())
+            switch marker {
+            case "p":
+                finishProcess()
+                pid = Int32(value); name = nil; descriptor = nil; descriptorType = nil
+                matched = false
+            case "c": name = value
+            case "f":
+                finishDescriptor()
+                descriptor = value; descriptorType = nil
+            case "t": descriptorType = value
+            case "n": descriptorPaths.append(value)
+            default: break
+            }
+        }
+        finishProcess()
+        return result
+    }
+
+    /// 按 PID 合并常规句柄占用与 Unix socket 占用，保留顺序并去重路径。
+    static func mergingWriterProcesses(_ primary: [WriterProcess], _ additional: [WriterProcess],
+                                       pathLimit: Int = 3) -> [WriterProcess] {
+        guard !additional.isEmpty else { return primary }
+        guard !primary.isEmpty else { return additional }
+        var merged = primary
+        var indexByPID: [Int32: Int] = [:]
+        for (index, process) in merged.enumerated() {
+            indexByPID[process.pid] = index
+        }
+        for candidate in additional {
+            if let existingIndex = indexByPID[candidate.pid] {
+                let existing = merged[existingIndex]
+                var combinedPaths = existing.paths
+                for path in candidate.paths where combinedPaths.count < pathLimit && !combinedPaths.contains(path) {
+                    combinedPaths.append(path)
+                }
+                let resolvedName = existing.name.isEmpty ? candidate.name : existing.name
+                merged[existingIndex] = WriterProcess(
+                    pid: existing.pid,
+                    name: resolvedName,
+                    paths: combinedPaths,
+                    parentPID: existing.parentPID ?? candidate.parentPID,
+                    parentName: existing.parentName ?? candidate.parentName,
+                    parentIsApplication: existing.parentIsApplication || candidate.parentIsApplication,
+                    startTime: existing.startTime ?? candidate.startTime
+                )
+            } else {
+                indexByPID[candidate.pid] = merged.count
+                merged.append(candidate)
+            }
+        }
+        return merged
     }
 
     /// `lsof` 输出 POSIX 真实路径（如 `/private/tmp/...`），而 `URL.standardizedFileURL`

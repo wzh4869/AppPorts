@@ -52,6 +52,7 @@ extension DataDirsView {
         let app = selectedTab == .appDirs ? selectedApp : nil
         let name = app?.displayName ?? item.name
         let bundleID = app.flatMap { (try? resolveRealAppURL($0)).flatMap { CodeSigner.bundleIdentifier(at: $0) } }
+            ?? item.associatedBundleIdentifier
         let wholeWeChatAccount = selectedWeChatPolicy.isAccount(item.path)
         let preparation = retrying == nil
             ? appDataPreparation(for: app, destination: dest, splitMode: wholeWeChatAccount ? false : nil)
@@ -274,6 +275,7 @@ extension DataDirsView {
             return
         }
         var actions: [WarningAction] = []
+        let occupiedPath = DataOperationIssue.occupiedPath(error)
         if DataOperationIssue.needsAccessPermission(error) {
             actions.append(WarningAction("访问权限设置".localized) {
                 if let retryToken, !MigrationTaskCenter.shared.canRetry(retryToken) { return }
@@ -282,7 +284,15 @@ extension DataDirsView {
                 presentAPFSFailure(error, item: item, retryToken: retryToken, retry: retry)
             })
         }
-        actions.append(WarningAction("重试".localized, style: .preferred, handler: retry))
+        if let occupiedPath {
+            actions.append(WarningAction("处理占用进程并重试".localized, style: .preferred) {
+                if let retryToken, !MigrationTaskCenter.shared.canRetry(retryToken) { return }
+                guardNoWriters(at: URL(fileURLWithPath: occupiedPath)) {
+                    retry()
+                }
+            })
+        }
+        actions.append(WarningAction("重试".localized, style: occupiedPath == nil ? .preferred : .normal, handler: retry))
         confirmRequest = WarningSheetRequest(title: "数据操作未完成".localized, tint: .orange,
             intro: error.localizedDescription, cancelTitle: "稍后".localized, actions: actions)
     }

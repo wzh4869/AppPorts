@@ -38,8 +38,28 @@ struct WriterResolutionSheet: View {
     /// 当全部占用进程都归属同一个顶层 `.app` 应用（或刚被该父进程重启）时，
     /// 优先将正常退出主应用设为默认操作，避免先对子进程走强制结束流程。
     private var prefersQuittingSingleParentApp: Bool {
-        manageableParentApps.count == 1
-            && (restarted || all.allSatisfy { $0.isManagedByAnotherProcess && $0.parentIsApplication })
+        Self.prefersQuittingSingleParent(in: all, includeNonApplicationParents: restarted)
+    }
+
+    /// 存在多个顶层父应用，或同时混有顶层父应用与独立后台进程（如 detached `pac-rpc`）时，
+    /// 提供一键退出全部的默认操作，避免用户需要分批处理。
+    private var prefersQuittingAll: Bool {
+        Self.needsQuitAllAction(in: all, includeNonApplicationParents: restarted)
+    }
+
+    static func prefersQuittingSingleParent(in processes: [WriterProcess],
+                                            includeNonApplicationParents: Bool) -> Bool {
+        let parents = quitCandidateParents(in: processes, includeNonApplicationParents: includeNonApplicationParents)
+        return parents.count == 1
+            && (includeNonApplicationParents
+                || processes.allSatisfy { $0.isManagedByAnotherProcess && $0.parentIsApplication })
+    }
+
+    static func needsQuitAllAction(in processes: [WriterProcess],
+                                   includeNonApplicationParents: Bool) -> Bool {
+        let parents = quitCandidateParents(in: processes, includeNonApplicationParents: includeNonApplicationParents)
+        guard !parents.isEmpty else { return false }
+        return !prefersQuittingSingleParent(in: processes, includeNonApplicationParents: includeNonApplicationParents)
     }
 
     static func quitCandidateParents(in processes: [WriterProcess],
@@ -119,6 +139,9 @@ struct WriterResolutionSheet: View {
             }
             if !manageableParentApps.isEmpty {
                 HStack(spacing: 8) {
+                    if prefersQuittingAll {
+                        quitAllButton
+                    }
                     ForEach(manageableParentApps, id: \.self) { parent in
                         quitParentButton(named: parent, isDefault: prefersQuittingSingleParentApp)
                     }
@@ -195,6 +218,15 @@ struct WriterResolutionSheet: View {
         }
     }
 
+    private var quitAllButton: some View {
+        Button("一键退出全部并继续".localized) {
+            actionTask?.cancel()
+            actionTask = Task { await quitAllAndRetry() }
+        }
+        .disabled(busy)
+        .keyboardShortcut(.defaultAction)
+    }
+
     @ViewBuilder
     private var terminateSelectedButton: some View {
         let button = Button(busy ? "正在结束…".localized : "结束所选并继续".localized) {
@@ -202,11 +234,75 @@ struct WriterResolutionSheet: View {
             actionTask = Task { await terminateSelected() }
         }
         .disabled(busy || selection.isEmpty)
-        if prefersQuittingSingleParentApp {
+        if prefersQuittingSingleParentApp || prefersQuittingAll {
             button
         } else {
             button.keyboardShortcut(.defaultAction)
         }
+    }
+
+    /// 混合占用场景（多应用或 `.app` + 独立后台进程）的一键清理：
+    /// 先请所有顶层父应用正常退出（保留未保存文档确认），同时结束不归属这些父应用的独立进程，再轮询复检。
+    private func quitAllAndRetry() async {
+        busy = true
+        errorMessage = nil
+        defer {
+            busy = false
+            actionTask = nil
+        }
+        let previousPIDs = Set(all.map(\.pid))
+        let parentNames = manageableParentApps
+        var signaledParentPIDs: Set<Int32> = []
+        for parentName in parentNames {
+            for pid in Self.parentPIDsToQuit(named: parentName, in: all) where pid != 1 && signaledParentPIDs.insert(pid).inserted {
+                if let app = NSRunningApplication(processIdentifier: pid), app.terminate() {
+                    continue
+                }
+                if kill(pid, SIGTERM) != 0, errno != ESRCH {
+                    AppLogger.shared.logContext("一键退出父应用失败", details: [
+                        ("parent", parentName), ("pid", String(pid)), ("errno", String(errno))
+                    ], level: "WARN")
+                }
+            }
+        }
+        let standaloneTargets = all.filter { process in
+            guard let parentPID = process.parentPID, signaledParentPIDs.contains(parentPID) else { return true }
+            return false
+        }
+        if !standaloneTargets.isEmpty {
+            _ = await DataOperationSafety.terminate(processes: standaloneTargets)
+            guard !Task.isCancelled else { return }
+        }
+        var still: [WriterProcess] = []
+        for _ in 0..<10 {
+            guard !Task.isCancelled else { return }
+            let safety = DataOperationSafety()
+            do {
+                still = try await safety.detectWriterProcessesForOperation(at: URL(fileURLWithPath: targetPath))
+            } catch {
+                guard !Task.isCancelled else { return }
+                errorMessage = "无法检查目录是否被占用，已停止操作：".localized + targetPath
+                return
+            }
+            guard !Task.isCancelled else { return }
+            if still.isEmpty { break }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+        guard !Task.isCancelled else { return }
+        guard still.isEmpty else {
+            remaining = still
+            selection = Set(still.map(\.pid))
+            let restartedNow = !Set(still.map(\.pid)).isSubset(of: previousPIDs)
+            restarted = restartedNow
+            errorMessage = restartedNow ? nil : "退出后目录仍被占用，请手动确认相关应用已经关闭。".localized
+            return
+        }
+        AppLogger.shared.logContext("一键退出全部占用进程后目录已空闲", details: [
+            ("path", targetPath),
+            ("parents", parentNames.joined(separator: ",")),
+            ("standalone_killed", String(standaloneTargets.count))
+        ])
+        onFinished(true)
     }
 
     /// 退出父应用后再复检。只结束父进程本身，不再顺手杀它拉起的子进程。
