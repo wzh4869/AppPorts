@@ -332,7 +332,6 @@ final class MigrationTaskCenter: ObservableObject {
             jobs.append(job)
         }
         if status == .running, job.startedAt == nil { job.markStarted() }
-        let previousStatus = job.status
         job.status = status
         job.message = message
         job.observedResult = result
@@ -343,9 +342,9 @@ final class MigrationTaskCenter: ObservableObject {
         job.finishedAt = status.isFinished ? ProcessInfo.processInfo.systemUptime : nil
         persistHistory()
         objectWillChange.send()
-        if previousStatus != status, status == .completed || status == .attention {
-            notificationService?.notify(job: job)
-        }
+        // Observed update-guardian tasks deliver their own notifications directly from
+        // ShipItRecoveryMonitor via UpdateGuardianNotificationService so headless runs
+        // notify immediately and reopening the GUI never fires stale duplicate alerts.
         return job
     }
 

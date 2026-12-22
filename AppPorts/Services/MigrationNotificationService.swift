@@ -3,6 +3,10 @@ import Combine
 import Foundation
 import UserNotifications
 
+extension Notification.Name {
+    static let appPortsOpenAppsTab = Notification.Name("AppPorts.openAppsTab")
+}
+
 /// 通知底层投递抽象，便于单元测试验证规则而不触碰系统通知中心。
 protocol MigrationNotificationDelivering: Sendable {
     func authorizationStatus() async -> MigrationNotificationService.AuthorizationStatus
@@ -42,11 +46,15 @@ final class MigrationNotificationService: NSObject, ObservableObject {
     private let defaults: UserDefaults
     private let deliverer: any MigrationNotificationDelivering
     private let openJobHandler: @MainActor (UUID) -> Void
+    private let openObservedUpdateTaskHandler: @MainActor (String?) -> Void
+    private let openAppsTabHandler: @MainActor () -> Void
 
     init(
         defaults: UserDefaults = .standard,
         deliverer: (any MigrationNotificationDelivering)? = nil,
-        openJobHandler: (@MainActor (UUID) -> Void)? = nil
+        openJobHandler: (@MainActor (UUID) -> Void)? = nil,
+        openObservedUpdateTaskHandler: (@MainActor (String?) -> Void)? = nil,
+        openAppsTabHandler: (@MainActor () -> Void)? = nil
     ) {
         self.defaults = defaults
         self.deliverer = deliverer ?? SystemMigrationNotificationDeliverer()
@@ -60,6 +68,24 @@ final class MigrationNotificationService: NSObject, ObservableObject {
                 center.detailID = nil
                 center.showsList = true
             }
+        }
+        self.openObservedUpdateTaskHandler = openObservedUpdateTaskHandler ?? { observedKey in
+            NSApp.activate(ignoringOtherApps: true)
+            AppDelegate.bringMainWindowToFront()
+            ShipItTaskObserver.shared.refresh()
+            let center = MigrationTaskCenter.shared
+            if let observedKey,
+               let job = center.jobs.first(where: { $0.observedKey == observedKey }) {
+                center.openJobDetail(job)
+            } else {
+                center.detailID = nil
+                center.showsList = true
+            }
+        }
+        self.openAppsTabHandler = openAppsTabHandler ?? {
+            NSApp.activate(ignoringOtherApps: true)
+            AppDelegate.bringMainWindowToFront()
+            NotificationCenter.default.post(name: .appPortsOpenAppsTab, object: nil)
         }
         super.init()
     }
@@ -209,6 +235,15 @@ extension MigrationNotificationService: UNUserNotificationCenterDelegate {
            let jobID = UUID(uuidString: rawID) {
             Task { @MainActor in
                 self.openJobHandler(jobID)
+            }
+        } else if (userInfo["kind"] as? String) == UpdateGuardianNotificationService.notificationKind {
+            let observedKey = userInfo[UpdateGuardianNotificationService.observedKeyUserInfoKey] as? String
+            Task { @MainActor in
+                self.openObservedUpdateTaskHandler(observedKey)
+            }
+        } else if (userInfo["kind"] as? String) == UpdateGuardianNotificationService.pendingMoveOutNotificationKind {
+            Task { @MainActor in
+                self.openAppsTabHandler()
             }
         } else if (userInfo["kind"] as? String) == RemountNotificationService.notificationKind {
             Task { @MainActor in
@@ -725,5 +760,205 @@ private struct SystemRemountNotificationDeliverer: RemountNotificationDelivering
     func removeDelivered(identifiers: [String]) async {
         guard SystemMigrationNotificationDeliverer.canUseUserNotifications else { return }
         UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: identifiers)
+    }
+}
+
+// MARK: - Update Guardian System Notifications (Main App & Headless --update-agent)
+
+/// Abstraction for delivering update-guardian outcome notifications from either
+/// the GUI app or the headless `--update-agent` LaunchAgent.
+protocol UpdateGuardianNotificationDelivering: Sendable {
+    func authorizationStatus() async -> MigrationNotificationService.AuthorizationStatus
+    func requestAuthorization() async -> Bool
+    func deliver(_ payload: UpdateGuardianNotificationService.Payload) async throws
+}
+
+/// Sends macOS system notifications for terminal update-guardian outcomes
+/// (recovery succeeded, rollback completed, or recovery/rollback needs attention).
+/// Works identically from the GUI and the headless `--update-agent` LaunchAgent
+/// (bounded timeout, never prompting for authorization in headless mode).
+final class UpdateGuardianNotificationService: Sendable {
+    static let shared = UpdateGuardianNotificationService()
+    static let enabledDefaultsKey = "updateGuardianSystemNotificationsEnabled"
+    static let notificationKind = "update-guardian"
+    static let pendingMoveOutNotificationKind = "update-guardian-pending-moveout"
+    static let observedKeyUserInfoKey = "observedKey"
+
+    enum Outcome: Equatable, Sendable {
+        case recovered
+        case rolledBack
+        case attention
+        case pendingMoveOut
+    }
+
+    struct Payload: Equatable, Sendable {
+        let identifier: String
+        let observedKey: String
+        let title: String
+        let body: String
+        let outcome: Outcome
+    }
+
+    private let deliverer: any UpdateGuardianNotificationDelivering
+    private let isEnabledProvider: @Sendable () -> Bool
+
+    init(
+        deliverer: (any UpdateGuardianNotificationDelivering)? = nil,
+        isEnabledProvider: (@Sendable () -> Bool)? = nil
+    ) {
+        self.deliverer = deliverer ?? SystemUpdateGuardianNotificationDeliverer()
+        self.isEnabledProvider = isEnabledProvider ?? {
+            UserDefaults.standard.object(forKey: Self.enabledDefaultsKey) as? Bool ?? true
+        }
+    }
+
+    static func summarizeDetail(_ detail: String?) -> String? {
+        guard let detail else { return nil }
+        let firstLine = detail
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first(where: { !$0.isEmpty })
+        guard let firstLine, !firstLine.isEmpty else { return nil }
+        let limit = 120
+        guard firstLine.count > limit else { return firstLine }
+        return String(firstLine.prefix(limit)) + "…"
+    }
+
+    static func makePayload(
+        observedKey: String,
+        appName: String,
+        outcome: Outcome,
+        detail: String?
+    ) -> Payload {
+        let summary = summarizeDetail(detail)
+        let title: String
+        let body: String
+        switch outcome {
+        case .recovered:
+            title = "应用更新已接手完成".localized
+            body = String(format: "「%@」已自动完成更新恢复。".localized, appName)
+        case .rolledBack:
+            title = "应用更新已回退".localized
+            if let summary {
+                body = "\(appName)\n\(summary)"
+            } else {
+                body = String(format: "「%@」已回退到更新前版本。".localized, appName)
+            }
+        case .attention:
+            title = "应用更新需要处理".localized
+            if let summary {
+                body = "\(appName)\n\(summary)"
+            } else {
+                body = String(format: "「%@」的自动更新恢复未完成，请打开 AppPorts 查看或回退。".localized, appName)
+            }
+        case .pendingMoveOut:
+            title = "检测到本机新版应用".localized
+            if let summary {
+                body = String(format: "「%@」（%@）已安装在本机，可打开 AppPorts 重新迁出至外置存储。".localized, appName, summary)
+            } else {
+                body = String(format: "「%@」的新版本已安装在本机，可打开 AppPorts 重新迁出至外置存储。".localized, appName)
+            }
+        }
+        return Payload(
+            identifier: "appports-update-guardian-\(observedKey)",
+            observedKey: observedKey,
+            title: title,
+            body: body,
+            outcome: outcome
+        )
+    }
+
+    func notify(
+        observedKey: String,
+        appName: String,
+        outcome: Outcome,
+        detail: String?,
+        allowsAuthorizationPrompt: Bool
+    ) async {
+        guard isEnabledProvider() else { return }
+        guard await ensureAuthorized(allowsPrompt: allowsAuthorizationPrompt) else { return }
+        let payload = Self.makePayload(
+            observedKey: observedKey,
+            appName: appName,
+            outcome: outcome,
+            detail: detail
+        )
+        await deliverBounded(payload)
+    }
+
+    private func ensureAuthorized(allowsPrompt: Bool) async -> Bool {
+        let status = await deliverer.authorizationStatus()
+        switch status {
+        case .authorized:
+            return true
+        case .notDetermined:
+            guard allowsPrompt else { return false }
+            return await deliverer.requestAuthorization()
+        case .denied, .unavailable:
+            return false
+        }
+    }
+
+    /// Ensures notification XPC never hangs a headless `--update-agent` shutdown.
+    private func deliverBounded(_ payload: Payload, timeoutNanoseconds: UInt64 = 3_000_000_000) async {
+        let deliverer = self.deliverer
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask {
+                do {
+                    try await deliverer.deliver(payload)
+                } catch {
+                    AppLogger.shared.logError("发送更新守护系统通知失败", error: error)
+                }
+            }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: timeoutNanoseconds)
+            }
+            await group.next()
+            group.cancelAll()
+        }
+    }
+}
+
+private struct SystemUpdateGuardianNotificationDeliverer: UpdateGuardianNotificationDelivering {
+    func authorizationStatus() async -> MigrationNotificationService.AuthorizationStatus {
+        guard SystemMigrationNotificationDeliverer.canUseUserNotifications else { return .unavailable }
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        switch settings.authorizationStatus {
+        case .authorized, .provisional, .ephemeral:
+            return .authorized
+        case .denied:
+            return .denied
+        case .notDetermined:
+            return .notDetermined
+        @unknown default:
+            return .notDetermined
+        }
+    }
+
+    func requestAuthorization() async -> Bool {
+        guard SystemMigrationNotificationDeliverer.canUseUserNotifications else { return false }
+        do {
+            return try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+        } catch {
+            AppLogger.shared.logError("请求系统通知权限失败", error: error)
+            return false
+        }
+    }
+
+    func deliver(_ payload: UpdateGuardianNotificationService.Payload) async throws {
+        guard SystemMigrationNotificationDeliverer.canUseUserNotifications else { return }
+        let content = UNMutableNotificationContent()
+        content.title = payload.title
+        content.body = payload.body
+        content.sound = .default
+        let kind = payload.outcome == .pendingMoveOut
+            ? UpdateGuardianNotificationService.pendingMoveOutNotificationKind
+            : UpdateGuardianNotificationService.notificationKind
+        content.userInfo = [
+            "kind": kind,
+            UpdateGuardianNotificationService.observedKeyUserInfoKey: payload.observedKey
+        ]
+        let request = UNNotificationRequest(identifier: payload.identifier, content: content, trigger: nil)
+        try await UNUserNotificationCenter.current().add(request)
     }
 }

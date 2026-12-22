@@ -70,6 +70,7 @@ final class ShipItUpdateRecovery: @unchecked Sendable {
     let directory: URL
     let launchLocks: URL
     let operationLock: OperationLock
+    let ejectionPauses: DiskEjectionPauseStore
     let validate: @Sendable (URL, String) throws -> Void
     let busy: @Sendable (String, URL) async throws -> Activity
     let refresh: @Sendable (AppSearchRecord) async throws -> Void
@@ -84,8 +85,9 @@ final class ShipItUpdateRecovery: @unchecked Sendable {
          directory: URL = WriterAdmission.defaultDataDirectory.appendingPathComponent("shipit-recovery"),
          launchLocks: URL = ApplicationLaunchGate.defaultDirectory,
          operationLock: OperationLock = OperationLock(),
+         ejectionPauses: DiskEjectionPauseStore? = nil,
          validate: @escaping @Sendable (URL, String) throws -> Void = { try ShipItUpdateRecovery.validateApplication(at: $0, identifier: $1) },
-         busy: @escaping @Sendable (String, URL) async throws -> Activity = { try await ShipItUpdateRecovery.activity(identifier: $0, target: $1) },
+         busy: (@Sendable (String, URL) async throws -> Activity)? = nil,
          refresh: @escaping @Sendable (AppSearchRecord) async throws -> Void = { try await ShipItUpdateRecovery.refreshPortal($0) },
          launch: @escaping @Sendable (URL) async throws -> Void = { try await ShipItUpdateRecovery.launchApplication(at: $0) },
          sameDeveloper: @escaping @Sendable (URL, URL) throws -> Void = { try ShipItUpdateRecovery.requireSameDeveloper(old: $0, new: $1) },
@@ -94,7 +96,12 @@ final class ShipItUpdateRecovery: @unchecked Sendable {
          stopInstaller: @escaping @Sendable (Candidate) throws -> Void = { try ShipItUpdateRecovery.stopInstallerJob($0) }) {
         self.records = records; self.caches = caches; self.directory = directory
         self.launchLocks = launchLocks; self.operationLock = operationLock
-        self.validate = validate; self.busy = busy; self.refresh = refresh; self.launch = launch
+        self.ejectionPauses = ejectionPauses ?? DiskEjectionPauseStore(directory: directory.deletingLastPathComponent())
+        self.validate = validate
+        self.busy = busy ?? { identifier, target in
+            try await ShipItUpdateRecovery.activity(identifier: identifier, target: target, cacheDirectory: caches)
+        }
+        self.refresh = refresh; self.launch = launch
         self.sameDeveloper = sameDeveloper; self.quit = quit; self.clearInstallerState = clearInstallerState
         self.stopInstaller = stopInstaller
     }
@@ -122,6 +129,7 @@ final class ShipItUpdateRecovery: @unchecked Sendable {
             case alreadyCompleted = "already_completed"
             case notNewerThanTarget = "not_newer_than_target"
             case rollbackPending = "rollback_pending"
+            case volumeEjectionPaused = "volume_ejection_paused"
         }
 
         let bundleIdentifier: String
@@ -139,16 +147,35 @@ final class ShipItUpdateRecovery: @unchecked Sendable {
             .compactMap(\.targetBundleIdentifier).filter(Self.validIdentifier))
     }
 
-    func candidates() throws -> [Candidate] {
-        try scanCandidates().candidates
+    func isVolumePausedOrUnmounting(
+        volumeUUID: String?,
+        externalPath: String,
+        excludedVolumePaths: Set<String> = []
+    ) -> Bool {
+        if excludedVolumePaths.contains(where: { DiskEjectionController.path(externalPath, isWithin: $0) }) {
+            return true
+        }
+        do {
+            return try ejectionPauses.snapshot().blocks(
+                volumeUUIDs: [volumeUUID],
+                paths: [externalPath]
+            )
+        } catch {
+            AppLogger.shared.logError("读取外盘弹出暂停状态失败，已保守暂停更新守护操作", error: error)
+            return true
+        }
     }
 
-    func scanCandidates() throws -> CandidateScan {
+    func candidates(excludedVolumePaths: Set<String> = []) throws -> [Candidate] {
+        try scanCandidates(excludedVolumePaths: excludedVolumePaths).candidates
+    }
+
+    func scanCandidates(excludedVolumePaths: Set<String> = []) throws -> CandidateScan {
         var result: [Candidate] = []
         var skips: [SkipObservation] = []
         for record in try records.records() {
             do {
-                switch try inspectInstallation(for: record) {
+                switch try inspectInstallation(for: record, excludedVolumePaths: excludedVolumePaths) {
                 case .none:
                     continue
                 case .skipped(let skip):
@@ -198,7 +225,7 @@ final class ShipItUpdateRecovery: @unchecked Sendable {
         return found
     }
 
-    private func inspectInstallation(for record: AppSearchRecord) throws -> InspectionResult {
+    private func inspectInstallation(for record: AppSearchRecord, excludedVolumePaths: Set<String> = []) throws -> InspectionResult {
         guard !record.isRestored, record.expectsLocalEntry,
               let identifier = record.targetBundleIdentifier, Self.validIdentifier(identifier),
               let uuid = record.volumeUUID, !uuid.isEmpty else { return .none }
@@ -207,6 +234,9 @@ final class ShipItUpdateRecovery: @unchecked Sendable {
         let cache = caches.appendingPathComponent(identifier + ".ShipIt")
         let state = cache.appendingPathComponent("ShipItState.plist")
         let log = cache.appendingPathComponent("ShipIt_stderr.log")
+        if isVolumePausedOrUnmounting(volumeUUID: uuid, externalPath: target.path, excludedVolumePaths: excludedVolumePaths) {
+            return skipIfActive(identifier: identifier, cache: cache, reason: .volumeEjectionPaused)
+        }
         guard AppPortalMaintenance.entries(at: local).contains(where: { Self.pathsMatch($0.externalURL.path, target.path) }) else {
             return skipIfActive(identifier: identifier, cache: cache, reason: .portalMismatch)
         }
@@ -384,6 +414,9 @@ final class ShipItUpdateRecovery: @unchecked Sendable {
         defer { lock?.release() }
         guard !hasRollbackRequest(candidate) else { return false }
         try lock?.recheckWriterAdmission()
+        if isVolumePausedOrUnmounting(volumeUUID: candidate.record.volumeUUID, externalPath: candidate.record.externalPath) {
+            throw DiskEjectionError.paused
+        }
         guard try matchingInstallation(candidate) != nil else { return false }
         let activity = try await busy(candidate.request.bundleIdentifier, candidate.request.targetBundleURL)
         guard activity != .updaterRunning else { return false }
@@ -422,6 +455,9 @@ final class ShipItUpdateRecovery: @unchecked Sendable {
         let reacquired = operationLock.freshInstance()
         guard reacquired.tryAcquire() else { return false }
         lock = reacquired
+        if isVolumePausedOrUnmounting(volumeUUID: candidate.record.volumeUUID, externalPath: candidate.record.externalPath) {
+            throw DiskEjectionError.paused
+        }
         guard let handled = try matchingInstallation(candidate),
               try ownsInstalledTarget(candidate) else { return false }
         guard try await busy(candidate.request.bundleIdentifier, candidate.request.targetBundleURL) != .updaterRunning else { return false }
@@ -542,6 +578,9 @@ final class ShipItUpdateRecovery: @unchecked Sendable {
         await report(.switching)
         try Task.checkCancellation()
         try operationLock.recheckWriterAdmission()
+        if isVolumePausedOrUnmounting(volumeUUID: candidate.record.volumeUUID, externalPath: candidate.record.externalPath) {
+            throw DiskEjectionError.paused
+        }
         guard try matchingInstallation(candidate) != nil else { return false }
         let flags: UInt32
         if let old = receipt.replacement {
@@ -572,12 +611,19 @@ final class ShipItUpdateRecovery: @unchecked Sendable {
     }
 
     static func isNewer(update new: SignatureAppVersion, than old: SignatureAppVersion) -> Bool {
-        for pair in [(new.shortVersion, old.shortVersion), (new.buildVersion, old.buildVersion)] {
-            guard let left = pair.0, let right = pair.1,
+        let newShort = new.shortVersion?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let oldShort = old.shortVersion?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let hasNewShort = newShort.map { !$0.isEmpty } ?? false
+        let hasOldShort = oldShort.map { !$0.isEmpty } ?? false
+        if hasNewShort || hasOldShort {
+            guard let left = newShort, !left.isEmpty,
+                  let right = oldShort, !right.isEmpty,
                   let comparison = compareVersion(left, right) else { return false }
             if comparison != .orderedSame { return comparison == .orderedDescending }
         }
-        return false
+        guard let left = new.buildVersion, let right = old.buildVersion,
+              let comparison = compareVersion(left, right) else { return false }
+        return comparison == .orderedDescending
     }
 
     private static func isNewer(_ candidate: Candidate) -> Bool {
@@ -588,16 +634,95 @@ final class ShipItUpdateRecovery: @unchecked Sendable {
         return isNewer(update: new, than: old)
     }
 
+    private static let compactPrereleaseTags: Set<String> = [
+        "a", "alpha", "b", "beta", "rc", "pre", "preview", "dev", "canary", "nightly", "insider", "insiders"
+    ]
+
+    private static func prereleaseRank(for tag: String) -> Int? {
+        switch tag.lowercased() {
+        case "dev", "nightly", "canary": return 10
+        case "a", "alpha": return 20
+        case "b", "beta": return 30
+        case "pre", "preview": return 40
+        case "rc": return 50
+        default: return nil
+        }
+    }
+
+    private static func decomposePrerelease(_ value: String) -> (rank: Int?, rest: String) {
+        let scalars = value.unicodeScalars
+        var index = scalars.startIndex
+        while index < scalars.endIndex,
+              scalars[index].isASCII,
+              (scalars[index].value >= 65 && scalars[index].value <= 90)
+                || (scalars[index].value >= 97 && scalars[index].value <= 122) {
+            index = scalars.index(after: index)
+        }
+        let tag = String(scalars[..<index])
+        guard let rank = prereleaseRank(for: tag) else { return (nil, value) }
+        var restStart = index
+        if restStart < scalars.endIndex,
+           scalars[restStart] == "." || scalars[restStart] == "-" || scalars[restStart] == "_" {
+            restStart = scalars.index(after: restStart)
+        }
+        return (rank, String(scalars[restStart...]))
+    }
+
+    private static func comparePrerelease(_ left: String, _ right: String) -> ComparisonResult {
+        let lhs = decomposePrerelease(left)
+        let rhs = decomposePrerelease(right)
+        if let lhsRank = lhs.rank, let rhsRank = rhs.rank {
+            if lhsRank != rhsRank { return lhsRank > rhsRank ? .orderedDescending : .orderedAscending }
+            if lhs.rest.isEmpty && rhs.rest.isEmpty { return .orderedSame }
+            if lhs.rest.isEmpty { return .orderedAscending }
+            if rhs.rest.isEmpty { return .orderedDescending }
+            return lhs.rest.compare(rhs.rest, options: [.numeric, .caseInsensitive])
+        }
+        return left.compare(right, options: [.numeric, .caseInsensitive])
+    }
+
     static func compareVersion(_ left: String, _ right: String) -> ComparisonResult? {
+        func parseNumericSegments(_ text: Substring) -> [Int]? {
+            guard !text.isEmpty else { return nil }
+            let rawSegments = text.split(separator: ".", omittingEmptySubsequences: false)
+            guard rawSegments.allSatisfy({ !$0.isEmpty && $0.allSatisfy({ $0.isASCII && $0.isNumber }) }) else { return nil }
+            let numbers = rawSegments.compactMap { Int($0) }
+            guard numbers.count == rawSegments.count else { return nil }
+            return numbers
+        }
+
         func parts(_ value: String) -> ([Int], String?)? {
-            let core = value.split(separator: "+", maxSplits: 1).first.map(String.init) ?? ""
-            let parts = core.split(separator: "-", maxSplits: 1, omittingEmptySubsequences: false)
-            guard let first = parts.first, !first.isEmpty,
-                  first.split(separator: ".", omittingEmptySubsequences: false).allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }) else { return nil }
-            let suffix = parts.count == 2 ? String(parts[1]) : nil
-            guard suffix == nil || suffix?.isEmpty == false else { return nil }
-            let numbers = first.split(separator: ".").compactMap { Int($0) }
-            guard numbers.count == first.split(separator: ".").count else { return nil }
+            var core = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !core.isEmpty else { return nil }
+            if let plus = core.firstIndex(of: "+") {
+                core = String(core[..<plus])
+            }
+            guard !core.isEmpty else { return nil }
+            if let first = core.first, (first == "v" || first == "V"),
+               core.count >= 2 {
+                let second = core[core.index(after: core.startIndex)]
+                if second.isASCII && second.isNumber {
+                    core.removeFirst()
+                }
+            }
+            if let dash = core.firstIndex(of: "-") {
+                let first = core[..<dash]
+                let suffix = String(core[core.index(after: dash)...])
+                guard !suffix.isEmpty, let numbers = parseNumericSegments(first) else { return nil }
+                return (numbers, suffix)
+            }
+            if let numbers = parseNumericSegments(core[...]) {
+                return (numbers, nil)
+            }
+            // Compact prerelease forms without hyphen (e.g. "1.2.0b2", "1.2.0rc1", "1.2.0.beta.3").
+            guard let regex = try? NSRegularExpression(pattern: #"^([0-9]+(?:\.[0-9]+)*)\.?([A-Za-z]+(?:[._]?[0-9A-Za-z]+)*)$"#),
+                  let match = regex.firstMatch(in: core, range: NSRange(core.startIndex..., in: core)),
+                  let numRange = Range(match.range(at: 1), in: core),
+                  let tagRange = Range(match.range(at: 2), in: core),
+                  let numbers = parseNumericSegments(core[numRange]) else { return nil }
+            let suffix = String(core[tagRange])
+            let leadingLetters = String(suffix.prefix(while: { $0.isASCII && $0.isLetter })).lowercased()
+            guard compactPrereleaseTags.contains(leadingLetters) else { return nil }
             return (numbers, suffix)
         }
         guard let a = parts(left), let b = parts(right) else { return nil }
@@ -609,7 +734,7 @@ final class ShipItUpdateRecovery: @unchecked Sendable {
         case (nil, nil): return .orderedSame
         case (nil, _): return .orderedDescending
         case (_, nil): return .orderedAscending
-        case let (x?, y?): return x.compare(y, options: .numeric)
+        case let (x?, y?): return comparePrerelease(x, y)
         }
     }
 
@@ -749,15 +874,172 @@ final class ShipItUpdateRecovery: @unchecked Sendable {
         }
     }
 
-    static func activity(identifier: String, target: URL) async throws -> Activity {
-        // ShipIt is not an NSRunningApplication. Wait for all same-user installers conservatively.
-        let result = try await ProcessCommandRunner().run(executable: "/usr/bin/pgrep",
-            arguments: ["-u", String(getuid()), "-x", "ShipIt"], timeout: 5)
-        guard !result.timedOut, result.runningProcess == nil, [0, 1].contains(result.status) else {
+    enum ShipItProcessMatch: Equatable, Sendable {
+        case matchingTarget
+        case confirmedOtherApp
+        case unknown
+    }
+
+    private static let shipItIdentifierPattern = try! NSRegularExpression(
+        pattern: #"(?:^|[\s/])([A-Za-z0-9][A-Za-z0-9._-]*\.[A-Za-z0-9_-]+)\.ShipIt(?=$|[\s/])"#
+    )
+
+    static func classifyShipItProcess(
+        commandLine: String,
+        identifier: String,
+        target: URL,
+        cacheDirectory: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0],
+        bundleIdentifierReader: (URL) -> String? = { try? SignatureAppVersion.read(at: $0).bundleIdentifier }
+    ) -> ShipItProcessMatch {
+        let trimmed = commandLine.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return .unknown }
+
+        let targetIDLower = identifier.lowercased()
+        let expectedCacheDir = cacheDirectory.appendingPathComponent(identifier + ".ShipIt").standardizedFileURL.path
+        let resolvedCacheDir = cacheDirectory.appendingPathComponent(identifier + ".ShipIt").resolvingSymlinksInPath().standardizedFileURL.path
+        let targetPaths = Set([
+            target.standardizedFileURL.path,
+            target.resolvingSymlinksInPath().standardizedFileURL.path
+        ])
+
+        // 1. Check explicit target cache directory or target bundle path references first.
+        for candidatePath in Set([expectedCacheDir, resolvedCacheDir]) where !candidatePath.isEmpty {
+            if commandLineContainsPathPrefix(trimmed, path: candidatePath) {
+                return .matchingTarget
+            }
+        }
+        for targetPath in targetPaths where !targetPath.isEmpty {
+            if commandLineContainsPathPrefix(trimmed, path: targetPath) {
+                return .matchingTarget
+            }
+        }
+
+        // 2. Check enclosing host `.app` bundle at argv[0] (supports spaces in volume or app names).
+        var confirmedDifferentBundleID: String?
+        if let appBundlePath = enclosingAppBundlePath(in: trimmed) {
+            let appURL = URL(fileURLWithPath: appBundlePath)
+            let appCandidates = Set([
+                appURL.standardizedFileURL.path,
+                appURL.resolvingSymlinksInPath().standardizedFileURL.path
+            ])
+            if !appCandidates.isDisjoint(with: targetPaths) {
+                return .matchingTarget
+            }
+            if let observedID = bundleIdentifierReader(appURL)?.trimmingCharacters(in: .whitespacesAndNewlines),
+               !observedID.isEmpty {
+                if observedID.lowercased() == targetIDLower {
+                    return .matchingTarget
+                }
+                confirmedDifferentBundleID = observedID
+            }
+        }
+
+        // 3. Extract all `<bundleID>.ShipIt` tokens (Mach service label / cache folder name).
+        let matches = shipItIdentifierPattern.matches(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed))
+        var extractedIDs: [String] = []
+        for match in matches {
+            if let range = Range(match.range(at: 1), in: trimmed) {
+                extractedIDs.append(String(trimmed[range]))
+            }
+        }
+        if extractedIDs.contains(where: { $0.lowercased() == targetIDLower }) {
+            return .matchingTarget
+        }
+        if !extractedIDs.isEmpty || confirmedDifferentBundleID != nil {
+            return .confirmedOtherApp
+        }
+
+        // Fail-closed whenever process ownership cannot be positively attributed to another app.
+        return .unknown
+    }
+
+    private static func commandLineContainsPathPrefix(_ commandLine: String, path: String) -> Bool {
+        var searchStart = commandLine.startIndex
+        while let range = commandLine.range(of: path, range: searchStart..<commandLine.endIndex) {
+            let boundaryBefore = range.lowerBound == commandLine.startIndex
+                || commandLine[commandLine.index(before: range.lowerBound)].isWhitespace
+            let boundaryAfter = range.upperBound == commandLine.endIndex
+                || commandLine[range.upperBound] == "/"
+                || commandLine[range.upperBound].isWhitespace
+            if boundaryBefore && boundaryAfter { return true }
+            searchStart = range.upperBound
+        }
+        return false
+    }
+
+    private static func enclosingAppBundlePath(in commandLine: String) -> String? {
+        guard commandLine.hasPrefix("/"),
+              let contentsRange = commandLine.range(of: ".app/Contents/") else { return nil }
+        let appEnd = commandLine.index(contentsRange.lowerBound, offsetBy: 4)
+        return String(commandLine[..<appEnd])
+    }
+
+    static func activity(
+        identifier: String,
+        target: URL,
+        cacheDirectory: URL = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0],
+        runner: any ShellCommandRunning = ProcessCommandRunner(),
+        bundleIdentifierReader: (URL) -> String? = { try? SignatureAppVersion.read(at: $0).bundleIdentifier },
+        applicationRunningCheck: @escaping @Sendable (URL, String) async -> Bool = { target, identifier in
+            await MigrationApplicationState.isRunning(appURL: target, bundleIdentifier: identifier)
+        }
+    ) async throws -> Activity {
+        // ShipIt is not an NSRunningApplication. Fast-path idle when no ShipIt exists,
+        // otherwise attribute each PID via `ps` and fail closed on any unattributable process.
+        let pgrep = try await runner.run(
+            executable: "/usr/bin/pgrep",
+            arguments: ["-u", String(getuid()), "-x", "ShipIt"],
+            timeout: 5
+        )
+        guard !pgrep.timedOut, pgrep.runningProcess == nil, [0, 1].contains(pgrep.status) else {
             throw CocoaError(.executableRuntimeMismatch)
         }
-        if result.status == 0 { return .updaterRunning }
-        return await MigrationApplicationState.isRunning(appURL: target, bundleIdentifier: identifier) ? .applicationRunning : .idle
+        if pgrep.status == 0 {
+            let rawLines = pgrep.stdoutText
+                .split(whereSeparator: \.isNewline)
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            let pids = rawLines.compactMap { pid_t($0) }.filter { $0 > 0 }
+            guard !pids.isEmpty, pids.count == rawLines.count else {
+                return .updaterRunning
+            }
+            let ps = try await runner.run(
+                executable: "/bin/ps",
+                arguments: ["-ww", "-o", "pid=,args=", "-p", pids.map(String.init).joined(separator: ",")],
+                timeout: 5
+            )
+            guard !ps.timedOut, ps.runningProcess == nil else {
+                throw CocoaError(.executableRuntimeMismatch)
+            }
+            let stdoutTrimmed = ps.stdoutText.trimmingCharacters(in: .whitespacesAndNewlines)
+            let stderrTrimmed = ps.stderrText.trimmingCharacters(in: .whitespacesAndNewlines)
+            if ps.status == 1 && stdoutTrimmed.isEmpty && stderrTrimmed.isEmpty {
+                // Every ShipIt PID reported by pgrep exited before ps inspected it.
+            } else if ps.status == 0 {
+                for line in ps.stdoutText.split(whereSeparator: \.isNewline) {
+                    let entry = line.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !entry.isEmpty else { continue }
+                    guard let sep = entry.firstIndex(where: \.isWhitespace),
+                          pid_t(entry[..<sep]) != nil else {
+                        return .updaterRunning
+                    }
+                    let args = entry[sep...].trimmingCharacters(in: .whitespacesAndNewlines)
+                    let classification = classifyShipItProcess(
+                        commandLine: args,
+                        identifier: identifier,
+                        target: target,
+                        cacheDirectory: cacheDirectory,
+                        bundleIdentifierReader: bundleIdentifierReader
+                    )
+                    if classification != .confirmedOtherApp {
+                        return .updaterRunning
+                    }
+                }
+            } else {
+                throw CocoaError(.executableRuntimeMismatch)
+            }
+        }
+        return await applicationRunningCheck(target, identifier) ? .applicationRunning : .idle
     }
 
     static func requireSameDeveloper(old: URL, new: URL) throws {

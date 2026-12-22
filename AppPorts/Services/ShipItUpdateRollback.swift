@@ -41,13 +41,50 @@ extension ShipItUpdateRecovery {
     /// Save the user's choice before waiting for an operation slot or locating the old app.
     func requestRollback(_ candidate: Candidate) throws {
         try operationLock.recheckWriterAdmission()
+        if isVolumePausedOrUnmounting(volumeUUID: candidate.record.volumeUUID, externalPath: candidate.record.externalPath) {
+            throw DiskEjectionError.paused
+        }
         guard try records.records().contains(candidate.record),
               try hasRollbackRequest(candidate) || canStartRollback(candidate) else { throw RollbackError.changed }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try DurableFileIO.write(try JSONEncoder().encode(candidate), to: rollbackIntentURL(candidate))
     }
 
-    func pendingRollbacks() throws -> [PendingRollback] {
+    struct AttentionSummary: Identifiable, Equatable, Sendable {
+        let id: String
+        let observedKey: String
+        let appName: String
+        let externalPath: String
+        let volumeUUID: String?
+        let message: String
+        let isPendingRollback: Bool
+    }
+
+    struct RetainedBackup: Identifiable, Equatable, Sendable {
+        let id: String
+        let receiptKey: String
+        let appName: String
+        let bundleIdentifier: String
+        let version: String?
+        let backupURL: URL
+        let targetBundleURL: URL
+        let volumeUUID: String?
+        let backupIdentity: DataPathIdentity
+    }
+
+    enum BackupCleanupError: LocalizedError {
+        case busy, changed, targetMissing, rollbackActive
+        var errorDescription: String? {
+            switch self {
+            case .busy: return "其他操作正在使用应用记录，请稍后重试。".localized
+            case .changed: return "备份位置或应用状态已变化，未删除该旧版备份。".localized
+            case .targetMissing: return "外置应用本体当前不可用，已保留旧版备份以确保可恢复。".localized
+            case .rollbackActive: return "该应用存在待处理的回退任务，暂不能清理旧版备份。".localized
+            }
+        }
+    }
+
+    func pendingRollbacks(excludedVolumePaths: Set<String> = [], includePausedAutomatic: Bool = false) throws -> [PendingRollback] {
         guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
         let current = try records.records()
         var candidates: [String: PendingRollback] = [:]
@@ -67,6 +104,12 @@ extension ShipItUpdateRecovery {
                 } else { continue }
                 guard url.standardizedFileURL.path == expected.standardizedFileURL.path,
                       current.contains(candidate.record) else { continue }
+                if automatic && !includePausedAutomatic
+                    && isVolumePausedOrUnmounting(volumeUUID: candidate.record.volumeUUID,
+                                                  externalPath: candidate.record.externalPath,
+                                                  excludedVolumePaths: excludedVolumePaths) {
+                    continue
+                }
                 if candidates[candidate.key]?.automatic != true {
                     candidates[candidate.key] = PendingRollback(candidate: candidate, automatic: automatic)
                 }
@@ -75,6 +118,177 @@ extension ShipItUpdateRecovery {
             }
         }
         return candidates.values.sorted { $0.candidate.key < $1.candidate.key }
+    }
+
+    /// Local-only inspection of pending ShipIt failures, interrupted background runs,
+    /// and incomplete rollbacks. Never touches `/Volumes/...`, safe while offline or ejecting.
+    func attentionSummaries(observedStore: ShipItObservedTaskStore? = nil) throws -> [AttentionSummary] {
+        guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
+        let currentRecords = (try? records.records()) ?? []
+        let recordsByLocalPath = Dictionary(currentRecords.map { ($0.localPath, $0) }, uniquingKeysWith: { _, latest in latest })
+        var byKey: [String: AttentionSummary] = [:]
+
+        for pending in try pendingRollbacks(includePausedAutomatic: true) {
+            let candidate = pending.candidate
+            byKey[candidate.key] = AttentionSummary(
+                id: candidate.key,
+                observedKey: candidate.key,
+                appName: candidate.record.name,
+                externalPath: candidate.record.externalPath,
+                volumeUUID: candidate.record.volumeUUID,
+                message: "回退尚未完成，可重试回退更新。".localized,
+                isPendingRollback: true
+            )
+        }
+
+        let store = observedStore ?? ShipItObservedTaskStore(directory: directory)
+        for entry in try store.entries() {
+            let candidate = entry.candidate
+            if recordsByLocalPath[candidate.record.localPath]?.isRestored == true { continue }
+            let interrupted = (entry.status == .running || entry.status == .queued)
+                && entry.worker.map(WriterAdmission.matchesRunningProcess) != true
+            guard entry.status == .attention || interrupted else { continue }
+            let message: String
+            if interrupted {
+                message = "上次运行时更新接手未结束，等待检查更新现场。".localized
+                    + (entry.message.isEmpty ? "" : "\n" + entry.message)
+            } else {
+                message = entry.message
+            }
+            let existing = byKey[candidate.key]
+            byKey[candidate.key] = AttentionSummary(
+                id: candidate.key,
+                observedKey: candidate.key,
+                appName: candidate.record.name,
+                externalPath: candidate.record.externalPath,
+                volumeUUID: candidate.record.volumeUUID,
+                message: message.isEmpty ? (existing?.message ?? "自动更新恢复未完成，请查看详情或回退。".localized) : message,
+                isPendingRollback: existing?.isPendingRollback ?? false
+            )
+        }
+
+        return byKey.values.sorted { lhs, rhs in
+            if lhs.isPendingRollback != rhs.isPendingRollback { return lhs.isPendingRollback }
+            let nameOrder = lhs.appName.localizedCaseInsensitiveCompare(rhs.appName)
+            if nameOrder != .orderedSame { return nameOrder == .orderedAscending }
+            return lhs.observedKey < rhs.observedKey
+        }
+    }
+
+    /// Discovers retained `.appports-shipit-backup-*.app` bundles solely from completed,
+    /// settled installation receipts with verified filesystem identities.
+    func retainedBackups(requireOnlinePresence: Bool = true) throws -> [RetainedBackup] {
+        guard FileManager.default.fileExists(atPath: directory.path) else { return [] }
+        var seenPaths: Set<String> = []
+        var result: [RetainedBackup] = []
+        for url in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+            let name = url.lastPathComponent
+            guard !name.hasPrefix("."),
+                  name.hasSuffix(".json"),
+                  !name.hasSuffix(".task.json"),
+                  !name.hasSuffix(".rollback.json"),
+                  !name.hasSuffix(".rollback-intent.json") else { continue }
+            do {
+                let receipt = try JSONDecoder().decode(Receipt.self, from: SignatureRecordFile.data(at: url, maxBytes: 1_048_576))
+                let candidate = receipt.candidate
+                guard name == candidate.key + ".json",
+                      receipt.complete,
+                      receipt.installerStateCleaned == true,
+                      !hasRollbackRequest(candidate),
+                      let old = receipt.replacement else { continue }
+                let target = candidate.request.targetBundleURL
+                let parent = target.deletingLastPathComponent()
+                guard Self.pathsMatch(old.backup.deletingLastPathComponent().path, parent.path),
+                      old.backup.lastPathComponent.hasPrefix(".appports-shipit-backup-"),
+                      old.backup.pathExtension == "app" else { continue }
+                if isVolumePausedOrUnmounting(volumeUUID: candidate.record.volumeUUID, externalPath: old.backup.path) {
+                    continue
+                }
+                let normalizedBackupPath = old.backup.standardizedFileURL.path
+                guard seenPaths.insert(normalizedBackupPath).inserted else { continue }
+                var version: String?
+                if requireOnlinePresence {
+                    guard FileManager.default.fileExists(atPath: parent.path),
+                          receipt.parentIdentity.matchesFilesystemObject(try DataPathIdentity.capture(parent)),
+                          try SignatureSnapshot.entryExists(old.backup),
+                          Self.pathsMatch(old.backup.path, old.backup.resolvingSymlinksInPath().standardizedFileURL.path),
+                          old.identity.matchesFilesystemObject(try DataPathIdentity.capture(old.backup)),
+                          try SignatureSnapshot.entryExists(target),
+                          (try SignatureSnapshot.info(at: target).st_mode & S_IFMT) == S_IFDIR else { continue }
+                    if let info = try? SignatureAppVersion.read(at: old.backup) {
+                        version = info.shortVersion ?? info.buildVersion
+                    }
+                }
+                result.append(RetainedBackup(
+                    id: candidate.key,
+                    receiptKey: candidate.key,
+                    appName: candidate.record.name,
+                    bundleIdentifier: candidate.request.bundleIdentifier,
+                    version: version,
+                    backupURL: old.backup,
+                    targetBundleURL: target,
+                    volumeUUID: candidate.record.volumeUUID,
+                    backupIdentity: old.identity
+                ))
+            } catch {
+                AppLogger.shared.logError("读取 ShipIt 更新备份记录失败", error: error)
+            }
+        }
+        return result.sorted { lhs, rhs in
+            let nameOrder = lhs.appName.localizedCaseInsensitiveCompare(rhs.appName)
+            if nameOrder != .orderedSame { return nameOrder == .orderedAscending }
+            return (lhs.version ?? "") > (rhs.version ?? "")
+        }
+    }
+
+    /// Safely deletes one verified `.appports-shipit-backup-*.app` while keeping the completed
+    /// receipt intact for ShipIt deduplication.
+    @discardableResult
+    func removeRetainedBackup(receiptKey: String) throws -> Bool {
+        let lock = operationLock.freshInstance()
+        guard lock.tryAcquire() else { throw BackupCleanupError.busy }
+        defer { lock.release() }
+        try lock.recheckWriterAdmission()
+
+        let receiptURL = directory.appendingPathComponent(receiptKey + ".json")
+        guard try SignatureSnapshot.entryExists(receiptURL) else { throw BackupCleanupError.changed }
+        let receipt = try JSONDecoder().decode(Receipt.self, from: SignatureRecordFile.data(at: receiptURL, maxBytes: 1_048_576))
+        let candidate = receipt.candidate
+        guard candidate.key == receiptKey,
+              receipt.complete,
+              receipt.installerStateCleaned == true,
+              let old = receipt.replacement else { throw BackupCleanupError.changed }
+        guard !hasRollbackRequest(candidate) else { throw BackupCleanupError.rollbackActive }
+
+        let target = candidate.request.targetBundleURL
+        let parent = target.deletingLastPathComponent()
+        guard Self.pathsMatch(old.backup.deletingLastPathComponent().path, parent.path),
+              old.backup.lastPathComponent.hasPrefix(".appports-shipit-backup-"),
+              old.backup.pathExtension == "app" else { throw BackupCleanupError.changed }
+        if isVolumePausedOrUnmounting(volumeUUID: candidate.record.volumeUUID, externalPath: old.backup.path) {
+            throw DiskEjectionError.paused
+        }
+        guard FileManager.default.fileExists(atPath: parent.path),
+              Self.pathsMatch(parent.path, parent.resolvingSymlinksInPath().standardizedFileURL.path),
+              receipt.parentIdentity.matchesFilesystemObject(try DataPathIdentity.capture(parent)) else {
+            throw BackupCleanupError.changed
+        }
+        guard try SignatureSnapshot.entryExists(target),
+              (try SignatureSnapshot.info(at: target).st_mode & S_IFMT) == S_IFDIR else {
+            throw BackupCleanupError.targetMissing
+        }
+        guard try SignatureSnapshot.entryExists(old.backup) else { return false }
+        guard Self.pathsMatch(old.backup.path, old.backup.resolvingSymlinksInPath().standardizedFileURL.path),
+              old.identity.matchesFilesystemObject(try DataPathIdentity.capture(old.backup)) else {
+            throw BackupCleanupError.changed
+        }
+        try lock.recheckWriterAdmission()
+        try SignatureSnapshot.remove(old.backup)
+        AppLogger.shared.logContext("已清理 ShipIt 更新保留的旧版备份", details: [
+            ("bundle_id", candidate.request.bundleIdentifier),
+            ("receipt_key", receiptKey)
+        ])
+        return true
     }
 
     /// Called under the installation lock after the same download failed two independent checks.
@@ -91,6 +305,9 @@ extension ShipItUpdateRecovery {
         guard lock?.tryAcquire() == true else { throw RollbackError.busy }
         defer { lock?.release() }
         try lock?.recheckWriterAdmission()
+        if isVolumePausedOrUnmounting(volumeUUID: candidate.record.volumeUUID, externalPath: candidate.record.externalPath) {
+            throw DiskEjectionError.paused
+        }
         let lease = try ApplicationLaunchGate.acquire(bundleIdentifier: candidate.request.bundleIdentifier,
                                                       migrating: true, directory: launchLocks)
         defer { withExtendedLifetime(lease) {} }
@@ -260,6 +477,9 @@ extension ShipItUpdateRecovery {
             try DurableFileIO.syncTree(at: saved.stage)
             try Task.checkCancellation()
             try operationLock.recheckWriterAdmission()
+            if isVolumePausedOrUnmounting(volumeUUID: saved.candidate.record.volumeUUID, externalPath: target.path) {
+                throw DiskEjectionError.paused
+            }
             let exists = try SignatureSnapshot.entryExists(target)
             if exists {
                 guard let before = saved.targetBefore,
