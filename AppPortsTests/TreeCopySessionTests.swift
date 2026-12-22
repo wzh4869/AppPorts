@@ -1026,7 +1026,12 @@ final class TreeCopySessionTests: XCTestCase {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
         }
         XCTAssertEqual(bound, 0)
-        await assertFails { try await TreeCopySession().copy(from: w.source, to: w.destination) }
+        do {
+            _ = try await TreeCopySession().copy(from: w.source, to: w.destination)
+            XCTFail("Standalone strict copy must still reject Unix domain sockets")
+        } catch let error as TreeCopyError {
+            XCTAssertTrue(error.localizedDescription.contains("Unix socket") || error.localizedDescription.contains(".sock"))
+        }
         XCTAssertFalse(fm.fileExists(atPath: w.destination.path))
         try fm.removeItem(at: node)
         try Data("unreadable".utf8).write(to: node)
@@ -1034,6 +1039,110 @@ final class TreeCopySessionTests: XCTestCase {
         await assertFails { try await TreeCopySession().copy(from: w.source, to: w.destination) }
         XCTAssertEqual(try info(node).st_mode & 0o7777, 0)
         XCTAssertFalse(fm.fileExists(atPath: w.destination.path))
+    }
+
+    private func createOrphanUnixSocket(at url: URL) throws {
+        let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+        XCTAssertGreaterThanOrEqual(descriptor, 0)
+        defer { close(descriptor) }
+        var address = sockaddr_un()
+        address.sun_family = sa_family_t(AF_UNIX)
+        address.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+        let bytes = Array(url.path.utf8CString)
+        XCTAssertLessThan(bytes.count, MemoryLayout.size(ofValue: address.sun_path))
+        withUnsafeMutableBytes(of: &address.sun_path) { buffer in
+            for (index, byte) in bytes.enumerated() { buffer[index] = UInt8(bitPattern: byte) }
+        }
+        let bound = withUnsafePointer(to: &address) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
+        }
+        XCTAssertEqual(bound, 0)
+    }
+
+    func testSkipsOrphanUnixSocketAcrossCopyVerifyAndSafeCleanup() async throws {
+        let shortRoot = URL(fileURLWithPath: "/tmp/ap-tree-\(UUID().uuidString.prefix(8))")
+        let source = shortRoot.appendingPathComponent("src")
+        let destination = shortRoot.appendingPathComponent("dst")
+        let rpcDir = source.appendingPathComponent(".runtime/pac-rpc")
+        try fm.createDirectory(at: rpcDir, withIntermediateDirectories: true)
+        defer { cleanup(shortRoot) }
+
+        let payload = source.appendingPathComponent("config.json")
+        try Data("{\"ok\":true}".utf8).write(to: payload)
+        let sock = rpcDir.appendingPathComponent("wb.sock")
+        try createOrphanUnixSocket(at: sock)
+
+        let baseline = try await TreeCopySession().copy(from: source, to: destination, skipsOrphanUnixSockets: true)
+        XCTAssertEqual(baseline.skipsOrphanUnixSockets, true)
+        XCTAssertEqual(try Data(contentsOf: destination.appendingPathComponent("config.json")), Data("{\"ok\":true}".utf8))
+        XCTAssertTrue(fm.fileExists(atPath: destination.appendingPathComponent(".runtime/pac-rpc").path))
+        XCTAssertFalse(fm.fileExists(atPath: destination.appendingPathComponent(".runtime/pac-rpc/wb.sock").path))
+
+        // Encoded/decoded baseline preserves orphan-socket skip contract for later verification and cleanup.
+        let decoded = try PropertyListDecoder().decode(TreeCopySnapshot.self,
+            from: PropertyListEncoder().encode(baseline))
+        XCTAssertEqual(decoded.skipsOrphanUnixSockets, true)
+        try TreeCopySession.verifyCopy(at: destination, against: decoded)
+        try TreeCopySession.verifyUnchanged(at: source, against: decoded)
+
+        // Verified source cleanup safely removes both regular data and the residual orphan socket.
+        try TreeCopySession.removeVerifiedCopy(at: source, against: decoded, requireSourceIdentity: true)
+        XCTAssertFalse(fm.fileExists(atPath: source.path))
+
+        // When no orphan socket exists at scan time, skipsOrphanUnixSockets remains nil so legacy
+        // strict baselines stay byte-identical and newly created sockets later still fail verification.
+        let cleanSrc = shortRoot.appendingPathComponent("clean-src")
+        let cleanDst = shortRoot.appendingPathComponent("clean-dst")
+        try fm.createDirectory(at: cleanSrc, withIntermediateDirectories: true)
+        try Data("plain".utf8).write(to: cleanSrc.appendingPathComponent("note.txt"))
+        let cleanBaseline = try await TreeCopySession().copy(from: cleanSrc, to: cleanDst, skipsOrphanUnixSockets: true)
+        XCTAssertNil(cleanBaseline.skipsOrphanUnixSockets)
+        let lateSocket = cleanSrc.appendingPathComponent("late.sock")
+        try createOrphanUnixSocket(at: lateSocket)
+        XCTAssertThrowsError(try TreeCopySession.verifyUnchanged(at: cleanSrc, against: cleanBaseline))
+    }
+
+    func testReplacingOrphanSocketWithDataBlocksCleanupAndRejectsHardlinkedOrDestinationSockets() async throws {
+        let shortRoot = URL(fileURLWithPath: "/tmp/ap-tree-\(UUID().uuidString.prefix(8))")
+        let source = shortRoot.appendingPathComponent("src")
+        let destination = shortRoot.appendingPathComponent("dst")
+        try fm.createDirectory(at: source, withIntermediateDirectories: true)
+        defer { cleanup(shortRoot) }
+
+        let payload = source.appendingPathComponent("data.txt")
+        try Data("kept".utf8).write(to: payload)
+        let sock = source.appendingPathComponent("stale.sock")
+        try createOrphanUnixSocket(at: sock)
+
+        let baseline = try await TreeCopySession().copy(from: source, to: destination, skipsOrphanUnixSockets: true)
+
+        // Unexpected socket on destination must still fail destination verification.
+        let dstSock = destination.appendingPathComponent("unexpected.sock")
+        try createOrphanUnixSocket(at: dstSock)
+        XCTAssertThrowsError(try TreeCopySession.verifyCopy(at: destination, against: baseline))
+        try fm.removeItem(at: dstSock)
+
+        // Replacing the stale socket with a regular file containing user data must block verifyUnchanged and cleanup.
+        try fm.removeItem(at: sock)
+        try Data("new user data".utf8).write(to: sock)
+        XCTAssertThrowsError(try TreeCopySession.verifyUnchanged(at: source, against: baseline))
+        XCTAssertThrowsError(try TreeCopySession.removeVerifiedCopy(at: source, against: baseline, requireSourceIdentity: true))
+        XCTAssertEqual(try Data(contentsOf: sock), Data("new user data".utf8))
+
+        // Hardlinked sockets (st_nlink > 1) are never silently skipped even when skipsOrphanUnixSockets is enabled.
+        let hardlinkSource = shortRoot.appendingPathComponent("hl-src")
+        let hardlinkDest = shortRoot.appendingPathComponent("hl-dst")
+        try fm.createDirectory(at: hardlinkSource, withIntermediateDirectories: true)
+        let sockA = hardlinkSource.appendingPathComponent("a.sock")
+        let sockB = hardlinkSource.appendingPathComponent("b.sock")
+        try createOrphanUnixSocket(at: sockA)
+        XCTAssertEqual(link(sockA.path, sockB.path), 0)
+        await assertFails {
+            try await TreeCopySession().copy(from: hardlinkSource, to: hardlinkDest, skipsOrphanUnixSockets: true)
+        }
+        XCTAssertFalse(fm.fileExists(atPath: hardlinkDest.path))
     }
 
     func testDestinationWritesDuringAndAfterCopyAreRejected() async throws {
@@ -1449,6 +1558,182 @@ final class TreeCopySessionTests: XCTestCase {
         await waiter.value
         XCTAssertFalse(control.snapshot().cancelled)
         control.resume()
+    }
+
+    func testOpenAtRetriesTransientEINTRAndRecoversMaterializedExclusiveFile() async throws {
+        // 1. Transient EINTR before file creation retries and completes cleanly.
+        do {
+            let w = try workspace()
+            defer { cleanup(w.root) }
+            let nested = w.source.appendingPathComponent("nested", isDirectory: true)
+            try fm.createDirectory(at: nested, withIntermediateDirectories: true)
+            try Data("transient-eintr-ok".utf8).write(to: nested.appendingPathComponent("a.dat"))
+
+            let lock = NSLock()
+            var injected = 0
+            let snapshot = try await POSIXRetry.$openAtHook.withValue({ dirFD, name, flags, mode in
+                let isExclusiveCreate = (flags & O_CREAT) != 0 && (flags & O_EXCL) != 0
+                if isExclusiveCreate && name == "a.dat" {
+                    lock.lock()
+                    let shouldFail = injected < 2
+                    if shouldFail { injected += 1 }
+                    lock.unlock()
+                    if shouldFail {
+                        errno = EINTR
+                        return -1
+                    }
+                }
+                return openat(dirFD, name, flags, mode)
+            }) {
+                try await TreeCopySession().copy(from: w.source, to: w.destination)
+            }
+            XCTAssertEqual(injected, 2)
+            XCTAssertEqual(try Data(contentsOf: w.destination.appendingPathComponent("nested/a.dat")), Data("transient-eintr-ok".utf8))
+            try TreeCopySession.verifyCopy(at: w.destination, against: snapshot)
+        }
+
+        // 2. EINTR returned after the kernel already materialized an empty O_CREAT|O_EXCL regular file recovers safely.
+        do {
+            let w = try workspace()
+            defer { cleanup(w.root) }
+            try Data("materialized-after-eintr".utf8).write(to: w.source.appendingPathComponent("b.dat"))
+
+            let lock = NSLock()
+            var simulated = false
+            let snapshot = try await POSIXRetry.$openAtHook.withValue({ dirFD, name, flags, mode in
+                let isExclusiveCreate = (flags & O_CREAT) != 0 && (flags & O_EXCL) != 0
+                if isExclusiveCreate && name == "b.dat" {
+                    lock.lock()
+                    let first = !simulated
+                    simulated = true
+                    lock.unlock()
+                    if first {
+                        let created = openat(dirFD, name, flags, mode)
+                        if created >= 0 { close(created) }
+                        errno = EINTR
+                        return -1
+                    }
+                }
+                return openat(dirFD, name, flags, mode)
+            }) {
+                try await TreeCopySession().copy(from: w.source, to: w.destination)
+            }
+            XCTAssertTrue(simulated)
+            XCTAssertEqual(try Data(contentsOf: w.destination.appendingPathComponent("b.dat")), Data("materialized-after-eintr".utf8))
+            try TreeCopySession.verifyCopy(at: w.destination, against: snapshot)
+        }
+
+        // 3. Pre-existing destination file WITHOUT prior EINTR must still fail with EEXIST.
+        do {
+            let w = try workspace()
+            defer { cleanup(w.root) }
+            let existing = w.destination
+            try fm.createDirectory(at: existing, withIntermediateDirectories: true)
+            try Data().write(to: existing.appendingPathComponent("preexisting.dat"))
+            let dirFD = open(existing.path, O_RDONLY | O_DIRECTORY)
+            XCTAssertGreaterThanOrEqual(dirFD, 0)
+            defer { close(dirFD) }
+            let fd = try POSIXRetry.openAt(dirFD, "preexisting.dat", flags: O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW, mode: 0o600)
+            XCTAssertEqual(fd, -1)
+            XCTAssertEqual(errno, EEXIST)
+        }
+    }
+
+    func testPersistentEINTRReportsFullRelativePathAndHonorsCancellation() async throws {
+        // 1. Exhausting EINTR retries reports the full relative path (not just bare filename).
+        do {
+            let w = try workspace()
+            defer { cleanup(w.root) }
+            let deep = w.source.appendingPathComponent("sub/deep", isDirectory: true)
+            try fm.createDirectory(at: deep, withIntermediateDirectories: true)
+            try Data("stuck".utf8).write(to: deep.appendingPathComponent("file.dat"))
+
+            do {
+                _ = try await POSIXRetry.$openAtHook.withValue({ dirFD, name, flags, mode in
+                    if (flags & O_CREAT) != 0 && (flags & O_EXCL) != 0 && name == "file.dat" {
+                        errno = EINTR
+                        return -1
+                    }
+                    return openat(dirFD, name, flags, mode)
+                }) {
+                    try await TreeCopySession().copy(from: w.source, to: w.destination)
+                }
+                XCTFail("Persistent EINTR should fail after bounded retries")
+            } catch let error as NSError {
+                XCTAssertEqual(error.domain, NSPOSIXErrorDomain)
+                XCTAssertEqual(error.code, Int(EINTR))
+                XCTAssertEqual(error.userInfo[NSFilePathErrorKey] as? String, "sub/deep/file.dat")
+            }
+        }
+
+        // 2. User cancellation between EINTR retries exits promptly with CancellationError.
+        do {
+            let w = try workspace()
+            defer { cleanup(w.root) }
+            try Data("cancel-me".utf8).write(to: w.source.appendingPathComponent("c.dat"))
+            let control = MigrationTaskControl()
+            let lock = NSLock()
+            var attempts = 0
+
+            do {
+                _ = try await MigrationExecution.$control.withValue(control) {
+                    try await POSIXRetry.$openAtHook.withValue({ dirFD, name, flags, mode in
+                        if (flags & O_CREAT) != 0 && (flags & O_EXCL) != 0 && name == "c.dat" {
+                            lock.lock()
+                            attempts += 1
+                            lock.unlock()
+                            control.cancel()
+                            errno = EINTR
+                            return -1
+                        }
+                        return openat(dirFD, name, flags, mode)
+                    }) {
+                        try await TreeCopySession().copy(from: w.source, to: w.destination)
+                    }
+                }
+                XCTFail("Cancelled EINTR retry loop must throw CancellationError")
+            } catch is CancellationError {
+                XCTAssertEqual(attempts, 1)
+            }
+        }
+    }
+
+    func testFileDataCopyStreamRetriesTruncateEINTR() throws {
+        let w = try workspace()
+        defer { cleanup(w.root) }
+        let sourceFile = w.source.appendingPathComponent("truncate-src.bin")
+        let destFile = w.root.appendingPathComponent("truncate-dst.bin")
+        let payload = Data(repeating: 0x5A, count: 8192)
+        try payload.write(to: sourceFile)
+
+        let sourceFD = open(sourceFile.path, O_RDONLY)
+        let destFD = open(destFile.path, O_RDWR | O_CREAT | O_EXCL, 0o600)
+        XCTAssertGreaterThanOrEqual(sourceFD, 0)
+        XCTAssertGreaterThanOrEqual(destFD, 0)
+        defer { close(sourceFD); close(destFD) }
+
+        var truncateInjections = 0
+        var stream = FileDataCopyStream(
+            from: sourceFD,
+            to: destFD,
+            size: Int64(payload.count),
+            path: sourceFile.path,
+            truncate: { fd, size in
+                if truncateInjections < 2 {
+                    truncateInjections += 1
+                    errno = EINTR
+                    return -1
+                }
+                return ftruncate(fd, size)
+            }
+        )
+        var lastEnd: Int64 = 0
+        while let next = try stream.copyNextChunk() {
+            lastEnd = next
+        }
+        XCTAssertEqual(truncateInjections, 2)
+        XCTAssertEqual(lastEnd, Int64(payload.count))
+        XCTAssertEqual(try Data(contentsOf: destFile), payload)
     }
 
     private func posix() -> NSError { NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }

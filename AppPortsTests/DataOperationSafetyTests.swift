@@ -168,6 +168,11 @@ struct DataOperationSafetyTests {
 
         func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
             #expect(executable == "/usr/sbin/lsof")
+            if arguments == ["-nP", "-U", "-F", "pcftan"] {
+                #expect(directory)
+                #expect(timeout == 30)
+                return .init(status: 1, standardOutput: Data(), standardError: Data(), timedOut: false)
+            }
             #expect(arguments == ["-nP", "-F", "pcfa", directory ? "+D" : "--", expectedPath])
             #expect(timeout == (directory ? 1800 : 30))
             return result
@@ -190,6 +195,7 @@ struct DataOperationSafetyTests {
     private struct WriterProbeRunner: ShellCommandRunning {
         let expectedPath: String
         let output: String
+        var unixOutput: String = ""
         func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
             // 探测之后还会补父进程信息，这一路走 ps，不属于本用例的断言范围。
             if executable == "/bin/ps" {
@@ -197,6 +203,13 @@ struct DataOperationSafetyTests {
                                           standardError: Data(), timedOut: false)
             }
             #expect(executable == "/usr/sbin/lsof")
+            if arguments == ["-nP", "-U", "-F", "pcftan"] {
+                #expect(timeout == 30)
+                return ShellCommandResult(status: unixOutput.isEmpty ? 1 : 0,
+                                          standardOutput: Data(unixOutput.utf8),
+                                          standardError: Data(),
+                                          timedOut: false)
+            }
             // 探测必须带 n 字段，否则拿不到路径，也就没法按目标目录过滤。
             #expect(arguments == ["-nP", "-F", "pcfan", "+D", expectedPath])
             return ShellCommandResult(status: 0,
@@ -639,6 +652,133 @@ struct DataOperationSafetyTests {
         #expect(WriterResolutionSheet.quitCandidateParents(in: processes, includeNonApplicationParents: true) == ["WorkBuddy", "zsh"])
         #expect(WriterResolutionSheet.parentPIDsToQuit(named: "WorkBuddy", in: processes) == [89033])
         #expect(WriterResolutionSheet.parentPIDsToQuit(named: "zsh", in: processes) == [91000])
+        // 混合场景（应用子进程 + 独立后台进程）提供「一键退出全部并继续」
+        #expect(!WriterResolutionSheet.prefersQuittingSingleParent(in: processes, includeNonApplicationParents: false))
+        #expect(WriterResolutionSheet.needsQuitAllAction(in: processes, includeNonApplicationParents: false))
+        // 纯单一 .app 子进程仍直接以「退出 WorkBuddy 并继续」为主按钮
+        let appOnly = Array(processes.prefix(2))
+        #expect(WriterResolutionSheet.prefersQuittingSingleParent(in: appOnly, includeNonApplicationParents: false))
+        #expect(!WriterResolutionSheet.needsQuitAllAction(in: appOnly, includeNonApplicationParents: false))
+        // 多 .app 父应用混合时同样启用「一键退出全部并继续」
+        let multiApp = [
+            WriterProcess(pid: 89233, name: "node", paths: [], parentPID: 89033, parentName: "WorkBuddy", parentIsApplication: true),
+            WriterProcess(pid: 90020, name: "langsrv", paths: [], parentPID: 90001, parentName: "Antigravity", parentIsApplication: true),
+        ]
+        #expect(!WriterResolutionSheet.prefersQuittingSingleParent(in: multiApp, includeNonApplicationParents: false))
+        #expect(WriterResolutionSheet.needsQuitAllAction(in: multiApp, includeNonApplicationParents: false))
+        // 纯独立后台进程不展示父应用行，默认全选走「结束所选并继续」
+        let standaloneOnly = [
+            WriterProcess(pid: 92000, name: "pac-rpc", paths: [], parentPID: 1, parentName: nil, parentIsApplication: false),
+        ]
+        #expect(!WriterResolutionSheet.needsQuitAllAction(in: standaloneOnly, includeNonApplicationParents: false))
+    }
+
+    @Test("unixSocketProcesses parses tunix paths across aliases and merges with regular writers without duplicates")
+    func unixSocketParsingAndMerging() {
+        let output = [
+            "p7001", "cpac-rpc", "f5", "au", "tunix", "n/private/tmp/wb-sock/.runtime/pac.sock",
+            "f6", "au", "tunix", "n->0x12345678",
+            "p7002", "cnode", "f3", "ar", "tREG", "n/private/tmp/wb-sock/readme.txt",
+            "p7003", "cother", "f4", "au", "tunix", "n/private/tmp/other-dir/other.sock",
+            "p1", "cself", "f4", "au", "tunix", "n/private/tmp/wb-sock/self.sock",
+        ].joined(separator: "\n")
+
+        let sockets = DataOperationSafety.unixSocketProcesses(in: output, ownPID: 1, under: "/tmp/wb-sock")
+        #expect(sockets.map(\.pid) == [7001])
+        #expect(sockets.first?.name == "pac-rpc")
+        #expect(sockets.first?.paths == ["/private/tmp/wb-sock/.runtime/pac.sock"])
+
+        let primary = [
+            WriterProcess(pid: 7001, name: "pac-rpc", paths: ["/private/tmp/wb-sock/state.db"]),
+            WriterProcess(pid: 7009, name: "writer", paths: ["/private/tmp/wb-sock/log.txt"]),
+        ]
+        let merged = DataOperationSafety.mergingWriterProcesses(primary, sockets)
+        #expect(merged.map(\.pid) == [7001, 7009])
+        #expect(merged[0].paths == ["/private/tmp/wb-sock/state.db", "/private/tmp/wb-sock/.runtime/pac.sock"])
+    }
+
+    @Test("Real live Unix domain socket holder is blocked and terminable; stale orphan .sock passes inspection")
+    @MainActor
+    func realLiveUnixSocketBlockedAndOrphanSocketAllowed() async throws {
+        // Keep path well within sockaddr_un.sun_path's 104-byte limit.
+        let shortRoot = URL(fileURLWithPath: "/tmp/ap-sock-\(UUID().uuidString.prefix(8))")
+        let runtimeDir = shortRoot.appendingPathComponent(".runtime/pac-rpc")
+        try FileManager.default.createDirectory(at: runtimeDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: shortRoot) }
+        let sockURL = runtimeDir.appendingPathComponent("wb.sock")
+
+        let script = """
+        import os, signal, socket, sys
+        path = sys.argv[1]
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.bind(path)
+        s.listen(1)
+        sys.stdout.write("READY\\n")
+        sys.stdout.flush()
+        # Intentionally leave the .sock file behind when terminated to simulate a stale socket.
+        signal.pause()
+        """
+        let child = Process()
+        let stdoutPipe = Pipe()
+        child.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+        child.arguments = ["-c", script, sockURL.path]
+        child.standardOutput = stdoutPipe
+        child.standardError = FileHandle.nullDevice
+        try child.run()
+        defer {
+            if child.isRunning { child.terminate() }
+            child.waitUntilExit()
+        }
+        let ready = stdoutPipe.fileHandleForReading.readData(ofLength: 6)
+        #expect(String(data: ready, encoding: .utf8) == "READY\n")
+
+        let safety = DataOperationSafety(homeDirectory: shortRoot.deletingLastPathComponent(),
+                                         store: ContainerMountStore(fileURL: shortRoot.appendingPathComponent("records.plist")))
+        let detected = try await safety.detectWriterProcesses(at: shortRoot)
+        #expect(detected.contains(where: { $0.pid == child.processIdentifier }))
+        #expect(detected.first(where: { $0.pid == child.processIdentifier })?.paths.contains(where: { $0.hasSuffix("wb.sock") }) == true)
+
+        do {
+            try await safety.requireNoKnownWriters(at: shortRoot, mode: .writersOnly)
+            Issue.record("Live Unix domain socket holder must block writersOnly inspection")
+        } catch DataOperationSafety.Failure.writers(let path, let processes) {
+            #expect(path == shortRoot.path)
+            #expect(processes.contains(where: { $0.pid == child.processIdentifier }))
+        }
+        do {
+            try await safety.requireNoKnownWriters(at: shortRoot, mode: .anyVolumeReference)
+            Issue.record("Live Unix domain socket holder must block anyVolumeReference inspection")
+        } catch DataOperationSafety.Failure.volumeHolders(let path, let processes) {
+            #expect(path == shortRoot.path)
+            #expect(processes.contains(where: { $0.pid == child.processIdentifier }))
+        }
+
+        // One-click termination clears the live holder while leaving the stale .sock on disk.
+        let targets = detected.filter { $0.pid == child.processIdentifier }
+        let survivors = await DataOperationSafety.terminate(processes: targets)
+        #expect(survivors.isEmpty)
+        child.waitUntilExit()
+
+        var staleStat = stat()
+        #expect(lstat(sockURL.path, &staleStat) == 0)
+        #expect((staleStat.st_mode & S_IFMT) == S_IFSOCK)
+
+        let afterQuit = try await safety.detectWriterProcesses(at: shortRoot)
+        #expect(afterQuit.isEmpty)
+        try await safety.requireNoKnownWriters(at: shortRoot, mode: .writersOnly)
+        try await safety.requireNoKnownWriters(at: shortRoot, mode: .anyVolumeReference)
+    }
+
+    @Test("DataOperationIssue unwraps occupiedPath from nested recovery and copy errors")
+    func dataOperationIssueExtractsOccupiedPath() {
+        let writerError = DataOperationSafety.Failure.writers("/Users/test/.workbuddy", [
+            WriterProcess(pid: 99902, name: "pac-rpc", paths: [])
+        ])
+        let wrapped = ContainerVolumeMigrator.AutomaticRecoveryError.restored(operation: writerError, retainedDetails: nil)
+        #expect(DataOperationIssue.occupiedPath(writerError) == "/Users/test/.workbuddy")
+        #expect(DataOperationIssue.occupiedPath(wrapped) == "/Users/test/.workbuddy")
+        #expect(DataOperationIssue.occupiedPath(DataDirError.copyFailed(writerError)) == "/Users/test/.workbuddy")
+        #expect(DataOperationIssue.occupiedPath(DataOperationSafety.Failure.accessDenied("/tmp")) == nil)
     }
 
     @Test("探测时记录的启动时刻与当前不符（PID 被复用）时，terminate 绝不向新进程发信号")

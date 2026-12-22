@@ -1254,6 +1254,49 @@ final class AppLoggerTests: XCTestCase {
         XCTAssertTrue(tokenOriginals.contains("secret_resource") || tokenOriginals.contains("._secret_resource"))
     }
 
+    func testDiskInfoPlistParsingExtractsSolidStateProtocolAndAPFSPhysicalStore() throws {
+        let plist: [String: Any] = [
+            "DeviceIdentifier": "disk5s1",
+            "ParentWholeDisk": "disk5",
+            "VolumeUUID": "VOL-HDD-001",
+            "VolumeName": "TOSHIBA",
+            "FilesystemType": "apfs",
+            "APFSContainerReference": "disk5",
+            "MountPoint": "/Volumes/TOSHIBA",
+            "BusProtocol": "USB",
+            "SolidState": false,
+            "DeviceBlockSize": 4096,
+            "MediaName": "TOSHIBA External USB 3.0",
+            "APFSPhysicalStores": [
+                ["APFSPhysicalStore": "disk4s2"]
+            ]
+        ]
+
+        let parsed = AppLogger.parseDiskInfoPlist(plist)
+        XCTAssertEqual(parsed.solidState, false)
+        XCTAssertEqual(parsed.busProtocol, "USB")
+        XCTAssertEqual(parsed.physicalStore, "disk4s2")
+        XCTAssertEqual(parsed.parentWholeDisk, "disk5")
+        XCTAssertTrue(parsed.logDetails.contains { $0.0 == "solid_state" && $0.1 == "false" })
+        XCTAssertTrue(parsed.logDetails.contains { $0.0 == "bus_protocol" && $0.1 == "USB" })
+
+        let terms = parsed.searchIdentifiers(volumeName: "TOSHIBA")
+        XCTAssertTrue(terms.contains("disk4s2"))
+        XCTAssertTrue(terms.contains("disk4"))
+        XCTAssertTrue(terms.contains("disk5"))
+
+        let volumeInfo = try DiskUtility.parseVolumeInfo(plist, target: "/Volumes/TOSHIBA")
+        XCTAssertEqual(volumeInfo.isSolidState, false)
+        XCTAssertEqual(volumeInfo.busProtocol, "USB")
+
+        // A subdirectory must resolve to its mounted volume root before calling diskutil info.
+        let nestedDir = try XCTUnwrap(tempRootURL).appendingPathComponent("nested-subdir", isDirectory: true)
+        try fileManager.createDirectory(at: nestedDir, withIntermediateDirectories: true)
+        let targetPath = AppLogger.diskutilTargetPath(for: nestedDir)
+        XCTAssertNotEqual(targetPath, nestedDir.standardizedFileURL.path)
+        XCTAssertEqual(targetPath, DiskUtility.mountedVolumePath(containing: nestedDir))
+    }
+
     private func stringValues(in value: Any) -> [String] {
         if let string = value as? String { return [string] }
         if let array = value as? [Any] { return array.flatMap(stringValues) }

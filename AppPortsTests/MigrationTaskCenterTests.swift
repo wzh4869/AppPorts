@@ -623,6 +623,68 @@ struct MigrationTaskCenterTests {
         fixture.state.finish(hold)
     }
 
+    @Test("Clean automatic rollback of a cancelled operation marks job cancelled instead of attention")
+    func cleanRollbackOfCancelledOperationMarksCancelled() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+
+        let cancelledID = fixture.center.submit(title: "Cancelled mount migration", category: .appData, resources: fixture.resources) { _ in
+            throw ContainerVolumeMigrator.AutomaticRecoveryError.restored(
+                operation: CancellationError(),
+                retainedDetails: nil
+            )
+        }
+        let cancelledJob = try #require(fixture.center.jobs.first(where: { $0.id == cancelledID }))
+        await cancelledJob.worker?.value
+        #expect(cancelledJob.status == .cancelled)
+        #expect(cancelledJob.rolledBackCleanly)
+
+        // When rollback left retained items behind, keep `.attention` so the user still sees cleanup guidance.
+        let retainedCancelID = fixture.center.submit(title: "Cancelled with retained cleanup", category: .appData, resources: fixture.resources) { _ in
+            throw ContainerVolumeMigrator.AutomaticRecoveryError.restored(
+                operation: CancellationError(),
+                retainedDetails: "Retained copy remains"
+            )
+        }
+        let retainedJob = try #require(fixture.center.jobs.first(where: { $0.id == retainedCancelID }))
+        await retainedJob.worker?.value
+        #expect(retainedJob.status == .attention)
+        #expect(!retainedJob.rolledBackCleanly)
+
+        let reopened = fixture.reopen()
+        #expect(reopened.jobs.first(where: { $0.id == cancelledID })?.status == .cancelled)
+        #expect(reopened.jobs.first(where: { $0.id == cancelledID })?.rolledBackCleanly == true)
+    }
+
+    @Test("DataTransferProgress latches failureStage before recovery/cleanup and resets on new copy")
+    func failureStageLatchesBeforeRecoveryAndResets() {
+        var now: TimeInterval = 100
+        let progress = DataTransferProgress(clock: { now })
+        progress.begin(.preparing)
+        progress.begin(.scanning)
+        progress.begin(.copying)
+        #expect(progress.snapshot().failureStage == nil)
+
+        progress.begin(.recovering)
+        #expect(progress.snapshot().stage == .recovering)
+        #expect(progress.snapshot().failureStage == .copying)
+
+        // Rollback cleanup must not overwrite the latched failure stage.
+        progress.begin(.cleaning)
+        #expect(progress.snapshot().stage == .cleaning)
+        #expect(progress.snapshot().failureStage == .copying)
+
+        progress.clearFailureStage()
+        #expect(progress.snapshot().failureStage == nil)
+
+        progress.begin(.verifying)
+        progress.begin(.recovering)
+        #expect(progress.snapshot().failureStage == .verifying)
+
+        progress.observeNewCopy(tracksEntrySwitchBoundaries: true)
+        #expect(progress.snapshot().failureStage == nil)
+    }
+
     @MainActor
     private struct Fixture {
         let root: URL

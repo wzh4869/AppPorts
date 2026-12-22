@@ -191,4 +191,45 @@ struct BackingEngineRouterTests {
         let missing = FileManager.default.temporaryDirectory.appendingPathComponent("track-g-missing-\(UUID().uuidString)")
         #expect(BackingEngineRouter.detectFileSystem(at: missing) == nil)
     }
+
+    @Test("Mechanical and slow local drives emit non-blocking performance warnings without altering strategy")
+    func mechanicalAndSlowDriveWarnings() {
+        let router = BackingEngineRouter()
+
+        // 1. Mechanical HDD on APFS keeps APFS subvolume and emits mechanicalDrivePerformance.
+        var hddAPFS = input(fileSystem: .apfs)
+        hddAPFS.isSolidState = false
+        let hddDecision = router.resolve(hddAPFS)
+        #expect(hddDecision.strategy == .apfsSubvolume)
+        #expect(hddDecision.warnings == [.mechanicalDrivePerformance])
+
+        // 2. Mechanical HDD on exFAT keeps sparsebundle strategy and appends mechanicalDrivePerformance.
+        var hddExFAT = input(fileSystem: .exFAT)
+        hddExFAT.isSolidState = false
+        let hddExFATDecision = router.resolve(hddExFAT)
+        #expect(hddExFATDecision.strategy == .sharedPoolSparseBundle)
+        #expect(hddExFATDecision.warnings == [.mechanicalDrivePerformance])
+
+        // 3. Slow benchmark (< 50 MB/s) on local SSD emits slowDriveSpeedPerformance.
+        var slowSSD = input(fileSystem: .apfs)
+        slowSSD.isSolidState = true
+        slowSSD.measuredWriteMBPerSecond = 32
+        slowSSD.measuredReadMBPerSecond = 41
+        let slowDecision = router.resolve(slowSSD)
+        #expect(slowDecision.strategy == .apfsSubvolume)
+        #expect(slowDecision.warnings == [.slowDriveSpeedPerformance])
+
+        // 4. Fast SSD (>= 50 MB/s) emits no performance warning.
+        var fastSSD = input(fileSystem: .apfs)
+        fastSSD.isSolidState = true
+        fastSSD.measuredWriteMBPerSecond = 350
+        fastSSD.measuredReadMBPerSecond = 420
+        #expect(router.resolve(fastSSD).warnings.isEmpty)
+
+        // 5. Network share does not emit USB/local slowDriveSpeedPerformance warning.
+        var slowNetwork = input(fileSystem: .network("SMBFS"))
+        slowNetwork.measuredWriteMBPerSecond = 20
+        slowNetwork.measuredReadMBPerSecond = 25
+        #expect(router.resolve(slowNetwork).warnings == [.networkSingleMacWriterOnly])
+    }
 }

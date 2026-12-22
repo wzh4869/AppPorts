@@ -18,6 +18,7 @@ final class FakeDiskCommandRunner: ShellCommandRunning, @unchecked Sendable {
     private var containerReference: String
     private var externalFilesystem: String
     private var externalEncrypted: Bool
+    private var externalSolidState: Bool?
     private var failingCommandPrefix: [String]?
     private var privilegeDeniedPrefixes: [[String]] = []
     private var createdVolumeNames: [String: String] = [:]
@@ -101,10 +102,11 @@ final class FakeDiskCommandRunner: ShellCommandRunning, @unchecked Sendable {
         return runner
     }
 
-    init(containerReference: String = "disk7", externalFilesystem: String = "apfs", externalEncrypted: Bool = false, onlineVolumes: Set<String> = [], createdVolumeUUID: String? = nil) {
+    init(containerReference: String = "disk7", externalFilesystem: String = "apfs", externalEncrypted: Bool = false, externalSolidState: Bool? = nil, onlineVolumes: Set<String> = [], createdVolumeUUID: String? = nil) {
         self.containerReference = containerReference
         self.externalFilesystem = externalFilesystem
         self.externalEncrypted = externalEncrypted
+        self.externalSolidState = externalSolidState
         self.onlineVolumes = onlineVolumes
         self.createdVolumeUUID = createdVolumeUUID
     }
@@ -270,7 +272,7 @@ final class FakeDiskCommandRunner: ShellCommandRunning, @unchecked Sendable {
         case "info":
             let target = arguments.last ?? ""
             if target.hasPrefix("/") {
-                return success(plist: [
+                var plist: [String: Any] = [
                     "DeviceIdentifier": "disk7s1",
                     "VolumeUUID": mountPathByVolume.first { Self.normalized($0.value) == Self.normalized(target) }?.key ?? "EXTERNAL-UUID",
                     "VolumeName": "hano",
@@ -278,7 +280,11 @@ final class FakeDiskCommandRunner: ShellCommandRunning, @unchecked Sendable {
                     "Encrypted": externalEncrypted,
                     "APFSContainerReference": containerReference,
                     "MountPoint": target
-                ])
+                ]
+                if let externalSolidState {
+                    plist["SolidState"] = externalSolidState
+                }
+                return success(plist: plist)
             }
             guard onlineVolumes.contains(target) else { return failure("Could not find disk: \(target)") }
             let device = target.hasPrefix("disk") ? target
@@ -3982,6 +3988,115 @@ struct ContainerVolumeMigratorTests {
 
         #expect(engine.provisions.isEmpty)
         #expect(try workspace.store.transfers().isEmpty)
+    }
+
+    @Test("Mount migration skips an orphan Unix domain socket and cleanly removes the retained source copy")
+    func mountMigrationSkipsOrphanUnixSocketAndCleansUpSource() async throws {
+        // Keep the path short so sockaddr_un.sun_path (104 bytes on macOS) can bind inside the migrated folder.
+        let shortRoot = URL(fileURLWithPath: "/tmp/ap-mig-\(UUID().uuidString.prefix(8))")
+        let home = shortRoot.appendingPathComponent("H")
+        let externalRoot = shortRoot.appendingPathComponent("Ext")
+        let workbuddy = home.appendingPathComponent(".workbuddy")
+        let rpcDir = workbuddy.appendingPathComponent(".runtime/pac-rpc")
+        try FileManager.default.createDirectory(at: rpcDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: externalRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: shortRoot) }
+
+        try Data("session-data".utf8).write(to: workbuddy.appendingPathComponent("state.json"))
+        let sockURL = rpcDir.appendingPathComponent("wb.sock")
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        #expect(fd >= 0)
+        var addr = sockaddr_un()
+        addr.sun_family = sa_family_t(AF_UNIX)
+        addr.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+        let bytes = Array(sockURL.path.utf8CString)
+        #expect(bytes.count < MemoryLayout.size(ofValue: addr.sun_path))
+        withUnsafeMutableBytes(of: &addr.sun_path) { buf in
+            for (i, b) in bytes.enumerated() { buf[i] = UInt8(bitPattern: b) }
+        }
+        let bound = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
+        }
+        close(fd)
+        #expect(bound == 0)
+
+        let store = ContainerMountStore(fileURL: shortRoot.appendingPathComponent("mounts.plist"))
+        let runner = FakeDiskCommandRunner()
+        let migrator = ContainerVolumeMigrator(
+            disk: DiskUtility(runner: runner, commandTimeout: 5),
+            store: store,
+            stagingMountRootURL: shortRoot.appendingPathComponent("m"),
+            isMountPoint: { runner.isMounted($0) },
+            mountedVolumePath: { url in url.path.hasPrefix(externalRoot.path) ? "/Volumes/hano" : "/" },
+            mountedVolumeUUID: { runner.mountedUUID(at: $0) },
+            volumeUUIDMarker: { _ in nil },
+            synchronizeAgent: { _ in },
+            availableCapacity: { _ in nil },
+            mountFlags: { _ in UInt32(MNT_DONTBROWSE) },
+            homeDirectory: home,
+            safetyRunner: SyntheticNoWritersRunner(),
+            makeMountPointLease: { try runner.makeMountPointLease(at: $0) }
+        )
+        let item = DataDirItem(name: "WorkBuddy 数据", path: workbuddy, type: .dotFolder,
+                               priority: .optional, description: "",
+                               associatedBundleIdentifier: "com.tencent.workbuddy.mac")
+        let result = try await migrator.migrateAndComplete(
+            item: item,
+            externalRootURL: externalRoot,
+            appName: "WorkBuddy 数据",
+            bundleIdentifier: "com.tencent.workbuddy.mac",
+            progressHandler: nil
+        )
+        #expect(result.cleanupWarning == nil)
+        #expect(result.record.bundleIdentifier == "com.tencent.workbuddy.mac")
+        #expect(try Data(contentsOf: workbuddy.appendingPathComponent("state.json")) == Data("session-data".utf8))
+        #expect(!FileManager.default.fileExists(atPath: sockURL.path))
+        // Retained local backup (which originally held the orphan .sock) must be completely cleaned up.
+        let siblings = try FileManager.default.contentsOfDirectory(atPath: home.path)
+        #expect(siblings.contains(".workbuddy"))
+        #expect(!siblings.contains(where: { $0.contains("appports-migration-backup") }))
+    }
+
+    @Test("Mechanical destination forces serial small-file copy concurrency while SSD keeps parallel batches")
+    func mechanicalDestinationForcesSerialSmallFileCopyConcurrency() async throws {
+        func observedConcurrency(solidState: Bool) async throws -> Set<Int> {
+            let workspace = try Workspace()
+            defer { workspace.cleanup() }
+            let source = try workspace.makeContainerDirectory(named: "SmallFiles")
+            for index in 0..<4 {
+                try Data("file-\(index)".utf8).write(to: source.appendingPathComponent("f\(index).dat"))
+            }
+            let runner = FakeDiskCommandRunner(externalSolidState: solidState)
+            let migrator = workspace.makeMigrator(runner: runner)
+            let lock = NSLock()
+            var observed: Set<Int> = []
+            _ = try await POSIXRetry.$openAtHook.withValue({ dirFD, name, flags, mode in
+                if (flags & O_CREAT) != 0 && (flags & O_EXCL) != 0 && name.hasPrefix("f") {
+                    lock.lock()
+                    observed.insert(TreeCopySession.concurrentSmallFileCopies)
+                    lock.unlock()
+                }
+                return openat(dirFD, name, flags, mode)
+            }) {
+                try await migrator.migrateAndComplete(
+                    item: workspace.item(for: source),
+                    externalRootURL: workspace.externalRootURL,
+                    appName: "Chat",
+                    bundleIdentifier: "com.example.chat",
+                    progressHandler: nil
+                )
+            }
+            return observed
+        }
+
+        let hddObserved = try await observedConcurrency(solidState: false)
+        #expect(hddObserved == [1])
+
+        let ssdObserved = try await observedConcurrency(solidState: true)
+        #expect(ssdObserved == [TreeCopySession.concurrentSmallFileCopies])
+        #expect((ssdObserved.first ?? 0) > 1)
     }
 
     private final class Workspace {
