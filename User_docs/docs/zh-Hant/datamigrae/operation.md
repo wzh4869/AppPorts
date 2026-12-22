@@ -106,7 +106,7 @@
 :::
 
 ::: details 深入瞭解：工具目錄清單與自選資料夾的限制
-內建工具目錄清單涵蓋 53 項常見開發與 AI 工具目錄，包括 Rust（`~/.rustup`、`~/.cargo/registry`）、Go（`~/go/pkg/mod`）、uv、npm、Gradle、pip / Homebrew / Yarn 快取、Hugging Face / ModelScope / LM Studio / Ollama 本機模型，以及 Antigravity、WorkBuddy 等執行資料；列表預設按「按大小」遞減排列（可在統計列右側選單切換為「按首字母」或「預設」）。原本整體不可遷移的 `~/.local` 也已拆分為 `~/.local/bin`、`~/.local/pipx`、`~/.local/share/fnm`、`~/.local/share/opencode/storage`、`~/.local/share/opencode/snapshot` 五個可遷移子目錄，僅保留耦合的 `~/.local/lib` 不可遷移。若 `~/.local/bin` 含指向目錄外部的相對軟連結，介面會自動將其收口為「掛載遷移」以避免搬出後失效。工具本身的任務也需要結束；正在下載、建置或寫入的目錄不適合同時移動。
+內建工具目錄清單涵蓋 56 項常見開發與 AI 工具目錄（53 項可遷移、3 項僅唯讀展示），包括 Rust（`~/.rustup`、`~/.cargo/registry`）、Go（`~/go/pkg/mod`）、uv、npm、Gradle、pip / Homebrew / Yarn / pnpm 快取（`~/Library/Caches/pnpm`）、Hugging Face / ModelScope / LM Studio / Ollama 本機模型，以及 Antigravity、Qoder / Qoder CN、WorkBuddy 等執行資料；頂列新增「全部 / 已遷移 / 未遷移」分段篩選，列表預設按「按大小」遞減排列（可在統計列右側選單切換為「按首字母」或「預設」）。`~/.workbuddy` 自 2.7.1 起收口為僅支援掛載遷移（相容還原歷史 `.workbuddy/binaries` 與 `.workbuddy/plugins` 子目錄）；`~/Library/pnpm/store` 僅唯讀展示佔用並提示執行 `pnpm store prune` 清理無用快取，不計入可釋放空間。原本整體不可遷移的 `~/.local` 也已拆分為 `~/.local/bin`、`~/.local/pipx`、`~/.local/share/fnm`、`~/.local/share/opencode/storage`、`~/.local/share/opencode/snapshot` 五個可遷移子目錄，僅保留耦合的 `~/.local/lib` 不可遷移。若 `~/.local/bin` 含指向目錄外部的相對軟連結，介面會自動將其收口為「掛載遷移」以避免搬出後失效。工具本身的任務也需要結束；正在下載、建置或寫入的目錄不適合同時移動。
 
 自選資料夾應是使用者目錄內的真實資料夾，不能是整個使用者目錄，也不能與已管理的目錄相互包含。目標位置會在新增時顯示，確認後再遷移。macOS 系統保護的一級目錄（桌面、文件、下載、資源庫、影片、音樂、圖片、公開），以及被標記為禁止刪除或改名的目錄，不能整體遷移；可以改為選擇它內部的普通子資料夾。
 :::
@@ -213,7 +213,7 @@ flowchart TB
 
 需要恢復本機存放或重建入口時，閱讀[還原、接回與解除連結](/docs/restore)；遺留資料卷的永久刪除與孤兒卷宗認領見[遺留資料卷與孤兒卷宗](/docs/restore#leftover)。中斷或只剩清理未完成時，保留 AppPorts 提示的副本，不要反覆建立新的遷移。
 
-遷移任務完成或需要處理時，AppPorts 會透過 macOS 系統通知橫幅提醒（「遷移任務已完成」或「遷移任務需要處理」），點選通知可直接開啟對應任務詳情；插入外接磁碟開始接回資料卷宗、稀疏映像檔或應用程式庫映像檔以及接回完成或遇到問題時，還會傳送「資料卷宗接回系統通知」（未開啟主程式時也可由背景代理傳送）。兩類通知可在[設定 → 一般與準備 → 任務中心](/docs/settings#notifications)中分別關閉。
+遷移任務完成或需要處理時，AppPorts 會透過 macOS 系統通知橫幅提醒（「遷移任務已完成」或「遷移任務需要處理」），點選通知可直接開啟對應任務詳情；插入外接磁碟開始接回資料卷宗、稀疏映像檔或應用程式庫映像檔以及接回完成或遇到問題時，還會傳送「資料卷宗接回系統通知」；背景更新守護接手完成、復原、異常或發現本機新版「待遷出」時，也會傳送「更新守護系統通知」（後兩類在未開啟主程式時也可由背景代理傳送）。三類通知可在[設定 → 一般與準備 → 任務中心](/docs/settings#notifications)中分別關閉。
 :::
 
 想瞭解鎖定目錄和父子層級限制的來由，可閱讀[資料目錄的遷移邊界](/docs/blog/data-migration-boundaries)；兩種遷移方式的差異見[資料遷移方式](/docs/datamigrae/baseinfo)。

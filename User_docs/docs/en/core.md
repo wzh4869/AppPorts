@@ -73,7 +73,7 @@ If this prompt appears before a migration, read [what the target drive cannot st
 
 ## Updating after migration {#updates}
 
-The update badge shows the update method confirmed after migration. When you have to choose a mode, Unlocked Migration is recommended only for apps that show Available; in a mixed batch, every app that needs a choice must be available. NetEase Cloud Music and WorkBuddy migrate directly.
+The update badge shows the update method confirmed after migration. When you have to choose a mode, Unlocked Migration is recommended only for apps that show Available; in a mixed batch, every app that needs a choice must be available. NetEase Cloud Music migrates directly; starting in 2.7.1, WorkBuddy shows **Move back** and displays a heads-up before migration explaining that it runs normally and only needs to be moved back to update.
 
 | Situation | Suggested action |
 | --- | --- |

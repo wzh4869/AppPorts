@@ -33,7 +33,7 @@ Whole-app links and Contents-based entries can still appear in existing migratio
 
 Self-updating apps behave differently on external storage: some update cleanly in place, some fail with permission-attribution errors when writing back across volumes, and others replace or delete the external bundle while updating.
 
-For apps with detected self-updaters (excluding apps such as NetEase Music and WorkBuddy that are handled directly as ordinary apps), AppPorts offers two options before migrating or relinking:
+For apps with detected self-updaters (excluding apps such as NetEase Music handled as ordinary apps; starting in 2.7.1, WorkBuddy still migrates as an ordinary app but shows a **Move back** badge and a heads-up that it must be moved back locally to update), AppPorts offers two options before migrating or relinking:
 
 - **Unlocked Migration:** leaves the external app bundle unlocked so the app can attempt in-app updates. With **Application update guardian** enabled under Settings → Background agents, AppPorts keeps watching migrated apps after quitting; when an eligible ShipIt update has explicitly failed, it verifies the Developer ID signature of the complete cached build, installs or atomically swaps it while preserving the previous bundle, clears stale ShipIt retry state, and publishes results to Task Center (where failed tasks offer Roll Back Update).
 - **Locked Migration:** locks the external app bundle to reduce unintended changes during updates, which may restrict in-app updating. Move the app back locally through AppPorts when you need to update it; switching to Unlocked Migration or moving back locally also clears protection locks from the app's user caches (`Caches/<Bundle ID>` and `.ShipIt`).

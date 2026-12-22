@@ -106,7 +106,7 @@
 :::
 
 ::: details 深入了解：工具目录清单与自选文件夹的限制
-内置工具目录清单覆盖 53 项常见开发与 AI 工具目录，包括 Rust（`~/.rustup`、`~/.cargo/registry`）、Go（`~/go/pkg/mod`）、uv、npm、Gradle、pip / Homebrew / Yarn 缓存、Hugging Face / ModelScope / LM Studio / Ollama 本地模型，以及 Antigravity、WorkBuddy 等运行数据；列表默认按「按大小」降序排列（可在统计栏右侧菜单切换为「按首字母」或「默认」）。原本整体不可迁移的 `~/.local` 也已拆分为 `~/.local/bin`、`~/.local/pipx`、`~/.local/share/fnm`、`~/.local/share/opencode/storage`、`~/.local/share/opencode/snapshot` 五个可迁移子目录，仅保留耦合的 `~/.local/lib` 不可迁移。若 `~/.local/bin` 含指向目录外部的相对软链，界面会自动将其收口为「挂载迁移」以避免搬出后失效。工具本身的任务也需要退出；正在下载、构建或写入的目录不适合同时移动。
+内置工具目录清单覆盖 56 项常见开发与 AI 工具目录（53 项可迁移、3 项仅只读展示），包括 Rust（`~/.rustup`、`~/.cargo/registry`）、Go（`~/go/pkg/mod`）、uv、npm、Gradle、pip / Homebrew / Yarn / pnpm 缓存（`~/Library/Caches/pnpm`）、Hugging Face / ModelScope / LM Studio / Ollama 本地模型，以及 Antigravity、Qoder / Qoder CN、WorkBuddy 等运行数据；顶部新增「全部 / 已迁移 / 未迁移」分段筛选，列表默认按「按大小」降序排列（可在统计栏右侧菜单切换为「按首字母」或「默认」）。`~/.workbuddy` 自 2.7.1 起收口为仅支持挂载迁移（兼容还原历史 `.workbuddy/binaries` 与 `.workbuddy/plugins` 子目录）；`~/Library/pnpm/store` 仅只读展示占用并提示运行 `pnpm store prune` 清理无用缓存，不计入可释放空间。原本整体不可迁移的 `~/.local` 也已拆分为 `~/.local/bin`、`~/.local/pipx`、`~/.local/share/fnm`、`~/.local/share/opencode/storage`、`~/.local/share/opencode/snapshot` 五个可迁移子目录，仅保留耦合的 `~/.local/lib` 不可迁移。若 `~/.local/bin` 含指向目录外部的相对软链，界面会自动将其收口为「挂载迁移」以避免搬出后失效。工具本身的任务也需要退出；正在下载、构建或写入的目录不适合同时移动。
 
 自选文件夹应是用户目录内的真实文件夹，不能是整个用户目录，也不能与已管理的目录相互包含。目标位置会在添加时显示，确认后再迁移。macOS 系统保护的一级目录（桌面、文稿、下载、资料库、影片、音乐、图片、公开），以及被标记为禁止删除或改名的目录，不能整体迁移；可以改为选择它内部的普通子文件夹。
 :::
@@ -213,7 +213,7 @@ flowchart TB
 
 需要恢复本机存放或重建入口时，阅读[还原、接回与解除链接](/docs/restore)；遗留数据卷的永久删除与孤儿卷认领见[遗留数据卷与孤儿卷](/docs/restore#leftover)。中断或只剩清理未完成时，保留 AppPorts 提示的副本，不要反复创建新的迁移。
 
-迁移任务完成或需要处理时，AppPorts 会通过 macOS 系统通知横幅提醒（「迁移任务已完成」或「迁移任务需要处理」），点击通知可直接打开对应任务详情；插入外置盘开始接回数据卷、稀疏映像或应用库映像以及接回完成或遇到问题时，还会发送「数据卷接回系统通知」（未打开主程序时也可由后台代理发送）。两类通知可在[设置 → 常规与准备 → 任务中心](/docs/settings#notifications)中分别关闭。
+迁移任务完成或需要处理时，AppPorts 会通过 macOS 系统通知横幅提醒（「迁移任务已完成」或「迁移任务需要处理」），点击通知可直接打开对应任务详情；插入外置盘开始接回数据卷、稀疏映像或应用库映像以及接回完成或遇到问题时，还会发送「数据卷接回系统通知」；后台更新守护接手完成、回退、异常或发现本机新版「待迁出」时，也会发送「更新守护系统通知」（后两类在未打开主程序时也可由后台代理发送）。三类通知可在[设置 → 常规与准备 → 任务中心](/docs/settings#notifications)中分别关闭。
 :::
 
 想了解锁定目录和父子层级限制的来由，可阅读[数据目录的迁移边界](/docs/blog/data-migration-boundaries)；两种迁移方式的区别见[数据迁移方式](/docs/datamigrae/baseinfo)。
