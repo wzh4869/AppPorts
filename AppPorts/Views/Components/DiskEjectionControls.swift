@@ -212,7 +212,7 @@ struct DiskEjectionControls: View {
                 ejectPrompt = nil
                 quitErrorMessage = String(
                     format: "以下应用未能退出，已取消拔盘（不会强制关闭未保存的工作）：%@".localized,
-                    names.joined(separator: "、")
+                    names.localizedListJoined
                 )
                 return
             } catch {

@@ -118,7 +118,7 @@ extension ContentView {
                 if apps.count == 1 {
                     return String(format: "当前有多块外置盘在线，请选择「%@」要迁往的外置存储，确认后将进入安全迁移校验：".localized, apps[0].displayName)
                 }
-                return String(format: "当前有多块外置盘在线，请选择这 %d 个应用要迁往的外置存储，确认后将进入安全迁移校验：".localized, apps.count)
+                return "当前有多块外置盘在线，请选择这 %d 个应用要迁往的外置存储，确认后将进入安全迁移校验：".localizedFormat(apps.count)
             }()
             appTargetDrivePickerRequest = AppTargetDrivePickerRequest(
                 title: "选择迁移目标盘".localized,

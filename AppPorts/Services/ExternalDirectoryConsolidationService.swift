@@ -97,8 +97,8 @@ struct ExternalDirectoryConsolidationService: Sendable {
                 parts.append("已清理 %lld 个空旧目录".localizedFormat(Int64(cleanedOldDirectories.count)))
             }
             if !skippedRunning.isEmpty {
-                let names = skippedRunning.map { $0.runningAppName ?? $0.displayName }.joined(separator: "、")
-                parts.append(String(format: "已跳过 %lld 个正在运行的关联应用（%@），关闭后可再次整理。".localized, Int64(skippedRunning.count), names))
+                let names = skippedRunning.map { $0.runningAppName ?? $0.displayName }.localizedListJoined
+                parts.append("已跳过 %lld 个正在运行的关联应用（%@），关闭后可再次整理。".localizedFormat(Int64(skippedRunning.count), names))
             }
             if !failedItems.isEmpty {
                 parts.append("有 %lld 项未能整理，已保留原样。".localizedFormat(Int64(failedItems.count)))

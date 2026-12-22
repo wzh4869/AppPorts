@@ -141,7 +141,7 @@ struct OverviewDropClassifier {
             "• \(item.url.lastPathComponent)：\(item.reason)"
         }
         if rejected.count > 5 {
-            let more = String(format: "以及其他 %d 项不支持的对象。".localized, rejected.count - 5)
+            let more = "以及其他 %d 项不支持的对象。".localizedFormat(rejected.count - 5)
             return (lines + [more]).joined(separator: "\n")
         }
         return lines.joined(separator: "\n")

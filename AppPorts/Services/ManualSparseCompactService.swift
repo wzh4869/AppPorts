@@ -74,7 +74,7 @@ struct ManualSparseCompactService: Sendable {
             case .appsStillRunning(let names):
                 return String(
                     format: "以下应用仍在运行，请先退出后再回收空间：%@".localized,
-                    names.joined(separator: "、")
+                    names.localizedListJoined
                 )
             case .imageNotFound(let path):
                 return String(format: "找不到稀疏磁盘映像：%@".localized, path)

@@ -432,7 +432,7 @@ final class OverviewDashboardModel: ObservableObject {
     @Published var errorMessage: String?
     @Published var statusNotice: String?
 
-    private static let benchmarkDefaultsKey = "externalDriveSpeedBenchmarks"
+    private static let benchmarkDefaultsKey = ExternalDriveSpeedBenchmark.persistedDefaultsKey
     private static let maxPersistedBenchmarks = 20
     private static let offlineAppSnapshotsKey = "overviewOfflineAppSnapshots"
     private static let offlineLiveVolumesKey = "overviewOfflineLiveAPFSVolumes"
@@ -1078,7 +1078,7 @@ final class OverviewDashboardModel: ObservableObject {
             } else if let identifier = app.bundleIdentifier?.lowercased(),
                       let directories = mountedDirectoriesByBundleID[identifier],
                       !directories.isEmpty {
-                let joined = directories.prefix(3).joined(separator: "、")
+                let joined = directories.prefix(3).localizedListJoined
                 matched[app.processIdentifier] = ActiveExternalApp(
                     pid: app.processIdentifier,
                     name: app.localizedName ?? identifier,
@@ -2833,7 +2833,7 @@ final class OverviewDashboardModel: ObservableObject {
                 )
             } else {
                 reconnectNotice = ReconnectNotice(
-                    text: String(format: "已全部接回（共 %d 项）".localized, totalCount),
+                    text: "已全部接回（共 %d 项）".localizedFormat(totalCount),
                     isPartial: false
                 )
                 scheduleReconnectNoticeDismiss()
@@ -2897,13 +2897,13 @@ final class OverviewDashboardModel: ObservableObject {
                 + appTransferInventory.issues.map { Self.stripAppSuffix($0.appName) }
             let preview = Array(NSOrderedSet(array: names).compactMap { $0 as? String })
                 .prefix(3)
-                .joined(separator: "、")
+                .localizedListJoined
             let allSwitchComplete = !appTransferInventory.records.isEmpty
                 && appTransferInventory.issues.isEmpty
                 && appTransferInventory.records.allSatisfy(\.isSwitchComplete)
             if allSwitchComplete {
                 let ids = appTransferInventory.records.map(\.operationID)
-                let title = String(format: "有 %d 项应用迁移旧副本待清理".localized, pendingAppCount)
+                let title = "有 %d 项应用迁移旧副本待清理".localizedFormat(pendingAppCount)
                 let detail = preview.isEmpty
                     ? "应用已完成切换，旧副本或暂存目录待清理；点击可一键安全清理并释放空间".localized
                     : String(format: "%@ · 应用已完成切换，旧副本或暂存目录待清理；点击可一键安全清理并释放空间".localized, preview)
@@ -2920,7 +2920,7 @@ final class OverviewDashboardModel: ObservableObject {
                     secondaryAction: .openAppTransferRecoverySheet
                 ))
             } else {
-                let title = String(format: "有 %d 项应用迁移待收尾或恢复".localized, pendingAppCount)
+                let title = "有 %d 项应用迁移待收尾或恢复".localizedFormat(pendingAppCount)
                 let detail = preview.isEmpty
                     ? "上次应用迁出未完成或旧副本待清理；点击可重试收尾、强制回迁或归档".localized
                     : String(format: "%@ · 上次应用迁出未完成或旧副本待清理；点击可重试收尾、强制回迁或归档".localized, preview)
@@ -2959,8 +2959,8 @@ final class OverviewDashboardModel: ObservableObject {
             } else {
                 let preview = updateRecoveryAttentions.prefix(3)
                     .map { Self.stripAppSuffix($0.appName) }
-                    .joined(separator: "、")
-                let title = String(format: "有 %d 项应用更新恢复需要处理".localized, updateRecoveryAttentions.count)
+                    .localizedListJoined
+                let title = "有 %d 项应用更新恢复需要处理".localizedFormat(updateRecoveryAttentions.count)
                 let detail = preview.isEmpty
                     ? "可查看失败原因或回退到更新前版本".localized
                     : String(format: "%@ · 可查看失败原因或回退到更新前版本".localized, preview)
@@ -2996,7 +2996,7 @@ final class OverviewDashboardModel: ObservableObject {
             } else {
                 let preview = pendingMoveOutApps.prefix(3)
                     .map { Self.stripAppSuffix($0.appName) }
-                    .joined(separator: "、")
+                    .localizedListJoined
                 let title = String(format: "有 %d 个应用的新版本已安装在本机".localized, pendingMoveOutApps.count)
                 let detail = preview.isEmpty
                     ? "外置盘仍保留旧版本，可前往应用页重新迁出以释放本机空间".localized
@@ -3067,9 +3067,9 @@ final class OverviewDashboardModel: ObservableObject {
             if inspection.validationError != nil {
                 title = "迁移记录存在待核对冲突".localized
             } else if pureRetainedCleanup {
-                title = String(format: "有 %d 项数据旧副本待清理".localized, cleanableRetainedIDs.count)
+                title = "有 %d 项数据旧副本待清理".localizedFormat(cleanableRetainedIDs.count)
             } else {
-                title = String(format: "有 %d 项数据迁移待收尾或清理旧副本".localized, attentionCount)
+                title = "有 %d 项数据迁移待收尾或清理旧副本".localizedFormat(attentionCount)
             }
             if pureRetainedCleanup {
                 items.append(AttentionItem(
@@ -3104,11 +3104,11 @@ final class OverviewDashboardModel: ObservableObject {
         if let firstLocked = passphraseBlockedMounts.first {
             let preview = passphraseBlockedMounts.prefix(3)
                 .map { Self.stripAppSuffix($0.appName) }
-                .joined(separator: "、")
+                .localizedListJoined
             items.append(AttentionItem(
                 kind: .sparsePassphraseRequired,
                 iconName: "lock.shield",
-                title: String(format: "%d 个加密稀疏映像需要输入密码解锁".localized, passphraseBlockedMounts.count),
+                title: "%d 个加密稀疏映像需要输入密码解锁".localizedFormat(passphraseBlockedMounts.count),
                 detail: String(format: "%@ · 本机钥匙串未保存口令，输入一次后将自动记住".localized, preview),
                 actionTitle: canTouchVolume ? "输入密码解锁".localized : "等待连接外置盘".localized,
                 action: .unlockSparseImage(firstLocked),
@@ -3124,7 +3124,7 @@ final class OverviewDashboardModel: ObservableObject {
             items.append(AttentionItem(
                 kind: .sparseRepairNeeded,
                 iconName: "wrench.and.screwdriver",
-                title: String(format: "%d 个稀疏磁盘映像完整性检查未通过".localized, repairNeededMounts.count),
+                title: "%d 个稀疏磁盘映像完整性检查未通过".localizedFormat(repairNeededMounts.count),
                 detail: String(format: "%@ · 为防数据损坏已阻止挂载，建议先备份映像再执行修复".localized, imageLabel),
                 actionTitle: canTouchVolume ? "修复数据镜像".localized : "等待连接外置盘".localized,
                 action: .repairSparseImage(firstCorrupt),
@@ -3157,7 +3157,7 @@ final class OverviewDashboardModel: ObservableObject {
             items.append(AttentionItem(
                 kind: .dirtySparseImage,
                 iconName: "externaldrive.badge.exclamationmark",
-                title: String(format: "%d 个稀疏磁盘映像上次未正常断开".localized, imageCount),
+                title: "%d 个稀疏磁盘映像上次未正常断开".localizedFormat(imageCount),
                 detail: String(format: "%@ · 重新挂载前将自动执行只读检查".localized, imageLabel),
                 actionTitle: canTouchVolume ? "检查并重挂载".localized : "等待连接外置盘".localized,
                 action: .recheckAndRemount,
@@ -3180,7 +3180,7 @@ final class OverviewDashboardModel: ObservableObject {
                 iconName: "externaldrive.badge.plus",
                 title: nearLimitImages.count == 1
                     ? "稀疏磁盘映像即将达到容量上限".localized
-                    : String(format: "%d 个稀疏磁盘映像即将达到容量上限".localized, nearLimitImages.count),
+                    : "%d 个稀疏磁盘映像即将达到容量上限".localizedFormat(nearLimitImages.count),
                 detail: String(
                     format: "%@ · 已用约 %@ / 上限 %@，建议扩大上限以免写入失败".localized,
                     firstNearLimit.displayName,
@@ -3253,11 +3253,11 @@ final class OverviewDashboardModel: ObservableObject {
                     && !isMountPoint(record.mountPointURL)
             }
             if !unmounted.isEmpty {
-                let preview = unmounted.prefix(3).map { Self.stripAppSuffix($0.appName) }.joined(separator: "、")
+                let preview = unmounted.prefix(3).map { Self.stripAppSuffix($0.appName) }.localizedListJoined
                 items.append(AttentionItem(
                     kind: .unmountedVolumes,
                     iconName: "externaldrive.connected.to.line.below",
-                    title: String(format: "外置盘已连接，但有 %d 个数据卷未挂载".localized, unmounted.count),
+                    title: "外置盘已连接，但有 %d 个数据卷未挂载".localizedFormat(unmounted.count),
                     detail: String(format: "%@ 等数据卷当前处于离线状态".localized, preview),
                     actionTitle: "立即重挂载".localized,
                     action: .recheckAndRemount,
@@ -3272,8 +3272,8 @@ final class OverviewDashboardModel: ObservableObject {
             let conflicted = misplacedOrphanVolumes.filter { $0.blockReason == "not_empty" }
             let preview = misplacedOrphanVolumes.prefix(3)
                 .map { Self.stripAppSuffix($0.appName) }
-                .joined(separator: "、")
-            let title = String(format: "有 %d 个数据卷滞留在 /Volumes 未接回".localized, misplacedOrphanVolumes.count)
+                .localizedListJoined
+            let title = "有 %d 个数据卷滞留在 /Volumes 未接回".localizedFormat(misplacedOrphanVolumes.count)
             let detail: String
             let actionTitle: String
             let action: AttentionAction
@@ -3322,11 +3322,11 @@ final class OverviewDashboardModel: ObservableObject {
 
         // 3c. Leftover migrated volumes whose host applications have been uninstalled.
         if canTouchVolume && reconnectProgress == nil && !leftoverVolumes.isEmpty {
-            let preview = leftoverVolumes.prefix(3).map(\.displayAppName).joined(separator: "、")
+            let preview = leftoverVolumes.prefix(3).map(\.displayAppName).localizedListJoined
             let totalSize = leftoverVolumes.compactMap(\.sizeBytes).reduce(Int64(0), +)
             let title = leftoverVolumes.count == 1
                 ? "发现 1 个遗留数据卷（应用已卸载）".localized
-                : String(format: "发现 %d 个已卸载应用的遗留数据卷".localized, leftoverVolumes.count)
+                : "发现 %d 个已卸载应用的遗留数据卷".localizedFormat(leftoverVolumes.count)
             let detail: String
             if totalSize > 0 {
                 let sizeText = LocalizedByteCountFormatter.string(fromByteCount: totalSize)
@@ -3393,10 +3393,10 @@ final class OverviewDashboardModel: ObservableObject {
             items.append(AttentionItem(
                 kind: .signatureIssue,
                 iconName: "checkmark.seal",
-                title: String(format: "%d 个外置应用需要检查签名".localized, affected.count),
+                title: "%d 个外置应用需要检查签名".localizedFormat(affected.count),
                 detail: isSingle
                     ? String(format: "%@ · 检测到签名状态异常".localized, affected[0].name)
-                    : affected.prefix(3).map(\.name).joined(separator: "、"),
+                    : affected.prefix(3).map(\.name).localizedListJoined,
                 actionTitle: isSingle ? "修复签名".localized : "前往处理".localized,
                 action: isSingle ? .repairSingleApp(affected[0]) : .openApps,
                 isActionEnabled: true,
@@ -3872,7 +3872,7 @@ final class OverviewDashboardModel: ObservableObject {
                 badge: nil,
                 detail: detail,
                 count: externalApps.count,
-                countText: String(format: "%d 个".localized, externalApps.count),
+                countText: "%d 个".localizedFormat(externalApps.count),
                 sizeText: sizeText,
                 compactTarget: nil,
                 revealURL: externalDriveURL,
@@ -3891,7 +3891,7 @@ final class OverviewDashboardModel: ObservableObject {
             }
             let combinedNames = physicalMounts.map { cleanName($0.appName) } + liveExtraAPFSVolumes.map { cleanName($0.appName) }
             let appNames = Array(NSOrderedSet(array: combinedNames).compactMap { $0 as? String })
-            let previewNames = appNames.prefix(4).joined(separator: "、")
+            let previewNames = appNames.prefix(4).localizedListJoined
             let detail: String
             if onlineCount == totalPhysicalCount {
                 detail = previewNames.isEmpty
@@ -3941,7 +3941,7 @@ final class OverviewDashboardModel: ObservableObject {
                 badge: "物理 APFS".localized,
                 detail: detail,
                 count: totalPhysicalCount,
-                countText: String(format: "%d 项".localized, totalPhysicalCount),
+                countText: "%d 项".localizedFormat(totalPhysicalCount),
                 sizeText: nil,
                 compactTarget: nil,
                 revealURL: nil,
@@ -3963,7 +3963,7 @@ final class OverviewDashboardModel: ObservableObject {
             let imageName = imageURL.lastPathComponent
             let detail = legacyChildMounts.isEmpty
                 ? String(format: "%@ · 复用原有应用库映像".localized, imageName)
-                : String(format: "%@ · 含 %d 个数据卷，共用原映像不嵌套".localized, imageName, legacyChildMounts.count)
+                : "%@ · 含 %d 个数据卷，共用原映像不嵌套".localizedFormat(imageName, legacyChildMounts.count)
             let items = legacyChildMounts.map { rec in
                 let mounted = isMountPoint(rec.mountPointURL)
                 return DetailItem(
@@ -4012,7 +4012,7 @@ final class OverviewDashboardModel: ObservableObject {
                 count: max(1, legacyChildMounts.count),
                 countText: legacyChildMounts.isEmpty
                     ? "1 个映像".localized
-                    : String(format: "%d 项".localized, legacyChildMounts.count),
+                    : "%d 项".localizedFormat(legacyChildMounts.count),
                 sizeText: sizeText,
                 compactTarget: legacyActionItem.compactTarget,
                 sparseImages: [legacyActionItem],
@@ -4109,7 +4109,7 @@ final class OverviewDashboardModel: ObservableObject {
             let hasNearLimit = sparseImageEntries.contains(where: \.isNearCapacityCeiling)
             let imageLabel: String
             if sparseImageEntries.count > 1 {
-                imageLabel = String(format: "%d 个稀疏映像".localized, sparseImageEntries.count)
+                imageLabel = "%d 个稀疏映像".localizedFormat(sparseImageEntries.count)
             } else {
                 imageLabel = primaryImage?.displayName ?? "AppPorts.sparsebundle"
             }
@@ -4163,7 +4163,7 @@ final class OverviewDashboardModel: ObservableObject {
                 badge: hasDirty ? "待检查".localized : (hasNearLimit ? "接近上限".localized : nil),
                 detail: detail,
                 count: sparseMounts.count,
-                countText: String(format: "%d 项".localized, sparseMounts.count),
+                countText: "%d 项".localizedFormat(sparseMounts.count),
                 sizeText: totalBandsBytes > 0 ? LocalizedByteCountFormatter.string(fromByteCount: totalBandsBytes) : nil,
                 compactTarget: primaryImage?.compactTarget,
                 sparseImages: sparseImageEntries,
@@ -4179,7 +4179,7 @@ final class OverviewDashboardModel: ObservableObject {
                 + liveExtraSymlinks.map(\.displayName)
             let previewNames = Array(NSOrderedSet(array: allNames).compactMap { $0 as? String })
                 .prefix(4)
-                .joined(separator: "、")
+                .localizedListJoined
             let detail = previewNames.isEmpty
                 ? "非沙盒目录符号链接映射".localized
                 : String(format: "%@ 等非沙盒目录映射".localized, previewNames)
@@ -4226,7 +4226,7 @@ final class OverviewDashboardModel: ObservableObject {
                 badge: "符号链接".localized,
                 detail: detail,
                 count: totalSymlinkCount,
-                countText: String(format: "%d 项".localized, totalSymlinkCount),
+                countText: "%d 项".localizedFormat(totalSymlinkCount),
                 sizeText: nil,
                 compactTarget: nil,
                 revealURL: externalDriveURL,
@@ -4263,7 +4263,7 @@ final class OverviewDashboardModel: ObservableObject {
                 badge: "已保留".localized,
                 detail: "确认外置数据正常后，可重新尝试清理或打开查看以释放本机空间".localized,
                 count: keptTransfers.count,
-                countText: String(format: "%d 项".localized, keptTransfers.count),
+                countText: "%d 项".localizedFormat(keptTransfers.count),
                 sizeText: nil,
                 compactTarget: nil,
                 revealURL: nil,
@@ -4319,7 +4319,7 @@ final class OverviewDashboardModel: ObservableObject {
                 badge: "已保留".localized,
                 detail: "应用通过更新守护完成升级后保留的旧版本；确认新版正常后可清理释放外置盘空间".localized,
                 count: updateBackups.count,
-                countText: String(format: "%d 项".localized, updateBackups.count),
+                countText: "%d 项".localizedFormat(updateBackups.count),
                 sizeText: nil,
                 compactTarget: nil,
                 revealURL: externalDriveURL,

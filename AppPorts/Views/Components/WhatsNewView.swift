@@ -882,7 +882,7 @@ private final class WhatsNewDemoSandbox: ObservableObject {
             badge: "物理 APFS".localized,
             detail: String(format: "%@ 等 · 性能无损".localized, "Xcode"),
             count: 6,
-            countText: String(format: "%d 项".localized, 6),
+            countText: "%d 项".localizedFormat(6),
             sizeText: "142.0 GB",
             compactTarget: nil,
             revealURL: nil,
@@ -895,7 +895,7 @@ private final class WhatsNewDemoSandbox: ObservableObject {
                 badge: nil,
                 detail: "已从本机迁往外置存储，桌面启动无感".localized,
                 count: 14,
-                countText: String(format: "%d 个".localized, 14),
+                countText: "%d 个".localizedFormat(14),
                 sizeText: "96.4 GB",
                 compactTarget: nil,
                 revealURL: Self.workURL,
@@ -970,7 +970,7 @@ private final class WhatsNewDemoSandbox: ObservableObject {
             badge: "稀疏映像".localized,
             detail: String(format: "%@ · 已用约 %@ / 上限 %@，建议扩大上限以免写入失败".localized, "AppPortsPool-1.sparsebundle", "186 GB", "256 GB"),
             count: 3,
-            countText: String(format: "%d 项".localized, 3),
+            countText: "%d 项".localizedFormat(3),
             sizeText: "186.0 GB",
             compactTarget: sparseItem.compactTarget,
             sparseImages: [sparseItem],
@@ -984,7 +984,7 @@ private final class WhatsNewDemoSandbox: ObservableObject {
                 badge: nil,
                 detail: "已从本机迁往外置存储，桌面启动无感".localized,
                 count: 7,
-                countText: String(format: "%d 个".localized, 7),
+                countText: "%d 个".localizedFormat(7),
                 sizeText: "128.0 GB",
                 compactTarget: nil,
                 revealURL: driveURL,
@@ -1695,7 +1695,7 @@ private struct PlugUnplugLifecycleStage: View {
             if reduceMotion {
                 sandbox.applyWorkAPFSSnapshot(
                     reconnectNotice: OverviewDashboardModel.ReconnectNotice(
-                        text: String(format: "已全部接回（共 %d 项）".localized, 3),
+                        text: "已全部接回（共 %d 项）".localizedFormat(3),
                         isPartial: false
                     )
                 )

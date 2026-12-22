@@ -344,7 +344,7 @@ extension ContainerVolumeMigrator {
             case .backingUnavailable(let name):
                 return String(format: "无法访问「%@」对应的外置数据卷，请确认外置盘已连接并解锁后重试。".localized, name)
             case .occupied(let path, let processes):
-                let names = processes.map(\.name).joined(separator: "、")
+                let names = processes.map(\.name).localizedListJoined
                 return String(format: "目录「%@」当前正被以下进程占用（%@），已取消删除。".localized, path, names)
             }
         }

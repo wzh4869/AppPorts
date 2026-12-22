@@ -347,9 +347,9 @@ final class RemountNotificationService: Sendable {
         let title = "正在接回外置数据".localized
         let body: String
         if targetNames.count == 1, let target = targetNames.first, !target.isEmpty {
-            body = String(format: "AppPorts 正在接回「%@」上的 %d 项数据卷".localized, target, volumeCount)
+            body = "AppPorts 正在接回「%@」上的 %d 项数据卷".localizedFormat(target, volumeCount)
         } else {
-            body = String(format: "AppPorts 正在接回 %d 项外置数据卷".localized, volumeCount)
+            body = "AppPorts 正在接回 %d 项外置数据卷".localizedFormat(volumeCount)
         }
         return Payload(
             identifier: notificationIdentifier,
@@ -406,11 +406,11 @@ final class RemountNotificationService: Sendable {
             let title = "外置数据已接回".localized
             let body: String
             if let mountedLibraryImageName, !mountedLibraryImageName.isEmpty, mountedCount > 0 {
-                body = String(format: "已接回应用库映像「%@」及 %d 项数据卷".localized, mountedLibraryImageName, mountedCount)
+                body = "已接回应用库映像「%@」及 %d 项数据卷".localizedFormat(mountedLibraryImageName, mountedCount)
             } else if targetNames.count == 1, let target = targetNames.first, !target.isEmpty {
-                body = String(format: "已接回「%@」上的 %d 项数据卷".localized, target, mountedCount)
+                body = "已接回「%@」上的 %d 项数据卷".localizedFormat(target, mountedCount)
             } else {
-                body = String(format: "已接回 %d 项外置数据卷".localized, mountedCount)
+                body = "已接回 %d 项外置数据卷".localizedFormat(mountedCount)
             }
             return Payload(
                 identifier: notificationIdentifier,
@@ -421,7 +421,7 @@ final class RemountNotificationService: Sendable {
         }
 
         let title = "外置数据接回有待处理项".localized
-        let preview = allProblems.prefix(3).joined(separator: "、")
+        let preview = allProblems.prefix(3).localizedListJoined
         let effectiveMountedCount = mountedCount + (mountedLibraryImageName != nil ? 1 : 0)
         let body: String
         if effectiveMountedCount > 0 {
@@ -433,8 +433,7 @@ final class RemountNotificationService: Sendable {
                 preview
             )
         } else {
-            body = String(
-                format: "有 %d 项数据卷未能接回（%@），请打开 AppPorts 处理".localized,
+            body = "有 %d 项数据卷未能接回（%@），请打开 AppPorts 处理".localizedFormat(
                 allProblems.count,
                 preview
             )

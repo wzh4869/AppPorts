@@ -618,15 +618,15 @@ struct AppStoreSettingsView: View {
         guard let snapshot = guardianSnapshot, let monitored = snapshot.monitoredCount else {
             return "更新守护运行中".localized
         }
-        var parts = [String(format: "更新守护运行中 · 正监测 %d 个已迁移应用".localized, monitored)]
+        var parts = ["更新守护运行中 · 正监测 %d 个已迁移应用".localizedFormat(monitored)]
         if snapshot.homebrewCount > 0 {
-            parts.append(String(format: "%d 个 Homebrew 应用".localized, snapshot.homebrewCount))
+            parts.append("%d 个 Homebrew 应用".localizedFormat(snapshot.homebrewCount))
         }
         if snapshot.pendingRollbackCount > 0 {
-            parts.append(String(format: "%d 项待回退".localized, snapshot.pendingRollbackCount))
+            parts.append("%d 项待回退".localizedFormat(snapshot.pendingRollbackCount))
         }
         if snapshot.pendingMoveOutCount > 0 {
-            parts.append(String(format: "%d 个待迁出".localized, snapshot.pendingMoveOutCount))
+            parts.append("%d 个待迁出".localizedFormat(snapshot.pendingMoveOutCount))
         }
         return parts.joined(separator: " · ")
     }

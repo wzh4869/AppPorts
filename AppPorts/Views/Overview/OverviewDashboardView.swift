@@ -624,16 +624,14 @@ struct OverviewDashboardView: View {
         }
         if let freedBytes = model.storageBreakdown?.appPortsTotalBytes, freedBytes > 0 {
             let freedText = LocalizedByteCountFormatter.string(fromByteCount: freedBytes)
-            return String(
-                format: "已迁移 %d 个应用、%d 项数据 · 已为本机释放约 %@ · 本机剩余 %@".localized,
+            return "已迁移 %d 个应用、%d 项数据 · 已为本机释放约 %@ · 本机剩余 %@".localizedFormat(
                 model.totalAppsCount,
                 model.totalDataItemsCount,
                 freedText,
                 localAvail
             )
         }
-        return String(
-            format: "已迁移 %d 个应用、%d 项数据 · 本机剩余 %@".localized,
+        return "已迁移 %d 个应用、%d 项数据 · 本机剩余 %@".localizedFormat(
             model.totalAppsCount,
             model.totalDataItemsCount,
             localAvail
@@ -763,7 +761,7 @@ struct OverviewDashboardView: View {
         AppSettingsGroup(
             title: "需要处理".localized,
             headerAccessory: {
-                Text(String(format: "%d 项".localized, model.attentionItems.count))
+                Text("%d 项".localizedFormat(model.attentionItems.count))
                     .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
@@ -1343,7 +1341,7 @@ struct OverviewDashboardView: View {
                             rejectedNotice: rejectedNotice
                         ))
                     } else if rejectedNotice != nil {
-                        model.statusNotice = String(format: "已跳过 %d 项不支持的对象".localized, result.rejected.count)
+                        model.statusNotice = "已跳过 %d 项不支持的对象".localizedFormat(result.rejected.count)
                     }
                 } else if !result.folders.isEmpty {
                     activeSheet = .dropFolders(DropFoldersPrompt(
@@ -1780,7 +1778,7 @@ struct OverviewDashboardView: View {
                 activeSheet = nil
                 model.errorMessage = String(
                     format: "以下应用未能退出，已取消拔盘（不会强制关闭未保存的工作）：%@".localized,
-                    names.joined(separator: "、")
+                    names.localizedListJoined
                 )
                 return
             } catch {
@@ -1853,9 +1851,9 @@ struct OverviewDashboardView: View {
         let volumeCount = model.mountedVolumes.count
         let summary: String = {
             if appCount > 0, volumeCount > 0 {
-                return String(format: "%d 个应用、%d 项数据卷".localized, appCount, volumeCount)
+                return "%d 个应用、%d 项数据卷".localizedFormat(appCount, volumeCount)
             }
-            return String(format: "%d 个应用正在访问外置内容".localized, appCount)
+            return "%d 个应用正在访问外置内容".localizedFormat(appCount)
         }()
 
         return HStack(alignment: .center, spacing: 10) {
@@ -1886,12 +1884,12 @@ struct OverviewDashboardView: View {
         let volumeCount = model.offlineVolumes.count
         let summary: String = {
             if appCount > 0, volumeCount > 0 {
-                return String(format: "%d 个外置应用、%d 项数据卷".localized, appCount, volumeCount)
+                return "%d 个外置应用、%d 项数据卷".localizedFormat(appCount, volumeCount)
             }
             if appCount > 0 {
-                return String(format: "%d 个外置应用".localized, appCount)
+                return "%d 个外置应用".localizedFormat(appCount)
             }
-            return String(format: "%d 项数据卷".localized, volumeCount)
+            return "%d 项数据卷".localizedFormat(volumeCount)
         }()
         let isNetworkShare = drive.isNetworkShare
 
@@ -2157,7 +2155,7 @@ struct OverviewDashboardView: View {
             title: "已迁移内容".localized,
             headerAccessory: {
                 if model.otherDrivesAssetCount > 0 {
-                    Text(String(format: "其他盘上另有 %d 项".localized, model.otherDrivesAssetCount))
+                    Text("其他盘上另有 %d 项".localizedFormat(model.otherDrivesAssetCount))
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
@@ -2294,8 +2292,8 @@ struct OverviewDashboardView: View {
                             HStack(spacing: 8) {
                                 Text(
                                     isFullyExpanded
-                                        ? String(format: "已显示全部 %d 项".localized, category.items.count)
-                                        : String(format: "还有 %d 项未展开".localized, hiddenCount)
+                                        ? "已显示全部 %d 项".localizedFormat(category.items.count)
+                                        : "还有 %d 项未展开".localizedFormat(hiddenCount)
                                 )
                                 .font(.system(size: 11.5))
                                 .foregroundStyle(.secondary)
@@ -2314,7 +2312,7 @@ struct OverviewDashboardView: View {
                                         Text(
                                             isFullyExpanded
                                                 ? "收起".localized
-                                                : String(format: "展开全部 %d 项".localized, category.items.count)
+                                                : "展开全部 %d 项".localizedFormat(category.items.count)
                                         )
                                         .font(.system(size: 11.5, weight: .medium))
                                         Image(systemName: isFullyExpanded ? "chevron.up" : "chevron.down")
@@ -2330,7 +2328,7 @@ struct OverviewDashboardView: View {
                         if category.kind == .apps && category.overflowCount > 0 {
                             Divider()
                             HStack(spacing: 8) {
-                                Text(String(format: "还有 %d 个外置应用".localized, category.overflowCount))
+                                Text("还有 %d 个外置应用".localizedFormat(category.overflowCount))
                                     .font(.system(size: 11.5))
                                     .foregroundStyle(.secondary)
                                     .monospacedDigit()
@@ -2557,12 +2555,14 @@ struct OverviewDashboardView: View {
                     .fixedSize()
                     .disabled(actionDisabled)
 
-                    Menu("Finder") {
+                    Menu {
                         ForEach(images) { image in
                             Button(image.displayName) {
                                 NSWorkspace.shared.activateFileViewerSelecting([image.revealURL])
                             }
                         }
+                    } label: {
+                        Text(verbatim: "Finder")
                     }
                     .fixedSize()
                     .disabled(sparseActionsBlocked)
@@ -2932,7 +2932,7 @@ struct OverviewDashboardView: View {
     ) -> WarningSheetRequest {
         let title = items.count == 1
             ? "永久删除遗留数据卷？".localized
-            : String(format: "永久删除 %d 个遗留数据卷？".localized, items.count)
+            : "永久删除 %d 个遗留数据卷？".localizedFormat(items.count)
 
         let totalSizeBytes = items.compactMap(\.sizeBytes).reduce(0, +)
         var bullets: [WarningBullet] = []
@@ -2946,12 +2946,12 @@ struct OverviewDashboardView: View {
                 let totalText = LocalizedByteCountFormatter.string(fromByteCount: totalSizeBytes)
                 bullets.append(WarningBullet(
                     "ellipsis.circle",
-                    String(format: "共 %d 个遗留数据卷，合计约 %@".localized, items.count, totalText)
+                    "共 %d 个遗留数据卷，合计约 %@".localizedFormat(items.count, totalText)
                 ))
             } else {
                 bullets.append(WarningBullet(
                     "ellipsis.circle",
-                    String(format: "共 %d 个遗留数据卷".localized, items.count)
+                    "共 %d 个遗留数据卷".localizedFormat(items.count)
                 ))
             }
         }
@@ -3015,11 +3015,11 @@ struct OverviewDashboardView: View {
             let resources = MigrationResources(paths: paths, keys: ["all-file-operations"])
             let title = items.count == 1
                 ? String(format: "删除遗留数据卷 · %@".localized, items[0].displayAppName)
-                : String(format: "删除 %d 个遗留数据卷".localized, items.count)
+                : "删除 %d 个遗留数据卷".localizedFormat(items.count)
 
             let successMessage = items.count == 1
                 ? String(format: "已永久删除「%@」的遗留数据卷".localized, items[0].displayAppName)
-                : String(format: "已永久删除 %d 个遗留数据卷".localized, items.count)
+                : "已永久删除 %d 个遗留数据卷".localizedFormat(items.count)
 
             let dashboardModel = model
             MigrationTaskCenter.shared.submit(
@@ -3651,7 +3651,7 @@ private struct ActiveExternalAppsPopover: View {
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                 } else if !volumes.isEmpty {
-                    Text(String(format: "%d 项".localized, volumes.count))
+                    Text("%d 项".localizedFormat(volumes.count))
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
@@ -3662,7 +3662,7 @@ private struct ActiveExternalAppsPopover: View {
                 if !apps.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
                         if !volumes.isEmpty {
-                            sectionHeader("活跃应用".localized, countText: String(format: "%d 个".localized, apps.count))
+                            sectionHeader("活跃应用".localized, countText: "%d 个".localizedFormat(apps.count))
                         }
                         VStack(alignment: .leading, spacing: 0) {
                             let firstPID = apps.first?.pid
@@ -3682,7 +3682,7 @@ private struct ActiveExternalAppsPopover: View {
                     if !apps.isEmpty { Divider() }
                     VStack(alignment: .leading, spacing: 6) {
                         if !apps.isEmpty {
-                            sectionHeader("在线数据卷".localized, countText: String(format: "%d 项".localized, volumes.count))
+                            sectionHeader("在线数据卷".localized, countText: "%d 项".localizedFormat(volumes.count))
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(Array(volumes.enumerated()), id: \.offset) { _, volume in
@@ -3797,7 +3797,7 @@ private struct OfflineContentPopover: View {
 
             let contentStack = VStack(alignment: .leading, spacing: 14) {
                 if !model.offlineApps.isEmpty {
-                    sectionHeader("外置应用".localized, countText: String(format: "%d 个".localized, model.offlineApps.count))
+                    sectionHeader("外置应用".localized, countText: "%d 个".localizedFormat(model.offlineApps.count))
                     LazyVGrid(columns: appGridColumns, alignment: .leading, spacing: 12) {
                         ForEach(Array(model.offlineApps.enumerated()), id: \.offset) { _, app in
                             appCell(app)
@@ -3806,7 +3806,7 @@ private struct OfflineContentPopover: View {
                 }
                 if !model.offlineVolumes.isEmpty {
                     if !model.offlineApps.isEmpty { Divider() }
-                    sectionHeader("数据卷".localized, countText: String(format: "%d 项".localized, model.offlineVolumes.count))
+                    sectionHeader("数据卷".localized, countText: "%d 项".localizedFormat(model.offlineVolumes.count))
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(Array(model.offlineVolumes.enumerated()), id: \.offset) { _, volume in
                             volumeRow(volume)
@@ -4066,10 +4066,10 @@ private struct DriveDetailsPopover: View {
         let sparseCount = categories.first(where: { $0.kind == .sparseImages })?.count ?? 0
         let linkCount = categories.first(where: { $0.kind == .symlinks })?.count ?? 0
         var parts: [String] = []
-        if appCount > 0 { parts.append(String(format: "%d 应用".localized, appCount)) }
-        if apfsCount > 0 { parts.append(String(format: "%d 数据卷".localized, apfsCount)) }
-        if sparseCount > 0 { parts.append(String(format: "%d 映像卷".localized, sparseCount)) }
-        if linkCount > 0 { parts.append(String(format: "%d 软链".localized, linkCount)) }
+        if appCount > 0 { parts.append("%d 应用".localizedFormat(appCount)) }
+        if apfsCount > 0 { parts.append("%d 数据卷".localizedFormat(apfsCount)) }
+        if sparseCount > 0 { parts.append("%d 映像卷".localizedFormat(sparseCount)) }
+        if linkCount > 0 { parts.append("%d 软链".localizedFormat(linkCount)) }
         let base = parts.isEmpty ? "暂无已迁移内容".localized : parts.joined(separator: " · ")
         if let breakdown, breakdown.totalBytes > 0, breakdown.appPortsTotalBytes > 0 {
             let ratio = Double(breakdown.appPortsTotalBytes) / Double(breakdown.totalBytes)

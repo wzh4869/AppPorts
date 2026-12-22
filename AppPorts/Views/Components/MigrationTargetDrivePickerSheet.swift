@@ -317,7 +317,7 @@ struct OverviewDropFolderConfirmationSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(folders.count == 1 ? "迁移本地文件夹".localized : String(format: "迁移 %d 个本地文件夹".localized, folders.count))
+                Text(folders.count == 1 ? "迁移本地文件夹".localized : "迁移 %d 个本地文件夹".localizedFormat(folders.count))
                     .font(.system(size: 15.5, weight: .semibold))
                 Text(folderListSummary)
                     .font(.system(size: 12))
@@ -446,9 +446,9 @@ struct OverviewDropFolderConfirmationSheet: View {
             url.path.replacingOccurrences(of: home, with: "~")
         }
         if folders.count > 3 {
-            return lines.joined(separator: "、") + String(format: " 等 %d 个目录".localized, folders.count)
+            return lines.localizedListJoined + " 等 %d 个目录".localizedFormat(folders.count)
         }
-        return String(format: "源目录：%@".localized, lines.joined(separator: "、"))
+        return String(format: "源目录：%@".localized, lines.localizedListJoined)
     }
 
     private func driveRow(_ option: MigrationTargetDriveOption) -> some View {
