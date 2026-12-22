@@ -181,8 +181,8 @@ Thanks to the following named sponsors (kept in sync with `sponsors.json`; anony
 - **zed**
 - **VC**
 - **ฅฅฅฅ**
-- **南极风🔒🔐（唐山锁之家）**
 - **符华**
+- **南极风🔒🔐（唐山锁之家）**
 
 ## 🔗 Advanced Storage Management
 

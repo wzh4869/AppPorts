@@ -97,7 +97,7 @@ for (const page of pages) {
   if (page.slug === 'interface') assert.ok(rendered.includes('docs-figure'), `Interface page must use figures: ${page.url}`);
   if (page.slug === 'faststart') assert.ok(rendered.includes('fd-steps'), `Quick start must use steps: ${page.url}`);
   if (page.slug === 'sponsor') {
-    for (const value of ['a@shimoko.com', '350', '0.63', 'ฅฅฅฅ', '南极风🔒🔐（唐山锁之家）', '100', '非常好用', '好软件']) {
+    for (const value of ['a@shimoko.com', '350', '1.6', 'ฅฅฅฅ', '南极风🔒🔐（唐山锁之家）', '100', '非常好用', '好软件']) {
       assert.ok(markdown.includes(value), `Sponsor export missing ${value}: ${page.url}`);
     }
     for (const value of ['sponsor-card', '非常好用', '好软件']) {
