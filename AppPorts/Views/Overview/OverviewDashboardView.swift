@@ -211,7 +211,11 @@ struct OverviewDashboardView: View {
         let appsTotalBytes = externalApps.reduce(Int64(0)) { $0 + max(0, $1.sizeBytes) }
         let driveIDs = driveRegistry.drives.map { "\($0.id):\($0.path)" }.joined(separator: ",")
         let guardianState = "\(agentSync.guardianReady)-\(agentSync.guardianRetrying)-\(agentSync.isSynchronizing)-\(agentSync.errorMessage ?? "")"
-        return "\(externalDriveURL?.path ?? "")-\(localApps.count)-\(externalApps.count)-\(appsTotalBytes)-\(operations.recordsRevision)-\(libraryImages.record?.imagePath ?? "")-\(pauseIDs)-\(imagePausePaths)-\(isTargetSuppressed)-\(driveIDs)-\(guardianState)"
+        let observedUpdateTasks = taskCenter.jobs
+            .filter { $0.observedKey != nil }
+            .map { "\($0.observedKey ?? ""):\($0.status.rawValue):\($0.observedResult?.rawValue ?? "")" }
+            .joined(separator: ",")
+        return "\(externalDriveURL?.path ?? "")-\(localApps.count)-\(externalApps.count)-\(appsTotalBytes)-\(operations.recordsRevision)-\(libraryImages.record?.imagePath ?? "")-\(pauseIDs)-\(imagePausePaths)-\(isTargetSuppressed)-\(driveIDs)-\(guardianState)-\(observedUpdateTasks)"
     }
 
     private func refreshActiveExternalApps(debounceNanoseconds: UInt64 = 120_000_000) {
@@ -832,6 +836,14 @@ struct OverviewDashboardView: View {
             activeSheet = .appTransferRecovery
         case .cleanupAllAppTransfers(let operationIDs):
             startOneClickAppTransferCleanup(operationIDs: operationIDs)
+        case .openUpdateRecoveryTask(let observedKey):
+            ShipItTaskObserver.shared.refresh()
+            if let observedKey,
+               let job = taskCenter.jobs.first(where: { $0.observedKey == observedKey }) {
+                taskCenter.openJobDetail(job)
+            } else {
+                onOpenTasksTab()
+            }
         case .openPendingRecoverySheet:
             activeSheet = .pendingRecovery
         case .cleanupPendingDataTransfers(let operationIDs):
@@ -881,6 +893,35 @@ struct OverviewDashboardView: View {
                         if let pending = result.pendingMessage, !pending.isEmpty {
                             warnings.append(pending)
                         }
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        warnings.append(error.localizedDescription)
+                    }
+                }
+                return warnings.isEmpty ? nil : warnings.joined(separator: "\n\n")
+            },
+            completion: {
+                onRefreshAll()
+                triggerModelRefresh()
+            }
+        )
+    }
+
+    private func startShipItBackupCleanup(receiptKeys: [String]) {
+        guard !receiptKeys.isEmpty else { return }
+        let title = receiptKeys.count > 1 ? "一键清理全部更新旧版备份".localized : "清理更新旧版备份".localized
+        MigrationTaskCenter.shared.submit(
+            title: title,
+            category: .apps,
+            resources: MigrationResources(paths: [], keys: ["all-file-operations"]),
+            operation: { _ in
+                var warnings: [String] = []
+                let recovery = ShipItUpdateRecovery()
+                for key in receiptKeys {
+                    try Task.checkCancellation()
+                    do {
+                        _ = try recovery.removeRetainedBackup(receiptKey: key)
                     } catch is CancellationError {
                         throw CancellationError()
                     } catch {
@@ -2371,10 +2412,19 @@ struct OverviewDashboardView: View {
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
                     }
-                } else if categoryKind == .retainedBackups {
+                } else if categoryKind == .retainedBackups || categoryKind == .updateBackups {
                     Text(item.status)
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
+                }
+
+                if categoryKind == .updateBackups, let receiptKey = item.updateBackupReceiptKey {
+                    Button("清理".localized) {
+                        startShipItBackupCleanup(receiptKeys: [receiptKey])
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.small)
+                    .disabled(isAttentionActionBusy || !canAccessTarget)
                 }
 
                 if categoryKind == .apps, let launchURL = item.launchURL {
@@ -2569,6 +2619,13 @@ struct OverviewDashboardView: View {
                 Button("管理旧副本".localized) { activeSheet = .pendingRecovery }
                     .buttonStyle(.bordered)
             }
+        case .updateBackups:
+            let backupActionsBlocked = model.drive?.isOnline != true || isTargetSuppressed
+            Button("一键清理".localized) {
+                startShipItBackupCleanup(receiptKeys: category.retainedUpdateBackupKeys)
+            }
+            .buttonStyle(.bordered)
+            .disabled(isAttentionActionBusy || backupActionsBlocked || category.retainedUpdateBackupKeys.isEmpty)
         case .symlinks:
             Button("管理数据".localized, action: onOpenDataDirsTab)
                 .buttonStyle(.bordered)
@@ -3019,6 +3076,7 @@ struct OverviewDashboardView: View {
         case .apfsVolumes: return "cylinder"
         case .sparseImages: return "square.3.layers.3d"
         case .retainedBackups: return "archivebox"
+        case .updateBackups: return "clock.arrow.circlepath"
         case .symlinks: return "link"
         }
     }

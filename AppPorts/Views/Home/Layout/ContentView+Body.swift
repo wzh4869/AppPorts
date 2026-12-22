@@ -112,6 +112,13 @@ extension ContentView {
             refreshMASGuidance()
         }
         .onReceive(
+            NotificationCenter.default.publisher(for: .appPortsOpenAppsTab)
+                .receive(on: RunLoop.main)
+        ) { _ in
+            mainTab = .apps
+            scanBothApps()
+        }
+        .onReceive(
             NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)
                 .receive(on: RunLoop.main)
         ) { _ in

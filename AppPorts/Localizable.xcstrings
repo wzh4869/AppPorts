@@ -288673,6 +288673,5582 @@
           }
         }
       }
+    },
+    "应用更新已接手完成" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتمل استئناف تحديث التطبيق"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠏⠏ ⠠⠥⠏⠙⠁⠞⠑ ⠠⠗⠑⠉⠕⠧⠑⠗⠽ ⠠⠉⠕⠍⠏⠇⠑⠞⠑⠙"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-Update-Wiederherstellung abgeschlossen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Update Recovery Completed"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rekupero de aplikaĵa ĝisdatigo finiĝis"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recuperación de actualización completada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Récupération de mise à jour terminée"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ऐप अपडेट पुनर्प्राप्ति पूरी हुई"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pemulihan Pembaruan Aplikasi Selesai"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ripristino aggiornamento completato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリ更新の引き継ぎが完了しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱 업데이트 복구 완료"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Herstel van app-update voltooid"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odzyskiwanie aktualizacji zakończone"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recuperação de atualização concluída"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Восстановление обновления завершено"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กู้คืนการอัปเดตแอปเสร็จสมบูรณ์แล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama Güncelleme Kurtarma Tamamlandı"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã hoàn tất khôi phục cập nhật ứng dụng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用更新已接手完成"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "應用程式更新已接手完成"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "應鼡峺新已接掱唍成"
+          }
+        }
+      }
+    },
+    "「%@」已自动完成更新恢复。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتمل تحديث «%@» تلقائيًا."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠦%@⠴ ⠋⠊⠝⠊⠎⠓⠑⠙ ⠥⠏⠙⠁⠞⠊⠝⠛ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ wurde automatisch aktualisiert."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” finished updating automatically."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” aŭtomate finis la ĝisdatigan rekuperon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” terminó de actualizarse automáticamente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » a terminé sa mise à jour automatiquement."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” का अपडेट स्वचालित रूप से पूरा हो गया।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” selesai diperbarui secara otomatis."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» ha completato l’aggiornamento automaticamente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」の更新復旧が自動で完了しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ 업데이트 복구가 자동으로 완료되었습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ is automatisch bijgewerkt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@” zakończyła aktualizację automatycznie."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” concluiu a atualização automaticamente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обновление «%@» успешно завершено автоматически."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” กู้คืนการอัปเดตโดยอัตโนมัติเสร็จแล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” otomatik güncelleme kurtarmasını tamamladı."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” đã tự động hoàn tất khôi phục cập nhật."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」已自动完成更新恢复。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」已自動完成更新恢復。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」已自動唍成峺新恢複。"
+          }
+        }
+      }
+    },
+    "应用更新已回退" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم التراجع عن تحديث التطبيق"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠏⠏ ⠠⠥⠏⠙⠁⠞⠑ ⠠⠗⠕⠇⠇⠑⠙ ⠠⠃⠁⠉⠅"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-Update zurückgesetzt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Update Rolled Back"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikaĵa ĝisdatigo malfarita"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualización de app revertida"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour d’app annulée"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ऐप अपडेट वापस ले लिया गया"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pembaruan Aplikasi Dikembalikan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiornamento app ripristinato"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリの更新を元に戻しました"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱 업데이트 롤백 완료"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-update teruggedraaid"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualizacja aplikacji cofnięta"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualização do app revertida"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обновление приложения отменено"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ย้อนกลับการอัปเดตแอปแล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama Güncellemesi Geri Alındı"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã hoàn tác cập nhật ứng dụng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用更新已回退"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "應用程式更新已回退"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "應鼡峺新已冋退"
+          }
+        }
+      }
+    },
+    "「%@」已回退到更新前版本。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت استعادة «%@» إلى الإصدار السابق."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠦%@⠴ ⠺⠁⠎ ⠗⠑⠎⠞⠕⠗⠑⠙ ⠞⠕ ⠊⠞⠎ ⠏⠗⠑⠧⠊⠕⠥⠎ ⠧⠑⠗⠎⠊⠕⠝⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ wurde auf die vorherige Version zurückgesetzt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” was restored to its previous version."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” estis restarigita al la antaŭa versio."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” se restauró a su versión anterior."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » a été restauré à sa version précédente."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” को अपडेट से पहले के संस्करण में वापस लाया गया।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” telah dikembalikan ke versi sebelumnya."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» è stato ripristinato alla versione precedente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」を更新前のバージョンに戻しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ 앱이 업데이트 이전 버전으로 복원되었습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ is hersteld naar de vorige versie."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@” przywrócono do poprzedniej wersji."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” foi restaurado para a versão anterior."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приложение «%@» возвращено к предыдущей версии."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ย้อนกลับ “%@” ไปยังเวอร์ชันก่อนอัปเดตแล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” önceki sürümüne geri yüklendi."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” đã được khôi phục về phiên bản trước đó."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」已回退到更新前版本。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」已回退至更新前版本。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」已冋退到峺新前蝂本。"
+          }
+        }
+      }
+    },
+    "应用更新需要处理" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحديث التطبيق يحتاج إلى مراجعة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠏⠏ ⠠⠥⠏⠙⠁⠞⠑ ⠠⠝⠑⠑⠙⠎ ⠠⠁⠞⠞⠑⠝⠞⠊⠕⠝"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-Update erfordert Aufmerksamkeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App Update Needs Attention"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikaĵa ĝisdatigo postulas atenton"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualización de app requiere atención"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour d’app à vérifier"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ऐप अपडेट पर ध्यान आवश्यक है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pembaruan Aplikasi Perlu Ditangani"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aggiornamento app richiede attenzione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリ更新の確認が必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱 업데이트 확인 필요"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "App-update vereist aandacht"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualizacja aplikacji wymaga uwagi"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualização do app requer atenção"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обновление приложения требует внимания"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การอัปเดตแอปต้องได้รับการตรวจสอบ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulama Güncellemesi İlgilenme Gerektiriyor"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cập nhật ứng dụng cần xử lý"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用更新需要处理"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "應用程式更新需要處理"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "應鼡峺新需要處梩"
+          }
+        }
+      }
+    },
+    "「%@」的自动更新恢复未完成，请打开 AppPorts 查看或回退。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يكتمل الاستئناف التلقائي لتحديث «%@». افتح AppPorts للمراجعة أو التراجع."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠥⠞⠕⠍⠁⠞⠊⠉ ⠥⠏⠙⠁⠞⠑ ⠗⠑⠉⠕⠧⠑⠗⠽ ⠋⠕⠗ ⠦%@⠴ ⠙⠊⠙ ⠝⠕⠞ ⠋⠊⠝⠊⠎⠓⠲ ⠠⠕⠏⠑⠝ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠞⠕ ⠊⠝⠎⠏⠑⠉⠞ ⠕⠗ ⠗⠕⠇⠇ ⠃⠁⠉⠅⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die automatische Update-Wiederherstellung für „%@“ wurde nicht abgeschlossen. Öffne AppPorts zum Prüfen oder Zurücksetzen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic update recovery for “%@” did not finish. Open AppPorts to inspect or roll back."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aŭtomata ĝisdatiga rekupero por “%@” ne finiĝis. Malfermu AppPorts por kontroli aŭ malfari."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La recuperación automática de actualización de “%@” no terminó. Abre AppPorts para revisar o revertir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La récupération automatique de mise à jour de « %@ » est incomplète. Ouvrez AppPorts pour vérifier ou annuler."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” के लिए स्वचालित अपडेट पुनर्प्राप्ति पूरी नहीं हुई। जाँचने या वापस लेने के लिए AppPorts खोलें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pemulihan pembaruan otomatis untuk “%@” belum selesai. Buka AppPorts untuk memeriksa atau mengembalikan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ripristino automatico dell’aggiornamento di «%@» non è terminato. Apri AppPorts per verificare o tornare indietro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」の自動更新復旧が完了しませんでした。AppPorts を開いて確認するか元に戻してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’의 자동 업데이트 복구가 완료되지 않았습니다. AppPorts를 열어 확인하거나 롤백하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het automatische updateherstel voor ‘%@’ is niet voltooid. Open AppPorts om te bekijken of terug te draaien."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatyczne odzyskiwanie aktualizacji „%@” nie zostało ukończone. Otwórz AppPorts, aby sprawdzić lub cofnąć."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A recuperação automática da atualização de “%@” não foi concluída. Abra o AppPorts para verificar ou reverter."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Автоматическое восстановление обновления «%@» не завершено. Откройте AppPorts для проверки или отката."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การกู้คืนการอัปเดตอัตโนมัติของ “%@” ยังไม่เสร็จสิ้น เปิด AppPorts เพื่อตรวจสอบหรือย้อนกลับ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” için otomatik güncelleme kurtarması tamamlanamadı. İncelemek veya geri almak için AppPorts’u açın."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quá trình tự động khôi phục cập nhật cho “%@” chưa hoàn tất. Mở AppPorts để xem hoặc hoàn tác."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」的自动更新恢复未完成，请打开 AppPorts 查看或回退。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」的自動更新恢復未完成，請開啟 AppPorts 檢視或回退。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」旳自動峺新恢複未唍成，請打開 AppPorts 查看或冋退。"
+          }
+        }
+      }
+    },
+    "更新守护系统通知" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إشعارات النظام لحارس التحديثات"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠥⠏⠙⠁⠞⠑ ⠠⠛⠥⠁⠗⠙⠊⠁⠝ ⠠⠎⠽⠎⠞⠑⠍ ⠠⠝⠕⠞⠊⠋⠊⠉⠁⠞⠊⠕⠝⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Systemmitteilungen des Update-Wächters"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Guardian System Notifications"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sistemaj sciigoj de ĝisdatiga gardanto"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notificaciones del guardián de actualizaciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications système du gardien de mises à jour"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपडेट गार्डियन सिस्टम सूचनाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifikasi Sistem Penjaga Pembaruan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifiche di sistema del guardiano aggiornamenti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新ガードのシステム通知"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 가디언 시스템 알림"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Systeemmeldingen van de updatebewaker"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Powiadomienia systemowe strażnika aktualizacji"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notificações do guardião de atualizações"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Системные уведомления стража обновлений"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การแจ้งเตือนระบบของตัวดูแลการอัปเดต"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncelleme Koruyucu Sistem Bildirimleri"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thông báo hệ thống trình bảo vệ cập nhật"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新守护系统通知"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新守護系統通知"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "峺新守護系統嗵知"
+          }
+        }
+      }
+    },
+    "后台更新守护接手完成、自动回退或需要处理异常时，通过 macOS 系统通知提醒你（未打开主程序时也可由后台代理发送）。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُنبهك عبر إشعارات macOS عند إكمال حارس التحديثات للاستئناف أو التراجع التلقائي أو الحاجة إلى مراجعة (حتى عند إغلاق AppPorts)."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠝⠕⠞⠊⠋⠽ ⠽⠕⠥ ⠧⠊⠁ ⠍⠁⠉⠠⠕⠠⠎ ⠝⠕⠞⠊⠋⠊⠉⠁⠞⠊⠕⠝⠎ ⠺⠓⠑⠝ ⠞⠓⠑ ⠃⠁⠉⠅⠛⠗⠕⠥⠝⠙ ⠥⠏⠙⠁⠞⠑ ⠛⠥⠁⠗⠙⠊⠁⠝ ⠋⠊⠝⠊⠎⠓⠑⠎ ⠗⠑⠉⠕⠧⠑⠗⠽⠂ ⠗⠕⠇⠇⠎ ⠃⠁⠉⠅ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽⠂ ⠕⠗ ⠝⠑⠑⠙⠎ ⠁⠞⠞⠑⠝⠞⠊⠕⠝ ⠐⠣⠑⠧⠑⠝ ⠺⠓⠊⠇⠑ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠊⠎ ⠉⠇⠕⠎⠑⠙⠐⠜⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benachrichtigt dich per macOS-Mitteilung, wenn der Update-Wächter eine Wiederherstellung abschließt, automatisch zurücksetzt oder Aufmerksamkeit erfordert (auch bei geschlossenem AppPorts)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notify you via macOS notifications when the background update guardian finishes recovery, rolls back automatically, or needs attention (even while AppPorts is closed)."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sciigas vin per macOS-sciigoj kiam la fona ĝisdatiga gardanto finas rekuperon, aŭtomate malfaras aŭ postulas atenton (eĉ kiam AppPorts estas fermita)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te avisa mediante notificaciones de macOS cuando el guardián de actualizaciones termina una recuperación, revierte automáticamente o requiere atención (incluso con AppPorts cerrado)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avertit via les notifications macOS lorsque le gardien de mises à jour termine une récupération, revient en arrière automatiquement ou nécessite votre attention (même si AppPorts est fermé)."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जब बैकग्राउंड अपडेट गार्डियन पुनर्प्राप्ति पूरी करे, स्वचालित रोलबैक करे या ध्यान आवश्यक हो, तब macOS सूचनाएँ भेजें (AppPorts बंद होने पर भी)।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memberi tahu melalui notifikasi macOS saat penjaga pembaruan selesai memulihkan, mengembalikan otomatis, atau perlu perhatian (meski AppPorts ditutup)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ti avvisa con le notifiche di macOS quando il guardiano aggiornamenti completa un ripristino, torna indietro automaticamente o richiede attenzione (anche a AppPorts chiuso)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックグラウンドの更新ガードが復旧を完了したとき、自動ロールバックしたとき、または確認が必要なときに macOS 通知でお知らせします（AppPorts が閉じていても送信されます）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "백그라운드 업데이트 가디언이 복구를 완료하거나 자동 롤백했거나 확인이 필요할 때 macOS 알림으로 알려줍니다(AppPorts가 닫혀 있어도 전송됨)."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waarschuwt je via macOS-meldingen wanneer de updatebewaker herstel voltooit, automatisch terugdraait of aandacht vereist (ook als AppPorts gesloten is)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Powiadamia przez powiadomienia macOS, gdy strażnik aktualizacji ukończy odzyskiwanie, cofnie zmiany automatycznie lub wymaga uwagi (nawet gdy AppPorts jest zamknięty)."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisa por notificações do macOS quando o guardião de atualizações concluir a recuperação, reverter automaticamente ou exigir atenção (mesmo com o AppPorts fechado)."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправляет уведомления macOS, когда фоновый страж обновлений завершает восстановление, выполняет автооткат или требует внимания (даже при закрытом AppPorts)."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แจ้งเตือนผ่านการแจ้งเตือน macOS เมื่อตัวดูแลการอัปเดตเบื้องหลังกู้คืนเสร็จสิ้น ย้อนกลับอัตโนมัติ หรือต้องตรวจสอบปัญหา (ส่งได้แม้ปิด AppPorts อยู่)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arka plan güncelleme koruyucusu kurtarmayı tamamladığında, otomatik geri aldığında veya ilgilenmeniz gerektiğinde macOS bildirimleriyle haber verir (AppPorts kapalıyken bile)."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thông báo qua macOS khi trình bảo vệ cập nhật hoàn tất khôi phục, tự động hoàn tác hoặc cần xử lý sự cố (ngay cả khi AppPorts đã đóng)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "后台更新守护接手完成、自动回退或需要处理异常时，通过 macOS 系统通知提醒你（未打开主程序时也可由后台代理发送）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "背景更新守護接手完成、自動回退或需要處理異常時，透過 macOS 系統通知提醒您（未開啟主程式時也可由背景代理發送）。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "後臺峺新守護接掱唍成、自動冋退或需要處梩異常時，嗵過 macOS 系統嗵知提醒伱（未打開主程式時也苛由後臺代理發送）。"
+          }
+        }
+      }
+    },
+    "外置磁盘正在安全弹出或已暂停，待重新连接后继续检查。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يجري إخراج القرص الخارجي بأمان أو تم إيقافه مؤقتًا. سيُستأنف الفحص بعد إعادة توصيله."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠑ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑ ⠊⠎ ⠃⠑⠊⠝⠛ ⠎⠁⠋⠑⠇⠽ ⠑⠚⠑⠉⠞⠑⠙ ⠕⠗ ⠏⠁⠥⠎⠑⠙⠲ ⠠⠉⠓⠑⠉⠅⠊⠝⠛ ⠺⠊⠇⠇ ⠗⠑⠎⠥⠍⠑ ⠁⠋⠞⠑⠗ ⠊⠞ ⠗⠑⠉⠕⠝⠝⠑⠉⠞⠎⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das externe Laufwerk wird sicher ausgeworfen oder ist pausiert. Die Prüfung wird nach dem erneuten Verbinden fortgesetzt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The external drive is being safely ejected or paused. Checking will resume after it reconnects."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ekstera disko estas sekure elĵetata aŭ paŭzita. Kontrolado daŭrigos post rekonekto."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El disco externo se está expulsando de forma segura o está en pausa. La comprobación se reanudará al reconectarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le disque externe est en cours d’éjection sécurisée ou en pause. La vérification reprendra après sa reconnexion."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बाहरी ड्राइव को सुरक्षित रूप से निकाला जा रहा है या रोका गया है। पुनः कनेक्ट होने पर जाँच फिर से शुरू होगी।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drive eksternal sedang dikeluarkan dengan aman atau dijeda. Pemeriksaan akan dilanjutkan setelah tersambung kembali."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il disco esterno è in fase di espulsione sicura o in pausa. Il controllo riprenderà alla riconnessione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部ディスクを安全に取り外し中または一時停止中です。再接続後にチェックを再開します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "외장 디스크를 안전하게 추출 중이거나 일시 중지되었습니다. 다시 연결되면 확인을 재개합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De externe schijf wordt veilig uitgeworpen of is gepauzeerd. De controle wordt hervat na opnieuw verbinden."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dysk zewnętrzny jest bezpiecznie wysuwany lub wstrzymany. Sprawdzanie zostanie wznowione po ponownym podłączeniu."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O disco externo está sendo ejetado com segurança ou está em pausa. A verificação será retomada ao reconectar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Внешний диск безопасно извлекается или приостановлен. Проверка продолжится после повторного подключения."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังนำดิสก์ภายนอกออกอย่างปลอดภัยหรือหยุดชั่วคราว จะกลับมาตรวจสอบต่อเมื่อเชื่อมต่ออีกครั้ง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harici disk güvenli şekilde çıkarılıyor veya duraklatıldı. Yeniden bağlandığında denetim devam edecek."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ổ đĩa ngoài đang được tháo an toàn hoặc tạm dừng. Việc kiểm tra sẽ tiếp tục sau khi kết nối lại."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外置磁盘正在安全弹出或已暂停，待重新连接后继续检查。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外接磁碟正在安全退出或已暫停，待重新連接後繼續檢查。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外置磁盤囸茬咹全彈齣或已暫停，待重噺連接後繼續檢査。"
+          }
+        }
+      }
+    },
+    "备份位置或应用状态已变化，未删除该旧版备份。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تغيّر موقع النسخة الاحتياطية أو حالة التطبيق، لذلك لم تُحذف النسخة القديمة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠑ ⠃⠁⠉⠅⠥⠏ ⠇⠕⠉⠁⠞⠊⠕⠝ ⠕⠗ ⠁⠏⠏⠇⠊⠉⠁⠞⠊⠕⠝ ⠎⠞⠁⠞⠑ ⠉⠓⠁⠝⠛⠑⠙⠂ ⠎⠕ ⠞⠓⠑ ⠕⠇⠙ ⠃⠁⠉⠅⠥⠏ ⠺⠁⠎ ⠅⠑⠏⠞⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Speicherort des Backups oder der App-Status hat sich geändert; das alte Backup wurde behalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The backup location or application state changed, so the old backup was kept."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sekurkopia loko aŭ stato de la aplikaĵo ŝanĝiĝis, do la malnova kopio estis konservita."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ubicación de la copia o el estado de la app cambió, por lo que no se eliminó la copia antigua."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’emplacement de la sauvegarde ou l’état de l’app a changé ; l’ancienne sauvegarde a été conservée."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बैकअप का स्थान या ऐप की स्थिति बदल गई है, इसलिए पुराना बैकअप नहीं हटाया गया।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokasi cadangan atau status aplikasi berubah, sehingga cadangan lama tetap dipertahankan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La posizione del backup o lo stato dell’app è cambiato; il vecchio backup non è stato eliminato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックアップの場所またはアプリの状態が変更されたため、旧版バックアップは削除されませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "백업 위치나 앱 상태가 변경되어 이전 버전 백업을 삭제하지 않았습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De back-uplocatie of app-status is gewijzigd, dus de oude back-up is behouden."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokalizacja kopii zapasowej lub stan aplikacji uległy zmianie; stara kopia została zachowana."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O local do backup ou o estado do app mudou, portanto o backup antigo foi mantido."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Расположение резервной копии или состояние приложения изменилось; старая копия сохранена."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตำแหน่งสำรองข้อมูลหรือสถานะแอปเปลี่ยนแปลง จึงไม่ได้ลบไฟล์สำรองเวอร์ชันเก่า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yedek konumu veya uygulama durumu değiştiğinden eski yedek silinmedi."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vị trí bản sao lưu hoặc trạng thái ứng dụng đã thay đổi nên bản sao lưu cũ được giữ lại."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "备份位置或应用状态已变化，未删除该旧版备份。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "備份位置或應用程式狀態已變更，未刪除該舊版備份。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "備份位置或應鼡狀態已變囮，未刪滁該舊蝂備份。"
+          }
+        }
+      }
+    },
+    "外置应用本体当前不可用，已保留旧版备份以确保可恢复。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حزمة التطبيق الخارجية غير متاحة حاليًا، لذا تم الاحتفاظ بالنسخة القديمة لضمان إمكانية الاستعادة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠑ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠁⠏⠏ ⠃⠥⠝⠙⠇⠑ ⠊⠎ ⠉⠥⠗⠗⠑⠝⠞⠇⠽ ⠥⠝⠁⠧⠁⠊⠇⠁⠃⠇⠑⠂ ⠎⠕ ⠞⠓⠑ ⠕⠇⠙ ⠃⠁⠉⠅⠥⠏ ⠺⠁⠎ ⠅⠑⠏⠞ ⠋⠕⠗ ⠗⠑⠉⠕⠧⠑⠗⠽⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das externe App-Paket ist derzeit nicht verfügbar; das alte Backup bleibt zur Wiederherstellung erhalten."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The external app bundle is currently unavailable, so the old backup was kept for recovery."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ekstera aplikaĵa pakaĵo nun ne disponeblas, do la malnova kopio estis konservita por rekupero."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app externa no está disponible actualmente; se conservó la copia antigua para poder recuperarla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le paquet de l’app externe est actuellement indisponible ; l’ancienne sauvegarde a été conservée pour la récupération."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बाहरी ऐप बंडल वर्तमान में उपलब्ध नहीं है, इसलिए पुनर्प्राप्ति के लिए पुराना बैकअप सुरक्षित रखा गया है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paket aplikasi eksternal sedang tidak tersedia, sehingga cadangan lama dipertahankan untuk pemulihan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il pacchetto dell’app esterna non è disponibile; il vecchio backup è stato conservato per il ripristino."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部アプリ本体が現在利用できないため、復旧できるよう旧版バックアップを保持しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "외장 앱 본체를 현재 사용할 수 없어 복구를 위해 이전 버전 백업을 유지했습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het externe app-pakket is momenteel niet beschikbaar; de oude back-up is bewaard voor herstel."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zewnętrzny pakiet aplikacji jest obecnie niedostępny; stara kopia została zachowana do odzyskiwania."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O pacote do app externo não está disponível no momento; o backup antigo foi mantido para recuperação."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Внешний пакет приложения сейчас недоступен, поэтому старая копия сохранена для восстановления."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไม่พบตัวแอปบนดิสก์ภายนอกในขณะนี้ จึงเก็บไฟล์สำรองเวอร์ชันเก่าไว้เพื่อการกู้คืน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harici uygulama paketi şu anda kullanılamıyor; kurtarma için eski yedek korundu."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gói ứng dụng ngoài hiện không khả dụng nên bản sao lưu cũ được giữ lại để khôi phục."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外置应用本体当前不可用，已保留旧版备份以确保可恢复。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外接應用程式本體目前無法使用，已保留舊版備份以確保可恢復。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外置應鼡本體當湔不苛鼡，已保留舊蝂備份以確媬苛恢複。"
+          }
+        }
+      }
+    },
+    "该应用存在待处理的回退任务，暂不能清理旧版备份。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يوجد لهذا التطبيق مهمة تراجع معلّقة، لذا لا يمكن حذف النسخة القديمة حاليًا."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠊⠎ ⠁⠏⠏ ⠓⠁⠎ ⠁ ⠏⠑⠝⠙⠊⠝⠛ ⠗⠕⠇⠇⠃⠁⠉⠅ ⠞⠁⠎⠅⠂ ⠎⠕ ⠊⠞⠎ ⠕⠇⠙ ⠃⠁⠉⠅⠥⠏ ⠉⠁⠝⠝⠕⠞ ⠃⠑ ⠉⠇⠑⠁⠝⠑⠙ ⠽⠑⠞⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für diese App steht noch ein Zurücksetzen aus; das alte Backup kann noch nicht entfernt werden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This app has a pending rollback task, so its old backup cannot be cleaned yet."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĉi tiu aplikaĵo havas atendantan malfaron, do la malnova kopio ankoraŭ ne forigeblas."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta app tiene una reversión pendiente, por lo que aún no se puede limpiar la copia antigua."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette app a une restauration en attente ; son ancienne sauvegarde ne peut pas encore être supprimée."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस ऐप का रोलबैक कार्य लंबित है, इसलिए अभी पुराना बैकअप साफ नहीं किया जा सकता।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikasi ini memiliki tugas pengembalian tertunda, sehingga cadangan lama belum dapat dibersihkan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa app ha un ripristino in sospeso, quindi il vecchio backup non può ancora essere rimosso."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアプリには未完了のロールバックがあるため、旧版バックアップはまだ削除できません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 앱에 대기 중인 롤백 작업이 있어 아직 이전 버전 백업을 정리할 수 없습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze app heeft nog een openstaande terugdraaitaak; de oude back-up kan nog niet worden verwijderd."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta aplikacja ma oczekujące cofanie aktualizacji, więc starej kopii nie można jeszcze usunąć."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este app tem uma reversão pendente, portanto o backup antigo ainda não pode ser removido."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для этого приложения ожидается откат обновления, поэтому старую копию пока нельзя удалить."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แอปนี้มีงานย้อนกลับที่รอดำเนินการ จึงยังไม่สามารถล้างไฟล์สำรองเวอร์ชันเก่าได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu uygulama için bekleyen bir geri alma görevi olduğundan eski yedek henüz temizlenemez."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ứng dụng này đang có tác vụ hoàn tác chờ xử lý nên chưa thể dọn bản sao lưu cũ."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "该应用存在待处理的回退任务，暂不能清理旧版备份。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "該應用程式存在待處理的回退任務，暫時無法清理舊版備份。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "該應鼡存茬待處梩旳冋退任務，暫不能清梩舊蝂備份。"
+          }
+        }
+      }
+    },
+    "自动更新恢复未完成，请查看详情或回退。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يكتمل الاستئناف التلقائي للتحديث. راجع التفاصيل أو تراجع عن التحديث."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠥⠞⠕⠍⠁⠞⠊⠉ ⠥⠏⠙⠁⠞⠑ ⠗⠑⠉⠕⠧⠑⠗⠽ ⠙⠊⠙ ⠝⠕⠞ ⠋⠊⠝⠊⠎⠓⠲ ⠠⠊⠝⠎⠏⠑⠉⠞ ⠙⠑⠞⠁⠊⠇⠎ ⠕⠗ ⠗⠕⠇⠇ ⠃⠁⠉⠅⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die automatische Update-Wiederherstellung ist unvollständig. Details prüfen oder zurücksetzen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatic update recovery did not finish. Inspect details or roll back."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aŭtomata ĝisdatiga rekupero ne finiĝis. Vidu detalojn aŭ malfaru."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La recuperación automática de actualización no terminó. Revisa los detalles o revierte."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La récupération automatique de mise à jour n’est pas terminée. Consultez les détails ou annulez."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्वचालित अपडेट पुनर्प्राप्ति पूरी नहीं हुई। विवरण देखें या वापस लें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pemulihan pembaruan otomatis belum selesai. Lihat detail atau kembalikan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ripristino automatico dell’aggiornamento non è terminato. Controlla i dettagli o ripristina."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動更新の復旧が完了していません。詳細を確認するか元に戻してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "자동 업데이트 복구가 완료되지 않았습니다. 세부 정보를 확인하거나 롤백하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatisch updateherstel is niet voltooid. Bekijk de details of draai terug."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automatyczne odzyskiwanie aktualizacji nie zakończyło się. Sprawdź szczegóły lub cofnij."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A recuperação automática da atualização não terminou. Veja os detalhes ou reverta."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Автоматическое восстановление обновления не завершено. Проверьте подробности или выполните откат."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การกู้คืนการอัปเดตอัตโนมัติยังไม่เสร็จสิ้น โปรดดูรายละเอียดหรือย้อนกลับ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otomatik güncelleme kurtarması tamamlanmadı. Ayrıntıları inceleyin veya geri alın."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khôi phục cập nhật tự động chưa hoàn tất. Hãy xem chi tiết hoặc hoàn tác."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自动更新恢复未完成，请查看详情或回退。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動更新恢復未完成，請檢視詳情或回退。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自動峺新恢複未唍成，請查看詳情或冋退。"
+          }
+        }
+      }
+    },
+    "「%@」的更新回退尚未完成" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التراجع عن تحديث «%@» لم يكتمل بعد"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠥⠏⠙⠁⠞⠑ ⠗⠕⠇⠇⠃⠁⠉⠅ ⠋⠕⠗ ⠦%@⠴ ⠊⠎ ⠊⠝⠉⠕⠍⠏⠇⠑⠞⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zurücksetzen des Updates für „%@“ unvollständig"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update rollback for “%@” is incomplete"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĝisdatiga malfaro por “%@” ne estas finita"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La reversión de actualización de “%@” está incompleta"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La restauration de mise à jour de « %@ » est incomplète"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” का अपडेट रोलबैक अभी अधूरा है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pengembalian pembaruan untuk “%@” belum selesai"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ripristino dell’aggiornamento di «%@» è incompleto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」の更新ロールバックが未完了です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ 업데이트 롤백이 완료되지 않았습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Terugdraaien van update voor ‘%@’ is onvolledig"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cofanie aktualizacji „%@” nie zostało ukończone"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A reversão da atualização de “%@” está incompleta"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Откат обновления «%@» не завершён"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การย้อนกลับการอัปเดตของ “%@” ยังไม่เสร็จสมบูรณ์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” için güncelleme geri alma işlemi tamamlanmadı"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quá trình hoàn tác cập nhật của “%@” chưa hoàn tất"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」的更新回退尚未完成"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」的更新回退尚未完成"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」旳峺新冋退尚未唍成"
+          }
+        }
+      }
+    },
+    "「%@」的自动更新接手需要处理" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "استئناف تحديث «%@» يحتاج إلى معالجة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠥⠏⠙⠁⠞⠑ ⠗⠑⠉⠕⠧⠑⠗⠽ ⠋⠕⠗ ⠦%@⠴ ⠝⠑⠑⠙⠎ ⠁⠞⠞⠑⠝⠞⠊⠕⠝"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update-Wiederherstellung für „%@“ erfordert Aufmerksamkeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update recovery for “%@” needs attention"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĝisdatiga rekupero por “%@” postulas atenton"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La recuperación de actualización de “%@” requiere atención"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La récupération de mise à jour de « %@ » nécessite attention"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” की स्वचालित अपडेट पुनर्प्राप्ति पर ध्यान आवश्यक है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pemulihan pembaruan untuk “%@” perlu ditangani"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il ripristino dell’aggiornamento di «%@» richiede attenzione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」の自動更新引き継ぎの確認が必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ 자동 업데이트 복구 확인 필요"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updateherstel voor ‘%@’ vereist aandacht"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odzyskiwanie aktualizacji „%@” wymaga uwagi"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A recuperação da atualização de “%@” precisa de atenção"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Восстановление обновления «%@» требует внимания"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "การรับช่วงกู้คืนการอัปเดตของ “%@” ต้องได้รับการตรวจสอบ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” güncelleme kurtarması ilgilenme gerektiriyor"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khôi phục cập nhật cho “%@” cần xử lý"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」的自动更新接手需要处理"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」的自動更新接手需要處理"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」旳自動峺新接掱需要處梩"
+          }
+        }
+      }
+    },
+    "可查看失败原因或回退到更新前版本" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكنك مراجعة سبب الفشل أو التراجع إلى الإصدار السابق"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠊⠝⠎⠏⠑⠉⠞ ⠞⠓⠑ ⠋⠁⠊⠇⠥⠗⠑ ⠗⠑⠁⠎⠕⠝ ⠕⠗ ⠗⠕⠇⠇ ⠃⠁⠉⠅ ⠞⠕ ⠞⠓⠑ ⠏⠗⠑⠧⠊⠕⠥⠎ ⠧⠑⠗⠎⠊⠕⠝"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fehlerursache prüfen oder auf die vorherige Version zurücksetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inspect the failure reason or roll back to the previous version"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrolu la kaŭzon de la eraro aŭ revenu al la antaŭa versio"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisa el motivo del fallo o revierte a la versión anterior"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Consultez la cause de l’échec ou revenez à la version précédente"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "विफलता का कारण देखें या पिछले संस्करण पर वापस जाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Periksa penyebab kegagalan atau kembalikan ke versi sebelumnya"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlla il motivo dell’errore o torna alla versione precedente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "失敗の原因を確認するか、更新前のバージョンに戻せます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실패 원인을 확인하거나 이전 버전으로 롤백할 수 있습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bekijk de foutoorzaak of draai terug naar de vorige versie"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprawdź przyczynę błędu lub wróć do poprzedniej wersji"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veja o motivo da falha ou reverta para a versão anterior"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверьте причину сбоя или вернитесь к предыдущей версии"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตรวจสอบสาเหตุที่ล้มเหลวหรือย้อนกลับไปยังเวอร์ชันก่อนหน้า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hata nedenini inceleyin veya önceki sürüme geri dönün"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Xem nguyên nhân lỗi hoặc hoàn tác về phiên bản trước đó"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可查看失败原因或回退到更新前版本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "可檢視失敗原因或回退至更新前版本"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "苛查看失敗原因或冋退到峺新前蝂本"
+          }
+        }
+      }
+    },
+    "有 %d 项应用更新恢复需要处理" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تحتاج %d عمليات استئناف تحديث للتطبيقات إلى معالجة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ⠁⠏⠏ ⠥⠏⠙⠁⠞⠑ ⠗⠑⠉⠕⠧⠑⠗⠊⠑⠎ ⠝⠑⠑⠙ ⠁⠞⠞⠑⠝⠞⠊⠕⠝"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d App-Update-Wiederherstellungen erfordern Aufmerksamkeit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d app update recoveries need attention"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d aplikaĵaj ĝisdatigaj rekuperoj postulas atenton"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d recuperaciones de actualización requieren atención"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d récupérations de mise à jour nécessitent attention"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ऐप अपडेट पुनर्प्राप्तियों पर ध्यान आवश्यक है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d pemulihan pembaruan aplikasi perlu ditangani"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ripristini di aggiornamento richiedono attenzione"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 件のアプリ更新復旧の確認が必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d개의 앱 업데이트 복구 확인 필요"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d app-updatehersteltaken vereisen aandacht"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d odzyskiwań aktualizacji aplikacji wymaga uwagi"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d recuperações de atualização precisam de atenção"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d восстановлений обновлений требуют внимания"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "มีการกู้คืนการอัปเดตแอป %d รายการที่ต้องตรวจสอบ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d uygulama güncelleme kurtarması ilgilenme gerektiriyor"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Có %d mục khôi phục cập nhật ứng dụng cần xử lý"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %d 项应用更新恢复需要处理"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %d 項應用程式更新恢復需要處理"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "洧 %d 項應鼡峺新恢複需要處梩"
+          }
+        }
+      }
+    },
+    "%@ · 可查看失败原因或回退到更新前版本" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · راجع تفاصيل الفشل أو تراجع إلى الإصدار السابق"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ⠐ ⠠⠊⠝⠎⠏⠑⠉⠞ ⠋⠁⠊⠇⠥⠗⠑ ⠙⠑⠞⠁⠊⠇⠎ ⠕⠗ ⠗⠕⠇⠇ ⠃⠁⠉⠅ ⠞⠕ ⠞⠓⠑ ⠏⠗⠑⠧⠊⠕⠥⠎ ⠧⠑⠗⠎⠊⠕⠝"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Fehlerdetails prüfen oder auf die vorherige Version zurücksetzen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Inspect failure details or roll back to the previous version"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Kontrolu erardetalojn aŭ revenu al la antaŭa versio"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Revisa los detalles del fallo o revierte a la versión anterior"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Consultez les détails de l’échec ou revenez à la version précédente"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · विफलता का विवरण देखें या पिछले संस्करण पर वापस जाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Periksa detail kegagalan atau kembalikan ke versi sebelumnya"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Controlla i dettagli dell’errore o torna alla versione precedente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 失敗の詳細を確認するか更新前のバージョンに戻せます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 실패 세부 정보를 확인하거나 이전 버전으로 롤백할 수 있습니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Bekijk foutdetails of draai terug naar de vorige versie"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Sprawdź szczegóły błędu lub wróć do poprzedniej wersji"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Veja os detalhes da falha ou reverta para a versão anterior"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Проверьте подробности сбоя или вернитесь к предыдущей версии"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · ตรวจสอบรายละเอียดความล้มเหลวหรือย้อนกลับไปยังเวอร์ชันก่อนหน้า"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Hata ayrıntılarını inceleyin veya önceki sürüme geri dönün"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Xem chi tiết lỗi hoặc hoàn tác về phiên bản trước đó"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 可查看失败原因或回退到更新前版本"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 可檢視失敗原因或回退至更新前版本"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 苛查看失敗原因或冋退到峺新前蝂本"
+          }
+        }
+      }
+    },
+    "已保留旧版" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم الاحتفاظ بالإصدار السابق"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠏⠗⠑⠧⠊⠕⠥⠎ ⠠⠧⠑⠗⠎⠊⠕⠝ ⠠⠅⠑⠏⠞"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorherige Version behalten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous Version Kept"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antaŭa versio konservita"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión anterior conservada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ancienne version conservée"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "पिछला संस्करण सुरक्षित है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versi Lama Dipertahankan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versione precedente conservata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旧バージョン保持中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이전 버전 유지됨"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorige versie bewaard"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zachowano poprzednią wersję"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versão anterior mantida"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предыдущая версия сохранена"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เก็บเวอร์ชันเก่าไว้แล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Önceki Sürüm Korundu"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đã giữ phiên bản cũ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保留旧版"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保留舊版"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保留舊蝂"
+          }
+        }
+      }
+    },
+    "更新旧版备份" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نسخ احتياطية لإصدارات قبل التحديث"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠥⠏⠙⠁⠞⠑ ⠠⠗⠕⠇⠇⠃⠁⠉⠅ ⠠⠃⠁⠉⠅⠥⠏⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups älterer App-Versionen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Rollback Backups"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekurkopioj de antaŭaj versioj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copias de versiones anteriores"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sauvegardes d’anciennes versions"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपडेट पुराने संस्करण बैकअप"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cadangan Versi Sebelum Pembaruan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backup versioni precedenti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新時の旧版バックアップ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 이전 버전 백업"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back-ups van vorige versies"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopie poprzednich wersji"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Backups de versões anteriores"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Резервные копии старых версий"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไฟล์สำรองเวอร์ชันก่อนอัปเดต"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncelleme Öncesi Yedekler"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản sao lưu phiên bản cũ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新旧版备份"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新舊版備份"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "峺新舊蝂備份"
+          }
+        }
+      }
+    },
+    "应用通过更新守护完成升级后保留的旧版本；确认新版正常后可清理释放外置盘空间" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إصدارات قديمة محفوظة بعد الترقية عبر حارس التحديثات؛ يمكنك حذفها لتحرير مساحة القرص الخارجي بعد التأكد من سلامة الإصدار الجديد."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠏⠗⠑⠧⠊⠕⠥⠎ ⠁⠏⠏ ⠧⠑⠗⠎⠊⠕⠝⠎ ⠅⠑⠏⠞ ⠁⠋⠞⠑⠗ ⠥⠏⠙⠁⠞⠑ ⠛⠥⠁⠗⠙⠊⠁⠝ ⠥⠏⠛⠗⠁⠙⠑⠎⠲ ⠠⠉⠇⠑⠁⠝ ⠞⠓⠑⠍ ⠞⠕ ⠋⠗⠑⠑ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑ ⠎⠏⠁⠉⠑ ⠕⠝⠉⠑ ⠞⠓⠑ ⠝⠑⠺ ⠧⠑⠗⠎⠊⠕⠝ ⠺⠕⠗⠅⠎ ⠏⠗⠕⠏⠑⠗⠇⠽⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ältere App-Versionen, die nach einer Update-Wiederherstellung behalten wurden. Nach Prüfung der neuen Version können sie gelöscht werden, um externen Speicherplatz freizugeben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previous app versions kept after update guardian upgrades. Clean them to free external drive space once the new version works properly."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antaŭaj versioj konservitaj post ĝisdatigo per la gardanto. Forigu ilin por liberigi spacon sur la ekstera disko post kiam la nova versio bone funkcias."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versiones anteriores conservadas tras actualizar con el guardián. Límpialas para liberar espacio en el disco externo cuando confirmes que la nueva versión funciona bien."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anciennes versions conservées après une mise à jour par le gardien. Supprimez-les pour libérer de l’espace sur le disque externe une fois la nouvelle version vérifiée."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपडेट गार्डियन द्वारा अपग्रेड के बाद सुरक्षित रखे गए पुराने संस्करण; नए संस्करण की पुष्टि होने पर बाहरी ड्राइव स्थान खाली करने के लिए इन्हें साफ़ करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versi lama yang disimpan setelah penjaga pembaruan menyelesaikan peningkatan. Bersihkan untuk mengosongkan ruang drive eksternal setelah versi baru berjalan normal."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versioni precedenti conservate dopo l’aggiornamento tramite guardiano. Puliscile per liberare spazio sul disco esterno una volta verificata la nuova versione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新ガードによるアップグレード後に保持された旧バージョンです。新版が正常に動作することを確認後、削除して外部ディスクの空き容量を増やせます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 가디언으로 업그레이드한 뒤 보관된 이전 버전입니다. 새 버전이 정상 작동하는지 확인한 후 정리하여 외장 디스크 공간을 확보할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vorige app-versies die na bijwerken door de updatebewaker zijn bewaard. Ruim ze op om externe schijfruimte vrij te maken zodra de nieuwe versie goed werkt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poprzednie wersje zachowane po aktualizacji przez strażnika. Wyczyść je, aby zwolnić miejsce na dysku zewnętrznym, gdy nowa wersja działa poprawnie."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versões anteriores mantidas após o upgrade pelo guardião. Limpe-as para liberar espaço no disco externo quando confirmar que a nova versão funciona bem."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Предыдущие версии приложений, сохранённые стражем обновлений. Удалите их для освобождения места на внешнем диске после проверки новой версии."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เวอร์ชันเก่าที่เก็บไว้หลังตัวดูแลการอัปเดตอัปเกรดเสร็จ เมื่อยืนยันว่าเวอร์ชันใหม่ใช้งานได้ปกติแล้วสามารถล้างเพื่อเพิ่มพื้นที่ดิสก์ภายนอกได้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncelleme koruyucu yükseltmesinden sonra saklanan önceki sürümler. Yeni sürüm sorunsuz çalıştığında harici disk alanı açmak için temizleyebilirsiniz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Các phiên bản cũ được giữ lại sau khi trình bảo vệ cập nhật nâng cấp xong. Hãy dọn dẹp để giải phóng dung lượng ổ ngoài khi bản mới hoạt động ổn định."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用通过更新守护完成升级后保留的旧版本；确认新版正常后可清理释放外置盘空间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "應用程式透過更新守護完成升級後保留的舊版本；確認新版正常後可清理釋放外接磁碟空間"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "應鼡嗵過峺新守護唍成陞級後保留旳舊蝂本；確認噺蝂囸常後苛清梩釋放外置盤涳間"
+          }
+        }
+      }
+    },
+    "清理" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنظيف"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠇⠑⠁⠝ ⠠⠥⠏"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bereinigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean Up"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purigi"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpiar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nettoyer"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "साफ़ करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bersihkan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulisci"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリーンアップ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정리"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opschonen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyczyść"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистить"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ล้างข้อมูล"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Temizle"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dọn dẹp"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清理"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清理"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清梩"
+          }
+        }
+      }
+    },
+    "清理更新旧版备份" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنظيف النسخة الاحتياطية للتحديث"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠇⠑⠁⠝ ⠠⠥⠏ ⠠⠥⠏⠙⠁⠞⠑ ⠠⠃⠁⠉⠅⠥⠏"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update-Backup bereinigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean Up Update Backup"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forigi ĝisdatigan sekurkopion"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpiar copia de actualización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nettoyer la sauvegarde de mise à jour"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपडेट पुराना बैकअप साफ़ करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bersihkan Cadangan Pembaruan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulisci backup aggiornamento"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新時の旧版バックアップを削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 이전 버전 백업 정리"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updateback-up opschonen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyczyść kopię aktualizacji"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar backup de atualização"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистка резервной копии обновления"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ล้างไฟล์สำรองเวอร์ชันก่อนอัปเดต"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncelleme Yedeğini Temizle"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dọn bản sao lưu cập nhật cũ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清理更新旧版备份"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清理更新舊版備份"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清梩峺新舊蝂備份"
+          }
+        }
+      }
+    },
+    "一键清理全部更新旧版备份" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنظيف جميع النسخ الاحتياطية للتحديثات"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠇⠑⠁⠝ ⠠⠥⠏ ⠠⠁⠇⠇ ⠠⠥⠏⠙⠁⠞⠑ ⠠⠃⠁⠉⠅⠥⠏⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Update-Backups bereinigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean Up All Update Backups"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Forigi ĉiujn ĝisdatigajn sekurkopiojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpiar todas las copias de actualización"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nettoyer toutes les sauvegardes de mise à jour"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "सभी अपडेट पुराने बैकअप साफ़ करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bersihkan Semua Cadangan Pembaruan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulisci tutti i backup degli aggiornamenti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "すべての更新旧版バックアップを一括削除"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모든 업데이트 이전 버전 백업 일괄 정리"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle updateback-ups opschonen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyczyść wszystkie kopie aktualizacji"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar todos os backups de atualização"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистить все резервные копии обновлений"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ล้างไฟล์สำรองเวอร์ชันก่อนอัปเดตทั้งหมด"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tüm Güncelleme Yedeklerini Temizle"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dọn tất cả bản sao lưu cập nhật cũ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一键清理全部更新旧版备份"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一鍵清理全部更新舊版備份"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "壹鍵清梩全部峺新舊蝂備份"
+          }
+        }
+      }
+    },
+    "检测到本机新版应用" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم اكتشاف إصدار محلي أحدث للتطبيق"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠝⠑⠺⠑⠗ ⠠⠇⠕⠉⠁⠇ ⠠⠁⠏⠏ ⠠⠙⠑⠞⠑⠉⠞⠑⠙"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuere lokale App erkannt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Newer Local App Detected"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pli nova loka aplikaĵo detektita"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se detectó una versión local más reciente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version locale plus récente détectée"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्थानीय रूप से नया ऐप संस्करण मिला"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aplikasi Lokal Versi Baru Terdeteksi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rilevata una versione locale più recente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカルに新しいバージョンのアプリを検出"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로컬에서 최신 버전 앱 감지됨"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwere lokale app gevonden"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wykryto nowszą lokalną aplikację"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nova versão local do app detectada"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обнаружена более новая локальная версия"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตรวจพบแอปเวอร์ชันใหม่กว่าบนเครื่องนี้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daha Yeni Yerel Uygulama Algılandı"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phát hiện phiên bản ứng dụng cục bộ mới hơn"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "检测到本机新版应用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "偵測到本機新版應用程式"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "檢査到本機噺蝂應鼡"
+          }
+        }
+      }
+    },
+    "「%@」（%@）已安装在本机，可打开 AppPorts 重新迁出至外置存储。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تثبيت «%@» (%@) محليًا. افتح AppPorts لنقله مجددًا إلى التخزين الخارجي."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠦%@⠴ ⠐⠣%@⠐⠜ ⠺⠁⠎ ⠊⠝⠎⠞⠁⠇⠇⠑⠙ ⠇⠕⠉⠁⠇⠇⠽⠲ ⠠⠕⠏⠑⠝ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠞⠕ ⠍⠕⠧⠑ ⠊⠞ ⠃⠁⠉⠅ ⠞⠕ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠎⠞⠕⠗⠁⠛⠑⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ (%@) wurde lokal installiert. Öffne AppPorts, um sie wieder auf das externe Laufwerk auszulagern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” (%@) was installed locally. Open AppPorts to move it back to external storage."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” (%@) estis instalita loke. Malfermu AppPorts por transloki ĝin reen al ekstera konservejo."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” (%@) se instaló localmente. Abre AppPorts para moverla de nuevo al almacenamiento externo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » (%@) a été installée localement. Ouvrez AppPorts pour la déplacer vers le stockage externe."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” (%@) स्थानीय रूप से इंस्टॉल हो गया है। इसे बाहरी संग्रहण में वापस ले जाने के लिए AppPorts खोलें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” (%@) terpasang secara lokal. Buka AppPorts untuk memindahkannya kembali ke penyimpanan eksternal."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» (%@) è stata installata localmente. Apri AppPorts per spostarla di nuovo sul disco esterno."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」（%@）がローカルにインストールされました。AppPorts を開いて外部ストレージへ再移行できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’(%@)가 로컬에 설치되었습니다. AppPorts를 열어 외장 저장소로 다시 이동할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’ (%@) is lokaal geïnstalleerd. Open AppPorts om de app terug naar externe opslag te verplaatsen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@” (%@) zainstalowano lokalnie. Otwórz AppPorts, aby ponownie przenieść ją na dysk zewnętrzny."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” (%@) foi instalado localmente. Abra o AppPorts para movê-lo de volta ao armazenamento externo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«%@» (%@) установлена локально. Откройте AppPorts, чтобы перенести её обратно на внешний диск."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ติดตั้ง “%@” (%@) บนเครื่องนี้แล้ว เปิด AppPorts เพื่อย้ายกลับไปยังดิสก์ภายนอก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” (%@) yerel olarak yüklendi. Harici depolamaya yeniden taşımak için AppPorts’u açın."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” (%@) đã được cài đặt trên máy. Mở AppPorts để chuyển lại sang bộ nhớ ngoài."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」（%@）已安装在本机，可打开 AppPorts 重新迁出至外置存储。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」（%@）已安裝在本機，可開啟 AppPorts 重新遷出至外接儲存裝置。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」（%@）已咹裝茬本機，苛打開 AppPorts 重噺遷齣至外置儲存。"
+          }
+        }
+      }
+    },
+    "「%@」的新版本已安装在本机，可打开 AppPorts 重新迁出至外置存储。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تثبيت إصدار أحدث من «%@» محليًا. افتح AppPorts لنقله مجددًا إلى التخزين الخارجي."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁ ⠝⠑⠺⠑⠗ ⠧⠑⠗⠎⠊⠕⠝ ⠕⠋ ⠦%@⠴ ⠺⠁⠎ ⠊⠝⠎⠞⠁⠇⠇⠑⠙ ⠇⠕⠉⠁⠇⠇⠽⠲ ⠠⠕⠏⠑⠝ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠞⠕ ⠍⠕⠧⠑ ⠊⠞ ⠃⠁⠉⠅ ⠞⠕ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠎⠞⠕⠗⠁⠛⠑⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine neuere Version von „%@“ wurde lokal installiert. Öffne AppPorts, um sie wieder auszulagern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A newer version of “%@” was installed locally. Open AppPorts to move it back to external storage."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pli nova versio de “%@” estis instalita loke. Malfermu AppPorts por transloki ĝin al ekstera konservejo."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se instaló localmente una versión más reciente de “%@”. Abre AppPorts para moverla al almacenamiento externo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une version plus récente de « %@ » a été installée localement. Ouvrez AppPorts pour la déplacer vers le stockage externe."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” का नया संस्करण स्थानीय रूप से इंस्टॉल हो गया है। इसे बाहरी संग्रहण में वापस ले जाने के लिए AppPorts खोलें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versi baru dari “%@” terpasang secara lokal. Buka AppPorts untuk memindahkannya ke penyimpanan eksternal."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una versione più recente di «%@» è stata installata localmente. Apri AppPorts per spostarla sul disco esterno."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」の新しいバージョンがローカルにインストールされました。AppPorts を開いて外部ストレージへ再移行できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’의 최신 버전이 로컬에 설치되었습니다. AppPorts를 열어 외장 저장소로 다시 이동할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een nieuwere versie van ‘%@’ is lokaal geïnstalleerd. Open AppPorts om deze naar externe opslag te verplaatsen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowsza wersja „%@” została zainstalowana lokalnie. Otwórz AppPorts, aby przenieść ją na dysk zewnętrzny."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma versão mais recente de “%@” foi instalada localmente. Abra o AppPorts para movê-la ao armazenamento externo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На компьютере установлена новая версия «%@». Откройте AppPorts, чтобы перенести её на внешний диск."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "มีการติดตั้ง “%@” เวอร์ชันใหม่กว่าบนเครื่องนี้ เปิด AppPorts เพื่อย้ายกลับไปยังดิสก์ภายนอก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” uygulamasının daha yeni bir sürümü yerel olarak yüklendi. Harici depolamaya taşımak için AppPorts’u açın."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phiên bản mới hơn của “%@” đã được cài trên máy. Mở AppPorts để chuyển lại sang bộ nhớ ngoài."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」的新版本已安装在本机，可打开 AppPorts 重新迁出至外置存储。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」的新版本已安裝在本機，可開啟 AppPorts 重新遷出至外接儲存裝置。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」旳噺蝂本已咹裝茬本機，苛打開 AppPorts 重噺遷齣至外置儲存。"
+          }
+        }
+      }
+    },
+    "「%@」的新版本已安装在本机" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم تثبيت إصدار أحدث من «%@» محليًا"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠝⠑⠺⠑⠗ ⠧⠑⠗⠎⠊⠕⠝ ⠕⠋ ⠦%@⠴ ⠊⠝⠎⠞⠁⠇⠇⠑⠙ ⠇⠕⠉⠁⠇⠇⠽"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuere Version von „%@“ lokal installiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Newer version of “%@” installed locally"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pli nova versio de “%@” instalita loke"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versión más reciente de “%@” instalada localmente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version plus récente de « %@ » installée localement"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” का नया संस्करण स्थानीय रूप से इंस्टॉल है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versi baru “%@” terpasang secara lokal"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuova versione di «%@» installata localmente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」の新しいバージョンがローカルにインストールされています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘%@’의 최신 버전이 로컬에 설치됨"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwere versie van ‘%@’ lokaal geïnstalleerd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nowsza wersja „%@” zainstalowana lokalnie"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versão mais recente de “%@” instalada localmente"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Новая версия «%@» установлена локально"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ติดตั้ง “%@” เวอร์ชันใหม่กว่าบนเครื่องนี้แล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@” için daha yeni sürüm yerel olarak yüklendi"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phiên bản mới hơn của “%@” đã cài trên máy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」的新版本已安装在本机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」的新版本已安裝在本機"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」旳噺蝂本已咹裝茬本機"
+          }
+        }
+      }
+    },
+    "有 %d 个应用的新版本已安装在本机" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يوجد %d تطبيقات بإصدارات أحدث مثبتة محليًا"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ⠁⠏⠏⠎ ⠓⠁⠧⠑ ⠝⠑⠺⠑⠗ ⠧⠑⠗⠎⠊⠕⠝⠎ ⠊⠝⠎⠞⠁⠇⠇⠑⠙ ⠇⠕⠉⠁⠇⠇⠽"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d Apps haben neuere Versionen lokal installiert"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d apps have newer versions installed locally"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d aplikaĵoj havas pli novajn versiojn instalitajn loke"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d apps tienen versiones más recientes instaladas localmente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d apps disposent d’une version plus récente installée localement"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ऐप्स के नए संस्करण स्थानीय रूप से इंस्टॉल हैं"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d aplikasi memiliki versi baru yang terpasang secara lokal"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d app hanno versioni più recenti installate localmente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 個のアプリで新しいバージョンがローカルにインストールされています"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d개 앱의 최신 버전이 로컬에 설치됨"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d apps hebben nieuwere versies lokaal geïnstalleerd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d aplikacji ma nowsze wersje zainstalowane lokalnie"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d apps têm versões mais recentes instaladas localmente"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "У %d приложений установлены более новые локальные версии"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "มีแอป %d รายการที่ติดตั้งเวอร์ชันใหม่กว่าบนเครื่องนี้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d uygulamanın daha yeni sürümü yerel olarak yüklendi"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Có %d ứng dụng có phiên bản mới hơn được cài trên máy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %d 个应用的新版本已安装在本机"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有 %d 個應用程式的新版本已安裝在本機"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "洧 %d 個應鼡旳噺蝂本已咹裝茬本機"
+          }
+        }
+      }
+    },
+    "外置盘仍保留旧版本，可前往应用页重新迁出以释放本机空间" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا تزال النسخة القديمة على القرص الخارجي. افتح صفحة التطبيقات لنقل الإصدار الجديد وتحرير المساحة المحلية."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠁⠝ ⠕⠇⠙⠑⠗ ⠉⠕⠏⠽ ⠗⠑⠍⠁⠊⠝⠎ ⠕⠝ ⠞⠓⠑ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑⠲ ⠠⠕⠏⠑⠝ ⠠⠁⠏⠏⠎ ⠞⠕ ⠍⠕⠧⠑ ⠞⠓⠑ ⠝⠑⠺ ⠧⠑⠗⠎⠊⠕⠝ ⠕⠥⠞ ⠁⠝⠙ ⠋⠗⠑⠑ ⠇⠕⠉⠁⠇ ⠎⠏⠁⠉⠑⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf dem externen Laufwerk liegt noch eine ältere Kopie. Öffne Apps, um die neue Version auszulagern und lokalen Speicher freizugeben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "An older copy remains on the external drive. Open Apps to move the new version out and free local space."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pli malnova kopio restas sur la ekstera disko. Malfermu Aplikaĵojn por transloki la novan version kaj liberigi lokan spacon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En el disco externo sigue la versión anterior. Ve a Aplicaciones para migrar la nueva versión y liberar espacio local."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une ancienne version reste sur le disque externe. Ouvrez Applications pour déplacer la nouvelle version et libérer de l’espace local."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बाहरी ड्राइव पर पुराना संस्करण अभी भी मौजूद है। नया संस्करण बाहर ले जाने और स्थानीय स्थान खाली करने के लिए ऐप्स पृष्ठ खोलें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versi lama masih tersimpan di drive eksternal. Buka halaman Aplikasi untuk memindahkan versi baru dan membebaskan ruang lokal."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sul disco esterno resta la versione precedente. Vai su Applicazioni per spostare la nuova versione e liberare spazio locale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外部ディスクに旧バージョンが残っています。アプリページから新版を再移行してローカル容量を解放できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "외장 디스크에 이전 버전이 남아 있습니다. 앱 페이지에서 새 버전을 다시 이동해 로컬 공간을 확보할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Op de externe schijf staat nog een oudere versie. Ga naar Apps om de nieuwe versie te verplaatsen en lokale ruimte vrij te maken."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na dysku zewnętrznym nadal jest starsza wersja. Przejdź do Aplikacji, aby przenieść nową wersję i zwolnić miejsce lokalne."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma versão antiga continua no disco externo. Abra Aplicativos para migrar a nova versão e liberar espaço local."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На внешнем диске осталась старая версия. Перейдите в «Приложения», чтобы перенести новую версию и освободить место."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ดิสก์ภายนอกยังมีเวอร์ชันเก่าอยู่ สามารถไปที่หน้าแอปเพื่อย้ายเวอร์ชันใหม่ออกและเพิ่มพื้นที่บนเครื่อง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harici diskte eski sürüm hâlâ duruyor. Yeni sürümü taşıyıp yerel alan açmak için Uygulamalar sayfasına gidin."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ổ đĩa ngoài vẫn còn phiên bản cũ. Hãy mở trang Ứng dụng để chuyển phiên bản mới ra ngoài và giải phóng dung lượng máy."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外置盘仍保留旧版本，可前往应用页重新迁出以释放本机空间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外接磁碟仍保留舊版本，可前往應用程式頁重新遷出以釋放本機空間"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外置盤仍保留舊蝂本，苛前往應鼡頁重噺遷齣以釋放本機空間"
+          }
+        }
+      }
+    },
+    "%@ · 外置盘仍保留旧版本，可前往应用页重新迁出以释放本机空间" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · لا تزال النسخ القديمة على القرص الخارجي. افتح صفحة التطبيقات لنقل الإصدارات الجديدة وتحرير المساحة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ⠐ ⠠⠕⠇⠙⠑⠗ ⠉⠕⠏⠊⠑⠎ ⠗⠑⠍⠁⠊⠝ ⠕⠝ ⠞⠓⠑ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑⠲ ⠠⠕⠏⠑⠝ ⠠⠁⠏⠏⠎ ⠞⠕ ⠍⠕⠧⠑ ⠞⠓⠑ ⠝⠑⠺ ⠧⠑⠗⠎⠊⠕⠝⠎ ⠕⠥⠞ ⠁⠝⠙ ⠋⠗⠑⠑ ⠇⠕⠉⠁⠇ ⠎⠏⠁⠉⠑⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Ältere Kopien liegen noch auf dem externen Laufwerk. Öffne Apps, um die neuen Versionen auszulagern."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Older copies remain on the external drive. Open Apps to move the new versions out and free local space."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Pli malnovaj kopioj restas sur la ekstera disko. Malfermu Aplikaĵojn por transloki la novajn versiojn."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Aún hay versiones anteriores en el disco externo. Ve a Aplicaciones para migrar las nuevas versiones y liberar espacio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · D’anciennes versions restent sur le disque externe. Ouvrez Applications pour déplacer les nouvelles versions."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · बाहरी ड्राइव पर पुराने संस्करण अभी भी मौजूद हैं। नए संस्करण बाहर ले जाने के लिए ऐप्स पृष्ठ खोलें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Versi lama masih ada di drive eksternal. Buka halaman Aplikasi untuk memindahkan versi baru dan membebaskan ruang."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Sul disco esterno restano versioni precedenti. Vai su Applicazioni per spostare le nuove versioni e liberare spazio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 外部ディスクに旧バージョンが残っています。アプリページから新版を再移行してローカル容量を解放できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 외장 디스크에 이전 버전이 남아 있습니다. 앱 페이지에서 새 버전을 다시 이동해 로컬 공간을 확보할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Oudere versies staan nog op de externe schijf. Ga naar Apps om de nieuwe versies te verplaatsen en ruimte vrij te maken."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Na dysku zewnętrznym nadal są starsze wersje. Przejdź do Aplikacji, aby przenieść nowe wersje i zwolnić miejsce."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Versões antigas continuam no disco externo. Abra Aplicativos para migrar as novas versões e liberar espaço."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · На внешнем диске остались старые версии. Перейдите в «Приложения», чтобы перенести новые версии и освободить место."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · ดิสก์ภายนอกยังมีเวอร์ชันเก่าอยู่ ไปที่หน้าแอปเพื่อย้ายเวอร์ชันใหม่ออกและเพิ่มพื้นที่บนเครื่อง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Harici diskte eski sürümler hâlâ duruyor. Yeni sürümleri taşıyıp alan açmak için Uygulamalar sayfasına gidin."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Ổ đĩa ngoài vẫn còn phiên bản cũ. Hãy mở trang Ứng dụng để chuyển các phiên bản mới ra ngoài."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 外置盘仍保留旧版本，可前往应用页重新迁出以释放本机空间"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 外接磁碟仍保留舊版本，可前往應用程式頁重新遷出以釋放本機空間"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 外置盤仍保留舊蝂本，苛前往應鼡頁重噺遷齣以釋放本機空間"
+          }
+        }
+      }
+    },
+    "前往迁出" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الانتقال للنقل"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠍⠕⠧⠑ ⠠⠕⠥⠞"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auslagern"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Out"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transloki nun"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migrar ahora"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déplacer"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बाहर ले जाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pindahkan Sekarang"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sposta ora"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移行へ進む"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이동하러 가기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nu verplaatsen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przenieś teraz"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migrar agora"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перенести"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไปยังการย้ายออก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Şimdi Taşı"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đi tới chuyển"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前往迁出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前往遷出"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前往遷齣"
+          }
+        }
+      }
+    },
+    "前往应用页" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح صفحة التطبيقات"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠕⠏⠑⠝ ⠠⠁⠏⠏⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Apps"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Malfermi Aplikaĵojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ir a Aplicaciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Applications"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ऐप्स पृष्ठ खोलें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buka Aplikasi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri Applicazioni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリページを開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱 페이지 열기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apps openen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz Aplikacje"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Aplicativos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть «Приложения»"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิดหน้าแอป"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulamaları Aç"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở trang Ứng dụng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前往应用页"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前往應用程式頁"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前往應鼡頁"
+          }
+        }
+      }
+    },
+    "更新守护运行中" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حارس التحديثات قيد التشغيل"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠥⠏⠙⠁⠞⠑ ⠛⠥⠁⠗⠙⠊⠁⠝ ⠗⠥⠝⠝⠊⠝⠛"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update-Wächter aktiv"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update guardian running"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĝisdatiga gardanto aktivas"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardián de actualizaciones en ejecución"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gardien de mises à jour actif"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपडेट गार्डियन चल रहा है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Penjaga pembaruan sedang berjalan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardiano aggiornamenti attivo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新ガードは稼働中です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 가디언 실행 중"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updatebewaker actief"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strażnik aktualizacji działa"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardião de atualizações ativo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Страж обновлений активен"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตัวดูแลการอัปเดตกำลังทำงานอยู่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncelleme koruyucusu çalışıyor"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trình bảo vệ cập nhật đang chạy"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新守护运行中"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新守護執行中"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "峺新守護運荇中"
+          }
+        }
+      }
+    },
+    "更新守护运行中 · 正监测 %d 个已迁移应用" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "حارس التحديثات قيد التشغيل · يراقب %d تطبيقات منقولة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠥⠏⠙⠁⠞⠑ ⠛⠥⠁⠗⠙⠊⠁⠝ ⠗⠥⠝⠝⠊⠝⠛ ⠐ ⠠⠍⠕⠝⠊⠞⠕⠗⠊⠝⠛ %d ⠍⠊⠛⠗⠁⠞⠑⠙ ⠁⠏⠏⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update-Wächter aktiv · Überwacht %d ausgelagerte Apps"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update guardian running · Monitoring %d migrated apps"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĝisdatiga gardanto aktivas · Kontrolas %d translokitajn aplikaĵojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardián activo · Supervisando %d apps migradas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gardien actif · Surveillance de %d apps déplacées"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपडेट गार्डियन सक्रिय · %d स्थानांतरित ऐप्स की निगरानी जारी"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Penjaga pembaruan aktif · Memantau %d aplikasi termigrasi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardiano attivo · Monitoraggio di %d app spostate"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新ガード稼働中 · 移行済みアプリ %d 個を監視中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 가디언 실행 중 · 이전된 앱 %d개 모니터링 중"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updatebewaker actief · Bewaakt %d verplaatste apps"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Strażnik aktywny · Monitoruje %d przeniesionych aplikacji"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardião ativo · Monitorando %d apps migrados"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Страж обновлений активен · Отслеживает %d перенесённых приложений"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตัวดูแลการอัปเดตกำลังทำงาน · กำลังเฝ้าดูแอปที่ย้ายแล้ว %d รายการ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncelleme koruyucusu aktif · %d taşınmış uygulama izleniyor"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trình bảo vệ đang chạy · Đang theo dõi %d ứng dụng đã chuyển"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新守护运行中 · 正监测 %d 个已迁移应用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新守護執行中 · 正監測 %d 個已遷移應用程式"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "峺新守護運荇中 · 囸監測 %d 個已遷移應鼡"
+          }
+        }
+      }
+    },
+    "%d 个 Homebrew 应用" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d تطبيقات Homebrew"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ⠠⠓⠕⠍⠑⠃⠗⠑⠺ ⠁⠏⠏⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d Homebrew-Apps"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d Homebrew apps"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d Homebrew-aplikaĵoj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d apps de Homebrew"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d apps Homebrew"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d Homebrew ऐप्स"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d aplikasi Homebrew"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d app Homebrew"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Homebrew アプリ %d 個"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Homebrew 앱 %d개"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d Homebrew-apps"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d aplikacji Homebrew"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d apps do Homebrew"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d приложений Homebrew"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แอป Homebrew %d รายการ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d Homebrew uygulaması"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ứng dụng Homebrew"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 个 Homebrew 应用"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 個 Homebrew 應用程式"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 個 Homebrew 應鼡"
+          }
+        }
+      }
+    },
+    "%d 项待回退" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d عمليات تراجع معلّقة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ⠏⠑⠝⠙⠊⠝⠛ ⠗⠕⠇⠇⠃⠁⠉⠅⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ausstehende Zurücksetzungen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d pending rollbacks"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d atendantaj malfaroj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d reversiones pendientes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d restaurations en attente"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d लंबित रोलबैक"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d pengembalian tertunda"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ripristini in sospeso"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ロールバック待ち %d 件"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "롤백 대기 %d건"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d openstaande terugdraaiingen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d oczekujących cofnięć"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d reversões pendentes"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ожидающих откатов"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รอย้อนกลับ %d รายการ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d bekleyen geri alma"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d mục chờ hoàn tác"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 项待回退"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 項待回退"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 項待冋退"
+          }
+        }
+      }
+    },
+    "%d 个待迁出" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d بانتظار النقل"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ⠏⠑⠝⠙⠊⠝⠛ ⠍⠕⠧⠑⠤⠕⠥⠞"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d zum Auslagern bereit"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d pending move-out"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d atendantaj translokon"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d pendientes de migrar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d à déplacer"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d बाहर ले जाने के लिए लंबित"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d menunggu dipindahkan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d da spostare"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再移行待ち %d 個"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이동 대기 %d개"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d gereed om te verplaatsen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d oczekujących na przeniesienie"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d pendentes para migrar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ожидают переноса"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รอย้ายออก %d รายการ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d taşınmayı bekliyor"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d ứng dụng chờ chuyển"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 个待迁出"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 個待遷出"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 個待遷齣"
+          }
+        }
+      }
+    },
+    "正在检查更新守护状态…" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "جارٍ التحقق من حالة حارس التحديثات…"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠉⠓⠑⠉⠅⠊⠝⠛ ⠥⠏⠙⠁⠞⠑ ⠛⠥⠁⠗⠙⠊⠁⠝ ⠎⠞⠁⠞⠥⠎⠲⠲⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status des Update-Wächters wird geprüft…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Checking update guardian status…"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontrolante staton de ĝisdatiga gardanto…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando el estado del guardián de actualizaciones…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification de l’état du gardien de mises à jour…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अपडेट गार्डियन की स्थिति जाँची जा रही है…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memeriksa status penjaga pembaruan…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verifica dello stato del guardiano aggiornamenti…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新ガードの状態を確認しています…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 가디언 상태 확인 중…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status van updatebewaker controleren…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sprawdzanie stanu strażnika aktualizacji…"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificando o status do guardião de atualizações…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверка состояния стража обновлений…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "กำลังตรวจสอบสถานะตัวดูแลการอัปเดต…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Güncelleme koruyucusu durumu denetleniyor…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Đang kiểm tra trạng thái trình bảo vệ cập nhật…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在检查更新守护状态…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在檢查更新守護狀態…"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "囸茬檢査峺新守護狀態…"
+          }
+        }
+      }
+    },
+    "后台更新守护接手完成、自动回退、需要处理异常或检测到本机新版本待迁出时，通过 macOS 系统通知提醒你（未打开主程序时也可由后台代理发送）。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يُنبهك عبر إشعارات macOS عند إكمال حارس التحديثات للاستئناف أو التراجع التلقائي أو الحاجة إلى مراجعة أو اكتشاف إصدار محلي أحدث جاهز للنقل (حتى عند إغلاق AppPorts)."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠝⠕⠞⠊⠋⠽ ⠽⠕⠥ ⠧⠊⠁ ⠍⠁⠉⠠⠕⠠⠎ ⠝⠕⠞⠊⠋⠊⠉⠁⠞⠊⠕⠝⠎ ⠺⠓⠑⠝ ⠞⠓⠑ ⠃⠁⠉⠅⠛⠗⠕⠥⠝⠙ ⠥⠏⠙⠁⠞⠑ ⠛⠥⠁⠗⠙⠊⠁⠝ ⠋⠊⠝⠊⠎⠓⠑⠎ ⠗⠑⠉⠕⠧⠑⠗⠽⠂ ⠗⠕⠇⠇⠎ ⠃⠁⠉⠅ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽⠂ ⠝⠑⠑⠙⠎ ⠁⠞⠞⠑⠝⠞⠊⠕⠝⠂ ⠕⠗ ⠙⠑⠞⠑⠉⠞⠎ ⠁ ⠝⠑⠺⠑⠗ ⠇⠕⠉⠁⠇ ⠧⠑⠗⠎⠊⠕⠝ ⠗⠑⠁⠙⠽ ⠞⠕ ⠍⠕⠧⠑ ⠕⠥⠞ ⠐⠣⠑⠧⠑⠝ ⠺⠓⠊⠇⠑ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠊⠎ ⠉⠇⠕⠎⠑⠙⠐⠜⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benachrichtigt dich per macOS-Mitteilung, wenn der Update-Wächter eine Wiederherstellung abschließt, automatisch zurücksetzt, Aufmerksamkeit erfordert oder eine neuere lokale App zum Auslagern erkennt (auch bei geschlossenem AppPorts)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notify you via macOS notifications when the background update guardian finishes recovery, rolls back automatically, needs attention, or detects a newer local version ready to move out (even while AppPorts is closed)."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sciigas vin per macOS-sciigoj kiam la fona ĝisdatiga gardanto finas rekuperon, aŭtomate malfaras, postulas atenton aŭ detektas pli novan lokan version translokeblan (eĉ kiam AppPorts estas fermita)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Te avisa con notificaciones de macOS cuando el guardián de actualizaciones termina una recuperación, revierte automáticamente, requiere atención o detecta una versión local más reciente lista para migrar (incluso con AppPorts cerrado)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avertit via les notifications macOS lorsque le gardien de mises à jour termine une récupération, revient en arrière automatiquement, nécessite votre attention ou détecte une version locale plus récente à déplacer (même si AppPorts est fermé)."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जब बैकग्राउंड अपडेट गार्डियन पुनर्प्राप्ति पूरी करे, स्वचालित रोलबैक करे, ध्यान आवश्यक हो या बाहर ले जाने योग्य नया स्थानीय संस्करण पाए, तब macOS सूचनाएँ भेजें (AppPorts बंद होने पर भी)।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Memberi tahu melalui notifikasi macOS saat penjaga pembaruan selesai memulihkan, mengembalikan otomatis, perlu perhatian, atau mendeteksi versi lokal baru yang siap dipindahkan (meski AppPorts ditutup)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ti avvisa con le notifiche di macOS quando il guardiano aggiornamenti completa un ripristino, torna indietro automaticamente, richiede attenzione o rileva una nuova versione locale pronta da spostare (anche a AppPorts chiuso)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックグラウンドの更新ガードが復旧を完了したとき、自動ロールバックしたとき、確認が必要なとき、または再移行できるローカルの新版を検出したときに macOS 通知でお知らせします（AppPorts が閉じていても送信されます）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "백그라운드 업데이트 가디언이 복구를 완료하거나 자동 롤백했거나 확인이 필요하거나 다시 이동할 최신 로컬 버전을 감지했을 때 macOS 알림으로 알려줍니다(AppPorts가 닫혀 있어도 전송됨)."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Waarschuwt je via macOS-meldingen wanneer de updatebewaker herstel voltooit, automatisch terugdraait, aandacht vereist of een nieuwere lokale versie detecteert om te verplaatsen (ook als AppPorts gesloten is)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Powiadamia przez powiadomienia macOS, gdy strażnik aktualizacji ukończy odzyskiwanie, cofnie zmiany automatycznie, wymaga uwagi lub wykryje nowszą lokalną wersję do przeniesienia (nawet gdy AppPorts jest zamknięty)."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avisa por notificações do macOS quando o guardião de atualizações concluir a recuperação, reverter automaticamente, exigir atenção ou detectar uma nova versão local pronta para migrar (mesmo com o AppPorts fechado)."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отправляет уведомления macOS, когда фоновый страж обновлений завершает восстановление, выполняет автооткат, требует внимания или обнаруживает новую локальную версию для переноса (даже при закрытом AppPorts)."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แจ้งเตือนผ่านการแจ้งเตือน macOS เมื่อตัวดูแลการอัปเดตเบื้องหลังกู้คืนเสร็จสิ้น ย้อนกลับอัตโนมัติ ต้องตรวจสอบปัญหา หรือพบเวอร์ชันใหม่บนเครื่องที่พร้อมย้ายออก (ส่งได้แม้ปิด AppPorts อยู่)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arka plan güncelleme koruyucusu kurtarmayı tamamladığında, otomatik geri aldığında, ilgilenmeniz gerektiğinde veya taşınmaya hazır daha yeni bir yerel sürüm algıladığında macOS bildirimleriyle haber verir (AppPorts kapalıyken bile)."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thông báo qua macOS khi trình bảo vệ cập nhật hoàn tất khôi phục, tự động hoàn tác, cần xử lý sự cố hoặc phát hiện phiên bản cục bộ mới hơn chờ chuyển ra ngoài (ngay cả khi AppPorts đã đóng)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "后台更新守护接手完成、自动回退、需要处理异常或检测到本机新版本待迁出时，通过 macOS 系统通知提醒你（未打开主程序时也可由后台代理发送）。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "背景更新守護接手完成、自動回退、需要處理異常或偵測到本機新版本待遷出時，透過 macOS 系統通知提醒您（未開啟主程式時也可由背景代理發送）。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "後臺峺新守護接掱唍成、自動冋退、需要處梩異常或檢査到本機噺蝂本待遷齣時，嗵過 macOS 系統嗵知提醒伱（未打開主程式時也苛由後臺代理發送）。"
+          }
+        }
+      }
+    },
+    "退出后仍在后台监测已迁移应用的更新：遇更新故障尝试自动恢复，应用独立更新或 Homebrew 升级后静默刷新本地入口，并在本机安装新版本时提醒你重新迁出。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يواصل مراقبة تحديثات التطبيقات المنقولة في الخلفية بعد الإغلاق: يستعيد التحديثات الفاشلة تلقائيًا، ويُحدّث البوابات المحلية بصمت بعد التحديثات المستقلة أو ترقيات Homebrew، وينبهك عند تثبيت نسخة أحدث محليًا."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠅⠑⠑⠏⠎ ⠍⠕⠝⠊⠞⠕⠗⠊⠝⠛ ⠍⠊⠛⠗⠁⠞⠑⠙ ⠁⠏⠏ ⠥⠏⠙⠁⠞⠑⠎ ⠊⠝ ⠞⠓⠑ ⠃⠁⠉⠅⠛⠗⠕⠥⠝⠙ ⠁⠋⠞⠑⠗ ⠟⠥⠊⠞⠞⠊⠝⠛⠒ ⠗⠑⠉⠕⠧⠑⠗⠎ ⠋⠁⠊⠇⠑⠙ ⠥⠏⠙⠁⠞⠑⠎ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽⠂ ⠎⠊⠇⠑⠝⠞⠇⠽ ⠗⠑⠋⠗⠑⠎⠓⠑⠎ ⠇⠕⠉⠁⠇ ⠏⠕⠗⠞⠁⠇⠎ ⠁⠋⠞⠑⠗ ⠎⠞⠁⠝⠙⠁⠇⠕⠝⠑ ⠕⠗ ⠠⠓⠕⠍⠑⠃⠗⠑⠺ ⠥⠏⠛⠗⠁⠙⠑⠎⠂ ⠁⠝⠙ ⠗⠑⠍⠊⠝⠙⠎ ⠽⠕⠥ ⠺⠓⠑⠝ ⠁ ⠝⠑⠺⠑⠗ ⠉⠕⠏⠽ ⠊⠎ ⠊⠝⠎⠞⠁⠇⠇⠑⠙ ⠇⠕⠉⠁⠇⠇⠽⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Überwacht Updates ausgelagerter Apps nach dem Beenden weiter im Hintergrund: stellt fehlgeschlagene Updates automatisch wieder her, aktualisiert lokale Portale nach eigenständigen oder Homebrew-Upgrades still im Hintergrund und erinnert an lokal installierte neue Versionen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keeps monitoring migrated app updates in the background after quitting: recovers failed updates automatically, silently refreshes local portals after standalone or Homebrew upgrades, and reminds you when a newer copy is installed locally."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Daŭre kontrolas ĝisdatigojn de translokitaj aplikaĵoj fone post fermo: aŭtomate rekuperas malsukcesajn ĝisdatigojn, silente refreŝigas lokajn portalojn post memstaraj aŭ Homebrew-ĝisdatigoj, kaj memorigas vin kiam pli nova versio instaliĝas loke."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sigue supervisando en segundo plano las actualizaciones de apps migradas al cerrar AppPorts: recupera actualizaciones fallidas, actualiza en silencio los portales locales tras actualizaciones independientes o de Homebrew y avisa si se instala una versión nueva localmente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continue de surveiller en arrière-plan les mises à jour des apps déplacées après la fermeture : récupère automatiquement les mises à jour échouées, actualise discrètement les portails locaux après une mise à jour autonome ou Homebrew et vous avertit si une version plus récente est installée localement."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बंद करने के बाद भी पृष्ठभूमि में स्थानांतरित ऐप्स के अपडेट की निगरानी जारी रखता है: विफल अपडेट को स्वचालित रूप से पुनर्प्राप्त करता है, स्वतंत्र या Homebrew अपग्रेड के बाद स्थानीय पोर्टल को चुपचाप ताज़ा करता है, और स्थानीय रूप से नया संस्करण इंस्टॉल होने पर याद दिलाता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tetap memantau pembaruan aplikasi termigrasi di latar belakang setelah keluar: memulihkan pembaruan gagal secara otomatis, menyegarkan portal lokal diam-diam setelah pembaruan mandiri atau Homebrew, dan mengingatkan bila versi baru terpasang secara lokal."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continua a monitorare in background gli aggiornamenti delle app spostate dopo la chiusura: ripristina automaticamente gli aggiornamenti non riusciti, aggiorna in silenzio i portali locali dopo aggiornamenti autonomi o Homebrew e ti avvisa se viene installata una nuova versione in locale."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "終了後もバックグラウンドで移行済みアプリの更新を監視します。更新失敗時は自動復旧を試み、独立更新や Homebrew アップグレード後にローカル入口を静かに更新し、ローカルに新版が入った場合は再移行をお知らせします。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "종료 후에도 백그라운드에서 이전된 앱의 업데이트를 계속 모니터링합니다. 업데이트 실패 시 자동 복구를 시도하고, 독립 업데이트나 Homebrew 업그레이드 후 로컬 포털을 조용히 새로고침하며, 로컬에 새 버전이 설치되면 다시 이동하도록 알려줍니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blijft updates van verplaatste apps op de achtergrond bewaken na het afsluiten: herstelt mislukte updates automatisch, vernieuwt lokale portalen stil na zelfstandige of Homebrew-upgrades en herinnert je aan lokaal geïnstalleerde nieuwe versies."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nadal monitoruje aktualizacje przeniesionych aplikacji w tle po zamknięciu: automatycznie odzyskuje nieudane aktualizacje, po cichu odświeża lokalne portale po samodzielnych aktualizacjach lub przez Homebrew i przypomina o nowszych wersjach zainstalowanych lokalnie."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continua monitorando em segundo plano as atualizações dos apps migrados ao sair: recupera falhas automaticamente, atualiza portais locais silenciosamente após atualizações independentes ou do Homebrew e avisa quando uma nova versão for instalada localmente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Продолжает отслеживать обновления перенесённых приложений в фоне после закрытия: автоматически восстанавливает сбойные обновления, незаметно обновляет локальные порталы после самостоятельных обновлений или Homebrew и напоминает о новой локальной версии."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เฝ้าดูการอัปเดตของแอปที่ย้ายไว้ในเบื้องหลังต่อไปแม้ปิดโปรแกรมแล้ว: กู้คืนการอัปเดตที่ล้มเหลวโดยอัตโนมัติ รีเฟรชทางเข้าบนเครื่องเงียบ ๆ หลังอัปเดตอิสระหรืออัปเกรดผ่าน Homebrew และแจ้งเตือนเมื่อมีการติดตั้งเวอร์ชันใหม่บนเครื่องนี้"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çıktıktan sonra da taşınmış uygulamaların güncellemelerini arka planda izler: başarısız güncellemeleri otomatik kurtarır, bağımsız veya Homebrew yükseltmelerinden sonra yerel portalları sessizce yeniler ve yerelde yeni sürüm yüklendiğinde sizi uyarır."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiếp tục theo dõi cập nhật ứng dụng đã chuyển ở chế độ nền sau khi thoát: tự động khôi phục cập nhật lỗi, làm mới cổng cục bộ âm thầm sau khi ứng dụng tự cập nhật hoặc nâng cấp bằng Homebrew và nhắc khi có bản mới cài trên máy."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出后仍在后台监测已迁移应用的更新：遇更新故障尝试自动恢复，应用独立更新或 Homebrew 升级后静默刷新本地入口，并在本机安装新版本时提醒你重新迁出。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "結束後仍在背景監測已遷移應用程式的更新：遇更新故障嘗試自動恢復，應用程式獨立更新或 Homebrew 升級後靜默重新整理本地入口，並在本機安裝新版本時提醒您重新遷出。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退齣後仍茬後臺監測已遷移應鼡旳峺新：遇峺新故障嘗試自動恢複，應鼡獨立峺新或 Homebrew 升級後靜默刷噺本地入口，並茬本機咹裝噺蝂本時提醒伱重噺遷齣。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
