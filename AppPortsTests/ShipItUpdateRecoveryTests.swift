@@ -1633,4 +1633,437 @@ final class ShipItUpdateRecoveryTests: XCTestCase {
         XCTAssertEqual(skipsAfterThird.count, 2)
         XCTAssertEqual(skipsAfterThird.last?.details["reason"], "unrecognized_error_marker")
     }
+
+    func testEjectionPauseSkipsCandidateWithoutExternalAccessAndBlocksRecoveryAndRollback() async throws {
+        let fixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let recovery = fixture.recovery()
+        let candidate = try XCTUnwrap(recovery.candidates().first)
+        let volumeUUID = try XCTUnwrap(candidate.record.volumeUUID)
+        let disk = ExternalDiskInventory.Disk(
+            deviceIdentifier: "disk99",
+            connectionID: "disk-pause-test",
+            displayName: "TestDisk",
+            volumeUUIDs: [volumeUUID.uppercased()],
+            containerUUIDs: [],
+            mountPaths: [fixture.target.deletingLastPathComponent().path]
+        )
+        try recovery.ejectionPauses.pause(disk)
+
+        // Paused volume produces volumeEjectionPaused skip and zero executable candidates.
+        let pausedScan = try recovery.scanCandidates()
+        XCTAssertTrue(pausedScan.candidates.isEmpty)
+        XCTAssertEqual(pausedScan.skips.map(\.reason), [.volumeEjectionPaused])
+
+        // Direct recover and rollback refuse to mutate the paused disk.
+        do {
+            _ = try await recovery.recover(candidate)
+            XCTFail("Expected DiskEjectionError.paused on recover")
+        } catch DiskEjectionError.paused {
+            // expected
+        }
+        do {
+            _ = try await recovery.rollback(candidate, automatic: false)
+            XCTFail("Expected DiskEjectionError.paused on rollback")
+        } catch DiskEjectionError.paused {
+            // expected
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: fixture.target.path))
+
+        // Clearing the pause restores normal recovery.
+        try recovery.ejectionPauses.removePauses { _ in true }
+        let resumed = try recovery.candidates()
+        XCTAssertEqual(resumed.count, 1)
+    }
+
+    @MainActor
+    func testMonitorYieldsOnWillUnmountResumesOnDidMountAndDeduplicatesTerminalNotifications() async throws {
+        actor RecordingUpdateDeliverer: UpdateGuardianNotificationDelivering {
+            private(set) var delivered: [UpdateGuardianNotificationService.Payload] = []
+            func authorizationStatus() async -> MigrationNotificationService.AuthorizationStatus { .authorized }
+            func requestAuthorization() async -> Bool { true }
+            func deliver(_ payload: UpdateGuardianNotificationService.Payload) async throws {
+                delivered.append(payload)
+            }
+        }
+
+        // Case 1: Normal recovery delivers strictly 1 headless recovery notification.
+        let fixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let deliverer = RecordingUpdateDeliverer()
+        let notificationService = UpdateGuardianNotificationService(deliverer: deliverer, isEnabledProvider: { true })
+        let center = NotificationCenter()
+        let state = AppOperationState(notificationCenter: center)
+        var checkCount = 0
+        var onCheck: (() -> Void)?
+
+        let first = expectation(description: "Initial recovery check")
+        onCheck = { if checkCount == 1 { first.fulfill() } }
+        let monitor = ShipItRecoveryMonitor(
+            recovery: fixture.recovery(),
+            interval: 150_000_000,
+            operationState: state,
+            debounce: 50_000_000,
+            workspaceCenter: center,
+            didCheck: {
+                checkCount += 1
+                onCheck?()
+            },
+            notificationService: notificationService,
+            allowsNotificationPrompt: false,
+            startEvents: { _, _ in true }
+        )
+        monitor.start()
+        await fulfillment(of: [first], timeout: 5)
+        await monitor.stop()
+
+        let deliveredAfterRecovery = await deliverer.delivered
+        XCTAssertEqual(deliveredAfterRecovery.count, 1)
+        XCTAssertEqual(deliveredAfterRecovery.first?.outcome, .recovered)
+
+        // Case 2: Repeated failure retries emit strictly 1 attention notification, willUnmount pauses retries, didMount resumes, and stop() emits 0 extra notifications.
+        let failFixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: failFixture.root) }
+        struct SimulatedFailure: LocalizedError {
+            var errorDescription: String? { "模拟复制失败" }
+        }
+        let failDeliverer = RecordingUpdateDeliverer()
+        let failNotificationService = UpdateGuardianNotificationService(deliverer: failDeliverer, isEnabledProvider: { true })
+        let failCenter = NotificationCenter()
+        let failState = AppOperationState(notificationCenter: failCenter)
+        var failChecks = 0
+        var onFailCheck: (() -> Void)?
+        let failingRecovery = failFixture.recovery(validate: { _, _ in throw SimulatedFailure() })
+        let failVolumeRoot = failFixture.target.deletingLastPathComponent()
+        let failMonitor = ShipItRecoveryMonitor(
+            recovery: failingRecovery,
+            interval: 80_000_000,
+            operationState: failState,
+            debounce: 30_000_000,
+            workspaceCenter: failCenter,
+            didCheck: {
+                failChecks += 1
+                onFailCheck?()
+            },
+            notificationService: failNotificationService,
+            allowsNotificationPrompt: false,
+            startEvents: { _, _ in true }
+        )
+        let twoRetries = expectation(description: "Two failing checks")
+        onFailCheck = { if failChecks == 2 { twoRetries.fulfill() } }
+        failMonitor.start()
+        await fulfillment(of: [twoRetries], timeout: 5)
+
+        // Post willUnmount for failFixture's volume and verify retries stop while unmounting.
+        failCenter.post(
+            name: NSWorkspace.willUnmountNotification,
+            object: nil,
+            userInfo: [NSWorkspace.volumeURLUserInfoKey: failVolumeRoot]
+        )
+        try await Task.sleep(nanoseconds: 50_000_000)
+        let countAtYield = failChecks
+        try await Task.sleep(nanoseconds: 250_000_000)
+        XCTAssertEqual(failChecks, countAtYield, "willUnmount must cancel 5s retry loop for the unmounting volume")
+
+        // Posting didMount clears unmounting exclusion and resumes checking.
+        let resumed = expectation(description: "Resumed check after didMount")
+        onFailCheck = { if failChecks > countAtYield { resumed.fulfill() } }
+        failCenter.post(
+            name: NSWorkspace.didMountNotification,
+            object: nil,
+            userInfo: [NSWorkspace.volumeURLUserInfoKey: failVolumeRoot]
+        )
+        await fulfillment(of: [resumed], timeout: 5)
+
+        await failMonitor.stop()
+        let failDelivered = await failDeliverer.delivered
+        XCTAssertEqual(failDelivered.count, 1, "Repeated identical failures must only notify once")
+        XCTAssertEqual(failDelivered.first?.outcome, .attention)
+    }
+
+    func testAttentionSummariesRetainedBackupsDiscoveryAndSafeCleanup() async throws {
+        let fixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+
+        // Install v1.0 at target (fixture.source is already v2.0), and perform replacement recovery to produce .appports-shipit-backup-*.app.
+        try fixture.makeOldTarget(version: "1.0")
+        try fixture.writeRequest(relaunch: false, failure: true)
+
+        let recovery = fixture.recovery()
+        let candidate = try XCTUnwrap(recovery.candidates().first)
+        let completed = try await recovery.recover(candidate)
+        XCTAssertTrue(completed)
+
+        // 1. Discover verified retained backup with version 1.0.
+        let backups = try recovery.retainedBackups(requireOnlinePresence: true)
+        XCTAssertEqual(backups.count, 1)
+        let backup = try XCTUnwrap(backups.first)
+        XCTAssertEqual(backup.receiptKey, candidate.key)
+        XCTAssertEqual(backup.version, "1.0")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: backup.backupURL.path))
+
+        // 2. Active rollback intent blocks cleanup and surfaces in attentionSummaries().
+        try recovery.requestRollback(candidate)
+        let observedStore = ShipItObservedTaskStore(directory: recovery.directory)
+        try observedStore.save(candidate: candidate, status: .attention, message: "需要回退", result: nil, offersRollback: true)
+        let attentions = try recovery.attentionSummaries(observedStore: observedStore)
+        XCTAssertEqual(attentions.count, 1)
+        XCTAssertEqual(attentions.first?.observedKey, candidate.key)
+        XCTAssertEqual(attentions.first?.isPendingRollback, true)
+        XCTAssertTrue(try recovery.retainedBackups(requireOnlinePresence: true).isEmpty)
+        do {
+            _ = try recovery.removeRetainedBackup(receiptKey: candidate.key)
+            XCTFail("Expected rollbackActive")
+        } catch ShipItUpdateRecovery.BackupCleanupError.rollbackActive {
+            // expected
+        }
+        try FileManager.default.removeItem(at: recovery.rollbackIntentURL(candidate))
+
+        // 3. Paused disk blocks cleanup.
+        let disk = ExternalDiskInventory.Disk(
+            deviceIdentifier: "disk98",
+            connectionID: "disk-backup-clean",
+            displayName: "BackupDisk",
+            volumeUUIDs: [try XCTUnwrap(candidate.record.volumeUUID).uppercased()],
+            containerUUIDs: [],
+            mountPaths: [fixture.target.deletingLastPathComponent().path]
+        )
+        try recovery.ejectionPauses.pause(disk)
+        do {
+            _ = try recovery.removeRetainedBackup(receiptKey: candidate.key)
+            XCTFail("Expected DiskEjectionError.paused")
+        } catch DiskEjectionError.paused {
+            // expected
+        }
+        try recovery.ejectionPauses.removePauses { _ in true }
+
+        // 4. Missing target app blocks cleanup to protect the only recovery copy.
+        let movedTarget = fixture.root.appendingPathComponent("MovedTarget.app")
+        try FileManager.default.moveItem(at: fixture.target, to: movedTarget)
+        do {
+            _ = try recovery.removeRetainedBackup(receiptKey: candidate.key)
+            XCTFail("Expected targetMissing")
+        } catch ShipItUpdateRecovery.BackupCleanupError.targetMissing {
+            // expected
+        }
+        try FileManager.default.moveItem(at: movedTarget, to: fixture.target)
+
+        // 5. Cleanup deletes backup while preserving the completed receipt for deduplication.
+        let receiptFile = recovery.directory.appendingPathComponent(candidate.key + ".json")
+        XCTAssertTrue(try recovery.removeRetainedBackup(receiptKey: candidate.key))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: backup.backupURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: receiptFile.path), "Completed receipt must remain for deduplication")
+        XCTAssertTrue(try recovery.retainedBackups(requireOnlinePresence: true).isEmpty)
+        XCTAssertFalse(try recovery.removeRetainedBackup(receiptKey: candidate.key), "Repeated cleanup must be idempotent")
+    }
+
+    func testExpandedVersionComparisonAndIsNewerEdgeCases() {
+        // Optional v/V prefix and whitespace trimming.
+        XCTAssertEqual(ShipItUpdateRecovery.compareVersion("v1.2.3", "1.2.2"), .orderedDescending)
+        XCTAssertEqual(ShipItUpdateRecovery.compareVersion(" V2.0 ", "2.0.0"), .orderedSame)
+        XCTAssertNil(ShipItUpdateRecovery.compareVersion("v", "1.0"))
+        XCTAssertNil(ShipItUpdateRecovery.compareVersion("version1.0", "1.0"))
+
+        // Compact hyphenless prerelease suffixes & canonical stage ranking.
+        XCTAssertEqual(ShipItUpdateRecovery.compareVersion("1.2.0b10", "1.2.0b2"), .orderedDescending)
+        XCTAssertEqual(ShipItUpdateRecovery.compareVersion("1.2.0rc1", "1.2.0b9"), .orderedDescending)
+        XCTAssertEqual(ShipItUpdateRecovery.compareVersion("1.2.0", "1.2.0rc1"), .orderedDescending)
+        XCTAssertEqual(ShipItUpdateRecovery.compareVersion("1.2.0.beta.3", "1.2.0.alpha.9"), .orderedDescending)
+        XCTAssertEqual(ShipItUpdateRecovery.compareVersion("1.2.0-beta.2", "1.2.0b1"), .orderedDescending)
+        XCTAssertEqual(ShipItUpdateRecovery.compareVersion("1.2.0-RC.2", "1.2.0-rc.1"), .orderedDescending)
+        XCTAssertEqual(ShipItUpdateRecovery.compareVersion("1.2.0-alpha.1", "1.2.0-dev.9"), .orderedDescending)
+        XCTAssertEqual(ShipItUpdateRecovery.compareVersion("1.2.0-rc.1", "1.2.0-rc"), .orderedDescending)
+
+        // Malformed / unknown suffixes remain safely rejected.
+        XCTAssertNil(ShipItUpdateRecovery.compareVersion("1.2.0foo", "1.2.0"))
+        XCTAssertNil(ShipItUpdateRecovery.compareVersion("1..2", "1.2"))
+        XCTAssertNil(ShipItUpdateRecovery.compareVersion("1.2-", "1.2"))
+        XCTAssertNil(ShipItUpdateRecovery.compareVersion("", "1.0"))
+
+        // isNewer fallback rules.
+        let bothMissingShortNew = SignatureAppVersion(bundleIdentifier: "com.example.a", buildVersion: "102", shortVersion: nil)
+        let bothMissingShortOld = SignatureAppVersion(bundleIdentifier: "com.example.a", buildVersion: "101", shortVersion: nil)
+        XCTAssertTrue(ShipItUpdateRecovery.isNewer(update: bothMissingShortNew, than: bothMissingShortOld))
+        XCTAssertFalse(ShipItUpdateRecovery.isNewer(update: bothMissingShortOld, than: bothMissingShortNew))
+
+        let newerShortGitHashNew = SignatureAppVersion(bundleIdentifier: "com.example.a", buildVersion: "a1b2c3d", shortVersion: "v1.3.0")
+        let newerShortGitHashOld = SignatureAppVersion(bundleIdentifier: "com.example.a", buildVersion: "f9e8d7c", shortVersion: "1.2.9")
+        XCTAssertTrue(ShipItUpdateRecovery.isNewer(update: newerShortGitHashNew, than: newerShortGitHashOld))
+
+        let sameShortGitHashNew = SignatureAppVersion(bundleIdentifier: "com.example.a", buildVersion: "a1b2c3d", shortVersion: "1.3.0")
+        let sameShortGitHashOld = SignatureAppVersion(bundleIdentifier: "com.example.a", buildVersion: "f9e8d7c", shortVersion: "1.3.0")
+        XCTAssertFalse(ShipItUpdateRecovery.isNewer(update: sameShortGitHashNew, than: sameShortGitHashOld))
+
+        let oneSideMissingShort = SignatureAppVersion(bundleIdentifier: "com.example.a", buildVersion: "999", shortVersion: nil)
+        XCTAssertFalse(ShipItUpdateRecovery.isNewer(update: oneSideMissingShort, than: sameShortGitHashOld))
+    }
+
+    func testShipItProcessClassificationAndTargetedActivityCheck() async throws {
+        let target = URL(fileURLWithPath: "/Volumes/My Disk/Apps/DeepSeek Harness.app")
+        let caches = URL(fileURLWithPath: "/Users/tester/Library/Caches")
+        let id = "com.deepseek.dsh"
+
+        // 1. Direct target matches (Mach label, cache dir, target bundle path with spaces).
+        XCTAssertEqual(
+            ShipItUpdateRecovery.classifyShipItProcess(
+                commandLine: "/Volumes/My Disk/Apps/DeepSeek Harness.app/Contents/Frameworks/Squirrel.framework/Versions/A/Resources/ShipIt com.deepseek.dsh.ShipIt /Users/tester/Library/Caches/com.deepseek.dsh.ShipIt/ShipItState.plist",
+                identifier: id,
+                target: target,
+                cacheDirectory: caches,
+                bundleIdentifierReader: { _ in nil }
+            ),
+            .matchingTarget
+        )
+        XCTAssertEqual(
+            ShipItUpdateRecovery.classifyShipItProcess(
+                commandLine: "/var/folders/xx/ShipIt com.deepseek.dsh.ShipIt",
+                identifier: id,
+                target: target,
+                cacheDirectory: caches,
+                bundleIdentifierReader: { _ in nil }
+            ),
+            .matchingTarget
+        )
+
+        // 2. Unrelated app is cleanly distinguished, including prefix-colliding bundle identifiers.
+        XCTAssertEqual(
+            ShipItUpdateRecovery.classifyShipItProcess(
+                commandLine: "/Applications/Visual Studio Code.app/Contents/Frameworks/Squirrel.framework/Resources/ShipIt com.microsoft.VSCode.ShipIt /Users/tester/Library/Caches/com.microsoft.VSCode.ShipIt/ShipItState.plist",
+                identifier: id,
+                target: target,
+                cacheDirectory: caches,
+                bundleIdentifierReader: { _ in "com.microsoft.VSCode" }
+            ),
+            .confirmedOtherApp
+        )
+        XCTAssertEqual(
+            ShipItUpdateRecovery.classifyShipItProcess(
+                commandLine: "/tmp/ShipIt com.deepseek.dsh.insider.ShipIt /Users/tester/Library/Caches/com.deepseek.dsh.insider.ShipIt/ShipItState.plist",
+                identifier: id,
+                target: target,
+                cacheDirectory: caches,
+                bundleIdentifierReader: { _ in nil }
+            ),
+            .confirmedOtherApp
+        )
+        XCTAssertEqual(
+            ShipItUpdateRecovery.classifyShipItProcess(
+                commandLine: "/tmp/ShipIt com.deepseek.ShipIt /Users/tester/Library/Caches/com.deepseek.ShipIt/ShipItState.plist",
+                identifier: id,
+                target: target,
+                cacheDirectory: caches,
+                bundleIdentifierReader: { _ in nil }
+            ),
+            .confirmedOtherApp
+        )
+
+        // 3. Unattributable ShipIt or conflicting evidence fails closed.
+        XCTAssertEqual(
+            ShipItUpdateRecovery.classifyShipItProcess(
+                commandLine: "/tmp/ShipIt",
+                identifier: id,
+                target: target,
+                cacheDirectory: caches,
+                bundleIdentifierReader: { _ in nil }
+            ),
+            .unknown
+        )
+        XCTAssertEqual(
+            ShipItUpdateRecovery.classifyShipItProcess(
+                commandLine: "/Applications/Other.app/Contents/Frameworks/Squirrel.framework/Resources/ShipIt com.deepseek.dsh.ShipIt",
+                identifier: id,
+                target: target,
+                cacheDirectory: caches,
+                bundleIdentifierReader: { _ in "com.other.app" }
+            ),
+            .matchingTarget
+        )
+
+        // 4. End-to-end activity() checks with injected command runner.
+        struct StubRunner: ShellCommandRunning {
+            let handler: @Sendable (String, [String]) -> ShellCommandResult
+            func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+                handler(executable, arguments)
+            }
+        }
+
+        // 4a. No ShipIt at all -> skips ps, checks running app.
+        let idleRunner = StubRunner { exec, _ in
+            XCTAssertEqual(exec, "/usr/bin/pgrep")
+            return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data(), timedOut: false)
+        }
+        let idleResult = try await ShipItUpdateRecovery.activity(
+            identifier: id, target: target, cacheDirectory: caches,
+            runner: idleRunner, bundleIdentifierReader: { _ in nil },
+            applicationRunningCheck: { _, _ in false }
+        )
+        XCTAssertEqual(idleResult, .idle)
+
+        // 4b. Unrelated app's stuck ShipIt does NOT block our target recovery.
+        let otherOnlyRunner = StubRunner { exec, args in
+            if exec == "/usr/bin/pgrep" {
+                return ShellCommandResult(status: 0, standardOutput: Data("5500\n".utf8), standardError: Data(), timedOut: false)
+            }
+            XCTAssertEqual(exec, "/bin/ps")
+            XCTAssertTrue(args.contains("5500"))
+            let out = "  5500 /Applications/VSCode.app/Contents/Frameworks/Squirrel.framework/Resources/ShipIt com.microsoft.VSCode.ShipIt\n"
+            return ShellCommandResult(status: 0, standardOutput: Data(out.utf8), standardError: Data(), timedOut: false)
+        }
+        let unblocked = try await ShipItUpdateRecovery.activity(
+            identifier: id, target: target, cacheDirectory: caches,
+            runner: otherOnlyRunner, bundleIdentifierReader: { _ in "com.microsoft.VSCode" },
+            applicationRunningCheck: { _, _ in false }
+        )
+        XCTAssertEqual(unblocked, .idle)
+
+        // 4c. Mixed unrelated + unknown ShipIt fails closed as .updaterRunning.
+        let mixedUnknownRunner = StubRunner { exec, _ in
+            if exec == "/usr/bin/pgrep" {
+                return ShellCommandResult(status: 0, standardOutput: Data("5500\n5501\n".utf8), standardError: Data(), timedOut: false)
+            }
+            let out = """
+              5500 /Applications/VSCode.app/Contents/Frameworks/Squirrel.framework/Resources/ShipIt com.microsoft.VSCode.ShipIt
+              5501 /tmp/ShipIt
+            """
+            return ShellCommandResult(status: 0, standardOutput: Data(out.utf8), standardError: Data(), timedOut: false)
+        }
+        let blockedByUnknown = try await ShipItUpdateRecovery.activity(
+            identifier: id, target: target, cacheDirectory: caches,
+            runner: mixedUnknownRunner, bundleIdentifierReader: { _ in nil },
+            applicationRunningCheck: { _, _ in false }
+        )
+        XCTAssertEqual(blockedByUnknown, .updaterRunning)
+
+        // 4d. ShipIt PID exited between pgrep and ps -> treated as exited cleanly.
+        let racedExitRunner = StubRunner { exec, _ in
+            if exec == "/usr/bin/pgrep" {
+                return ShellCommandResult(status: 0, standardOutput: Data("5502\n".utf8), standardError: Data(), timedOut: false)
+            }
+            return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data(), timedOut: false)
+        }
+        let racedExit = try await ShipItUpdateRecovery.activity(
+            identifier: id, target: target, cacheDirectory: caches,
+            runner: racedExitRunner, bundleIdentifierReader: { _ in nil },
+            applicationRunningCheck: { _, _ in true }
+        )
+        XCTAssertEqual(racedExit, .applicationRunning)
+
+        // 4e. ps failure/timeout throws fail-closed error.
+        let psFailedRunner = StubRunner { exec, _ in
+            if exec == "/usr/bin/pgrep" {
+                return ShellCommandResult(status: 0, standardOutput: Data("5503\n".utf8), standardError: Data(), timedOut: false)
+            }
+            return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data("ps error".utf8), timedOut: false)
+        }
+        do {
+            _ = try await ShipItUpdateRecovery.activity(
+                identifier: id, target: target, cacheDirectory: caches,
+                runner: psFailedRunner, bundleIdentifierReader: { _ in nil },
+                applicationRunningCheck: { _, _ in false }
+            )
+            XCTFail("Expected ps failure to throw")
+        } catch {
+            // expected fail-closed
+        }
+    }
 }

@@ -464,4 +464,144 @@ struct MigrationNotificationServiceTests {
         #expect(failDelivered[1].title == "外置数据接回有待处理项".localized)
         #expect(failDelivered[1].body.contains("MyLibrary"))
     }
+
+    // MARK: - Update Guardian System Notifications
+
+    private actor FakeUpdateGuardianDeliverer: UpdateGuardianNotificationDelivering {
+        var status: MigrationNotificationService.AuthorizationStatus
+        var grantOnRequest: Bool
+        private(set) var requestCount = 0
+        private(set) var delivered: [UpdateGuardianNotificationService.Payload] = []
+
+        init(status: MigrationNotificationService.AuthorizationStatus = .authorized, grantOnRequest: Bool = true) {
+            self.status = status
+            self.grantOnRequest = grantOnRequest
+        }
+
+        func authorizationStatus() async -> MigrationNotificationService.AuthorizationStatus { status }
+
+        func requestAuthorization() async -> Bool {
+            requestCount += 1
+            if grantOnRequest { status = .authorized } else { status = .denied }
+            return grantOnRequest
+        }
+
+        func deliver(_ payload: UpdateGuardianNotificationService.Payload) async throws {
+            delivered.append(payload)
+        }
+    }
+
+    @Test("UpdateGuardianNotificationService respects headless authorization, preference toggle, and terminal payloads")
+    func updateGuardianNotificationRulesRespectHeadlessAndPreference() async {
+        // 1. Headless mode (.notDetermined + allowsAuthorizationPrompt: false) never prompts and stays silent.
+        let headlessDeliverer = FakeUpdateGuardianDeliverer(status: .notDetermined, grantOnRequest: true)
+        let headlessService = UpdateGuardianNotificationService(deliverer: headlessDeliverer, isEnabledProvider: { true })
+        await headlessService.notify(
+            observedKey: "key-1",
+            appName: "DeepSeek",
+            outcome: .recovered,
+            detail: "AppPorts 已成功接手并完成更新。".localized,
+            allowsAuthorizationPrompt: false
+        )
+        #expect(await headlessDeliverer.requestCount == 0)
+        #expect(await headlessDeliverer.delivered.isEmpty)
+
+        // 2. Authorized headless run delivers all three outcomes with deterministic identifiers.
+        let authorizedDeliverer = FakeUpdateGuardianDeliverer(status: .authorized)
+        let authorizedService = UpdateGuardianNotificationService(deliverer: authorizedDeliverer, isEnabledProvider: { true })
+        await authorizedService.notify(
+            observedKey: "key-a",
+            appName: "DeepSeek",
+            outcome: .recovered,
+            detail: "AppPorts 已成功接手并完成更新。".localized,
+            allowsAuthorizationPrompt: false
+        )
+        await authorizedService.notify(
+            observedKey: "key-b",
+            appName: "DeepSeek",
+            outcome: .rolledBack,
+            detail: "新版签名校验失败，已自动回退至 1.0。\n第二行说明",
+            allowsAuthorizationPrompt: false
+        )
+        await authorizedService.notify(
+            observedKey: "key-c",
+            appName: "DeepSeek",
+            outcome: .attention,
+            detail: "接手失败：磁盘已满\n将自动重试",
+            allowsAuthorizationPrompt: false
+        )
+        await authorizedService.notify(
+            observedKey: "moveout-deadbeef",
+            appName: "Cursor",
+            outcome: .pendingMoveOut,
+            detail: "2.1.0",
+            allowsAuthorizationPrompt: false
+        )
+        await authorizedService.notify(
+            observedKey: "moveout-cafebabe",
+            appName: "Slack",
+            outcome: .pendingMoveOut,
+            detail: nil,
+            allowsAuthorizationPrompt: false
+        )
+        let delivered = await authorizedDeliverer.delivered
+        #expect(delivered.count == 5)
+        #expect(delivered[0].identifier == "appports-update-guardian-key-a")
+        #expect(delivered[0].outcome == .recovered)
+        #expect(delivered[0].title == "应用更新已接手完成".localized)
+        #expect(delivered[0].body.contains("DeepSeek"))
+        #expect(delivered[1].identifier == "appports-update-guardian-key-b")
+        #expect(delivered[1].outcome == .rolledBack)
+        #expect(delivered[1].title == "应用更新已回退".localized)
+        #expect(delivered[1].body == "DeepSeek\n新版签名校验失败，已自动回退至 1.0。")
+        #expect(delivered[2].identifier == "appports-update-guardian-key-c")
+        #expect(delivered[2].outcome == .attention)
+        #expect(delivered[2].title == "应用更新需要处理".localized)
+        #expect(delivered[2].body == "DeepSeek\n接手失败：磁盘已满")
+        #expect(delivered[3].identifier == "appports-update-guardian-moveout-deadbeef")
+        #expect(delivered[3].outcome == .pendingMoveOut)
+        #expect(delivered[3].title == "检测到本机新版应用".localized)
+        #expect(delivered[3].body.contains("Cursor"))
+        #expect(delivered[3].body.contains("2.1.0"))
+        #expect(delivered[4].identifier == "appports-update-guardian-moveout-cafebabe")
+        #expect(delivered[4].outcome == .pendingMoveOut)
+        #expect(delivered[4].body.contains("Slack"))
+
+        // 3. Disabled preference suppresses delivery completely.
+        let disabledDeliverer = FakeUpdateGuardianDeliverer(status: .authorized)
+        let disabledService = UpdateGuardianNotificationService(deliverer: disabledDeliverer, isEnabledProvider: { false })
+        await disabledService.notify(
+            observedKey: "key-d",
+            appName: "DeepSeek",
+            outcome: .recovered,
+            detail: nil,
+            allowsAuthorizationPrompt: true
+        )
+        #expect(await disabledDeliverer.delivered.isEmpty)
+    }
+
+    @Test("MigrationTaskCenter.updateObserved does not emit duplicate migration notifications")
+    func observedUpdateTaskDoesNotTriggerDuplicateMigrationNotification() async throws {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ObservedUpdateNoDup-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let deliverer = RecordingDeliverer(status: .authorized)
+        let service = MigrationNotificationService(defaults: defaults, deliverer: deliverer)
+        let center = MigrationTaskCenter(
+            historyStore: MigrationTaskHistoryStore(fileURL: root.appendingPathComponent("history.json")),
+            operationState: AppOperationState(notificationCenter: NotificationCenter()),
+            makeOperationLock: { OperationLock(fileURL: root.appendingPathComponent("operation.lock"), writerAdmissionCheck: {}) },
+            notificationService: service
+        )
+        let resources = MigrationResources(paths: [root.appendingPathComponent("App.app")])
+        center.updateObserved(key: "shipit-1", title: "应用更新恢复 · Demo", resources: resources, status: .completed, message: "ok", result: .recovered)
+        center.updateObserved(key: "shipit-2", title: "应用更新恢复 · Demo", resources: resources, status: .attention, message: "fail")
+        try await Task.sleep(nanoseconds: 100_000_000)
+        #expect(await deliverer.delivered.isEmpty)
+    }
 }

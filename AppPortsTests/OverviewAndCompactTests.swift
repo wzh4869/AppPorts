@@ -2579,6 +2579,239 @@ struct OverviewAndCompactTests {
         #expect(failingModel.errorMessage == nil)
     }
 
+    @Test("Overview aggregates update guardian attention items and scopes multi-drive indicators")
+    @MainActor
+    func overviewAggregatesUpdateRecoveryAttentionAndScopesMultiDrive() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewUpdateAttn-\(UUID().uuidString)", isDirectory: true)
+        let driveA = root.appendingPathComponent("DriveA", isDirectory: true)
+        let driveB = root.appendingPathComponent("DriveB", isDirectory: true)
+        try FileManager.default.createDirectory(at: driveA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: driveB, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let regA = RegisteredExternalDrive(id: "drive-a", path: driveA.path, displayName: "Drive A")
+        let regB = RegisteredExternalDrive(id: "drive-b", path: driveB.path, displayName: "Drive B")
+
+        let attnA = ShipItUpdateRecovery.AttentionSummary(
+            id: "key-a",
+            observedKey: "key-a",
+            appName: "Alpha.app",
+            externalPath: driveA.appendingPathComponent("Alpha.app").path,
+            volumeUUID: nil,
+            message: "接手失败：权限不足",
+            isPendingRollback: false
+        )
+        let attnB = ShipItUpdateRecovery.AttentionSummary(
+            id: "key-b",
+            observedKey: "key-b",
+            appName: "Beta.app",
+            externalPath: driveB.appendingPathComponent("Beta.app").path,
+            volumeUUID: nil,
+            message: "回退尚未完成，可重试回退更新。",
+            isPendingRollback: true
+        )
+
+        let model = OverviewDashboardModel(
+            store: store,
+            agentReadyProvider: { true },
+            updateRecoveryAttentionProvider: { [attnA, attnB] }
+        )
+        model.refresh(
+            externalDriveURL: driveA,
+            externalApps: [],
+            legacyImageRecord: nil,
+            registeredDrives: [regA, regB]
+        )
+        try await waitForRefresh(model)
+
+        let attention = model.attentionItems.first { $0.kind == .updateRecoveryAttention }
+        #expect(attention != nil)
+        #expect(attention?.action == .openUpdateRecoveryTask("key-a"))
+        #expect(attention?.title.contains("Alpha") == true)
+        #expect(model.otherDriveAttentionIDs.contains("drive-b"))
+
+        // Multiple attention items on the same drive route to Tasks tab (.openUpdateRecoveryTask(nil)).
+        let attnA2 = ShipItUpdateRecovery.AttentionSummary(
+            id: "key-a2",
+            observedKey: "key-a2",
+            appName: "Gamma.app",
+            externalPath: driveA.appendingPathComponent("Gamma.app").path,
+            volumeUUID: nil,
+            message: "需要处理",
+            isPendingRollback: false
+        )
+        let multiModel = OverviewDashboardModel(
+            store: store,
+            agentReadyProvider: { true },
+            updateRecoveryAttentionProvider: { [attnA, attnA2] }
+        )
+        multiModel.refresh(externalDriveURL: driveA, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(multiModel)
+        let multiAttention = multiModel.attentionItems.first { $0.kind == .updateRecoveryAttention }
+        #expect(multiAttention?.action == .openUpdateRecoveryTask(nil))
+    }
+
+    @Test("Overview surfaces ShipIt retained backups online with async sizes and skips provider offline or while yielding")
+    @MainActor
+    func overviewSurfacesUpdateBackupsOnlineAndStaysOfflineSafe() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewBackups-\(UUID().uuidString)", isDirectory: true)
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let backupURL = drive.appendingPathComponent(".appports-shipit-backup-test.app")
+        try FileManager.default.createDirectory(at: backupURL, withIntermediateDirectories: true)
+        let backupIdentity = try DataPathIdentity.capture(backupURL)
+        let backup = ShipItUpdateRecovery.RetainedBackup(
+            id: "receipt-1",
+            receiptKey: "receipt-1",
+            appName: "DeepSeek.app",
+            bundleIdentifier: "com.deepseek.dsh",
+            version: "0.2.1",
+            backupURL: backupURL,
+            targetBundleURL: drive.appendingPathComponent("DeepSeek.app"),
+            volumeUUID: nil,
+            backupIdentity: backupIdentity
+        )
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let probeCount = LockedBox(0)
+        let normalizedBackupPath = DiskEjectionController.standardizedPath(backupURL.path)
+        let model = OverviewDashboardModel(
+            store: store,
+            agentReadyProvider: { true },
+            updateRetainedBackupsProvider: {
+                probeCount.set(probeCount.value + 1)
+                return [backup]
+            },
+            directorySizeMapProvider: { paths in
+                var map: [String: Int64] = [:]
+                for p in paths where DiskEjectionController.standardizedPath(p) == normalizedBackupPath {
+                    map[normalizedBackupPath] = 524_288_000
+                }
+                return map
+            }
+        )
+
+        // 1. Suppressed (ejection yield) must never call backup provider or expose the category.
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil, suppressVolumeAccess: true)
+        try await waitForRefresh(model)
+        #expect(probeCount.value == 0)
+        #expect(!model.categories.contains { $0.kind == .updateBackups })
+
+        // 2. Offline drive must never call backup provider.
+        let offlineDrive = root.appendingPathComponent("OfflineDrive", isDirectory: true)
+        model.refresh(externalDriveURL: offlineDrive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+        #expect(probeCount.value == 0)
+        #expect(!model.categories.contains { $0.kind == .updateBackups })
+
+        // 3. Online non-suppressed drive shows .updateBackups with measured sizes.
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+        for _ in 0..<40 {
+            if model.categories.first(where: { $0.kind == .updateBackups })?.sizeText != nil { break }
+            try await Task.sleep(nanoseconds: 25_000_000)
+        }
+        #expect(probeCount.value == 1)
+        let category = try #require(model.categories.first { $0.kind == .updateBackups })
+        #expect(category.retainedUpdateBackupKeys == ["receipt-1"])
+        #expect(category.sizeText != nil)
+        #expect(category.items.first?.sizeBytes == 524_288_000)
+        #expect(category.items.first?.updateBackupReceiptKey == "receipt-1")
+    }
+
+    @Test("Overview aggregates pending move-out apps from guardian notices and live local scan with multi-drive scoping")
+    @MainActor
+    func overviewAggregatesPendingMoveOutAppsAndScopesMultiDrive() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewMoveOut-\(UUID().uuidString)", isDirectory: true)
+        let driveA = root.appendingPathComponent("DriveA", isDirectory: true)
+        let driveB = root.appendingPathComponent("DriveB", isDirectory: true)
+        let localDir = root.appendingPathComponent("Applications", isDirectory: true)
+        let localAlpha = localDir.appendingPathComponent("Alpha.app", isDirectory: true)
+        let localBeta = localDir.appendingPathComponent("Beta.app", isDirectory: true)
+        try FileManager.default.createDirectory(at: driveA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: driveB, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: localAlpha, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: localBeta, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let regA = RegisteredExternalDrive(id: "drive-a", path: driveA.path, displayName: "Drive A")
+        let regB = RegisteredExternalDrive(id: "drive-b", path: driveB.path, displayName: "Drive B")
+
+        let noticeA = UpdateGuardianMaintenance.PendingLocalReplacement(
+            appName: "Alpha.app",
+            bundleIdentifier: "com.example.alpha",
+            localPath: localAlpha.path,
+            externalPath: driveA.appendingPathComponent("Alpha.app").path,
+            volumeUUID: nil,
+            localVersion: "2.0",
+            externalVersion: "1.0",
+            localIdentity: try DataPathIdentity.capture(localAlpha),
+            notifiedVersion: "2.0"
+        )
+        let noticeB = UpdateGuardianMaintenance.PendingLocalReplacement(
+            appName: "Beta.app",
+            bundleIdentifier: "com.example.beta",
+            localPath: localBeta.path,
+            externalPath: driveB.appendingPathComponent("Beta.app").path,
+            volumeUUID: nil,
+            localVersion: "3.0",
+            externalVersion: "2.0",
+            localIdentity: try DataPathIdentity.capture(localBeta),
+            notifiedVersion: "3.0"
+        )
+
+        // Live local scan also flags Alpha.app as 待迁出 -> must deduplicate to 1 item for Drive A, and mark Drive B in otherDriveAttentionIDs.
+        let duplicateLiveApp = AppItem(name: "Alpha.app", path: localAlpha, status: AppStatus.pendingMoveOut)
+        let model = OverviewDashboardModel(
+            store: store,
+            agentReadyProvider: { true },
+            pendingLocalReplacementsProvider: { [noticeA, noticeB] }
+        )
+        model.refresh(
+            externalDriveURL: driveA,
+            localApps: [duplicateLiveApp],
+            externalApps: [],
+            legacyImageRecord: nil,
+            registeredDrives: [regA, regB]
+        )
+        try await waitForRefresh(model)
+
+        let singleCard = try #require(model.attentionItems.first { $0.kind == .pendingMoveOutApps })
+        #expect(singleCard.action == .openApps)
+        #expect(singleCard.title.contains("Alpha"))
+        #expect(model.otherDriveAttentionIDs.contains("drive-b"))
+
+        // Single-drive mode with 2 pending move-out items produces the multi-app summary card.
+        let localGamma = localDir.appendingPathComponent("Gamma.app", isDirectory: true)
+        try FileManager.default.createDirectory(at: localGamma, withIntermediateDirectories: true)
+        let liveGamma = AppItem(name: "Gamma.app", path: localGamma, status: AppStatus.pendingMoveOut)
+        let multiModel = OverviewDashboardModel(
+            store: store,
+            agentReadyProvider: { true },
+            pendingLocalReplacementsProvider: { [noticeA] }
+        )
+        multiModel.refresh(
+            externalDriveURL: driveA,
+            localApps: [duplicateLiveApp, liveGamma],
+            externalApps: [],
+            legacyImageRecord: nil
+        )
+        try await waitForRefresh(multiModel)
+
+        let multiCard = try #require(multiModel.attentionItems.first { $0.kind == .pendingMoveOutApps })
+        #expect(multiCard.action == .openApps)
+        #expect(multiCard.title.contains("2"))
+        #expect(multiCard.detail.contains("Alpha"))
+        #expect(multiCard.detail.contains("Gamma"))
+    }
+
     @MainActor
     private func waitForRefresh(_ model: OverviewDashboardModel) async throws {
         for _ in 0..<400 where model.isRefreshing {
