@@ -6,6 +6,7 @@ import Foundation
 /// This is shared by verified data copies and older-libcopyfile bundle copies.
 struct FileDataCopyStream {
     typealias ExtentSeek = @Sendable (Int32, off_t, Int32) -> off_t
+    typealias TruncateOperation = @Sendable (Int32, off_t) -> Int32
     static let bufferByteCount = 1_048_576
 
     private let source: Int32
@@ -13,6 +14,7 @@ struct FileDataCopyStream {
     private let size: Int64
     private let path: String
     private let extentSeek: ExtentSeek
+    private let truncate: TruncateOperation
     private var offset: off_t = 0
     private var extentEnd: off_t = 0
     private var holes: [(off_t, off_t)] = []
@@ -27,12 +29,14 @@ struct FileDataCopyStream {
     /// sequential path, which decodes on read like any ordinary read(2).
     init(from source: Int32, to destination: Int32, size: Int64, path: String,
          extentSeek: @escaping ExtentSeek = { lseek($0, $1, $2) },
+         truncate: @escaping TruncateOperation = { ftruncate($0, $1) },
          isCompressed: Bool = false) {
         self.source = source
         self.destination = destination
         self.size = size
         self.path = path
         self.extentSeek = extentSeek
+        self.truncate = truncate
         usesExtentFallback = isCompressed
         buffer = [UInt8](repeating: 0, count: max(1, min(Self.bufferByteCount, Int(clamping: size))))
     }
@@ -49,7 +53,9 @@ struct FileDataCopyStream {
                 offset += off_t(count)
                 return Int64(offset)
             }
-            let data = extentSeek(source, offset, SEEK_DATA)
+            let data = try POSIXRetry.callOffT(checkpoint: { try MigrationExecution.checkpoint() }) {
+                extentSeek(source, offset, SEEK_DATA)
+            }
             if data < 0 {
                 if errno == ENXIO { holes.append((offset, size)); offset = size; break }
                 if errno == ENOTSUP || errno == EINVAL {
@@ -62,7 +68,9 @@ struct FileDataCopyStream {
                 throw failure()
             }
             if data > offset { holes.append((offset, min(data, size))) }
-            let hole = extentSeek(source, data, SEEK_HOLE)
+            let hole = try POSIXRetry.callOffT(checkpoint: { try MigrationExecution.checkpoint() }) {
+                extentSeek(source, data, SEEK_HOLE)
+            }
             if hole < 0 {
                 if errno == ENXIO { throw TreeCopyError.sourceChanged(path) }
                 throw failure()
@@ -103,12 +111,16 @@ struct FileDataCopyStream {
 
     private func finish() throws {
         try MigrationExecution.checkpoint()
-        guard ftruncate(destination, size) == 0 else { throw failure() }
+        guard try POSIXRetry.callInt32(checkpoint: { try MigrationExecution.checkpoint() }, { truncate(destination, size) }) == 0 else {
+            throw failure()
+        }
         guard !usesExtentFallback else { return }
         // APFS may eagerly allocate holes during extension. Re-punch only the
         // source's observed gaps, with the same alignment as the data copier.
         var filesystem = statfs()
-        guard fstatfs(destination, &filesystem) == 0 else { throw failure() }
+        guard try POSIXRetry.callInt32(checkpoint: { try MigrationExecution.checkpoint() }, { fstatfs(destination, &filesystem) }) == 0 else {
+            throw failure()
+        }
         let block = off_t(filesystem.f_bsize)
         guard block > 0 else {
             throw TreeCopyError.unsupportedMetadata(path, details: String(format: "检查目标端存储块大小失败：fstatfs 返回 f_bsize=%@，无法处理稀疏文件。".localized, String(filesystem.f_bsize)))
@@ -118,7 +130,10 @@ struct FileDataCopyStream {
             let alignedEnd = (end / block) * block
             guard alignedEnd > alignedStart else { continue }
             var hole = fpunchhole_t(fp_flags: 0, reserved: 0, fp_offset: alignedStart, fp_length: alignedEnd - alignedStart)
-            if fcntl(destination, F_PUNCHHOLE, &hole) != 0, errno != ENOTSUP, errno != EINVAL { throw failure() }
+            let punched = try POSIXRetry.callInt32(checkpoint: { try MigrationExecution.checkpoint() }) {
+                fcntl(destination, F_PUNCHHOLE, &hole)
+            }
+            if punched != 0, errno != ENOTSUP, errno != EINVAL { throw failure() }
         }
     }
 

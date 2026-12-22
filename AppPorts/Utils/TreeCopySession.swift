@@ -1,3 +1,5 @@
+// Note: 慢盘 EINTR 重试、机械盘串行降级与失败状态收口 — 见 .agents/notes/implemented/bug-fix/2026-12-22-慢盘EINTR重试机械盘适配与失败状态收口.md
+
 import CryptoKit
 import Darwin
 import Foundation
@@ -60,8 +62,22 @@ actor TreeCopySession {
     nonisolated private static func isFinderMetadata(parent: Int32, name: String) throws -> Bool {
         guard name == ".DS_Store" else { return false }
         var info = stat()
-        guard fstatat(parent, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { throw posix(name) }
+        guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fstatat(parent, name, &info, AT_SYMLINK_NOFOLLOW) }) == 0 else {
+            throw posix(name, syscall: "fstatat")
+        }
         return info.st_mode & S_IFMT == S_IFREG && info.st_nlink == 1
+    }
+
+    /// 仅跳过同设备、单链接的孤儿 Unix domain socket（`S_IFSOCK`）；
+    /// 硬链 socket、符号链接、嵌套挂载点与其它特殊设备节点仍按严格契约拒绝。
+    nonisolated private static func isOrphanUnixSocket(parent: Int32, name: String, expectedDevice: Int32) throws -> Bool {
+        var info = stat()
+        guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fstatat(parent, name, &info, AT_SYMLINK_NOFOLLOW) }) == 0 else {
+            throw posix(name, syscall: "fstatat")
+        }
+        guard info.st_mode & S_IFMT == S_IFSOCK else { return false }
+        guard info.st_dev == expectedDevice else { throw TreeCopyError.mountBoundary(name) }
+        return info.st_nlink == 1
     }
 
     func copy(
@@ -73,6 +89,7 @@ actor TreeCopySession {
         legacyRootOwnership: TreeCopySnapshot.Ownership? = nil,
         validateRelocatedLinks: Bool = true,
         separatesExternalFileHardlinks: Bool = false,
+        skipsOrphanUnixSockets: Bool = false,
         // 仅在调用方切换入口前自行复核源端时关闭，默认保持独立复制的完整校验。
         verifySourceAfterCopy: Bool = true,
         verifyDestinationAfterCopy: Bool = true,
@@ -86,6 +103,7 @@ actor TreeCopySession {
                     finalDestination: finalDestination, logicalSourceRoot: logicalSourceRoot,
                     legacyRootOwnership: legacyRootOwnership, validateRelocatedLinks: validateRelocatedLinks,
                     separatesExternalFileHardlinks: separatesExternalFileHardlinks,
+                    skipsOrphanUnixSockets: skipsOrphanUnixSockets,
                     verifySourceAfterCopy: verifySourceAfterCopy, verifyDestinationAfterCopy: verifyDestinationAfterCopy,
                     preparedHandler: preparedHandler, destinationCreatedHandler: destinationCreatedHandler,
                     progressHandler: progressHandler)
@@ -114,7 +132,8 @@ actor TreeCopySession {
         var baseline = try Self.snapshot(at: source, excludingRootEntries: excludingRootEntries,
                                          finalDestination: finalDestination, logicalSourceRoot: logicalSourceRoot,
                                          validateRelocatedLinks: validateRelocatedLinks, profile: profile,
-                                         separatesExternalFileHardlinks: separatesExternalFileHardlinks)
+                                         separatesExternalFileHardlinks: separatesExternalFileHardlinks,
+                                         skipsOrphanUnixSockets: skipsOrphanUnixSockets)
         if let legacyRootOwnership {
             guard legacyRootOwnership.uid == geteuid(), legacyRootOwnership.gid == getegid(),
                   baseline.ownershipCompatibility?.sourceIgnoresOwnership != true,
@@ -187,6 +206,7 @@ actor TreeCopySession {
                                      logicalSourceRoot: URL? = nil, validateRelocatedLinks: Bool = true,
                                      profile: TreeCopyProfile = .strictData,
                                      separatesExternalFileHardlinks: Bool = false,
+                                     skipsOrphanUnixSockets: Bool = false,
                                      scanTitle: String = "", scanDetail: String = "") throws -> TreeCopySnapshot {
         let root = canonicalRoot(root)
         DataTransferSession.progress?.setDirectory(logicalSourceRoot ?? root, onlyIfUnset: true)
@@ -197,7 +217,8 @@ actor TreeCopySession {
                 title: scanTitle)
             return try withCopyDiagnostics(String(format: "检查源端目录：%@".localized, root.path)) {
                 try scan(root, exclusions: excludingRootEntries, profile: profile,
-                         permitsExternalFileHardlinks: separatesExternalFileHardlinks)
+                         permitsExternalFileHardlinks: separatesExternalFileHardlinks,
+                         skipsOrphanUnixSockets: skipsOrphanUnixSockets)
             }
         }
         // A proven volume mounted privately during restore retains the link
@@ -314,6 +335,7 @@ actor TreeCopySession {
             try withCopyDiagnostics(String(format: "校验源端目录：%@".localized, root.path)) {
                 try compare(scan(root, exclusions: snapshot.excludedRootEntries, profile: profile,
                                  permitsExternalFileHardlinks: snapshot.externalFileHardlinks != nil,
+                                 skipsOrphanUnixSockets: snapshot.skipsOrphanUnixSockets == true,
                                  expectedItems: snapshot.entries.count), snapshot,
                             identities: true, rootPath: root.path, profile: profile)
             }
@@ -331,6 +353,7 @@ actor TreeCopySession {
             DataTransferSession.progress?.verify(purpose)
             return try scan(root, exclusions: snapshot.excludedRootEntries, profile: profile,
                             permitsExternalFileHardlinks: snapshot.externalFileHardlinks != nil,
+                            skipsOrphanUnixSockets: snapshot.skipsOrphanUnixSockets == true,
                             expectedItems: snapshot.entries.count)
         }
         try requireVolumeUUID(expectedVolumeUUID, at: root)
@@ -372,9 +395,11 @@ actor TreeCopySession {
         // Unlike initial copying, marker writers may have already restored a
         // readonly root mode. Replaying xattrs requires owner write access.
         let priorMode = value.st_mode & 0o7777
-        guard fchmod(descriptor.value, priorMode | 0o700) == 0 else { throw posix(root.path) }
+        guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fchmod(descriptor.value, priorMode | 0o700) }) == 0 else {
+            throw posix(root.path, syscall: "fchmod")
+        }
         var restored = false
-        defer { if !restored { _ = fchmod(descriptor.value, priorMode) } }
+        defer { if !restored { _ = try? POSIXRetry.callInt32({ fchmod(descriptor.value, priorMode) }) } }
         // Replaying a retained source must never write its projected UID back
         // as physical ownership, even if the disk now mounts with owners.
         let ownership: MetadataOwnership = ownershipRole == .source && ownershipIsIgnored ? .unchanged
@@ -393,8 +418,8 @@ actor TreeCopySession {
         let quarantine = root.deletingLastPathComponent().appendingPathComponent(removalName(removalID))
         func exists(_ url: URL) throws -> Bool {
             var value = stat()
-            if lstat(url.path, &value) == 0 { return true }
-            guard errno == ENOENT else { throw posix(url.path) }
+            if try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { lstat(url.path, &value) }) == 0 { return true }
+            guard errno == ENOENT else { throw posix(url.path, syscall: "lstat") }
             return false
         }
         let originalExists = try exists(root)
@@ -443,9 +468,11 @@ actor TreeCopySession {
         // Deletion is authorized by the manifest alone, so every node is
         // re-checked with the profile that produced it. Relaxing the copy
         // profile must not relax the proof that a node is the recorded one.
+        let skipsOrphanSockets = ownershipRole == .source && snapshot.skipsOrphanUnixSockets == true
         let actual = try scan(root, exclusions: snapshot.excludedRootEntries, profile: profile,
                               includeFinderMetadata: true,
-                              permitsExternalFileHardlinks: ownershipRole == .source && snapshot.externalFileHardlinks != nil)
+                              permitsExternalFileHardlinks: ownershipRole == .source && snapshot.externalFileHardlinks != nil,
+                              skipsOrphanUnixSockets: skipsOrphanSockets)
         if allowPartialRemoval, let removalID {
             try compareRemovalRemainder(actual, snapshot, root: root,
                                         expectedVolumeUUID: expectedVolumeUUID, removalID: removalID,
@@ -470,7 +497,10 @@ actor TreeCopySession {
         if actual.entries.first?.kind == .directory {
             // Excluded names were never content-verified. Their mere presence
             // blocks cleanup before any deletion, including product markers.
-            guard Set(try contentDirectoryNames(descriptor.value, profile: profile)) == Set((index.children[""] ?? []).map { ($0 as NSString).lastPathComponent }) else {
+            guard Set(try contentDirectoryNames(descriptor.value, profile: profile,
+                                                expectedDevice: actual.entries.first?.identity.device,
+                                                skipsOrphanUnixSockets: skipsOrphanSockets))
+                == Set((index.children[""] ?? []).map { ($0 as NSString).lastPathComponent }) else {
                 throw TreeCopyError.verificationFailed(root.path)
             }
         }
@@ -482,7 +512,7 @@ actor TreeCopySession {
         DataTransferSession.progress?.startTraversal(at: root)
         try removeNode(fd: descriptor.value, parent: parent.value, name: root.lastPathComponent, path: "", snapshot: actual, index: index,
                        ownershipIsIgnored: actual.ownershipCompatibility?.sourceIgnoresOwnership == true,
-                       removalID: removalID, profile: profile)
+                       removalID: removalID, profile: profile, skipsOrphanUnixSockets: skipsOrphanSockets)
     }
 
     nonisolated private static func removalName(_ id: UUID) -> String { ".appports-deleting-" + id.uuidString }
@@ -560,7 +590,8 @@ actor TreeCopySession {
     nonisolated private static func removeNode(fd: Int32, parent: Int32, name: String, path: String,
                                               snapshot: TreeCopySnapshot, index: SnapshotIndex,
                                               ownershipIsIgnored: Bool, removalID: UUID?,
-                                              profile: TreeCopyProfile = .strictData) throws {
+                                              profile: TreeCopyProfile = .strictData,
+                                              skipsOrphanUnixSockets: Bool = false) throws {
         try MigrationExecution.checkpoint()
         DataTransferSession.progress?.activity(file: path.isEmpty ? name : path)
         guard let entryIndex = index.byPath[path] else { throw TreeCopyError.verificationFailed(path) }
@@ -572,23 +603,35 @@ actor TreeCopySession {
                                      profile: profile), expected,
                              identities: true, compareOwnership: !ownershipIsIgnored, profile: profile)
             let expectedChildren = index.children[path] ?? []
-            guard Set(try contentDirectoryNames(fd, profile: profile)) == Set(expectedChildren.map { ($0 as NSString).lastPathComponent }) else { throw TreeCopyError.verificationFailed(path) }
-            guard fchmod(fd, expected.mode | 0o700) == 0 else { throw posix(path) }
+            guard Set(try contentDirectoryNames(fd, profile: profile,
+                                                expectedDevice: expected.identity.device,
+                                                skipsOrphanUnixSockets: skipsOrphanUnixSockets))
+                == Set(expectedChildren.map { ($0 as NSString).lastPathComponent }) else { throw TreeCopyError.verificationFailed(path) }
+            guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fchmod(fd, expected.mode | 0o700) }) == 0 else {
+                throw posix(path, syscall: "fchmod")
+            }
             var removed = false
-            defer { if !removed { _ = fchmod(fd, expected.mode) } }
+            defer { if !removed { _ = try? POSIXRetry.callInt32({ fchmod(fd, expected.mode) }) } }
             for child in expectedChildren.sorted() {
                 let childName = (child as NSString).lastPathComponent
-                let childFD = try openNode(parent: fd, name: childName, expectedDevice: expected.identity.device)
+                let childFD = try openNode(parent: fd, name: childName, expectedDevice: expected.identity.device, diagnosticPath: child)
                 try removeNode(fd: childFD.value, parent: fd, name: childName, path: child, snapshot: snapshot, index: index,
-                               ownershipIsIgnored: ownershipIsIgnored, removalID: removalID, profile: profile)
+                               ownershipIsIgnored: ownershipIsIgnored, removalID: removalID, profile: profile,
+                               skipsOrphanUnixSockets: skipsOrphanUnixSockets)
             }
             try MigrationExecution.checkpoint()
             if profile.toleratesUnsupportedResourceFork {
                 try removeResidualAppleDoubleSidecars(in: fd, expectedDevice: expected.identity.device, path: path)
             }
+            if skipsOrphanUnixSockets {
+                try removeResidualOrphanSockets(in: fd, expectedDevice: expected.identity.device,
+                                                removalID: removalID, path: path, profile: profile)
+            }
             guard try directoryNames(fd).isEmpty else { throw TreeCopyError.verificationFailed(path) }
-            try requireNamedIdentity(parent: parent, name: name, expected: expected.identity)
-            guard unlinkat(parent, name, AT_REMOVEDIR) == 0 else { throw posix(path) }
+            try requireNamedIdentity(parent: parent, name: name, expected: expected.identity, diagnosticPath: path)
+            guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { unlinkat(parent, name, AT_REMOVEDIR) }) == 0 else {
+                throw posix(path, syscall: "unlinkat")
+            }
             removed = true
         } else {
             // File contents are checked after the exclusive rename below.
@@ -599,7 +642,9 @@ actor TreeCopySession {
             let quarantinedName = removalName(removalID ?? UUID())
             let allowRenameFallback = profile.toleratesUnsupportedPermissions
             if name != quarantinedName {
-                guard renameExclusivelyAt(parent: parent, from: name, to: quarantinedName, allowFallback: allowRenameFallback) else { throw posix(path) }
+                guard try renameExclusivelyAt(parent: parent, from: name, to: quarantinedName, allowFallback: allowRenameFallback) else {
+                    throw posix(path, syscall: "renameatx_np")
+                }
             }
             var removed = false
             defer {
@@ -607,26 +652,34 @@ actor TreeCopySession {
                     // Never replace a new entry at the original name. A crash
                     // or failed restoration leaves recognizable retained data
                     // under the recorded root for explicit recovery.
-                    _ = renameExclusivelyAt(parent: parent, from: quarantinedName, to: name, allowFallback: allowRenameFallback)
+                    _ = try? renameExclusivelyAt(parent: parent, from: quarantinedName, to: name, allowFallback: allowRenameFallback)
                 }
             }
-            let quarantined = try openNode(parent: parent, name: quarantinedName, expectedDevice: expected.identity.device)
+            let quarantined = try openNode(parent: parent, name: quarantinedName, expectedDevice: expected.identity.device, diagnosticPath: path)
             try requireOwnership(fd: quarantined.value, path: path, allowingIgnored: ownershipIsIgnored)
             try compareEntry(capture(fd: quarantined.value, parent: parent, name: quarantinedName, path: path,
                                      hardlinkGroup: expected.hardlinkGroup, profile: profile), expected,
                              identities: true, compareOwnership: !ownershipIsIgnored, profile: profile)
             try MigrationExecution.checkpoint()
-            try requireNamedIdentity(parent: parent, name: quarantinedName, expected: expected.identity)
-            guard unlinkat(parent, quarantinedName, 0) == 0 else { throw posix(path) }
+            try requireNamedIdentity(parent: parent, name: quarantinedName, expected: expected.identity, diagnosticPath: path)
+            guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { unlinkat(parent, quarantinedName, 0) }) == 0 else {
+                throw posix(path, syscall: "unlinkat")
+            }
             removed = true
         }
         DataTransferSession.progress?.activity(completedItem: true)
     }
 
-    nonisolated private static func contentDirectoryNames(_ fd: Int32, profile: TreeCopyProfile) throws -> [String] {
+    nonisolated private static func contentDirectoryNames(
+        _ fd: Int32, profile: TreeCopyProfile,
+        expectedDevice: Int32? = nil, skipsOrphanUnixSockets: Bool = false
+    ) throws -> [String] {
         var names = try directoryNames(fd)
         if profile.toleratesUnsupportedResourceFork {
             names.removeAll { $0.hasPrefix("._") }
+        }
+        if skipsOrphanUnixSockets, let expectedDevice {
+            names = try names.filter { try !isOrphanUnixSocket(parent: fd, name: $0, expectedDevice: expectedDevice) }
         }
         return names
     }
@@ -636,41 +689,91 @@ actor TreeCopySession {
     ) throws {
         let remaining = try directoryNames(fd)
         guard !remaining.isEmpty else { return }
-        for entryName in remaining {
-            guard entryName.hasPrefix("._") else { throw TreeCopyError.verificationFailed(path) }
+        for entryName in remaining where entryName.hasPrefix("._") {
             var info = stat()
-            guard fstatat(fd, entryName, &info, AT_SYMLINK_NOFOLLOW) == 0,
+            guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fstatat(fd, entryName, &info, AT_SYMLINK_NOFOLLOW) }) == 0,
                   info.st_dev == expectedDevice,
                   (info.st_mode & S_IFMT) == S_IFREG else {
                 throw TreeCopyError.verificationFailed(path)
             }
-            guard unlinkat(fd, entryName, 0) == 0 || errno == ENOENT else { throw posix(path) }
+            guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { unlinkat(fd, entryName, 0) }) == 0 || errno == ENOENT else {
+                throw posix(path, syscall: "unlinkat")
+            }
+        }
+    }
+
+    /// 清理已核验源目录中跳过复制的残留孤儿 Unix domain socket。
+    ///
+    /// 先独占改名再二次 `fstatat` 复核节点身份与 `S_IFSOCK` 单链接属性，彻底消除改名与删除间
+    /// 被替换成普通数据文件的 TOCTOU 窗口。
+    nonisolated private static func removeResidualOrphanSockets(
+        in fd: Int32, expectedDevice: Int32, removalID: UUID?, path: String, profile: TreeCopyProfile
+    ) throws {
+        let remaining = try directoryNames(fd)
+        guard !remaining.isEmpty else { return }
+        let quarantinedName = removalName(removalID ?? UUID())
+        let allowRenameFallback = profile.toleratesUnsupportedPermissions
+        for entryName in remaining {
+            let entryPath = path.isEmpty ? entryName : path + "/" + entryName
+            var before = stat()
+            guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fstatat(fd, entryName, &before, AT_SYMLINK_NOFOLLOW) }) == 0,
+                  before.st_dev == expectedDevice,
+                  (before.st_mode & S_IFMT) == S_IFSOCK,
+                  before.st_nlink == 1 else {
+                throw TreeCopyError.verificationFailed(entryPath)
+            }
+            if entryName != quarantinedName {
+                guard try renameExclusivelyAt(parent: fd, from: entryName, to: quarantinedName,
+                                              allowFallback: allowRenameFallback) else {
+                    throw posix(entryPath, syscall: "renameatx_np")
+                }
+            }
+            var after = stat()
+            guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fstatat(fd, quarantinedName, &after, AT_SYMLINK_NOFOLLOW) }) == 0,
+                  identity(before) == identity(after),
+                  after.st_dev == expectedDevice,
+                  (after.st_mode & S_IFMT) == S_IFSOCK,
+                  after.st_nlink == 1 else {
+                if entryName != quarantinedName {
+                    _ = try? renameExclusivelyAt(parent: fd, from: quarantinedName, to: entryName,
+                                                 allowFallback: allowRenameFallback)
+                }
+                throw TreeCopyError.sourceChanged(entryPath)
+            }
+            guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { unlinkat(fd, quarantinedName, 0) }) == 0 || errno == ENOENT else {
+                throw posix(entryPath, syscall: "unlinkat")
+            }
         }
     }
 
     nonisolated private static func renameExclusivelyAt(
         parent: Int32, from: String, to: String, allowFallback: Bool
-    ) -> Bool {
-        if renameatx_np(parent, from, parent, to, UInt32(RENAME_EXCL)) == 0 {
+    ) throws -> Bool {
+        if try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { renameatx_np(parent, from, parent, to, UInt32(RENAME_EXCL)) }) == 0 {
             return true
         }
         guard allowFallback, errno == ENOTSUP || errno == EINVAL else { return false }
         var existing = stat()
-        if fstatat(parent, to, &existing, AT_SYMLINK_NOFOLLOW) == 0 {
+        if try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fstatat(parent, to, &existing, AT_SYMLINK_NOFOLLOW) }) == 0 {
             errno = EEXIST
             return false
         }
         guard errno == ENOENT else { return false }
-        return renameat(parent, from, parent, to) == 0
+        return try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { renameat(parent, from, parent, to) }) == 0
     }
 
-    nonisolated private static func requireNamedIdentity(parent: Int32, name: String, expected: TreeCopySnapshot.Identity) throws {
+    nonisolated private static func requireNamedIdentity(
+        parent: Int32, name: String, expected: TreeCopySnapshot.Identity, diagnosticPath: String? = nil
+    ) throws {
+        let reportedPath = diagnosticPath ?? name
         var info = stat()
-        guard fstatat(parent, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { throw posix(name) }
-        guard identity(info) == expected else {
-            throw TreeCopyError.sourceChanged(name)
+        guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fstatat(parent, name, &info, AT_SYMLINK_NOFOLLOW) }) == 0 else {
+            throw posix(reportedPath, syscall: "fstatat")
         }
-        try validateFlags(info, path: name, descriptor: parent, child: name)
+        guard identity(info) == expected else {
+            throw TreeCopyError.sourceChanged(reportedPath)
+        }
+        try validateFlags(info, path: reportedPath, descriptor: parent, child: name)
     }
 
     /// Reference the immutable manifest by position instead of duplicating all
@@ -822,36 +925,39 @@ actor TreeCopySession {
     nonisolated private static func copyNodeContents(path: String, sourceParent: Int32, sourceName: String,
                                                     targetParent: Int32, targetName: String, context: CopyContext) async throws {
         try MigrationExecution.checkpoint()
+        let itemPath = path.isEmpty ? targetName : path
         guard let entryIndex = context.index.byPath[path] else {
-            throw TreeCopyError.sourceChanged(path)
+            throw TreeCopyError.sourceChanged(itemPath)
         }
         let entry = context.snapshot.destinationEntry(context.snapshot.entries[entryIndex])
-        let sourceFD = try openNode(parent: sourceParent, name: sourceName, expectedDevice: entry.identity.device)
+        let sourceFD = try openNode(parent: sourceParent, name: sourceName, expectedDevice: entry.identity.device, diagnosticPath: itemPath)
         guard identity(try status(sourceFD.value)) == entry.identity else {
-            throw TreeCopyError.sourceChanged(path)
+            throw TreeCopyError.sourceChanged(itemPath)
         }
         let targetFD: Descriptor
         switch entry.kind {
         case .directory:
-            if mkdirat(targetParent, targetName, 0o700) != 0 {
-                guard path.isEmpty, errno == EEXIST else { throw posix(targetName) }
-                targetFD = try Descriptor.openAt(targetParent, targetName, flags: O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+            if try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { mkdirat(targetParent, targetName, 0o700) }) != 0 {
+                guard path.isEmpty, errno == EEXIST else { throw posix(itemPath, syscall: "mkdirat") }
+                targetFD = try Descriptor.openAt(targetParent, targetName, flags: O_RDONLY | O_DIRECTORY | O_NOFOLLOW, diagnosticPath: itemPath)
                 let names = try directoryNames(targetFD.value).filter {
                     try !isFinderMetadata(parent: targetFD.value, name: $0)
                 }
-                guard Set(names).isSubset(of: context.snapshot.excludedRootEntries) else { throw TreeCopyError.destinationExists(targetName) }
+                guard Set(names).isSubset(of: context.snapshot.excludedRootEntries) else { throw TreeCopyError.destinationExists(itemPath) }
                 try validateExcludedEntries(parent: targetFD.value, names: names)
             } else {
-                targetFD = try Descriptor.openAt(targetParent, targetName, flags: O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+                targetFD = try Descriptor.openAt(targetParent, targetName, flags: O_RDONLY | O_DIRECTORY | O_NOFOLLOW, diagnosticPath: itemPath)
             }
             if path.isEmpty {
                 try DurableFileIO.syncDirectory(at: context.destination.deletingLastPathComponent())
                 try await context.created?(DataPathIdentity.capture(context.destination))
-                try requireNamedIdentity(parent: targetParent, name: targetName, expected: identity(status(targetFD.value)))
+                try requireNamedIdentity(parent: targetParent, name: targetName, expected: identity(status(targetFD.value)), diagnosticPath: itemPath)
             }
-            try requireOwnership(fd: targetFD.value, path: targetName, allowingIgnored: context.destinationIgnoresOwnership)
-            try setACL(nil, fd: targetFD.value, path: targetName, profile: context.profile)
-            guard fchmod(targetFD.value, 0o700) == 0 else { throw posix(targetName) }
+            try requireOwnership(fd: targetFD.value, path: itemPath, allowingIgnored: context.destinationIgnoresOwnership)
+            try setACL(nil, fd: targetFD.value, path: itemPath, profile: context.profile)
+            guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fchmod(targetFD.value, 0o700) }) == 0 else {
+                throw posix(itemPath, syscall: "fchmod")
+            }
             let parallelism = context.profile.recordsContentDigests ? min(4, max(1, concurrentSmallFileCopies)) : 1
             var pending: [String] = []
             for child in (context.index.children[path] ?? []).sorted() {
@@ -878,18 +984,20 @@ actor TreeCopySession {
                 // Destination traversal remains anchored and no-follow, even
                 // when the other link lives in a different sibling directory.
                 let first = try openParent(of: firstPath, root: context.destination)
-                if linkat(first.fd.value, first.name, targetParent, targetName, 0) != 0 {
+                if try POSIXRetry.callInt32(checkpoint: retryCheckpoint, {
+                    linkat(first.fd.value, first.name, targetParent, targetName, 0)
+                }) != 0 {
                     // A destination filesystem without hardlinks (ExFAT, FAT)
                     // cannot share an inode. Materialising a second independent
                     // copy keeps the application usable; only the storage
                     // saving is lost, and every file still holds the same bytes.
                     guard context.profile.toleratesUnsupportedHardlink, errno == ENOTSUP else {
-                        throw posix(targetName)
+                        throw posix(itemPath, syscall: "linkat")
                     }
                     context.separatedHardlinks += 1
                 } else {
-                    targetFD = try Descriptor.openAt(targetParent, targetName, flags: O_RDONLY | O_NONBLOCK | O_NOFOLLOW)
-                    try requireOwnership(fd: targetFD.value, path: targetName, allowingIgnored: context.destinationIgnoresOwnership)
+                    targetFD = try Descriptor.openAt(targetParent, targetName, flags: O_RDONLY | O_NONBLOCK | O_NOFOLLOW, diagnosticPath: itemPath)
+                    try requireOwnership(fd: targetFD.value, path: itemPath, allowingIgnored: context.destinationIgnoresOwnership)
                     context.copiedBytes += entry.logicalBytes
                     await context.progress?(FileCopier.Progress(copiedBytes: context.copiedBytes, totalBytes: context.totalLogicalBytes, currentFile: targetName))
                     return
@@ -900,25 +1008,27 @@ actor TreeCopySession {
                 // durable data. Recreate the node without consuming its runtime
                 // messages or waiting for a peer; metadata is copied below.
                 if #available(macOS 13.0, *) {
-                    guard mkfifoat(targetParent, targetName, 0o600) == 0 else { throw posix(targetName) }
+                    guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { mkfifoat(targetParent, targetName, 0o600) }) == 0 else {
+                        throw posix(itemPath, syscall: "mkfifoat")
+                    }
                 } else {
                     try createNamedPipeUsingSystemUtility(parent: targetParent, name: targetName)
                 }
-                targetFD = try Descriptor.openAt(targetParent, targetName, flags: O_RDONLY | O_NONBLOCK | O_NOFOLLOW)
+                targetFD = try Descriptor.openAt(targetParent, targetName, flags: O_RDONLY | O_NONBLOCK | O_NOFOLLOW, diagnosticPath: itemPath)
             } else {
-                targetFD = try Descriptor.openAt(targetParent, targetName, flags: O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW, mode: 0o600)
+                targetFD = try Descriptor.openAt(targetParent, targetName, flags: O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW, mode: 0o600, diagnosticPath: itemPath)
             }
             if path.isEmpty {
                 try DurableFileIO.syncDirectory(at: context.destination.deletingLastPathComponent())
                 try await context.created?(DataPathIdentity.capture(context.destination))
-                try requireNamedIdentity(parent: targetParent, name: targetName, expected: identity(status(targetFD.value)))
+                try requireNamedIdentity(parent: targetParent, name: targetName, expected: identity(status(targetFD.value)), diagnosticPath: itemPath)
             }
-            try setACL(nil, fd: targetFD.value, path: targetName, profile: context.profile)
+            try setACL(nil, fd: targetFD.value, path: itemPath, profile: context.profile)
             let completedBytes = context.copiedBytes
             let totalBytes = context.totalLogicalBytes
             let progress = context.progress
             if entry.kind == .file {
-                try await copyData(from: sourceFD.value, to: targetFD.value, size: entry.size, path: path,
+                try await copyData(from: sourceFD.value, to: targetFD.value, size: entry.size, path: itemPath,
                     extentSeek: context.extentSeek) { currentBytes in
                         await progress?(FileCopier.Progress(copiedBytes: completedBytes + currentBytes,
                             totalBytes: totalBytes, currentFile: targetName))
@@ -928,12 +1038,15 @@ actor TreeCopySession {
             if entry.hardlinkGroup != nil { context.hardlinks[entry.identity] = path }
             context.copiedBytes += entry.size
         case .symbolicLink:
-            guard let target = entry.linkTarget, symlinkat(target, targetParent, targetName) == 0 else { throw posix(targetName) }
-            targetFD = try Descriptor.openAt(targetParent, targetName, flags: O_RDONLY | O_SYMLINK)
+            guard let target = entry.linkTarget,
+                  try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { symlinkat(target, targetParent, targetName) }) == 0 else {
+                throw posix(itemPath, syscall: "symlinkat")
+            }
+            targetFD = try Descriptor.openAt(targetParent, targetName, flags: O_RDONLY | O_SYMLINK, diagnosticPath: itemPath)
         }
         // All writable metadata is installed before the ACL. In particular,
         // chown can clear setgid/setuid, so full mode restoration follows it.
-        try requireOwnership(fd: targetFD.value, path: targetName, allowingIgnored: context.destinationIgnoresOwnership)
+        try requireOwnership(fd: targetFD.value, path: itemPath, allowingIgnored: context.destinationIgnoresOwnership)
         try await copyResourceFork(entry, sourceFD: sourceFD.value, sourceParent: sourceParent, sourceName: sourceName,
             targetFD: targetFD.value, targetParent: targetParent, targetName: targetName, context: context)
         try applyMetadata(entry, fd: targetFD.value, ownership: context.destinationIgnoresOwnership ? .unchanged : .required,
@@ -1003,16 +1116,19 @@ actor TreeCopySession {
                                         profile: TreeCopyProfile = .strictData,
                                         includeFinderMetadata: Bool = false,
                                         permitsExternalFileHardlinks: Bool = false,
+                                        skipsOrphanUnixSockets: Bool = false,
                                         expectedItems: Int = 0) throws -> TreeCopySnapshot {
         try withCopyDiagnostics(String(format: "读取目录：%@".localized, root.path)) {
             try scanContents(root, exclusions: exclusions, profile: profile, includeFinderMetadata: includeFinderMetadata,
-                             permitsExternalFileHardlinks: permitsExternalFileHardlinks, expectedItems: expectedItems)
+                             permitsExternalFileHardlinks: permitsExternalFileHardlinks,
+                             skipsOrphanUnixSockets: skipsOrphanUnixSockets, expectedItems: expectedItems)
         }
     }
 
     nonisolated private static func scanContents(_ root: URL, exclusions: Set<String>,
                                                 profile: TreeCopyProfile, includeFinderMetadata: Bool,
-                                                permitsExternalFileHardlinks: Bool, expectedItems: Int) throws -> TreeCopySnapshot {
+                                                permitsExternalFileHardlinks: Bool, skipsOrphanUnixSockets: Bool,
+                                                expectedItems: Int) throws -> TreeCopySnapshot {
         try MigrationExecution.checkpoint()
         DataTransferSession.progress?.startTraversal(at: root, expectedItems: expectedItems)
         for name in exclusions where name.isEmpty || name == "." || name == ".." || name.contains("/") {
@@ -1027,10 +1143,27 @@ actor TreeCopySession {
         let ownershipIsIgnored = try ignoresOwnership(fd: fd.value, path: root.path)
         var entries: [TreeCopySnapshot.Entry] = []
         var hardlinks: [TreeCopySnapshot.Identity: ScannedHardlinks] = [:]
+        var skippedOrphanSockets: [String] = []
         try walk(fd: fd.value, parent: parent.value, name: root.lastPathComponent, path: "", device: rootInfo.st_dev,
                  exclusions: exclusions, entries: &entries, hardlinks: &hardlinks, profile: profile,
                  includeFinderMetadata: includeFinderMetadata,
+                 skipsOrphanUnixSockets: skipsOrphanUnixSockets,
+                 skippedOrphanSockets: &skippedOrphanSockets,
                  concurrentReads: profile.recordsContentDigests ? min(4, max(1, concurrentScanReads)) : 1)
+        if !skippedOrphanSockets.isEmpty {
+            let sample = skippedOrphanSockets.prefix(5)
+                .map { root.appendingPathComponent($0).path }
+                .joined(separator: "\n")
+            AppLogger.shared.logContext(
+                "跳过残留 Unix socket 文件",
+                details: [
+                    ("root", root.path),
+                    ("count", String(skippedOrphanSockets.count)),
+                    ("sample_paths", sample)
+                ],
+                level: "DIAG"
+            )
+        }
         // A count and canonical name prove the same hardlink relationships as
         // grouping whole entries, without a second manifest and one array for
         // every ordinary single-link file.
@@ -1058,6 +1191,7 @@ actor TreeCopySession {
                     projectedSourceOwner: .init(uid: geteuid(), gid: getegid())) : nil
         return TreeCopySnapshot(ownershipCompatibility: compatibility,
                                 externalFileHardlinks: externalFileHardlinks.isEmpty ? nil : externalFileHardlinks,
+                                skipsOrphanUnixSockets: skippedOrphanSockets.isEmpty ? nil : true,
                                 entries: entries, excludedRootEntries: exclusions)
     }
 
@@ -1188,6 +1322,8 @@ actor TreeCopySession {
                                         exclusions: Set<String>, entries: inout [TreeCopySnapshot.Entry],
                                         hardlinks: inout [TreeCopySnapshot.Identity: ScannedHardlinks],
                                         profile: TreeCopyProfile, includeFinderMetadata: Bool,
+                                        skipsOrphanUnixSockets: Bool,
+                                        skippedOrphanSockets: inout [String],
                                         concurrentReads: Int = 1, capturedNode: CapturedNode? = nil) throws {
         try MigrationExecution.checkpoint()
         let captured = try capturedNode ?? captureStableNode(fd: fd, parent: parent, name: name, path: path,
@@ -1232,23 +1368,33 @@ actor TreeCopySession {
                     }
                     try walk(fd: read.descriptor.value, parent: fd, name: read.name, path: read.path,
                         device: device, exclusions: exclusions, entries: &entries, hardlinks: &hardlinks,
-                        profile: profile, includeFinderMetadata: includeFinderMetadata, capturedNode: captured)
+                        profile: profile, includeFinderMetadata: includeFinderMetadata,
+                        skipsOrphanUnixSockets: skipsOrphanUnixSockets,
+                        skippedOrphanSockets: &skippedOrphanSockets,
+                        capturedNode: captured)
                 }
                 pending.removeAll(keepingCapacity: true)
             }
             for child in names where !path.isEmpty || !exclusions.contains(child) {
                 if !includeFinderMetadata, try isFinderMetadata(parent: fd, name: child) { continue }
-                let childFD = try openNode(parent: fd, name: child, expectedDevice: device)
                 let childPath = path.isEmpty ? child : path + "/" + child
+                if skipsOrphanUnixSockets, try isOrphanUnixSocket(parent: fd, name: child, expectedDevice: device) {
+                    skippedOrphanSockets.append(childPath)
+                    continue
+                }
+                let childFD = try openNode(parent: fd, name: child, expectedDevice: device, diagnosticPath: childPath)
                 if concurrentReads > 1, try status(childFD.value).st_mode & S_IFMT == S_IFREG {
                     pending.append(ScanRead(descriptor: childFD, name: child, path: childPath))
                     if pending.count == concurrentReads * 8 { try finishPending() }
                     continue
                 }
                 try finishPending()
-                try walk(fd: childFD.value, parent: fd, name: child, path: path.isEmpty ? child : path + "/" + child,
+                try walk(fd: childFD.value, parent: fd, name: child, path: childPath,
                          device: device, exclusions: exclusions, entries: &entries, hardlinks: &hardlinks,
-                         profile: profile, includeFinderMetadata: includeFinderMetadata, concurrentReads: concurrentReads)
+                         profile: profile, includeFinderMetadata: includeFinderMetadata,
+                         skipsOrphanUnixSockets: skipsOrphanUnixSockets,
+                         skippedOrphanSockets: &skippedOrphanSockets,
+                         concurrentReads: concurrentReads)
             }
             try finishPending()
         }
@@ -1308,8 +1454,13 @@ actor TreeCopySession {
         case S_IFLNK: kind = .symbolicLink
         case S_IFIFO: kind = .namedPipe
         default:
-            throw TreeCopyError.unsupportedNode(diagnosticPath(fd: fd, fallback: path),
-                details: String(format: "读取文件类型失败：不支持此类型，mode=%@。".localized, String(before.st_mode, radix: 8)))
+            let details: String
+            if before.st_mode & S_IFMT == S_IFSOCK {
+                details = "打开文件失败：这是应用运行时通信文件（Unix socket），请先退出相关应用或删除该残留 .sock 文件后重试。".localized
+            } else {
+                details = String(format: "读取文件类型失败：不支持此类型，mode=%@。".localized, String(before.st_mode, radix: 8))
+            }
+            throw TreeCopyError.unsupportedNode(diagnosticPath(fd: fd, fallback: path), details: details)
         }
         try validateFlags(before, path: path, descriptor: fd)
         let attributeNames = try extendedAttributeNames(fd: fd, path: path)
@@ -1339,8 +1490,10 @@ actor TreeCopySession {
         let target: String?
         if kind == .symbolicLink {
             var bytes = [CChar](repeating: 0, count: Int(PATH_MAX) + 1)
-            let count = readlinkat(parent, name, &bytes, bytes.count)
-            guard count >= 0, count < bytes.count else { throw posix(path) }
+            let count = try POSIXRetry.callInt(checkpoint: retryCheckpoint) {
+                readlinkat(parent, name, &bytes, bytes.count)
+            }
+            guard count >= 0, count < bytes.count else { throw posix(path, syscall: "readlinkat") }
             guard let decoded = String(bytes: bytes.prefix(count).map { UInt8(bitPattern: $0) }, encoding: .utf8) else {
                 throw TreeCopyError.unsupportedMetadata(diagnosticPath(fd: fd, fallback: path),
                     details: "读取符号链接失败：链接目标不是有效的 UTF-8 文本。".localized)
@@ -1365,17 +1518,18 @@ actor TreeCopySession {
                                                  ownership: MetadataOwnership,
                                                  profile: TreeCopyProfile = .strictData) throws {
         try setACL(nil, fd: fd, path: entry.path, profile: profile)
-        if ownership != .unchanged, fchown(fd, entry.uid, entry.gid) != 0 {
+        if ownership != .unchanged,
+           try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fchown(fd, entry.uid, entry.gid) }) != 0 {
             // The file is still usable on noowners when a non-root process
             // cannot assign a foreign owner. This exception is recorded only
             // for the destination; I/O errors and all other metadata stay strict.
-            throw posix(entry.path)
+            throw posix(entry.path, syscall: "fchown")
         }
         let current = try extendedAttributeNames(fd: fd, path: entry.path)
         let fork = try recordedResourceFork(entry)
         for name in current where !systemManagedAttributes.contains(name) && entry.extendedAttributes[name] == nil {
             if name == ResourceForkStream.attributeName, fork != nil { continue }
-            guard fremovexattr(fd, name, 0) == 0 else {
+            guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fremovexattr(fd, name, 0) }) == 0 else {
                 throw metadataPOSIXError(fd: fd, path: entry.path, operation: .removeAttribute(name))
             }
         }
@@ -1389,11 +1543,16 @@ actor TreeCopySession {
             throw TreeCopyError.verificationFailed(entry.path)
         }
         for (name, data) in portableAttributes(entry.extendedAttributes) {
-            guard data.withUnsafeBytes({ fsetxattr(fd, name, $0.baseAddress, $0.count, 0, 0) }) == 0 else {
+            let written = try POSIXRetry.callInt32(checkpoint: retryCheckpoint) {
+                data.withUnsafeBytes { fsetxattr(fd, name, $0.baseAddress, $0.count, 0, 0) }
+            }
+            guard written == 0 else {
                 throw metadataPOSIXError(fd: fd, path: entry.path, operation: .writeAttribute(name))
             }
         }
-        guard fchmod(fd, entry.mode) == 0 else { throw posix(entry.path) }
+        guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fchmod(fd, entry.mode) }) == 0 else {
+            throw posix(entry.path, syscall: "fchmod")
+        }
         // APFS supports nanosecond birth and modification times. A filesystem
         // that rounds either value fails subsequent verification, never passes
         // a silently weakened precision contract.
@@ -1401,16 +1560,22 @@ actor TreeCopySession {
         attrs.bitmapcount = UInt16(ATTR_BIT_MAP_COUNT)
         attrs.commonattr = attrgroup_t(ATTR_CMN_CRTIME | ATTR_CMN_MODTIME)
         var times = [nativeTimestamp(entry.birthTime), nativeTimestamp(entry.modificationTime)]
-        guard fsetattrlist(fd, &attrs, &times, times.count * MemoryLayout<timespec>.stride, 0) == 0 else { throw posix(entry.path) }
-        guard fchflags(fd, entry.flags) == 0 else { throw posix(entry.path) }
+        guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, {
+            fsetattrlist(fd, &attrs, &times, times.count * MemoryLayout<timespec>.stride, 0)
+        }) == 0 else { throw posix(entry.path, syscall: "fsetattrlist") }
+        guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fchflags(fd, entry.flags) }) == 0 else {
+            throw posix(entry.path, syscall: "fchflags")
+        }
         try setACL(entry.acl, fd: fd, path: entry.path, profile: profile)
     }
 
     nonisolated private static func extendedAttributeNames(fd: Int32, path: String) throws -> [String] {
-        let size = flistxattr(fd, nil, 0, 0)
+        let size = try POSIXRetry.callInt(checkpoint: retryCheckpoint) { flistxattr(fd, nil, 0, 0) }
         guard size >= 0 else { throw metadataPOSIXError(fd: fd, path: path, operation: .listAttributes) }
         var names = [UInt8](repeating: 0, count: size)
-        let actual = names.withUnsafeMutableBytes { flistxattr(fd, $0.baseAddress?.assumingMemoryBound(to: CChar.self), size, 0) }
+        let actual = try POSIXRetry.callInt(checkpoint: retryCheckpoint) {
+            names.withUnsafeMutableBytes { flistxattr(fd, $0.baseAddress?.assumingMemoryBound(to: CChar.self), size, 0) }
+        }
         guard actual == size else { throw TreeCopyError.sourceChanged(path) }
         return try names.split(separator: 0).map { raw in
             guard let name = String(bytes: raw, encoding: .utf8) else {
@@ -1425,12 +1590,14 @@ actor TreeCopySession {
         var result: [String: Data] = [:]
         for name in names where name != ResourceForkStream.attributeName && !systemManagedAttributes.contains(name) {
             try scanReadCheckpoint()
-            let count = fgetxattr(fd, name, nil, 0, 0, 0)
+            let count = try POSIXRetry.callInt(checkpoint: retryCheckpoint) { fgetxattr(fd, name, nil, 0, 0, 0) }
             guard count >= 0 else {
                 throw metadataPOSIXError(fd: fd, path: path, operation: .readAttributeSize(name))
             }
             var bytes = Data(count: count)
-            let read = bytes.withUnsafeMutableBytes { fgetxattr(fd, name, $0.baseAddress, $0.count, 0, 0) }
+            let read = try POSIXRetry.callInt(checkpoint: retryCheckpoint) {
+                bytes.withUnsafeMutableBytes { fgetxattr(fd, name, $0.baseAddress, $0.count, 0, 0) }
+            }
             guard read >= 0 else {
                 throw metadataPOSIXError(fd: fd, path: path, operation: .readAttribute(name))
             }
@@ -1441,17 +1608,17 @@ actor TreeCopySession {
     }
 
     nonisolated private static func aclText(fd: Int32, path: String) throws -> String? {
-        guard let acl = acl_get_fd_np(fd, ACL_TYPE_EXTENDED) else {
+        guard let acl = try POSIXRetry.callPointer(checkpoint: retryCheckpoint, { acl_get_fd_np(fd, ACL_TYPE_EXTENDED) }) else {
             // `ENOENT` means "this object has no extended ACL". `ENOTSUP` means
             // the filesystem cannot report one at all (ExFAT, FAT); both are
             // "nothing to preserve", not a read failure.
             if errno == ENOENT || errno == ENOTSUP { return nil }
-            throw posix(path)
+            throw posix(path, syscall: "acl_get_fd_np")
         }
         defer { acl_free(UnsafeMutableRawPointer(acl)) }
         var entry: acl_entry_t?
         if acl_get_entry(acl, ACL_FIRST_ENTRY.rawValue, &entry) != 0 { return nil }
-        guard let text = acl_to_text(acl, nil) else { throw posix(path) }
+        guard let text = acl_to_text(acl, nil) else { throw posix(path, syscall: "acl_to_text") }
         defer { acl_free(text) }
         return String(cString: text)
     }
@@ -1471,11 +1638,11 @@ actor TreeCopySession {
     nonisolated private static func setACL(_ text: String?, fd: Int32, path: String,
                                            profile: TreeCopyProfile = .strictData) throws {
         let acl = text.map { acl_from_text($0) } ?? acl_init(0)
-        guard let acl else { throw posix(path) }
+        guard let acl else { throw posix(path, syscall: "acl_init") }
         defer { acl_free(UnsafeMutableRawPointer(acl)) }
-        guard acl_set_fd_np(fd, acl, ACL_TYPE_EXTENDED) == 0 else {
+        guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { acl_set_fd_np(fd, acl, ACL_TYPE_EXTENDED) }) == 0 else {
             if text == nil, profile.toleratesUnsupportedACL, errno == ENOTSUP { return }
-            throw posix(path)
+            throw posix(path, syscall: "acl_set_fd_np")
         }
     }
 
@@ -1485,7 +1652,8 @@ actor TreeCopySession {
         // Pass the source's compression state so the stream decodes instead of
         // copying physical extents (see FileDataCopyStream.init).
         var info = stat()
-        let compressed = fstat(source, &info) == 0 && info.st_flags & UInt32(UF_COMPRESSED) != 0
+        let compressed = (try? POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fstat(source, &info) })) == 0
+            && info.st_flags & UInt32(UF_COMPRESSED) != 0
         var stream = FileDataCopyStream(from: source, to: destination, size: size, path: path,
                                         extentSeek: extentSeek, isCompressed: compressed)
         while let offset = try stream.copyNextChunk() {
@@ -1496,20 +1664,32 @@ actor TreeCopySession {
         }
     }
 
-    nonisolated private static func openNode(parent: Int32, name: String, expectedDevice: Int32?) throws -> Descriptor {
+    nonisolated private static func openNode(
+        parent: Int32, name: String, expectedDevice: Int32?, diagnosticPath reportedPath: String? = nil
+    ) throws -> Descriptor {
+        let itemPath = reportedPath ?? name
         var before = stat()
-        guard fstatat(parent, name, &before, AT_SYMLINK_NOFOLLOW) == 0 else { throw posix(name) }
-        guard [S_IFDIR, S_IFREG, S_IFLNK, S_IFIFO].contains(before.st_mode & S_IFMT) else {
-            throw TreeCopyError.unsupportedNode(diagnosticPath(fd: parent, child: name, fallback: name),
-                details: String(format: "打开文件失败：不支持此文件类型，mode=%@。".localized, String(before.st_mode, radix: 8)))
+        guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fstatat(parent, name, &before, AT_SYMLINK_NOFOLLOW) }) == 0 else {
+            throw posix(itemPath, syscall: "fstatat")
         }
-        try validateFlags(before, path: name, descriptor: parent, child: name)
-        if let expectedDevice, before.st_dev != expectedDevice { throw TreeCopyError.mountBoundary(name) }
+        guard [S_IFDIR, S_IFREG, S_IFLNK, S_IFIFO].contains(before.st_mode & S_IFMT) else {
+            let details: String
+            if before.st_mode & S_IFMT == S_IFSOCK {
+                details = "打开文件失败：这是应用运行时通信文件（Unix socket），请先退出相关应用或删除该残留 .sock 文件后重试。".localized
+            } else {
+                details = String(format: "打开文件失败：不支持此文件类型，mode=%@。".localized, String(before.st_mode, radix: 8))
+            }
+            throw TreeCopyError.unsupportedNode(diagnosticPath(fd: parent, child: name, fallback: itemPath), details: details)
+        }
+        try validateFlags(before, path: itemPath, descriptor: parent, child: name)
+        if let expectedDevice, before.st_dev != expectedDevice { throw TreeCopyError.mountBoundary(itemPath) }
         // O_NONBLOCK prevents an intervening replacement by a FIFO from blocking.
         let linkOption = before.st_mode & S_IFMT == S_IFLNK ? O_SYMLINK : O_NOFOLLOW
-        let descriptor = try Descriptor.openAt(parent, name, flags: O_RDONLY | O_NONBLOCK | linkOption)
+        let descriptor = try Descriptor.openAt(parent, name, flags: O_RDONLY | O_NONBLOCK | linkOption, diagnosticPath: itemPath)
         let after = try status(descriptor.value)
-        guard identity(before) == identity(after), before.st_mode & S_IFMT == after.st_mode & S_IFMT else { throw TreeCopyError.sourceChanged(name) }
+        guard identity(before) == identity(after), before.st_mode & S_IFMT == after.st_mode & S_IFMT else {
+            throw TreeCopyError.sourceChanged(itemPath)
+        }
         return descriptor
     }
 
@@ -1551,15 +1731,17 @@ actor TreeCopySession {
     }
 
     nonisolated private static func directoryNames(_ fd: Int32) throws -> [String] {
-        let duplicate = dup(fd)
-        guard duplicate >= 0 else { throw posix("") }
-        guard let stream = fdopendir(duplicate) else { close(duplicate); throw posix("") }
+        let duplicate = try POSIXRetry.callInt32(checkpoint: retryCheckpoint) { dup(fd) }
+        guard duplicate >= 0 else { throw posix("", syscall: "dup") }
+        guard let stream = fdopendir(duplicate) else { close(duplicate); throw posix("", syscall: "fdopendir") }
         defer { closedir(stream) }
         rewinddir(stream)
         var names: [String] = []
         while true {
-            errno = 0
-            guard let entry = readdir(stream) else { if errno != 0 { throw posix("") }; break }
+            guard let entry = try POSIXRetry.readdirEntry(stream, checkpoint: retryCheckpoint) else {
+                if errno != 0 { throw posix("", syscall: "readdir") }
+                break
+            }
             let name: String? = withUnsafePointer(to: &entry.pointee.d_name) {
                 $0.withMemoryRebound(to: CChar.self, capacity: Int(entry.pointee.d_namlen) + 1) { String(validatingUTF8: $0) }
             }
@@ -1575,7 +1757,9 @@ actor TreeCopySession {
     nonisolated private static func validateExcludedEntries(parent: Int32, names: [String]) throws {
         for name in names {
             var value = stat()
-            guard fstatat(parent, name, &value, AT_SYMLINK_NOFOLLOW) == 0 else { throw posix(name) }
+            guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fstatat(parent, name, &value, AT_SYMLINK_NOFOLLOW) }) == 0 else {
+                throw posix(name, syscall: "fstatat")
+            }
             guard value.st_mode & S_IFMT == S_IFREG || value.st_mode & S_IFMT == S_IFDIR else {
                 throw TreeCopyError.unsupportedNode(diagnosticPath(fd: parent, child: name, fallback: name),
                     details: String(format: "检查保留项失败：只允许普通文件或目录，mode=%@。".localized, String(value.st_mode, radix: 8)))
@@ -1590,7 +1774,9 @@ actor TreeCopySession {
 
     nonisolated private static func ignoresOwnership(fd: Int32, path: String) throws -> Bool {
         var filesystem = statfs()
-        guard fstatfs(fd, &filesystem) == 0 else { throw posix(path) }
+        guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fstatfs(fd, &filesystem) }) == 0 else {
+            throw posix(path, syscall: "fstatfs")
+        }
         return filesystem.f_flags & UInt32(MNT_IGNORE_OWNERSHIP) != 0
     }
 
@@ -1867,7 +2053,13 @@ actor TreeCopySession {
         }
     }
     nonisolated private static func contains(_ root: String, _ path: String) -> Bool { path == root || path.hasPrefix(root == "/" ? "/" : root + "/") }
-    nonisolated private static func status(_ fd: Int32) throws -> stat { var value = stat(); guard fstat(fd, &value) == 0 else { throw posix("") }; return value }
+    nonisolated private static func status(_ fd: Int32) throws -> stat {
+        var value = stat()
+        guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fstat(fd, &value) }) == 0 else {
+            throw posix("", syscall: "fstat")
+        }
+        return value
+    }
     nonisolated private static func identity(_ value: stat) -> TreeCopySnapshot.Identity { .init(device: value.st_dev, inode: value.st_ino) }
     nonisolated private static func timestamp(_ value: timespec) -> TreeCopySnapshot.Timestamp { .init(seconds: Int64(value.tv_sec), nanoseconds: Int64(value.tv_nsec)) }
     nonisolated private static func nativeTimestamp(_ value: TreeCopySnapshot.Timestamp) -> timespec { timespec(tv_sec: Int(value.seconds), tv_nsec: Int(value.nanoseconds)) }
@@ -1892,20 +2084,42 @@ actor TreeCopySession {
             }
         }
     }
-    nonisolated private static func posix(_ path: String) -> NSError { NSError(domain: NSPOSIXErrorDomain, code: Int(errno), userInfo: [NSFilePathErrorKey: path]) }
+    nonisolated private static func retryCheckpoint() throws {
+        try scanReadCheckpoint()
+    }
+
+    nonisolated private static func posix(_ path: String, syscall: String? = nil) -> NSError {
+        let code = errno
+        if let syscall {
+            AppLogger.shared.logContext(
+                "复制系统调用失败",
+                details: [
+                    ("path", path),
+                    ("syscall", syscall),
+                    ("errno", String(code))
+                ],
+                level: "DIAG"
+            )
+        }
+        return NSError(domain: NSPOSIXErrorDomain, code: Int(code), userInfo: [NSFilePathErrorKey: path])
+    }
 
     private final class Descriptor {
         let value: Int32
         init(_ value: Int32) { self.value = value }
         deinit { close(value) }
         static func open(_ path: String, flags: Int32) throws -> Descriptor {
-            let fd = Darwin.open(path, flags | O_CLOEXEC)
-            guard fd >= 0 else { throw TreeCopySession.posix(path) }
+            let fd = try POSIXRetry.open(path, flags: flags | O_CLOEXEC, checkpoint: TreeCopySession.retryCheckpoint)
+            guard fd >= 0 else { throw TreeCopySession.posix(path, syscall: "open") }
             return Descriptor(fd)
         }
-        static func openAt(_ parent: Int32, _ name: String, flags: Int32, mode: mode_t = 0) throws -> Descriptor {
-            let fd = openat(parent, name, flags | O_CLOEXEC, mode)
-            guard fd >= 0 else { throw TreeCopySession.posix(name) }
+        static func openAt(
+            _ parent: Int32, _ name: String, flags: Int32, mode: mode_t = 0, diagnosticPath: String? = nil
+        ) throws -> Descriptor {
+            let fd = try POSIXRetry.openAt(
+                parent, name, flags: flags | O_CLOEXEC, mode: mode, checkpoint: TreeCopySession.retryCheckpoint
+            )
+            guard fd >= 0 else { throw TreeCopySession.posix(diagnosticPath ?? name, syscall: "openat") }
             return Descriptor(fd)
         }
     }

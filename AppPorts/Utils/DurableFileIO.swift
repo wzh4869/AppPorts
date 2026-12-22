@@ -1,5 +1,237 @@
+// Note: 慢盘 EINTR 重试、机械盘串行降级与失败状态收口 — 见 .agents/notes/implemented/bug-fix/2026-12-22-慢盘EINTR重试机械盘适配与失败状态收口.md
+
 import Darwin
 import Foundation
+
+/// Bounded `EINTR` retry wrappers for POSIX file and durability syscalls.
+///
+/// Slow external drives (especially mechanical HDDs) and EndpointSecurity / VFS
+/// hooks on macOS can interrupt blocking syscalls such as `openat`, `ftruncate`,
+/// `fchmod`, and `fsync` with `EINTR`. Callers supply a cancellation checkpoint
+/// when running inside cancellable copy/scan phases, and leave it empty inside
+/// commit/recovery barriers that must finish uninterrupted.
+enum POSIXRetry {
+    static let defaultMaximumAttempts = 64
+
+    /// Test seam for injecting transient `EINTR` on `openat` without mocking the filesystem.
+    typealias OpenAtOperation = @Sendable (Int32, String, Int32, mode_t) -> Int32
+    @TaskLocal static var openAtHook: OpenAtOperation?
+
+    @inline(__always)
+    static func callInt32(
+        maximumAttempts: Int = defaultMaximumAttempts,
+        checkpoint: () throws -> Void = {},
+        _ body: () -> Int32
+    ) throws -> Int32 {
+        var attempt = 0
+        while true {
+            let result = body()
+            if result >= 0 { return result }
+            let code = errno
+            if code != EINTR {
+                errno = code
+                return result
+            }
+            attempt += 1
+            guard attempt < maximumAttempts else {
+                errno = EINTR
+                return result
+            }
+            try checkpoint()
+        }
+    }
+
+    @inline(__always)
+    static func callInt(
+        maximumAttempts: Int = defaultMaximumAttempts,
+        checkpoint: () throws -> Void = {},
+        _ body: () -> Int
+    ) throws -> Int {
+        var attempt = 0
+        while true {
+            let result = body()
+            if result >= 0 { return result }
+            let code = errno
+            if code != EINTR {
+                errno = code
+                return result
+            }
+            attempt += 1
+            guard attempt < maximumAttempts else {
+                errno = EINTR
+                return result
+            }
+            try checkpoint()
+        }
+    }
+
+    @inline(__always)
+    static func callOffT(
+        maximumAttempts: Int = defaultMaximumAttempts,
+        checkpoint: () throws -> Void = {},
+        _ body: () -> off_t
+    ) throws -> off_t {
+        var attempt = 0
+        while true {
+            let result = body()
+            if result >= 0 { return result }
+            let code = errno
+            if code != EINTR {
+                errno = code
+                return result
+            }
+            attempt += 1
+            guard attempt < maximumAttempts else {
+                errno = EINTR
+                return result
+            }
+            try checkpoint()
+        }
+    }
+
+    @inline(__always)
+    static func callPointer<T>(
+        maximumAttempts: Int = defaultMaximumAttempts,
+        checkpoint: () throws -> Void = {},
+        _ body: () -> T?
+    ) throws -> T? {
+        var attempt = 0
+        while true {
+            if let result = body() { return result }
+            let code = errno
+            if code != EINTR {
+                errno = code
+                return nil
+            }
+            attempt += 1
+            guard attempt < maximumAttempts else {
+                errno = EINTR
+                return nil
+            }
+            try checkpoint()
+        }
+    }
+
+    @inline(__always)
+    static func readdirEntry(
+        _ stream: UnsafeMutablePointer<DIR>,
+        maximumAttempts: Int = defaultMaximumAttempts,
+        checkpoint: () throws -> Void = {}
+    ) throws -> UnsafeMutablePointer<dirent>? {
+        var attempt = 0
+        while true {
+            errno = 0
+            if let entry = readdir(stream) { return entry }
+            let code = errno
+            if code != EINTR {
+                errno = code
+                return nil
+            }
+            attempt += 1
+            guard attempt < maximumAttempts else {
+                errno = EINTR
+                return nil
+            }
+            try checkpoint()
+        }
+    }
+
+    static func open(
+        _ path: String,
+        flags: Int32,
+        mode: mode_t = 0,
+        maximumAttempts: Int = defaultMaximumAttempts,
+        checkpoint: () throws -> Void = {}
+    ) throws -> Int32 {
+        try callInt32(maximumAttempts: maximumAttempts, checkpoint: checkpoint) {
+            Darwin.open(path, flags, mode)
+        }
+    }
+
+    static func openAt(
+        _ parent: Int32,
+        _ name: String,
+        flags: Int32,
+        mode: mode_t = 0,
+        maximumAttempts: Int = defaultMaximumAttempts,
+        checkpoint: () throws -> Void = {}
+    ) throws -> Int32 {
+        let isExclusiveCreate = (flags & (O_CREAT | O_EXCL)) == (O_CREAT | O_EXCL)
+        let operation = openAtHook ?? { parentFD, entryName, openFlags, openMode in
+            openat(parentFD, entryName, openFlags, openMode)
+        }
+        var attempt = 0
+        var sawEINTR = false
+        while true {
+            let fd = operation(parent, name, flags, mode)
+            if fd >= 0 { return fd }
+            let code = errno
+            if code == EINTR {
+                sawEINTR = true
+                attempt += 1
+                guard attempt < maximumAttempts else {
+                    errno = EINTR
+                    return -1
+                }
+                try checkpoint()
+                continue
+            }
+            if sawEINTR, isExclusiveCreate, code == EEXIST,
+               let recovered = try recoverInterruptedExclusiveCreate(
+                   parent: parent, name: name, flags: flags,
+                   maximumAttempts: maximumAttempts, checkpoint: checkpoint
+               ) {
+                return recovered
+            }
+            errno = code
+            return -1
+        }
+    }
+
+    /// If `openat(..., O_CREAT | O_EXCL)` was interrupted by `EINTR` after XNU
+    /// already materialized the empty inode and a retry then hits `EEXIST`,
+    /// adopt it only when proven to be an empty, single-link regular file on the
+    /// exact parent filesystem. Never weakens `O_EXCL` when no prior `EINTR`
+    /// occurred on this creation attempt.
+    private static func recoverInterruptedExclusiveCreate(
+        parent: Int32,
+        name: String,
+        flags: Int32,
+        maximumAttempts: Int,
+        checkpoint: () throws -> Void
+    ) throws -> Int32? {
+        var parentInfo = stat()
+        guard try callInt32(maximumAttempts: maximumAttempts, checkpoint: checkpoint, { fstat(parent, &parentInfo) }) == 0 else {
+            return nil
+        }
+        var before = stat()
+        guard try callInt32(maximumAttempts: maximumAttempts, checkpoint: checkpoint, {
+            fstatat(parent, name, &before, AT_SYMLINK_NOFOLLOW)
+        }) == 0,
+              before.st_dev == parentInfo.st_dev,
+              (before.st_mode & S_IFMT) == S_IFREG,
+              before.st_size == 0,
+              before.st_nlink == 1 else {
+            return nil
+        }
+        let openFlags = (flags & ~(O_CREAT | O_EXCL)) | O_NOFOLLOW | O_CLOEXEC
+        let fd = try callInt32(maximumAttempts: maximumAttempts, checkpoint: checkpoint) {
+            openat(parent, name, openFlags, 0)
+        }
+        guard fd >= 0 else { return nil }
+        var after = stat()
+        guard try callInt32(maximumAttempts: maximumAttempts, checkpoint: checkpoint, { fstat(fd, &after) }) == 0,
+              after.st_dev == before.st_dev,
+              after.st_ino == before.st_ino,
+              (after.st_mode & S_IFMT) == S_IFREG,
+              after.st_size == 0,
+              after.st_nlink == 1 else {
+            _ = close(fd)
+            return nil
+        }
+        return fd
+    }
+}
 
 /// A write barrier for operation records and the trees they commit. Every
 /// syscall failure is reported to the caller; unsupported storage never falls
@@ -10,7 +242,8 @@ enum DurableFileIO {
         let directory = try openDescriptor(parent.path, flags: O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
         defer { _ = close(directory) }
         let temporaryName = ".appports-write-\(UUID().uuidString)"
-        let descriptor = openat(directory, temporaryName, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0o600)
+        let descriptor = try POSIXRetry.openAt(directory, temporaryName,
+                                               flags: O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, mode: 0o600)
         guard descriptor >= 0 else { throw failure(.createTemporaryRecord, url) }
         defer { _ = close(descriptor) }
         var published = false
@@ -26,13 +259,13 @@ enum DurableFileIO {
         }
         try synchronize(descriptor, url: url, full: true)
         var existing = stat()
-        if fstatat(directory, url.lastPathComponent, &existing, AT_SYMLINK_NOFOLLOW) == 0 {
+        if try POSIXRetry.callInt32({ fstatat(directory, url.lastPathComponent, &existing, AT_SYMLINK_NOFOLLOW) }) == 0 {
             guard existing.st_mode & S_IFMT == S_IFREG else { throw failure(.replaceNonRegularRecord, url, code: EINVAL) }
         } else if errno != ENOENT {
             throw failure(.inspectRecord, url)
         }
         try requireNamedObject(parent, descriptor: directory)
-        guard renameat(directory, temporaryName, directory, url.lastPathComponent) == 0 else {
+        guard try POSIXRetry.callInt32({ renameat(directory, temporaryName, directory, url.lastPathComponent) }) == 0 else {
             throw failure(.publishRecord, url)
         }
         published = true
@@ -57,7 +290,7 @@ enum DurableFileIO {
         let descriptor = try openDescriptor(root.path, flags: O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
         defer { _ = close(descriptor) }
         var status = stat()
-        guard fstat(descriptor, &status) == 0 else { throw failure(.inspectTree, root) }
+        guard try POSIXRetry.callInt32({ fstat(descriptor, &status) }) == 0 else { throw failure(.inspectTree, root) }
         try syncNode(descriptor, url: root, device: status.st_dev,
                      exclusions: excludingRootEntries, barrier: barrier)
         // The root always gets the device-cache barrier: it is the single
@@ -74,7 +307,7 @@ enum DurableFileIO {
     static func syncDirectory(at directory: URL, resolvingAlias: Bool = false) throws {
         if resolvingAlias {
             var named = stat()
-            guard lstat(directory.path, &named) == 0 else { throw failure(.inspectDirectoryAlias, directory) }
+            guard try POSIXRetry.callInt32({ lstat(directory.path, &named) }) == 0 else { throw failure(.inspectDirectoryAlias, directory) }
             let resolved = directory.resolvingSymlinksInPath()
             let descriptor = try openDescriptor(resolved.path, flags: O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
             defer { _ = close(descriptor) }
@@ -94,7 +327,7 @@ enum DurableFileIO {
         try Task.checkCancellation()
         DataTransferSession.progress?.activity(file: url.lastPathComponent)
         var value = stat()
-        guard fstat(descriptor, &value) == 0 else { throw failure(.inspectTreeNode, url) }
+        guard try POSIXRetry.callInt32({ fstat(descriptor, &value) }) == 0 else { throw failure(.inspectTreeNode, url) }
         guard value.st_dev == device else { throw failure(.syncNestedMount, url, code: EXDEV) }
         switch value.st_mode & S_IFMT {
         case S_IFREG, S_IFIFO:
@@ -113,8 +346,7 @@ enum DurableFileIO {
             }
             defer { _ = closedir(stream) }
             while true {
-                errno = 0
-                guard let entry = readdir(stream) else {
+                guard let entry = try POSIXRetry.readdirEntry(stream, checkpoint: { try Task.checkCancellation() }) else {
                     guard errno == 0 else { throw failure(.readDirectory, url) }
                     break
                 }
@@ -124,15 +356,22 @@ enum DurableFileIO {
                 if name == "." || name == ".." || exclusions.contains(name) { continue }
                 let childURL = url.appendingPathComponent(name)
                 var child = stat()
-                guard fstatat(descriptor, name, &child, AT_SYMLINK_NOFOLLOW) == 0 else {
+                guard try POSIXRetry.callInt32(checkpoint: { try Task.checkCancellation() }, {
+                    fstatat(descriptor, name, &child, AT_SYMLINK_NOFOLLOW)
+                }) == 0 else {
                     throw failure(.inspectDirectoryEntry, childURL)
                 }
                 // Link data is committed by the containing directory's fsync.
                 if child.st_mode & S_IFMT == S_IFLNK { continue }
-                let childDescriptor = openat(descriptor, name, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+                let childDescriptor = try POSIXRetry.openAt(
+                    descriptor, name, flags: O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK,
+                    checkpoint: { try Task.checkCancellation() }
+                )
                 guard childDescriptor >= 0 else { throw failure(.openTreeNode, childURL) }
                 var opened = stat()
-                guard fstat(childDescriptor, &opened) == 0 else {
+                guard try POSIXRetry.callInt32(checkpoint: { try Task.checkCancellation() }, {
+                    fstat(childDescriptor, &opened)
+                }) == 0 else {
                     _ = close(childDescriptor)
                     throw failure(.inspectOpenedNode, childURL)
                 }
@@ -165,14 +404,15 @@ enum DurableFileIO {
     }
 
     private static func openDescriptor(_ path: String, flags: Int32) throws -> Int32 {
-        let descriptor = open(path, flags)
+        let descriptor = try POSIXRetry.open(path, flags: flags)
         guard descriptor >= 0 else { throw failure(.openForSync, URL(fileURLWithPath: path)) }
         return descriptor
     }
 
     private static func requireNamedObject(_ url: URL, descriptor: Int32) throws {
         var opened = stat(), current = stat()
-        guard fstat(descriptor, &opened) == 0, lstat(url.path, &current) == 0 else {
+        guard try POSIXRetry.callInt32({ fstat(descriptor, &opened) }) == 0,
+              try POSIXRetry.callInt32({ lstat(url.path, &current) }) == 0 else {
             throw failure(.recheckSynchronizedObject, url)
         }
         guard opened.st_dev == current.st_dev, opened.st_ino == current.st_ino,
@@ -183,8 +423,9 @@ enum DurableFileIO {
 
     private static func requireDirectoryAlias(_ directory: URL, named: stat, resolved: URL, descriptor: Int32) throws {
         var currentName = stat(), currentTarget = stat(), opened = stat()
-        guard lstat(directory.path, &currentName) == 0, stat(directory.path, &currentTarget) == 0,
-              fstat(descriptor, &opened) == 0 else { throw failure(.recheckDirectoryAlias, directory) }
+        guard try POSIXRetry.callInt32({ lstat(directory.path, &currentName) }) == 0,
+              try POSIXRetry.callInt32({ stat(directory.path, &currentTarget) }) == 0,
+              try POSIXRetry.callInt32({ fstat(descriptor, &opened) }) == 0 else { throw failure(.recheckDirectoryAlias, directory) }
         guard named.st_dev == currentName.st_dev, named.st_ino == currentName.st_ino,
               named.st_mode & S_IFMT == currentName.st_mode & S_IFMT,
               opened.st_mode & S_IFMT == S_IFDIR,

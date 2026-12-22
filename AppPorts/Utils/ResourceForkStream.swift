@@ -32,7 +32,9 @@ enum ResourceForkStream {
         deinit { if let namedDescriptor { close(namedDescriptor) } }
 
         func size() throws -> Int64? {
-            let count = fgetxattr(fileDescriptor, attributeName, nil, 0, 0, 0)
+            let count = try POSIXRetry.callInt(checkpoint: { try MigrationExecution.checkpoint() }) {
+                fgetxattr(fileDescriptor, attributeName, nil, 0, 0, 0)
+            }
             if count < 0 {
                 if errno == ENOATTR { return nil }
                 throw failure()
@@ -81,31 +83,47 @@ enum ResourceForkStream {
         /// the already claimed destination inode, never a replacement path.
         func clear() throws {
             guard writable else { throw failure(EBADF) }
-            if fremovexattr(fileDescriptor, attributeName, 0) != 0, errno != ENOATTR { throw failure() }
+            let removed = try POSIXRetry.callInt32(checkpoint: { try MigrationExecution.checkpoint() }) {
+                fremovexattr(fileDescriptor, attributeName, 0)
+            }
+            if removed != 0, errno != ENOATTR { throw failure() }
         }
 
         func synchronize() throws {
-            if let namedDescriptor, fsync(namedDescriptor) != 0 { throw failure() }
-            guard fsync(fileDescriptor) == 0 else { throw failure() }
+            if let namedDescriptor {
+                guard try POSIXRetry.callInt32(checkpoint: { try MigrationExecution.checkpoint() }, { fsync(namedDescriptor) }) == 0 else {
+                    throw failure()
+                }
+            }
+            guard try POSIXRetry.callInt32(checkpoint: { try MigrationExecution.checkpoint() }, { fsync(fileDescriptor) }) == 0 else {
+                throw failure()
+            }
         }
 
         private func largeOffsetDescriptor() throws -> Int32 {
             if let namedDescriptor { return namedDescriptor }
             guard !name.isEmpty, name != ".", name != "..", !name.contains("/") else { throw failure(EINVAL) }
             var original = stat()
-            guard fstat(fileDescriptor, &original) == 0 else { throw failure() }
+            guard try POSIXRetry.callInt32(checkpoint: { try MigrationExecution.checkpoint() }, { fstat(fileDescriptor, &original) }) == 0 else {
+                throw failure()
+            }
             guard original.st_mode & S_IFMT == S_IFREG else { throw failure(EINVAL) }
             // No O_CREAT/O_TRUNC: writable forks already exist from the first
             // fd-based chunk. Opening a raced name cannot modify another file.
-            let descriptor = openat(parentDescriptor, name + "/..namedfork/rsrc",
-                                    (writable ? O_RDWR : O_RDONLY) | O_CLOEXEC | O_NOFOLLOW)
+            let descriptor = try POSIXRetry.openAt(
+                parentDescriptor, name + "/..namedfork/rsrc",
+                flags: (writable ? O_RDWR : O_RDONLY) | O_CLOEXEC | O_NOFOLLOW,
+                checkpoint: { try MigrationExecution.checkpoint() }
+            )
             guard descriptor >= 0 else { throw failure() }
             var accepted = false
             defer { if !accepted { close(descriptor) } }
             var fork = stat()
             var named = stat()
-            guard fstat(descriptor, &fork) == 0,
-                  fstatat(parentDescriptor, name, &named, AT_SYMLINK_NOFOLLOW) == 0 else { throw failure() }
+            guard try POSIXRetry.callInt32(checkpoint: { try MigrationExecution.checkpoint() }, { fstat(descriptor, &fork) }) == 0,
+                  try POSIXRetry.callInt32(checkpoint: { try MigrationExecution.checkpoint() }, {
+                      fstatat(parentDescriptor, name, &named, AT_SYMLINK_NOFOLLOW)
+                  }) == 0 else { throw failure() }
             guard fork.st_mode & S_IFMT == S_IFREG, named.st_mode & S_IFMT == S_IFREG,
                   fork.st_dev == original.st_dev, fork.st_ino == original.st_ino,
                   named.st_dev == original.st_dev, named.st_ino == original.st_ino else { throw failure(ESTALE) }
