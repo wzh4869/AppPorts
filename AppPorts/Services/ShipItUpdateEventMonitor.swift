@@ -9,7 +9,11 @@ final class ShipItUpdateEventMonitor: @unchecked Sendable {
     private let watchedFiles: Set<String>
     private let queue = DispatchQueue(label: "com.shimoko.AppPorts.shipitEvents")
     private var stream: FSEventStreamRef?
+    private var activeRoots: Set<String> = []
     private var directories: Set<String> = []
+    private var watchedAppPaths: Set<String> = []
+    private var homebrewCaskPaths: Set<String> = []
+    private var homebrewRecordsDirectory: String?
 
     init(caches: URL, latency: TimeInterval = 1, watchedFiles: [URL] = [], onChange: @escaping @Sendable () -> Void) {
         self.caches = URL(fileURLWithPath: Self.canonicalFilePath(for: caches))
@@ -42,10 +46,41 @@ final class ShipItUpdateEventMonitor: @unchecked Sendable {
     }
 
     @discardableResult
-    func start(identifiers: Set<String>) -> Bool {
+    func start(
+        identifiers: Set<String>,
+        watchedAppPaths: Set<String> = [],
+        homebrewCaskPaths: Set<String> = [],
+        homebrewRecordsDirectory: String? = nil
+    ) -> Bool {
         queue.sync {
             directories = Set(identifiers.map { $0 + ".ShipIt" })
-            if stream != nil { return true }
+            self.watchedAppPaths = Set(watchedAppPaths.map { Self.canonicalFilePath(for: URL(fileURLWithPath: $0)) })
+            self.homebrewCaskPaths = Set(homebrewCaskPaths.map { Self.canonicalFilePath(for: URL(fileURLWithPath: $0)) })
+            self.homebrewRecordsDirectory = homebrewRecordsDirectory.map { Self.canonicalFilePath(for: URL(fileURLWithPath: $0)) }
+
+            let fm = FileManager.default
+            var desiredRoots = Set([caches.path] + watchedFiles.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path })
+            for appPath in self.watchedAppPaths {
+                let parent = URL(fileURLWithPath: appPath).deletingLastPathComponent().path
+                if fm.fileExists(atPath: parent) { desiredRoots.insert(parent) }
+            }
+            for caskPath in self.homebrewCaskPaths {
+                let parent = URL(fileURLWithPath: caskPath).deletingLastPathComponent().path
+                if fm.fileExists(atPath: parent) { desiredRoots.insert(parent) }
+            }
+            if let hbDir = self.homebrewRecordsDirectory, fm.fileExists(atPath: hbDir) {
+                desiredRoots.insert(hbDir)
+            }
+
+            if stream != nil && activeRoots == desiredRoots { return true }
+            if let existing = stream {
+                FSEventStreamStop(existing)
+                FSEventStreamInvalidate(existing)
+                FSEventStreamRelease(existing)
+                stream = nil
+                activeRoots = []
+            }
+
             var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(),
                 retain: nil, release: nil, copyDescription: nil)
             guard let created = FSEventStreamCreate(kCFAllocatorDefault, { _, context, count, paths, flags, _ in
@@ -55,7 +90,7 @@ final class ShipItUpdateEventMonitor: @unchecked Sendable {
                 if (0..<count).contains(where: { monitor.accepts(path: values[$0], flags: flags[$0]) }) {
                     monitor.onChange()
                 }
-            }, &context, Array(Set([caches.path] + watchedFiles.map { URL(fileURLWithPath: $0).deletingLastPathComponent().path })) as CFArray,
+            }, &context, Array(desiredRoots).sorted() as CFArray,
                 FSEventStreamEventId(kFSEventStreamEventIdSinceNow),
                 latency, UInt32(kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagFileEvents
                     | kFSEventStreamCreateFlagWatchRoot)) else { return false }
@@ -65,6 +100,7 @@ final class ShipItUpdateEventMonitor: @unchecked Sendable {
                 return false
             }
             stream = created
+            activeRoots = desiredRoots
             return true
         }
     }
@@ -76,6 +112,7 @@ final class ShipItUpdateEventMonitor: @unchecked Sendable {
             FSEventStreamInvalidate(stream)
             FSEventStreamRelease(stream)
             self.stream = nil
+            self.activeRoots = []
         }
     }
 
@@ -85,16 +122,42 @@ final class ShipItUpdateEventMonitor: @unchecked Sendable {
         let rescan = FSEventStreamEventFlags(kFSEventStreamEventFlagMustScanSubDirs
             | kFSEventStreamEventFlagRootChanged)
         if flags & rescan != 0 { return true }
+
+        // 1. ShipIt cache directory & state/log events.
         let prefix = caches.path + "/"
-        guard path.hasPrefix(prefix) else { return false }
-        let parts = path.dropFirst(prefix.count).split(separator: "/")
-        guard let first = parts.first, directories.contains(String(first)) else { return false }
-        if parts.count == 1 {
-            let replacement = FSEventStreamEventFlags(kFSEventStreamEventFlagItemCreated
-                | kFSEventStreamEventFlagItemRemoved | kFSEventStreamEventFlagItemRenamed)
-            return flags & replacement != 0
+        if path.hasPrefix(prefix) {
+            let parts = path.dropFirst(prefix.count).split(separator: "/")
+            guard let first = parts.first, directories.contains(String(first)) else { return false }
+            if parts.count == 1 {
+                let replacement = FSEventStreamEventFlags(kFSEventStreamEventFlagItemCreated
+                    | kFSEventStreamEventFlagItemRemoved | kFSEventStreamEventFlagItemRenamed)
+                return flags & replacement != 0
+            }
+            return parts.count == 2 && ["ShipItState.plist", "ShipIt_stderr.log"].contains(String(parts[1]))
         }
-        return parts.count == 2 && ["ShipItState.plist", "ShipIt_stderr.log"].contains(String(parts[1]))
+
+        // 2. Managed local app paths (detect real app overwriting a portal or portal Info.plist changes).
+        if watchedAppPaths.contains(path) { return true }
+        if path.hasSuffix("/Contents/Info.plist") {
+            let bundlePath = String(path.dropLast("/Contents/Info.plist".count))
+            if watchedAppPaths.contains(bundlePath) { return true }
+        }
+
+        // 3. Registered Homebrew Caskroom events (cask root or commit metadata only).
+        if let hbDir = homebrewRecordsDirectory,
+           path.hasPrefix(hbDir + "/"),
+           path.hasSuffix(".json") {
+            return true
+        }
+        if !homebrewCaskPaths.isEmpty {
+            if homebrewCaskPaths.contains(path) { return true }
+            for suffix in ["/.metadata/INSTALL_RECEIPT.json", "/.metadata/config.json"] where path.hasSuffix(suffix) {
+                let caskPath = String(path.dropLast(suffix.count))
+                if homebrewCaskPaths.contains(caskPath) { return true }
+            }
+        }
+
+        return false
     }
 
     deinit { stop() }

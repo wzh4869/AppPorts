@@ -34,10 +34,28 @@ enum UpdateRecoveryAgent {
         let caches = dataDirectory == WriterAdmission.defaultDataDirectory
             ? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             : dataDirectory.appendingPathComponent("Caches")
+        let isDefaultDataDirectory = dataDirectory == WriterAdmission.defaultDataDirectory
+        let operationLock = OperationLock(fileURL: dataDirectory.appendingPathComponent("operation.lock"))
+        let ejectionPauses = DiskEjectionPauseStore(directory: dataDirectory)
         let recovery = ShipItUpdateRecovery(records: records, caches: caches, directory: directory,
-            launchLocks: dataDirectory == WriterAdmission.defaultDataDirectory
+            launchLocks: isDefaultDataDirectory
                 ? ApplicationLaunchGate.defaultDirectory : dataDirectory.appendingPathComponent("launch-locks"),
-            operationLock: OperationLock(fileURL: dataDirectory.appendingPathComponent("operation.lock")))
+            operationLock: operationLock,
+            ejectionPauses: ejectionPauses)
+        let maintenance = UpdateGuardianMaintenance(
+            records: records,
+            dataDirectory: dataDirectory,
+            operationLock: operationLock,
+            ejectionPauses: ejectionPauses,
+            homebrewRouting: isDefaultDataDirectory ? HomebrewCaskRouting.system : nil
+        )
+        let notificationService: UpdateGuardianNotificationService? = isDefaultDataDirectory
+            ? UpdateGuardianNotificationService(isEnabledProvider: {
+                let defaults = UserDefaults.standard
+                defaults.synchronize()
+                return defaults.object(forKey: UpdateGuardianNotificationService.enabledDefaultsKey) as? Bool ?? true
+            })
+            : nil
         signal(SIGTERM, SIG_IGN)
         let termination = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .main)
         let initialExecutablePath = (try? WriterAdmission.currentProcessIdentity().executablePath)
@@ -66,6 +84,9 @@ enum UpdateRecoveryAgent {
             let monitor = ShipItRecoveryMonitor(recovery: recovery,
                 didCheck: didCheck,
                 observedStore: ShipItObservedTaskStore(directory: directory),
+                maintenance: maintenance,
+                notificationService: notificationService,
+                allowsNotificationPrompt: false,
                 didStartListening: { try readiness.publish(in: dataDirectory) })
             var shuttingDown = false
             var executableMonitor: ExecutableReplacementMonitor?

@@ -7,17 +7,20 @@ import Foundation
 final class ShipItRecoveryMonitor {
     static let shared = ShipItRecoveryMonitor()
     private let recovery: ShipItUpdateRecovery
+    private let maintenance: UpdateGuardianMaintenance?
     private let injected: Bool
     private let interval: UInt64
     private let debounce: UInt64
     private let eventLatency: TimeInterval
     private let operationState: AppOperationState
     private let workspaceCenter: NotificationCenter
-    private let startEvents: (ShipItUpdateEventMonitor, Set<String>) -> Bool
+    private let startEvents: ((ShipItUpdateEventMonitor, Set<String>) -> Bool)?
     private let didStartListening: () throws -> Void
     private let didCheck: (() -> Void)?
     private let taskCenter: MigrationTaskCenter?
     private let observedStore: ShipItObservedTaskStore?
+    private let notificationService: UpdateGuardianNotificationService?
+    private let allowsNotificationPrompt: Bool
     private let logContext: @Sendable (String, [(String, String?)], String) -> Void
     private var events: ShipItUpdateEventMonitor?
     private var observers: Set<AnyCancellable> = []
@@ -33,21 +36,30 @@ final class ShipItRecoveryMonitor {
     private var reportedSkips: [String: ShipItUpdateRecovery.SkipObservation] = [:]
     private var suppressed: Set<String> = []
     private var activeCandidateKey: String?
+    private var activeCandidateExternalPath: String?
     private var failures: [String: String] = [:]
     private var rejectedPackages: [String: DataPathIdentity] = [:]
     private var unfinished: [String: ShipItUpdateRecovery.Candidate] = [:]
+    private var unmountingVolumePaths: Set<String> = []
+    private var unmountGraceTasks: [String: Task<Void, Never>] = [:]
+    private var notifiedOutcomes: [String: (UpdateGuardianNotificationService.Outcome, String)] = [:]
+    private var notificationTasks: [UUID: Task<Void, Never>] = [:]
 
     init(recovery: ShipItUpdateRecovery? = nil, interval: UInt64 = 5_000_000_000,
          operationState: AppOperationState? = nil, debounce: UInt64 = 1_000_000_000,
          eventLatency: TimeInterval = 1, workspaceCenter: NotificationCenter = NSWorkspace.shared.notificationCenter,
          didCheck: (() -> Void)? = nil, taskCenter: MigrationTaskCenter? = nil,
          observedStore: ShipItObservedTaskStore? = nil,
-         startEvents: @escaping (ShipItUpdateEventMonitor, Set<String>) -> Bool = { $0.start(identifiers: $1) },
+         maintenance: UpdateGuardianMaintenance? = nil,
+         notificationService: UpdateGuardianNotificationService? = nil,
+         allowsNotificationPrompt: Bool? = nil,
+         startEvents: ((ShipItUpdateEventMonitor, Set<String>) -> Bool)? = nil,
          didStartListening: @escaping () throws -> Void = {},
          logContext: @escaping @Sendable (String, [(String, String?)], String) -> Void = {
              AppLogger.shared.logContext($0, details: $1, level: $2)
          }) {
         self.recovery = recovery ?? ShipItUpdateRecovery(); injected = recovery != nil
+        self.maintenance = maintenance
         self.interval = interval; self.debounce = debounce; self.eventLatency = eventLatency
         self.operationState = operationState ?? .shared
         self.workspaceCenter = workspaceCenter; self.didCheck = didCheck
@@ -56,6 +68,8 @@ final class ShipItRecoveryMonitor {
         self.logContext = logContext
         self.taskCenter = taskCenter ?? (recovery == nil ? .shared : nil)
         self.observedStore = observedStore ?? (recovery == nil ? ShipItObservedTaskStore() : nil)
+        self.notificationService = notificationService ?? (recovery == nil ? .shared : nil)
+        self.allowsNotificationPrompt = allowsNotificationPrompt ?? (recovery == nil)
     }
 
     func start() {
@@ -68,15 +82,24 @@ final class ShipItRecoveryMonitor {
         listenerReady = false
         startupRetryDelay = 1_000_000_000
         events = ShipItUpdateEventMonitor(caches: recovery.cacheDirectory, latency: eventLatency,
-            watchedFiles: [recovery.records.storageURL]) { [weak self] in
+            watchedFiles: [recovery.records.storageURL, recovery.ejectionPauses.fileURL]) { [weak self] in
             Task { @MainActor [weak self] in self?.requestCheck() }
         }
         operationState.$recordsRevision.dropFirst().sink { [weak self] _ in
             guard let self, !self.recovering else { return }
             self.requestCheck()
         }.store(in: &observers)
-        for name in [NSWorkspace.didWakeNotification, NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
-            workspaceCenter.publisher(for: name).receive(on: RunLoop.main).sink { [weak self] _ in
+        workspaceCenter.publisher(for: NSWorkspace.willUnmountNotification)
+            .receive(on: RunLoop.main).sink { [weak self] notification in
+                self?.handleWillUnmount(notification)
+            }.store(in: &observers)
+        workspaceCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .receive(on: RunLoop.main).sink { [weak self] _ in
+                self?.requestCheck()
+            }.store(in: &observers)
+        for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
+            workspaceCenter.publisher(for: name).receive(on: RunLoop.main).sink { [weak self] notification in
+                self?.clearUnmountingVolume(from: notification)
                 self?.requestCheck()
             }.store(in: &observers)
         }
@@ -105,8 +128,40 @@ final class ShipItRecoveryMonitor {
         }
     }
 
+    private func handleWillUnmount(_ notification: Notification) {
+        guard let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
+        let volumePath = DiskEjectionController.standardizedPath(volumeURL.path)
+        guard !volumePath.isEmpty, volumePath != "/" else { return }
+        unmountingVolumePaths.insert(volumePath)
+        unmountGraceTasks[volumePath]?.cancel()
+        unmountGraceTasks[volumePath] = Task { @MainActor [weak self] in
+            do { try await Task.sleep(nanoseconds: 10_000_000_000) } catch { return }
+            guard let self else { return }
+            self.unmountingVolumePaths.remove(volumePath)
+            self.unmountGraceTasks.removeValue(forKey: volumePath)
+            self.requestCheck()
+        }
+        scheduled?.cancel()
+        scheduled = nil
+        if let activePath = activeCandidateExternalPath,
+           DiskEjectionController.path(activePath, isWithin: volumePath) {
+            task?.cancel()
+        } else if task != nil && activeCandidateKey == nil {
+            task?.cancel()
+        }
+        logContext("外盘即将卸载，更新守护主动退让", [("volume_path", volumePath)], "DIAG")
+    }
+
+    private func clearUnmountingVolume(from notification: Notification) {
+        guard let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
+        let volumePath = DiskEjectionController.standardizedPath(volumeURL.path)
+        unmountingVolumePaths.remove(volumePath)
+        unmountGraceTasks.removeValue(forKey: volumePath)?.cancel()
+    }
+
     private func check() {
         guard started, task == nil else { return }
+        let excludedVolumes = unmountingVolumePaths
         task = Task {
             var retry = false
             do {
@@ -117,17 +172,30 @@ final class ShipItRecoveryMonitor {
                     lastMonitoredCount = identifiers.count
                     logContext("更新守护监听名单已更新", [("monitored_count", String(identifiers.count))], "TRACE")
                 }
-                updateListener()
-                let scan = try await Task.detached(priority: .utility) { try worker.scanCandidates() }.value
+                let maintenanceWorker = self.maintenance
+                let watchTargets = await Task.detached(priority: .utility) {
+                    maintenanceWorker?.watchTargets()
+                }.value
+                try Task.checkCancellation()
+                updateListener(targets: watchTargets)
+                let scan = try await Task.detached(priority: .utility) {
+                    try worker.scanCandidates(excludedVolumePaths: excludedVolumes)
+                }.value
                 let candidates = scan.candidates
                 recordSkips(scan.skips)
-                let rollbacks = try await Task.detached(priority: .utility) { try worker.pendingRollbacks() }.value
+                let rollbacks = try await Task.detached(priority: .utility) {
+                    try worker.pendingRollbacks(excludedVolumePaths: excludedVolumes)
+                }.value
                 rejectedPackages = rejectedPackages.filter { key, _ in candidates.contains { $0.key == key } }
                 for pending in rollbacks {
                     guard !Task.isCancelled else { break }
                     let candidate = pending.candidate
                     if pending.automatic {
+                        activeCandidateKey = candidate.key
+                        activeCandidateExternalPath = candidate.record.externalPath
                         if !(await recover(candidate, automaticRollback: true)) { retry = true }
+                        activeCandidateKey = nil
+                        activeCandidateExternalPath = nil
                     } else {
                         suppressed.insert(candidate.key)
                         display(candidate, status: .attention,
@@ -137,13 +205,34 @@ final class ShipItRecoveryMonitor {
                 for candidate in candidates where !suppressed.contains(candidate.key) {
                     guard !Task.isCancelled else { break }
                     activeCandidateKey = candidate.key
+                    activeCandidateExternalPath = candidate.record.externalPath
                     if !(await recover(candidate)) { retry = true }
                     activeCandidateKey = nil
+                    activeCandidateExternalPath = nil
                     if operationState.isBusy { break }
                 }
+                if let maintenance = self.maintenance, !Task.isCancelled, !operationState.isBusy {
+                    let maintenanceResult = await Task.detached(priority: .utility) {
+                        maintenance.runMaintenancePass(excludedVolumePaths: excludedVolumes)
+                    }.value
+                    if !maintenanceResult.newlyDetectedReplacements.isEmpty {
+                        self.notifyPendingLocalReplacements(maintenanceResult.newlyDetectedReplacements)
+                        await Task.detached(priority: .utility) {
+                            maintenance.markReplacementsNotified(maintenanceResult.newlyDetectedReplacements)
+                        }.value
+                    }
+                    if !maintenanceResult.retiredHomebrewLocals.isEmpty {
+                        let refreshedTargets = await Task.detached(priority: .utility) {
+                            maintenance.watchTargets()
+                        }.value
+                        self.updateListener(targets: refreshedTargets)
+                    }
+                }
             } catch is CancellationError {
-                // A stopped check must never publish readiness.
+                // A stopped or yielded check must never publish readiness.
             } catch { AppLogger.shared.logError("检查 ShipIt 更新恢复失败", error: error) }
+            activeCandidateKey = nil
+            activeCandidateExternalPath = nil
             task = nil
             didCheck?()
             if needsCheck {
@@ -167,8 +256,23 @@ final class ShipItRecoveryMonitor {
         reportedSkips = current
     }
 
-    private func updateListener() {
-        guard let events, startEvents(events, identifiers) else {
+    private func updateListener(targets: UpdateGuardianMaintenance.WatchTargets? = nil) {
+        guard let events else {
+            AppLogger.shared.log("ShipIt 文件事件监听启动失败，将自动重试", level: "WARN")
+            return
+        }
+        let startedOK: Bool
+        if let startEvents {
+            startedOK = startEvents(events, identifiers)
+        } else {
+            startedOK = events.start(
+                identifiers: identifiers,
+                watchedAppPaths: targets?.localAppPaths ?? [],
+                homebrewCaskPaths: targets?.homebrewCaskPaths ?? [],
+                homebrewRecordsDirectory: targets?.homebrewRecordsDirectory
+            )
+        }
+        guard startedOK else {
             AppLogger.shared.log("ShipIt 文件事件监听启动失败，将自动重试", level: "WARN")
             return
         }
@@ -178,6 +282,29 @@ final class ShipItRecoveryMonitor {
             listenerReady = true
         } catch {
             AppLogger.shared.logError("无法记录更新守护就绪状态，将自动重试", error: error)
+        }
+    }
+
+    private func notifyPendingLocalReplacements(_ replacements: [UpdateGuardianMaintenance.PendingLocalReplacement]) {
+        guard let notificationService else { return }
+        let allowsPrompt = allowsNotificationPrompt
+        for replacement in replacements {
+            let taskID = UUID()
+            let key = replacement.notificationKey
+            let appName = replacement.appName
+            let version = replacement.localVersion.isEmpty ? nil : replacement.localVersion
+            notificationTasks[taskID] = Task { [weak self] in
+                await notificationService.notify(
+                    observedKey: key,
+                    appName: appName,
+                    outcome: .pendingMoveOut,
+                    detail: version,
+                    allowsAuthorizationPrompt: allowsPrompt
+                )
+                await MainActor.run { [weak self] in
+                    self?.notificationTasks.removeValue(forKey: taskID)
+                }
+            }
         }
     }
 
@@ -228,6 +355,13 @@ final class ShipItRecoveryMonitor {
         } catch ShipItUpdateRecovery.RollbackError.oldApplicationMissing {
             display(candidate, status: .attention, message: ShipItUpdateRecovery.RollbackError.oldApplicationMissing.localizedDescription, offerRollback: true)
             return true
+        } catch DiskEjectionError.paused {
+            if unfinished[candidate.key] != nil {
+                display(candidate, status: .queued,
+                        message: "外置磁盘正在安全弹出或已暂停，待重新连接后继续检查。".localized,
+                        notify: false)
+            }
+            return true
         } catch is CancellationError {
             return false
         } catch {
@@ -255,7 +389,8 @@ final class ShipItRecoveryMonitor {
     }
 
     private func display(_ candidate: ShipItUpdateRecovery.Candidate, status: MigrationJob.Status, message: String,
-                         result: MigrationJob.ObservedResult? = nil, offerRollback: Bool = false) {
+                         result: MigrationJob.ObservedResult? = nil, offerRollback: Bool = false,
+                         notify: Bool = true) {
         if status == .running || status == .queued { unfinished[candidate.key] = candidate }
         else { unfinished.removeValue(forKey: candidate.key) }
         var action: (@MainActor () -> Void)?
@@ -280,6 +415,49 @@ final class ShipItRecoveryMonitor {
             resources: MigrationResources(paths: [candidate.request.targetBundleURL,
                 URL(fileURLWithPath: candidate.record.localPath)]),
             status: status, message: detail, result: result, recovery: action)
+        if notify {
+            deliverNotificationIfNeeded(for: candidate, status: status, result: result, detail: detail)
+        }
+    }
+
+    private func deliverNotificationIfNeeded(
+        for candidate: ShipItUpdateRecovery.Candidate,
+        status: MigrationJob.Status,
+        result: MigrationJob.ObservedResult?,
+        detail: String
+    ) {
+        guard let notificationService else { return }
+        let outcome: UpdateGuardianNotificationService.Outcome
+        switch status {
+        case .completed:
+            outcome = result == .rolledBack ? .rolledBack : .recovered
+        case .attention:
+            outcome = .attention
+        default:
+            return
+        }
+        let summary = UpdateGuardianNotificationService.summarizeDetail(detail) ?? ""
+        if let previous = notifiedOutcomes[candidate.key],
+           previous.0 == outcome && previous.1 == summary {
+            return
+        }
+        notifiedOutcomes[candidate.key] = (outcome, summary)
+        let allowsPrompt = allowsNotificationPrompt
+        let taskID = UUID()
+        let appName = candidate.record.name
+        let key = candidate.key
+        notificationTasks[taskID] = Task { [weak self] in
+            await notificationService.notify(
+                observedKey: key,
+                appName: appName,
+                outcome: outcome,
+                detail: detail,
+                allowsAuthorizationPrompt: allowsPrompt
+            )
+            await MainActor.run { [weak self] in
+                self?.notificationTasks.removeValue(forKey: taskID)
+            }
+        }
     }
 
     func rollback(_ candidate: ShipItUpdateRecovery.Candidate) async {
@@ -321,6 +499,9 @@ final class ShipItRecoveryMonitor {
         observers.removeAll()
         events?.stop(); events = nil
         scheduled?.cancel(); scheduled = nil
+        unmountGraceTasks.values.forEach { $0.cancel() }
+        unmountGraceTasks.removeAll()
+        unmountingVolumePaths.removeAll()
         task?.cancel()
         await task?.value
         task = nil
@@ -330,11 +511,15 @@ final class ShipItRecoveryMonitor {
         for candidate in Array(unfinished.values) {
             if disabledByUser, failures[candidate.key] == nil {
                 let message = String(format: "更新守护已关闭。「%@」仍待恢复，重新开启守护后将继续检查。".localized, candidate.record.name)
-                display(candidate, status: .cancelled, message: message)
+                display(candidate, status: .cancelled, message: message, notify: false)
             } else {
                 let message = failures[candidate.key] ?? "上次运行时更新接手未结束，等待检查更新现场。".localized
-                display(candidate, status: .attention, message: message, offerRollback: true)
+                display(candidate, status: .attention, message: message, offerRollback: true, notify: false)
             }
+        }
+        let pendingNotifications = Array(notificationTasks.values)
+        for pending in pendingNotifications {
+            await pending.value
         }
     }
 }
