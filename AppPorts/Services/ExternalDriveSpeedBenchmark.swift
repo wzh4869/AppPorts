@@ -73,6 +73,32 @@ struct ExternalDriveSpeedBenchmark: Sendable {
     static let localSampleBytes: Int64 = 256 * 1024 * 1024
     static let networkSampleBytes: Int64 = 64 * 1024 * 1024
     static let chunkSize = 1024 * 1024
+    static let persistedDefaultsKey = "externalDriveSpeedBenchmarks"
+
+    /// Read-only lookup of a previously recorded on-demand benchmark for a drive.
+    static func cachedResult(
+        for directory: URL,
+        volumeUUID: String? = nil,
+        defaults: UserDefaults = .standard
+    ) -> Result? {
+        guard let data = defaults.data(forKey: persistedDefaultsKey),
+              let decoded = try? JSONDecoder().decode([String: Result].self, from: data) else {
+            return nil
+        }
+        let resolvedUUID = (volumeUUID ?? DiskUtility.mountedVolumeUUID(at: directory))?.uppercased()
+        if let resolvedUUID, let hit = decoded[resolvedUUID] {
+            return hit
+        }
+        let standardized = directory.standardizedFileURL.path
+        if let hit = decoded[standardized] {
+            return hit
+        }
+        if let mountPoint = DiskUtility.mountedVolumePath(containing: directory),
+           let hit = decoded[mountPoint] {
+            return hit
+        }
+        return nil
+    }
 
     static func recommendedSampleBytes(for fileSystem: BackingDestinationFileSystem?) -> Int64 {
         if let fileSystem, fileSystem.isNetworkFileSystem {
@@ -142,7 +168,12 @@ struct ExternalDriveSpeedBenchmark: Sendable {
     }
 
     private static func runWritePass(at fileURL: URL, totalBytes: Int64) throws -> TimeInterval {
-        let fd = open(fileURL.path, O_CREAT | O_EXCL | O_WRONLY, S_IRUSR | S_IWUSR)
+        let fd = try POSIXRetry.open(
+            fileURL.path,
+            flags: O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC,
+            mode: S_IRUSR | S_IWUSR,
+            checkpoint: { try Task.checkCancellation() }
+        )
         guard fd >= 0 else {
             throw BenchmarkError.ioFailed(String(cString: strerror(errno)))
         }
@@ -174,14 +205,18 @@ struct ExternalDriveSpeedBenchmark: Sendable {
                 remaining -= Int64(step)
             }
         }
-        if fsync(fd) != 0 {
+        if try POSIXRetry.callInt32(checkpoint: { try Task.checkCancellation() }, { fsync(fd) }) != 0 {
             throw BenchmarkError.ioFailed(String(cString: strerror(errno)))
         }
         return CFAbsoluteTimeGetCurrent() - start
     }
 
     private static func runReadPass(at fileURL: URL, totalBytes: Int64) throws -> TimeInterval {
-        let fd = open(fileURL.path, O_RDONLY)
+        let fd = try POSIXRetry.open(
+            fileURL.path,
+            flags: O_RDONLY | O_CLOEXEC,
+            checkpoint: { try Task.checkCancellation() }
+        )
         guard fd >= 0 else {
             throw BenchmarkError.ioFailed(String(cString: strerror(errno)))
         }

@@ -196,10 +196,17 @@ extension DataDirsView {
         guard !isCheckingMountDestination else { return }
         isCheckingMountDestination = true
         let sourceTab = selectedTab
-        let sourceAppID = selectedTab == .appDirs ? selectedApp?.id : nil
+        let sourceApp = selectedTab == .appDirs ? selectedApp : nil
+        let sourceAppID = sourceApp?.id
+        let bundleIdentifier = sourceApp.flatMap { (try? resolveRealAppURL($0)).flatMap { CodeSigner.bundleIdentifier(at: $0) } }
+            ?? item.associatedBundleIdentifier
         Task { @MainActor in
             // 先只读检查目标盘（格式、加密、空间），再决定给确认框还是给引导。
-            let outcome = await MountMigrationPreflight().evaluate(destination: destination, dataBytes: item.sizeBytes)
+            let outcome = await MountMigrationPreflight().evaluate(
+                destination: destination,
+                dataBytes: item.sizeBytes,
+                bundleIdentifier: bundleIdentifier
+            )
             isCheckingMountDestination = false
             guard selectedTab == sourceTab,
                   (sourceTab != .appDirs || selectedApp?.id == sourceAppID),

@@ -24,12 +24,25 @@ struct BackingEngineRouter: BackingRouteResolving {
             return .unavailable(reason: .classicModeActive)
         }
         let heavy = Self.isHeavyCore(bundleIdentifier: input.bundleIdentifier, dataBytes: input.dataBytes, flagged: input.isHeavyCoreApp)
+        var hardwareWarnings: [BackingRouteWarning] = []
+        if input.isSolidState == false {
+            hardwareWarnings.append(.mechanicalDrivePerformance)
+        }
+        if !fileSystem.isNetworkFileSystem {
+            let measuredRates = [input.measuredReadMBPerSecond, input.measuredWriteMBPerSecond]
+                .compactMap { $0 }
+                .filter { $0.isFinite && $0 > 0 }
+            if let lowestRate = measuredRates.min(), lowestRate < BackingRouteInput.slowDriveThresholdMBPerSecond {
+                hardwareWarnings.append(.slowDriveSpeedPerformance)
+            }
+        }
         // Non-APFS and remote shares cannot host physical APFS subvolumes; use a managed sparsebundle.
         if !fileSystem.supportsPhysicalAPFSSubvolume || fileSystem.isNetworkFileSystem {
             var warnings: [BackingRouteWarning] = []
             if fileSystem.isNetworkFileSystem { warnings.append(.networkSingleMacWriterOnly) }
             if fileSystem == .hfsPlus { warnings.append(.hfsPlusConvertibleToAPFS) }
             if heavy { warnings.append(.heavyAppOnSparseBundlePerformance) }
+            warnings.append(contentsOf: hardwareWarnings)
             let strategy: BackingStorageStrategy
             if input.wantsPerAppEncryption {
                 strategy = .encryptedStandaloneSparseBundle
@@ -48,9 +61,9 @@ struct BackingEngineRouter: BackingRouteResolving {
         // On native APFS (including a mounted legacy App Library Image), never nest
         // a sparsebundle pool or impose a volume-count cutoff: APFS uses APFS volumes.
         if input.wantsPerAppEncryption {
-            return BackingRouteDecision(strategy: .encryptedStandaloneSparseBundle, reason: .perAppEncryption)
+            return BackingRouteDecision(strategy: .encryptedStandaloneSparseBundle, reason: .perAppEncryption, warnings: hardwareWarnings)
         }
-        return BackingRouteDecision(strategy: .apfsSubvolume, reason: .defaultAPFS)
+        return BackingRouteDecision(strategy: .apfsSubvolume, reason: .defaultAPFS, warnings: hardwareWarnings)
     }
 
     static func isHeavyCore(bundleIdentifier: String?, dataBytes: Int64, flagged: Bool = false) -> Bool {
@@ -98,6 +111,9 @@ struct BackingEngineRouter: BackingRouteResolving {
             ("reason", decision.reason.rawValue),
             ("warnings", decision.warnings.map(\.rawValue).joined(separator: ","))
         ]
+        if let isSolidState = input.isSolidState {
+            details.append(("solid_state", isSolidState ? "true" : "false"))
+        }
         if let operationID { details.append(("operation_id", operationID)) }
         AppLogger.shared.logContext("挂载迁移存储引擎路由", details: details, level: decision.strategy == nil ? "WARN" : "INFO")
     }

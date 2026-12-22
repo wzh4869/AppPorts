@@ -336,6 +336,7 @@ actor ContainerVolumeMigrator {
         }
         if let pending = try pendingMountTransfer(at: path, direction: .migrate),
            case .completed = try await recoverWithIndependentBudget(pending) {
+            DataTransferSession.progress?.clearFailureStage()
             guard let record = pending.recoveryMountRecord else { throw DataOperationSafety.Failure.inspection(path) }
             let warning = await completeSuccessfulTransfer(operationID: pending.operationID, direction: .migrate,
                 record: record, progressHandler: progressHandler)
@@ -363,6 +364,7 @@ actor ContainerVolumeMigrator {
             await progressHandler?(.init(copiedBytes: 0, totalBytes: 0,
                 currentFile: "正在自动恢复数据入口...".localized, showsByteProgress: false, stage: .recovering))
             let completed = try await recoverFailedMountOperation(at: path, direction: .migrate, operation: error)
+            DataTransferSession.progress?.clearFailureStage()
             guard let record = completed.recoveryMountRecord else { throw DataOperationSafety.Failure.inspection(path) }
             result = MigrationResult(record: record, cleanupWarning: nil, operationID: completed.operationID)
         }
@@ -417,6 +419,7 @@ actor ContainerVolumeMigrator {
                 currentFile: "正在自动恢复数据入口...".localized, showsByteProgress: false, stage: .recovering))
             operationID = try await recoverFailedMountOperation(at: record.mountPointPath, direction: .restore,
                 operation: error).operationID
+            DataTransferSession.progress?.clearFailureStage()
         }
         return await completeSuccessfulTransfer(operationID: operationID, direction: .restore,
             record: record, progressHandler: progressHandler)
@@ -547,24 +550,40 @@ actor ContainerVolumeMigrator {
     private func copyPreparation(_ transfer: DataTransferRecord, source: URL, destination: URL,
                                  finalDestination: URL, logicalSourceRoot: URL? = nil,
                                  separatesExternalFileHardlinks: Bool = false,
+                                 isMechanicalDestination: Bool = false,
                                  progressHandler: FileCopier.ProgressHandler?) async throws -> TreeCopySnapshot {
         let currentStore = store
         let operationID = transfer.operationID
         let destinationUUID = transfer.direction == .migrate ? transfer.createdVolumeUUID : nil
-        return try await TreeCopySession().copy(from: source, to: destination,
-            excludingRootEntries: Self.volumeSystemArtifacts, finalDestination: finalDestination,
-            logicalSourceRoot: logicalSourceRoot, legacyRootOwnership: transfer.legacyRootOwnership,
-            separatesExternalFileHardlinks: separatesExternalFileHardlinks,
-            verifySourceAfterCopy: false,
-            verifyDestinationAfterCopy: false,
-            preparedHandler: { baseline in
-                try currentStore.prepareCopy(operationID: operationID, path: destination,
-                    parentIdentity: DataPathIdentity.capture(destination.deletingLastPathComponent()), baseline: baseline)
-            }, destinationCreatedHandler: { captured in
-                var identity = captured
-                if let destinationUUID { identity.volumeUUID = destinationUUID }
-                try currentStore.claimCopyDestination(operationID: operationID, identity: identity)
-            }, progressHandler: progressHandler)
+        let runCopy: () async throws -> TreeCopySnapshot = {
+            try await TreeCopySession().copy(from: source, to: destination,
+                excludingRootEntries: Self.volumeSystemArtifacts, finalDestination: finalDestination,
+                logicalSourceRoot: logicalSourceRoot, legacyRootOwnership: transfer.legacyRootOwnership,
+                separatesExternalFileHardlinks: separatesExternalFileHardlinks,
+                skipsOrphanUnixSockets: true,
+                verifySourceAfterCopy: false,
+                verifyDestinationAfterCopy: false,
+                preparedHandler: { baseline in
+                    try currentStore.prepareCopy(operationID: operationID, path: destination,
+                        parentIdentity: DataPathIdentity.capture(destination.deletingLastPathComponent()), baseline: baseline)
+                }, destinationCreatedHandler: { captured in
+                    var identity = captured
+                    if let destinationUUID { identity.volumeUUID = destinationUUID }
+                    try currentStore.claimCopyDestination(operationID: operationID, identity: identity)
+                }, progressHandler: progressHandler)
+        }
+        guard isMechanicalDestination else { return try await runCopy() }
+        AppLogger.shared.logContext(
+            "目标盘为机械硬盘，小文件复制切换为串行模式",
+            details: [
+                ("operation_id", operationID.uuidString),
+                ("destination", destination.path)
+            ],
+            level: "INFO"
+        )
+        return try await TreeCopySession.$concurrentSmallFileCopies.withValue(1) {
+            try await runCopy()
+        }
     }
 
     private func isWeChatFilesAndVideosMember(_ url: URL, bundleIdentifier: String?) -> Bool {
@@ -1076,6 +1095,7 @@ actor ContainerVolumeMigrator {
             guard let pending = try store.transfer(operationID: operationID), pending.mode == .mount else { throw error }
             let completed = try await recoverFailedMountOperation(at: pending.originalPath, direction: pending.direction,
                 operation: error)
+            DataTransferSession.progress?.clearFailureStage()
             return await completeVerifiedMountResume(completed, progressHandler: progressHandler, requireUnchangedActive: false)
         }
     }
@@ -1085,8 +1105,11 @@ actor ContainerVolumeMigrator {
         if transfer.isPreparationRecoverable {
             await progressHandler?(.init(copiedBytes: 0, totalBytes: 0, currentFile: "重试".localized, showsByteProgress: false, stage: .recovering))
             try requirePreparationLedger(transfer)
-            if let verified = try await promoteCompletePreparation(transfer) { transfer = verified }
-            else {
+            if let verified = try await promoteCompletePreparation(transfer) {
+                transfer = verified
+                DataTransferSession.progress?.clearFailureStage()
+            } else {
+                DataTransferSession.progress?.clearFailureStage()
                 return try await MigrationExecution.$dataTaskID.withValue(transfer.migrationTaskID) {
                     try await restartPreparation(transfer, progressHandler: progressHandler)
                 }
@@ -1692,7 +1715,8 @@ actor ContainerVolumeMigrator {
             return try await migrateWithSparseBundle(item: item, source: source, externalRootURL: externalRootURL,
                 appName: appName, bundleIdentifier: bundleIdentifier, progressHandler: progressHandler,
                 reusingOperationID: reusingOperationID, strategy: strategy, sourceType: sourceType,
-                separatesExternalFileHardlinks: separatesExternalFileHardlinks, restored: restored)
+                separatesExternalFileHardlinks: separatesExternalFileHardlinks,
+                isMechanicalDestination: externalInfo?.isSolidState == false, restored: restored)
         }
         guard let externalInfo, externalInfo.isAPFS, let container = externalInfo.apfsContainerReference else {
             throw MigrationError.externalNotAPFS(externalRootURL)
@@ -1768,6 +1792,7 @@ actor ContainerVolumeMigrator {
             try store.updateTransfer(transfer)
             let baseline = try await copyPreparation(transfer, source: source, destination: staging,
                 finalDestination: source, separatesExternalFileHardlinks: separatesExternalFileHardlinks,
+                isMechanicalDestination: externalInfo.isSolidState == false,
                 progressHandler: progressHandler)
             transfer = try store.transfer(operationID: transfer.operationID) ?? transfer
             // Read back once after all copy/switch callbacks and inspections.
@@ -2246,7 +2271,8 @@ actor ContainerVolumeMigrator {
             directoryName: source.lastPathComponent,
             wantsPerAppEncryption: encryption != nil && !(externalInfo?.isAPFS == true && externalInfo?.isEncrypted == true),
             isClassicModeEnabled: MigrationPreferences.isClassicDataMigrationActive,
-            poolPolicy: PoolPolicy())
+            poolPolicy: PoolPolicy(),
+            isSolidState: externalInfo?.isSolidState)
         let decision = backingRouter.resolve(input)
         BackingEngineRouter().log(decision, input: input)
         return decision.strategy
@@ -2502,6 +2528,7 @@ actor ContainerVolumeMigrator {
         strategy: BackingStorageStrategy,
         sourceType: DataDirType?,
         separatesExternalFileHardlinks: Bool,
+        isMechanicalDestination: Bool,
         restored: [DataTransferRecord]
     ) async throws -> MigrationResult {
         let engine = engine(for: .sparseBundle)
@@ -2604,6 +2631,7 @@ actor ContainerVolumeMigrator {
             try store.updateTransfer(transfer)
             let baseline = try await copyPreparation(transfer, source: source, destination: staging,
                 finalDestination: source, separatesExternalFileHardlinks: separatesExternalFileHardlinks,
+                isMechanicalDestination: isMechanicalDestination,
                 progressHandler: progressHandler)
             transfer = try store.transfer(operationID: transfer.operationID) ?? transfer
             let destinationIdentity = try DataPathIdentity.capture(staging, volumeUUID: volume.volumeUUID)

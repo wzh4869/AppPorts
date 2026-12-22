@@ -60,19 +60,22 @@ struct MountMigrationPreflight: Sendable {
         var availableCapacity: @Sendable (URL) -> Int64?
         var mountPoint: @Sendable (URL) -> String?
         var fileSystem: @Sendable (URL) -> BackingDestinationFileSystem?
+        var benchmarkResult: @Sendable (URL, String?) -> ExternalDriveSpeedBenchmark.Result?
 
         init(
             pathExists: @escaping @Sendable (URL) -> Bool,
             volumeInfo: @escaping @Sendable (URL) async -> DiskUtility.VolumeInfo?,
             availableCapacity: @escaping @Sendable (URL) -> Int64?,
             mountPoint: @escaping @Sendable (URL) -> String? = { DiskUtility.mountedVolumePath(containing: $0) },
-            fileSystem: @escaping @Sendable (URL) -> BackingDestinationFileSystem? = { BackingEngineRouter.detectFileSystem(at: $0) }
+            fileSystem: @escaping @Sendable (URL) -> BackingDestinationFileSystem? = { BackingEngineRouter.detectFileSystem(at: $0) },
+            benchmarkResult: @escaping @Sendable (URL, String?) -> ExternalDriveSpeedBenchmark.Result? = { _, _ in nil }
         ) {
             self.pathExists = pathExists
             self.volumeInfo = volumeInfo
             self.availableCapacity = availableCapacity
             self.mountPoint = mountPoint
             self.fileSystem = fileSystem
+            self.benchmarkResult = benchmarkResult
         }
     }
 
@@ -93,8 +96,14 @@ struct MountMigrationPreflight: Sendable {
     /// - Parameters:
     ///   - destination: 用户选择的外部存储路径
     ///   - dataBytes: 要迁移的数据大小；未知时传 0，此时不检查空间
+    ///   - bundleIdentifier: 关联应用的 Bundle Identifier（可选）
     ///   - wantsPerAppEncryption: 用户为这个应用选择了独立加密
-    func evaluate(destination: URL?, dataBytes: Int64, wantsPerAppEncryption: Bool = false) async -> Outcome {
+    func evaluate(
+        destination: URL?,
+        dataBytes: Int64,
+        bundleIdentifier: String? = nil,
+        wantsPerAppEncryption: Bool = false
+    ) async -> Outcome {
         guard let destination else { return .noDestination }
         guard probe.pathExists(destination) else {
             return .destinationUnavailable
@@ -114,12 +123,12 @@ struct MountMigrationPreflight: Sendable {
         }
         let isAPFS = info.map { $0.isAPFS && $0.apfsContainerReference != nil } ?? false
         var route = resolveRoute(destination: destination, info: info, detectedFileSystem: detectedFileSystem,
-                          dataBytes: dataBytes, isAPFS: isAPFS,
+                          dataBytes: dataBytes, bundleIdentifier: bundleIdentifier, isAPFS: isAPFS,
                           classicEnabled: configuration.isClassicModeEnabled, wantsPerAppEncryption: wantsPerAppEncryption)
         // 经典模式只影响非 APFS 盘：APFS 上的物理子卷迁移不受它限制。
         if isAPFS, route.strategy == nil, route.reason == .classicModeActive {
             route = resolveRoute(destination: destination, info: info, detectedFileSystem: detectedFileSystem,
-                          dataBytes: dataBytes, isAPFS: isAPFS,
+                          dataBytes: dataBytes, bundleIdentifier: bundleIdentifier, isAPFS: isAPFS,
                           classicEnabled: false, wantsPerAppEncryption: wantsPerAppEncryption)
         }
         guard let strategy = route.strategy else {
@@ -139,7 +148,8 @@ struct MountMigrationPreflight: Sendable {
 
     private func resolveRoute(destination: URL, info: DiskUtility.VolumeInfo?,
                        detectedFileSystem: BackingDestinationFileSystem?, dataBytes: Int64,
-                       isAPFS: Bool, classicEnabled: Bool, wantsPerAppEncryption: Bool) -> BackingRouteDecision {
+                       bundleIdentifier: String?, isAPFS: Bool, classicEnabled: Bool,
+                       wantsPerAppEncryption: Bool) -> BackingRouteDecision {
         let fileSystem: BackingDestinationFileSystem?
         if isAPFS {
             fileSystem = .apfs
@@ -149,14 +159,19 @@ struct MountMigrationPreflight: Sendable {
             fileSystem = probe.fileSystem(destination)
                 ?? info?.filesystemType.map { BackingEngineRouter.fileSystem(forType: $0) }
         }
+        let cachedSpeed = probe.benchmarkResult(destination, info?.volumeUUID)
         let input = BackingRouteInput(
             destination: destination,
             fileSystem: fileSystem,
             isSystemRoot: probe.mountPoint(destination) == "/",
             dataBytes: dataBytes,
+            bundleIdentifier: bundleIdentifier,
             wantsPerAppEncryption: wantsPerAppEncryption,
             isClassicModeEnabled: classicEnabled,
-            poolPolicy: configuration.poolPolicy
+            poolPolicy: configuration.poolPolicy,
+            isSolidState: info?.isSolidState,
+            measuredWriteMBPerSecond: cachedSpeed?.writeMBPerSecond,
+            measuredReadMBPerSecond: cachedSpeed?.readMBPerSecond
         )
         let decision = router.resolve(input)
         BackingEngineRouter().log(decision, input: input)
@@ -173,7 +188,10 @@ extension MountMigrationPreflight.Probe {
             let volumePath = DiskUtility.mountedVolumePath(containing: url) ?? url.path
             return try? await DiskUtility(commandTimeout: 30, administratorRunner: nil).volumeInfo(for: volumePath)
         },
-        availableCapacity: { DiskUtility.availableCapacity(at: $0) }
+        availableCapacity: { DiskUtility.availableCapacity(at: $0) },
+        benchmarkResult: { url, volumeUUID in
+            ExternalDriveSpeedBenchmark.cachedResult(for: url, volumeUUID: volumeUUID)
+        }
     )
 }
 
@@ -312,6 +330,12 @@ struct MountMigrationGuidance: Equatable {
             }
             if route.warnings.contains(.heavyAppOnSparseBundlePerformance) {
                 bullets.append(Bullet(icon: "speedometer", text: "这个应用的数据较大，放在镜像文件里读写可能比 APFS 卷慢一些".localized))
+            }
+            if route.warnings.contains(.mechanicalDrivePerformance) {
+                bullets.append(Bullet(icon: "exclamationmark.triangle", text: "检测到目标外部存储是机械硬盘（HDD），应用数据的迁移和日常高频读写会明显偏慢，建议使用固态硬盘（SSD）".localized))
+            }
+            if route.warnings.contains(.slowDriveSpeedPerformance) {
+                bullets.append(Bullet(icon: "speedometer", text: "检测到目标外部存储测速偏低，迁移耗时可能较长；建议检查是否使用了 USB 2.0 线材或低速扩展坞".localized))
             }
             bullets.append(Bullet(icon: "hand.raised", text: String(format: "迁移后第一次打开「%@」时，系统会询问是否允许访问可移动宗卷，请点「允许」".localized, appName)))
             bullets.append(Bullet(icon: "cable.connector", text: String(format: "使用「%@」前先连接这块外部存储。未连接时应用可能无法访问数据，连接后 AppPorts 会尝试重新挂载。".localized, appName)))

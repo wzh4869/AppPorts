@@ -239,6 +239,8 @@ struct DiskUtility: Sendable {
         let mountPoint: String?
         var isEncrypted: Bool = false
         var isLocked: Bool = false
+        var isSolidState: Bool? = nil
+        var busProtocol: String? = nil
 
         var isAPFS: Bool {
             filesystemType?.lowercased() == "apfs"
@@ -337,6 +339,10 @@ struct DiskUtility: Sendable {
     /// `target` 可以是挂载路径、设备标识（disk5s2）或 Volume UUID。
     func volumeInfo(for target: String) async throws -> VolumeInfo {
         let plist = try await runPlist(["info", "-plist", target])
+        return try Self.parseVolumeInfo(plist, target: target)
+    }
+
+    static func parseVolumeInfo(_ plist: [String: Any], target: String) throws -> VolumeInfo {
         guard let deviceIdentifier = plist["DeviceIdentifier"] as? String else {
             throw Failure.unexpectedOutput(command: "diskutil info", output: target)
         }
@@ -349,7 +355,9 @@ struct DiskUtility: Sendable {
             mountPoint: plist["MountPoint"] as? String,
             isEncrypted: (plist["Encryption"] as? Bool == true)
                 || (plist["Encrypted"] as? Bool == true) || (plist["FileVault"] as? Bool == true),
-            isLocked: plist["Locked"] as? Bool == true
+            isLocked: plist["Locked"] as? Bool == true,
+            isSolidState: plist["SolidState"] as? Bool,
+            busProtocol: plist["BusProtocol"] as? String
         )
     }
 

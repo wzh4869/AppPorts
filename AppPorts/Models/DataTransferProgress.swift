@@ -117,6 +117,8 @@ final class DataTransferProgress: @unchecked Sendable {
         var stageStartedAt: TimeInterval
         var lastActivityAt: TimeInterval
         var sampledAt: TimeInterval
+        /// 首次转入 `.recovering` 前所处的业务阶段，避免自动回滚/清理覆盖真正失败阶段。
+        var failureStage: DataTransferStage? = nil
 
         var elapsed: TimeInterval { max(0, sampledAt - startedAt) }
         var stageElapsed: TimeInterval { max(0, sampledAt - stageStartedAt) }
@@ -186,6 +188,7 @@ final class DataTransferProgress: @unchecked Sendable {
                 state.tracksEntrySwitchBoundaries = false
                 state.hasEnteredEntrySwitch = false
                 state.hasEnteredCleanup = false
+                state.failureStage = nil
             }
         }
     }
@@ -239,11 +242,17 @@ final class DataTransferProgress: @unchecked Sendable {
         state.hasStartedCopy = false
         state.hasEnteredEntrySwitch = false
         state.hasEnteredCleanup = false
+        state.failureStage = nil
         state.unitFraction = 0
         state.copiedBytes = 0
         state.totalBytes = 0
         rateSampleBytes = 0
         transition(to: .preparing, detail: "", at: clock())
+    }
+
+    func clearFailureStage() {
+        lock.lock(); defer { lock.unlock() }
+        state.failureStage = nil
     }
 
     func begin(_ stage: DataTransferStage, detail: String = "", currentFile: String = "", title: String = "") {
@@ -341,6 +350,9 @@ final class DataTransferProgress: @unchecked Sendable {
 
     private func transition(to stage: DataTransferStage, detail: String, title: String = "", at now: TimeInterval) {
         guard stage != state.stage || detail != state.detail || title != state.stepTitle else { return }
+        if stage == .recovering, state.failureStage == nil, state.stage != .recovering, state.stage != .waiting {
+            state.failureStage = state.stage
+        }
         state.stage = stage
         let floor: Double
         switch stage {

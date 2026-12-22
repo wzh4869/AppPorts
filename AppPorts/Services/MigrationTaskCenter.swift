@@ -522,13 +522,29 @@ final class MigrationTaskCenter: ObservableObject {
                 job.message = "取消请求已处理；已完成的迁移步骤不会撤销。".localized
             } else { job.status = .completed }
         case .failure(let error):
-            if error is CancellationError {
+            let cancellation = Self.cleanCancellation(for: error)
+            if cancellation.isCleanCancel {
                 job.status = .cancelled
-                job.message = "任务已取消。已保留的数据和未完成的清理可在原页面查看。".localized
+                if cancellation.rolledBackCleanly {
+                    job.rolledBackCleanly = true
+                    job.message = "任务已取消，已撤回本次变更，原数据已保留。".localized
+                    AppLogger.shared.logContext(
+                        "迁移任务已取消并完成回滚",
+                        details: [
+                            ("operation_id", job.id.uuidString),
+                            ("task_title", job.title),
+                            ("task_category", String(describing: job.category))
+                        ],
+                        level: "INFO"
+                    )
+                } else {
+                    job.message = "任务已取消。已保留的数据和未完成的清理可在原页面查看。".localized
+                }
             } else {
                 let snapshot = job.progress.snapshot()
+                let reportedStage = snapshot.failureStage ?? snapshot.stage
                 AppLogger.shared.logOperationFailure(category: "migration_task", operationID: job.id.uuidString,
-                    error: error, stage: String(describing: snapshot.stage), startedAt: job.startedAt,
+                    error: error, stage: String(describing: reportedStage), startedAt: job.startedAt,
                     details: [("task_title", job.title), ("attempt_id", job.retryToken.attemptID.uuidString),
                               ("task_category", String(describing: job.category)),
                               ("resource_paths", job.resources.paths.sorted().joined(separator: "\n"))])
@@ -565,6 +581,18 @@ final class MigrationTaskCenter: ObservableObject {
         scheduleRunnableJobs()
         publishCount()
         notificationService?.notify(job: job)
+    }
+
+    private static func cleanCancellation(for error: Error) -> (isCleanCancel: Bool, rolledBackCleanly: Bool) {
+        if error is CancellationError {
+            return (true, false)
+        }
+        if case ContainerVolumeMigrator.AutomaticRecoveryError.restored(let operation, let retainedDetails) = error,
+           retainedDetails == nil,
+           ContainerVolumeMigrator.operationWasCancelled(operation) {
+            return (true, true)
+        }
+        return (false, false)
     }
 
     private func publishCount() {

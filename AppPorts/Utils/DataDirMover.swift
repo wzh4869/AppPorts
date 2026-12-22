@@ -385,7 +385,8 @@ actor DataDirMover {
         }
         try safety.requireNoManagedDescendants(at: external)
         try await safety.requireNoKnownWriters(at: external, bundleIdentifier: bundleIdentifier ?? old?.bundleIdentifier)
-        let baseline = try TreeCopySession.snapshot(at: external, excludingRootEntries: [managedLinkMarkerFileName])
+        let baseline = try TreeCopySession.snapshot(at: external, excludingRootEntries: [managedLinkMarkerFileName],
+                                                    skipsOrphanUnixSockets: true)
         let index = old ?? ManagedDataLinkRecord(operationID: UUID(), originalPath: local.path, destinationPath: external.path,
             destinationIdentity: externalIdentity, appName: appName ?? local.lastPathComponent, bundleIdentifier: bundleIdentifier ?? inferredBundleIdentifier(local), dataDirType: type.rawValue)
         try safety.requireToolDirectoryParent(at: local, sourceType: sourceType)
@@ -922,8 +923,11 @@ actor DataDirMover {
             guard try store.transfer(operationID: operationID) == transfer else {
                 throw DataOperationSafety.Failure.conflict(transfer.originalPath)
             }
-            if let verified = try await promoteCompletePreparation(transfer) { transfer = verified }
-            else {
+            if let verified = try await promoteCompletePreparation(transfer) {
+                transfer = verified
+                DataTransferSession.progress?.clearFailureStage()
+            } else {
+                DataTransferSession.progress?.clearFailureStage()
                 return try await MigrationExecution.$dataTaskID.withValue(transfer.migrationTaskID) {
                     try await restartPreparation(transfer, progressHandler: progressHandler)
                 }
@@ -964,6 +968,7 @@ actor DataDirMover {
                   try verifiedSwitchState(transfer, baseline: baseline) == before else {
                 throw DataOperationSafety.Failure.conflict(local.path)
             }
+            DataTransferSession.progress?.clearFailureStage()
             transfer.phase = .switching
             transfer.recoverableReason = nil
             if transfer.direction == .restore { try store.beginRestore(transfer: transfer, removingMount: nil) }
@@ -1714,6 +1719,7 @@ actor DataDirMover {
         let store = self.store
         do { return try await TreeCopySession().copy(from: source, to: destination,
             excludingRootEntries: [managedLinkMarkerFileName], finalDestination: final,
+            skipsOrphanUnixSockets: true,
             verifySourceAfterCopy: false,
             verifyDestinationAfterCopy: verifyDestinationAfterCopy,
             preparedHandler: { baseline in

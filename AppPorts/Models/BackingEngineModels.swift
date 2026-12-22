@@ -215,6 +215,7 @@ struct BackingPoolRecord: Codable, Equatable, Identifiable, Sendable {
 /// Deterministic input to `BackingEngineRouter`.
 struct BackingRouteInput: Equatable, Sendable {
     static let defaultHeavyCoreBytesThreshold: Int64 = 8 * 1024 * 1024 * 1024 // 8 GiB
+    static let slowDriveThresholdMBPerSecond: Double = 50
 
     var destination: URL?
     var fileSystem: BackingDestinationFileSystem?
@@ -226,6 +227,9 @@ struct BackingRouteInput: Equatable, Sendable {
     var wantsPerAppEncryption: Bool
     var isClassicModeEnabled: Bool
     var poolPolicy: PoolPolicy
+    var isSolidState: Bool?
+    var measuredWriteMBPerSecond: Double?
+    var measuredReadMBPerSecond: Double?
 
     init(
         destination: URL?,
@@ -237,7 +241,10 @@ struct BackingRouteInput: Equatable, Sendable {
         isHeavyCoreApp: Bool = false,
         wantsPerAppEncryption: Bool = false,
         isClassicModeEnabled: Bool = false,
-        poolPolicy: PoolPolicy = PoolPolicy()
+        poolPolicy: PoolPolicy = PoolPolicy(),
+        isSolidState: Bool? = nil,
+        measuredWriteMBPerSecond: Double? = nil,
+        measuredReadMBPerSecond: Double? = nil
     ) {
         self.destination = destination
         self.fileSystem = fileSystem
@@ -249,6 +256,9 @@ struct BackingRouteInput: Equatable, Sendable {
         self.wantsPerAppEncryption = wantsPerAppEncryption
         self.isClassicModeEnabled = isClassicModeEnabled
         self.poolPolicy = poolPolicy
+        self.isSolidState = isSolidState
+        self.measuredWriteMBPerSecond = measuredWriteMBPerSecond
+        self.measuredReadMBPerSecond = measuredReadMBPerSecond
     }
 }
 
@@ -267,6 +277,8 @@ enum BackingRouteWarning: String, Codable, Equatable, Sendable {
     case networkSingleMacWriterOnly
     case heavyAppOnSparseBundlePerformance
     case hfsPlusConvertibleToAPFS
+    case mechanicalDrivePerformance
+    case slowDriveSpeedPerformance
 }
 
 /// Output of `BackingEngineRouter.resolve(_:)`.
