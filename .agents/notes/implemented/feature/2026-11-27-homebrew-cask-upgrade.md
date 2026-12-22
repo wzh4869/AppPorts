@@ -16,7 +16,7 @@ AppPorts 先在自己的应用支持目录保存原本机路径、原 appdir 是
 
 ## Existing-note audit
 
-本项扩展[持久化应用迁移](../architecture/2026-10-10-verified-transfer-lifecycle.md)的切换后收尾。现有 ShipIt 缓存恢复、更新保护、签名备份和外盘弹出笔记分别约束应用自更新、文件锁、签名与卷挂载，没有管理 Homebrew 安装收据。现有决策树中没有同职责的提案或已否决记录。
+本项扩展[持久化应用迁移](../architecture/2026-10-10-verified-transfer-lifecycle.md)的切换后收尾。现有 ShipIt 缓存恢复、更新保护、签名备份和外盘弹出笔记分别约束应用自更新、文件锁、签名与卷挂载，没有管理 Homebrew 安装收据。现有决策树中没有同职责的提案或已否决记录。后续扩展见[更新守护入口静默刷新、Homebrew 联动与本机新版提醒](2026-12-22-更新守护入口静默刷新Homebrew联动与新版提醒.md)（将已登记 Cask 的后台卸载清理与升级后入口刷新接入更新守护事件流）。
 
 ## Alternatives considered
 
