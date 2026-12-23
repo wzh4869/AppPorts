@@ -685,6 +685,32 @@ struct MigrationTaskCenterTests {
         #expect(progress.snapshot().failureStage == nil)
     }
 
+    @Test("任务提交后立即展示详情与进度，不等待耗时操作完成")
+    func detailAppearsBeforeOperationFinishes() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let started = AsyncGate()
+        let release = AsyncGate()
+        let id = fixture.center.submit(title: "目录迁移", category: .directories,
+            resources: fixture.resources,
+            operation: { progress in
+                progress.begin(.preparing, detail: "正在检查…")
+                await started.open()
+                await release.wait()
+                return nil
+            })
+        let job = try #require(fixture.center.detail)
+        #expect(job.id == id)
+        #expect(fixture.center.detailID == id)
+        #expect(!job.status.isFinished)
+        await started.wait()
+        #expect(job.status == .running)
+        await release.open()
+        let worker = try #require(job.worker)
+        await worker.value
+        #expect(job.status == .completed)
+    }
+
     @MainActor
     private struct Fixture {
         let root: URL

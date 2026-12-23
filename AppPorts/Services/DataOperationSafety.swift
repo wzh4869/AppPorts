@@ -255,23 +255,37 @@ struct DataOperationSafety: Sendable {
         let wholeVolumeMountPoint: String?
         let selection: [String]
         let timeout: TimeInterval
+        let usesOpenFileSnapshot: Bool
         if preferWholeVolumeInspection, directory,
            let mountPoint = DiskUtility.mountedVolumePath(containing: inspected),
            DiskUtility.pathsMatch(mountPoint, inspected.path) {
             wholeVolumeMountPoint = mountPoint
             selection = ["+f", "--", mountPoint]
             timeout = 30
+            usesOpenFileSnapshot = false
+        } else if directory {
+            // `lsof +D` recursively walks the whole tree before reporting
+            // anything; a very large directory can block for minutes. Take one
+            // bounded system-wide open-file snapshot and filter in memory.
+            wholeVolumeMountPoint = nil
+            selection = []
+            timeout = 30
+            usesOpenFileSnapshot = true
         } else {
             wholeVolumeMountPoint = nil
-            selection = directory ? ["+D", inspected.path] : ["--", inspected.path]
-            timeout = directory ? 1800 : 30
+            selection = ["--", inspected.path]
+            timeout = 30
+            usesOpenFileSnapshot = false
         }
         let result = try await runner.run(executable: "/usr/sbin/lsof",
             arguments: ["-nP", "-F", "pcfan"] + selection, timeout: timeout)
         // 与 `requireNoKnownWriters` 同一套判定：lsof 遍历受阻时也可能返回 0/1
         // 并把错误写进 stderr，只看退出码会把不完整的探测当成「没有占用」。
-        let unexplained = Self.unexplainedLsofDiagnostics(in: result.stderrText, root: inspected,
+        var unexplained = Self.unexplainedLsofDiagnostics(in: result.stderrText, root: inspected,
                                                           excludingRootEntries: excludingRootEntries)
+        if usesOpenFileSnapshot {
+            unexplained = Self.relevantSnapshotDiagnostics(unexplained, root: inspected)
+        }
         let permissionLines = unexplained.filter {
             let lower = $0.lowercased()
             return lower.contains("permission denied") || lower.contains("operation not permitted")
@@ -484,21 +498,36 @@ struct DataOperationSafety: Sendable {
         let isSocket = info.st_mode & S_IFMT == S_IFSOCK
         let selection: [String]
         let timeout: TimeInterval
+        let filterRoot: String?
+        let usesOpenFileSnapshot: Bool
         if preferWholeVolumeInspection, directory,
            let mountPoint = DiskUtility.mountedVolumePath(containing: url),
            DiskUtility.pathsMatch(mountPoint, url.path) {
             // Select open handles by filesystem instead of enumerating its files.
             selection = ["+f", "--", mountPoint]
             timeout = 30
+            filterRoot = nil
+            usesOpenFileSnapshot = false
+        } else if directory {
+            // +D walks the tree before reporting any open handles. Use one
+            // non-recursive lsof snapshot and match the target path in process.
+            selection = []
+            timeout = 30
+            filterRoot = url.path
+            usesOpenFileSnapshot = true
         } else {
-            // +D walks the tree before reporting any open handles.
-            selection = directory ? ["+D", url.path] : ["--", url.path]
-            timeout = directory ? 1800 : 30
+            selection = ["--", url.path]
+            timeout = 30
+            filterRoot = nil
+            usesOpenFileSnapshot = false
         }
         let result = try await runner.run(executable: "/usr/sbin/lsof",
-            arguments: ["-nP", "-F", "pcfa"] + selection, timeout: timeout)
-        let unexplained = Self.unexplainedLsofDiagnostics(in: result.stderrText, root: url,
+            arguments: ["-nP", "-F", "pcfan"] + selection, timeout: timeout)
+        var unexplained = Self.unexplainedLsofDiagnostics(in: result.stderrText, root: url,
                                                           excludingRootEntries: excludingRootEntries)
+        if usesOpenFileSnapshot {
+            unexplained = Self.relevantSnapshotDiagnostics(unexplained, root: url)
+        }
         func boundedDiagnostic(_ lines: [String]) -> String {
             let joined = lines.joined(separator: "\n")
             guard joined.count > 512 else { return joined }
@@ -536,6 +565,7 @@ struct DataOperationSafety: Sendable {
         }
         var writers = Self.writerProcesses(in: result.stdoutText,
                                            ownPID: ProcessInfo.processInfo.processIdentifier,
+                                           under: filterRoot,
                                            mode: mode)
         if directory || isSocket {
             let socketHolders = try await detectUnixSocketProcesses(at: url,
@@ -621,6 +651,21 @@ struct DataOperationSafety: Sendable {
         }
         return lines.filter { line in
             !isExcludedVolumeArtifactWarning(line, allowedRoots: allowedRoots, excludingRootEntries: excludingRootEntries)
+        }
+    }
+
+    /// A whole-system lsof snapshot can mention warnings for unrelated paths;
+    /// only warnings about the inspected target (or unparsed diagnostics) are
+    /// relevant to its safety decision. Warnings outside the target must not
+    /// turn an otherwise complete snapshot into a failure.
+    private static func relevantSnapshotDiagnostics(_ lines: [String], root: URL) -> [String] {
+        let roots = equivalentFilterRoots(for: root.path)
+        return lines.filter { line in
+            guard let parsed = parseLsofWarning(in: line) else { return true }
+            return roots.contains { rootPath in
+                rootPath == "/" ? parsed.path.hasPrefix("/")
+                    : (parsed.path == rootPath || parsed.path.hasPrefix(rootPath + "/"))
+            }
         }
     }
 

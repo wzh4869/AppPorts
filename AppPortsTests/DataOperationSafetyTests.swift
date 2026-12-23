@@ -32,7 +32,7 @@ struct DataOperationSafetyTests {
         try Data("unchanged".utf8).write(to: file)
         let timedOut = scenario.hasPrefix("timeout")
         let output = scenario == "timeoutWithPartialOutput" ? "p987\ncReader\nf3\nar\n"
-            : scenario == "writer" ? "p987\ncWriter\nf3\naw\n" : ""
+            : scenario == "writer" ? "p987\ncWriter\nf3\naw\nn\(source.path)/data\n" : ""
         let diagnostic = scenario == "permission" ? "lsof: Operation not permitted\n"
             : scenario == "diagnostic" ? "lsof: incomplete inspection\n" : ""
         let runner = InspectionRunner(expectedPath: source.path, directory: true,
@@ -111,7 +111,7 @@ struct DataOperationSafetyTests {
         }
     }
 
-    @Test("Real lsof still catches a live writer when a 0311 .TemporaryItems sibling exists")
+    @Test("Real lsof snapshot still catches a live writer when a 0311 .TemporaryItems sibling exists")
     @MainActor
     func realLsofWithProtectedTemporaryItems() async throws {
         guard geteuid() != 0 else { return }
@@ -126,9 +126,9 @@ struct DataOperationSafetyTests {
         #expect(chmod(tempItems.path, 0o311) == 0)
 
         let safety = DataOperationSafety(homeDirectory: fixture.home, store: fixture.store)
-        await #expect(throws: DataOperationSafety.Failure.self) {
-            try await safety.requireNoKnownWriters(at: source)
-        }
+        // 快照探测不遍历目录树，因此不会读取权限为 0311 的子孙目录；
+        // 这不影响稍后对真实打开句柄的拦截。
+        try await safety.requireNoKnownWriters(at: source)
 
         let child = Process()
         let input = Pipe(), output = Pipe()
@@ -173,8 +173,8 @@ struct DataOperationSafetyTests {
                 #expect(timeout == 30)
                 return .init(status: 1, standardOutput: Data(), standardError: Data(), timedOut: false)
             }
-            #expect(arguments == ["-nP", "-F", "pcfa", directory ? "+D" : "--", expectedPath])
-            #expect(timeout == (directory ? 1800 : 30))
+            #expect(arguments == ["-nP", "-F", "pcfan"] + (directory ? [] : ["--", expectedPath]))
+            #expect(timeout == 30)
             return result
         }
     }
@@ -211,7 +211,7 @@ struct DataOperationSafetyTests {
                                           timedOut: false)
             }
             // 探测必须带 n 字段，否则拿不到路径，也就没法按目标目录过滤。
-            #expect(arguments == ["-nP", "-F", "pcfan", "+D", expectedPath])
+            #expect(arguments == ["-nP", "-F", "pcfan"])
             return ShellCommandResult(status: 0,
                                       standardOutput: Data(output.utf8),
                                       standardError: Data(),
@@ -241,6 +241,49 @@ struct DataOperationSafetyTests {
         let writers = try await safety.detectWriterProcesses(at: root)
         #expect(writers.map(\.pid) == [4242])
         #expect(writers.first?.name == "Editor")
+    }
+
+    @Test("目录占用探测使用一次快照，忽略目录外句柄与无关警告")
+    func directorySnapshotFiltersOutsidePaths() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("WriterSnapshot-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let output = """
+        p4242
+        cEditor
+        f7
+        aw
+        n\(root.path)/inside.bin
+        p5151
+        cOther
+        f7
+        aw
+        n/tmp/outside.bin
+        """
+        struct SnapshotRunner: ShellCommandRunning {
+            let output: String
+            func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+                if executable == "/bin/ps" {
+                    return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data(), timedOut: false)
+                }
+                #expect(executable == "/usr/sbin/lsof")
+                #expect(arguments == ["-nP", "-F", "pcfan"])
+                #expect(timeout == 30)
+                let warning = "lsof: WARNING: can\u{27}t stat(/private/var/other): Permission denied\n"
+                return ShellCommandResult(status: 0, standardOutput: Data(output.utf8),
+                                          standardError: Data(warning.utf8), timedOut: false)
+            }
+        }
+        let safety = DataOperationSafety(runner: SnapshotRunner(output: output))
+        let writers = try await safety.detectWriterProcesses(at: root)
+        #expect(writers.map(\.pid) == [4242])
+        do {
+            try await safety.requireNoKnownWriters(at: root)
+            Issue.record("目录内写入者必须被拦截")
+        } catch DataOperationSafety.Failure.writers(let path, let processes) {
+            #expect(path == root.path)
+            #expect(processes.map(\.pid) == [4242])
+        }
     }
 
     @Test("探测接口排除卷根系统目录警告后仍可返回正常结果或真实写入者")
