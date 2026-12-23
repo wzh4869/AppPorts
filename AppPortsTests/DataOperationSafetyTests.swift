@@ -267,6 +267,9 @@ struct DataOperationSafetyTests {
                     return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data(), timedOut: false)
                 }
                 #expect(executable == "/usr/sbin/lsof")
+                if arguments == ["-nP", "-U", "-F", "pcftan"] {
+                    return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data(), timedOut: false)
+                }
                 #expect(arguments == ["-nP", "-F", "pcfan"])
                 #expect(timeout == 30)
                 let warning = "lsof: WARNING: can\u{27}t stat(/private/var/other): Permission denied\n"

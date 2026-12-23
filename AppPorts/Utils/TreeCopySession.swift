@@ -1026,12 +1026,15 @@ actor TreeCopySession {
             try await copySmallFileBatch(pending, sourceParent: sourceFD.value,
                 targetParent: targetFD.value, context: context)
         case .file, .namedPipe:
-            if entry.kind == .file, entry.hardlinkGroup != nil, let firstPath = context.hardlinks[entry.identity] {
+            if entry.hardlinkGroup != nil, let firstPath = context.hardlinks[entry.identity] {
                 if let existing {
-                    guard existing.kind == .file else { throw TreeCopyError.verificationFailed(path) }
+                    guard existing.kind == entry.kind else { throw TreeCopyError.verificationFailed(path) }
+                    let openFlags: Int32 = entry.kind == .namedPipe
+                        ? (O_RDONLY | O_NONBLOCK | O_NOFOLLOW)
+                        : (O_RDONLY | O_NOFOLLOW)
                     let first = try openParent(of: firstPath, root: context.destination)
-                    let firstFD = try Descriptor.openAt(first.fd.value, first.name, flags: O_RDONLY | O_NOFOLLOW)
-                    let existingFD = try Descriptor.openAt(targetParent, targetName, flags: O_RDONLY | O_NOFOLLOW)
+                    let firstFD = try Descriptor.openAt(first.fd.value, first.name, flags: openFlags)
+                    let existingFD = try Descriptor.openAt(targetParent, targetName, flags: openFlags)
                     let firstInfo = try status(firstFD.value)
                     let existingInfo = try status(existingFD.value)
                     guard firstInfo.st_dev == existingInfo.st_dev, firstInfo.st_ino == existingInfo.st_ino,

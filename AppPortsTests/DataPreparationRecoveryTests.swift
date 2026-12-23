@@ -321,6 +321,13 @@ struct DataPreparationRecoveryTests {
     private struct CandidateWritersRunner: ShellCommandRunning {
         let busyPath: String?
         func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+            if let busyPath, arguments == ["-nP", "-U", "-F", "pcftan"] {
+                return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data(), timedOut: false)
+            }
+            if let busyPath, arguments == ["-nP", "-F", "pcfan"] {
+                let output = "p999999\ncWriter\nf3\naw\nn" + busyPath + "/resource\n"
+                return ShellCommandResult(status: 0, standardOutput: Data(output.utf8), standardError: Data(), timedOut: false)
+            }
             if let busyPath, arguments.contains(busyPath) {
                 return ShellCommandResult(status: 0, standardOutput: Data("p999999\ncWriter\nf3\naw\n".utf8), standardError: Data(), timedOut: false)
             }
