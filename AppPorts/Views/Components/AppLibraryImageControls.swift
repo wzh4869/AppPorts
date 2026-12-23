@@ -23,19 +23,65 @@ final class AppLibraryImageController: ObservableObject {
     }
 
     /// Clears an orphaned library-image record when its drive is removed from
-    /// the multi-drive list. Returns whether a stale record was removed.
+    /// the multi-drive list. The existence probe runs in the bounded metadata
+    /// reader so an offline SMB mount cannot block the main actor or be mistaken
+    /// for a deleted image. Returns whether a stale record was removed.
     @discardableResult
-    func removeStaleRecord(matching drive: RegisteredExternalDrive) -> Bool {
-        let removed = AppLibraryImageRecovery.removeStaleRecord(
-            matchingDrivePath: drive.path,
-            driveVolumeUUID: drive.volumeUUID,
-            defaults: defaults
-        )
-        if removed {
-            record = nil
-            AppLogger.shared.logContext("已清理失效的应用库映像记录", details: [("path", drive.path)])
+    func removeStaleRecord(matching drive: RegisteredExternalDrive) async -> Bool {
+        guard let record,
+              AppLibraryImageRecovery.recordMatchesDrive(record, drivePath: drive.path,
+                                                         driveVolumeUUID: drive.volumeUUID),
+              await imageAvailability(of: record) == .missing else { return false }
+        // Do not clear a record that was replaced while the bounded probe ran.
+        guard self.record == record,
+              AppLibraryImageRecovery.loadRecord(defaults: defaults) == record else { return false }
+        AppLibraryImageRecovery.clearRecord(defaults: defaults)
+        self.record = nil
+        AppLogger.shared.logContext("已清理失效的应用库映像记录", details: [("path", drive.path)])
+        return true
+    }
+
+    private enum ImageAvailability {
+        case available
+        case missing
+        case unknown
+    }
+
+    private func imageAvailability(of record: AppLibraryImageService.Record) async -> ImageAvailability {
+        if let address = record.networkShareURL {
+            guard let remote = URL(string: address),
+                  let root = try? await service.files.mountedShare(for: remote),
+                  let relative = record.imageRelativePath,
+                  AppLibraryImageRecovery.validRelativePath(relative) else { return .unknown }
+            let imagePath = root.appendingPathComponent(relative).standardizedFileURL.path
+            guard let reply = try? await service.files.inspect(.occupied(imagePath)),
+                  let exists = reply.value else { return .unknown }
+            return exists ? .available : .missing
         }
-        return removed
+        if record.backingVolumeUUID != nil {
+            let resolved: AppLibraryImageService.Record
+            do {
+                resolved = try await service.files.resolved(record)
+            } catch {
+                // A disconnected or unresponsive backing volume is unknown, not proof
+                // that the sparsebundle was deleted.
+                return .unknown
+            }
+            guard let reply = try? await service.files.inspect(.occupied(resolved.imagePath)),
+                  let exists = reply.value else { return .unknown }
+            return exists ? .available : .missing
+        }
+        // Legacy records without backing-volume identity: a /Volumes path whose
+        // volume root is not confirmed mounted is unknown.
+        let components = URL(fileURLWithPath: record.imagePath).pathComponents
+        if components.count > 2, components[1] == "Volumes" {
+            let volumeRoot = URL(fileURLWithPath: "/Volumes/" + components[2]).path
+            guard let reply = try? await service.files.inspect(.mountedUUID(volumeRoot)),
+                  reply.uuid != nil else { return .unknown }
+        }
+        guard let reply = try? await service.files.inspect(.occupied(record.imagePath)),
+              let exists = reply.value else { return .unknown }
+        return exists ? .available : .missing
     }
 
     func create(directory: URL, name: String, capacityGiB: Int, onReady: @escaping (URL) -> Void) {

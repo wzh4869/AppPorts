@@ -207,26 +207,27 @@ enum AppLibraryImageRecovery {
         defaults.synchronize()
     }
 
-    /// Removes a persisted library-image record when its drive is removed from the
-    /// multi-drive list and the image file no longer exists. Never deletes files.
-    @discardableResult
-    static func removeStaleRecord(
-        matchingDrivePath drivePath: String,
-        driveVolumeUUID: String?,
-        defaults: UserDefaults = .standard,
-        imageExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
+    /// Whether a persisted library-image record belongs to the drive being removed.
+    static func recordMatchesDrive(
+        _ record: AppLibraryImageService.Record,
+        drivePath: String,
+        driveVolumeUUID: String?
     ) -> Bool {
-        guard let record = loadRecord(defaults: defaults) else { return false }
         let standardizedDrivePath = DiskEjectionController.standardizedPath(drivePath)
         let recordMountPath = DiskEjectionController.standardizedPath(record.libraryPath ?? record.mountPath)
         let normalizedDriveUUID = driveVolumeUUID?.uppercased()
         let matchesPath = recordMountPath == standardizedDrivePath
         let matchesUUID = normalizedDriveUUID?.isEmpty == false
             && record.volumeUUID?.uppercased() == normalizedDriveUUID
-        guard (matchesPath || matchesUUID), !imageExists(record.imagePath) else { return false }
+        return matchesPath || matchesUUID
+    }
+
+    /// Removes the persisted library-image record. Callers must first confirm
+    /// through the bounded metadata reader that the image is actually missing,
+    /// not merely unreachable while its backing volume or SMB share is offline.
+    static func clearRecord(defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: AppLibraryImageService.preferenceKey)
         defaults.synchronize()
-        return true
     }
 
     /// Launch preparation is explicit to one image and does not change the selected library.
