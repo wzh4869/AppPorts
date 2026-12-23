@@ -1,3 +1,4 @@
+import CryptoKit
 import Darwin
 import Foundation
 import Testing
@@ -72,7 +73,7 @@ struct DataTransferStoreTests {
         var object = try #require(try PropertyListSerialization.propertyList(from: PropertyListEncoder().encode(cleanup), format: nil) as? [String: Any])
         if scenario != "missing-count" { object["retryFailureCount"] = scenario == "negative" ? -1 : 1 }
         if scenario != "missing-date" { object["nextAutomaticRetryAt"] = Date() }
-        let bytes = try PropertyListSerialization.data(fromPropertyList: ["schemaVersion": scenario == "future" ? 15 : 11, "mounts": [], "cleanups": [object], "transfers": []], format: .binary, options: 0)
+        let bytes = try PropertyListSerialization.data(fromPropertyList: ["schemaVersion": scenario == "future" ? 16 : 11, "mounts": [], "cleanups": [object], "transfers": []], format: .binary, options: 0)
         try bytes.write(to: fixture.file)
         #expect(throws: (any Error).self) { try fixture.store.recordCleanupRetry(.legacy(cleanup.id), failed: true) }
         #expect(try Data(contentsOf: fixture.file) == bytes)
@@ -928,6 +929,61 @@ struct DataTransferStoreTests {
         third.phase = .verified
         third.baseline = malformedBytes
         #expect(throws: ContainerMountStore.StoreError.self) { try fixture.store.updateTransfer(third) }
+    }
+
+    @Test("Large baselines move to a content-addressed sidecar and reload byte-for-byte")
+    func largeBaselineSidecar() throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        var transfer = fixture.transfer(mode: .symlink)
+        try fixture.store.beginTransfer(transfer)
+        transfer.phase = .copying
+        try fixture.store.updateTransfer(transfer)
+        transfer.phase = .verified
+        let snapshot = TreeCopySnapshot(restoredRootOwnership: nil, ownershipCompatibility: nil,
+            externalFileHardlinks: nil, entries: [
+                .init(path: "", kind: .directory, identity: .init(device: 1, inode: 42), mode: 0o755,
+                      uid: getuid(), gid: getgid(), flags: 0, birthTime: .init(seconds: 1, nanoseconds: 0),
+                      modificationTime: .init(seconds: 1, nanoseconds: 0),
+                      extendedAttributes: ["user.large": Data(repeating: 0x5A, count: 2 * 1024 * 1024)],
+                      acl: nil, size: 0, digest: nil, linkTarget: nil, hardlinkGroup: nil)
+            ], excludedRootEntries: [])
+        let payload = try PropertyListEncoder().encode(snapshot)
+        #expect(payload.count > TransferBaselineSidecar.inlineThreshold)
+        transfer.baseline = payload
+        transfer.sourceBaseline = payload
+        try fixture.store.updateTransfer(transfer)
+
+        let raw = try Data(contentsOf: fixture.file)
+        #expect(raw.count < 512 * 1024)
+        let plist = try #require(try PropertyListSerialization.propertyList(from: raw, format: nil) as? [String: Any])
+        #expect(plist["schemaVersion"] as? Int == 15)
+        let sidecarDirectory = fixture.root.appendingPathComponent(fixture.file.lastPathComponent + ".baselines")
+        let names = try FileManager.default.contentsOfDirectory(atPath: sidecarDirectory.path)
+        #expect(names.count == 1)
+        #expect(names[0].hasSuffix(".baseline"))
+
+        let cold = ContainerMountStore(fileURL: fixture.file)
+        let loaded = try #require(try cold.transfer(operationID: transfer.operationID))
+        #expect(loaded.baseline == payload)
+        #expect(loaded.sourceBaseline == payload)
+
+        // A second save with the same payload reuses the existing sidecar file.
+        var again = loaded
+        again.recoverableReason = "recheck"
+        try cold.updateTransfer(again)
+        let after = try FileManager.default.contentsOfDirectory(atPath: sidecarDirectory.path)
+        #expect(after == names)
+
+        #expect(TransferBaselineSidecar.cachedDigest(for: loaded.baseline!) == Data(SHA256.hash(data: payload)))
+        #expect(TransferBaselineSidecar.cachedDigest(for: payload) == nil)
+
+        // Corrupting the sidecar must fail closed instead of executing with a bad baseline.
+        let sidecarURL = sidecarDirectory.appendingPathComponent(names[0])
+        var corrupt = try Data(contentsOf: sidecarURL)
+        corrupt[0] ^= 0xFF
+        try corrupt.write(to: sidecarURL)
+        #expect(throws: ContainerMountStore.StoreError.self) { try cold.transfer(operationID: transfer.operationID) }
     }
 
     private final class LockedErrors: @unchecked Sendable {

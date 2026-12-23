@@ -237,6 +237,9 @@ enum POSIXRetry {
 /// syscall failure is reported to the caller; unsupported storage never falls
 /// back to an atomic rename without a durability barrier.
 enum DurableFileIO {
+    /// Upper bound for one write(2); macOS rejects nbyte > INT_MAX with EINVAL.
+    static let maximumWriteChunk = 1 << 20
+
     static func write(_ data: Data, to url: URL) throws {
         let parent = url.deletingLastPathComponent()
         let directory = try openDescriptor(parent.path, flags: O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
@@ -251,7 +254,11 @@ enum DurableFileIO {
         try data.withUnsafeBytes { bytes in
             var offset = 0
             while offset < bytes.count {
-                let count = Darwin.write(descriptor, bytes.baseAddress!.advanced(by: offset), bytes.count - offset)
+                // macOS rejects a single write(2) larger than INT_MAX with
+                // EINVAL. Operation journals can exceed 2 GiB for very large
+                // trees, so feed the kernel bounded chunks instead.
+                let chunk = min(bytes.count - offset, Self.maximumWriteChunk)
+                let count = Darwin.write(descriptor, bytes.baseAddress!.advanced(by: offset), chunk)
                 if count < 0, errno == EINTR { continue }
                 guard count > 0 else { throw failure(.writeRecord, url, code: count == 0 ? EIO : errno) }
                 offset += count

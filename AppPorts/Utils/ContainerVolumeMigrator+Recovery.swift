@@ -889,6 +889,18 @@ extension ContainerVolumeMigrator {
             } catch { warnings.append(error.localizedDescription); continue }
             if ejection.blocks(transfer) { continue }
             if Task.isCancelled { return warnings }
+            if operationID != nil, await canResumeMountPreparation(transfer) {
+                do {
+                    if let result = try await resumePreparedMigration(transfer, progressHandler: nil) {
+                        _ = await completeSuccessfulTransfer(operationID: result.operationID, direction: .migrate,
+                            record: result.record, progressHandler: nil)
+                        continue
+                    }
+                } catch {
+                    warnings.append(transfer.appName + ": " + error.localizedDescription)
+                    continue
+                }
+            }
             // Defer expensive residue checks only if a usable original entry
             // still exists. Never defer the work needed to restore that entry.
             if !ignoresRetryBackoff, CleanupRetryBackoff.shouldDefer(until: transfer.nextAutomaticRetryAt, now: CleanupRetryContext.now()),

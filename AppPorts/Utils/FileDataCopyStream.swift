@@ -30,7 +30,7 @@ struct FileDataCopyStream {
     init(from source: Int32, to destination: Int32, size: Int64, path: String,
          extentSeek: @escaping ExtentSeek = { lseek($0, $1, $2) },
          truncate: @escaping TruncateOperation = { ftruncate($0, $1) },
-         isCompressed: Bool = false) {
+         isCompressed: Bool = false, startOffset: Int64 = 0) {
         self.source = source
         self.destination = destination
         self.size = size
@@ -38,6 +38,9 @@ struct FileDataCopyStream {
         self.extentSeek = extentSeek
         self.truncate = truncate
         usesExtentFallback = isCompressed
+        // A resumed copy keeps the already verified prefix in place and only
+        // streams the remaining logical range.
+        offset = off_t(startOffset)
         buffer = [UInt8](repeating: 0, count: max(1, min(Self.bufferByteCount, Int(clamping: size))))
     }
 

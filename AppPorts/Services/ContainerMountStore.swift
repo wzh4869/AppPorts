@@ -65,7 +65,7 @@ final class ContainerMountStore: @unchecked Sendable {
         init(from decoder: Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
             schemaVersion = try values.decode(Int.self, forKey: .schemaVersion)
-            guard (2...14).contains(schemaVersion) else { throw StoreError.unsupportedSchema(schemaVersion) }
+            guard (2...15).contains(schemaVersion) else { throw StoreError.unsupportedSchema(schemaVersion) }
             manualMountPauses = try values.decodeIfPresent([String: String].self, forKey: .manualMountPauses) ?? [:]
             mounts = try values.decode([ContainerMountRecord].self, forKey: .mounts)
             cleanups = try values.decode([ContainerCleanupRecord].self, forKey: .cleanups)
@@ -1050,7 +1050,8 @@ final class ContainerMountStore: @unchecked Sendable {
         let needsBackingSchema = !document.pools.isEmpty
             || document.mounts.contains { $0.effectiveBackingEngine == .sparseBundle }
             || document.transfers.contains { $0.backingEngine == .sparseBundle || $0.poolID != nil }
-        document.schemaVersion = max(document.schemaVersion, needsBackingSchema ? 14 : !document.manualMountPauses.isEmpty ? 13 : needsActivationSchema ? 12 : needsRetrySchema ? 11 : needsCleanupDecisionSchema ? 10 : needsRollbackSchema ? 9 : needsLocationSchema || needsResourceForkSchema ? 8 : needsPreparationSchema ? 7 : needsCleanupSchema ? 6 : needsCompatibilitySchema ? 5 : needsOwnershipSchema ? 4 : 3)
+        let needsBaselineReferenceSchema = self.needsBaselineReferenceSchema(in: document)
+        document.schemaVersion = max(document.schemaVersion, needsBaselineReferenceSchema ? 15 : needsBackingSchema ? 14 : !document.manualMountPauses.isEmpty ? 13 : needsActivationSchema ? 12 : needsRetrySchema ? 11 : needsCleanupDecisionSchema ? 10 : needsRollbackSchema ? 9 : needsLocationSchema || needsResourceForkSchema ? 8 : needsPreparationSchema ? 7 : needsCleanupSchema ? 6 : needsCompatibilitySchema ? 5 : needsOwnershipSchema ? 4 : 3)
         // Removing a mount also resolves its remount-only block; transfer recovery remains independent.
         let activeVolumes = Set(document.mounts.map { $0.volumeUUID.uppercased() })
         document.remountInterventions = document.remountInterventions.filter { activeVolumes.contains($0.key) }
@@ -1115,12 +1116,16 @@ final class ContainerMountStore: @unchecked Sendable {
         do {
             let data = try handle.readToEnd() ?? Data()
             let decoder = PropertyListDecoder()
-            let document: Document
+            var document: Document
             if let legacy = try? decoder.decode([ContainerMountRecord].self, from: data) {
                 document = Document(mounts: legacy)
             } else {
                 document = try decoder.decode(Document.self, from: data)
             }
+            if document.schemaVersion < 15, self.containsBaselineReference(in: document) {
+                throw StoreError.unreadable
+            }
+            try self.hydrateBaselines(in: &document, sidecar: self.baselineSidecar())
             if validateState { try validate(document, using: validation) }
             return document
         } catch let error as StoreError { throw error }
@@ -1131,9 +1136,80 @@ final class ContainerMountStore: @unchecked Sendable {
         if !fileManager.fileExists(atPath: directory.path) {
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         }
+        var persisted = document
+        let sidecar = baselineSidecar()
+        var referenced = Set<Data>()
+        try externalizeBaselines(in: &persisted, sidecar: sidecar, referenced: &referenced)
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
-        try writeData(encoder.encode(document), fileURL)
+        try writeData(encoder.encode(persisted), fileURL)
+        sidecar.removeUnreferenced(referencedDigests: referenced)
+    }
+
+    private func baselineSidecar() -> TransferBaselineSidecar {
+        TransferBaselineSidecar(plistURL: fileURL, writeData: writeData)
+    }
+
+    private func forEachBaseline(in transfer: inout DataTransferRecord,
+                                 _ body: (inout Data?) throws -> Void) rethrows {
+        try body(&transfer.baseline)
+        try body(&transfer.sourceBaseline)
+        try body(&transfer.preparationRemovalBaseline)
+    }
+
+    private func containsBaselineReference(in document: Document) -> Bool {
+        func contains(_ transfer: DataTransferRecord) -> Bool {
+            [transfer.baseline, transfer.sourceBaseline, transfer.preparationRemovalBaseline]
+                .contains { $0.map(TransferBaselineSidecar.isMarker) == true }
+        }
+        return document.transfers.contains(where: contains)
+            || document.preservedMaterials.contains { $0.recoveryRecord.map(contains) == true }
+    }
+
+    private func needsBaselineReferenceSchema(in document: Document) -> Bool {
+        func needs(_ transfer: DataTransferRecord) -> Bool {
+            [transfer.baseline, transfer.sourceBaseline, transfer.preparationRemovalBaseline]
+                .contains { TransferBaselineSidecar.shouldExternalize($0) }
+        }
+        return document.transfers.contains(where: needs)
+            || document.preservedMaterials.contains { $0.recoveryRecord.map(needs) == true }
+    }
+
+    private func hydrateBaselines(in document: inout Document, sidecar: TransferBaselineSidecar) throws {
+        var cache: [Data: Data] = [:]
+        for index in document.transfers.indices {
+            try forEachBaseline(in: &document.transfers[index]) { value in
+                value = try sidecar.materialize(value, cache: &cache)
+            }
+        }
+        for index in document.preservedMaterials.indices {
+            guard var recovery = document.preservedMaterials[index].recoveryRecord else { continue }
+            try forEachBaseline(in: &recovery) { value in
+                value = try sidecar.materialize(value, cache: &cache)
+            }
+            document.preservedMaterials[index].recoveryRecord = recovery
+        }
+    }
+
+    private func externalizeBaselines(in document: inout Document, sidecar: TransferBaselineSidecar,
+                                      referenced: inout Set<Data>) throws {
+        func externalize(_ transfer: inout DataTransferRecord) throws {
+            try forEachBaseline(in: &transfer) { value in
+                let marker = try sidecar.externalize(value)
+                if let marker, let reference = TransferBaselineSidecar.reference(from: marker) {
+                    referenced.insert(reference.digest)
+                }
+                value = marker
+            }
+        }
+        for index in document.transfers.indices {
+            try externalize(&document.transfers[index])
+        }
+        for index in document.preservedMaterials.indices {
+            guard var recovery = document.preservedMaterials[index].recoveryRecord else { continue }
+            try externalize(&recovery)
+            document.preservedMaterials[index].recoveryRecord = recovery
+        }
     }
 
     private func putMount(_ mount: ContainerMountRecord, into document: inout Document) throws {
@@ -1259,11 +1335,11 @@ final class ContainerMountStore: @unchecked Sendable {
 
     private struct BaselineKey: Hashable {
         let byteCount: Int
-        let digest: SHA256.Digest
+        let digest: Data
 
         init(data: Data) {
             byteCount = data.count
-            digest = SHA256.hash(data: data)
+            digest = TransferBaselineSidecar.cachedDigest(for: data) ?? Data(SHA256.hash(data: data))
         }
     }
 

@@ -24,6 +24,18 @@ struct DurableFileIOTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).allSatisfy { !$0.hasPrefix(".appports-write-") })
     }
 
+    @Test("Durable writes split large records into bounded chunks without truncation")
+    func writesLargeRecordInChunks() throws {
+        let root = try temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let record = root.appendingPathComponent("large.plist")
+        let payload = Data((0..<(2 * 1024 * 1024 + 321)).map { UInt8(truncatingIfNeeded: $0) })
+        #expect(DurableFileIO.maximumWriteChunk <= Int(Int32.max))
+        #expect(payload.count > DurableFileIO.maximumWriteChunk)
+        try DurableFileIO.write(payload, to: record)
+        #expect(try Data(contentsOf: record) == payload)
+    }
+
     @Test("A durable writer rejects a symlink or non-regular record without touching its target", arguments: ["symlink", "directory", "fifo", "parent-link"])
     func refusesUnanchoredRecords(kind: String) throws {
         let root = try temporaryRoot()
