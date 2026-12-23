@@ -217,6 +217,73 @@ struct AppLibraryImageRecoveryTests {
         #expect(try !ContainerMountAgentInstaller.requiresAgent(store: store, imageSelected: false))
     }
 
+    @Test func removingDriveClearsOnlyMatchingImageRecordWhenImageFileIsMissing() throws {
+        let suite = "AppLibraryImageRecoveryTests-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        var record = AppLibraryImageService.Record(
+            imageURL: URL(fileURLWithPath: "/Volumes/data2/internal-storage/AppPorts.sparsebundle")
+        )
+        record.mountPath = "/Volumes/AppPorts"
+        record.libraryPath = "/Volumes/AppPorts"
+        record.volumeUUID = "0C27DA5D-32C1-4C1C-9AAC-A5F469E7FD6F"
+        try AppLibraryImageRecovery.save(record, defaults: defaults)
+
+        // An existing image is not stale and must survive removal of the drive.
+        #expect(!AppLibraryImageRecovery.removeStaleRecord(
+            matchingDrivePath: "/Volumes/AppPorts",
+            driveVolumeUUID: record.volumeUUID,
+            defaults: defaults,
+            imageExists: { _ in true }
+        ))
+        #expect(AppLibraryImageRecovery.loadRecord(defaults: defaults) == record)
+
+        // A different drive must not clear this record.
+        #expect(!AppLibraryImageRecovery.removeStaleRecord(
+            matchingDrivePath: "/Volumes/Other",
+            driveVolumeUUID: "OTHER-UUID",
+            defaults: defaults,
+            imageExists: { _ in false }
+        ))
+        #expect(AppLibraryImageRecovery.loadRecord(defaults: defaults) == record)
+
+        // Removing the matching drive clears the stale record, leaving files untouched.
+        #expect(AppLibraryImageRecovery.removeStaleRecord(
+            matchingDrivePath: "/Volumes/AppPorts",
+            driveVolumeUUID: nil,
+            defaults: defaults,
+            imageExists: { _ in false }
+        ))
+        #expect(AppLibraryImageRecovery.loadRecord(defaults: defaults) == nil)
+    }
+
+    @Test @MainActor func removingDriveClearsPublishedStaleImageRecord() throws {
+        let suite = "AppLibraryImageRecoveryTests-" + UUID().uuidString
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        var record = AppLibraryImageService.Record(
+            imageURL: URL(fileURLWithPath: "/Volumes/data2/internal-storage/AppPorts.sparsebundle")
+        )
+        record.mountPath = "/Volumes/AppPorts"
+        record.libraryPath = "/Volumes/AppPorts"
+        record.volumeUUID = "0C27DA5D-32C1-4C1C-9AAC-A5F469E7FD6F"
+        try AppLibraryImageRecovery.save(record, defaults: defaults)
+
+        let controller = AppLibraryImageController(defaults: defaults)
+        #expect(controller.record == record)
+        let drive = RegisteredExternalDrive(
+            id: "uuid:" + record.volumeUUID!,
+            path: "/Volumes/AppPorts",
+            displayName: "AppPorts",
+            volumeUUID: record.volumeUUID
+        )
+        #expect(controller.removeStaleRecord(matching: drive))
+        #expect(controller.record == nil)
+        #expect(AppLibraryImageRecovery.loadRecord(defaults: defaults) == nil)
+    }
+
     private static func shareRecord(uuid: String) -> AppLibraryImageService.Record {
         var record = AppLibraryImageService.Record(imageURL: URL(fileURLWithPath: "/Volumes/Share/Apps.sparsebundle"))
         record.volumeUUID = uuid

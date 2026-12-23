@@ -22,6 +22,22 @@ final class AppLibraryImageController: ObservableObject {
         record = AppLibraryImageRecovery.loadRecord(defaults: defaults)
     }
 
+    /// Clears an orphaned library-image record when its drive is removed from
+    /// the multi-drive list. Returns whether a stale record was removed.
+    @discardableResult
+    func removeStaleRecord(matching drive: RegisteredExternalDrive) -> Bool {
+        let removed = AppLibraryImageRecovery.removeStaleRecord(
+            matchingDrivePath: drive.path,
+            driveVolumeUUID: drive.volumeUUID,
+            defaults: defaults
+        )
+        if removed {
+            record = nil
+            AppLogger.shared.logContext("已清理失效的应用库映像记录", details: [("path", drive.path)])
+        }
+        return removed
+    }
+
     func create(directory: URL, name: String, capacityGiB: Int, onReady: @escaping (URL) -> Void) {
         guard AppInstallationLocation.confirmIfNeeded() else { return }
         perform(onReady: onReady) {
