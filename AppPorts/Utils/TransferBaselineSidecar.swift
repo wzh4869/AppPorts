@@ -31,6 +31,9 @@ struct TransferBaselineSidecar {
     /// Baselines above this size are externalized; smaller ones stay inline so
     /// existing journals and tests keep their historical representation.
     static let inlineThreshold = 1 << 20
+    /// Keep unreferenced baseline files long enough for a cross-process reader
+    /// that already opened the previous journal to hydrate them before GC.
+    static let defaultUnreferencedGracePeriod: TimeInterval = 24 * 60 * 60
 
     private struct PointerKey: Hashable {
         let address: UInt
@@ -202,7 +205,11 @@ struct TransferBaselineSidecar {
         return data
     }
 
-    func removeUnreferenced(referencedDigests: Set<Data>) {
+    func removeUnreferenced(
+        referencedDigests: Set<Data>,
+        retainingUnreferencedFor gracePeriod: TimeInterval = Self.defaultUnreferencedGracePeriod,
+        now: Date = Date()
+    ) {
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: directoryURL.path) else { return }
         let referenced = Set(referencedDigests.map { $0.map { String(format: "%02x", $0) }.joined() + ".baseline" })
         for name in names where name.hasSuffix(".baseline") && !referenced.contains(name) {
@@ -210,6 +217,9 @@ struct TransferBaselineSidecar {
             var info = stat()
             guard lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
                   info.st_uid == getuid() else { continue }
+            let modified = Date(timeIntervalSince1970: TimeInterval(info.st_mtimespec.tv_sec)
+                + TimeInterval(info.st_mtimespec.tv_nsec) / 1_000_000_000)
+            guard now.timeIntervalSince(modified) >= gracePeriod else { continue }
             _ = unlink(url.path)
         }
     }

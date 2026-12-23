@@ -557,6 +557,47 @@ struct MultiDriveAndDropTests {
         #expect(updated.externalBasePath == driveB.path)
     }
 
+    @Test("Batch migration records carrier only for the pair whose own probe passed")
+    @MainActor
+    func batchMigrationCarrierUpdateIsScopedToPassedPair() throws {
+        let (defaults, suite) = makeIsolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-CarrierScope-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        let home = root.appendingPathComponent("Home", isDirectory: true)
+        let localA = home.appendingPathComponent("WorkA", isDirectory: true)
+        let localB = home.appendingPathComponent("WorkB", isDirectory: true)
+        let driveA = root.appendingPathComponent("DriveA", isDirectory: true)
+        let driveA2 = root.appendingPathComponent("DriveA2", isDirectory: true)
+        let driveB = root.appendingPathComponent("DriveB", isDirectory: true)
+        for directory in [localA, localB, driveA, driveA2, driveB] {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        }
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = CustomDirConfigStore(defaults: defaults)
+        let configA = CustomDirConfig(localPath: localA.path, externalBasePath: driveA.path, carrier: .link)
+        let configB = CustomDirConfig(localPath: localB.path, externalBasePath: driveA2.path, carrier: .link)
+        try store.insert(configA, homeURL: home)
+        try store.insert(configB, homeURL: home)
+
+        CustomDirsView.recordCarrierForStartedMigration(
+            pair: CustomDirPair.pendingMigration(for: configA),
+            carrier: .volume,
+            resolvedTarget: driveB,
+            configStore: store
+        )
+
+        let updatedA = try #require(store.configs.first { $0.id == configA.id })
+        let untouchedB = try #require(store.configs.first { $0.id == configB.id })
+        #expect(updatedA.carrier == .volume)
+        #expect(updatedA.externalBasePath == driveB.path)
+        #expect(untouchedB.carrier == .link)
+        #expect(untouchedB.externalBasePath == driveA2.path)
+    }
+
     @Test("ExternalDriveRegistry deduplicates renamed drive entries during register and updateMetadata")
     @MainActor
     func externalDriveRegistryDeduplicatesOnRegisterAndUpdateMetadata() {

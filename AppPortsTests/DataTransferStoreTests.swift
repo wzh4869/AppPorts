@@ -986,6 +986,37 @@ struct DataTransferStoreTests {
         #expect(throws: ContainerMountStore.StoreError.self) { try cold.transfer(operationID: transfer.operationID) }
     }
 
+    @Test("Sidecar collection retains unreferenced baselines through the reader grace period")
+    func sidecarCollectionRespectsGracePeriod() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("SidecarGC-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let sidecar = TransferBaselineSidecar(plistURL: root.appendingPathComponent("state.plist"),
+            writeData: { data, url in try data.write(to: url, options: .atomic) })
+        let payloadA = Data(repeating: 0x41, count: TransferBaselineSidecar.inlineThreshold + 1)
+        let payloadB = Data(repeating: 0x42, count: TransferBaselineSidecar.inlineThreshold + 1)
+        let markerA = try #require(try sidecar.externalize(payloadA))
+        let markerB = try #require(try sidecar.externalize(payloadB))
+        let referenceA = try #require(TransferBaselineSidecar.reference(from: markerA))
+        let referenceB = try #require(TransferBaselineSidecar.reference(from: markerB))
+        let urlA = sidecar.fileURL(for: referenceA.digest)
+        let urlB = sidecar.fileURL(for: referenceB.digest)
+        let now = Date()
+        try FileManager.default.setAttributes(
+            [.modificationDate: now.addingTimeInterval(-4000)],
+            ofItemAtPath: urlA.path
+        )
+
+        sidecar.removeUnreferenced(referencedDigests: [], retainingUnreferencedFor: 3600, now: now)
+        #expect(!FileManager.default.fileExists(atPath: urlA.path))
+        #expect(FileManager.default.fileExists(atPath: urlB.path))
+
+        sidecar.removeUnreferenced(referencedDigests: [], retainingUnreferencedFor: 3600,
+            now: now.addingTimeInterval(4000))
+        #expect(!FileManager.default.fileExists(atPath: urlB.path))
+    }
+
     private final class LockedErrors: @unchecked Sendable {
         private let lock = NSLock()
         private var values: [any Error] = []

@@ -805,33 +805,47 @@ struct CustomDirsView: View {
             title: "迁移目录".localized,
             pairs: selectedPairs,
             mount: carrier == .volume,
-            onBeforeSubmit: {
-                // 只在所有前置提示与占用拦截都通过并真正提交迁移后，才写回承载方式，
-                // 避免用户中途取消却把原配置改写掉。
-                for pair in selectedPairs {
-                    let updatedBasePath: String?
-                    if carrier == .volume, let resolved = resolvedTargets[pair.config.id] {
-                        let resolvedStd = resolved.standardizedFileURL.path
-                        let recordedRoot = ExternalDriveRegistry.externalVolumeRoot(from: pair.config.externalBasePath)
-                        let resolvedRoot = ExternalDriveRegistry.externalVolumeRoot(from: resolvedStd)
-                        let switchedDrive = (recordedRoot != nil || resolvedRoot != nil)
-                            ? (recordedRoot != resolvedRoot)
-                            : (pair.config.externalBaseURL.path != resolvedStd)
-                        updatedBasePath = switchedDrive ? resolvedStd : nil
-                    } else {
-                        updatedBasePath = nil
-                    }
-                    do { try configStore.updateCarrier(carrier, externalBasePath: updatedBasePath, for: pair.config.id) }
-                    catch {
-                        AppLogger.shared.logError("记录承载方式失败", error: error,
-                                                  context: [("local_path", pair.config.localPath)])
-                    }
-                }
+            onBeforeSubmit: { pair in
+                // 只写回已经通过自身探测并真正开始的条目；批量中仍在探测、
+                // 失败或取消的条目不提前改写承载方式。
+                Self.recordCarrierForStartedMigration(
+                    pair: pair,
+                    carrier: carrier,
+                    resolvedTarget: resolvedTargets[pair.config.id],
+                    configStore: configStore
+                )
             }
         ) { pair, handler in
             try await Self.migratePair(pair, carrier: carrier,
                                        resolvedVolumeTarget: resolvedTargets[pair.config.id],
                                        progressHandler: handler)
+        }
+    }
+
+    @MainActor
+    static func recordCarrierForStartedMigration(
+        pair: CustomDirPair,
+        carrier: DirectoryCarrier,
+        resolvedTarget: URL?,
+        configStore: CustomDirConfigStore
+    ) {
+        let updatedBasePath: String?
+        if carrier == .volume, let resolved = resolvedTarget {
+            let resolvedStd = resolved.standardizedFileURL.path
+            let recordedRoot = ExternalDriveRegistry.externalVolumeRoot(from: pair.config.externalBasePath)
+            let resolvedRoot = ExternalDriveRegistry.externalVolumeRoot(from: resolvedStd)
+            let switchedDrive = (recordedRoot != nil || resolvedRoot != nil)
+                ? (recordedRoot != resolvedRoot)
+                : (pair.config.externalBaseURL.path != resolvedStd)
+            updatedBasePath = switchedDrive ? resolvedStd : nil
+        } else {
+            updatedBasePath = nil
+        }
+        do {
+            try configStore.updateCarrier(carrier, externalBasePath: updatedBasePath, for: pair.config.id)
+        } catch {
+            AppLogger.shared.logError("记录承载方式失败", error: error,
+                                      context: [("local_path", pair.config.localPath)])
         }
     }
 
@@ -1094,11 +1108,13 @@ struct CustomDirsView: View {
         mount: Bool = false,
         retrying: MigrationJob.RetryToken? = nil,
         recovery: (@MainActor (Error, MigrationJob.RetryToken) -> Void)? = nil,
-        onBeforeSubmit: (@MainActor () -> Void)? = nil,
+        onBeforeSubmit: (@MainActor (CustomDirPair) -> Void)? = nil,
         operation: @escaping @Sendable (CustomDirPair, FileCopier.ProgressHandler?) async throws -> String?
     ) {
-        let hooks = DirectoryTaskSubmissionHooks(onBeforeSubmit: onBeforeSubmit)
         for (index, pair) in selectedPairs.enumerated() {
+            let hooks = DirectoryTaskSubmissionHooks {
+                onBeforeSubmit?(pair)
+            }
             let keys: Set<String> = (mount || pair.config.isVolumeCarrier) ? ["apfs-layout"] : []
             let source = pair.config.localURL
             MigrationTaskCenter.shared.submit(title: title + " · " + pair.config.displayName,
