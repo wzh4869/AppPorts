@@ -1123,7 +1123,7 @@ struct CustomDirsView: View {
                 presentDetails: index == 0,
                 retrying: index == 0 ? retrying : nil,
                 recovery: recovery,
-                operation: { progress in
+                preflight: { progress in
                     try await MigrationExecution.control?.checkpointAsync()
                     progress.setDirectory(source)
                     progress.begin(.preparing,
@@ -1133,7 +1133,10 @@ struct CustomDirsView: View {
                     let writers: [WriterProcess]
                     do {
                         writers = try await DataOperationSafety().detectWriterProcessesForOperation(at: source)
+                    } catch is CancellationError {
+                        throw CancellationError()
                     } catch {
+                        try Task.checkCancellation()
                         AppLogger.shared.logError("目录操作前占用探测失败", error: error,
                                                   context: [("local_path", source.path)])
                         throw NSError(domain: "AppPorts.DirectoryOperation", code: 1, userInfo: [
@@ -1153,7 +1156,10 @@ struct CustomDirsView: View {
                             throw CancellationError()
                         }
                     }
+                },
+                operation: { progress in
                     try await MigrationExecution.control?.checkpointAsync()
+                    progress.setDirectory(source)
                     await hooks.runIfNeeded()
                     return try await operation(pair, { progress.update($0) })
                 }, completion: {

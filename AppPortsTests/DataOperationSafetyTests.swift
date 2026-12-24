@@ -173,7 +173,17 @@ struct DataOperationSafetyTests {
                 #expect(timeout == 30)
                 return .init(status: 1, standardOutput: Data(), standardError: Data(), timedOut: false)
             }
-            #expect(arguments == ["-nP", "-F", "pcfan"] + (directory ? [] : ["--", expectedPath]))
+            let expectedSelection: [String]
+            if directory {
+                if let mountPoint = DiskUtility.mountedVolumePath(containing: URL(fileURLWithPath: expectedPath)) {
+                    expectedSelection = ["+f", "--", mountPoint]
+                } else {
+                    expectedSelection = []
+                }
+            } else {
+                expectedSelection = ["--", expectedPath]
+            }
+            #expect(arguments == ["-nP", "-F", "pcfan"] + expectedSelection)
             #expect(timeout == 30)
             return result
         }
@@ -210,8 +220,15 @@ struct DataOperationSafetyTests {
                                           standardError: Data(),
                                           timedOut: false)
             }
-            // 探测必须带 n 字段，否则拿不到路径，也就没法按目标目录过滤。
-            #expect(arguments == ["-nP", "-F", "pcfan"])
+            // 探测必须带 n 字段，否则拿不到路径，也就没法按目标目录过滤；
+            // 普通目录优先按所在卷 `+f -- <mountPoint>` 限定范围，避免扫描无关挂载点。
+            let expectedSelection: [String]
+            if let mountPoint = DiskUtility.mountedVolumePath(containing: URL(fileURLWithPath: expectedPath)) {
+                expectedSelection = ["+f", "--", mountPoint]
+            } else {
+                expectedSelection = []
+            }
+            #expect(arguments == ["-nP", "-F", "pcfan"] + expectedSelection)
             return ShellCommandResult(status: 0,
                                       standardOutput: Data(output.utf8),
                                       standardError: Data(),
@@ -261,6 +278,7 @@ struct DataOperationSafetyTests {
         n/tmp/outside.bin
         """
         struct SnapshotRunner: ShellCommandRunning {
+            let rootPath: String
             let output: String
             func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
                 if executable == "/bin/ps" {
@@ -270,14 +288,20 @@ struct DataOperationSafetyTests {
                 if arguments == ["-nP", "-U", "-F", "pcftan"] {
                     return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data(), timedOut: false)
                 }
-                #expect(arguments == ["-nP", "-F", "pcfan"])
+                let expectedSelection: [String]
+                if let mountPoint = DiskUtility.mountedVolumePath(containing: URL(fileURLWithPath: rootPath)) {
+                    expectedSelection = ["+f", "--", mountPoint]
+                } else {
+                    expectedSelection = []
+                }
+                #expect(arguments == ["-nP", "-F", "pcfan"] + expectedSelection)
                 #expect(timeout == 30)
                 let warning = "lsof: WARNING: can\u{27}t stat(/private/var/other): Permission denied\n"
                 return ShellCommandResult(status: 0, standardOutput: Data(output.utf8),
                                           standardError: Data(warning.utf8), timedOut: false)
             }
         }
-        let safety = DataOperationSafety(runner: SnapshotRunner(output: output))
+        let safety = DataOperationSafety(runner: SnapshotRunner(rootPath: root.path, output: output))
         let writers = try await safety.detectWriterProcesses(at: root)
         #expect(writers.map(\.pid) == [4242])
         do {
@@ -287,6 +311,42 @@ struct DataOperationSafetyTests {
             #expect(path == root.path)
             #expect(processes.map(\.pid) == [4242])
         }
+    }
+
+    @Test("按目录过滤快照时识别 /System/Volumes/Data firmlink 等价路径，无描述符异常输出仍保守拦截")
+    func filteredSnapshotMatchesDataVolumeFirmlinkAndFailsClosedOnTruncatedProcess() {
+        let output = """
+        p2020
+        cFirmlinkWriter
+        f7
+        aw
+        n/System/Volumes/Data/Users/alice/Project/data.bin
+        p3030
+        cUnrelated
+        f7
+        aw
+        n/System/Volumes/Data/Users/alice/Other/data.bin
+        """
+        let matchedFromLogical = DataOperationSafety.writerProcesses(
+            in: output, ownPID: 123, under: "/Users/alice/Project"
+        )
+        #expect(matchedFromLogical.map(\.pid) == [2020])
+
+        let logicalOutput = """
+        p4040
+        cLogicalWriter
+        f8
+        aw
+        n/Users/alice/Project/db.sqlite
+        """
+        let matchedFromDataVolume = DataOperationSafety.writerProcesses(
+            in: logicalOutput, ownPID: 123, under: "/System/Volumes/Data/Users/alice/Project"
+        )
+        #expect(matchedFromDataVolume.map(\.pid) == [4040])
+
+        // 缺少 f 描述符行的异常/截断进程记录保持保守失败关闭，避免漏报占用者。
+        let truncated = DataOperationSafety.writerProcesses(in: "p1010\n", ownPID: 123, under: "/Users/alice/Project")
+        #expect(truncated.map(\.pid) == [1010])
     }
 
     @Test("探测接口排除卷根系统目录警告后仍可返回正常结果或真实写入者")

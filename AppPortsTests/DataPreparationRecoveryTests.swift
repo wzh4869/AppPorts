@@ -324,7 +324,7 @@ struct DataPreparationRecoveryTests {
             if let busyPath, arguments == ["-nP", "-U", "-F", "pcftan"] {
                 return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data(), timedOut: false)
             }
-            if let busyPath, arguments == ["-nP", "-F", "pcfan"] {
+            if let busyPath, arguments.starts(with: ["-nP", "-F", "pcfan"]), !arguments.contains(busyPath) {
                 let output = "p999999\ncWriter\nf3\naw\nn" + busyPath + "/resource\n"
                 return ShellCommandResult(status: 0, standardOutput: Data(output.utf8), standardError: Data(), timedOut: false)
             }
@@ -614,6 +614,114 @@ struct DataPreparationRecoveryTests {
         let active = mount ? fixture.local : fixture.external.appendingPathComponent("Payload")
         #expect(try DataPathIdentity.capture(active, volumeUUID: mount ? pending.createdVolumeUUID : nil).matchesFilesystemObject(identity))
         #expect(fixture.runner.commands(prefix: ["apfs", "addVolume"]) == creations)
+    }
+
+    @Test("Symlink migrateAndComplete resumes an interrupted preparation without self-deadlock")
+    func symlinkMigrateAndCompleteResumesWithoutDeadlock() async throws {
+        let fixture = try Fixture(mount: false)
+        defer { fixture.remove() }
+        let pending = try await fixture.interruptMigration()
+        #expect(pending.isPreparationRecoverable)
+        #expect(pending.sourceBaseline != nil)
+
+        let result = try await fixture.dataMover().migrateAndComplete(
+            item: fixture.item, to: fixture.external, progressHandler: nil
+        )
+        #expect(result.cleanupWarning == nil)
+        #expect(try fixture.store.transfers().isEmpty)
+        let destination = fixture.external.appendingPathComponent("Payload")
+        #expect(try FileManager.default.destinationOfSymbolicLink(atPath: fixture.local.path) == destination.path)
+        #expect(try String(contentsOf: destination.appendingPathComponent("a.txt"), encoding: .utf8) == "first")
+        #expect(try String(contentsOf: destination.appendingPathComponent("b.txt"), encoding: .utf8) == "second")
+    }
+
+    @Test("Symlink preparation resume refuses to write into an unverified parent when preparationParentIdentity is missing")
+    func symlinkResumeRejectsMissingParentIdentity() async throws {
+        let fixture = try Fixture(mount: false)
+        defer { fixture.remove() }
+        let pending = try await fixture.interruptMigration()
+        let candidate = URL(fileURLWithPath: try #require(pending.preparationPath))
+        try fixture.removeRecordedField("preparationParentIdentity")
+        // Remove the partial candidate to prove resumePreparationCopy does not
+        // fall through to TreeCopySession.copy into an unverified parent.
+        try? FileManager.default.removeItem(at: candidate)
+
+        let cold = ContainerMountStore(fileURL: fixture.ledger)
+        await #expect(throws: (any Error).self) {
+            _ = try await fixture.dataMover(store: cold).resumeVerifiedTransfer(
+                operationID: pending.operationID, progressHandler: nil
+            )
+        }
+        #expect(!FileManager.default.fileExists(atPath: candidate.path))
+    }
+
+    @Test("Symlink resume succeeds even if st_dev changed across remount or reboot")
+    func symlinkResumeHandlesDeviceNumberChangeAcrossReboot() async throws {
+        let fixture = try Fixture(mount: false)
+        defer { fixture.remove() }
+        let pending = try await fixture.interruptMigration()
+        #expect(pending.sourceIdentity.volumeUUID != nil)
+        #expect(pending.destinationIdentity?.volumeUUID != nil)
+        try fixture.rewriteJournal { _, transfers in
+            if var sourceIdentity = transfers[0]["sourceIdentity"] as? [String: Any],
+               let device = sourceIdentity["device"] as? UInt64 {
+                sourceIdentity["device"] = device ^ 0x100
+                transfers[0]["sourceIdentity"] = sourceIdentity
+            }
+            if var destinationIdentity = transfers[0]["destinationIdentity"] as? [String: Any],
+               let device = destinationIdentity["device"] as? UInt64 {
+                destinationIdentity["device"] = device ^ 0x200
+                transfers[0]["destinationIdentity"] = destinationIdentity
+            }
+        }
+        let cold = ContainerMountStore(fileURL: fixture.ledger)
+        let warning = try await fixture.dataMover(store: cold).resumeVerifiedTransfer(
+            operationID: pending.operationID, progressHandler: nil
+        )
+        #expect(warning == nil)
+        #expect(try cold.transfers().isEmpty)
+        let destination = fixture.external.appendingPathComponent("Payload")
+        #expect(try String(contentsOf: destination.appendingPathComponent("a.txt"), encoding: .utf8) == "first")
+        #expect(try String(contentsOf: destination.appendingPathComponent("b.txt"), encoding: .utf8) == "second")
+    }
+
+    @Test("Mount migration copy failure defers background deletion and explicit retry resumes the existing volume")
+    func mountMigrationFailureDefersBackgroundDeletionAndExplicitRetryResumes() async throws {
+        let writer = FaultWriter()
+        let fixture = try Fixture(mount: true, writer: writer)
+        defer { fixture.remove() }
+        // Fail right after destination claim (during the final verified-baseline save)
+        // with a non-cancellation I/O error through foreground migrateAndComplete.
+        writer.rejectNext(field: "baseline")
+        await #expect(throws: ContainerVolumeMigrator.AutomaticRecoveryError.self) {
+            _ = try await fixture.mountMover().migrateAndComplete(
+                item: fixture.item, externalRootURL: fixture.external,
+                appName: "Fixture", bundleIdentifier: nil, progressHandler: nil
+            )
+        }
+        let pending = try #require(try fixture.store.transfers().first)
+        #expect(pending.cleanupDisposition == .deferred)
+        #expect(pending.needsAttention)
+        #expect(!pending.needsAutomaticCompletion)
+        let addVolumeCount = fixture.runner.commands(prefix: ["apfs", "addVolume"]).count
+        #expect(addVolumeCount == 1)
+
+        // Background automatic maintenance must NOT delete the preserved partial volume.
+        let cold = ContainerMountStore(fileURL: fixture.ledger)
+        _ = await fixture.mountMover(store: cold).performAutomaticMaintenance()
+        #expect(try cold.transfer(operationID: pending.operationID) != nil)
+        #expect(fixture.runner.commands(prefix: ["apfs", "deleteVolume"]).isEmpty)
+
+        // Explicit retry clears .deferred and resumes without creating a second APFS volume.
+        let retryWarnings = await OperationMaintenance.retryDataTransfer(
+            pending.operationID, store: cold, migrator: fixture.mountMover(store: cold),
+            mover: fixture.dataMover(store: cold)
+        )
+        #expect(retryWarnings.isEmpty)
+        #expect(try cold.transfers().isEmpty)
+        #expect(fixture.runner.commands(prefix: ["apfs", "addVolume"]).count == addVolumeCount)
+        #expect(try String(contentsOf: fixture.local.appendingPathComponent("a.txt"), encoding: .utf8) == "first")
+        #expect(try String(contentsOf: fixture.local.appendingPathComponent("b.txt"), encoding: .utf8) == "second")
     }
 
     @Test("A noowners restore partial can cancel or restart without leaving temporary ownership options", arguments: [false, true])

@@ -1091,43 +1091,46 @@ final class ContainerMountStore: @unchecked Sendable {
     }
 
     private func load(validateState: Bool = true, using validation: BaselineValidation = BaselineValidation()) throws -> Document {
-        // fileExists follows links and conflates missing state with unreadable
-        // state. An existing broken link must never authorize a fresh document.
-        let descriptor = open(fileURL.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
-        if descriptor < 0 {
-            guard errno == ENOENT else { throw StoreError.unreadable }
-            var parent = fileURL.deletingLastPathComponent()
-            while true {
-                var info = stat()
-                if lstat(parent.path, &info) == 0 {
-                    guard info.st_mode & S_IFMT == S_IFDIR else { throw StoreError.unreadable }
-                    return Document()
-                }
-                guard errno == ENOENT, parent.path != "/" else { throw StoreError.unreadable }
-                parent.deleteLastPathComponent()
-            }
-        }
-        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-        defer { try? handle.close() }
-        var identity = stat()
-        guard fstat(descriptor, &identity) == 0, identity.st_mode & S_IFMT == S_IFREG else {
-            throw StoreError.unreadable
-        }
+        let sidecar = self.baselineSidecar()
         do {
-            let data = try handle.readToEnd() ?? Data()
-            let decoder = PropertyListDecoder()
-            var document: Document
-            if let legacy = try? decoder.decode([ContainerMountRecord].self, from: data) {
-                document = Document(mounts: legacy)
-            } else {
-                document = try decoder.decode(Document.self, from: data)
+            return try sidecar.withSharedReadLock {
+                // fileExists follows links and conflates missing state with unreadable
+                // state. An existing broken link must never authorize a fresh document.
+                let descriptor = open(fileURL.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+                if descriptor < 0 {
+                    guard errno == ENOENT else { throw StoreError.unreadable }
+                    var parent = fileURL.deletingLastPathComponent()
+                    while true {
+                        var info = stat()
+                        if lstat(parent.path, &info) == 0 {
+                            guard info.st_mode & S_IFMT == S_IFDIR else { throw StoreError.unreadable }
+                            return Document()
+                        }
+                        guard errno == ENOENT, parent.path != "/" else { throw StoreError.unreadable }
+                        parent.deleteLastPathComponent()
+                    }
+                }
+                let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+                defer { try? handle.close() }
+                var identity = stat()
+                guard fstat(descriptor, &identity) == 0, identity.st_mode & S_IFMT == S_IFREG else {
+                    throw StoreError.unreadable
+                }
+                let data = try handle.readToEnd() ?? Data()
+                let decoder = PropertyListDecoder()
+                var document: Document
+                if let legacy = try? decoder.decode([ContainerMountRecord].self, from: data) {
+                    document = Document(mounts: legacy)
+                } else {
+                    document = try decoder.decode(Document.self, from: data)
+                }
+                if document.schemaVersion < 15, self.containsBaselineReference(in: document) {
+                    throw StoreError.unreadable
+                }
+                try self.hydrateBaselines(in: &document, sidecar: sidecar)
+                if validateState { try validate(document, using: validation) }
+                return document
             }
-            if document.schemaVersion < 15, self.containsBaselineReference(in: document) {
-                throw StoreError.unreadable
-            }
-            try self.hydrateBaselines(in: &document, sidecar: self.baselineSidecar())
-            if validateState { try validate(document, using: validation) }
-            return document
         } catch let error as StoreError { throw error }
         catch { throw StoreError.unreadable }
     }
@@ -1176,7 +1179,7 @@ final class ContainerMountStore: @unchecked Sendable {
     }
 
     private func hydrateBaselines(in document: inout Document, sidecar: TransferBaselineSidecar) throws {
-        var cache: [Data: Data] = [:]
+        var cache: [TransferBaselineSidecar.Reference: Data] = [:]
         for index in document.transfers.indices {
             try forEachBaseline(in: &document.transfers[index]) { value in
                 value = try sidecar.materialize(value, cache: &cache)

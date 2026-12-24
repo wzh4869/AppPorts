@@ -265,10 +265,16 @@ struct DataOperationSafety: Sendable {
             usesOpenFileSnapshot = false
         } else if directory {
             // `lsof +D` recursively walks the whole tree before reporting
-            // anything; a very large directory can block for minutes. Take one
-            // bounded system-wide open-file snapshot and filter in memory.
+            // anything; a very large directory can block for minutes. Scope the
+            // non-recursive snapshot to the target's containing volume with
+            // `+f -- <mountPoint>` so unrelated hung network/FUSE mounts are
+            // never touched, then filter to the target directory in memory.
             wholeVolumeMountPoint = nil
-            selection = []
+            if let mountPoint = DiskUtility.mountedVolumePath(containing: inspected) {
+                selection = ["+f", "--", mountPoint]
+            } else {
+                selection = []
+            }
             timeout = 30
             usesOpenFileSnapshot = true
         } else {
@@ -509,9 +515,14 @@ struct DataOperationSafety: Sendable {
             filterRoot = nil
             usesOpenFileSnapshot = false
         } else if directory {
-            // +D walks the tree before reporting any open handles. Use one
-            // non-recursive lsof snapshot and match the target path in process.
-            selection = []
+            // +D walks the tree before reporting any open handles. Scope the
+            // non-recursive lsof snapshot to the containing volume with `+f`
+            // (avoiding unrelated hung mounts) and match the target path in process.
+            if let mountPoint = DiskUtility.mountedVolumePath(containing: url) {
+                selection = ["+f", "--", mountPoint]
+            } else {
+                selection = []
+            }
             timeout = 30
             filterRoot = url.path
             usesOpenFileSnapshot = true
@@ -938,6 +949,22 @@ struct DataOperationSafety: Sendable {
                 } else if path == "/private" + prefix || path.hasPrefix("/private" + prefix + "/") {
                     append(String(path.dropFirst("/private".count)))
                 }
+            }
+        }
+        // macOS firmlinks `/Users`, `/Applications`, `/private/var`, etc. onto
+        // `/System/Volumes/Data`. `lsof +f -- /System/Volumes/Data` may report
+        // either spelling depending on how the process opened the path.
+        let dataVolumePrefix = "/System/Volumes/Data"
+        let current = roots
+        for path in current {
+            if path == dataVolumePrefix {
+                append("/")
+            } else if path.hasPrefix(dataVolumePrefix + "/") {
+                append(String(path.dropFirst(dataVolumePrefix.count)))
+            } else if path.hasPrefix("/"), path != "/",
+                      !path.hasPrefix("/Volumes/"), path != "/Volumes",
+                      !path.hasPrefix("/System/Volumes/") {
+                append(dataVolumePrefix + path)
             }
         }
         return roots

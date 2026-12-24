@@ -24,12 +24,14 @@ actor TreeCopySession {
     struct ResumeState: Sendable {
         let baseline: TreeCopySnapshot
         let partialEntries: [String: TreeCopySnapshot.Entry]
+        let sourceVolumeUUID: String?
 
-        init(baseline: TreeCopySnapshot, partial: TreeCopySnapshot? = nil) {
+        init(baseline: TreeCopySnapshot, partial: TreeCopySnapshot? = nil, sourceVolumeUUID: String? = nil) {
             self.baseline = baseline
             var entries: [String: TreeCopySnapshot.Entry] = [:]
             for entry in partial?.entries ?? [] { entries[entry.path] = entry }
             partialEntries = entries
+            self.sourceVolumeUUID = sourceVolumeUUID
         }
     }
 
@@ -147,10 +149,22 @@ actor TreeCopySession {
         }
         var baseline: TreeCopySnapshot
         var resumeEntries: [String: TreeCopySnapshot.Entry]?
+        var liveSourceDevice: Int32?
         if let resume {
             baseline = resume.baseline
             if let legacyRootOwnership, baseline.restoredRootOwnership != legacyRootOwnership {
                 throw TreeCopyError.unsupportedMetadata(source.path, details: "检查源端还原权限失败：旧挂载记录、当前用户或挂载点状态不符合还原条件。".localized)
+            }
+            if let sourceVolumeUUID = resume.sourceVolumeUUID {
+                guard UUID(uuidString: sourceVolumeUUID) != nil else {
+                    throw TreeCopyError.verificationFailed(source.path)
+                }
+                try Self.requireVolumeUUID(sourceVolumeUUID, at: source)
+                var rootInfo = stat()
+                guard lstat(source.path, &rootInfo) == 0 else {
+                    throw Self.posix(source.path, syscall: "lstat")
+                }
+                liveSourceDevice = rootInfo.st_dev
             }
             resumeEntries = resume.partialEntries
         } else {
@@ -189,7 +203,7 @@ actor TreeCopySession {
         }
         let context = CopyContext(snapshot: baseline, source: source, destination: destination,
                                   created: destinationCreatedHandler, progress: report, extentSeek: extentSeek,
-                                  profile: profile, resumeEntries: resumeEntries)
+                                  profile: profile, resumeEntries: resumeEntries, liveSourceDevice: liveSourceDevice)
         await report?(FileCopier.Progress(copiedBytes: 0, totalBytes: baseline.logicalBytes, currentFile: source.lastPathComponent))
         try MigrationExecution.checkpoint()
         let sourceParent = try Descriptor.open(source.deletingLastPathComponent().path, flags: O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
@@ -290,16 +304,14 @@ actor TreeCopySession {
     nonisolated static func partialCopySnapshot(at root: URL, source: URL,
                                                 against baseline: TreeCopySnapshot,
                                                 sourceVolumeUUID: String? = nil,
-                                                verifySourceContents: Bool = true,
-                                                permitsPartialHardlinks: Bool = false) throws -> TreeCopySnapshot {
+                                                verifySourceContents: Bool = true) throws -> TreeCopySnapshot {
         func verifySource() throws {
             if let sourceVolumeUUID {
                 try verifyUnchanged(at: source, against: baseline, expectedVolumeUUID: sourceVolumeUUID)
             } else { try verifyUnchanged(at: source, against: baseline) }
         }
         if verifySourceContents { try verifySource() }
-        let actual = try scan(canonicalRoot(root), exclusions: baseline.excludedRootEntries,
-                              permitsExternalFileHardlinks: permitsPartialHardlinks)
+        let actual = try scan(canonicalRoot(root), exclusions: baseline.excludedRootEntries)
         let expected = Dictionary(uniqueKeysWithValues: baseline.entries.map { ($0.path, baseline.destinationEntry($0)) })
         DataTransferSession.progress?.startTraversal(at: source)
         for entry in actual.entries {
@@ -833,6 +845,7 @@ actor TreeCopySession {
         let profile: TreeCopyProfile
         let totalLogicalBytes: Int64
         let resumeEntries: [String: TreeCopySnapshot.Entry]?
+        let liveSourceDevice: Int32?
         var isResuming: Bool { resumeEntries != nil }
         var hardlinks: [TreeCopySnapshot.Identity: String] = [:]
         /// Links that had to become independent copies on a filesystem without
@@ -845,7 +858,8 @@ actor TreeCopySession {
         init(snapshot: TreeCopySnapshot, source: URL, destination: URL,
              created: (@Sendable (DataPathIdentity) async throws -> Void)?, progress: FileCopier.ProgressHandler?,
              extentSeek: @escaping ExtentSeek, profile: TreeCopyProfile,
-             resumeEntries: [String: TreeCopySnapshot.Entry]? = nil) {
+             resumeEntries: [String: TreeCopySnapshot.Entry]? = nil,
+             liveSourceDevice: Int32? = nil) {
             self.snapshot = snapshot
             index = SnapshotIndex(snapshot.entries)
             self.source = source
@@ -857,6 +871,7 @@ actor TreeCopySession {
             destinationIgnoresOwnership = snapshot.ownershipCompatibility?.destinationIgnoresOwnership == true
             totalLogicalBytes = snapshot.logicalBytes
             self.resumeEntries = resumeEntries
+            self.liveSourceDevice = liveSourceDevice
         }
 
         /// Workers share only immutable values. Their mutable counters and link
@@ -873,6 +888,7 @@ actor TreeCopySession {
             destinationIgnoresOwnership = context.destinationIgnoresOwnership
             totalLogicalBytes = context.totalLogicalBytes
             resumeEntries = context.resumeEntries
+            liveSourceDevice = context.liveSourceDevice
         }
     }
 
@@ -969,9 +985,17 @@ actor TreeCopySession {
         if let existing, existing.kind != entry.kind {
             throw TreeCopyError.verificationFailed(path)
         }
-        let sourceFD = try openNode(parent: sourceParent, name: sourceName, expectedDevice: entry.identity.device, diagnosticPath: itemPath)
-        guard identity(try status(sourceFD.value)) == entry.identity else {
-            throw TreeCopyError.sourceChanged(itemPath)
+        let expectedSourceDevice = context.liveSourceDevice ?? entry.identity.device
+        let sourceFD = try openNode(parent: sourceParent, name: sourceName, expectedDevice: expectedSourceDevice, diagnosticPath: itemPath)
+        let liveSourceIdentity = identity(try status(sourceFD.value))
+        if let liveDevice = context.liveSourceDevice {
+            guard liveSourceIdentity.device == liveDevice, liveSourceIdentity.inode == entry.identity.inode else {
+                throw TreeCopyError.sourceChanged(itemPath)
+            }
+        } else {
+            guard liveSourceIdentity == entry.identity else {
+                throw TreeCopyError.sourceChanged(itemPath)
+            }
         }
         let targetFD: Descriptor
         switch entry.kind {
@@ -1093,12 +1117,13 @@ actor TreeCopySession {
                 guard existing.size >= 0, existing.size <= entry.size else {
                     throw TreeCopyError.verificationFailed(path)
                 }
-                targetFD = try Descriptor.openAt(targetParent, targetName, flags: O_RDWR | O_NOFOLLOW, diagnosticPath: itemPath)
-                let info = try status(targetFD.value)
-                guard info.st_mode & S_IFMT == S_IFREG, identity(info) == existing.identity else {
-                    throw TreeCopyError.verificationFailed(path)
-                }
-                startOffset = existing.size == entry.size ? nil : existing.size
+                targetFD = try openExistingDestinationFileForResume(
+                    parent: targetParent, name: targetName, existing: existing,
+                    path: itemPath, context: context)
+                // Even when existing.size == entry.size, invoke copyData for
+                // non-empty files so sparse holes interrupted around ftruncate
+                // are still normalized without rewriting verified data extents.
+                startOffset = entry.size > 0 ? existing.size : nil
             } else {
                 targetFD = try Descriptor.openAt(targetParent, targetName, flags: O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW, mode: 0o600, diagnosticPath: itemPath)
                 startOffset = 0
@@ -1150,6 +1175,47 @@ actor TreeCopySession {
         try applyMetadata(entry, fd: targetFD.value, ownership: context.destinationIgnoresOwnership ? .unchanged : .required,
                           profile: context.profile)
         await context.progress?(FileCopier.Progress(copiedBytes: context.copiedBytes, totalBytes: context.totalLogicalBytes, currentFile: targetName))
+    }
+
+    /// Re-open an existing destination regular file during resume. Files that
+    /// already received read-only POSIX modes (e.g., 0444 in `.git/objects`) or
+    /// restrictive ACLs before interruption are safely unlocked via an anchored
+    /// read-only descriptor after proving inode identity, and `applyMetadata`
+    /// restores their exact final mode and ACL afterwards.
+    nonisolated private static func openExistingDestinationFileForResume(
+        parent: Int32, name: String, existing: TreeCopySnapshot.Entry,
+        path: String, context: CopyContext
+    ) throws -> Descriptor {
+        let initial = try POSIXRetry.callInt32(checkpoint: retryCheckpoint) {
+            openat(parent, name, O_RDWR | O_NOFOLLOW | O_CLOEXEC)
+        }
+        if initial >= 0 {
+            let descriptor = Descriptor(initial)
+            let info = try status(descriptor.value)
+            guard info.st_mode & S_IFMT == S_IFREG, identity(info) == existing.identity else {
+                throw TreeCopyError.verificationFailed(path)
+            }
+            return descriptor
+        }
+        guard errno == EACCES else { throw posix(path, syscall: "openat") }
+        let readOnly = try Descriptor.openAt(parent, name, flags: O_RDONLY | O_NOFOLLOW, diagnosticPath: path)
+        let roInfo = try status(readOnly.value)
+        guard roInfo.st_mode & S_IFMT == S_IFREG, identity(roInfo) == existing.identity else {
+            throw TreeCopyError.verificationFailed(path)
+        }
+        try validateFlags(roInfo, path: path, descriptor: parent, child: name)
+        try requireOwnership(fd: readOnly.value, path: path, allowingIgnored: context.destinationIgnoresOwnership)
+        try setACL(nil, fd: readOnly.value, path: path, profile: context.profile)
+        let unlockedMode = (roInfo.st_mode & 0o7777) | 0o600
+        guard try POSIXRetry.callInt32(checkpoint: retryCheckpoint, { fchmod(readOnly.value, unlockedMode) }) == 0 else {
+            throw posix(path, syscall: "fchmod")
+        }
+        let writable = try Descriptor.openAt(parent, name, flags: O_RDWR | O_NOFOLLOW, diagnosticPath: path)
+        let rwInfo = try status(writable.value)
+        guard rwInfo.st_mode & S_IFMT == S_IFREG, identity(rwInfo) == existing.identity else {
+            throw TreeCopyError.verificationFailed(path)
+        }
+        return writable
     }
 
     nonisolated private static func copyResourceFork(_ entry: TreeCopySnapshot.Entry,

@@ -1017,6 +1017,84 @@ struct DataTransferStoreTests {
         #expect(!FileManager.default.fileExists(atPath: urlB.path))
     }
 
+    @Test("Sidecar externalize self-heals a corrupted file and refreshes mtime on reuse")
+    func sidecarExternalizeSelfHealsAndRefreshesMtime() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("SidecarHeal-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let sidecar = TransferBaselineSidecar(plistURL: root.appendingPathComponent("state.plist"),
+            writeData: { data, url in try data.write(to: url, options: .atomic) })
+        let payload = Data(repeating: 0x55, count: TransferBaselineSidecar.inlineThreshold + 7)
+        let marker = try #require(try sidecar.externalize(payload))
+        let reference = try #require(TransferBaselineSidecar.reference(from: marker))
+        let url = sidecar.fileURL(for: reference.digest)
+
+        // Corrupt the sidecar in-place (same byte length) and verify externalize heals it.
+        var corrupt = try Data(contentsOf: url)
+        corrupt[0] ^= 0xFF
+        try corrupt.write(to: url)
+        TransferBaselineSidecar.resetCachesForTesting()
+        _ = try sidecar.externalize(payload)
+        var cache: [TransferBaselineSidecar.Reference: Data] = [:]
+        #expect(try sidecar.materialize(marker, cache: &cache) == payload)
+
+        // Age mtime past the grace period; reusing it via externalize must refresh mtime.
+        let oldDate = Date(timeIntervalSinceNow: -48 * 60 * 60)
+        try FileManager.default.setAttributes([.modificationDate: oldDate], ofItemAtPath: url.path)
+        _ = try sidecar.externalize(payload)
+        let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
+        let refreshed = try #require(attrs[.modificationDate] as? Date)
+        #expect(refreshed.timeIntervalSince(oldDate) > 3600)
+    }
+
+    @Test("Sidecar materialize cache validates byteCount as part of the key")
+    func sidecarMaterializeRejectsMismatchedByteCountOnCachedDigest() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("SidecarKey-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let sidecar = TransferBaselineSidecar(plistURL: root.appendingPathComponent("state.plist"),
+            writeData: { data, url in try data.write(to: url, options: .atomic) })
+        let payload = Data(repeating: 0x66, count: TransferBaselineSidecar.inlineThreshold + 3)
+        let validMarker = try #require(try sidecar.externalize(payload))
+        let validRef = try #require(TransferBaselineSidecar.reference(from: validMarker))
+        let forgedMarker = TransferBaselineSidecar.Reference(
+            byteCount: validRef.byteCount + 1, digest: validRef.digest
+        ).marker
+
+        var cache: [TransferBaselineSidecar.Reference: Data] = [:]
+        #expect(try sidecar.materialize(validMarker, cache: &cache) == payload)
+        #expect(throws: TransferBaselineSidecar.SidecarError.self) {
+            _ = try sidecar.materialize(forgedMarker, cache: &cache)
+        }
+    }
+
+    @Test("Sidecar GC skips deletion while a reader holds the shared read lock")
+    func sidecarCollectionSkipsWhileReaderHoldsSharedLock() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("SidecarLock-\(UUID())")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let sidecar = TransferBaselineSidecar(plistURL: root.appendingPathComponent("state.plist"),
+            writeData: { data, url in try data.write(to: url, options: .atomic) })
+        let payload = Data(repeating: 0x77, count: TransferBaselineSidecar.inlineThreshold + 1)
+        let marker = try #require(try sidecar.externalize(payload))
+        let reference = try #require(TransferBaselineSidecar.reference(from: marker))
+        let url = sidecar.fileURL(for: reference.digest)
+        let now = Date()
+        try FileManager.default.setAttributes(
+            [.modificationDate: now.addingTimeInterval(-7200)], ofItemAtPath: url.path
+        )
+
+        try sidecar.withSharedReadLock {
+            sidecar.removeUnreferenced(referencedDigests: [], retainingUnreferencedFor: 3600, now: now)
+            #expect(FileManager.default.fileExists(atPath: url.path))
+        }
+        sidecar.removeUnreferenced(referencedDigests: [], retainingUnreferencedFor: 3600, now: now)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
+    }
+
     private final class LockedErrors: @unchecked Sendable {
         private let lock = NSLock()
         private var values: [any Error] = []

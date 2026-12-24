@@ -92,15 +92,23 @@ actor DataDirMover {
             }
         }
         let path = item.path.standardizedFileURL.path
-        guard completingPaths.insert(path).inserted else { throw DataOperationSafety.Failure.occupied(path) }
-        defer { completingPaths.remove(path) }
-        if let pending = try store.transfers().first(where: {
-            $0.mode == .symlink && $0.direction == .migrate && $0.originalPath == path
-                && $0.isPreparationRecoverable && $0.sourceBaseline != nil && $0.rollbackCompletedAt == nil
-        }) {
+        let targetDestination = externalBaseURL
+            .appendingPathComponent(item.path.standardizedFileURL.lastPathComponent)
+            .standardizedFileURL.path
+        if !completingPaths.contains(path),
+           let pending = try store.transfers().first(where: {
+               $0.mode == .symlink && $0.direction == .migrate && $0.originalPath == path
+                   && $0.destinationPath == targetDestination
+                   && $0.isPreparationRecoverable && $0.sourceBaseline != nil && $0.rollbackCompletedAt == nil
+           }) {
+            if pending.cleanupDisposition == .deferred {
+                try store.setCleanupDisposition(nil, expected: pending)
+            }
             let warning = try await resumeVerifiedTransfer(operationID: pending.operationID, progressHandler: progressHandler)
             return CompletionResult(cleanupWarning: warning)
         }
+        guard completingPaths.insert(path).inserted else { throw DataOperationSafety.Failure.occupied(path) }
+        defer { completingPaths.remove(path) }
         try await completePreviousRestoreIfNeeded(item: item, externalBaseURL: externalBaseURL, progressHandler: progressHandler)
         let operationID = try await migrateRetainingOriginal(item: item, to: externalBaseURL, expectedRoot: expectedRoot, progressHandler: progressHandler)
         return await completeSuccessfulTransfer(operationID: operationID, direction: .migrate, progressHandler: progressHandler)
@@ -658,57 +666,91 @@ actor DataDirMover {
         guard expected.isPreparationRecoverable, expected.mode == .symlink, expected.direction == .migrate,
               expected.preparationRemovalBaseline == nil,
               expected.activePath == expected.originalPath, let encoded = expected.sourceBaseline,
-              let preparationPath = expected.preparationPath, let backupPath = expected.backupPath else { return .notApplicable }
+              let preparationPath = expected.preparationPath,
+              let parentIdentity = expected.preparationParentIdentity,
+              let backupPath = expected.backupPath else { return .notApplicable }
         let source = try preparationSource(expected, verifyContents: false)
         let destination = URL(fileURLWithPath: expected.destinationPath).standardizedFileURL
         let candidate = destination.deletingLastPathComponent()
             .appendingPathComponent(".appports-copy-\(expected.operationID.uuidString)").standardizedFileURL
         guard preparationPath == candidate.path else { return .notApplicable }
+        let candidateParent = candidate.deletingLastPathComponent()
+        guard try !entryExists(destination) else {
+            throw DataOperationSafety.Failure.conflict(destination.path)
+        }
+        try requireIdentity(candidateParent, parentIdentity)
+        if let destinationVolumeUUID = expected.destinationVolumeUUID {
+            try requireDestinationVolume(at: candidateParent, expected: destinationVolumeUUID)
+        }
         let baseline = try PropertyListDecoder().decode(TreeCopySnapshot.self, from: encoded)
+        let local = URL(fileURLWithPath: expected.originalPath)
+        var item = DataDirItem(name: local.lastPathComponent, path: local,
+            type: DataDirType(rawValue: expected.dataDirType) ?? .custom, priority: .recommended,
+            description: "", associatedAppName: expected.appName, associatedBundleIdentifier: expected.bundleIdentifier)
+        item.managesExternalSlotDirectory = !CustomDirConfig.matchesSavedConfig(
+            localPath: local, destinationPath: destination)
+        let identifier = try launchIdentifier(for: item)
+        try await safety.requireNoKnownWriters(at: source, bundleIdentifier: identifier)
+        _ = try preparationSource(expected, verifyContents: false)
+        guard try !entryExists(destination) else {
+            throw DataOperationSafety.Failure.conflict(destination.path)
+        }
+        try requireIdentity(candidateParent, parentIdentity)
+        if let destinationVolumeUUID = expected.destinationVolumeUUID {
+            try requireDestinationVolume(at: candidateParent, expected: destinationVolumeUUID)
+        }
         var partial: TreeCopySnapshot?
         if try entryExists(candidate) {
-            if let parent = expected.preparationParentIdentity {
-                guard try DataPathIdentity.capture(candidate.deletingLastPathComponent()).matchesFilesystemObject(parent) else {
-                    throw DataOperationSafety.Failure.conflict(candidate.path)
-                }
+            guard !isSymbolicLink(at: candidate), !DiskUtility.isMountPoint(candidate),
+                  let identity = expected.destinationIdentity else {
+                throw DataOperationSafety.Failure.conflict(candidate.path)
             }
-            if let identity = expected.destinationIdentity {
-                guard try DataPathIdentity.capture(candidate).matchesFilesystemObject(identity) else {
-                    throw DataOperationSafety.Failure.conflict(candidate.path)
-                }
+            try requireIdentity(candidate, identity)
+            guard try !entryExists(markerURL(for: candidate)) else {
+                throw DataOperationSafety.Failure.conflict(candidate.path)
             }
             await progressHandler?(.init(copiedBytes: 0, totalBytes: baseline.logicalBytes,
                 currentFile: "重试".localized,
                 showsByteProgress: true, stage: .recovering))
             do {
                 partial = try TreeCopySession.partialCopySnapshot(at: candidate, source: source, against: baseline,
-                    sourceVolumeUUID: expected.sourceIdentity.volumeUUID, verifySourceContents: false,
-                    permitsPartialHardlinks: true)
+                    sourceVolumeUUID: expected.sourceIdentity.volumeUUID, verifySourceContents: false)
             } catch {
                 // A changed or unknown candidate is not safe to resume; fall back
                 // to the existing cancel/restart path that preserves or retires it.
                 return .notApplicable
             }
+        } else if expected.destinationIdentity != nil {
+            // A previously claimed candidate disappeared unexpectedly; hand off
+            // to the strict cancel/recovery path instead of silently recreating it.
+            return .notApplicable
         }
         let store = self.store
         let operationID = expected.operationID
+        let recordedDestinationIdentity = expected.destinationIdentity
         do {
+            var activeTransfer = expected
+            if activeTransfer.phase == .preparing {
+                activeTransfer.phase = .copying
+                try store.updateTransfer(activeTransfer)
+            }
             let copied = try await TreeCopySession().copy(from: source, to: candidate,
                 excludingRootEntries: [managedLinkMarkerFileName], finalDestination: destination,
                 verifySourceAfterCopy: false, verifyDestinationAfterCopy: false,
                 preparedHandler: nil,
                 destinationCreatedHandler: { identity in
+                    if let existing = recordedDestinationIdentity {
+                        guard identity.matchesFilesystemObject(existing) else {
+                            throw DataOperationSafety.Failure.conflict(candidate.path)
+                        }
+                        return
+                    }
                     try store.claimCopyDestination(operationID: operationID, identity: identity)
                 }, progressHandler: progressHandler,
-                resume: TreeCopySession.ResumeState(baseline: baseline, partial: partial))
-            let local = URL(fileURLWithPath: expected.originalPath)
-            var item = DataDirItem(name: local.lastPathComponent, path: local,
-                type: DataDirType(rawValue: expected.dataDirType) ?? .custom, priority: .recommended,
-                description: "", associatedAppName: expected.appName, associatedBundleIdentifier: expected.bundleIdentifier)
-            item.managesExternalSlotDirectory = !CustomDirConfig.matchesSavedConfig(
-                localPath: local, destinationPath: destination)
-            let identifier = try launchIdentifier(for: item)
-            let id = try await completeSymlinkMigrationAfterCopy(expected, baseline: copied, item: item,
+                resume: TreeCopySession.ResumeState(
+                    baseline: baseline, partial: partial,
+                    sourceVolumeUUID: expected.sourceIdentity.volumeUUID))
+            let id = try await completeSymlinkMigrationAfterCopy(activeTransfer, baseline: copied, item: item,
                 source: source, destination: destination, candidate: candidate,
                 backup: URL(fileURLWithPath: backupPath), bundleIdentifier: identifier,
                 sourceType: nil, progressHandler: progressHandler)
@@ -740,7 +782,7 @@ actor DataDirMover {
         try await safety.requireNoKnownWriters(at: source, bundleIdentifier: bundleIdentifier)
         try requireIdentity(source, transfer.sourceIdentity)
         try requireMarker(at: source, for: source, type: item.type, allowOwned: false)
-        try TreeCopySession.verifyUnchanged(at: source, against: baseline)
+        try verifySourceUnchanged(source, identity: transfer.sourceIdentity, baseline: baseline)
         try TreeCopySession.verifyCopy(at: candidate, against: baseline, purpose: .beforeSwitch)
         try safety.requireToolDirectoryParent(at: source, sourceType: sourceType)
         transfer.baseline = try PropertyListEncoder().encode(baseline)
@@ -763,7 +805,7 @@ actor DataDirMover {
         await progressHandler?(.init(copiedBytes: baseline.logicalBytes, totalBytes: baseline.logicalBytes,
             currentFile: "正在创建符号链接...".localized, showsByteProgress: false, stage: .switching))
         try requireMarker(at: backup, for: source, type: item.type, allowOwned: false)
-        try TreeCopySession.verifyUnchanged(at: backup, against: baseline)
+        try verifySourceUnchanged(backup, identity: transfer.sourceIdentity, baseline: baseline)
         do { try createSymbolicLink(at: source, withDestinationURL: destination) }
         catch {
             // The backup is still complete; never overwrite a competing entry during rollback.
@@ -2016,6 +2058,14 @@ actor DataDirMover {
         }
         if try fileManager.contentsOfDirectory(atPath: staging.path).isEmpty { try removeEntry(at: staging) }
         try syncDirectory(at: local.deletingLastPathComponent())
+    }
+
+    private func verifySourceUnchanged(_ root: URL, identity: DataPathIdentity, baseline: TreeCopySnapshot) throws {
+        if let volumeUUID = identity.volumeUUID {
+            try TreeCopySession.verifyUnchanged(at: root, against: baseline, expectedVolumeUUID: volumeUUID)
+        } else {
+            try TreeCopySession.verifyUnchanged(at: root, against: baseline)
+        }
     }
 
     private func verifyRetainedTree(_ root: URL, identity: DataPathIdentity, baseline: TreeCopySnapshot) throws {

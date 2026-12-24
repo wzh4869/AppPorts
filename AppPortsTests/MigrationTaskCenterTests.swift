@@ -711,9 +711,55 @@ struct MigrationTaskCenterTests {
         #expect(job.status == .completed)
     }
 
+    @Test("preflight 在获取全局 OperationLock 之前运行，且取消不会误判为失败")
+    func preflightRunsBeforeAcquiringOperationLock() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let externalLock = OperationLock(fileURL: fixture.lockURL, writerAdmissionCheck: {})
+        #expect(await externalLock.acquire(timeout: 2))
+
+        let preflightStarted = AsyncGate()
+        let operationStarted = AsyncGate()
+        let id = fixture.center.submit(
+            title: "目录迁移",
+            category: .directories,
+            resources: fixture.resources,
+            preflight: { progress in
+                progress.begin(.preparing, detail: "正在检查…")
+                await preflightStarted.open()
+            },
+            operation: { _ in
+                await operationStarted.open()
+                return nil
+            }
+        )
+        let job = try #require(fixture.center.jobs.first { $0.id == id })
+        // Preflight must run immediately even while externalLock holds OperationLock.
+        await preflightStarted.wait()
+        #expect(job.status == .running)
+        externalLock.release()
+        await operationStarted.wait()
+        let worker = try #require(job.worker)
+        await worker.value
+        #expect(job.status == .completed)
+
+        // Cancellation inside preflight marks the job .cancelled rather than .attention.
+        let cancelID = fixture.center.submit(
+            title: "目录迁移取消",
+            category: .directories,
+            resources: fixture.resources,
+            preflight: { _ in throw CancellationError() },
+            operation: { _ in return nil }
+        )
+        let cancelJob = try #require(fixture.center.jobs.first { $0.id == cancelID })
+        if let cancelWorker = cancelJob.worker { await cancelWorker.value }
+        #expect(cancelJob.status == .cancelled)
+    }
+
     @MainActor
     private struct Fixture {
         let root: URL
+        let lockURL: URL
         let history: MigrationTaskHistoryStore
         let state: AppOperationState
         let center: MigrationTaskCenter
@@ -724,9 +770,10 @@ struct MigrationTaskCenterTests {
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
             history = MigrationTaskHistoryStore(fileURL: root.appendingPathComponent("history.json"))
             state = AppOperationState(notificationCenter: NotificationCenter())
-            let lockURL = root.appendingPathComponent("operation.lock")
+            lockURL = root.appendingPathComponent("operation.lock")
+            let sharedLockURL = lockURL
             center = MigrationTaskCenter(historyStore: history, operationState: state,
-                makeOperationLock: { OperationLock(fileURL: lockURL, writerAdmissionCheck: {}) })
+                makeOperationLock: { OperationLock(fileURL: sharedLockURL, writerAdmissionCheck: {}) })
             resources = MigrationResources(paths: [root.appendingPathComponent("payload")])
         }
 
