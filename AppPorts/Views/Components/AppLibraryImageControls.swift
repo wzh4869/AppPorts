@@ -11,15 +11,69 @@ final class AppLibraryImageController: ObservableObject {
     private var attemptedRestore = false
     private let service: AppLibraryImageService
     private let defaults: UserDefaults
+    private let makeOperationLock: @Sendable () -> OperationLock
+    private let synchronizeAgent: @Sendable () async -> Void
 
-    init(defaults: UserDefaults = .standard, service: AppLibraryImageService = AppLibraryImageService()) {
+    init(
+        defaults: UserDefaults = .standard,
+        service: AppLibraryImageService = AppLibraryImageService(),
+        makeOperationLock: @escaping @Sendable () -> OperationLock = { OperationLock() },
+        synchronizeAgent: @escaping @Sendable () async -> Void = {
+            await ContainerMountAgentInstaller.synchronizeSelection()
+        }
+    ) {
         self.defaults = defaults
         self.service = service
+        self.makeOperationLock = makeOperationLock
+        self.synchronizeAgent = synchronizeAgent
         reloadRecord()
     }
 
     func reloadRecord() {
         record = AppLibraryImageRecovery.loadRecord(defaults: defaults)
+    }
+
+    /// Clears an orphaned library-image record when its drive is removed from
+    /// the multi-drive list. The existence probe runs in the bounded metadata
+    /// reader so an offline SMB mount cannot block the main actor or be mistaken
+    /// for a deleted image. Returns whether a stale record was removed.
+    @discardableResult
+    func removeStaleRecord(matching drive: RegisteredExternalDrive) async -> Bool {
+        guard !isWorking else { return false }
+        reloadRecord()
+        guard let record,
+              AppLibraryImageRecovery.recordMatchesDrive(record, drivePath: drive.path,
+                                                         driveVolumeUUID: drive.volumeUUID),
+              await imageAvailability(of: record) == .missing else { return false }
+        let cleared: Bool = await {
+            let lock = makeOperationLock()
+            guard await lock.acquire(timeout: OperationLock.appWaitTimeout) else { return false }
+            defer { lock.release() }
+            // Do not clear if another image operation started or the record changed
+            // while the bounded probe or lock wait ran.
+            guard !isWorking,
+                  self.record == record,
+                  AppLibraryImageRecovery.loadRecord(defaults: defaults) == record else { return false }
+            AppLibraryImageRecovery.clearRecord(defaults: defaults)
+            self.record = nil
+            AppLogger.shared.logContext("已清理失效的应用库映像记录", details: [("path", drive.path)])
+            return true
+        }()
+        guard cleared else { return false }
+        await synchronizeAgent()
+        return true
+    }
+
+    private enum ImageAvailability {
+        case available
+        case missing
+        case unknown
+    }
+
+    private func imageAvailability(of record: AppLibraryImageService.Record) async -> ImageAvailability {
+        guard let reply = try? await service.files.inspect(.recordImageExists(record)),
+              let exists = reply.value else { return .unknown }
+        return exists ? .available : .missing
     }
 
     func create(directory: URL, name: String, capacityGiB: Int, onReady: @escaping (URL) -> Void) {

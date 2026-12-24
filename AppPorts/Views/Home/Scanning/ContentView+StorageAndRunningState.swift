@@ -33,10 +33,19 @@ extension ContentView {
     func removeRegisteredExternalDrive(_ drive: RegisteredExternalDrive) {
         let wasActive = externalDriveURL.map { DiskEjectionController.standardizedPath($0.path) == drive.path } ?? false
         ExternalDriveRegistry.shared.remove(id: drive.id)
-        AppLogger.shared.logContext("用户从多盘列表移除外置存储记录", details: [("path", drive.path), ("was_active", wasActive ? "true" : "false")])
+        AppLogger.shared.logContext(
+            "用户从多盘列表移除外置存储记录",
+            details: [
+                ("path", drive.path),
+                ("was_active", wasActive ? "true" : "false")
+            ]
+        )
         if wasActive {
             let next = ExternalDriveRegistry.shared.drives.first
             externalDriveURL = next?.url
+        }
+        Task { @MainActor in
+            await AppLibraryImageController.shared.removeStaleRecord(matching: drive)
         }
     }
 
