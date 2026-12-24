@@ -14,7 +14,7 @@ struct AppLibraryImageFileAccess: Sendable {
         case creationDirectory(String)
         case occupied(String)
         case imageExists(String)
-        case isMountPoint(String)
+        case backingStorageOnline(String)
         case mountedUUID(String)
         case share(String)
     }
@@ -115,14 +115,46 @@ struct AppLibraryImageFileAccess: Sendable {
             // Permission errors (EACCES/EPERM), stale handles (ESTALE), or I/O errors
             // do not prove the bundle was deleted; fail closed so callers treat them as unknown.
             throw CocoaError(.fileReadUnknown)
-        case .isMountPoint(let path):
-            return Reply(value: DiskUtility.isMountPoint(URL(fileURLWithPath: path)))
+        case .backingStorageOnline(let path):
+            return Reply(value: try isExternalBackingStorageOnline(forImagePath: path))
         case .mountedUUID(let path):
             let url = URL(fileURLWithPath: path)
             return Reply(uuid: DiskUtility.isMountPoint(url) ? DiskUtility.mountedVolumeUUID(at: url) : nil)
         case .share(let address):
             guard let remote = URL(string: address) else { throw CocoaError(.fileReadCorruptFile) }
             return Reply(path: AppLibraryImageRecovery.mountedShare(for: remote)?.path)
+        }
+    }
+
+    /// Confirms that a legacy image path (lacking backingVolumeUUID / networkShareURL)
+    /// currently resides on an online external or remote volume, whether mounted under
+    /// `/Volumes` or at a custom mount point elsewhere. An unmounted mount point either
+    /// disappears or falls back to an internal local directory, returning `false`.
+    private static func isExternalBackingStorageOnline(forImagePath path: String) throws -> Bool {
+        let imageURL = URL(fileURLWithPath: path).standardizedFileURL
+        guard imageURL.isFileURL else { return false }
+        let standardizedPath = imageURL.path
+        var ancestor = imageURL.deletingLastPathComponent()
+        while true {
+            var info = stat()
+            if lstat(ancestor.path, &info) == 0 {
+                guard info.st_mode & S_IFMT == S_IFDIR,
+                      ancestor.standardizedFileURL.path == ancestor.resolvingSymlinksInPath().path else {
+                    return false
+                }
+                var fresh = ancestor
+                fresh.removeAllCachedResourceValues()
+                let properties = try fresh.resourceValues(forKeys: [.volumeIsInternalKey, .volumeIsLocalKey])
+                let volume = DiskUtility.mountedVolumePath(containing: fresh)
+                return (properties.volumeIsInternal == false || properties.volumeIsLocal == false)
+                    && volume != nil && volume != "/"
+                    && (!standardizedPath.hasPrefix("/Volumes/") || volume?.hasPrefix("/Volumes/") == true)
+            }
+            if errno != ENOENT {
+                throw CocoaError(.fileReadUnknown)
+            }
+            if ancestor.path == "/" { return false }
+            ancestor.deleteLastPathComponent()
         }
     }
 

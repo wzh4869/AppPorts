@@ -91,15 +91,12 @@ final class AppLibraryImageController: ObservableObject {
             }
             return await probeImageExists(at: resolved.imagePath)
         }
-        // Legacy records without backing-volume identity: a /Volumes path whose
-        // volume root is not confirmed mounted is unknown. Check mount-point
-        // status rather than volumeUUID so SMB / non-UUID volumes still work.
-        let components = URL(fileURLWithPath: record.imagePath).pathComponents
-        if components.count > 2, components[1] == "Volumes" {
-            let volumeRoot = URL(fileURLWithPath: "/Volumes/" + components[2]).path
-            guard let reply = try? await service.files.inspect(.isMountPoint(volumeRoot)),
-                  reply.value == true else { return .unknown }
-        }
+        // Legacy records without backing-volume identity: verify the image's
+        // nearest existing ancestor still resides on an online external or remote
+        // volume (covering both /Volumes mounts and custom mount points elsewhere)
+        // before interpreting ENOENT as a deleted image.
+        guard let reply = try? await service.files.inspect(.backingStorageOnline(record.imagePath)),
+              reply.value == true else { return .unknown }
         return await probeImageExists(at: record.imagePath)
     }
 

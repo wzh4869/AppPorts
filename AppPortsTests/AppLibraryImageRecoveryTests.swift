@@ -303,6 +303,8 @@ struct AppLibraryImageRecoveryTests {
         // does not exist locally; the UI must not use FileManager on the main actor.
         let presentService = AppLibraryImageService(files: AppLibraryImageFileAccess(inspect: { request in
             switch request {
+            case .backingStorageOnline:
+                return .init(value: true)
             case .imageExists:
                 return .init(value: true)
             default:
@@ -318,6 +320,8 @@ struct AppLibraryImageRecoveryTests {
         // Missing image confirmed by the bounded reader: clear the stale record and sync agent.
         let missingService = AppLibraryImageService(files: AppLibraryImageFileAccess(inspect: { request in
             switch request {
+            case .backingStorageOnline:
+                return .init(value: true)
             case .imageExists:
                 return .init(value: false)
             default:
@@ -351,6 +355,8 @@ struct AppLibraryImageRecoveryTests {
 
         let service = AppLibraryImageService(files: AppLibraryImageFileAccess(inspect: { request in
             switch request {
+            case .backingStorageOnline:
+                return .init(value: true)
             case .imageExists:
                 throw CocoaError(.fileReadUnknown) // timed out / EACCES / I/O error
             default:
@@ -429,52 +435,74 @@ struct AppLibraryImageRecoveryTests {
         ))
     }
 
-    @Test @MainActor func removingDriveChecksMountPointForLegacyVolumeWithoutUUID() async throws {
-        let suite = "AppLibraryImageRecoveryTests-" + UUID().uuidString
-        let defaults = UserDefaults(suiteName: suite)!
-        defer { defaults.removePersistentDomain(forName: suite) }
+    @Test @MainActor func removingDriveChecksExternalBackingStorageForLegacyRecordsIncludingCustomMounts() async throws {
+        for imagePath in ["/Volumes/LegacySMB/AppPorts.sparsebundle", "/mnt/custom-nas/AppPorts.sparsebundle"] {
+            let suite = "AppLibraryImageRecoveryTests-" + UUID().uuidString
+            let defaults = UserDefaults(suiteName: suite)!
+            defer { defaults.removePersistentDomain(forName: suite) }
 
-        var record = AppLibraryImageService.Record(
-            imageURL: URL(fileURLWithPath: "/Volumes/LegacySMB/AppPorts.sparsebundle")
-        )
-        record.mountPath = "/Volumes/AppPorts"
-        record.libraryPath = "/Volumes/AppPorts"
-        record.volumeUUID = "0C27DA5D-32C1-4C1C-9AAC-A5F469E7FD6F"
-        try AppLibraryImageRecovery.save(record, defaults: defaults)
+            var record = AppLibraryImageService.Record(
+                imageURL: URL(fileURLWithPath: imagePath)
+            )
+            record.mountPath = "/Volumes/AppPorts"
+            record.libraryPath = "/Volumes/AppPorts"
+            record.volumeUUID = "0C27DA5D-32C1-4C1C-9AAC-A5F469E7FD6F"
+            try AppLibraryImageRecovery.save(record, defaults: defaults)
 
-        let drive = RegisteredExternalDrive(id: "uuid:" + record.volumeUUID!, path: "/Volumes/AppPorts",
-            displayName: "AppPorts", volumeUUID: record.volumeUUID)
+            let drive = RegisteredExternalDrive(id: "uuid:" + record.volumeUUID!, path: "/Volumes/AppPorts",
+                displayName: "AppPorts", volumeUUID: record.volumeUUID)
 
-        // When /Volumes/LegacySMB is NOT a mount point, keep the record.
-        let unmountedService = AppLibraryImageService(files: AppLibraryImageFileAccess(inspect: { request in
-            switch request {
-            case .isMountPoint("/Volumes/LegacySMB"):
-                return .init(value: false)
-            default:
-                Issue.record("Unexpected request \(request)")
-                throw CocoaError(.featureUnsupported)
-            }
-        }))
-        let unmountedController = Self.isolatedController(defaults: defaults, service: unmountedService)
-        #expect(await !unmountedController.removeStaleRecord(matching: drive))
-        #expect(AppLibraryImageRecovery.loadRecord(defaults: defaults) == record)
+            // When the external/remote backing storage is offline (unmounted), keep the record without probing ENOENT.
+            let unmountedService = AppLibraryImageService(files: AppLibraryImageFileAccess(inspect: { request in
+                switch request {
+                case .backingStorageOnline(let probedPath):
+                    #expect(probedPath == imagePath)
+                    return .init(value: false)
+                default:
+                    Issue.record("Unexpected request \(request)")
+                    throw CocoaError(.featureUnsupported)
+                }
+            }))
+            let unmountedController = Self.isolatedController(defaults: defaults, service: unmountedService)
+            #expect(await !unmountedController.removeStaleRecord(matching: drive))
+            #expect(AppLibraryImageRecovery.loadRecord(defaults: defaults) == record)
 
-        // When /Volumes/LegacySMB IS mounted (even without a volume UUID) and lstat reports ENOENT, clear it.
-        let mountedService = AppLibraryImageService(files: AppLibraryImageFileAccess(inspect: { request in
-            switch request {
-            case .isMountPoint("/Volumes/LegacySMB"):
-                return .init(value: true)
-            case .imageExists("/Volumes/LegacySMB/AppPorts.sparsebundle"):
-                return .init(value: false)
-            default:
-                Issue.record("Unexpected request \(request)")
-                throw CocoaError(.featureUnsupported)
-            }
-        }))
-        let mountedController = Self.isolatedController(defaults: defaults, service: mountedService)
-        #expect(await mountedController.removeStaleRecord(matching: drive))
-        #expect(mountedController.record == nil)
-        #expect(AppLibraryImageRecovery.loadRecord(defaults: defaults) == nil)
+            // When the backing storage IS online (even without a volume UUID) and lstat reports ENOENT, clear it.
+            let mountedService = AppLibraryImageService(files: AppLibraryImageFileAccess(inspect: { request in
+                switch request {
+                case .backingStorageOnline(let probedPath):
+                    #expect(probedPath == imagePath)
+                    return .init(value: true)
+                case .imageExists(let probedPath):
+                    #expect(probedPath == imagePath)
+                    return .init(value: false)
+                default:
+                    Issue.record("Unexpected request \(request)")
+                    throw CocoaError(.featureUnsupported)
+                }
+            }))
+            let mountedController = Self.isolatedController(defaults: defaults, service: mountedService)
+            #expect(await mountedController.removeStaleRecord(matching: drive))
+            #expect(mountedController.record == nil)
+            #expect(AppLibraryImageRecovery.loadRecord(defaults: defaults) == nil)
+        }
+    }
+
+    @Test func backingStorageOnlineRejectsInternalLocalPlaceholderDirectory() throws {
+        // An unmounted custom mount point outside /Volumes reverts to an empty directory
+        // on the internal local volume; evaluate(.backingStorageOnline) must return false.
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("CustomMountPlaceholder-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let imagePath = root.appendingPathComponent("AppPorts.sparsebundle").path
+        #expect(try AppLibraryImageFileAccess.evaluate(.backingStorageOnline(imagePath)).value == false)
+
+        // Also when the parent folder itself is absent under the internal volume.
+        let missingSubdirImagePath = root.appendingPathComponent("missing/AppPorts.sparsebundle").path
+        #expect(try AppLibraryImageFileAccess.evaluate(.backingStorageOnline(missingSubdirImagePath)).value == false)
     }
 
     @Test @MainActor func removingDriveReloadsPersistedRecordBeforeClearing() async throws {
@@ -490,6 +518,8 @@ struct AppLibraryImageRecoveryTests {
 
         let service = AppLibraryImageService(files: AppLibraryImageFileAccess(inspect: { request in
             switch request {
+            case .backingStorageOnline:
+                return .init(value: true)
             case .imageExists:
                 return .init(value: false)
             default:
