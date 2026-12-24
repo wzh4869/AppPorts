@@ -71,37 +71,7 @@ final class AppLibraryImageController: ObservableObject {
     }
 
     private func imageAvailability(of record: AppLibraryImageService.Record) async -> ImageAvailability {
-        if let address = record.networkShareURL {
-            guard let remote = URL(string: address),
-                  AppLibraryImageRecovery.sanitizedShareURL(remote)?.absoluteString == address,
-                  let root = try? await service.files.mountedShare(for: remote),
-                  let relative = record.imageRelativePath,
-                  AppLibraryImageRecovery.validRelativePath(relative) else { return .unknown }
-            let imagePath = root.appendingPathComponent(relative).standardizedFileURL.path
-            return await probeImageExists(at: imagePath)
-        }
-        if record.backingVolumeUUID != nil {
-            let resolved: AppLibraryImageService.Record
-            do {
-                resolved = try await service.files.resolved(record)
-            } catch {
-                // A disconnected or unresponsive backing volume is unknown, not proof
-                // that the sparsebundle was deleted.
-                return .unknown
-            }
-            return await probeImageExists(at: resolved.imagePath)
-        }
-        // Legacy records without backing-volume identity: verify the image's
-        // nearest existing ancestor still resides on an online external or remote
-        // volume (covering both /Volumes mounts and custom mount points elsewhere)
-        // before interpreting ENOENT as a deleted image.
-        guard let reply = try? await service.files.inspect(.backingStorageOnline(record.imagePath)),
-              reply.value == true else { return .unknown }
-        return await probeImageExists(at: record.imagePath)
-    }
-
-    private func probeImageExists(at path: String) async -> ImageAvailability {
-        guard let reply = try? await service.files.inspect(.imageExists(path)),
+        guard let reply = try? await service.files.inspect(.recordImageExists(record)),
               let exists = reply.value else { return .unknown }
         return exists ? .available : .missing
     }

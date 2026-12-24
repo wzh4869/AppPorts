@@ -13,8 +13,7 @@ struct AppLibraryImageFileAccess: Sendable {
         case linkTarget(String)
         case creationDirectory(String)
         case occupied(String)
-        case imageExists(String)
-        case backingStorageOnline(String)
+        case recordImageExists(AppLibraryImageService.Record)
         case mountedUUID(String)
         case share(String)
     }
@@ -104,19 +103,8 @@ struct AppLibraryImageFileAccess: Sendable {
         case .occupied(let path):
             return Reply(value: FileManager.default.fileExists(atPath: path)
                 || (try? FileManager.default.attributesOfItem(atPath: path)) != nil)
-        case .imageExists(let path):
-            var info = stat()
-            if lstat(path, &info) == 0 {
-                return Reply(value: true)
-            }
-            if errno == ENOENT {
-                return Reply(value: false)
-            }
-            // Permission errors (EACCES/EPERM), stale handles (ESTALE), or I/O errors
-            // do not prove the bundle was deleted; fail closed so callers treat them as unknown.
-            throw CocoaError(.fileReadUnknown)
-        case .backingStorageOnline(let path):
-            return Reply(value: try isExternalBackingStorageOnline(forImagePath: path))
+        case .recordImageExists(let record):
+            return Reply(value: try evaluateRecordImageExists(record))
         case .mountedUUID(let path):
             let url = URL(fileURLWithPath: path)
             return Reply(uuid: DiskUtility.isMountPoint(url) ? DiskUtility.mountedVolumeUUID(at: url) : nil)
@@ -124,6 +112,68 @@ struct AppLibraryImageFileAccess: Sendable {
             guard let remote = URL(string: address) else { throw CocoaError(.fileReadCorruptFile) }
             return Reply(path: AppLibraryImageRecovery.mountedShare(for: remote)?.path)
         }
+    }
+
+    /// Evaluates whether a record's sparsebundle exists on confirmed-online
+    /// backing storage within a single bounded reader invocation.
+    ///
+    /// Returns `true` if the bundle exists, and `false` only when `lstat`
+    /// returns `ENOENT` while the backing volume/share remains online at the
+    /// same path both before and after the negative probe (closing unmount and
+    /// unmount-remount TOCTOU windows). Throws `CocoaError(.fileReadUnknown)`
+    /// for offline storage, permission errors, or I/O failures.
+    static func evaluateRecordImageExists(
+        _ record: AppLibraryImageService.Record,
+        mountedShare: (URL) -> URL? = { AppLibraryImageRecovery.mountedShare(for: $0) },
+        resolveLocalImage: (AppLibraryImageService.Record) throws -> AppLibraryImageService.Record = {
+            try AppLibraryImageRecovery.resolveLocalImage($0)
+        },
+        isExternalBackingStorageOnline: (String) throws -> Bool = {
+            try isExternalBackingStorageOnline(forImagePath: $0)
+        },
+        probeExists: (String) throws -> Bool = { try lstatImageExists(at: $0) }
+    ) throws -> Bool {
+        func resolveVerifiedImagePath() throws -> String {
+            if let address = record.networkShareURL {
+                guard let remote = URL(string: address),
+                      AppLibraryImageRecovery.sanitizedShareURL(remote)?.absoluteString == address,
+                      let root = mountedShare(remote),
+                      let relative = record.imageRelativePath,
+                      AppLibraryImageRecovery.validRelativePath(relative) else {
+                    throw CocoaError(.fileReadUnknown)
+                }
+                return root.appendingPathComponent(relative).standardizedFileURL.path
+            }
+            if record.backingVolumeUUID != nil {
+                return try resolveLocalImage(record).imagePath
+            }
+            guard try isExternalBackingStorageOnline(record.imagePath) else {
+                throw CocoaError(.fileReadUnknown)
+            }
+            return URL(fileURLWithPath: record.imagePath).standardizedFileURL.path
+        }
+
+        let initialPath = try resolveVerifiedImagePath()
+        if try probeExists(initialPath) { return true }
+        let revalidatedPath = try resolveVerifiedImagePath()
+        guard revalidatedPath == initialPath else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        if try probeExists(revalidatedPath) { return true }
+        return false
+    }
+
+    static func lstatImageExists(at path: String) throws -> Bool {
+        var info = stat()
+        if lstat(path, &info) == 0 {
+            return true
+        }
+        if errno == ENOENT {
+            return false
+        }
+        // Permission errors (EACCES/EPERM), stale handles (ESTALE), or I/O errors
+        // do not prove the bundle was deleted; fail closed so callers treat them as unknown.
+        throw CocoaError(.fileReadUnknown)
     }
 
     /// Confirms that a legacy image path (lacking backingVolumeUUID / networkShareURL)
