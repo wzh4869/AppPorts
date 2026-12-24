@@ -1,5 +1,56 @@
 import SwiftUI
 import AppKit
+import Darwin
+
+/// Opens Finder for a pending app transfer artifact.
+///
+/// Hidden dot-prefixed staging directories (`.appports-transfer-*` /
+/// `.appports-entry-*`) cannot be highlighted reliably with
+/// `activateFileViewerSelecting` because Finder hides dot-prefixed entries in
+/// their parent directory by default. Opening plain non-package directories
+/// directly with `NSWorkspace.open` drops the user straight inside the folder
+/// so they can inspect, move, or delete retained files immediately.
+enum AppTransferFinderReveal {
+    enum Action: Equatable, Sendable {
+        case openDirectory(URL)
+        case revealItem(URL)
+    }
+
+    static func action(
+        for url: URL,
+        isFilePackage: (String) -> Bool = { NSWorkspace.shared.isFilePackage(atPath: $0) }
+    ) -> Action {
+        let standardized = url.standardizedFileURL
+        var info = stat()
+        if lstat(standardized.path, &info) == 0 {
+            if (info.st_mode & S_IFMT) == S_IFDIR && !isFilePackage(standardized.path) {
+                return .openDirectory(standardized)
+            }
+            return .revealItem(standardized)
+        }
+        var cursor = standardized.deletingLastPathComponent()
+        while cursor.path != "/" {
+            var parentInfo = stat()
+            if lstat(cursor.path, &parentInfo) == 0, (parentInfo.st_mode & S_IFMT) == S_IFDIR {
+                return .openDirectory(cursor)
+            }
+            let next = cursor.deletingLastPathComponent()
+            if next.path == cursor.path { break }
+            cursor = next
+        }
+        return .openDirectory(URL(fileURLWithPath: "/"))
+    }
+
+    @MainActor
+    static func openInFinder(_ url: URL) {
+        switch action(for: url) {
+        case .openDirectory(let directory):
+            NSWorkspace.shared.open(directory)
+        case .revealItem(let item):
+            NSWorkspace.shared.activateFileViewerSelecting([item])
+        }
+    }
+}
 
 /// Recovery reads the durable transaction, rather than relying on an error callback.
 @MainActor
@@ -88,14 +139,23 @@ struct AppMigrationTaskRecoveryView: View {
                                         Spacer()
                                         if let path = task.path {
                                             Button("在访达中查看".localized) {
-                                                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+                                                AppTransferFinderReveal.openInFinder(URL(fileURLWithPath: path))
                                             }
                                         }
                                     }
                                     .font(AppDialogTypography.body)
                                 }
-                                Button(record.isSwitchComplete ? "清理旧副本".localized : "重试处理".localized) {
-                                    retry(record)
+                                HStack {
+                                    if record.hasOnlyUnclaimedArtifactsRemaining,
+                                       let firstUnclaimed = record.unclaimedPaths.first {
+                                        Button("在访达中查看".localized) {
+                                            AppTransferFinderReveal.openInFinder(URL(fileURLWithPath: firstUnclaimed))
+                                        }
+                                        .buttonStyle(.borderedProminent)
+                                    }
+                                    Button(record.isSwitchComplete ? "清理旧副本".localized : "重试处理".localized) {
+                                        retry(record)
+                                    }
                                 }
                                 HStack {
                                     Button("忽略错误强制回迁".localized) {

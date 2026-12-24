@@ -1815,6 +1815,66 @@ struct OverviewAndCompactTests {
         #expect(model.otherDriveAttentionIDs.contains("drive-a"))
     }
 
+    @Test("Overview pending app transfer with only unclaimed staging artifacts offers one-click Finder action")
+    @MainActor
+    func overviewPendingAppTransferWithUnclaimedArtifactsOffersOneClickFinderAction() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewUnclaimedStage-\(UUID().uuidString)", isDirectory: true)
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        let stage = drive.appendingPathComponent("Applications/AppPorts.noindex/.appports-transfer-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: stage, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let dummyID = DataPathIdentity(device: 1, inode: 1)
+
+        var unclaimedRecord = AppTransferRecord(
+            operationID: UUID(),
+            appName: "Sketch.app",
+            direction: .migrate,
+            usesFolderOperation: false,
+            sourcePath: "/Applications/Sketch.app",
+            destinationPath: drive.appendingPathComponent("Applications/AppPorts.noindex/Sketch.app").path,
+            sourceIdentity: dummyID,
+            sourceParentIdentity: dummyID,
+            destinationParentIdentity: dummyID,
+            createdAt: Date(),
+            stagePath: stage.path,
+            portalStagePath: nil,
+            portalKind: nil,
+            protectDestination: false
+        )
+        unclaimedRecord.phase = .committed
+        unclaimedRecord.committedAt = Date()
+        unclaimedRecord.signatureFactsCommitted = true
+        unclaimedRecord.dockSynchronized = true
+        unclaimedRecord.stagingCleanupComplete = false
+        unclaimedRecord.unclaimedPaths = [stage.path]
+
+        let reg = RegisteredExternalDrive(id: "drive-main", path: drive.path, displayName: "Drive")
+        let model = OverviewDashboardModel(
+            store: store,
+            agentReadyProvider: { true },
+            liveAPFSVolumeDiscoverer: { _ in [] },
+            appTransferInventoryProvider: {
+                AppTransferStore.Inventory(records: [unclaimedRecord], issues: [])
+            }
+        )
+
+        model.refresh(
+            externalDriveURL: drive,
+            externalApps: [],
+            legacyImageRecord: nil,
+            registeredDrives: [reg]
+        )
+        try await waitForRefresh(model)
+
+        let item = try #require(model.attentionItems.first(where: { $0.kind == .appTransferPending }))
+        #expect(item.action == .revealInFinder(URL(fileURLWithPath: stage.path)))
+        #expect(item.actionTitle == "在访达中查看".localized)
+        #expect(item.secondaryAction == .openAppTransferRecoverySheet)
+    }
+
     @Test("Pure retained data copies offer one-click cleanup and kept copies expose retained cleanup IDs")
     @MainActor
     func pendingDataRetainedCopiesOfferOneClickCleanup() async throws {

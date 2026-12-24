@@ -21,8 +21,14 @@ struct AppTransferForceRecovery {
         guard external.path != local.path,
               !local.path.hasPrefix(external.path + "/"),
               !external.path.hasPrefix(local.path + "/"),
-              try DataPathIdentity.capture(external.deletingLastPathComponent()).matchesFilesystemObject(externalParent),
-              try DataPathIdentity.capture(local.deletingLastPathComponent()).matchesFilesystemObject(localParent) else {
+              let liveExternalParent = try AppTransferTransaction.verifiedLiveParentIdentity(
+                  expected: externalParent,
+                  at: external.deletingLastPathComponent()
+              ),
+              let liveLocalParent = try AppTransferTransaction.verifiedLiveParentIdentity(
+                  expected: localParent,
+                  at: local.deletingLastPathComponent()
+              ) else {
             throw AppTransferTransaction.failure("原磁盘或目录位置已改变，请连接迁移时使用的磁盘后重试。".localized, at: external)
         }
         guard try AppTransferStore.exists(external) else {
@@ -48,8 +54,8 @@ struct AppTransferForceRecovery {
             _ = try await FileCopier().copyDirectory(from: external, to: candidate, progressHandler: { progress.update($0) })
             try MigrationExecution.checkpoint()
             // Recheck locations, not file contents, before replacing a local entry.
-            guard try DataPathIdentity.capture(local.deletingLastPathComponent()).matchesFilesystemObject(localParent),
-                  try DataPathIdentity.capture(external.deletingLastPathComponent()).matchesFilesystemObject(externalParent) else {
+            guard try DataPathIdentity.capture(local.deletingLastPathComponent()).matchesFilesystemObject(liveLocalParent),
+                  try DataPathIdentity.capture(external.deletingLastPathComponent()).matchesFilesystemObject(liveExternalParent) else {
                 throw AppTransferTransaction.failure("复制期间目录位置发生变化，已保留副本。".localized, at: stage)
             }
             let externalRunning = await MigrationApplicationState.isRunning(appURL: external, bundleIdentifier: CodeSigner.bundleIdentifier(at: external))

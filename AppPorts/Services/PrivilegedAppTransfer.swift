@@ -377,8 +377,8 @@ enum PrivilegedAppTransfer {
               !destination.path.hasPrefix(source.path + "/"), !source.path.hasPrefix(destination.path + "/") else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        try require(record.sourceParentIdentity, at: parent)
-        try require(record.destinationParentIdentity, at: destination.deletingLastPathComponent())
+        let liveSourceParent = try requireParent(record.sourceParentIdentity, at: parent)
+        _ = try requireParent(record.destinationParentIdentity, at: destination.deletingLastPathComponent())
         try require(stageIdentity, at: stage)
         // The app-bundle profile deliberately omits per-file digests. Bind the
         // password-prompt window to full fingerprints rather than weakening it
@@ -431,7 +431,7 @@ enum PrivilegedAppTransfer {
             // Recheck object identities after the potentially long verification and password prompt.
             try require(record.sourceIdentity, at: source)
             try require(portalIdentity, at: portal)
-            try require(record.sourceParentIdentity, at: parent)
+            try require(liveSourceParent, at: parent)
             try require(stageIdentity, at: stage)
             try MigrationExecution.checkpoint()
             DataTransferSession.progress?.begin(.switching, currentFile: source.lastPathComponent, title: "exchange")
@@ -444,7 +444,7 @@ enum PrivilegedAppTransfer {
             let stageFD = openat(parentFD, stage.lastPathComponent, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
             guard stageFD >= 0 else { throw POSIXError(.EACCES) }
             defer { close(stageFD) }
-            try requireDescriptor(parentFD, identity: record.sourceParentIdentity, at: parent)
+            try requireDescriptor(parentFD, identity: liveSourceParent, at: parent)
             try requireDescriptor(stageFD, identity: stageIdentity, at: stage)
             var original = stat(), entry = stat()
             guard fstatat(parentFD, source.lastPathComponent, &original, AT_SYMLINK_NOFOLLOW) == 0,
@@ -469,7 +469,7 @@ enum PrivilegedAppTransfer {
             let activeURL = URL(fileURLWithPath: activation.path)
             let expectedActiveIdentity = request.verifiedActiveIdentity ?? activation.identity
             try MigrationExecution.checkpoint()
-            try require(activation.parentIdentity, at: activeURL.deletingLastPathComponent())
+            let liveActivationParent = try requireParent(activation.parentIdentity, at: activeURL.deletingLastPathComponent())
             try require(expectedActiveIdentity, at: activeURL)
             if record.successorActivation == nil {
                 try require(portalIdentity, at: source)
@@ -486,12 +486,12 @@ enum PrivilegedAppTransfer {
                 expectedVolumeUUID: item.identity.volumeUUID, removalID: item.id, requireSourceIdentity: true,
                 profile: .appBundle, willRemove: {
                     try MigrationExecution.checkpoint()
-                    try require(activation.parentIdentity, at: activeURL.deletingLastPathComponent())
+                    try require(liveActivationParent, at: activeURL.deletingLastPathComponent())
                     try require(expectedActiveIdentity, at: activeURL)
                     if record.successorActivation == nil {
                         try require(portalIdentity, at: source)
                     }
-                    try require(record.sourceParentIdentity, at: parent)
+                    try require(liveSourceParent, at: parent)
                     try require(stageIdentity, at: stage)
                 })
             try DurableFileIO.syncDirectory(at: stage)
@@ -502,6 +502,13 @@ enum PrivilegedAppTransfer {
         guard try identity.matchesFilesystemObject(DataPathIdentity.capture(url)) else {
             throw TreeCopyError.sourceChanged(url.path)
         }
+    }
+
+    private static func requireParent(_ identity: DataPathIdentity, at url: URL) throws -> DataPathIdentity {
+        guard let live = try AppTransferTransaction.verifiedLiveParentIdentity(expected: identity, at: url) else {
+            throw TreeCopyError.sourceChanged(url.path)
+        }
+        return live
     }
 
     private static func requireDescriptor(_ fd: Int32, identity: DataPathIdentity, at url: URL) throws {

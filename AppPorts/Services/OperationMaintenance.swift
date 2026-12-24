@@ -42,28 +42,46 @@ actor OperationMaintenance {
 
     private static func performMaintenance() async -> [String] {
         var warnings = await finishDataOperations()
-        let applications = AppMigrationService()
-        do {
-            let inventory = try applications.pendingTransferInspection()
-            warnings += inventory.issues.map(\.message)
-            // Retry everything that can still advance, then close out whatever
-            // provably cannot. Both are AppPorts' own bookkeeping: a stuck record
-            // keeps its paths blocked, so leaving it for the user would hand them
-            // a state they cannot act on and an app they cannot operate.
-            for record in inventory.records {
-                guard !applications.retryDisposition(for: record).isTerminal else { continue }
-                do {
-                    let result = try await applications.retryTransfer(operationID: record.operationID)
-                    if let message = result.pendingMessage { warnings.append(message) }
-                } catch { warnings.append(record.appName + ": " + error.localizedDescription) }
-            }
-            warnings += applications.retireUnrecoverableTransfers()
-        } catch { warnings.append(error.localizedDescription) }
+        warnings += await performAppTransferMaintenance()
         // Signature work acquires its own locks, after data/app locks release.
         warnings += await CodeSigner().performAutomaticMaintenance()
         if !warnings.isEmpty {
             AppLogger.shared.logContext("操作自动收尾尚未完成", details: [("reason", warnings.joined(separator: "\n"))], level: "WARN")
         }
+        return warnings
+    }
+
+    static func performAppTransferMaintenance(
+        applications: AppMigrationService = AppMigrationService(),
+        now: @Sendable () -> Date = { CleanupRetryContext.now() }
+    ) async -> [String] {
+        var warnings: [String] = []
+        do {
+            let inventory = try applications.pendingTransferInspection()
+            warnings += inventory.issues.map(\.message)
+            // Retry everything that can still advance (respecting per-record
+            // exponential backoff), then close out whatever provably cannot.
+            // Both are AppPorts' own bookkeeping: a stuck record keeps its paths
+            // blocked, so leaving it for the user would hand them a state they
+            // cannot act on and an app they cannot operate.
+            for record in inventory.records {
+                guard !applications.retryDisposition(for: record).isTerminal else { continue }
+                if CleanupRetryBackoff.shouldDefer(until: record.nextAutomaticRetryAt, now: now()) {
+                    continue
+                }
+                do {
+                    let result = try await applications.retryTransfer(
+                        operationID: record.operationID,
+                        recordAutomaticRetryBackoff: true,
+                        now: now
+                    )
+                    if let message = result.pendingMessage { warnings.append(message) }
+                } catch DiskEjectionError.paused {
+                    continue
+                } catch { warnings.append(record.appName + ": " + error.localizedDescription) }
+            }
+            warnings += applications.retireUnrecoverableTransfers()
+        } catch { warnings.append(error.localizedDescription) }
         return warnings
     }
 

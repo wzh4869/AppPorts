@@ -138,6 +138,25 @@ final class AppTransferStore: @unchecked Sendable {
         NotificationCenter.default.post(name: .appPortsRecordsDidChange, object: nil)
     }
 
+    /// Update automatic-maintenance retry backoff using the live journal.
+    /// Already-completed (deleted) records stay deleted.
+    func recordAutomaticRetryOutcome(operationID: UUID, failed: Bool, now: Date = Date()) throws {
+        lock.lock(); defer { lock.unlock() }
+        let url = recordURL(operationID)
+        guard try Self.exists(url) else { return }
+        var current = try record(operationID)
+        if failed {
+            let next = CleanupRetryBackoff.afterFailure(current.retryFailureCount ?? 0, now: now)
+            current.retryFailureCount = next.count
+            current.nextAutomaticRetryAt = next.nextAttempt
+        } else {
+            guard current.retryFailureCount != nil || current.nextAutomaticRetryAt != nil else { return }
+            current.retryFailureCount = nil
+            current.nextAutomaticRetryAt = nil
+        }
+        try save(current)
+    }
+
     func writeBaseline(_ baseline: AppTransferBaseline, named name: String, operationID: UUID) throws {
         lock.lock(); defer { lock.unlock() }
         try recheckWriterAdmission()

@@ -563,6 +563,8 @@ struct AppMigrationService {
     @discardableResult
     func retryTransfer(operationID: UUID,
                        allowsAdministratorPrompt: Bool = false,
+                       recordAutomaticRetryBackoff: Bool = false,
+                       now: @Sendable () -> Date = { Date() },
                        progressHandler: FileCopier.ProgressHandler? = nil) async throws -> AppTransferResult {
         try await Self.mutationCoordinator.begin()
         defer { Self.mutationCoordinator.end() }
@@ -582,9 +584,24 @@ struct AppMigrationService {
         guard !ejection.blocks(volumeUUIDs: [record.sourceIdentity.volumeUUID,
             record.sourceParentIdentity.volumeUUID, record.destinationParentIdentity.volumeUUID],
             paths: [record.sourcePath, record.destinationPath, record.stagePath]) else { throw DiskEjectionError.paused }
-        return try await transferTransaction(retrying: true,
-                                             allowsAdministratorPrompt: allowsAdministratorPrompt)
-            .resume(operationID, progress: progressHandler)
+        do {
+            let result = try await transferTransaction(retrying: true,
+                                                       allowsAdministratorPrompt: allowsAdministratorPrompt)
+                .resume(operationID, progress: progressHandler)
+            if !result.isComplete {
+                if recordAutomaticRetryBackoff {
+                    try? transferStore.recordAutomaticRetryOutcome(operationID: operationID, failed: true, now: now())
+                } else {
+                    try? transferStore.recordAutomaticRetryOutcome(operationID: operationID, failed: false, now: now())
+                }
+            }
+            return result
+        } catch {
+            if recordAutomaticRetryBackoff {
+                try? transferStore.recordAutomaticRetryOutcome(operationID: operationID, failed: true, now: now())
+            }
+            throw error
+        }
     }
 
     /// User-requested recovery bypasses content verification, never the operation locks.
@@ -645,10 +662,44 @@ struct AppMigrationService {
         let destination = URL(fileURLWithPath: record.destinationPath)
         // Both original parents must be available before interpreting absence.
         // An offline volume or unreadable path is still recoverable.
-        guard let sourceParent = try? DataPathIdentity.capture(source.deletingLastPathComponent()),
-              sourceParent.matchesFilesystemObject(record.sourceParentIdentity),
-              let destinationParent = try? DataPathIdentity.capture(destination.deletingLastPathComponent()),
-              destinationParent.matchesFilesystemObject(record.destinationParentIdentity) else { return .retry }
+        // System-managed `/Applications` and `/Applications/Utilities` rotate
+        // inodes across macOS updates while keeping the same boot Data volume UUID.
+        let sourceParentURL = source.deletingLastPathComponent()
+        let destinationParentURL = destination.deletingLastPathComponent()
+        let sourceParentMatches = (try? AppTransferTransaction.verifiedLiveParentIdentity(
+            expected: record.sourceParentIdentity,
+            at: sourceParentURL,
+            systemManagedParents: transferHooks.systemManagedParentPaths
+        )) != nil
+        let destinationParentMatches = (try? AppTransferTransaction.verifiedLiveParentIdentity(
+            expected: record.destinationParentIdentity,
+            at: destinationParentURL,
+            systemManagedParents: transferHooks.systemManagedParentPaths
+        )) != nil
+        guard sourceParentMatches, destinationParentMatches else {
+            if !sourceParentMatches,
+               let reason = terminalLocalApplicationsParentMismatchReason(
+                   for: record,
+                   parentURL: sourceParentURL,
+                   expectedParent: record.sourceParentIdentity,
+                   childURL: source,
+                   expectedActivatedChild: record.portalIdentity
+               ) {
+                return .terminal(reason)
+            }
+            if !destinationParentMatches,
+               record.direction == .restore,
+               let reason = terminalLocalApplicationsParentMismatchReason(
+                   for: record,
+                   parentURL: destinationParentURL,
+                   expectedParent: record.destinationParentIdentity,
+                   childURL: destination,
+                   expectedActivatedChild: record.candidateIdentity
+               ) {
+                return .terminal(reason)
+            }
+            return .retry
+        }
         do {
             let object = try DataPathIdentity.capture(source)
             // An exchanged local portal can outlive commit bookkeeping. If its
@@ -684,6 +735,48 @@ struct AppMigrationService {
             return .terminal("已校验的暂存副本已丢失或被替换，旧记录已归档，可重新操作。")
         }
         return .retry
+    }
+
+    /// A nested directory under `/Applications/...` on the online boot Data volume
+    /// is never an offline external drive. When that directory was removed or
+    /// replaced without leaving a switched portal/activated app behind, an
+    /// uncommitted record cannot advance and should retire instead of blocking
+    /// the path forever.
+    private func terminalLocalApplicationsParentMismatchReason(
+        for record: AppTransferRecord,
+        parentURL: URL,
+        expectedParent: DataPathIdentity,
+        childURL: URL,
+        expectedActivatedChild: DataPathIdentity?
+    ) -> String? {
+        let parentPath = parentURL.standardizedFileURL.path
+        guard let rootPath = transferHooks.systemManagedParentPaths.first(where: { root in
+            parentPath.hasPrefix(root + "/")
+        }) else {
+            return nil
+        }
+        guard let expectedUUID = expectedParent.volumeUUID, !expectedUUID.isEmpty,
+              let rootIdentity = try? DataPathIdentity.capture(URL(fileURLWithPath: rootPath)),
+              let rootUUID = rootIdentity.volumeUUID, !rootUUID.isEmpty,
+              expectedUUID.caseInsensitiveCompare(rootUUID) == .orderedSame else {
+            return nil
+        }
+        if let expectedActivatedChild,
+           let liveChild = try? DataPathIdentity.capture(childURL),
+           expectedActivatedChild.matchesFilesystemObject(liveChild) {
+            return nil
+        }
+        do {
+            let liveParent = try DataPathIdentity.capture(parentURL)
+            guard let liveUUID = liveParent.volumeUUID,
+                  liveUUID.caseInsensitiveCompare(expectedUUID) == .orderedSame else {
+                return nil
+            }
+            return "记录中的源应用已被替换。"
+        } catch {
+            guard (error as? POSIXError)?.code == .ENOENT else { return nil }
+            return "记录中的源应用已不在原位。"
+        }
     }
 
     /// Close out journals that can no longer advance, so they stop blocking their

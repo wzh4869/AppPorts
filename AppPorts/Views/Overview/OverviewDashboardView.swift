@@ -958,11 +958,7 @@ struct OverviewDashboardView: View {
     }
 
     private func revealURLInFinder(_ url: URL) {
-        if FileManager.default.fileExists(atPath: url.path) {
-            NSWorkspace.shared.activateFileViewerSelecting([url])
-        } else {
-            NSWorkspace.shared.open(url.deletingLastPathComponent())
-        }
+        AppTransferFinderReveal.openInFinder(url)
     }
 
     private func openExternalApp(at url: URL) {

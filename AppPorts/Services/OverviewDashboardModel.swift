@@ -2901,7 +2901,29 @@ final class OverviewDashboardModel: ObservableObject {
             let allSwitchComplete = !appTransferInventory.records.isEmpty
                 && appTransferInventory.issues.isEmpty
                 && appTransferInventory.records.allSatisfy(\.isSwitchComplete)
-            if allSwitchComplete {
+            let allUnclaimedOnly = allSwitchComplete
+                && appTransferInventory.records.allSatisfy(\.hasOnlyUnclaimedArtifactsRemaining)
+            let uniqueUnclaimedPaths = Array(
+                NSOrderedSet(array: appTransferInventory.records.flatMap(\.unclaimedPaths))
+                    .compactMap { $0 as? String }
+            )
+            if allUnclaimedOnly, uniqueUnclaimedPaths.count == 1, let targetPath = uniqueUnclaimedPaths.first {
+                let title = "有 %d 项应用迁移待收尾或恢复".localizedFormat(pendingAppCount)
+                let baseDetail = "暂存对象归属无法确认，已保留。".localized
+                let detail = preview.isEmpty ? baseDetail : "\(preview) · \(baseDetail)"
+                items.append(AttentionItem(
+                    kind: .appTransferPending,
+                    iconName: "folder.badge.questionmark",
+                    title: title,
+                    detail: detail,
+                    actionTitle: "在访达中查看".localized,
+                    action: .revealInFinder(URL(fileURLWithPath: targetPath)),
+                    isActionEnabled: true,
+                    isProminent: true,
+                    secondaryActionTitle: "查看详情".localized,
+                    secondaryAction: .openAppTransferRecoverySheet
+                ))
+            } else if allSwitchComplete {
                 let ids = appTransferInventory.records.map(\.operationID)
                 let title = "有 %d 项应用迁移旧副本待清理".localizedFormat(pendingAppCount)
                 let detail = preview.isEmpty
