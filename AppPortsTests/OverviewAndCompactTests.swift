@@ -2116,7 +2116,113 @@ struct OverviewAndCompactTests {
         #expect(retained.items.first?.title == "Parallels Desktop")
         #expect(retained.items.first?.sizeBytes == 368_000_000)
         #expect(retained.items.first?.revealURL == orphanDir)
+        #expect(retained.items.first?.retainedDeletionTarget == .orphanArtifact(orphanDir))
         #expect(retained.sizeText != nil)
+    }
+
+    @Test("Safe orphan artifact Trash helper enforces parent whitelist, allowlist, symlink, claimed, and running-app guards")
+    func trashOrphanRetainedArtifactEnforcesSafetyGuards() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory
+            .appendingPathComponent("AppPorts-OrphanTrash-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        let allowedDir = root.appendingPathComponent("Applications", isDirectory: true)
+        let outsideDir = root.appendingPathComponent("Outside", isDirectory: true)
+        try fm.createDirectory(at: allowedDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: outsideDir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+
+        let validStage = allowedDir.appendingPathComponent(".appports-force-restore-\(UUID().uuidString)", isDirectory: true)
+        let nestedApp = validStage.appendingPathComponent("Parallels Desktop.app", isDirectory: true)
+        try fm.createDirectory(at: nestedApp, withIntermediateDirectories: true)
+
+        let outsideStage = outsideDir.appendingPathComponent(".appports-force-restore-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: outsideStage, withIntermediateDirectories: true)
+
+        let normalApp = allowedDir.appendingPathComponent("RealApp.app", isDirectory: true)
+        try fm.createDirectory(at: normalApp, withIntermediateDirectories: true)
+
+        let symlinkStage = allowedDir.appendingPathComponent(".appports-entry-\(UUID().uuidString)")
+        try fm.createSymbolicLink(at: symlinkStage, withDestinationURL: outsideStage)
+
+        var trashed: [URL] = []
+        let recorder: (URL) throws -> Void = { url in
+            trashed.append(url)
+            try fm.removeItem(at: url)
+        }
+
+        // 1. Rejects path outside allowed parent directories.
+        #expect(throws: OverviewDashboardModel.OrphanArtifactTrashError.invalidLocation) {
+            try OverviewDashboardModel.trashOrphanRetainedArtifact(
+                at: outsideStage,
+                allowedParentDirectories: [allowedDir],
+                claimedPaths: [],
+                trashHandler: recorder
+            )
+        }
+
+        // 2. Rejects non-allowlisted names (never touches real apps or user folders).
+        #expect(throws: OverviewDashboardModel.OrphanArtifactTrashError.invalidLocation) {
+            try OverviewDashboardModel.trashOrphanRetainedArtifact(
+                at: normalApp,
+                allowedParentDirectories: [allowedDir],
+                claimedPaths: [],
+                trashHandler: recorder
+            )
+        }
+
+        // 3. Rejects symlinks even when name matches prefix.
+        #expect(throws: OverviewDashboardModel.OrphanArtifactTrashError.invalidLocation) {
+            try OverviewDashboardModel.trashOrphanRetainedArtifact(
+                at: symlinkStage,
+                allowedParentDirectories: [allowedDir],
+                claimedPaths: [],
+                trashHandler: recorder
+            )
+        }
+
+        // 4. Rejects paths claimed by any active ledger.
+        #expect(throws: OverviewDashboardModel.OrphanArtifactTrashError.stillClaimed) {
+            try OverviewDashboardModel.trashOrphanRetainedArtifact(
+                at: validStage,
+                allowedParentDirectories: [allowedDir],
+                claimedPaths: [validStage.path],
+                trashHandler: recorder
+            )
+        }
+
+        // 5. Rejects when a running application bundle lives inside the artifact.
+        #expect(throws: OverviewDashboardModel.OrphanArtifactTrashError.runningApplicationInside) {
+            try OverviewDashboardModel.trashOrphanRetainedArtifact(
+                at: validStage,
+                allowedParentDirectories: [allowedDir],
+                claimedPaths: [],
+                runningBundlePaths: [nestedApp.path],
+                trashHandler: recorder
+            )
+        }
+
+        #expect(trashed.isEmpty)
+        #expect(fm.fileExists(atPath: validStage.path))
+
+        // 6. Happy path trashes the verified artifact; calling a second time is idempotent (`false`).
+        let first = try OverviewDashboardModel.trashOrphanRetainedArtifact(
+            at: validStage,
+            allowedParentDirectories: [allowedDir],
+            claimedPaths: [],
+            trashHandler: recorder
+        )
+        #expect(first == true)
+        #expect(trashed.count == 1)
+        #expect(!fm.fileExists(atPath: validStage.path))
+
+        let second = try OverviewDashboardModel.trashOrphanRetainedArtifact(
+            at: validStage,
+            allowedParentDirectories: [allowedDir],
+            claimedPaths: [],
+            trashHandler: recorder
+        )
+        #expect(second == false)
     }
 
     @Test("Pure retained data copies offer one-click cleanup and kept copies expose retained cleanup IDs")

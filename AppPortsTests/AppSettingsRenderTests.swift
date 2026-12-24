@@ -1348,9 +1348,9 @@ final class AppSettingsRenderTests: XCTestCase {
             ),
             OverviewDashboardModel.CategorySummary(
                 kind: .retainedBackups,
-                title: "本地旧副本".localized,
-                badge: "已保留".localized,
-                detail: "确认外置数据正常后，可重新尝试清理或打开查看以释放本机空间".localized,
+                title: "历史旧副本".localized,
+                badge: "当前未使用".localized,
+                detail: "当前正在使用的应用和数据不依赖这些旧副本，确认一切正常后可一键清理或在访达中放心删除以释放空间".localized,
                 count: 1,
                 countText: String(format: "%d 项".localized, 1),
                 sizeText: nil,

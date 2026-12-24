@@ -19,6 +19,28 @@ final class OverviewDashboardModel: ObservableObject {
         case retainedBackup
     }
 
+    enum RetainedDeletionTarget: Equatable, Sendable {
+        case orphanArtifact(URL)
+        case signatureMaterial(String)
+    }
+
+    enum OrphanArtifactTrashError: LocalizedError, Equatable {
+        case invalidLocation
+        case stillClaimed
+        case runningApplicationInside
+
+        var errorDescription: String? {
+            switch self {
+            case .invalidLocation:
+                return "目标路径不符合安全清理范围，已取消操作。".localized
+            case .stillClaimed:
+                return "该目录仍被活跃迁移或恢复记录占用，暂不能删除。".localized
+            case .runningApplicationInside:
+                return "检测到该备份目录中有应用正在运行，请先退出后再删除。".localized
+            }
+        }
+    }
+
     struct DetailItem: Identifiable, Equatable, Sendable {
         let id: String
         let title: String
@@ -35,6 +57,7 @@ final class OverviewDashboardModel: ObservableObject {
         var copyPath: String? = nil
         var isOnline: Bool = true
         var updateBackupReceiptKey: String? = nil
+        var retainedDeletionTarget: RetainedDeletionTarget? = nil
 
         var formattedSize: String? {
             guard let sizeBytes, sizeBytes > 0 else { return nil }
@@ -4456,7 +4479,7 @@ final class OverviewDashboardModel: ObservableObject {
                 id: "signature-material:" + material.id,
                 title: Self.stripAppSuffix(material.appName),
                 subtitle: material.url.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
-                status: "已保留".localized,
+                status: material.canDelete ? "可放心删除".localized : "已保留".localized,
                 sizeBytes: material.sizeBytes,
                 volumeUUID: nil,
                 iconKind: .retainedBackup,
@@ -4465,56 +4488,19 @@ final class OverviewDashboardModel: ObservableObject {
                 launchURL: nil,
                 revealURL: material.url,
                 copyPath: material.url.path,
-                isOnline: true
+                isOnline: true,
+                retainedDeletionTarget: material.canDelete ? .signatureMaterial(material.id) : nil
             ))
         }
         let orphanRetainedArtifacts: [OrphanRetainedArtifact] = {
             guard !suppressVolumeAccess else { return [] }
-            var claimed: Set<String> = []
-            func claim(_ rawPath: String?) {
-                guard let rawPath, !rawPath.isEmpty else { return }
-                let normalized = DiskEjectionController.standardizedPath(rawPath)
-                if !normalized.isEmpty {
-                    claimed.insert(normalized)
-                }
-            }
-            for record in fullAppTransfers.records {
-                claim(record.stagePath)
-                claim(record.portalStagePath)
-                claim(record.sourcePath)
-                claim(record.destinationPath)
-                for path in record.unclaimedPaths { claim(path) }
-                for item in record.cleanupItems { claim(item.path) }
-            }
-            for issue in fullAppTransfers.issues {
-                for path in issue.knownPaths { claim(path) }
-            }
-            for backup in updateBackups {
-                claim(backup.backupURL.path)
-                claim(backup.targetBundleURL.path)
-            }
-            for attention in fullUpdateAttentions {
-                claim(attention.externalPath)
-            }
-            for transfer in fullInspection.transfers {
-                claim(transfer.originalPath)
-                claim(transfer.activePath)
-                claim(transfer.destinationPath)
-                claim(transfer.backupPath)
-                claim(transfer.stagingPath)
-                claim(transfer.preparationPath)
-            }
-            for cleanup in fullInspection.cleanups {
-                claim(cleanup.localPath)
-                claim(cleanup.restoreStagingPath)
-            }
-            for material in fullInspection.preservedMaterials {
-                claim(material.originalPath)
-                for path in material.paths { claim(path) }
-            }
-            for material in retainedSignatureMaterials {
-                claim(material.url.path)
-            }
+            let claimed = Self.collectClaimedRetainedPaths(
+                appTransfers: fullAppTransfers,
+                inspection: fullInspection,
+                updateBackups: updateBackups,
+                updateAttentions: fullUpdateAttentions,
+                signatureMaterials: retainedSignatureMaterials
+            )
             let externalScanDirs: [URL] = {
                 guard driveSnapshot?.isOnline == true, let externalDriveURL else { return [] }
                 return [externalDriveURL, AppSearchExclusionService.library(in: externalDriveURL)]
@@ -4527,7 +4513,7 @@ final class OverviewDashboardModel: ObservableObject {
                 id: "orphan-artifact:" + normalized,
                 title: artifact.displayTitle,
                 subtitle: artifact.url.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
-                status: "已保留".localized,
+                status: "可放心删除".localized,
                 sizeBytes: nil,
                 volumeUUID: nil,
                 iconKind: .retainedBackup,
@@ -4536,16 +4522,21 @@ final class OverviewDashboardModel: ObservableObject {
                 launchURL: nil,
                 revealURL: artifact.url,
                 copyPath: artifact.url.path,
-                isOnline: true
+                isOnline: true,
+                retainedDeletionTarget: .orphanArtifact(artifact.url)
             ))
         }
         if !retainedItems.isEmpty {
             let initialRetainedBytes = retainedItems.compactMap(\.sizeBytes).filter { $0 > 0 }.reduce(Int64(0), +)
+            let hasManageableDataCopies = !keptTransfers.isEmpty || !inspection.preservedMaterials.isEmpty
+            let retainedDetail = hasManageableDataCopies
+                ? "当前正在使用的应用和数据不依赖这些旧副本，确认一切正常后可一键清理或在访达中放心删除以释放空间".localized
+                : "当前正在使用的应用和数据都不会读取这些历史备份，确认日常使用正常后可放心删除以释放空间".localized
             categories.append(CategorySummary(
                 kind: .retainedBackups,
-                title: "本地旧副本".localized,
-                badge: "已保留".localized,
-                detail: "确认外置数据正常后，可重新尝试清理或打开查看以释放本机空间".localized,
+                title: "历史旧副本".localized,
+                badge: "当前未使用".localized,
+                detail: retainedDetail,
                 count: retainedItems.count,
                 countText: "%d 项".localizedFormat(retainedItems.count),
                 sizeText: initialRetainedBytes > 0 ? LocalizedByteCountFormatter.string(fromByteCount: initialRetainedBytes) : nil,
@@ -4554,7 +4545,7 @@ final class OverviewDashboardModel: ObservableObject {
                 items: retainedItems,
                 overflowCount: 0,
                 retainedCleanupOperationIDs: keptTransfers.filter(\.isDataSwitchComplete).map(\.id),
-                hasManageableDataRetainedCopies: !keptTransfers.isEmpty || !inspection.preservedMaterials.isEmpty
+                hasManageableDataRetainedCopies: hasManageableDataCopies
             ))
         }
 
@@ -4871,7 +4862,84 @@ final class OverviewDashboardModel: ObservableObject {
         }
     }
 
-    // MARK: - Read-only orphan `.appports-*` retained artifact discovery
+    // MARK: - Read-only orphan `.appports-*` retained artifact discovery & safe Trash cleanup
+
+    private nonisolated static let orphanArtifactPrefixes = [
+        ".appports-force-restore-",
+        ".appports-entry-",
+        ".appports-transfer-",
+        ".appports-shipit-backup-",
+        ".appports-migration-backup-",
+        ".appports-restore-",
+        ".appports-deleting-",
+        ".appports-cleanup-",
+        ".appports-link-backup-"
+    ]
+
+    private nonisolated static let orphanArtifactExactNames: Set<String> = [
+        ".appports-app-backups"
+    ]
+
+    nonisolated static func matchesOrphanArtifactName(_ name: String) -> Bool {
+        guard !name.isEmpty, name != ".", name != "..", !name.contains("/") else { return false }
+        return orphanArtifactExactNames.contains(name)
+            || orphanArtifactPrefixes.contains(where: { name.hasPrefix($0) })
+    }
+
+    nonisolated static func collectClaimedRetainedPaths(
+        appTransfers: AppTransferStore.Inventory,
+        inspection: ContainerMountStore.Inspection,
+        updateBackups: [ShipItUpdateRecovery.RetainedBackup],
+        updateAttentions: [ShipItUpdateRecovery.AttentionSummary],
+        signatureMaterials: [SignatureMaterial]
+    ) -> Set<String> {
+        var claimed: Set<String> = []
+        func claim(_ rawPath: String?) {
+            guard let rawPath, !rawPath.isEmpty else { return }
+            let normalized = DiskEjectionController.standardizedPath(rawPath)
+            if !normalized.isEmpty {
+                claimed.insert(normalized)
+            }
+        }
+        for record in appTransfers.records {
+            claim(record.stagePath)
+            claim(record.portalStagePath)
+            claim(record.sourcePath)
+            claim(record.destinationPath)
+            for path in record.unclaimedPaths { claim(path) }
+            for item in record.cleanupItems { claim(item.path) }
+        }
+        for issue in appTransfers.issues {
+            for path in issue.knownPaths { claim(path) }
+        }
+        for backup in updateBackups {
+            claim(backup.backupURL.path)
+            claim(backup.targetBundleURL.path)
+        }
+        for attention in updateAttentions {
+            claim(attention.externalPath)
+        }
+        for transfer in inspection.transfers {
+            claim(transfer.originalPath)
+            claim(transfer.activePath)
+            claim(transfer.destinationPath)
+            claim(transfer.backupPath)
+            claim(transfer.stagingPath)
+            claim(transfer.preparationPath)
+        }
+        for cleanup in inspection.cleanups {
+            claim(cleanup.localPath)
+            claim(cleanup.restoreStagingPath)
+        }
+        for material in inspection.preservedMaterials {
+            claim(material.originalPath)
+            for path in material.paths { claim(path) }
+        }
+        for material in signatureMaterials {
+            claim(material.url.path)
+        }
+        return claimed
+    }
 
     /// Scans top-level local and online external directories (never recursing or following
     /// symlinks, and never deleting anything) for unowned historical `.appports-*` backup or
@@ -4884,20 +4952,6 @@ final class OverviewDashboardModel: ObservableObject {
         externalDirectories: [URL] = [],
         claimedPaths: Set<String> = []
     ) -> [OrphanRetainedArtifact] {
-        let allowedPrefixes = [
-            ".appports-force-restore-",
-            ".appports-entry-",
-            ".appports-transfer-",
-            ".appports-shipit-backup-",
-            ".appports-migration-backup-",
-            ".appports-restore-",
-            ".appports-deleting-",
-            ".appports-cleanup-",
-            ".appports-link-backup-"
-        ]
-        let allowedExactNames: Set<String> = [
-            ".appports-app-backups"
-        ]
         let fm = FileManager.default
         let normalizedClaimed = Set(claimedPaths.map { DiskEjectionController.standardizedPath($0) })
         var seenDirs: Set<String> = []
@@ -4930,9 +4984,7 @@ final class OverviewDashboardModel: ObservableObject {
             guard let entries = try? fm.contentsOfDirectory(atPath: normalizedDir) else { return }
 
             for name in entries {
-                let matches = allowedExactNames.contains(name)
-                    || allowedPrefixes.contains(where: { name.hasPrefix($0) })
-                guard matches else { continue }
+                guard Self.matchesOrphanArtifactName(name) else { continue }
 
                 let candidateURL = URL(fileURLWithPath: normalizedDir, isDirectory: true)
                     .appendingPathComponent(name)
@@ -4987,5 +5039,59 @@ final class OverviewDashboardModel: ObservableObject {
             if order != .orderedSame { return order == .orderedAscending }
             return lhs.url.path < rhs.url.path
         }
+    }
+
+    /// Safely moves a single unowned historical `.appports-*` backup/staging directory to macOS Trash
+    /// (reversible; never performs irreversible recursive deletion). Verifies:
+    /// 1. Parent directory is in `allowedParentDirectories`
+    /// 2. Leaf name strictly matches `matchesOrphanArtifactName`
+    /// 3. Live `lstat` confirms a real directory (never follows symlinks); returns `false` if already gone
+    /// 4. Path is not claimed by any active ledger in `claimedPaths`
+    /// 5. No running application bundle lives inside `targetURL`
+    @discardableResult
+    nonisolated static func trashOrphanRetainedArtifact(
+        at targetURL: URL,
+        allowedParentDirectories: [URL],
+        claimedPaths: Set<String>,
+        runningBundlePaths: [String] = [],
+        trashHandler: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+    ) throws -> Bool {
+        let standardized = targetURL.standardizedFileURL
+        let normalizedPath = DiskEjectionController.standardizedPath(standardized.path)
+        let parentPath = DiskEjectionController.standardizedPath(standardized.deletingLastPathComponent().path)
+        let name = standardized.lastPathComponent
+
+        let allowedParents = Set(allowedParentDirectories.map { DiskEjectionController.standardizedPath($0.path) })
+        guard !normalizedPath.isEmpty,
+              allowedParents.contains(parentPath),
+              Self.matchesOrphanArtifactName(name) else {
+            throw OrphanArtifactTrashError.invalidLocation
+        }
+
+        var info = stat()
+        if lstat(normalizedPath, &info) != 0 {
+            if errno == ENOENT { return false }
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        }
+        guard (info.st_mode & S_IFMT) == S_IFDIR else {
+            throw OrphanArtifactTrashError.invalidLocation
+        }
+
+        let normalizedClaimed = Set(claimedPaths.map { DiskEjectionController.standardizedPath($0) })
+        let prefix = normalizedPath + "/"
+        if normalizedClaimed.contains(normalizedPath)
+            || normalizedClaimed.contains(where: { $0.hasPrefix(prefix) }) {
+            throw OrphanArtifactTrashError.stillClaimed
+        }
+
+        for bundlePath in runningBundlePaths {
+            let normalizedBundle = DiskEjectionController.standardizedPath(bundlePath)
+            if normalizedBundle == normalizedPath || normalizedBundle.hasPrefix(prefix) {
+                throw OrphanArtifactTrashError.runningApplicationInside
+            }
+        }
+
+        try trashHandler(URL(fileURLWithPath: normalizedPath, isDirectory: true))
+        return true
     }
 }
