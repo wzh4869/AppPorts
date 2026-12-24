@@ -312,6 +312,9 @@ actor OperationMaintenance {
             let parents = Set(transfers.filter { $0.rollbackCompletedAt == nil }.compactMap(\.priorOperationID))
             for transfer in transfers where transfer.mode == .symlink && transfer.needsAutomaticCompletion && !parents.contains(transfer.operationID) {
                 if ejection.blocks(transfer) { continue }
+                // Resumable symlink preparations wait for an explicit user retry
+                // instead of silently consuming disk I/O or discarding partial copies in the background.
+                if !interactive, transfer.isPreparationRecoverable, transfer.sourceBaseline != nil { continue }
                 if !interactive, transfer.isDataSwitchComplete,
                    CleanupRetryBackoff.shouldDefer(until: transfer.nextAutomaticRetryAt, now: Date()) { continue }
                 do {

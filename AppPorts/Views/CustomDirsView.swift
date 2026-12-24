@@ -805,33 +805,47 @@ struct CustomDirsView: View {
             title: "迁移目录".localized,
             pairs: selectedPairs,
             mount: carrier == .volume,
-            onBeforeSubmit: {
-                // 只在所有前置提示与占用拦截都通过并真正提交迁移后，才写回承载方式，
-                // 避免用户中途取消却把原配置改写掉。
-                for pair in selectedPairs {
-                    let updatedBasePath: String?
-                    if carrier == .volume, let resolved = resolvedTargets[pair.config.id] {
-                        let resolvedStd = resolved.standardizedFileURL.path
-                        let recordedRoot = ExternalDriveRegistry.externalVolumeRoot(from: pair.config.externalBasePath)
-                        let resolvedRoot = ExternalDriveRegistry.externalVolumeRoot(from: resolvedStd)
-                        let switchedDrive = (recordedRoot != nil || resolvedRoot != nil)
-                            ? (recordedRoot != resolvedRoot)
-                            : (pair.config.externalBaseURL.path != resolvedStd)
-                        updatedBasePath = switchedDrive ? resolvedStd : nil
-                    } else {
-                        updatedBasePath = nil
-                    }
-                    do { try configStore.updateCarrier(carrier, externalBasePath: updatedBasePath, for: pair.config.id) }
-                    catch {
-                        AppLogger.shared.logError("记录承载方式失败", error: error,
-                                                  context: [("local_path", pair.config.localPath)])
-                    }
-                }
+            onBeforeSubmit: { pair in
+                // 只写回已经通过自身探测并真正开始的条目；批量中仍在探测、
+                // 失败或取消的条目不提前改写承载方式。
+                Self.recordCarrierForStartedMigration(
+                    pair: pair,
+                    carrier: carrier,
+                    resolvedTarget: resolvedTargets[pair.config.id],
+                    configStore: configStore
+                )
             }
         ) { pair, handler in
             try await Self.migratePair(pair, carrier: carrier,
                                        resolvedVolumeTarget: resolvedTargets[pair.config.id],
                                        progressHandler: handler)
+        }
+    }
+
+    @MainActor
+    static func recordCarrierForStartedMigration(
+        pair: CustomDirPair,
+        carrier: DirectoryCarrier,
+        resolvedTarget: URL?,
+        configStore: CustomDirConfigStore
+    ) {
+        let updatedBasePath: String?
+        if carrier == .volume, let resolved = resolvedTarget {
+            let resolvedStd = resolved.standardizedFileURL.path
+            let recordedRoot = ExternalDriveRegistry.externalVolumeRoot(from: pair.config.externalBasePath)
+            let resolvedRoot = ExternalDriveRegistry.externalVolumeRoot(from: resolvedStd)
+            let switchedDrive = (recordedRoot != nil || resolvedRoot != nil)
+                ? (recordedRoot != resolvedRoot)
+                : (pair.config.externalBaseURL.path != resolvedStd)
+            updatedBasePath = switchedDrive ? resolvedStd : nil
+        } else {
+            updatedBasePath = nil
+        }
+        do {
+            try configStore.updateCarrier(carrier, externalBasePath: updatedBasePath, for: pair.config.id)
+        } catch {
+            AppLogger.shared.logError("记录承载方式失败", error: error,
+                                      context: [("local_path", pair.config.localPath)])
         }
     }
 
@@ -1086,65 +1100,67 @@ struct CustomDirsView: View {
 
     /// 所有目录操作的统一提交点。
     ///
-    /// 占用检查必须放在这里而不是某个按钮的处理函数里：迁移、还原、接回、挂载
-    /// 以及「添加目录后立即迁移」都汇到这一个入口，只在 `startMigration` 拦会漏掉
-    /// 其余路径——实测「添加并迁移」就是这样绕过检查直接开跑的。
+    /// 任务必须立即创建并显示进度详情；占用探测在任务执行器里进行。
+    /// 超大目录或需要用户处理占用进程时，任务框和进度框已经可见；重复点击也会
+    /// 复用已有未完成任务，而不会再次启动一轮递归扫描。
     private func submitDirectoryTasks(
         title: String, pairs selectedPairs: [CustomDirPair],
         mount: Bool = false,
         retrying: MigrationJob.RetryToken? = nil,
         recovery: (@MainActor (Error, MigrationJob.RetryToken) -> Void)? = nil,
-        onBeforeSubmit: (@MainActor () -> Void)? = nil,
-        operation: @escaping @Sendable (CustomDirPair, FileCopier.ProgressHandler?) async throws -> String?
-    ) {
-        let sources = selectedPairs.map { $0.config.localURL }
-        Task { @MainActor in
-            for source in sources {
-                let writers: [WriterProcess]
-                do {
-                    writers = try await DataOperationSafety().detectWriterProcessesForOperation(at: source)
-                } catch {
-                    AppLogger.shared.logError("目录操作前占用探测失败", error: error,
-                                              context: [("local_path", source.path)])
-                    errorMessage = "无法检查目录是否被占用，已停止操作：".localized + source.path
-                    showError = true
-                    return
-                }
-                AppLogger.shared.logContext("提交目录任务前的写入者检查", details: [
-                    ("path", source.path), ("detected", String(writers.count))
-                ])
-                guard !writers.isEmpty else { continue }
-                let allowed = await WriterInterventionPanel.shared.present(targetPath: source.path, processes: writers)
-                guard allowed else {
-                    AppLogger.shared.logContext("用户取消了目录操作：目录仍被占用", details: [("path", source.path)])
-                    return
-                }
-            }
-            onBeforeSubmit?()
-            submitDirectoryTasksNow(title: title, pairs: selectedPairs,
-                                    mount: mount,
-                                    retrying: retrying, recovery: recovery, operation: operation)
-        }
-    }
-
-    private func submitDirectoryTasksNow(
-        title: String, pairs selectedPairs: [CustomDirPair],
-        mount: Bool = false,
-        retrying: MigrationJob.RetryToken? = nil,
-        recovery: (@MainActor (Error, MigrationJob.RetryToken) -> Void)? = nil,
+        onBeforeSubmit: (@MainActor (CustomDirPair) -> Void)? = nil,
         operation: @escaping @Sendable (CustomDirPair, FileCopier.ProgressHandler?) async throws -> String?
     ) {
         for (index, pair) in selectedPairs.enumerated() {
+            let hooks = DirectoryTaskSubmissionHooks {
+                onBeforeSubmit?(pair)
+            }
             let keys: Set<String> = (mount || pair.config.isVolumeCarrier) ? ["apfs-layout"] : []
+            let source = pair.config.localURL
             MigrationTaskCenter.shared.submit(title: title + " · " + pair.config.displayName,
                 category: .directories,
                 resources: MigrationResources(paths: [pair.config.localURL, pair.config.externalDestinationURL], keys: keys),
                 presentDetails: index == 0,
                 retrying: index == 0 ? retrying : nil,
                 recovery: recovery,
+                preflight: { progress in
+                    try await MigrationExecution.control?.checkpointAsync()
+                    progress.setDirectory(source)
+                    progress.begin(.preparing,
+                                   detail: "正在检查…".localized,
+                                   title: "正在准备数据操作".localized)
+                    AppLogger.shared.logContext("目录任务开始占用检查", details: [("path", source.path)])
+                    let writers: [WriterProcess]
+                    do {
+                        writers = try await DataOperationSafety().detectWriterProcessesForOperation(at: source)
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        try Task.checkCancellation()
+                        AppLogger.shared.logError("目录操作前占用探测失败", error: error,
+                                                  context: [("local_path", source.path)])
+                        throw NSError(domain: "AppPorts.DirectoryOperation", code: 1, userInfo: [
+                            NSLocalizedDescriptionKey: "无法检查目录是否被占用，已停止操作：".localized + source.path,
+                            NSUnderlyingErrorKey: error
+                        ])
+                    }
+                    AppLogger.shared.logContext("提交目录任务前的写入者检查", details: [
+                        ("path", source.path), ("detected", String(writers.count))
+                    ])
+                    if !writers.isEmpty {
+                        let allowed = await WriterInterventionPanel.shared.present(
+                            targetPath: source.path, processes: writers)
+                        guard allowed else {
+                            AppLogger.shared.logContext("用户取消了目录操作：目录仍被占用",
+                                details: [("path", source.path)])
+                            throw CancellationError()
+                        }
+                    }
+                },
                 operation: { progress in
                     try await MigrationExecution.control?.checkpointAsync()
-                    progress.setDirectory(pair.config.localURL)
+                    progress.setDirectory(source)
+                    await hooks.runIfNeeded()
                     return try await operation(pair, { progress.update($0) })
                 }, completion: {
                     selectedLocalIDs.remove(pair.local.id)
@@ -1153,6 +1169,23 @@ struct CustomDirsView: View {
                     refresh(forceSizeRefresh: true)
                 })
         }
+    }
+}
+
+/// 任务在后台执行占用探测；配置写回等 UI 绑定动作仍回到主线程执行。
+@MainActor
+private final class DirectoryTaskSubmissionHooks {
+    private let onBeforeSubmit: (@MainActor () -> Void)?
+    private var didRun = false
+
+    init(onBeforeSubmit: (@MainActor () -> Void)?) {
+        self.onBeforeSubmit = onBeforeSubmit
+    }
+
+    func runIfNeeded() {
+        guard !didRun else { return }
+        didRun = true
+        onBeforeSubmit?()
     }
 }
 

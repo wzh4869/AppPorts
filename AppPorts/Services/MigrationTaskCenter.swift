@@ -146,6 +146,7 @@ final class MigrationJob: ObservableObject, Identifiable {
     var restoredElapsed: TimeInterval?
     var finishedAt: TimeInterval?
     var worker: Task<Void, Never>?
+    var preflight: (@Sendable (DataTransferProgress) async throws -> Void)?
     var operation: (@Sendable (DataTransferProgress) async throws -> String?)?
     var completion: (@MainActor () -> Void)?
     var recoveryHandler: (@MainActor (Error, RetryToken) -> Void)?
@@ -357,6 +358,7 @@ final class MigrationTaskCenter: ObservableObject {
                 presentDetails: Bool = true,
                 retrying retry: MigrationJob.RetryToken? = nil,
                 recovery: (@MainActor (Error, MigrationJob.RetryToken) -> Void)? = nil,
+                preflight: (@Sendable (DataTransferProgress) async throws -> Void)? = nil,
                 operation: @escaping @Sendable (DataTransferProgress) async throws -> String?,
                 completion: (@MainActor () -> Void)? = nil) -> UUID {
         let retryIndex: Int?
@@ -380,6 +382,7 @@ final class MigrationTaskCenter: ObservableObject {
         }
         let job = MigrationJob(id: retry?.jobID ?? UUID(), title: title, category: category, resources: resources,
                                expectedAppStart: retryIndex.flatMap { jobs[$0].blockedAppStart })
+        job.preflight = preflight
         job.operation = operation
         job.completion = completion
         job.recoveryHandler = recovery
@@ -420,6 +423,7 @@ final class MigrationTaskCenter: ObservableObject {
             if job.status == .queued {
                 job.status = .cancelled
                 job.finishedAt = now
+                job.preflight = nil
                 job.operation = nil
                 if let completion = job.completion {
                     queuedCompletions.append(completion)
@@ -481,6 +485,7 @@ final class MigrationTaskCenter: ObservableObject {
             active.append(job)
             let control = job.control
             let progress = job.progress
+            let preflight = job.preflight
             let makeOperationLock = self.makeOperationLock
             job.worker = Task { [weak self] in
                 let result: Result<String?, Error>
@@ -489,6 +494,10 @@ final class MigrationTaskCenter: ObservableObject {
                         try await MigrationExecution.$control.withValue(control) {
                             try await control.checkpointAsync()
                             return try await progress.track { _ in
+                                if let preflight {
+                                    try await preflight(progress)
+                                    try await control.checkpointAsync()
+                                }
                                 progress.begin(.waiting, detail: "正在等待取得磁盘操作权限。".localized)
                                 let lock = makeOperationLock()
                                 guard await lock.acquire(timeout: OperationLock.appWaitTimeout) else {
@@ -573,6 +582,7 @@ final class MigrationTaskCenter: ObservableObject {
         job.restoredPaused = false
         job.control.resume(at: finishedUptime)
         job.worker = nil
+        job.preflight = nil
         job.operation = nil
         job.recoveryHandler = nil
         let completion = job.completion

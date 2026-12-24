@@ -151,6 +151,7 @@ extension ContainerVolumeMigrator {
             return operationWasCancelled(operation)
         }
         if case MigrationError.copyFailed(let operation) = error { return operationWasCancelled(operation) }
+        if case DataDirError.copyFailed(let operation) = error { return operationWasCancelled(operation) }
         if case DiskUtility.Failure.administratorPromptCancelled = error { return true }
         let cocoa = error as NSError
         return cocoa.domain == NSCocoaErrorDomain && cocoa.code == NSUserCancelledError
@@ -889,6 +890,17 @@ extension ContainerVolumeMigrator {
             } catch { warnings.append(error.localizedDescription); continue }
             if ejection.blocks(transfer) { continue }
             if Task.isCancelled { return warnings }
+            if (operationID != nil || ignoresRetryBackoff), await canResumeMountPreparation(transfer) {
+                do {
+                    if let warning = try await resumeVerifiedTransfer(operationID: transfer.operationID, progressHandler: nil) {
+                        warnings.append(warning)
+                    }
+                    continue
+                } catch {
+                    warnings.append(transfer.appName + ": " + error.localizedDescription)
+                    continue
+                }
+            }
             // Defer expensive residue checks only if a usable original entry
             // still exists. Never defer the work needed to restore that entry.
             if !ignoresRetryBackoff, CleanupRetryBackoff.shouldDefer(until: transfer.nextAutomaticRetryAt, now: CleanupRetryContext.now()),

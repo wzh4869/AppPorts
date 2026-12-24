@@ -15,9 +15,11 @@ struct FileDataCopyStream {
     private let path: String
     private let extentSeek: ExtentSeek
     private let truncate: TruncateOperation
+    private let startOffset: off_t
     private var offset: off_t = 0
     private var extentEnd: off_t = 0
     private var holes: [(off_t, off_t)] = []
+    private var scannedPrefixHoles = false
     private var buffer: [UInt8]
     private var finished = false
     private(set) var usesExtentFallback = false
@@ -30,14 +32,18 @@ struct FileDataCopyStream {
     init(from source: Int32, to destination: Int32, size: Int64, path: String,
          extentSeek: @escaping ExtentSeek = { lseek($0, $1, $2) },
          truncate: @escaping TruncateOperation = { ftruncate($0, $1) },
-         isCompressed: Bool = false) {
+         isCompressed: Bool = false, startOffset: Int64 = 0) {
         self.source = source
         self.destination = destination
         self.size = size
         self.path = path
         self.extentSeek = extentSeek
         self.truncate = truncate
+        self.startOffset = off_t(startOffset)
         usesExtentFallback = isCompressed
+        // A resumed copy keeps the already verified prefix in place and only
+        // streams the remaining logical range.
+        offset = off_t(startOffset)
         buffer = [UInt8](repeating: 0, count: max(1, min(Self.bufferByteCount, Int(clamping: size))))
     }
 
@@ -46,6 +52,10 @@ struct FileDataCopyStream {
     mutating func copyNextChunk() throws -> Int64? {
         guard !finished else { return nil }
         try MigrationExecution.checkpoint()
+        if !usesExtentFallback && startOffset > 0 && !scannedPrefixHoles {
+            scannedPrefixHoles = true
+            try scanPrefixHoles()
+        }
         while offset < size {
             if usesExtentFallback || offset < extentEnd {
                 let end = usesExtentFallback ? off_t(size) : extentEnd
@@ -57,17 +67,18 @@ struct FileDataCopyStream {
                 extentSeek(source, offset, SEEK_DATA)
             }
             if data < 0 {
-                if errno == ENXIO { holes.append((offset, size)); offset = size; break }
+                if errno == ENXIO { recordHole(from: offset, to: off_t(size)); offset = off_t(size); break }
                 if errno == ENOTSUP || errno == EINVAL {
-                    // Restart from zero exactly as the data copier did before
-                    // sharing this primitive; a failed seek never implies EOF.
-                    offset = 0
+                    // Restart from the resume boundary (0 for fresh copies);
+                    // a failed seek never implies EOF.
+                    holes.removeAll()
+                    offset = startOffset
                     usesExtentFallback = true
                     continue
                 }
                 throw failure()
             }
-            if data > offset { holes.append((offset, min(data, size))) }
+            if data > offset { recordHole(from: offset, to: min(data, off_t(size))) }
             let hole = try POSIXRetry.callOffT(checkpoint: { try MigrationExecution.checkpoint() }) {
                 extentSeek(source, data, SEEK_HOLE)
             }
@@ -77,11 +88,56 @@ struct FileDataCopyStream {
             }
             guard hole > data else { throw TreeCopyError.sourceChanged(path) }
             offset = data
-            extentEnd = min(hole, size)
+            extentEnd = min(hole, off_t(size))
         }
         try finish()
         finished = true
         return nil
+    }
+
+    private mutating func scanPrefixHoles() throws {
+        var cursor: off_t = 0
+        let limit = min(startOffset, off_t(size))
+        while cursor < limit {
+            try MigrationExecution.checkpoint()
+            let data = try POSIXRetry.callOffT(checkpoint: { try MigrationExecution.checkpoint() }) {
+                extentSeek(source, cursor, SEEK_DATA)
+            }
+            if data < 0 {
+                if errno == ENXIO {
+                    recordHole(from: cursor, to: limit)
+                    break
+                }
+                if errno == ENOTSUP || errno == EINVAL {
+                    holes.removeAll()
+                    usesExtentFallback = true
+                    break
+                }
+                throw failure()
+            }
+            if data > cursor {
+                recordHole(from: cursor, to: min(data, limit))
+            }
+            if data >= limit { break }
+            let hole = try POSIXRetry.callOffT(checkpoint: { try MigrationExecution.checkpoint() }) {
+                extentSeek(source, data, SEEK_HOLE)
+            }
+            if hole < 0 {
+                if errno == ENXIO { throw TreeCopyError.sourceChanged(path) }
+                throw failure()
+            }
+            guard hole > data else { throw TreeCopyError.sourceChanged(path) }
+            cursor = min(hole, limit)
+        }
+    }
+
+    private mutating func recordHole(from start: off_t, to end: off_t) {
+        guard end > start else { return }
+        if let last = holes.last, last.1 >= start {
+            holes[holes.count - 1].1 = max(last.1, end)
+        } else {
+            holes.append((start, end))
+        }
     }
 
     private mutating func copyChunk(until end: off_t) throws -> Int {
@@ -111,10 +167,12 @@ struct FileDataCopyStream {
 
     private func finish() throws {
         try MigrationExecution.checkpoint()
-        guard try POSIXRetry.callInt32(checkpoint: { try MigrationExecution.checkpoint() }, { truncate(destination, size) }) == 0 else {
-            throw failure()
+        if startOffset < off_t(size) || !holes.isEmpty {
+            guard try POSIXRetry.callInt32(checkpoint: { try MigrationExecution.checkpoint() }, { truncate(destination, size) }) == 0 else {
+                throw failure()
+            }
         }
-        guard !usesExtentFallback else { return }
+        guard !usesExtentFallback, !holes.isEmpty else { return }
         // APFS may eagerly allocate holes during extension. Re-punch only the
         // source's observed gaps, with the same alignment as the data copier.
         var filesystem = statfs()
