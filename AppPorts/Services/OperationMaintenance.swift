@@ -11,26 +11,36 @@ actor OperationMaintenance {
 
     private var active: RunningMaintenance?
     private var lastFinishedAt: Date?
-    private let perform: @Sendable () async -> [String]
+    private let perform: @Sendable (Bool) async -> [String]
 
     init(perform: (@Sendable () async -> [String])? = nil) {
-        self.perform = perform ?? { await OperationMaintenance.performMaintenance() }
+        if let perform {
+            self.perform = { _ in await perform() }
+        } else {
+            self.perform = { ignoresAppTransferBackoff in
+                await OperationMaintenance.performMaintenance(ignoresAppTransferBackoff: ignoresAppTransferBackoff)
+            }
+        }
     }
 
     /// A foreground retry adopts the worker's reporter, including when it
     /// joins maintenance that already began in the background.
-    func run(minimumInterval: TimeInterval = 0, observeProgress: (@Sendable (DataTransferProgress) async -> Void)? = nil) async -> [String] {
+    func run(
+        minimumInterval: TimeInterval = 0,
+        ignoresAppTransferBackoff: Bool = false,
+        observeProgress: (@Sendable (DataTransferProgress) async -> Void)? = nil
+    ) async -> [String] {
         if let active {
             await observeProgress?(active.progress)
             return await active.task.value
         }
-        if let lastFinishedAt, Date().timeIntervalSince(lastFinishedAt) < minimumInterval { return [] }
+        if !ignoresAppTransferBackoff, let lastFinishedAt, Date().timeIntervalSince(lastFinishedAt) < minimumInterval { return [] }
         let progress = DataTransferProgress()
         let perform = self.perform
         let task = Task.detached(priority: .utility) {
             await progress.track { _ in
                 progress.begin(.recovering)
-                return await perform()
+                return await perform(ignoresAppTransferBackoff)
             }
         }
         active = RunningMaintenance(task: task, progress: progress)
@@ -40,9 +50,9 @@ actor OperationMaintenance {
     }
 
 
-    private static func performMaintenance() async -> [String] {
+    private static func performMaintenance(ignoresAppTransferBackoff: Bool = false) async -> [String] {
         var warnings = await finishDataOperations()
-        warnings += await performAppTransferMaintenance()
+        warnings += await performAppTransferMaintenance(ignoresRetryBackoff: ignoresAppTransferBackoff)
         // Signature work acquires its own locks, after data/app locks release.
         warnings += await CodeSigner().performAutomaticMaintenance()
         if !warnings.isEmpty {
@@ -53,6 +63,8 @@ actor OperationMaintenance {
 
     static func performAppTransferMaintenance(
         applications: AppMigrationService = AppMigrationService(),
+        ignoresRetryBackoff: Bool = false,
+        orphanStageScanDirectories: [URL]? = nil,
         now: @Sendable () -> Date = { CleanupRetryContext.now() }
     ) async -> [String] {
         var warnings: [String] = []
@@ -66,13 +78,14 @@ actor OperationMaintenance {
             // cannot act on and an app they cannot operate.
             for record in inventory.records {
                 guard !applications.retryDisposition(for: record).isTerminal else { continue }
-                if CleanupRetryBackoff.shouldDefer(until: record.nextAutomaticRetryAt, now: now()) {
+                if !ignoresRetryBackoff,
+                   CleanupRetryBackoff.shouldDefer(until: record.nextAutomaticRetryAt, now: now()) {
                     continue
                 }
                 do {
                     let result = try await applications.retryTransfer(
                         operationID: record.operationID,
-                        recordAutomaticRetryBackoff: true,
+                        recordAutomaticRetryBackoff: !ignoresRetryBackoff,
                         now: now
                     )
                     if let message = result.pendingMessage { warnings.append(message) }
@@ -80,7 +93,9 @@ actor OperationMaintenance {
                     continue
                 } catch { warnings.append(record.appName + ": " + error.localizedDescription) }
             }
-            warnings += applications.retireUnrecoverableTransfers()
+            warnings += applications.retireUnrecoverableTransfers(
+                orphanStageScanDirectories: orphanStageScanDirectories
+            )
         } catch { warnings.append(error.localizedDescription) }
         return warnings
     }

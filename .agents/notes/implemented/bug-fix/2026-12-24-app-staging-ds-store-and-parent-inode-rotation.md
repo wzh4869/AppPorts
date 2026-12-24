@@ -20,9 +20,12 @@ Issue #138 暴露了应用本体迁移收尾链上的三条叠加缺陷，会导
   - 在任何单次同步屏障（`synchronizeStagingParent`、`synchronizeCleanupParent`、`AppTransferForceRecovery` 复制前后、`PrivilegedAppTransfer` 描述符核验）内部，始终用进入屏障前捕获的实时 `liveParentIdentity` 做严格精确 inode 核对，确保操作中途的目录替换仍被拒绝。
   - 对已提交记录（`isSwitchComplete == true`），`continueTransfer` 与 `requireActive` 不再跨侧要求对侧父目录，由 `observeActivation` 与各待办步骤各自核验自身所在父目录；`recordCommit` 在 `phase == .committed && !cleanupItems.isEmpty` 时只复核 `observeActivation`；`AppTransferRecord` 新增向后兼容可选字段 `stageRemoved` / `portalStageRemoved`，避免已清理一侧在后续重试时再次触发对侧检查。
   - `AppMigrationService.retryDisposition` 在未切换记录的父目录位于系统维护根路径之下（如 `/Applications/<Vendor>`）且与在线引导 Data 卷 `volumeUUID` 一致、但该子目录已缺失或被替换且无已切换入口时，判定为 `.terminal` 交由 `retireUnrecoverableTransfers()` 仅归档账本（不删任何应用或文件），避免永久阻塞原路径。
-- **保留真实未知材料，采用指数退避 + 一键打开 Finder（方案 A）**：
-  - `AppTransferRecord` 新增向后兼容可选字段 `retryFailureCount` / `nextAutomaticRetryAt`，`OperationMaintenance.performAppTransferMaintenance` 复用 `CleanupRetryBackoff`（`60s → 300s → 1800s → 7200s → 86400s`），失败后从结束时刻计时退避；前台手动重试绕过退避并重置调度状态；处于拔盘暂停（`DiskEjectionError.paused`）时静默跳过而不累积失败计数。
-  - 新增 `AppTransferFinderReveal`：对存在的普通非包目录（特别是隐藏的 `.appports-transfer-*` / `.appports-entry-*` 暂存目录）直接调用 `NSWorkspace.shared.open` 打开目录内部，对 `.app` 包或常规文件继续使用 `activateFileViewerSelecting`（绝不误启动应用包）。总览卡片在已提交记录仅剩单个 `unclaimedPaths` 时直接提供一键「在访达中查看」主动作，恢复弹窗内亦提供醒目的一键入口。
+- **保留真实未知材料，采用指数退避 + 一键打开 Finder + 返回即自动收尾（方案 A）**：
+  - `AppTransferRecord` 新增向后兼容可选字段 `retryFailureCount` / `nextAutomaticRetryAt`，`OperationMaintenance.performAppTransferMaintenance` 复用 `CleanupRetryBackoff`（`60s → 300s → 1800s → 7200s → 86400s`），失败后从结束时刻计时退避；前台手动重试、总览「重新检查」（`ignoresAppTransferBackoff: true`）以及存在仅剩未知文件记录时从 Finder 切回主窗口（`NSApplication.didBecomeActiveNotification`）均绕过退避立即复核，使在 Finder 删除未知文件后待办卡片可即时自动消失；处于拔盘暂停（`DiskEjectionError.paused`）时静默跳过而不累积失败计数。
+  - 新增 `AppTransferFinderReveal`：对存在的普通非包目录（特别是隐藏的 `.appports-transfer-*` / `.appports-entry-*` 暂存目录）直接调用 `NSWorkspace.shared.open` 打开目录内部，对 `.app` 包或常规文件继续使用 `activateFileViewerSelecting`（绝不误启动应用包）。总览卡片在已提交记录仅剩单个 `unclaimedPaths` 时直接提供一键「在访达中查看」主动作；应用恢复弹窗与数据异常处理弹窗（`DataCleanupResolutionSheet` 的 `pendingCleanups`、`preservedMaterials` 与未切换数据迁移项）统一提供一键直达目录内部的 Finder 入口。
+- **零数据空壳自动清扫与总览「已保留」统一透明展示**：
+  - `AppTransferTransaction.sweepEmptyOrphanStagingDirectories` 在持锁与 `WriterAdmission` 保护下，仅清理精确匹配 `.appports-transfer-<UUID>` / `.appports-entry-<UUID>`、未被任何活跃或损坏记录引用、非符号链接且目录内为空（或仅含普通单链接 `.DS_Store` / `._.DS_Store`）的历史空壳目录；`AppTransferForceRecovery.removeEmptyRecoveryStageIfOnlyReceipt` 在强制回迁后若暂存目录仅剩 `recovery.plist`（无被替换的真实应用）一并移除空壳。
+  - 总览 `.retainedBackups`（「本地旧副本 · 已保留」）扩展为统一汇聚：本机主动保留的数据旧副本（`cleanupDisposition == .keep`）、历史数据保留材料（`preservedMaterials`）、磁盘上现存的签名备份快照（`SignatureHistoryStore.materials()`），以及由 `OverviewDashboardModel.discoverOrphanRetainedArtifacts` 以纯只读顶层扫描发现的无主隐藏历史遗留（仅匹配 `/Applications`、在线外置目标目录与 `AppPorts.noindex` 顶层的 `.appports-force-restore-*`、`.appports-entry-*`、`.appports-transfer-*`、`.appports-shipit-backup-*`、`.appports-migration-backup-*`、`.appports-restore-*`、`.appports-deleting-*`、`.appports-cleanup-*`、`.appports-link-backup-*` 及 `.appports-app-backups` 非符号链接非空目录/应用包，严格排除所有已被账本或 `.updateBackups` 认领的路径，并绝不触碰 `.appports-tmp-*` Tauri 运行时目录、`.appports-exclusion-*` 恢复日志/暂存与 `.appports-recovery-archive` 等活跃运行时元数据；测试环境默认隔离，拔盘退让时完全跳过）。总览异步测算总占用体积与逐项体积并按从大到小排序；当 `.retainedBackups` 不含可由数据恢复弹窗处理的记录时（`hasManageableDataRetainedCopies == false`），右侧主按钮自动切换为内联「查看详情 / 收起」，每项均可一键通过 `AppTransferFinderReveal` 在 Finder 中直达定位，从 Finder 删除后切回主窗口（`didBecomeActiveNotification`）即自动刷新列表。
 
 ## Existing-note audit
 
@@ -35,6 +38,7 @@ Issue #138 暴露了应用本体迁移收尾链上的三条叠加缺陷，会导
 - **对任意父目录仅凭同 `volumeUUID` 或子对象 inode 匹配放行父目录变化**：实现最统一，无需维护系统路径白名单，且能覆盖用户自建子目录被重建后的继续清理。但仓库既有红线（`testSuccessorReceiptRejectsReplacedParent` 明确断言「Matching the root alone cannot admit a replaced parent」，以及同卷临时目录下的 `testCommittedStageWarningDoesNotDisappearWithReplacedParent`、`testOfflineVolumeDoesNotRetireMissingCandidate`）禁止仅凭子对象或同卷接受被替换的普通父目录，因此将父目录轮换放行严格限定在 macOS 系统更新实际重建的 `/Applications` 与 `/Applications/Utilities`，其余目录仅在未切换记录已证实不可推进时归档账本而不执行删除。
 - **对仅剩 `unclaimedPaths` 的已提交记录自动归档收束（方案 B）**：能彻底消除界面待办与后续后台检查，但会在用户尚未察觉的情况下把误放入隐藏 `.appports-transfer-*` 目录的真实个人文件从界面上隐去。最终按维护者确认采用方案 A：后台退避至每日一次以消除刷屏，同时在总览与恢复弹窗提供一键直达目录内部的 Finder 入口，让用户在 Finder 中移走文件或显式结束任务。
 - **清理前无条件递归删除暂存目录，或继续使用 `activateFileViewerSelecting` 定位隐藏目录**：直接递归删目录虽然代码最短，但违背“未知材料绝不删除”的安全红线；而 `activateFileViewerSelecting` 选中点号开头的隐藏目录时，Finder 默认不展示隐藏项，用户只能看到空泛的上级目录，因此改为区分非包目录（`open` 进目录）与文件/`.app` 包（`activateFileViewerSelecting`）。
+- **后台自动清理无主非空 `.appports-*` 历史遗留而非只读曝光**：历史旧版本或早年中断的迁移会在 `/Applications` 或外置盘留下未被任何现存 plist 账本引用的非空隐藏备份/暂存目录（例如 `.appports-force-restore-*`、`.appports-entry-*`、`.appports-app-backups` 或失去回执的 `.appports-shipit-backup-*.app`）。因无账本证明其内部是否还混有用户需要保留的旧版应用，故绝不在后台自动删除，仅做纯只读顶层扫描并汇总至总览 `.retainedBackups`，由用户按需打开 Finder 确认后清理。
 
 ## Consequences
 
@@ -48,9 +52,8 @@ Issue #138 暴露了应用本体迁移收尾链上的三条叠加缺陷，会导
 
 ## Verification
 
-- 2026-12-24（macOS 27.3 / 26C62，Xcode 27.0 / 27A266a）：
-  - 定向执行 4 个核心套件（`AppTransferTransactionTests` 108 项含 6 项新增回归、`AppMigrationServiceTests` 64 项、`LocalizationAuditTests` 29 项、`OverviewAndCompactTests` 52 项含 1 项新增一键打开 Finder 用例），共 **253 项全部通过**（0 失败）。
-  - 追加执行 `AuditRegressionTests` 与 `OperationMaintenanceProgressTests`（Swift Testing 共 **20 项全部通过**，0 失败）。
-  - 执行 `xcodebuild clean build -scheme "AppPorts" -configuration Release -destination 'platform=macOS'`（关闭签名）**BUILD SUCCEEDED**。
+- 2026-12-25（macOS 27.3 / 26C62，Xcode 27.0 / 27A266a）：
+  - 定向执行 5 个受影响测试套件：`AppTransferTransactionTests`（111 项，含 9 项新增回归）、`AppMigrationServiceTests`（64 项）、`LocalizationAuditTests`（29 项）、`OverviewAndCompactTests` + `OperationMaintenanceProgressTests`（Swift Testing 共 56 项，含 4 项总览一键打开 Finder、保留项体积聚合与无主历史遗留只读扫描用例），合计 **260 项全部通过**（0 失败）。
+  - 执行带 `Apple Development` 签名的通用架构（`arm64 + x86_64`）Release 洁净构建（`2.7.1 Build 176`）并经 `codesign --verify --deep --strict` 通过，实机验证 Issue #138 `.DS_Store` + 旧 `/Applications` inode 自动自愈、未知文件保留与退避不刷屏以及无主空壳清扫。
   - 三条 Agent Notes 门禁脚本与源码锚点检查全部通过。
-- **验证缺口**：系统更新轮换 `/Applications` inode 的回归通过将临时测试目录注入 `AppTransferHooks.systemManagedParentPaths` 并重建目录模拟，未在真实 macOS 27.3 → 27.4 升级现场重复迁移，也未做 GUI 自动点击启动真实 Finder 窗口的端到端验收。
+- **验证缺口**：系统更新轮换 `/Applications` inode 的回归通过将临时测试目录注入 `AppTransferHooks.systemManagedParentPaths` 及模拟旧 inode 记录验收，未在真实 macOS 27.3 → 27.4 OTA 升级现场重复执行完整应用迁移。

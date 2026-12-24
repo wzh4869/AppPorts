@@ -83,6 +83,7 @@ final class OverviewDashboardModel: ObservableObject {
         let overflowCount: Int
         let retainedCleanupOperationIDs: [UUID]
         let retainedUpdateBackupKeys: [String]
+        let hasManageableDataRetainedCopies: Bool
 
         var id: CategoryKind { kind }
 
@@ -100,7 +101,8 @@ final class OverviewDashboardModel: ObservableObject {
             items: [DetailItem],
             overflowCount: Int = 0,
             retainedCleanupOperationIDs: [UUID] = [],
-            retainedUpdateBackupKeys: [String] = []
+            retainedUpdateBackupKeys: [String] = [],
+            hasManageableDataRetainedCopies: Bool = false
         ) {
             self.kind = kind
             self.title = title
@@ -116,6 +118,7 @@ final class OverviewDashboardModel: ObservableObject {
             self.overflowCount = overflowCount
             self.retainedCleanupOperationIDs = retainedCleanupOperationIDs
             self.retainedUpdateBackupKeys = retainedUpdateBackupKeys
+            self.hasManageableDataRetainedCopies = hasManageableDataRetainedCopies
         }
     }
 
@@ -293,6 +296,12 @@ final class OverviewDashboardModel: ObservableObject {
         let originalPath: String
         let destinationPath: String
         let displayName: String
+    }
+
+    struct OrphanRetainedArtifact: Equatable, Sendable {
+        let url: URL
+        let displayTitle: String
+        let isExternal: Bool
     }
 
     nonisolated static let maxPreviewAppsCount = 5
@@ -480,6 +489,8 @@ final class OverviewDashboardModel: ObservableObject {
     private let updateRecoveryAttentionProvider: @Sendable () -> [ShipItUpdateRecovery.AttentionSummary]
     private let pendingLocalReplacementsProvider: @Sendable () -> [UpdateGuardianMaintenance.PendingLocalReplacement]
     private let updateRetainedBackupsProvider: @Sendable () -> [ShipItUpdateRecovery.RetainedBackup]
+    private let signatureMaterialsProvider: @Sendable () -> [SignatureMaterial]
+    private let orphanRetainedArtifactsProvider: @Sendable ([URL], Set<String>) -> [OrphanRetainedArtifact]
     private let updateGuardianIssueProvider: @MainActor () -> UpdateGuardianIssue?
     private let lowSpaceEvaluator: @Sendable (StorageSpaceSnapshot) -> Bool
     private let apfsVolumeUsageProvider: (@Sendable (URL, Set<String>) async -> Int64?)?
@@ -504,6 +515,8 @@ final class OverviewDashboardModel: ObservableObject {
     private var cachedSymlinkSizeMapByTarget: [String: [String: Int64]] = [:]
     private var cachedUpdateBackupBytesByTarget: [String: Int64] = [:]
     private var cachedUpdateBackupSizeMapByTarget: [String: [String: Int64]] = [:]
+    private var cachedRetainedBackupBytesByTarget: [String: Int64] = [:]
+    private var cachedRetainedBackupSizeMapByTarget: [String: [String: Int64]] = [:]
     private var cachedSnapshotsByTarget: [String: ComputedSnapshot] = [:]
     private var cachedBreakdownsByTarget: [String: StorageBreakdown] = [:]
     private var cachedAttentionItemsByTarget: [String: [AttentionItem]] = [:]
@@ -545,6 +558,8 @@ final class OverviewDashboardModel: ObservableObject {
         updateRecoveryAttentionProvider: (@Sendable () -> [ShipItUpdateRecovery.AttentionSummary])? = nil,
         pendingLocalReplacementsProvider: (@Sendable () -> [UpdateGuardianMaintenance.PendingLocalReplacement])? = nil,
         updateRetainedBackupsProvider: (@Sendable () -> [ShipItUpdateRecovery.RetainedBackup])? = nil,
+        signatureMaterialsProvider: (@Sendable () -> [SignatureMaterial])? = nil,
+        orphanRetainedArtifactsProvider: (@Sendable ([URL], Set<String>) -> [OrphanRetainedArtifact])? = nil,
         updateGuardianIssueProvider: (@MainActor () -> UpdateGuardianIssue?)? = nil,
         lowSpaceEvaluator: @escaping @Sendable (StorageSpaceSnapshot) -> Bool = {
             OverviewDashboardModel.isExternalSpaceLow($0)
@@ -607,6 +622,18 @@ final class OverviewDashboardModel: ObservableObject {
         self.updateRetainedBackupsProvider = updateRetainedBackupsProvider ?? {
             guard !isRunningTests else { return [] }
             return (try? ShipItUpdateRecovery().retainedBackups(requireOnlinePresence: true)) ?? []
+        }
+        self.signatureMaterialsProvider = signatureMaterialsProvider ?? {
+            guard !isRunningTests else { return [] }
+            return (try? SignatureHistoryStore(backupDirectoryURL: CodeSigner.defaultBackupDirectoryURL).materials()) ?? []
+        }
+        self.orphanRetainedArtifactsProvider = orphanRetainedArtifactsProvider ?? { externalDirectories, claimedPaths in
+            guard !isRunningTests else { return [] }
+            return OverviewDashboardModel.discoverOrphanRetainedArtifacts(
+                localDirectories: [URL(fileURLWithPath: "/Applications")],
+                externalDirectories: externalDirectories,
+                claimedPaths: claimedPaths
+            )
         }
         self.updateGuardianIssueProvider = updateGuardianIssueProvider ?? {
             guard !isRunningTests else { return nil }
@@ -801,6 +828,8 @@ final class OverviewDashboardModel: ObservableObject {
         let updateAttentionProvider = self.updateRecoveryAttentionProvider
         let pendingReplacementsProvider = self.pendingLocalReplacementsProvider
         let updateBackupsProvider = self.updateRetainedBackupsProvider
+        let signatureBackupsProvider = self.signatureMaterialsProvider
+        let orphanArtifactsProvider = self.orphanRetainedArtifactsProvider
         let mountPointCheck = self.isMountPoint
         let targetKey = externalDriveURL.map { $0.standardizedFileURL.path }
         if targetKey != lastAppliedTargetKey,
@@ -857,7 +886,9 @@ final class OverviewDashboardModel: ObservableObject {
                     appTransferInventoryProvider: transferInventoryProvider,
                     updateRecoveryAttentionProvider: updateAttentionProvider,
                     pendingLocalReplacementsProvider: pendingReplacementsProvider,
-                    updateRetainedBackupsProvider: updateBackupsProvider
+                    updateRetainedBackupsProvider: updateBackupsProvider,
+                    signatureMaterialsProvider: signatureBackupsProvider,
+                    orphanRetainedArtifactsProvider: orphanArtifactsProvider
                 )
             }.value
             guard !Task.isCancelled else { return }
@@ -2118,12 +2149,29 @@ final class OverviewDashboardModel: ObservableObject {
             return paths
         }()
 
+        let retainedBackupPathsToMeasure: [String] = {
+            guard let items = computed.categories.first(where: { $0.kind == .retainedBackups })?.items else { return [] }
+            var seen: Set<String> = []
+            var paths: [String] = []
+            for item in items where item.sizeBytes == nil {
+                let raw = item.copyPath ?? item.revealURL?.path ?? ""
+                let normalized = DiskEjectionController.standardizedPath(raw)
+                guard !normalized.isEmpty,
+                      FileManager.default.fileExists(atPath: normalized),
+                      seen.insert(normalized).inserted else { continue }
+                paths.append(normalized)
+            }
+            return paths
+        }()
+
         let cachedAPFS = apfsTargetUUIDs.isEmpty ? 0 : (targetKey.flatMap { cachedAPFSBytesByTarget[$0] } ?? 0)
         let cachedAPFSMap = apfsTargetUUIDs.isEmpty ? [:] : (targetKey.flatMap { cachedAPFSUsageMapByTarget[$0] } ?? [:])
         let cachedSymlink = symlinkPathsOnDrive.isEmpty ? 0 : (targetKey.flatMap { cachedSymlinkBytesByTarget[$0] } ?? 0)
         let cachedSymlinkMap = symlinkPathsOnDrive.isEmpty ? [:] : (targetKey.flatMap { cachedSymlinkSizeMapByTarget[$0] } ?? [:])
         let cachedUpdateBackup = updateBackupPathsOnDrive.isEmpty ? 0 : (targetKey.flatMap { cachedUpdateBackupBytesByTarget[$0] } ?? 0)
         let cachedUpdateBackupMap = updateBackupPathsOnDrive.isEmpty ? [:] : (targetKey.flatMap { cachedUpdateBackupSizeMapByTarget[$0] } ?? [:])
+        let cachedRetainedBackup = retainedBackupPathsToMeasure.isEmpty ? 0 : (targetKey.flatMap { cachedRetainedBackupBytesByTarget[$0] } ?? 0)
+        let cachedRetainedBackupMap = retainedBackupPathsToMeasure.isEmpty ? [:] : (targetKey.flatMap { cachedRetainedBackupSizeMapByTarget[$0] } ?? [:])
 
         storageBreakdown = Self.makeStorageBreakdown(
             space: space,
@@ -2142,13 +2190,15 @@ final class OverviewDashboardModel: ObservableObject {
             symlinkBytes: cachedSymlink,
             symlinkSizeByPath: cachedSymlinkMap,
             updateBackupBytes: cachedUpdateBackup,
-            updateBackupSizeByPath: cachedUpdateBackupMap
+            updateBackupSizeByPath: cachedUpdateBackupMap,
+            retainedBackupBytes: cachedRetainedBackup,
+            retainedBackupSizeByPath: cachedRetainedBackupMap
         )
 
         guard drive.isOnline,
               !inputs.suppressVolumeAccess,
               let externalDriveURL = inputs.externalDriveURL,
-              !apfsTargetUUIDs.isEmpty || !symlinkPathsOnDrive.isEmpty || !updateBackupPathsOnDrive.isEmpty else {
+              !apfsTargetUUIDs.isEmpty || !symlinkPathsOnDrive.isEmpty || !updateBackupPathsOnDrive.isEmpty || !retainedBackupPathsToMeasure.isEmpty else {
             return
         }
 
@@ -2209,12 +2259,25 @@ final class OverviewDashboardModel: ObservableObject {
             }
             guard !Task.isCancelled else { return }
 
+            let measuredRetainedBackupMap: [String: Int64]
+            let measuredRetainedBackupTotal: Int64
+            if !retainedBackupPathsToMeasure.isEmpty {
+                let map = await dirMapReader(retainedBackupPathsToMeasure)
+                measuredRetainedBackupMap = map
+                measuredRetainedBackupTotal = map.values.reduce(Int64(0)) { $0 + max(0, $1) }
+            } else {
+                measuredRetainedBackupMap = [:]
+                measuredRetainedBackupTotal = 0
+            }
+            guard !Task.isCancelled else { return }
+
             await MainActor.run {
                 guard let self, self.storageBreakdownGeneration == generation else { return }
                 let finalAPFS = measuredAPFSTotal ?? cachedAPFS
                 let finalAPFSMap = measuredAPFSMap ?? cachedAPFSMap
                 let finalSymlinkMap = measuredSymlinkMap.isEmpty ? cachedSymlinkMap : measuredSymlinkMap
                 let finalUpdateBackupMap = measuredUpdateBackupMap.isEmpty ? cachedUpdateBackupMap : measuredUpdateBackupMap
+                let finalRetainedBackupMap = measuredRetainedBackupMap.isEmpty ? cachedRetainedBackupMap : measuredRetainedBackupMap
                 if let targetKey {
                     if let measuredAPFSTotal {
                         self.cachedAPFSBytesByTarget[targetKey] = measuredAPFSTotal
@@ -2229,6 +2292,10 @@ final class OverviewDashboardModel: ObservableObject {
                     self.cachedUpdateBackupBytesByTarget[targetKey] = measuredUpdateBackupTotal
                     if !measuredUpdateBackupMap.isEmpty {
                         self.cachedUpdateBackupSizeMapByTarget[targetKey] = measuredUpdateBackupMap
+                    }
+                    self.cachedRetainedBackupBytesByTarget[targetKey] = measuredRetainedBackupTotal
+                    if !measuredRetainedBackupMap.isEmpty {
+                        self.cachedRetainedBackupSizeMapByTarget[targetKey] = measuredRetainedBackupMap
                     }
                 }
                 self.storageBreakdown = Self.makeStorageBreakdown(
@@ -2248,7 +2315,9 @@ final class OverviewDashboardModel: ObservableObject {
                     symlinkBytes: measuredSymlinkTotal,
                     symlinkSizeByPath: finalSymlinkMap,
                     updateBackupBytes: measuredUpdateBackupTotal,
-                    updateBackupSizeByPath: finalUpdateBackupMap
+                    updateBackupSizeByPath: finalUpdateBackupMap,
+                    retainedBackupBytes: measuredRetainedBackupTotal,
+                    retainedBackupSizeByPath: finalRetainedBackupMap
                 )
             }
         }
@@ -2260,11 +2329,14 @@ final class OverviewDashboardModel: ObservableObject {
         symlinkBytes: Int64,
         symlinkSizeByPath: [String: Int64],
         updateBackupBytes: Int64 = 0,
-        updateBackupSizeByPath: [String: Int64] = [:]
+        updateBackupSizeByPath: [String: Int64] = [:],
+        retainedBackupBytes: Int64 = 0,
+        retainedBackupSizeByPath: [String: Int64] = [:]
     ) {
         guard apfsBytes > 0 || !apfsUsageByUUID.isEmpty
                 || symlinkBytes > 0 || !symlinkSizeByPath.isEmpty
-                || updateBackupBytes > 0 || !updateBackupSizeByPath.isEmpty else {
+                || updateBackupBytes > 0 || !updateBackupSizeByPath.isEmpty
+                || retainedBackupBytes > 0 || !retainedBackupSizeByPath.isEmpty else {
             return
         }
         categories = categories.map { category in
@@ -2330,6 +2402,41 @@ final class OverviewDashboardModel: ObservableObject {
                     overflowCount: category.overflowCount,
                     retainedCleanupOperationIDs: category.retainedCleanupOperationIDs,
                     retainedUpdateBackupKeys: category.retainedUpdateBackupKeys
+                )
+            case .retainedBackups where retainedBackupBytes > 0 || !retainedBackupSizeByPath.isEmpty:
+                let updatedItems: [DetailItem] = category.items.map { item in
+                    let rawPath = item.copyPath ?? item.revealURL?.path ?? ""
+                    let normalized = DiskEjectionController.standardizedPath(rawPath)
+                    guard let bytes = retainedBackupSizeByPath[normalized], bytes > 0 else {
+                        return item
+                    }
+                    var copy = item
+                    copy.sizeBytes = bytes
+                    return copy
+                }.sorted { lhs, rhs in
+                    let lSize = lhs.sizeBytes ?? -1
+                    let rSize = rhs.sizeBytes ?? -1
+                    if lSize != rSize { return lSize > rSize }
+                    return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+                }
+                let combinedTotal = updatedItems.compactMap(\.sizeBytes).filter { $0 > 0 }.reduce(Int64(0), +)
+                let finalTotal = combinedTotal > 0 ? combinedTotal : retainedBackupBytes
+                return CategorySummary(
+                    kind: category.kind,
+                    title: category.title,
+                    badge: category.badge,
+                    detail: category.detail,
+                    count: category.count,
+                    countText: category.countText,
+                    sizeText: finalTotal > 0 ? LocalizedByteCountFormatter.string(fromByteCount: finalTotal) : category.sizeText,
+                    compactTarget: category.compactTarget,
+                    sparseImages: category.sparseImages,
+                    revealURL: category.revealURL,
+                    items: updatedItems,
+                    overflowCount: category.overflowCount,
+                    retainedCleanupOperationIDs: category.retainedCleanupOperationIDs,
+                    retainedUpdateBackupKeys: category.retainedUpdateBackupKeys,
+                    hasManageableDataRetainedCopies: category.hasManageableDataRetainedCopies
                 )
             case .updateBackups where updateBackupBytes > 0 || !updateBackupSizeByPath.isEmpty:
                 let updatedItems: [DetailItem] = category.items.map { item in
@@ -3486,7 +3593,9 @@ final class OverviewDashboardModel: ObservableObject {
         },
         updateRecoveryAttentionProvider: @Sendable () -> [ShipItUpdateRecovery.AttentionSummary] = { [] },
         pendingLocalReplacementsProvider: @Sendable () -> [UpdateGuardianMaintenance.PendingLocalReplacement] = { [] },
-        updateRetainedBackupsProvider: @Sendable () -> [ShipItUpdateRecovery.RetainedBackup] = { [] }
+        updateRetainedBackupsProvider: @Sendable () -> [ShipItUpdateRecovery.RetainedBackup] = { [] },
+        signatureMaterialsProvider: @Sendable () -> [SignatureMaterial] = { [] },
+        orphanRetainedArtifactsProvider: @Sendable ([URL], Set<String>) -> [OrphanRetainedArtifact] = { _, _ in [] }
     ) -> ComputedSnapshot {
         let localSpace = StorageSpaceSnapshot.read(at: URL(fileURLWithPath: "/System/Volumes/Data"))
             ?? StorageSpaceSnapshot.read(at: URL(fileURLWithPath: "/"))
@@ -4256,46 +4365,8 @@ final class OverviewDashboardModel: ObservableObject {
             ))
         }
 
-        // 5. Retained local copies the user explicitly decided to keep.
-        let keptTransfers = inspection.transfers.filter {
-            $0.retainedCopyRemovedAt == nil && $0.cleanupDisposition == .keep
-        }
-        if !keptTransfers.isEmpty {
-            let items = keptTransfers.map { transfer in
-                let rawPath = transfer.backupPath ?? transfer.originalPath
-                return DetailItem(
-                    id: transfer.id.uuidString,
-                    title: transfer.appName,
-                    subtitle: rawPath.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
-                    status: "已保留旧副本".localized,
-                    sizeBytes: nil,
-                    volumeUUID: nil,
-                    iconKind: .retainedBackup,
-                    iconPath: nil,
-                    bundleIdentifier: nil,
-                    launchURL: nil,
-                    revealURL: URL(fileURLWithPath: rawPath),
-                    copyPath: rawPath,
-                    isOnline: true
-                )
-            }
-            categories.append(CategorySummary(
-                kind: .retainedBackups,
-                title: "本地旧副本".localized,
-                badge: "已保留".localized,
-                detail: "确认外置数据正常后，可重新尝试清理或打开查看以释放本机空间".localized,
-                count: keptTransfers.count,
-                countText: "%d 项".localizedFormat(keptTransfers.count),
-                sizeText: nil,
-                compactTarget: nil,
-                revealURL: nil,
-                items: items,
-                overflowCount: 0,
-                retainedCleanupOperationIDs: keptTransfers.filter(\.isDataSwitchComplete).map(\.id)
-            ))
-        }
-
-        // 6. Retained ShipIt old-version backups on the external volume (only inspected while online and not yielding).
+        // Prepare ShipIt retained backups first so their paths are excluded from
+        // unowned orphan disk artifact discovery below (rendered as category #6).
         let updateBackups: [ShipItUpdateRecovery.RetainedBackup] = {
             guard driveSnapshot?.isOnline == true, !suppressVolumeAccess else { return [] }
             let all = updateRetainedBackupsProvider()
@@ -4310,6 +4381,184 @@ final class OverviewDashboardModel: ObservableObject {
                 )
             }
         }()
+
+        // 5. Retained unused copies & backups: user-kept local copies, preserved
+        //    historical data materials, signature original snapshots, and unowned
+        //    hidden `.appports-*` backup/staging leftovers discovered read-only on disk.
+        let keptTransfers = inspection.transfers.filter {
+            $0.retainedCopyRemovedAt == nil && $0.cleanupDisposition == .keep
+        }
+        var retainedItems: [DetailItem] = keptTransfers.map { transfer in
+            let rawPath = transfer.backupPath ?? transfer.originalPath
+            return DetailItem(
+                id: transfer.id.uuidString,
+                title: transfer.appName,
+                subtitle: rawPath.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
+                status: "已保留旧副本".localized,
+                sizeBytes: nil,
+                volumeUUID: nil,
+                iconKind: .retainedBackup,
+                iconPath: nil,
+                bundleIdentifier: nil,
+                launchURL: nil,
+                revealURL: URL(fileURLWithPath: rawPath),
+                copyPath: rawPath,
+                isOnline: true
+            )
+        }
+        let retainedSignatureMaterials: [SignatureMaterial] = {
+            guard !suppressVolumeAccess else { return [] }
+            let allowedKinds: Set<SignatureMaterial.Kind> = [
+                .historicalSnapshot, .retiredSnapshot, .orphanSnapshot, .unclaimedTemporary
+            ]
+            return signatureMaterialsProvider().filter { material in
+                guard allowedKinds.contains(material.kind),
+                      FileManager.default.fileExists(atPath: material.url.path) else {
+                    return false
+                }
+                guard let targetURL = externalDriveURL, registeredDrives.count >= 2 else { return true }
+                // Local backups under ~/Library or /Applications stay visible on every drive;
+                // external-volume backups follow multi-drive scoping.
+                if !material.url.path.hasPrefix("/Volumes/") { return true }
+                return ExternalDriveRegistry.belongsToDrive(
+                    recordPath: material.url.path,
+                    recordVolumeUUID: nil,
+                    targetURL: targetURL,
+                    targetVolumeRoot: selectedDriveVolumeRoot,
+                    targetVolumeUUID: selectedDriveVolumeUUID
+                )
+            }
+        }()
+        for material in inspection.preservedMaterials {
+            let candidatePath = material.paths.first(where: { path in
+                path != material.originalPath && FileManager.default.fileExists(atPath: path)
+            }) ?? material.paths.first(where: { FileManager.default.fileExists(atPath: $0) })
+                ?? material.paths.first
+                ?? material.originalPath
+            retainedItems.append(DetailItem(
+                id: "preserved-material:" + material.id.uuidString,
+                title: material.appName,
+                subtitle: candidatePath.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
+                status: "已保留".localized,
+                sizeBytes: nil,
+                volumeUUID: material.volumeUUID,
+                iconKind: .retainedBackup,
+                iconPath: nil,
+                bundleIdentifier: nil,
+                launchURL: nil,
+                revealURL: URL(fileURLWithPath: candidatePath),
+                copyPath: candidatePath,
+                isOnline: FileManager.default.fileExists(atPath: candidatePath)
+            ))
+        }
+        for material in retainedSignatureMaterials {
+            retainedItems.append(DetailItem(
+                id: "signature-material:" + material.id,
+                title: Self.stripAppSuffix(material.appName),
+                subtitle: material.url.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
+                status: "已保留".localized,
+                sizeBytes: material.sizeBytes,
+                volumeUUID: nil,
+                iconKind: .retainedBackup,
+                iconPath: nil,
+                bundleIdentifier: material.bundleIdentifier,
+                launchURL: nil,
+                revealURL: material.url,
+                copyPath: material.url.path,
+                isOnline: true
+            ))
+        }
+        let orphanRetainedArtifacts: [OrphanRetainedArtifact] = {
+            guard !suppressVolumeAccess else { return [] }
+            var claimed: Set<String> = []
+            func claim(_ rawPath: String?) {
+                guard let rawPath, !rawPath.isEmpty else { return }
+                let normalized = DiskEjectionController.standardizedPath(rawPath)
+                if !normalized.isEmpty {
+                    claimed.insert(normalized)
+                }
+            }
+            for record in fullAppTransfers.records {
+                claim(record.stagePath)
+                claim(record.portalStagePath)
+                claim(record.sourcePath)
+                claim(record.destinationPath)
+                for path in record.unclaimedPaths { claim(path) }
+                for item in record.cleanupItems { claim(item.path) }
+            }
+            for issue in fullAppTransfers.issues {
+                for path in issue.knownPaths { claim(path) }
+            }
+            for backup in updateBackups {
+                claim(backup.backupURL.path)
+                claim(backup.targetBundleURL.path)
+            }
+            for attention in fullUpdateAttentions {
+                claim(attention.externalPath)
+            }
+            for transfer in fullInspection.transfers {
+                claim(transfer.originalPath)
+                claim(transfer.activePath)
+                claim(transfer.destinationPath)
+                claim(transfer.backupPath)
+                claim(transfer.stagingPath)
+                claim(transfer.preparationPath)
+            }
+            for cleanup in fullInspection.cleanups {
+                claim(cleanup.localPath)
+                claim(cleanup.restoreStagingPath)
+            }
+            for material in fullInspection.preservedMaterials {
+                claim(material.originalPath)
+                for path in material.paths { claim(path) }
+            }
+            for material in retainedSignatureMaterials {
+                claim(material.url.path)
+            }
+            let externalScanDirs: [URL] = {
+                guard driveSnapshot?.isOnline == true, let externalDriveURL else { return [] }
+                return [externalDriveURL, AppSearchExclusionService.library(in: externalDriveURL)]
+            }()
+            return orphanRetainedArtifactsProvider(externalScanDirs, claimed)
+        }()
+        for artifact in orphanRetainedArtifacts {
+            let normalized = DiskEjectionController.standardizedPath(artifact.url.path)
+            retainedItems.append(DetailItem(
+                id: "orphan-artifact:" + normalized,
+                title: artifact.displayTitle,
+                subtitle: artifact.url.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
+                status: "已保留".localized,
+                sizeBytes: nil,
+                volumeUUID: nil,
+                iconKind: .retainedBackup,
+                iconPath: nil,
+                bundleIdentifier: nil,
+                launchURL: nil,
+                revealURL: artifact.url,
+                copyPath: artifact.url.path,
+                isOnline: true
+            ))
+        }
+        if !retainedItems.isEmpty {
+            let initialRetainedBytes = retainedItems.compactMap(\.sizeBytes).filter { $0 > 0 }.reduce(Int64(0), +)
+            categories.append(CategorySummary(
+                kind: .retainedBackups,
+                title: "本地旧副本".localized,
+                badge: "已保留".localized,
+                detail: "确认外置数据正常后，可重新尝试清理或打开查看以释放本机空间".localized,
+                count: retainedItems.count,
+                countText: "%d 项".localizedFormat(retainedItems.count),
+                sizeText: initialRetainedBytes > 0 ? LocalizedByteCountFormatter.string(fromByteCount: initialRetainedBytes) : nil,
+                compactTarget: nil,
+                revealURL: nil,
+                items: retainedItems,
+                overflowCount: 0,
+                retainedCleanupOperationIDs: keptTransfers.filter(\.isDataSwitchComplete).map(\.id),
+                hasManageableDataRetainedCopies: !keptTransfers.isEmpty || !inspection.preservedMaterials.isEmpty
+            ))
+        }
+
+        // 6. Retained ShipIt old-version backups on the external volume (only inspected while online and not yielding).
         if !updateBackups.isEmpty {
             let items = updateBackups.map { backup in
                 let subtitle: String
@@ -4619,6 +4868,124 @@ final class OverviewDashboardModel: ObservableObject {
 
         return discovered.sorted {
             $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
+        }
+    }
+
+    // MARK: - Read-only orphan `.appports-*` retained artifact discovery
+
+    /// Scans top-level local and online external directories (never recursing or following
+    /// symlinks, and never deleting anything) for unowned historical `.appports-*` backup or
+    /// staging leftovers that are no longer tracked by any active transfer/recovery ledger.
+    /// Active runtime markers (`.appports-tmp-*` Tauri updater dirs, `.appports-exclusion-*`
+    /// journals/stages, `.appports-recovery-archive`, portal/mount/alias plists, `.appports-brew`)
+    /// are strictly ignored.
+    nonisolated static func discoverOrphanRetainedArtifacts(
+        localDirectories: [URL] = [URL(fileURLWithPath: "/Applications")],
+        externalDirectories: [URL] = [],
+        claimedPaths: Set<String> = []
+    ) -> [OrphanRetainedArtifact] {
+        let allowedPrefixes = [
+            ".appports-force-restore-",
+            ".appports-entry-",
+            ".appports-transfer-",
+            ".appports-shipit-backup-",
+            ".appports-migration-backup-",
+            ".appports-restore-",
+            ".appports-deleting-",
+            ".appports-cleanup-",
+            ".appports-link-backup-"
+        ]
+        let allowedExactNames: Set<String> = [
+            ".appports-app-backups"
+        ]
+        let fm = FileManager.default
+        let normalizedClaimed = Set(claimedPaths.map { DiskEjectionController.standardizedPath($0) })
+        var seenDirs: Set<String> = []
+        var seenArtifacts: Set<String> = []
+        var discovered: [OrphanRetainedArtifact] = []
+
+        func isClaimed(_ normalizedPath: String) -> Bool {
+            if normalizedClaimed.contains(normalizedPath) { return true }
+            let prefix = normalizedPath + "/"
+            return normalizedClaimed.contains(where: { $0.hasPrefix(prefix) })
+        }
+
+        func bundleDisplayName(at bundleURL: URL) -> String? {
+            let infoURL = bundleURL.appendingPathComponent("Contents/Info.plist")
+            guard let dict = NSDictionary(contentsOf: infoURL) else { return nil }
+            for key in ["CFBundleDisplayName", "CFBundleName"] {
+                if let value = (dict[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   !value.isEmpty {
+                    return Self.stripAppSuffix(value)
+                }
+            }
+            return nil
+        }
+
+        func scan(directory: URL, isExternal: Bool) {
+            let normalizedDir = DiskEjectionController.standardizedPath(directory.path)
+            guard !normalizedDir.isEmpty, seenDirs.insert(normalizedDir).inserted else { return }
+            var dirStat = stat()
+            guard lstat(normalizedDir, &dirStat) == 0, (dirStat.st_mode & S_IFMT) == S_IFDIR else { return }
+            guard let entries = try? fm.contentsOfDirectory(atPath: normalizedDir) else { return }
+
+            for name in entries {
+                let matches = allowedExactNames.contains(name)
+                    || allowedPrefixes.contains(where: { name.hasPrefix($0) })
+                guard matches else { continue }
+
+                let candidateURL = URL(fileURLWithPath: normalizedDir, isDirectory: true)
+                    .appendingPathComponent(name)
+                let normalizedCandidate = DiskEjectionController.standardizedPath(candidateURL.path)
+                guard !normalizedCandidate.isEmpty,
+                      !isClaimed(normalizedCandidate),
+                      seenArtifacts.insert(normalizedCandidate).inserted else { continue }
+
+                var info = stat()
+                guard lstat(normalizedCandidate, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR else {
+                    continue
+                }
+
+                let displayTitle: String
+                if name.lowercased().hasSuffix(".app") {
+                    displayTitle = bundleDisplayName(at: candidateURL) ?? Self.stripAppSuffix(name)
+                } else if let children = try? fm.contentsOfDirectory(atPath: normalizedCandidate) {
+                    var ignorable: Set<String> = [".DS_Store", "._.DS_Store"]
+                    if name.hasPrefix(".appports-force-restore-") {
+                        ignorable.insert("recovery.plist")
+                    }
+                    let meaningful = children.filter { !ignorable.contains($0) }
+                    guard !meaningful.isEmpty else { continue }
+                    if meaningful.count == 1,
+                       meaningful[0].lowercased().hasSuffix(".app") {
+                        let childURL = candidateURL.appendingPathComponent(meaningful[0])
+                        displayTitle = bundleDisplayName(at: childURL) ?? Self.stripAppSuffix(meaningful[0])
+                    } else {
+                        displayTitle = name
+                    }
+                } else {
+                    displayTitle = name
+                }
+
+                discovered.append(OrphanRetainedArtifact(
+                    url: candidateURL,
+                    displayTitle: displayTitle,
+                    isExternal: isExternal
+                ))
+            }
+        }
+
+        for dir in localDirectories {
+            scan(directory: dir, isExternal: false)
+        }
+        for dir in externalDirectories {
+            scan(directory: dir, isExternal: true)
+        }
+
+        return discovered.sorted { lhs, rhs in
+            let order = lhs.displayTitle.localizedCaseInsensitiveCompare(rhs.displayTitle)
+            if order != .orderedSame { return order == .orderedAscending }
+            return lhs.url.path < rhs.url.path
         }
     }
 }

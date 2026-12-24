@@ -482,6 +482,26 @@ struct OverviewDashboardView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshActiveExternalApps()
+            guard !skipAutoRefresh,
+                  ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
+                  !operations.isBusy,
+                  !isTargetSuppressed else { return }
+            let hasRetainedBackups = model.categories.contains(where: { $0.kind == .retainedBackups })
+            Task {
+                let hasUnclaimedOnly = await Task.detached(priority: .utility) {
+                    ((try? AppTransferStore.shared.inventory().records) ?? [])
+                        .contains(where: \.hasOnlyUnclaimedArtifactsRemaining)
+                }.value
+                if hasUnclaimedOnly {
+                    _ = await OperationMaintenance.shared.run(
+                        minimumInterval: 0,
+                        ignoresAppTransferBackoff: true
+                    )
+                    triggerModelRefresh()
+                } else if hasRetainedBackups {
+                    triggerModelRefresh()
+                }
+            }
         }
         .sheet(item: $activeSheet, onDismiss: { triggerModelRefresh() }) { sheet in
             switch sheet {
@@ -2360,7 +2380,12 @@ struct OverviewDashboardView: View {
         categoryKind: OverviewDashboardModel.CategoryKind
     ) -> some View {
         let canAccessTarget: Bool = {
-            if categoryKind == .retainedBackups { return true }
+            if categoryKind == .retainedBackups {
+                if isTargetSuppressed, let path = item.revealURL?.path, path.hasPrefix("/Volumes/") {
+                    return false
+                }
+                return true
+            }
             return item.isOnline && !isTargetSuppressed
         }()
         let canLaunchApp = categoryKind == .apps && canAccessTarget && item.launchURL != nil
@@ -2612,8 +2637,22 @@ struct OverviewDashboardView: View {
                     .buttonStyle(.bordered)
                     .disabled(isAttentionActionBusy)
                 }
-                Button("管理旧副本".localized) { activeSheet = .pendingRecovery }
+                if category.hasManageableDataRetainedCopies {
+                    Button("管理旧副本".localized) { activeSheet = .pendingRecovery }
+                        .buttonStyle(.bordered)
+                } else {
+                    let isExpanded = (forcedExpandedCategories ?? expandedCategories).contains(category.kind)
+                    Button(isExpanded ? "收起".localized : "查看详情".localized) {
+                        withAnimation(overviewAnimation) {
+                            if isExpanded {
+                                expandedCategories.remove(category.kind)
+                            } else {
+                                expandedCategories.insert(category.kind)
+                            }
+                        }
+                    }
                     .buttonStyle(.bordered)
+                }
             }
         case .updateBackups:
             let backupActionsBlocked = model.drive?.isOnline != true || isTargetSuppressed

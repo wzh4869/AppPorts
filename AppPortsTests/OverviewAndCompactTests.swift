@@ -1875,6 +1875,250 @@ struct OverviewAndCompactTests {
         #expect(item.secondaryAction == .openAppTransferRecoverySheet)
     }
 
+    @Test("Overview retainedBackups category aggregates preserved materials and signature snapshots with combined sizes")
+    @MainActor
+    func overviewRetainedBackupsAggregatesPreservedMaterialsAndSignatureSnapshots() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewRetainedAll-\(UUID().uuidString)", isDirectory: true)
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        let preservedDir = root.appendingPathComponent(".appports-restore-\(UUID().uuidString)", isDirectory: true)
+        let signatureSnapshot = root.appendingPathComponent("SignatureBackup.app", isDirectory: true)
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: preservedDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: signatureSnapshot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let transfer = DataTransferRecord(
+            mode: .symlink,
+            direction: .migrate,
+            appName: "LegacyData",
+            dataDirType: "custom",
+            originalPath: root.appendingPathComponent("local-legacy").path,
+            activePath: root.appendingPathComponent("local-legacy").path,
+            destinationPath: drive.appendingPathComponent("legacy").path,
+            stagingPath: preservedDir.path,
+            sourceIdentity: DataPathIdentity(device: 1, inode: 10)
+        )
+        try store.beginTransfer(transfer)
+        try store.endUnswitchedTransfer(transfer, preserving: "保留的历史数据目录", verifyingFilesystem: {})
+
+        let sigMaterial = SignatureMaterial(
+            id: "sig-backup-1",
+            kind: .historicalSnapshot,
+            url: signatureSnapshot,
+            appURL: drive.appendingPathComponent("SignedApp.app"),
+            appName: "SignedApp.app",
+            bundleIdentifier: "com.example.signed",
+            sizeBytes: 300_000_000,
+            detail: "历史签名恢复原件",
+            canResume: false,
+            canCancel: false,
+            canRestore: true,
+            canDelete: true
+        )
+
+        let normalizedPreserved = DiskEjectionController.standardizedPath(preservedDir.path)
+        let model = OverviewDashboardModel(
+            store: store,
+            agentReadyProvider: { true },
+            signatureMaterialsProvider: { [sigMaterial] },
+            directorySizeMapProvider: { paths in
+                var map: [String: Int64] = [:]
+                for path in paths where DiskEjectionController.standardizedPath(path) == normalizedPreserved {
+                    map[normalizedPreserved] = 200_000_000
+                }
+                return map
+            }
+        )
+
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+        for _ in 0..<40 {
+            if let retained = model.categories.first(where: { $0.kind == .retainedBackups }),
+               retained.items.first(where: { $0.title == "LegacyData" })?.sizeBytes == 200_000_000 {
+                break
+            }
+            try await Task.sleep(nanoseconds: 25_000_000)
+        }
+
+        let retained = try #require(model.categories.first(where: { $0.kind == .retainedBackups }))
+        #expect(retained.count == 2)
+        #expect(retained.hasManageableDataRetainedCopies == true)
+        #expect(retained.items.contains(where: { $0.title == "LegacyData" && $0.sizeBytes == 200_000_000 }))
+        #expect(retained.items.contains(where: { $0.title == "SignedApp" && $0.sizeBytes == 300_000_000 }))
+        #expect(retained.sizeText != nil)
+    }
+
+    @Test("Orphan retained artifact scanner discovers unowned backups and strictly ignores active runtime markers and claimed paths")
+    func discoverOrphanRetainedArtifactsFindsUnownedBackupsAndIgnoresRuntimeMarkers() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory
+            .appendingPathComponent("AppPorts-OrphanScan-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        let localDir = root.appendingPathComponent("Applications", isDirectory: true)
+        let externalDir = root.appendingPathComponent("External", isDirectory: true)
+        let noindexDir = externalDir.appendingPathComponent("AppPorts.noindex", isDirectory: true)
+        try fm.createDirectory(at: localDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: noindexDir, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+
+        func writeInfoPlist(for appURL: URL, displayName: String? = nil, bundleName: String? = nil) throws {
+            let contentsDir = appURL.appendingPathComponent("Contents", isDirectory: true)
+            try fm.createDirectory(at: contentsDir, withIntermediateDirectories: true)
+            var plist: [String: Any] = ["CFBundleIdentifier": "com.example.test"]
+            if let displayName { plist["CFBundleDisplayName"] = displayName }
+            if let bundleName { plist["CFBundleName"] = bundleName }
+            let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            try data.write(to: contentsDir.appendingPathComponent("Info.plist"))
+        }
+
+        // 1. Genuine unowned leftovers that MUST be discovered
+        let forceRestoreDir = localDir.appendingPathComponent(".appports-force-restore-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: forceRestoreDir.appendingPathComponent("Parallels Desktop.app", isDirectory: true), withIntermediateDirectories: true)
+        try Data("receipt".utf8).write(to: forceRestoreDir.appendingPathComponent("recovery.plist"))
+
+        let entryDir = localDir.appendingPathComponent(".appports-entry-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: entryDir.appendingPathComponent("Xcode.app", isDirectory: true), withIntermediateDirectories: true)
+
+        let appBackupsDir = externalDir.appendingPathComponent(".appports-app-backups", isDirectory: true)
+        let backupChildApp = appBackupsDir.appendingPathComponent("DeepSeek-0.2.2-manual-backup.app", isDirectory: true)
+        try writeInfoPlist(for: backupChildApp, displayName: "DeepSeek Harness")
+
+        let unownedShipIt = noindexDir.appendingPathComponent(".appports-shipit-backup-\(UUID().uuidString).app", isDirectory: true)
+        try writeInfoPlist(for: unownedShipIt, bundleName: "ShipItApp")
+
+        // 2. Empty / receipt-only shells that MUST be skipped
+        let emptyForceRestore = localDir.appendingPathComponent(".appports-force-restore-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: emptyForceRestore, withIntermediateDirectories: true)
+        try Data("receipt".utf8).write(to: emptyForceRestore.appendingPathComponent("recovery.plist"))
+        try Data([0x01]).write(to: emptyForceRestore.appendingPathComponent(".DS_Store"))
+
+        let emptyEntry = localDir.appendingPathComponent(".appports-entry-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: emptyEntry, withIntermediateDirectories: true)
+
+        // 3. Claimed paths (already owned by active ledgers or .updateBackups) MUST be excluded
+        let claimedShipIt = noindexDir.appendingPathComponent(".appports-shipit-backup-\(UUID().uuidString).app", isDirectory: true)
+        try writeInfoPlist(for: claimedShipIt, bundleName: "ClaimedShipIt")
+        let claimedStage = noindexDir.appendingPathComponent(".appports-transfer-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: claimedStage.appendingPathComponent("Active.app", isDirectory: true), withIntermediateDirectories: true)
+
+        // 4. Active runtime infrastructure & symlinks MUST NEVER be surfaced
+        let tauriTmp = noindexDir.appendingPathComponent(".appports-tmp-501-com.motrix.next", isDirectory: true)
+        try fm.createDirectory(at: tauriTmp, withIntermediateDirectories: true)
+        try Data("tmp".utf8).write(to: tauriTmp.appendingPathComponent("marker"))
+
+        let exclusionJournal = noindexDir.appendingPathComponent(".appports-exclusion-\(UUID().uuidString).json")
+        try Data("{}".utf8).write(to: exclusionJournal)
+
+        let exclusionStage = localDir.appendingPathComponent(".appports-exclusion-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: exclusionStage.appendingPathComponent("original", isDirectory: true), withIntermediateDirectories: true)
+
+        let recoveryArchive = noindexDir.appendingPathComponent(".appports-recovery-archive", isDirectory: true)
+        try fm.createDirectory(at: recoveryArchive, withIntermediateDirectories: true)
+        try Data("archived".utf8).write(to: recoveryArchive.appendingPathComponent("old.json"))
+
+        try Data("plist".utf8).write(to: localDir.appendingPathComponent(".appports-folder-portal.plist"))
+        try fm.createDirectory(at: externalDir.appendingPathComponent(".appports-brew", isDirectory: true), withIntermediateDirectories: true)
+        try Data("meta".utf8).write(to: externalDir.appendingPathComponent(".appports-mount-metadata.plist"))
+        try Data("alias".utf8).write(to: externalDir.appendingPathComponent(".appports-alias-abc.plist"))
+
+        let symlinkStage = localDir.appendingPathComponent(".appports-transfer-\(UUID().uuidString)")
+        try fm.createSymbolicLink(at: symlinkStage, withDestinationURL: entryDir)
+
+        let results = OverviewDashboardModel.discoverOrphanRetainedArtifacts(
+            localDirectories: [localDir],
+            externalDirectories: [externalDir, noindexDir],
+            claimedPaths: [claimedShipIt.path, claimedStage.path]
+        )
+
+        #expect(results.count == 4)
+        #expect(results.contains(where: { $0.url.standardizedFileURL == forceRestoreDir.standardizedFileURL && $0.displayTitle == "Parallels Desktop" && !$0.isExternal }))
+        #expect(results.contains(where: { $0.url.standardizedFileURL == entryDir.standardizedFileURL && $0.displayTitle == "Xcode" && !$0.isExternal }))
+        #expect(results.contains(where: { $0.url.standardizedFileURL == appBackupsDir.standardizedFileURL && $0.displayTitle == "DeepSeek Harness" && $0.isExternal }))
+        #expect(results.contains(where: { $0.url.standardizedFileURL == unownedShipIt.standardizedFileURL && $0.displayTitle == "ShipItApp" && $0.isExternal }))
+    }
+
+    @Test("Overview exposes orphan retained artifacts with async sizes, sets non-data action flag, and skips scanner during ejection yield")
+    @MainActor
+    func overviewSurfacesOrphanRetainedArtifactsWithMeasuredSizesAndSuppressesDuringYield() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory
+            .appendingPathComponent("AppPorts-OverviewOrphan-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        let orphanDir = root.appendingPathComponent(".appports-force-restore-\(UUID().uuidString)", isDirectory: true)
+        let trackedShipIt = drive.appendingPathComponent(".appports-shipit-backup-\(UUID().uuidString).app", isDirectory: true)
+        try fm.createDirectory(at: drive, withIntermediateDirectories: true)
+        try fm.createDirectory(at: orphanDir.appendingPathComponent("Parallels Desktop.app", isDirectory: true), withIntermediateDirectories: true)
+        try fm.createDirectory(at: trackedShipIt, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let probeCount = LockedBox(0)
+        let seenClaimed = LockedBox<Set<String>>([])
+        let trackedBackup = ShipItUpdateRecovery.RetainedBackup(
+            id: "shipit-1",
+            receiptKey: "shipit-1",
+            appName: "Tracked.app",
+            bundleIdentifier: "com.example.tracked",
+            version: "1.0",
+            backupURL: trackedShipIt,
+            targetBundleURL: drive.appendingPathComponent("Tracked.app"),
+            volumeUUID: nil,
+            backupIdentity: try DataPathIdentity.capture(trackedShipIt)
+        )
+        let normalizedOrphan = DiskEjectionController.standardizedPath(orphanDir.path)
+
+        let model = OverviewDashboardModel(
+            store: store,
+            agentReadyProvider: { true },
+            updateRetainedBackupsProvider: { [trackedBackup] },
+            orphanRetainedArtifactsProvider: { _, claimed in
+                probeCount.set(probeCount.value + 1)
+                seenClaimed.set(claimed)
+                return [
+                    OverviewDashboardModel.OrphanRetainedArtifact(
+                        url: orphanDir,
+                        displayTitle: "Parallels Desktop",
+                        isExternal: false
+                    )
+                ]
+            },
+            directorySizeMapProvider: { paths in
+                var map: [String: Int64] = [:]
+                for path in paths where DiskEjectionController.standardizedPath(path) == normalizedOrphan {
+                    map[normalizedOrphan] = 368_000_000
+                }
+                return map
+            }
+        )
+
+        // 1. Ejection yield suppresses orphan scanning completely.
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil, suppressVolumeAccess: true)
+        try await waitForRefresh(model)
+        #expect(probeCount.value == 0)
+        #expect(!model.categories.contains(where: { $0.kind == .retainedBackups }))
+
+        // 2. Online refresh passes claimed ShipIt paths, populates .retainedBackups, and measures size.
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+        for _ in 0..<40 {
+            if model.categories.first(where: { $0.kind == .retainedBackups })?.sizeText != nil { break }
+            try await Task.sleep(nanoseconds: 25_000_000)
+        }
+
+        #expect(probeCount.value == 1)
+        #expect(seenClaimed.value.contains(DiskEjectionController.standardizedPath(trackedShipIt.path)))
+        let retained = try #require(model.categories.first(where: { $0.kind == .retainedBackups }))
+        #expect(retained.count == 1)
+        #expect(retained.hasManageableDataRetainedCopies == false)
+        #expect(retained.items.first?.title == "Parallels Desktop")
+        #expect(retained.items.first?.sizeBytes == 368_000_000)
+        #expect(retained.items.first?.revealURL == orphanDir)
+        #expect(retained.sizeText != nil)
+    }
+
     @Test("Pure retained data copies offer one-click cleanup and kept copies expose retained cleanup IDs")
     @MainActor
     func pendingDataRetainedCopiesOfferOneClickCleanup() async throws {

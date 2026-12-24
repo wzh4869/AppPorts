@@ -3848,6 +3848,117 @@ final class AppTransferTransactionTests: XCTestCase {
         )
     }
 
+    func testManualRecheckBypassesAutomaticAppTransferBackoffAndCompletesNowEmptyStage() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let source = w.local.appendingPathComponent("App.app")
+        let destination = w.external.appendingPathComponent("App.app")
+        try makeApp(source)
+
+        let initial = try await w.service(hook: { point, record in
+            if point == .afterCleanup {
+                try Data("user-file".utf8).write(to: URL(fileURLWithPath: record.stagePath).appendingPathComponent("personal-file"))
+            }
+        }).moveAndLink(appToMove: item(source), destinationURL: destination, isRunning: false, progressHandler: nil)
+        let recordID = initial.operationID
+        let stage = URL(fileURLWithPath: try w.store.record(recordID).stagePath)
+
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        _ = await OperationMaintenance.performAppTransferMaintenance(applications: w.service(), now: { start })
+        XCTAssertEqual(try w.store.record(recordID).retryFailureCount, 1)
+
+        // User deletes the unknown file in Finder (leaving Finder `.DS_Store`) while still inside the 60s backoff window.
+        try FileManager.default.removeItem(at: stage.appendingPathComponent("personal-file"))
+        try Data("finder".utf8).write(to: stage.appendingPathComponent(".DS_Store"))
+
+        // Automatic tick inside backoff still defers.
+        _ = await OperationMaintenance.performAppTransferMaintenance(
+            applications: w.service(),
+            ignoresRetryBackoff: false,
+            now: { start.addingTimeInterval(20) }
+        )
+        XCTAssertEqual(try w.store.records().count, 1)
+
+        // Manual recheck (`ignoresRetryBackoff: true`) bypasses backoff and cleans up immediately.
+        let warnings = await OperationMaintenance.performAppTransferMaintenance(
+            applications: w.service(),
+            ignoresRetryBackoff: true,
+            now: { start.addingTimeInterval(20) }
+        )
+        XCTAssertTrue(warnings.isEmpty, warnings.joined(separator: "\n"))
+        XCTAssertTrue(try w.store.records().isEmpty)
+        XCTAssertFalse(try AppTransferStore.exists(stage))
+    }
+
+    func testSweepEmptyOrphanStagingDirectoriesRemovesOnlyUnownedEmptyShells() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let emptyOrphan = w.external.appendingPathComponent(".appports-transfer-\(UUID().uuidString)")
+        let dsStoreOrphan = w.local.appendingPathComponent(".appports-entry-\(UUID().uuidString)")
+        let nonEmptyOrphan = w.external.appendingPathComponent(".appports-transfer-\(UUID().uuidString)")
+        let symlinkTarget = w.root.appendingPathComponent("RealEmptyTarget")
+        let symlinkOrphan = w.external.appendingPathComponent(".appports-transfer-\(UUID().uuidString)")
+        let corruptID = UUID()
+        let corruptClaimed = w.external.appendingPathComponent(".appports-transfer-\(corruptID.uuidString)")
+        let activeID = UUID()
+        let activeClaimed = w.external.appendingPathComponent(".appports-transfer-\(activeID.uuidString)")
+
+        for dir in [emptyOrphan, dsStoreOrphan, nonEmptyOrphan, symlinkTarget, corruptClaimed, activeClaimed] {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        try Data("ds".utf8).write(to: dsStoreOrphan.appendingPathComponent(".DS_Store"))
+        try Data("keep".utf8).write(to: nonEmptyOrphan.appendingPathComponent("important.txt"))
+        try FileManager.default.createSymbolicLink(at: symlinkOrphan, withDestinationURL: symlinkTarget)
+
+        // Write an unreadable/corrupt journal plist claiming `corruptID`.
+        try FileManager.default.createDirectory(at: w.store.directoryURL, withIntermediateDirectories: true)
+        try Data("corrupt-plist".utf8).write(to: w.store.directoryURL.appendingPathComponent("\(corruptID.uuidString).plist"))
+
+        // Write an active journal claiming `activeID`.
+        let localID = try DataPathIdentity.capture(w.local)
+        let extID = try DataPathIdentity.capture(w.external)
+        let activeRecord = AppTransferRecord(
+            operationID: activeID, appName: "Active.app", direction: .migrate, usesFolderOperation: false,
+            sourcePath: w.local.appendingPathComponent("Active.app").path,
+            destinationPath: w.external.appendingPathComponent("Active.app").path,
+            sourceIdentity: localID, sourceParentIdentity: localID, destinationParentIdentity: extID,
+            createdAt: Date(), stagePath: activeClaimed.path, portalStagePath: nil, portalKind: nil,
+            protectDestination: false
+        )
+        try w.store.save(activeRecord)
+
+        let removed = AppTransferTransaction.sweepEmptyOrphanStagingDirectories(
+            in: [w.local, w.external],
+            store: w.store
+        )
+        XCTAssertEqual(removed, 2)
+        XCTAssertFalse(try AppTransferStore.exists(emptyOrphan))
+        XCTAssertFalse(try AppTransferStore.exists(dsStoreOrphan))
+        XCTAssertTrue(try AppTransferStore.exists(nonEmptyOrphan))
+        XCTAssertEqual(try String(contentsOf: nonEmptyOrphan.appendingPathComponent("important.txt")), "keep")
+        XCTAssertTrue(try AppTransferStore.exists(symlinkOrphan))
+        XCTAssertTrue(try AppTransferStore.exists(symlinkTarget))
+        XCTAssertTrue(try AppTransferStore.exists(corruptClaimed))
+        XCTAssertTrue(try AppTransferStore.exists(activeClaimed))
+    }
+
+    func testForceRecoveryRemovesEmptyReceiptOnlyStageAndPreservesRealReplacedCopy() throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let receiptOnly = w.local.appendingPathComponent(".appports-force-restore-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: receiptOnly, withIntermediateDirectories: false)
+        try Data("receipt".utf8).write(to: receiptOnly.appendingPathComponent("recovery.plist"))
+        try Data("finder".utf8).write(to: receiptOnly.appendingPathComponent(".DS_Store"))
+
+        XCTAssertTrue(AppTransferForceRecovery.removeEmptyRecoveryStageIfOnlyReceipt(receiptOnly))
+        XCTAssertFalse(try AppTransferStore.exists(receiptOnly))
+
+        let withReplacedApp = w.local.appendingPathComponent(".appports-force-restore-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: withReplacedApp, withIntermediateDirectories: false)
+        try Data("receipt".utf8).write(to: withReplacedApp.appendingPathComponent("recovery.plist"))
+        try makeApp(withReplacedApp.appendingPathComponent("OldApp.app"))
+
+        XCTAssertFalse(AppTransferForceRecovery.removeEmptyRecoveryStageIfOnlyReceipt(withReplacedApp))
+        XCTAssertTrue(try AppTransferStore.exists(withReplacedApp.appendingPathComponent("OldApp.app")))
+    }
+
     private func assertNoStages(_ workspace: Workspace, file: StaticString = #filePath, line: UInt = #line) throws {
         for directory in [workspace.local, workspace.external] {
             let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)

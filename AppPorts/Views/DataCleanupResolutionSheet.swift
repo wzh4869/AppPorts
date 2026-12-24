@@ -121,16 +121,23 @@ struct DataCleanupResolutionSheet: View {
     }
 
     private func retainedPath(_ path: String) -> some View {
-        Text(verbatim: path)
-            .font(AppDialogTypography.body)
-            .foregroundStyle(.secondary)
-            .textSelection(.enabled)
-            .contextMenu {
-                Button("复制路径".localized) {
-                    NSPasteboard.general.clearContents()
-                    NSPasteboard.general.setString(path, forType: .string)
+        HStack(alignment: .top, spacing: 8) {
+            Text(verbatim: path)
+                .font(AppDialogTypography.body)
+                .foregroundStyle(.secondary)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contextMenu {
+                    Button("复制路径".localized) {
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(path, forType: .string)
+                    }
                 }
+            Button("在访达中查看".localized) {
+                AppTransferFinderReveal.openInFinder(URL(fileURLWithPath: path))
             }
+            .controlSize(.small)
+        }
     }
 
     private func transferRow(_ transfer: DataTransferRecord) -> some View {
@@ -176,6 +183,10 @@ struct DataCleanupResolutionSheet: View {
                     }
                     if transfer.isDataSwitchComplete {
                         Button("打开旧副本".localized) { openRetained(transfer) }
+                    } else if let path = transfer.backupPath ?? transfer.stagingPath ?? transfer.preparationPath {
+                        Button("在访达中查看".localized) {
+                            AppTransferFinderReveal.openInFinder(URL(fileURLWithPath: path))
+                        }
                     }
                 }
                 HStack {

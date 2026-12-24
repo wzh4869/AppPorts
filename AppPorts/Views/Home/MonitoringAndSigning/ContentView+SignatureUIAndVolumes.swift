@@ -156,7 +156,10 @@ extension ContentView {
               ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
               !operationState.isBusy else { return }
         Task {
-            _ = await OperationMaintenance.shared.run(minimumInterval: trigger == "retry" ? 60 : 0)
+            _ = await OperationMaintenance.shared.run(
+                minimumInterval: trigger == "retry" ? 60 : 0,
+                ignoresAppTransferBackoff: trigger == "overview-recheck"
+            )
         }
     }
 }

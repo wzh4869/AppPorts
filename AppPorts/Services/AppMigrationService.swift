@@ -789,17 +789,17 @@ struct AppMigrationService {
     /// A committed transfer is never retired: its remaining work is deleting a
     /// copy under its own verified manifest, and retrying performs that safely.
     @discardableResult
-    func retireUnrecoverableTransfers() -> [String] {
+    func retireUnrecoverableTransfers(orphanStageScanDirectories: [URL]? = nil) -> [String] {
         do { try Self.mutationCoordinator.beginSynchronously() } catch { return [] }
         defer { Self.mutationCoordinator.end() }
         let operationLock = makeOperationLock()
         guard operationLock.tryAcquire() else { return [] }
         defer { operationLock.release() }
-        return retireUnrecoverableTransfersWhileLocked()
+        return retireUnrecoverableTransfersWhileLocked(orphanStageScanDirectories: orphanStageScanDirectories)
     }
 
     /// Caller holds both the mutation coordinator and the operation lock.
-    private func retireUnrecoverableTransfersWhileLocked() -> [String] {
+    private func retireUnrecoverableTransfersWhileLocked(orphanStageScanDirectories: [URL]? = nil) -> [String] {
         guard let inventory = try? pendingTransferInspection() else { return [] }
         var notes: [String] = []
         for record in inventory.records {
@@ -846,7 +846,42 @@ struct AppMigrationService {
                         record.operationID.uuidString + ".plist"))])
             }
         }
+        let scanDirs = orphanStageScanDirectories ?? defaultOrphanStageScanDirectories()
+        if !scanDirs.isEmpty {
+            let ejection = try? DiskEjectionPauseStore(
+                directory: transferStore.operationLockURL.deletingLastPathComponent()
+            ).snapshot()
+            _ = AppTransferTransaction.sweepEmptyOrphanStagingDirectories(
+                in: scanDirs,
+                store: transferStore,
+                ejection: ejection
+            )
+        }
         return notes
+    }
+
+    private func defaultOrphanStageScanDirectories() -> [URL] {
+        guard transferStore === AppTransferStore.shared,
+              ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else {
+            return []
+        }
+        var directories: [URL] = [URL(fileURLWithPath: "/Applications")]
+        var externalRoots: [URL] = []
+        if let saved = UserDefaults.standard.string(forKey: "ExternalDrivePath"), !saved.isEmpty {
+            externalRoots.append(URL(fileURLWithPath: saved))
+        }
+        if let data = UserDefaults.standard.data(forKey: ExternalDriveRegistry.defaultsKey),
+           let drives = try? JSONDecoder().decode([RegisteredExternalDrive].self, from: data) {
+            for drive in drives where !drive.path.isEmpty {
+                externalRoots.append(URL(fileURLWithPath: drive.path))
+            }
+        }
+        for root in externalRoots {
+            guard FileManager.default.fileExists(atPath: root.path) else { continue }
+            directories.append(root)
+            directories.append(AppSearchExclusionService.library(in: root))
+        }
+        return directories
     }
 
     private func transferTransaction(retrying: Bool = false, allowsAdministratorPrompt: Bool? = nil) -> AppTransferTransaction {

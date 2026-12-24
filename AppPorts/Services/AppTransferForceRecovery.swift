@@ -108,13 +108,38 @@ struct AppTransferForceRecovery {
                                               context: [("path", local.path)])
                 }
             }
-            return "强制回迁已完成，未进行内容校验。外置盘原文件已保留，原任务已归档为未完成。".localized
-                + "\n" + "保留材料：".localized + stage.path
+            let removedEmptyStage = Self.removeEmptyRecoveryStageIfOnlyReceipt(stage, fileManager: fm)
+            let summary = "强制回迁已完成，未进行内容校验。外置盘原文件已保留，原任务已归档为未完成。".localized
+            return removedEmptyStage ? summary : (summary + "\n" + "保留材料：".localized + stage.path)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
             throw AppTransferTransaction.failure(error.localizedDescription + "\n" + "已保留复制材料：".localized + stage.path, at: local)
         }
+    }
+
+    /// Removes `.appports-force-restore-<UUID>` when no replaced app/portal
+    /// remains inside it (only our own `recovery.plist` and optional regular
+    /// single-link `.DS_Store`). Keeps the directory untouched if any real
+    /// user/application file is present.
+    @discardableResult
+    static func removeEmptyRecoveryStageIfOnlyReceipt(_ stage: URL, fileManager: FileManager = .default) -> Bool {
+        guard let names = try? fileManager.contentsOfDirectory(atPath: stage.path) else { return false }
+        let allowed: Set<String> = ["recovery.plist", ".DS_Store", "._.DS_Store"]
+        guard names.allSatisfy({ name in
+            guard allowed.contains(name) else { return false }
+            var info = stat()
+            let child = stage.appendingPathComponent(name)
+            return lstat(child.path, &info) == 0
+                && (info.st_mode & S_IFMT) == S_IFREG
+                && info.st_nlink == 1
+        }) else {
+            return false
+        }
+        for name in names {
+            _ = Darwin.unlink(stage.appendingPathComponent(name).path)
+        }
+        return Darwin.rmdir(stage.path) == 0
     }
 
     private func archiveIncomplete(_ operationID: UUID) throws -> URL {

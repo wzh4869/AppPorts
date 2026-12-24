@@ -1313,6 +1313,150 @@ final class AppTransferTransaction {
             && info.st_nlink == 1
     }
 
+    /// Removes historical empty (or `.DS_Store`-only) `.appports-transfer-<UUID>`
+    /// and `.appports-entry-<UUID>` directories that are not referenced by any
+    /// active or unreadable transfer record. Never deletes any directory
+    /// containing real files, subdirectories, symlinks, or hardlinks.
+    ///
+    /// Caller must hold `AppMigrationService`'s mutation coordinator and
+    /// `OperationLock`.
+    @discardableResult
+    static func sweepEmptyOrphanStagingDirectories(
+        in directories: [URL],
+        store: AppTransferStore,
+        ejection: DiskEjectionPauseStore.Snapshot? = nil
+    ) -> Int {
+        guard !directories.isEmpty,
+              let inventory = try? store.inventory() else { return 0 }
+        var claimedIDs = Set(inventory.records.map(\.operationID))
+        var claimedPaths: Set<String> = []
+        for record in inventory.records {
+            claimedPaths.insert(URL(fileURLWithPath: record.stagePath).standardizedFileURL.path)
+            if let portalStage = record.portalStagePath {
+                claimedPaths.insert(URL(fileURLWithPath: portalStage).standardizedFileURL.path)
+            }
+            for path in record.unclaimedPaths {
+                claimedPaths.insert(URL(fileURLWithPath: path).standardizedFileURL.path)
+            }
+        }
+        for issue in inventory.issues {
+            if let id = UUID(uuidString: issue.url.deletingPathExtension().lastPathComponent) {
+                claimedIDs.insert(id)
+            }
+            for path in issue.knownPaths {
+                claimedPaths.insert(URL(fileURLWithPath: path).standardizedFileURL.path)
+            }
+        }
+
+        let prefixes = [".appports-transfer-", ".appports-entry-"]
+        let fm = FileManager.default
+        var removedCount = 0
+        var seenParents: Set<String> = []
+
+        for rawParent in directories {
+            let parent = rawParent.standardizedFileURL
+            guard seenParents.insert(parent.path).inserted else { continue }
+            if let ejection, ejection.blocks(volumeUUIDs: [], paths: [parent.path]) { continue }
+            guard parent.resolvingSymlinksInPath().path == parent.path,
+                  let parentInfo = try? SignatureSnapshot.info(at: parent),
+                  (parentInfo.st_mode & S_IFMT) == S_IFDIR,
+                  let names = try? fm.contentsOfDirectory(atPath: parent.path) else {
+                continue
+            }
+            var removedInParent = false
+            for name in names {
+                guard let prefix = prefixes.first(where: { name.hasPrefix($0) }) else { continue }
+                let suffix = String(name.dropFirst(prefix.count))
+                guard let uuid = UUID(uuidString: suffix), !claimedIDs.contains(uuid) else { continue }
+                let candidate = parent.appendingPathComponent(name).standardizedFileURL
+                guard !claimedPaths.contains(candidate.path) else { continue }
+                if let ejection, ejection.blocks(volumeUUIDs: [], paths: [candidate.path]) { continue }
+
+                let fd = open(candidate.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+                guard fd >= 0 else { continue }
+                var dirInfo = stat()
+                guard fstat(fd, &dirInfo) == 0, (dirInfo.st_mode & S_IFMT) == S_IFDIR else {
+                    close(fd)
+                    continue
+                }
+                let dupFD = dup(fd)
+                guard dupFD >= 0, let dir = fdopendir(dupFD) else {
+                    if dupFD >= 0 { close(dupFD) }
+                    close(fd)
+                    continue
+                }
+
+                var disposableNames: [String] = []
+                var hasNonDisposable = false
+                while true {
+                    errno = 0
+                    guard let entry = readdir(dir) else {
+                        if errno != 0 { hasNonDisposable = true }
+                        break
+                    }
+                    let rawName = entry.pointee.d_name
+                    let nameCapacity = MemoryLayout.size(ofValue: rawName)
+                    let childName = withUnsafePointer(to: rawName) { ptr in
+                        ptr.withMemoryRebound(to: CChar.self, capacity: nameCapacity) {
+                            String(cString: $0)
+                        }
+                    }
+                    if childName == "." || childName == ".." { continue }
+                    guard isDisposableStageMetadata(parentFD: fd, expectedDevice: dirInfo.st_dev, name: childName) else {
+                        hasNonDisposable = true
+                        break
+                    }
+                    disposableNames.append(childName)
+                }
+                closedir(dir)
+
+                if hasNonDisposable {
+                    close(fd)
+                    continue
+                }
+
+                guard (try? store.recheckWriterAdmission()) != nil else {
+                    close(fd)
+                    return removedCount
+                }
+
+                var unlinkFailed = false
+                for childName in disposableNames {
+                    guard isDisposableStageMetadata(parentFD: fd, expectedDevice: dirInfo.st_dev, name: childName) else {
+                        unlinkFailed = true
+                        break
+                    }
+                    if unlinkat(fd, childName, 0) != 0, errno != ENOENT {
+                        unlinkFailed = true
+                        break
+                    }
+                }
+                close(fd)
+                guard !unlinkFailed else { continue }
+
+                var liveInfo = stat()
+                guard lstat(candidate.path, &liveInfo) == 0,
+                      liveInfo.st_dev == dirInfo.st_dev,
+                      liveInfo.st_ino == dirInfo.st_ino,
+                      (liveInfo.st_mode & S_IFMT) == S_IFDIR else {
+                    continue
+                }
+                if rmdir(candidate.path) == 0 {
+                    removedCount += 1
+                    removedInParent = true
+                }
+            }
+            if removedInParent {
+                try? DurableFileIO.syncDirectory(at: parent)
+            }
+        }
+        if removedCount > 0 {
+            AppLogger.shared.logContext("已自动清理空的无主应用暂存目录",
+                details: [("count", String(removedCount))])
+        }
+        return removedCount
+    }
+
     private func syncStageIfPresent(_ url: URL, identity: DataPathIdentity?, record: AppTransferRecord) throws {
         if try AppTransferStore.exists(url) {
             guard let identity else { throw Self.failure("暂存目录归属记录缺失。".localized, at: url) }
