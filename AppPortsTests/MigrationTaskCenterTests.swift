@@ -756,6 +756,77 @@ struct MigrationTaskCenterTests {
         #expect(cancelJob.status == .cancelled)
     }
 
+    @Test("WriterInterventionPanel 在展示中或排队中被取消任务时立即释放并推进队列")
+    func writerInterventionPanelRespondsToTaskCancellation() async throws {
+        var shownPaths: [String] = []
+        var dismissedPaths: [String] = []
+        var completions: [String: @MainActor (Bool) -> Void] = [:]
+        let firstShown = AsyncGate()
+        let thirdShown = AsyncGate()
+
+        let panel = WriterInterventionPanel { targetPath, _, complete in
+            shownPaths.append(targetPath)
+            completions[targetPath] = complete
+            if targetPath == "/tmp/first" {
+                Task { await firstShown.open() }
+            } else if targetPath == "/tmp/third" {
+                Task { await thirdShown.open() }
+            }
+            return { dismissedPaths.append(targetPath) }
+        }
+        let writer = WriterProcess(pid: 4242, name: "Editor", paths: ["/tmp/first/data"])
+
+        // 1. Queued cancellation: cancel second while first is active; second must never be shown.
+        let firstTask = Task { await panel.present(targetPath: "/tmp/first", processes: [writer]) }
+        await firstShown.wait()
+        let secondTask = Task { await panel.present(targetPath: "/tmp/second", processes: [writer]) }
+        let thirdTask = Task { await panel.present(targetPath: "/tmp/third", processes: [writer]) }
+        while panel.queuedCountForTesting < 2 {
+            await Task.yield()
+        }
+        secondTask.cancel()
+        #expect(await secondTask.value == false)
+        #expect(!shownPaths.contains("/tmp/second"))
+
+        // 2. Active cancellation: cancel first while it is displayed; first dismisses and third advances.
+        firstTask.cancel()
+        #expect(await firstTask.value == false)
+        #expect(dismissedPaths.contains("/tmp/first"))
+        await thirdShown.wait()
+        #expect(shownPaths == ["/tmp/first", "/tmp/third"])
+
+        // Completing third normally returns true.
+        completions["/tmp/third"]?(true)
+        #expect(await thirdTask.value == true)
+
+        // 3. Cancelling a MigrationTaskCenter job while awaiting WriterInterventionPanel finishes as .cancelled.
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let jobPromptShown = AsyncGate()
+        let jobPanel = WriterInterventionPanel { _, _, _ in
+            Task { await jobPromptShown.open() }
+            return {}
+        }
+        let jobID = fixture.center.submit(
+            title: "目录迁移占用弹窗取消",
+            category: .directories,
+            resources: fixture.resources,
+            preflight: { _ in
+                let allowed = await jobPanel.present(targetPath: "/tmp/job", processes: [writer])
+                guard allowed else { throw CancellationError() }
+            },
+            operation: { _ in
+                Issue.record("Cancelled job must not execute operation after writer prompt cancellation")
+                return nil
+            }
+        )
+        let job = try #require(fixture.center.jobs.first { $0.id == jobID })
+        await jobPromptShown.wait()
+        fixture.center.cancel([jobID])
+        if let worker = job.worker { await worker.value }
+        #expect(job.status == .cancelled)
+    }
+
     @MainActor
     private struct Fixture {
         let root: URL

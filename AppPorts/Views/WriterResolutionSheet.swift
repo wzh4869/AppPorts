@@ -409,39 +409,92 @@ struct WriterResolutionSheet: View {
 @MainActor
 final class WriterInterventionPanel {
     static let shared = WriterInterventionPanel()
-    private var window: NSWindow?
+
+    private struct PendingRequest {
+        let id: UUID
+        let targetPath: String
+        let processes: [WriterProcess]
+        let continuation: CheckedContinuation<Bool, Never>
+    }
+
+    typealias PromptPresenter = @MainActor (
+        _ targetPath: String,
+        _ processes: [WriterProcess],
+        _ complete: @escaping @MainActor (Bool) -> Void
+    ) -> @MainActor () -> Void
+
+    private var activeDismiss: (@MainActor () -> Void)?
     private var continuation: CheckedContinuation<Bool, Never>?
     private var activeRequestID: UUID?
     /// 等待展示的请求。写入者的处理必须串行，否则 continuation 会被覆盖。
-    private var pending: [(String, [WriterProcess], CheckedContinuation<Bool, Never>)] = []
+    private var pending: [PendingRequest] = []
+    private let promptPresenter: PromptPresenter?
+
+    var queuedCountForTesting: Int { pending.count }
+
+    init(promptPresenter: PromptPresenter? = nil) {
+        self.promptPresenter = promptPresenter
+    }
 
     /// 展示占用处理窗口，等用户处理完再返回。
     ///
     /// 不用 `NSApp.runModal`：它会在 SwiftUI 的 `Task` 里另起一个 runloop，
     /// 和正在进行的视图更新抢事件循环，实测窗口可能根本不出现却直接返回。
-    /// 这里改用 `withCheckedContinuation` + 浮层窗口，事件循环完全交给 AppKit。
+    /// 这里改用 `withCheckedContinuation` + 浮层窗口，事件循环完全交给 AppKit，
+    /// 并响应所属 Task 的取消：正在展示时立即关闭浮层并推进队列，排队中时直接移出队列。
     func present(targetPath: String, processes: [WriterProcess]) async -> Bool {
+        if Task.isCancelled { return false }
+        let requestID = UUID()
         AppLogger.shared.logContext("占用处理界面请求", details: [
             ("path", targetPath), ("count", String(processes.count))
         ])
-        return await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
-            // 多选还原会为每个目录各起一次异步检查，可能同时走到这里。
-            // 直接覆盖 continuation 会让前一个目录永久挂起，而且它的回调
-            // 可能去放行后一个目录的操作，所以必须排队，一次只展示一个。
-            pending.append((targetPath, processes, continuation))
-            drainIfIdle()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
+                // 任务在进入 continuation 前已被取消时，直接返回 false，不再入队或闪出窗口。
+                if Task.isCancelled {
+                    continuation.resume(returning: false)
+                    return
+                }
+                // 多选还原会为每个目录各起一次异步检查，可能同时走到这里。
+                // 直接覆盖 continuation 会让前一个目录永久挂起，而且它的回调
+                // 可能去放行后一个目录的操作，所以必须排队，一次只展示一个。
+                pending.append(PendingRequest(id: requestID, targetPath: targetPath,
+                                              processes: processes, continuation: continuation))
+                drainIfIdle()
+            }
+        } onCancel: {
+            Task { @MainActor [weak self] in
+                self?.cancelRequest(requestID)
+            }
+        }
+    }
+
+    private func cancelRequest(_ requestID: UUID) {
+        if activeRequestID == requestID {
+            finish(false, requestID: requestID)
+            return
+        }
+        if let index = pending.firstIndex(where: { $0.id == requestID }) {
+            let removed = pending.remove(at: index)
+            AppLogger.shared.logContext("占用处理排队请求已取消", details: [("path", removed.targetPath)])
+            removed.continuation.resume(returning: false)
         }
     }
 
     /// 一次只展示一个请求；上一个结束（完成或取消）后再展示下一个。
     private func drainIfIdle() {
         guard continuation == nil, !pending.isEmpty else { return }
-        let (targetPath, processes, continuation) = pending.removeFirst()
-        let requestID = UUID()
-        self.activeRequestID = requestID
-        self.continuation = continuation
-        let view = WriterResolutionSheet(targetPath: targetPath, processes: processes) { [weak self] proceed in
-            self?.finish(proceed, requestID: requestID)
+        let request = pending.removeFirst()
+        self.activeRequestID = request.id
+        self.continuation = request.continuation
+        if let promptPresenter {
+            self.activeDismiss = promptPresenter(request.targetPath, request.processes) { [weak self] proceed in
+                self?.finish(proceed, requestID: request.id)
+            }
+            return
+        }
+        let view = WriterResolutionSheet(targetPath: request.targetPath, processes: request.processes) { [weak self] proceed in
+            self?.finish(proceed, requestID: request.id)
         }
         let hosting = NSHostingView(rootView: view)
         var size = hosting.fittingSize
@@ -457,13 +510,13 @@ final class WriterInterventionPanel {
         window.level = .modalPanel
         // 标题栏的红色关闭按钮是启用的：不接管它的话 continuation 永远不返回，
         // 等待中的目录操作会一直挂在那里。关闭视同「取消」。
-        window.onClose = { [weak self] in self?.finish(false, requestID: requestID) }
+        window.onClose = { [weak self] in self?.finish(false, requestID: request.id) }
         window.center()
-        self.window = window
+        self.activeDismiss = { window.orderOut(nil) }
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         AppLogger.shared.logContext("占用处理界面已展示", details: [
-            ("path", targetPath), ("visible", window.isVisible ? "1" : "0")
+            ("path", request.targetPath), ("visible", window.isVisible ? "1" : "0")
         ])
     }
 
@@ -471,9 +524,9 @@ final class WriterInterventionPanel {
         guard activeRequestID == requestID else { return }
         activeRequestID = nil
         AppLogger.shared.logContext("占用处理界面结束", details: [("proceed", proceed ? "1" : "0")])
-        let window = self.window
-        self.window = nil
-        window?.orderOut(nil)
+        let dismiss = self.activeDismiss
+        self.activeDismiss = nil
+        dismiss?()
         let continuation = self.continuation
         self.continuation = nil
         continuation?.resume(returning: proceed)
