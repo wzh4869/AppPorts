@@ -13,6 +13,8 @@ struct AppLibraryImageFileAccess: Sendable {
         case linkTarget(String)
         case creationDirectory(String)
         case occupied(String)
+        case imageExists(String)
+        case isMountPoint(String)
         case mountedUUID(String)
         case share(String)
     }
@@ -102,6 +104,19 @@ struct AppLibraryImageFileAccess: Sendable {
         case .occupied(let path):
             return Reply(value: FileManager.default.fileExists(atPath: path)
                 || (try? FileManager.default.attributesOfItem(atPath: path)) != nil)
+        case .imageExists(let path):
+            var info = stat()
+            if lstat(path, &info) == 0 {
+                return Reply(value: true)
+            }
+            if errno == ENOENT {
+                return Reply(value: false)
+            }
+            // Permission errors (EACCES/EPERM), stale handles (ESTALE), or I/O errors
+            // do not prove the bundle was deleted; fail closed so callers treat them as unknown.
+            throw CocoaError(.fileReadUnknown)
+        case .isMountPoint(let path):
+            return Reply(value: DiskUtility.isMountPoint(URL(fileURLWithPath: path)))
         case .mountedUUID(let path):
             let url = URL(fileURLWithPath: path)
             return Reply(uuid: DiskUtility.isMountPoint(url) ? DiskUtility.mountedVolumeUUID(at: url) : nil)

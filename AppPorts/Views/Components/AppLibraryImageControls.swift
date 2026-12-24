@@ -11,10 +11,21 @@ final class AppLibraryImageController: ObservableObject {
     private var attemptedRestore = false
     private let service: AppLibraryImageService
     private let defaults: UserDefaults
+    private let makeOperationLock: @Sendable () -> OperationLock
+    private let synchronizeAgent: @Sendable () async -> Void
 
-    init(defaults: UserDefaults = .standard, service: AppLibraryImageService = AppLibraryImageService()) {
+    init(
+        defaults: UserDefaults = .standard,
+        service: AppLibraryImageService = AppLibraryImageService(),
+        makeOperationLock: @escaping @Sendable () -> OperationLock = { OperationLock() },
+        synchronizeAgent: @escaping @Sendable () async -> Void = {
+            await ContainerMountAgentInstaller.synchronizeSelection()
+        }
+    ) {
         self.defaults = defaults
         self.service = service
+        self.makeOperationLock = makeOperationLock
+        self.synchronizeAgent = synchronizeAgent
         reloadRecord()
     }
 
@@ -28,16 +39,28 @@ final class AppLibraryImageController: ObservableObject {
     /// for a deleted image. Returns whether a stale record was removed.
     @discardableResult
     func removeStaleRecord(matching drive: RegisteredExternalDrive) async -> Bool {
+        guard !isWorking else { return false }
+        reloadRecord()
         guard let record,
               AppLibraryImageRecovery.recordMatchesDrive(record, drivePath: drive.path,
                                                          driveVolumeUUID: drive.volumeUUID),
               await imageAvailability(of: record) == .missing else { return false }
-        // Do not clear a record that was replaced while the bounded probe ran.
-        guard self.record == record,
-              AppLibraryImageRecovery.loadRecord(defaults: defaults) == record else { return false }
-        AppLibraryImageRecovery.clearRecord(defaults: defaults)
-        self.record = nil
-        AppLogger.shared.logContext("已清理失效的应用库映像记录", details: [("path", drive.path)])
+        let cleared: Bool = await {
+            let lock = makeOperationLock()
+            guard await lock.acquire(timeout: OperationLock.appWaitTimeout) else { return false }
+            defer { lock.release() }
+            // Do not clear if another image operation started or the record changed
+            // while the bounded probe or lock wait ran.
+            guard !isWorking,
+                  self.record == record,
+                  AppLibraryImageRecovery.loadRecord(defaults: defaults) == record else { return false }
+            AppLibraryImageRecovery.clearRecord(defaults: defaults)
+            self.record = nil
+            AppLogger.shared.logContext("已清理失效的应用库映像记录", details: [("path", drive.path)])
+            return true
+        }()
+        guard cleared else { return false }
+        await synchronizeAgent()
         return true
     }
 
@@ -50,13 +73,12 @@ final class AppLibraryImageController: ObservableObject {
     private func imageAvailability(of record: AppLibraryImageService.Record) async -> ImageAvailability {
         if let address = record.networkShareURL {
             guard let remote = URL(string: address),
+                  AppLibraryImageRecovery.sanitizedShareURL(remote)?.absoluteString == address,
                   let root = try? await service.files.mountedShare(for: remote),
                   let relative = record.imageRelativePath,
                   AppLibraryImageRecovery.validRelativePath(relative) else { return .unknown }
             let imagePath = root.appendingPathComponent(relative).standardizedFileURL.path
-            guard let reply = try? await service.files.inspect(.occupied(imagePath)),
-                  let exists = reply.value else { return .unknown }
-            return exists ? .available : .missing
+            return await probeImageExists(at: imagePath)
         }
         if record.backingVolumeUUID != nil {
             let resolved: AppLibraryImageService.Record
@@ -67,19 +89,22 @@ final class AppLibraryImageController: ObservableObject {
                 // that the sparsebundle was deleted.
                 return .unknown
             }
-            guard let reply = try? await service.files.inspect(.occupied(resolved.imagePath)),
-                  let exists = reply.value else { return .unknown }
-            return exists ? .available : .missing
+            return await probeImageExists(at: resolved.imagePath)
         }
         // Legacy records without backing-volume identity: a /Volumes path whose
-        // volume root is not confirmed mounted is unknown.
+        // volume root is not confirmed mounted is unknown. Check mount-point
+        // status rather than volumeUUID so SMB / non-UUID volumes still work.
         let components = URL(fileURLWithPath: record.imagePath).pathComponents
         if components.count > 2, components[1] == "Volumes" {
             let volumeRoot = URL(fileURLWithPath: "/Volumes/" + components[2]).path
-            guard let reply = try? await service.files.inspect(.mountedUUID(volumeRoot)),
-                  reply.uuid != nil else { return .unknown }
+            guard let reply = try? await service.files.inspect(.isMountPoint(volumeRoot)),
+                  reply.value == true else { return .unknown }
         }
-        guard let reply = try? await service.files.inspect(.occupied(record.imagePath)),
+        return await probeImageExists(at: record.imagePath)
+    }
+
+    private func probeImageExists(at path: String) async -> ImageAvailability {
+        guard let reply = try? await service.files.inspect(.imageExists(path)),
               let exists = reply.value else { return .unknown }
         return exists ? .available : .missing
     }

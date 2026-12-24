@@ -208,18 +208,24 @@ enum AppLibraryImageRecovery {
     }
 
     /// Whether a persisted library-image record belongs to the drive being removed.
+    /// When both sides carry a volume UUID, identity is decided strictly by UUID so
+    /// a different disk mounted at the same `/Volumes/<Name>` path never matches.
     static func recordMatchesDrive(
         _ record: AppLibraryImageService.Record,
         drivePath: String,
         driveVolumeUUID: String?
     ) -> Bool {
+        let normalizedDriveUUID = driveVolumeUUID?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let normalizedRecordUUID = record.volumeUUID?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if let driveUUID = normalizedDriveUUID, !driveUUID.isEmpty,
+           let recordUUID = normalizedRecordUUID, !recordUUID.isEmpty {
+            return driveUUID == recordUUID
+        }
         let standardizedDrivePath = DiskEjectionController.standardizedPath(drivePath)
         let recordMountPath = DiskEjectionController.standardizedPath(record.libraryPath ?? record.mountPath)
-        let normalizedDriveUUID = driveVolumeUUID?.uppercased()
-        let matchesPath = recordMountPath == standardizedDrivePath
-        let matchesUUID = normalizedDriveUUID?.isEmpty == false
-            && record.volumeUUID?.uppercased() == normalizedDriveUUID
-        return matchesPath || matchesUUID
+        guard !recordMountPath.isEmpty, recordMountPath != "/" else { return false }
+        return recordMountPath == standardizedDrivePath
+            || DiskEjectionController.path(standardizedDrivePath, isWithin: recordMountPath)
     }
 
     /// Removes the persisted library-image record. Callers must first confirm
