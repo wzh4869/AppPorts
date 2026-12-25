@@ -5,11 +5,22 @@ import Foundation
 
 /// 内存目录大小缓存及并发失效 epoch 守卫，防止后台测量把已失效的旧目录体积回写到缓存。
 final class MemoryDirectorySizeCache: @unchecked Sendable {
+    final class CachedValue: NSObject {
+        let bytes: Int64
+        let allocatedBytes: Int64?
+        var int64Value: Int64 { bytes }
+
+        init(bytes: Int64, allocatedBytes: Int64?) {
+            self.bytes = bytes
+            self.allocatedBytes = allocatedBytes
+        }
+    }
+
     static let shared = MemoryDirectorySizeCache()
 
     let lock = NSLock()
-    let cache: NSCache<NSString, NSNumber> = {
-        let c = NSCache<NSString, NSNumber>()
+    let cache: NSCache<NSString, CachedValue> = {
+        let c = NSCache<NSString, CachedValue>()
         c.countLimit = 1000
         return c
     }()
@@ -18,7 +29,7 @@ final class MemoryDirectorySizeCache: @unchecked Sendable {
     var invalidatedEpochByPath: [String: UInt64] = [:]
     private var cachedPathsByKey: [NSString: (path: String, canonicalPath: String)] = [:]
 
-    func object(forKey key: NSString) -> NSNumber? {
+    func object(forKey key: NSString) -> CachedValue? {
         lock.withLock { cache.object(forKey: key) }
     }
 
@@ -38,7 +49,7 @@ final class MemoryDirectorySizeCache: @unchecked Sendable {
         lock.withLock { epoch }
     }
 
-    func store(_ bytes: Int64, forKey key: NSString, path: String, canonicalPath: String, startedAtEpoch: UInt64) {
+    func store(_ bytes: Int64, allocatedBytes: Int64? = nil, forKey key: NSString, path: String, canonicalPath: String, startedAtEpoch: UInt64) {
         lock.withLock {
             guard clearedEpoch <= startedAtEpoch else { return }
             let invalidated = invalidatedEpochByPath.contains { invPath, invEpoch in
@@ -47,7 +58,7 @@ final class MemoryDirectorySizeCache: @unchecked Sendable {
                         || AppDataSizeCachePolicy.pathsOverlap(canonicalPath, invPath))
             }
             guard !invalidated else { return }
-            cache.setObject(NSNumber(value: bytes), forKey: key)
+            cache.setObject(CachedValue(bytes: bytes, allocatedBytes: allocatedBytes), forKey: key)
             cachedPathsByKey[key] = (path: path, canonicalPath: canonicalPath)
             if cachedPathsByKey.count > 1200 {
                 cachedPathsByKey = cachedPathsByKey.filter { cache.object(forKey: $0.key) != nil }
@@ -137,20 +148,18 @@ func measureDataDirectorySize(for item: DataDirItem, useCache: Bool = false,
                               allowWriteToCache: Bool = true,
                               shouldCancel: () -> Bool = { false }) -> DirectorySizeResult {
     let sources = item.weChatSplitMembers.isEmpty ? [item] : item.weChatSplitMembers
-    var result = DirectorySizeResult()
+    var results: [DirectorySizeResult] = []
     for source in sources {
         guard let url = source.sizeMeasurementURL else { continue }
-        let measured = measureDirectorySize(
+        results.append(measureDirectorySize(
             at: url,
             useCache: useCache,
             pausedMountDirectories: pausedMountDirectories,
             allowWriteToCache: allowWriteToCache,
             shouldCancel: shouldCancel
-        )
-        result.bytes += measured.bytes
-        result.readIssues += measured.readIssues
+        ))
     }
-    return result
+    return DirectorySizeResult.combine(results)
 }
 
 func directoryIncludesPausedMount(at url: URL, pausedMountDirectories: Set<URL>) -> Bool {
@@ -168,7 +177,7 @@ func measureDataDirectorySizeWithPersistentCache(
     snapshot: inout ToolDirectorySizeCacheStore.Snapshot
 ) -> (result: DirectorySizeResult, cacheUpdated: Bool) {
     if !item.weChatSplitMembers.isEmpty {
-        var combined = DirectorySizeResult()
+        var memberResults: [DirectorySizeResult] = []
         var updated = false
         for member in item.weChatSplitMembers {
             let memberMeasured = measureDataDirectorySizeWithPersistentCache(
@@ -178,11 +187,10 @@ func measureDataDirectorySizeWithPersistentCache(
                 cacheStore: cacheStore,
                 snapshot: &snapshot
             )
-            combined.bytes += memberMeasured.result.bytes
-            combined.readIssues += memberMeasured.result.readIssues
+            memberResults.append(memberMeasured.result)
             if memberMeasured.cacheUpdated { updated = true }
         }
-        return (combined, updated)
+        return (DirectorySizeResult.combine(memberResults), updated)
     }
 
     guard let measurementURL = item.sizeMeasurementURL else {
@@ -193,7 +201,7 @@ func measureDataDirectorySizeWithPersistentCache(
     let identity = includesPausedMount ? nil : ToolDirectorySizeCacheStore.identity(for: item)
     if useCache, !includesPausedMount, let identity,
        let cached = snapshot.entries[key], cached.identity == identity {
-        return (DirectorySizeResult(bytes: cached.bytes), false)
+        return (DirectorySizeResult(bytes: cached.bytes, allocatedBytes: cached.allocatedBytes), false)
     }
 
     let removed = snapshot.entries.removeValue(forKey: key) != nil
@@ -206,6 +214,7 @@ func measureDataDirectorySizeWithPersistentCache(
             sourcePath: key,
             targetPath: measurementURL.resolvingSymlinksInPath().standardizedFileURL.path,
             bytes: measured.bytes,
+            allocatedBytes: measured.allocatedBytes,
             measuredAt: Date()
         )
         cacheUpdated = true
@@ -241,7 +250,7 @@ func measureDirectorySize(
     }
     let includesPausedMount = !relevantPausedMounts.isEmpty
     if useCache, !includesPausedMount, let cached = MemoryDirectorySizeCache.shared.object(forKey: cacheKey) {
-        return DirectorySizeResult(bytes: cached.int64Value)
+        return DirectorySizeResult(bytes: cached.bytes, allocatedBytes: cached.allocatedBytes)
     }
     MemoryDirectorySizeCache.shared.removeObject(forKey: cacheKey)
     let startEpoch = startedAtEpoch ?? MemoryDirectorySizeCache.shared.currentEpoch()
@@ -253,7 +262,10 @@ func measureDirectorySize(
         return DirectorySizeResult(readIssues: pausedIssues)
     }
 
-    let resourceKeys: [URLResourceKey] = [.isRegularFileKey, .fileSizeKey, .isSymbolicLinkKey, .isDirectoryKey]
+    let resourceKeys: [URLResourceKey] = [
+        .isRegularFileKey, .fileSizeKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey,
+        .isSymbolicLinkKey, .isDirectoryKey
+    ]
     let values: URLResourceValues
     do {
         values = try url.resourceValues(forKeys: Set(resourceKeys))
@@ -264,16 +276,19 @@ func measureDirectorySize(
     // 单文件：直接返回大小
     if values.isRegularFile == true {
         let size = Int64(values.fileSize ?? 0)
+        let allocated = values.totalFileAllocatedSize.map(Int64.init)
+            ?? values.fileAllocatedSize.map(Int64.init)
         if allowWriteToCache && !includesPausedMount {
             MemoryDirectorySizeCache.shared.store(
                 size,
+                allocatedBytes: allocated,
                 forKey: cacheKey,
                 path: standardized.path,
                 canonicalPath: canonicalPath,
                 startedAtEpoch: startEpoch
             )
         }
-        return DirectorySizeResult(bytes: size)
+        return DirectorySizeResult(bytes: size, allocatedBytes: allocated)
     }
 
     guard values.isDirectory == true else { return DirectorySizeResult() }
@@ -294,6 +309,7 @@ func measureDirectorySize(
     if allowWriteToCache && !includesPausedMount && result.isComplete && result.bytes > 0 {
         MemoryDirectorySizeCache.shared.store(
             result.bytes,
+            allocatedBytes: result.allocatedBytes,
             forKey: cacheKey,
             path: standardized.path,
             canonicalPath: canonicalPath,

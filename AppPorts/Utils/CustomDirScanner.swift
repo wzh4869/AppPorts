@@ -80,7 +80,7 @@ actor CustomDirScanner {
         let originalEntries = snapshot.entries
         var result = pairs
         var entriesByRoot: [String: [SizeMeasurementRequest]] = [:]
-        var cachedBytesByRoot: [String: Int64] = [:]
+        var cachedSizesByRoot: [String: (bytes: Int64, allocatedBytes: Int64?)] = [:]
         var rootsWithConflictingCachedSizes: Set<String> = []
 
         for pairIndex in result.indices {
@@ -101,11 +101,13 @@ actor CustomDirScanner {
                 entriesByRoot[rootPath, default: []].append(request)
                 if !forceRefresh, let cached = snapshot.entries[entry.id], cached.identity == identity {
                     entry.sizeBytes = cached.bytes
+                    entry.allocatedSizeBytes = cached.allocatedBytes
                     entry.size = LocalizedByteCountFormatter.string(fromByteCount: cached.bytes)
-                    if let priorBytes = cachedBytesByRoot[rootPath], priorBytes != cached.bytes {
+                    if let prior = cachedSizesByRoot[rootPath],
+                       prior.bytes != cached.bytes || prior.allocatedBytes != cached.allocatedBytes {
                         rootsWithConflictingCachedSizes.insert(rootPath)
                     } else {
-                        cachedBytesByRoot[rootPath] = cached.bytes
+                        cachedSizesByRoot[rootPath] = (cached.bytes, cached.allocatedBytes)
                     }
                 } else {
                     snapshot.entries.removeValue(forKey: entry.id)
@@ -118,12 +120,12 @@ actor CustomDirScanner {
         let rootsToMeasure = forceRefresh
             ? entriesByRoot
             : entriesByRoot.filter { rootsWithConflictingCachedSizes.contains($0.key) }
-        let reusableCachedBytes = forceRefresh
+        let reusableCachedSizes = forceRefresh
             ? [:]
-            : cachedBytesByRoot.filter { !rootsWithConflictingCachedSizes.contains($0.key) }
+            : cachedSizesByRoot.filter { !rootsWithConflictingCachedSizes.contains($0.key) }
         let measuredRoots = await measureUncachedRoots(
             rootsToMeasure,
-            cachedBytesByRoot: reusableCachedBytes
+            cachedSizesByRoot: reusableCachedSizes
         )
         guard !Task.isCancelled else { return pairs }
         for (rootPath, requests) in entriesByRoot {
@@ -133,6 +135,7 @@ actor CustomDirScanner {
                     ? result[request.pairIndex].local
                     : result[request.pairIndex].external
                 entry.sizeBytes = measured.bytes
+                entry.allocatedSizeBytes = measured.allocatedBytes
                 entry.size = LocalizedByteCountFormatter.string(fromByteCount: measured.bytes)
                 if !measured.readIssues.isEmpty { entry.size? += "（统计不完整）".localized }
                 set(entry, kind: request.kind, at: request.pairIndex, in: &result)
@@ -144,6 +147,7 @@ actor CustomDirScanner {
                     sourcePath: entry.url.standardizedFileURL.path,
                     targetPath: request.rootURL.path,
                     bytes: measured.bytes,
+                    allocatedBytes: measured.allocatedBytes,
                     measuredAt: Date()
                 )
             }
@@ -161,11 +165,11 @@ actor CustomDirScanner {
 
     private func measureUncachedRoots(
         _ requestsByRoot: [String: [SizeMeasurementRequest]],
-        cachedBytesByRoot: [String: Int64]
+        cachedSizesByRoot: [String: (bytes: Int64, allocatedBytes: Int64?)]
     ) async -> [String: DirectorySizeResult] {
         let sizeTraversal = self.sizeTraversal
         return await withTaskGroup(of: (String, DirectorySizeResult).self) { group in
-            for (rootPath, requests) in requestsByRoot where cachedBytesByRoot[rootPath] == nil {
+            for (rootPath, requests) in requestsByRoot where cachedSizesByRoot[rootPath] == nil {
                 guard let rootURL = requests.first?.rootURL else { continue }
                 group.addTask {
                     let measured = await DiskScanScheduler.run(at: rootURL) { isCancelled in
@@ -175,7 +179,9 @@ actor CustomDirScanner {
                 }
             }
 
-            var results = cachedBytesByRoot.mapValues { DirectorySizeResult(bytes: $0) }
+            var results = cachedSizesByRoot.mapValues {
+                DirectorySizeResult(bytes: $0.bytes, allocatedBytes: $0.allocatedBytes)
+            }
             for await (rootPath, measured) in group {
                 results[rootPath] = measured
             }

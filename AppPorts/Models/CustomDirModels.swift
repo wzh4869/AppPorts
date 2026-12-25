@@ -479,7 +479,13 @@ struct CustomDirEntry: Identifiable, Equatable, Sendable {
     var status: String
     var size: String? = nil
     var sizeBytes: Int64 = 0
+    var allocatedSizeBytes: Int64? = nil
     var linkedDestination: URL? = nil
+
+    var allocatedSizeSubtitle: String? {
+        guard size != nil else { return nil }
+        return DirectorySizeDisplay.allocatedSubtitle(logicalBytes: sizeBytes, allocatedBytes: allocatedSizeBytes)
+    }
 
     nonisolated var id: String {
         "\(config.id.uuidString)-\(kind.rawValue)"

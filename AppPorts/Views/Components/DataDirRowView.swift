@@ -130,7 +130,7 @@ struct DataDirRowView: View {
     private var sizeAndStatusGroup: some View {
         // 大小与状态徽章分列横向排布，避免「—」与多枚徽章竖向叠高
         HStack(spacing: 10) {
-            Group {
+            VStack(alignment: .trailing, spacing: 2) {
                 if let formattedSize = item.size {
                     Text(formattedSize)
                         .font(.system(size: 12, weight: .medium))
@@ -140,6 +140,12 @@ struct DataDirRowView: View {
                     Text("计算中...".localized)
                         .font(.system(size: 11))
                         .foregroundStyle(Color.secondary.opacity(0.5))
+                }
+                if let allocatedSubtitle = item.allocatedSizeSubtitle {
+                    Text(allocatedSubtitle)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
                 }
             }
             .lineLimit(1)

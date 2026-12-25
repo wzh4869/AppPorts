@@ -91,7 +91,7 @@ extension DataDirsView {
                    let cacheIdentity = sizeCachePolicy.cacheIdentity(for: items[i]),
                    let cachedEntry = persistentSnapshot.entries[items[i].path.standardizedFileURL.path],
                    cachedEntry.identity == cacheIdentity {
-                    snapshot.items[i].applySize(DirectorySizeResult(bytes: cachedEntry.bytes))
+                    snapshot.items[i].applySize(DirectorySizeResult(bytes: cachedEntry.bytes, allocatedBytes: cachedEntry.allocatedBytes))
                 } else {
                     pendingIndices.append(i)
                 }

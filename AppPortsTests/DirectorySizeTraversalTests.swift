@@ -29,6 +29,8 @@ final class DirectorySizeTraversalTests: XCTestCase {
         let expectedBytes: Int64 = 2 * 8193 + Int64(sparseBytes)
         XCTAssertEqual(native.bytes, expectedBytes)
         XCTAssertEqual(native.bytes, try referenceSize(root))
+        let allocated = try XCTUnwrap(native.allocatedBytes)
+        XCTAssertLessThan(allocated, native.bytes, "Sparse file physical allocation must stay well below logical length")
     }
 
     func testUnreadableChildIsIncompleteAndDoesNotCachePartialSize() throws {
@@ -331,6 +333,88 @@ final class DirectorySizeTraversalTests: XCTestCase {
         await fulfillment(of: [cancelledObserved], timeout: 2.0)
         let wasCancelled = await task.value
         XCTAssertTrue(wasCancelled)
+    }
+
+    func testAllocatedSubtitleThresholdAndCacheBackwardsCompatibility() throws {
+        let originalLanguage = LanguageManager.shared.language
+        defer { LanguageManager.shared.language = originalLanguage }
+        LanguageManager.shared.language = "zh-Hans"
+
+        // Large sparse divergence (23.26 GB logical vs 7.55 GB allocated) surfaces subtitle.
+        let sparseSubtitle = DirectorySizeDisplay.allocatedSubtitle(
+            logicalBytes: 23_262_900_953,
+            allocatedBytes: 7_550_000_000
+        )
+        XCTAssertNotNil(sparseSubtitle)
+        XCTAssertTrue(sparseSubtitle?.hasPrefix("占盘 ") == true)
+
+        // Large block-rounding overhead (250 MB logical vs 2.05 GB allocated) also surfaces subtitle.
+        XCTAssertNotNil(DirectorySizeDisplay.allocatedSubtitle(
+            logicalBytes: 250_000_000,
+            allocatedBytes: 2_050_000_000
+        ))
+
+        // Ordinary small files (< 64 MiB diff) or small percentage differences (< 20%) stay hidden.
+        XCTAssertNil(DirectorySizeDisplay.allocatedSubtitle(logicalBytes: 20_000_000, allocatedBytes: 41_000_000))
+        XCTAssertNil(DirectorySizeDisplay.allocatedSubtitle(logicalBytes: 20_000_000_000, allocatedBytes: 18_500_000_000))
+        XCTAssertNil(DirectorySizeDisplay.allocatedSubtitle(logicalBytes: 23_262_900_953, allocatedBytes: nil))
+
+        // Combining split results preserves allocatedBytes only when every non-zero member reports it.
+        let complete = DirectorySizeResult.combine([
+            DirectorySizeResult(bytes: 500, allocatedBytes: 100),
+            DirectorySizeResult(bytes: 700, allocatedBytes: 200)
+        ])
+        XCTAssertEqual(complete.bytes, 1200)
+        XCTAssertEqual(complete.allocatedBytes, 300)
+
+        let partial = DirectorySizeResult.combine([
+            DirectorySizeResult(bytes: 500, allocatedBytes: 100),
+            DirectorySizeResult(bytes: 700, allocatedBytes: nil)
+        ])
+        XCTAssertEqual(partial.bytes, 1200)
+        XCTAssertNil(partial.allocatedBytes)
+
+        // Legacy persisted JSON entries without `allocatedBytes` decode cleanly with nil.
+        let legacyJSON = """
+        {"identity":"id-1","sourcePath":"/a","targetPath":"/b","bytes":4096,"measuredAt":0}
+        """
+        let decodedLegacy = try JSONDecoder().decode(ToolDirectorySizeCacheStore.Entry.self, from: Data(legacyJSON.utf8))
+        XCTAssertEqual(decodedLegacy.bytes, 4096)
+        XCTAssertNil(decodedLegacy.allocatedBytes)
+
+        let roundTrip = ToolDirectorySizeCacheStore.Entry(
+            identity: "id-2", sourcePath: "/a", targetPath: "/b",
+            bytes: 23_262_900_953, allocatedBytes: 7_550_000_000, measuredAt: Date(timeIntervalSince1970: 0)
+        )
+        let encoded = try JSONEncoder().encode(roundTrip)
+        let decoded = try JSONDecoder().decode(ToolDirectorySizeCacheStore.Entry.self, from: encoded)
+        XCTAssertEqual(decoded.allocatedBytes, 7_550_000_000)
+    }
+
+    func testSubtreeSinglePassPropagatesSparseAllocatedBytes() throws {
+        let root = try workspace()
+        defer { try? manager.removeItem(at: root) }
+        let sparseDir = root.appendingPathComponent("Claude-3p")
+        let normalDir = root.appendingPathComponent("Claude")
+        try manager.createDirectory(at: sparseDir, withIntermediateDirectories: true)
+        try manager.createDirectory(at: normalDir, withIntermediateDirectories: true)
+
+        let sparseFile = sparseDir.appendingPathComponent("vm.img")
+        XCTAssertTrue(manager.createFile(atPath: sparseFile.path, contents: nil))
+        let handle = try FileHandle(forWritingTo: sparseFile)
+        try handle.truncate(atOffset: 128 * 1024 * 1024)
+        try handle.close()
+        try Data(repeating: 0x42, count: 16_384).write(to: normalDir.appendingPathComponent("config.json"))
+
+        let measured = DirectorySizeTraversal.measure(at: root, subtrees: [sparseDir, normalDir])
+        let sparseResult = try XCTUnwrap(measured.subtrees[sparseDir])
+        let normalResult = try XCTUnwrap(measured.subtrees[normalDir])
+        XCTAssertEqual(sparseResult.bytes, 128 * 1024 * 1024)
+        XCTAssertLessThan(try XCTUnwrap(sparseResult.allocatedBytes), sparseResult.bytes)
+        XCTAssertEqual(normalResult.bytes, 16_384)
+        XCTAssertGreaterThanOrEqual(try XCTUnwrap(normalResult.allocatedBytes), 16_384)
+        XCTAssertEqual(measured.root.bytes, sparseResult.bytes + normalResult.bytes)
+        XCTAssertEqual(measured.root.allocatedBytes, (sparseResult.allocatedBytes ?? 0) + (normalResult.allocatedBytes ?? 0))
     }
 
     private func workspace() throws -> URL {

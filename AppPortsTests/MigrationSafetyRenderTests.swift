@@ -124,6 +124,62 @@ final class MigrationSafetyRenderTests: XCTestCase {
             to: output.appendingPathComponent("wechat-split-layout-selected.png"), colorScheme: .light)
     }
 
+    @MainActor
+    func testRenderAllocatedDiskSizeSubtitleLayout() async throws {
+        guard let path = ProcessInfo.processInfo.environment["APPPORTS_RENDER_UI_OUTPUT"], path.hasPrefix("/") else {
+            throw XCTSkip("Set APPPORTS_RENDER_UI_OUTPUT to render allocated disk size subtitle layout")
+        }
+        let output = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+
+        let originalLanguage = LanguageManager.shared.language
+        LanguageManager.shared.language = "zh-Hans"
+        defer { LanguageManager.shared.language = originalLanguage }
+
+        let base = URL(fileURLWithPath: "/AppPortsSyntheticHome/Library/Application Support")
+        var claude3p = DataDirItem(
+            name: "Claude-3p",
+            path: base.appendingPathComponent("Claude-3p"),
+            type: .applicationSupport,
+            priority: .critical,
+            description: "应用支持数据",
+            status: DataDirStatus.linked
+        )
+        claude3p.linkedDestination = URL(fileURLWithPath: "/Volumes/DATA/Applications/Application Support/Claude-3p")
+        claude3p.applySize(DirectorySizeResult(bytes: 23_262_900_953, allocatedBytes: 7_550_000_000))
+
+        var claudeLocal = DataDirItem(
+            name: "Claude",
+            path: base.appendingPathComponent("Claude"),
+            type: .applicationSupport,
+            priority: .recommended,
+            description: "应用支持数据",
+            status: DataDirStatus.local
+        )
+        claudeLocal.applySize(DirectorySizeResult(bytes: 7_400_000, allocatedBytes: 7_450_000))
+
+        let items = [claude3p, claudeLocal]
+        XCTAssertEqual(claude3p.allocatedSizeSubtitle, "占盘 7.55 GB")
+        XCTAssertNil(claudeLocal.allocatedSizeSubtitle)
+
+        for scheme in [ColorScheme.light, .dark] {
+            let view = AppDataDirectoryBrowser(
+                groups: [DataDirGroup(type: .applicationSupport, items: items)],
+                matchingItemIDs: Set(items.map(\.id)),
+                isFiltering: false,
+                showLockedStructure: false
+            ) { item in
+                self.actions(for: item)
+            }
+            try await render(
+                view,
+                size: NSSize(width: 740, height: 340),
+                to: output.appendingPathComponent("allocated-subtitle-\(scheme).png"),
+                colorScheme: scheme
+            )
+        }
+    }
+
     /// Exercise production sheets with synthetic records only; no migration is submitted.
     @MainActor
     func testRenderLocalizationSheets() async throws {

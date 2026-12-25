@@ -75,11 +75,20 @@ struct CustomDirRowView: View {
                 .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             }
         } size: {
-            Text(entry.size ?? (entry.status == CustomDirStatus.missing ? "—" : "计算中...".localized))
-                .font(.system(size: 12))
-                .foregroundColor(.secondary)
-                .monospacedDigit()
-                .lineLimit(1)
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(entry.size ?? (entry.status == CustomDirStatus.missing ? "—" : "计算中...".localized))
+                    .font(.system(size: 12))
+                    .foregroundColor(.secondary)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                if let allocatedSubtitle = entry.allocatedSizeSubtitle {
+                    Text(allocatedSubtitle)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary.opacity(0.85))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                }
+            }
         } actions: {
             Menu { menuItems } label: {
                 Image(systemName: "ellipsis")

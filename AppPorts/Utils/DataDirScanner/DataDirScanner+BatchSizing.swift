@@ -144,6 +144,7 @@ extension DataDirScanner {
                             sourcePath: sourceKey,
                             targetPath: measurementURL.resolvingSymlinksInPath().standardizedFileURL.path,
                             bytes: measured.bytes,
+                            allocatedBytes: measured.allocatedBytes,
                             measuredAt: Date()
                         )
                     } else {

@@ -14,7 +14,7 @@ enum DirectorySizeTraversal {
 
     private enum StackFrame {
         case enter(path: String, level: Int16)
-        case exit(inode: UInt64?, subtreeURL: URL?, startBytes: Int64)
+        case exit(inode: UInt64?, subtreeURL: URL?, startBytes: Int64, startAllocatedBytes: Int64)
     }
 
     private static let bulkBufferSize = 65_536
@@ -90,17 +90,20 @@ enum DirectorySizeTraversal {
             subtreeResults[subtree] = DirectorySizeResult()
         }
 
-        typealias ActiveSubtree = (url: URL, startBytes: Int64)
+        typealias ActiveSubtree = (url: URL, startBytes: Int64, startAllocatedBytes: Int64)
         var activeSubtrees: [ActiveSubtree] = []
+        var totalAllocatedBytes: Int64 = 0
+        var allocatedBytesAvailable = true
 
         func isCancelled() -> Bool {
             Task.isCancelled || shouldCancel()
         }
 
-        func finishSubtree(_ url: URL, startBytes: Int64) {
+        func finishSubtree(_ url: URL, startBytes: Int64, startAllocatedBytes: Int64) {
             subtreeResults[url, default: DirectorySizeResult()].bytes = result.bytes - startBytes
-            if let onSubtreeFinished,
-               let finished = subtreeResults[url] {
+            subtreeResults[url, default: DirectorySizeResult()].allocatedBytes = allocatedBytesAvailable
+                ? (totalAllocatedBytes - startAllocatedBytes) : nil
+            if let onSubtreeFinished, let finished = subtreeResults[url] {
                 onSubtreeFinished(url, finished)
             }
         }
@@ -108,6 +111,8 @@ enum DirectorySizeTraversal {
         func flushActiveSubtrees() {
             for subtree in activeSubtrees {
                 subtreeResults[subtree.url, default: DirectorySizeResult()].bytes = result.bytes - subtree.startBytes
+                subtreeResults[subtree.url, default: DirectorySizeResult()].allocatedBytes = allocatedBytesAvailable
+                    ? (totalAllocatedBytes - subtree.startAllocatedBytes) : nil
             }
         }
 
@@ -150,15 +155,20 @@ enum DirectorySizeTraversal {
         let rootKind = rootStat.st_mode & S_IFMT
         if rootKind == S_IFREG {
             result.bytes = rootStat.st_size
+            result.allocatedBytes = Int64(rootStat.st_blocks) * 512
             return (result, subtreeResults, false)
         }
         if rootKind == S_IFLNK {
             if options.countsSymlinks {
                 result.bytes = rootStat.st_size
+                result.allocatedBytes = Int64(rootStat.st_blocks) * 512
+            } else {
+                result.allocatedBytes = 0
             }
             return (result, subtreeResults, false)
         }
         guard rootKind == S_IFDIR, !options.skippingPaths.contains(rootURL.path) else {
+            result.allocatedBytes = 0
             return (result, subtreeResults, false)
         }
 
@@ -176,16 +186,17 @@ enum DirectorySizeTraversal {
 
         while let frame = stack.popLast() {
             switch frame {
-            case .exit(let inode, let subtreeURL, let startBytes):
+            case .exit(let inode, let subtreeURL, let startBytes, let startAllocatedBytes):
                 if let inode { activeInodes.remove(inode) }
                 if let subtreeURL {
                     _ = activeSubtrees.popLast()
-                    finishSubtree(subtreeURL, startBytes: startBytes)
+                    finishSubtree(subtreeURL, startBytes: startBytes, startAllocatedBytes: startAllocatedBytes)
                 }
 
             case .enter(let dirPath, let level):
                 guard !isCancelled() else {
                     appendIssue(.init(url: rootURL, error: CancellationError()))
+                    result.allocatedBytes = allocatedBytesAvailable ? totalAllocatedBytes : nil
                     flushActiveSubtrees()
                     return (result, subtreeResults, false)
                 }
@@ -229,13 +240,14 @@ enum DirectorySizeTraversal {
 
                 let matchedSubtree = options.subtreeMap[dirPath]
                 if let matchedSubtree {
-                    activeSubtrees.append((matchedSubtree, result.bytes))
+                    activeSubtrees.append((matchedSubtree, result.bytes, totalAllocatedBytes))
                 }
                 if matchedSubtree != nil || insertedInode {
                     stack.append(.exit(
                         inode: insertedInode ? dirStat.st_ino : nil,
                         subtreeURL: matchedSubtree,
-                        startBytes: result.bytes
+                        startBytes: result.bytes,
+                        startAllocatedBytes: totalAllocatedBytes
                     ))
                 }
 
@@ -332,6 +344,13 @@ enum DirectorySizeTraversal {
                             cursor += 4
                         }
 
+                        var allocSize: off_t?
+                        if (returned.fileattr & attrgroup_t(ATTR_FILE_ALLOCSIZE)) != 0,
+                           cursor + MemoryLayout<off_t>.size <= entryEnd {
+                            allocSize = cursor.loadUnaligned(as: off_t.self)
+                            cursor += MemoryLayout<off_t>.size
+                        }
+
                         var dataLength: off_t?
                         if (returned.fileattr & attrgroup_t(ATTR_FILE_DATALENGTH)) != 0,
                            cursor + MemoryLayout<off_t>.size <= entryEnd {
@@ -356,8 +375,11 @@ enum DirectorySizeTraversal {
                             guard objType == vregType || options.countsSymlinks else { continue }
                             if let dataLength {
                                 result.bytes += Int64(dataLength)
-                            } else if let statSize = lstatRelativeSize(dirfd: fd, namePtr: namePtr) {
-                                result.bytes += statSize
+                                if let allocSize { totalAllocatedBytes += Int64(allocSize) }
+                                else { allocatedBytesAvailable = false }
+                            } else if let statSizes = lstatRelativeSizes(dirfd: fd, namePtr: namePtr) {
+                                result.bytes += statSizes.logical
+                                totalAllocatedBytes += statSizes.allocated
                             }
                         case vdirType:
                             if (mountStatus & UInt32(DIR_MNTSTATUS_MNTPOINT | DIR_MNTSTATUS_TRIGGER)) != 0
@@ -374,6 +396,7 @@ enum DirectorySizeTraversal {
                                 let mode = entryStat.st_mode & S_IFMT
                                 if mode == S_IFREG || (options.countsSymlinks && mode == S_IFLNK) {
                                     result.bytes += entryStat.st_size
+                                    totalAllocatedBytes += Int64(entryStat.st_blocks) * 512
                                 } else if mode == S_IFDIR, entryStat.st_dev == rootDevice {
                                     let childPath = joinPath(dirPath, decodeName(namePtr, length: cNameLength))
                                     if !options.skippingPaths.contains(childPath) {
@@ -391,10 +414,12 @@ enum DirectorySizeTraversal {
 
                 if cancelledDuringRead {
                     appendIssue(.init(url: rootURL, error: CancellationError()))
+                    result.allocatedBytes = allocatedBytesAvailable ? totalAllocatedBytes : nil
                     flushActiveSubtrees()
                     return (result, subtreeResults, false)
                 }
                 if truncated {
+                    result.allocatedBytes = allocatedBytesAvailable ? totalAllocatedBytes : nil
                     flushActiveSubtrees()
                     return (result, subtreeResults, true)
                 }
@@ -405,6 +430,7 @@ enum DirectorySizeTraversal {
             }
         }
 
+        result.allocatedBytes = allocatedBytesAvailable ? totalAllocatedBytes : nil
         return (result, subtreeResults, false)
     }
 
@@ -417,7 +443,7 @@ enum DirectorySizeTraversal {
             | attrgroup_t(ATTR_CMN_OBJTYPE)
             | attrgroup_t(ATTR_CMN_FLAGS)
         list.dirattr = attrgroup_t(ATTR_DIR_MOUNTSTATUS)
-        list.fileattr = attrgroup_t(ATTR_FILE_DATALENGTH)
+        list.fileattr = attrgroup_t(ATTR_FILE_ALLOCSIZE) | attrgroup_t(ATTR_FILE_DATALENGTH)
         return list
     }
 
@@ -429,9 +455,9 @@ enum DirectorySizeTraversal {
         parent == "/" ? "/" + child : parent + "/" + child
     }
 
-    private static func lstatRelativeSize(dirfd: Int32, namePtr: UnsafePointer<CChar>) -> Int64? {
+    private static func lstatRelativeSizes(dirfd: Int32, namePtr: UnsafePointer<CChar>) -> (logical: Int64, allocated: Int64)? {
         var entryStat = stat()
         guard fstatat(dirfd, namePtr, &entryStat, AT_SYMLINK_NOFOLLOW) == 0 else { return nil }
-        return entryStat.st_size
+        return (entryStat.st_size, Int64(entryStat.st_blocks) * 512)
     }
 }

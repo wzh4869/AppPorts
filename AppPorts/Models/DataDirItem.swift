@@ -178,6 +178,7 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     /// 已格式化的体积文本；为 `nil` 表示尚未完成测算。
     var size: String? = nil
     var sizeBytes: Int64 = 0
+    var allocatedSizeBytes: Int64? = nil
 
     /// 读取失败时保留已测得的大小，但不能把它当成完整统计或空目录。
     var sizeIsIncomplete: Bool = false
@@ -187,8 +188,14 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
         status == DataDirStatus.local && size != nil && !sizeIsIncomplete && sizeBytes == 0
     }
 
+    var allocatedSizeSubtitle: String? {
+        guard !isUserDirectoryLink, size != nil else { return nil }
+        return DirectorySizeDisplay.allocatedSubtitle(logicalBytes: sizeBytes, allocatedBytes: allocatedSizeBytes)
+    }
+
     mutating func applySize(_ result: DirectorySizeResult) {
         sizeBytes = isUserDirectoryLink ? 0 : result.bytes
+        allocatedSizeBytes = isUserDirectoryLink ? nil : result.allocatedBytes
         sizeIsIncomplete = !isUserDirectoryLink && !result.isComplete
         size = isUserDirectoryLink ? "—" : result.formattedSize
     }
@@ -399,6 +406,7 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
             && lhs.autoMountPaused == rhs.autoMountPaused
             && lhs.size == rhs.size
             && lhs.sizeBytes == rhs.sizeBytes
+            && lhs.allocatedSizeBytes == rhs.allocatedSizeBytes
             && lhs.sizeIsIncomplete == rhs.sizeIsIncomplete
             && lhs.linkedDestination == rhs.linkedDestination
             && lhs.isMigratable == rhs.isMigratable

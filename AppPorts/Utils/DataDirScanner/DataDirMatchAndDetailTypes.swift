@@ -128,12 +128,7 @@ struct AppDataDetailSizing: Sendable {
                 return measureDataDirectorySize(for: member, useCache: !forceRefresh && cacheable,
                     pausedMountDirectories: paused, allowWriteToCache: cacheable, shouldCancel: shouldCancel)
             }
-            var total = DirectorySizeResult()
-            for result in results {
-                total.bytes += result.bytes
-                total.readIssues += result.readIssues
-            }
-            return [(first, total, results, nil)]
+            return [(first, DirectorySizeResult.combine(results), results, nil)]
         }
 
         let children = Set(indices.dropFirst().map { items[$0].path })
@@ -169,7 +164,7 @@ struct AppDataDetailSizing: Sendable {
             if let identity, measured.isComplete, !directoryIncludesPausedMount(at: url, pausedMountDirectories: paused),
                policy.cacheIdentity(for: item) == identity {
                 entry = .init(identity: identity, sourcePath: item.id, targetPath: url.resolvingSymlinksInPath().standardizedFileURL.path,
-                              bytes: measured.bytes, measuredAt: Date())
+                              bytes: measured.bytes, allocatedBytes: measured.allocatedBytes, measuredAt: Date())
             }
             rows.append((index, measured, [], entry))
         }
