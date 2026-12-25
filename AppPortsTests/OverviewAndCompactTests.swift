@@ -1773,6 +1773,44 @@ struct OverviewAndCompactTests {
     }
 
     @MainActor
+    @Test("Overview localizes built-in tool directory names across languages while preserving user app names")
+    func overviewLocalizesBuiltInToolDirectoryNames() {
+        let originalLanguage = LanguageManager.shared.language
+        defer { LanguageManager.shared.language = originalLanguage }
+
+        LanguageManager.shared.language = "en"
+        #expect(
+            OverviewDashboardModel.localizedMountDisplayName(
+                appName: "Android 开发数据",
+                mountPointPath: "/Users/tester/.android",
+                homePath: "/Users/tester"
+            ) == "Android Development Data"
+        )
+        #expect(
+            OverviewDashboardModel.localizedMountDisplayName(
+                appName: "Gradle 缓存",
+                mountPointPath: nil
+            ) == "Gradle Cache"
+        )
+        #expect(
+            OverviewDashboardModel.localizedMountDisplayName(
+                appName: "WeChat.app",
+                mountPointPath: "/Users/tester/Library/Containers/com.tencent.xinWeChat",
+                homePath: "/Users/tester"
+            ) == "WeChat"
+        )
+
+        LanguageManager.shared.language = "zh-Hans"
+        #expect(
+            OverviewDashboardModel.localizedMountDisplayName(
+                appName: "Android Development Data",
+                mountPointPath: "/Users/tester/.android",
+                homePath: "/Users/tester"
+            ) == "Android 开发数据"
+        )
+    }
+
+    @MainActor
     @Test("Low external space threshold covers small drives and avoids premature alerts on large drives")
     func lowExternalSpaceThresholdCoversSmallAndLargeDrives() {
         let gib: Int64 = 1_073_741_824

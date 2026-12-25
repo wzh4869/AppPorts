@@ -2290,6 +2290,8 @@ struct OverviewDashboardView: View {
                     Text("点击行可展开明细，点击按钮直接打开对应工具或位置".localized)
                         .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                 }
             }
         ) {
@@ -2323,6 +2325,34 @@ struct OverviewDashboardView: View {
             .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
             .padding(.vertical, 14)
         }
+    }
+
+    /// 为总览「已迁移内容」里的单按钮行与体积列计算一致的最小内容宽度，
+    /// 避免英文等不同长度按钮文案（如 Manage Apps / Disk Utility）导致按钮和右侧体积列错位。
+    private var unifiedCategoryActionLabelWidth: CGFloat? {
+        let labels = model.categories.compactMap { category -> String? in
+            switch category.kind {
+            case .apps: return "管理应用".localized
+            case .apfsVolumes: return "磁盘工具".localized
+            case .symlinks: return "管理数据".localized
+            case .updateBackups: return "一键清理".localized
+            case .sparseImages, .retainedBackups: return nil
+            }
+        }
+        guard labels.count > 1 else { return nil }
+        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize(for: .regular))
+        return labels
+            .map { ceil(($0 as NSString).size(withAttributes: [.font: font]).width) }
+            .max()
+    }
+
+    private var unifiedCategorySizeTextWidth: CGFloat? {
+        let sizes = model.categories.compactMap(\.sizeText)
+        guard sizes.count > 1 else { return nil }
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
+        return sizes
+            .map { ceil(($0 as NSString).size(withAttributes: [.font: font]).width) }
+            .max()
     }
 
     private func categoryRow(_ category: OverviewDashboardModel.CategorySummary) -> some View {
@@ -2365,6 +2395,7 @@ struct OverviewDashboardView: View {
                                 .font(.system(size: 13))
                                 .foregroundStyle(.secondary)
                                 .monospacedDigit()
+                                .frame(minWidth: unifiedCategorySizeTextWidth, alignment: .trailing)
                         }
                     }
 
@@ -2668,13 +2699,20 @@ struct OverviewDashboardView: View {
 
     @ViewBuilder
     private func categoryActions(for category: OverviewDashboardModel.CategorySummary) -> some View {
+        let uniformLabelWidth = unifiedCategoryActionLabelWidth
         switch category.kind {
         case .apps:
-            Button("管理应用".localized, action: onOpenAppsTab)
-                .buttonStyle(.bordered)
+            Button(action: onOpenAppsTab) {
+                Text("管理应用".localized)
+                    .frame(minWidth: uniformLabelWidth)
+            }
+            .buttonStyle(.bordered)
         case .apfsVolumes:
-            Button("磁盘工具".localized) {
+            Button {
                 openDiskUtility()
+            } label: {
+                Text("磁盘工具".localized)
+                    .frame(minWidth: uniformLabelWidth)
             }
             .buttonStyle(.bordered)
         case .sparseImages:
@@ -2795,14 +2833,20 @@ struct OverviewDashboardView: View {
             }
         case .updateBackups:
             let backupActionsBlocked = model.drive?.isOnline != true || isTargetSuppressed
-            Button("一键清理".localized) {
+            Button {
                 startShipItBackupCleanup(receiptKeys: category.retainedUpdateBackupKeys)
+            } label: {
+                Text("一键清理".localized)
+                    .frame(minWidth: uniformLabelWidth)
             }
             .buttonStyle(.bordered)
             .disabled(isAttentionActionBusy || backupActionsBlocked || category.retainedUpdateBackupKeys.isEmpty)
         case .symlinks:
-            Button("管理数据".localized, action: onOpenDataDirsTab)
-                .buttonStyle(.bordered)
+            Button(action: onOpenDataDirsTab) {
+                Text("管理数据".localized)
+                    .frame(minWidth: uniformLabelWidth)
+            }
+            .buttonStyle(.bordered)
         }
     }
 
