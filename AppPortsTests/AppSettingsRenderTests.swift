@@ -1411,4 +1411,113 @@ final class AppSettingsRenderTests: XCTestCase {
             destination: output.appendingPathComponent("overview-final-dark.png")
         )
     }
+
+    @MainActor
+    func testRenderOverviewEncryptedAPFSUnlockAttention() async throws {
+        guard let outputDir = ProcessInfo.processInfo.environment["APPPORTS_RENDER_UI_OUTPUT"], !outputDir.isEmpty else {
+            throw XCTSkip("Set APPPORTS_RENDER_UI_OUTPUT for encrypted APFS unlock visual review")
+        }
+        let output = URL(fileURLWithPath: outputDir, isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+
+        let originalLanguage = LanguageManager.shared.language
+        LanguageManager.shared.language = "zh-Hans"
+        defer { LanguageManager.shared.language = originalLanguage }
+
+        let gib: Int64 = 1_073_741_824
+        let ssdURL = URL(fileURLWithPath: "/Volumes/DATA")
+        let rec1 = ContainerMountRecord(
+            appName: "WeChat.app", bundleIdentifier: "com.tencent.xinWeChat",
+            dataDirType: DataDirType.containers.rawValue,
+            mountPointPath: "/Users/demo/Library/Containers/com.tencent.xinWeChat",
+            volumeUUID: "ENC-APFS-001", volumeName: "AppPorts-WeChat-Containers",
+            externalRootPath: ssdURL.path, isEncrypted: true
+        )
+        let rec2 = ContainerMountRecord(
+            appName: "WeChat.app", bundleIdentifier: "com.tencent.xinWeChat",
+            dataDirType: DataDirType.groupContainers.rawValue,
+            mountPointPath: "/Users/demo/Library/Group Containers/5A4RE8SF68.com.tencent.xinWeChat",
+            volumeUUID: "ENC-APFS-002", volumeName: "AppPorts-WeChat-Group",
+            externalRootPath: ssdURL.path, isEncrypted: true
+        )
+        let drive = OverviewDashboardModel.DriveSnapshot(
+            displayPath: ssdURL.path,
+            formatBadge: "APFS",
+            isOnline: true,
+            statusText: "外置盘在线",
+            fileSystem: .apfs,
+            space: StorageSpaceSnapshot(total: 1_000 * gib, available: 620 * gib),
+            localSpace: StorageSpaceSnapshot(total: 512 * gib, available: 185 * gib),
+            legacyImageRecord: nil,
+            isNetworkShare: false
+        )
+        let attention = [
+            OverviewDashboardModel.AttentionItem(
+                kind: .apfsPassphraseRequired,
+                iconName: "lock.shield",
+                title: "%d 个加密数据卷需要输入密码解锁".localizedFormat(2),
+                detail: String(
+                    format: "%@ · 未能从本机钥匙串自动解锁，输入一次密码后将重新记住并自动挂载".localized,
+                    "WeChat"
+                ),
+                actionTitle: "输入密码解锁".localized,
+                action: .unlockAPFSVolumes([rec1, rec2]),
+                isActionEnabled: true,
+                isProminent: true
+            )
+        ]
+        let volumeCategory = OverviewDashboardModel.CategorySummary(
+            kind: .apfsVolumes,
+            title: "APFS 数据卷".localized,
+            badge: "加密",
+            detail: "2 个数据卷 · 等待解锁",
+            count: 2,
+            countText: "2 项",
+            sizeText: "20.35 GB",
+            compactTarget: nil,
+            revealURL: ssdURL,
+            items: [
+                .init(id: "v1", title: "WeChat · com.tencent.xinWeChat", subtitle: "~/Library/Containers/com.tencent.xinWeChat", status: "等待解锁"),
+                .init(id: "v2", title: "WeChat · Group Containers", subtitle: "~/Library/Group Containers/5A4RE8SF68.com.tencent.xinWeChat", status: "等待解锁")
+            ]
+        )
+        let idleRoot = FileManager.default.temporaryDirectory.appendingPathComponent("APFSUnlockRender-\(UUID())")
+        try FileManager.default.createDirectory(at: idleRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: idleRoot) }
+        let ejection = DiskEjectionController(
+            service: DiskEjectionService(store: ContainerMountStore(fileURL: idleRoot.appendingPathComponent("s.plist"))),
+            operationState: AppOperationState(notificationCenter: NotificationCenter())
+        )
+        let model = OverviewDashboardModel(isMountPoint: { _ in false }, agentReadyProvider: { true })
+        model.applySyntheticSnapshot(
+            drive: drive,
+            categories: [volumeCategory],
+            totalAppsCount: 8,
+            totalDataItemsCount: 2,
+            attentionItems: attention
+        )
+        let view = OverviewDashboardView(
+            externalDriveURL: ssdURL,
+            externalApps: [],
+            onSelectExternalDrive: {},
+            onOpenAppsTab: {},
+            onOpenSettingsTab: {},
+            onRemountLibraryImage: {},
+            onRefreshAll: {},
+            model: model,
+            diskEjection: ejection,
+            skipAutoRefresh: true,
+            hidePermissionReminder: true
+        )
+        try await render(
+            view.environment(\.colorScheme, .light),
+            size: NSSize(width: 820, height: 640),
+            destination: output.appendingPathComponent("overview-apfs-unlock-light.png")
+        )
+        try await render(
+            view.environment(\.colorScheme, .dark),
+            size: NSSize(width: 820, height: 640),
+            destination: output.appendingPathComponent("overview-apfs-unlock-dark.png")
+        )
+    }
 }

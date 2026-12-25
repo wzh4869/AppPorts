@@ -1,4 +1,6 @@
 import Foundation
+import LocalAuthentication
+import Security
 import Testing
 @testable import AppPorts
 
@@ -194,6 +196,146 @@ struct SparseBundleSafetyAndFaultTests {
             try SparseBundleEncryptionService.generatePassphrase(byteCount: 0)
         }
         try APFSVolumeEncryption.validate(first)
+    }
+
+    @Test("Legacy keychain save deletes and re-adds duplicates to refresh binary ACL without updating stale ACLs")
+    func legacyKeychainSaveRefreshesACLOnDuplicate() throws {
+        final class Recorder: @unchecked Sendable {
+            let lock = NSLock()
+            var events: [String] = []
+            var deleteHadNonInteractiveContext = false
+            var addAttempts = 0
+        }
+        let recorder = Recorder()
+        let operations = LegacyKeychainAccess.Operations(
+            add: { _ in
+                recorder.lock.withLock {
+                    recorder.addAttempts += 1
+                    recorder.events.append("add#\(recorder.addAttempts)")
+                    return recorder.addAttempts == 1 ? errSecDuplicateItem : errSecSuccess
+                }
+            },
+            delete: { query in
+                recorder.lock.withLock {
+                    recorder.events.append("delete")
+                    if let ctx = query[kSecUseAuthenticationContext as String] as? LAContext {
+                        recorder.deleteHadNonInteractiveContext = ctx.interactionNotAllowed
+                    }
+                    return errSecSuccess
+                }
+            },
+            update: { _, _ in
+                recorder.lock.withLock { recorder.events.append("update") }
+                return errSecSuccess
+            }
+        )
+
+        try APFSVolumeEncryption.save(
+            APFSVolumeEncryption.Credentials(passphrase: "fresh-secret", saveToKeychain: true),
+            for: "11111111-2222-3333-4444-555555555555",
+            operations: operations
+        )
+        #expect(recorder.events == ["add#1", "delete", "add#2"])
+        #expect(recorder.deleteHadNonInteractiveContext)
+        APFSVolumeEncryption.forgetTransientPassphrase(for: "11111111-2222-3333-4444-555555555555")
+    }
+
+    @Test("Legacy keychain save falls back to update only when non-interactive delete cannot remove the duplicate")
+    func legacyKeychainSaveFallsBackToUpdateWhenDeleteFails() throws {
+        final class Recorder: @unchecked Sendable {
+            let lock = NSLock()
+            var events: [String] = []
+        }
+        let recorder = Recorder()
+        let operations = LegacyKeychainAccess.Operations(
+            add: { _ in
+                recorder.lock.withLock { recorder.events.append("add") }
+                return errSecDuplicateItem
+            },
+            delete: { _ in
+                recorder.lock.withLock { recorder.events.append("delete") }
+                return errSecInteractionNotAllowed
+            },
+            update: { _, _ in
+                recorder.lock.withLock { recorder.events.append("update") }
+                return errSecSuccess
+            }
+        )
+        let service = SparseBundleEncryptionService(
+            serviceName: "track-g-tests-fallback",
+            inMemory: false,
+            keychainOperations: operations
+        )
+        try service.savePassphrase("fallback-secret", forVolumeUUID: "66666666-7777-8888-9999-AAAAAAAAAAAA", saveToKeychain: true)
+        #expect(recorder.events == ["add", "delete", "update"])
+    }
+
+    @Test("LegacyKeychainAccess suppresses macOS SecKeychain user interaction during the scoped call and restores prior state")
+    func legacyKeychainAccessSuppressesAndRestoresUserInteraction() {
+        let before = LegacyKeychainAccess.currentUserInteractionAllowed()
+        #expect(before != nil)
+        var inside: Bool?
+        LegacyKeychainAccess.withUserInteractionSuppressed {
+            inside = LegacyKeychainAccess.currentUserInteractionAllowed()
+        }
+        let after = LegacyKeychainAccess.currentUserInteractionAllowed()
+        #expect(inside == false)
+        #expect(after == before)
+    }
+
+    @Test("Batch APFS unlock unlocks matching locked and unlocked volumes, skips mismatched siblings, and throws when none match")
+    func batchAPFSUnlockMatchesSiblingsAndThrowsWhenNoneMatch() async throws {
+        let lockedA = "AAAA-1111"
+        let unlockedB = "BBBB-2222"
+        let wrongPassC = "CCCC-3333"
+        let offlineD = "DDDD-4444"
+        var unlockedCalls: [String] = []
+        var verifiedCalls: [String] = []
+        var savedUUIDs: [String] = []
+
+        let infos: [String: DiskUtility.VolumeInfo] = [
+            lockedA: .init(deviceIdentifier: "disk5s1", volumeUUID: lockedA, volumeName: "A",
+                           filesystemType: "apfs", apfsContainerReference: "disk5", mountPoint: nil,
+                           isEncrypted: true, isLocked: true),
+            unlockedB: .init(deviceIdentifier: "disk5s2", volumeUUID: unlockedB, volumeName: "B",
+                             filesystemType: "apfs", apfsContainerReference: "disk5", mountPoint: nil,
+                             isEncrypted: true, isLocked: false),
+            wrongPassC: .init(deviceIdentifier: "disk5s3", volumeUUID: wrongPassC, volumeName: "C",
+                              filesystemType: "apfs", apfsContainerReference: "disk5", mountPoint: nil,
+                              isEncrypted: true, isLocked: true)
+        ]
+
+        let creds = APFSVolumeEncryption.Credentials(passphrase: "shared-secret", saveToKeychain: true)
+        let matched = try await APFSVolumeEncryption.unlockMatchingVolumes(
+            volumeUUIDs: [lockedA, lockedA.lowercased(), unlockedB, wrongPassC, offlineD],
+            credentials: creds,
+            fetchInfo: { infos[$0.uppercased()] },
+            unlock: { uuid, _ in
+                if uuid.uppercased() == wrongPassC { throw APFSVolumeEncryption.Failure.commandFailed }
+                unlockedCalls.append(uuid.uppercased())
+            },
+            verify: { uuid, _ in
+                verifiedCalls.append(uuid.uppercased())
+            },
+            save: { _, uuid in
+                savedUUIDs.append(uuid.uppercased())
+            }
+        )
+        #expect(matched.map { $0.uppercased() } == [lockedA, unlockedB])
+        #expect(unlockedCalls == [lockedA])
+        #expect(verifiedCalls == [unlockedB])
+        #expect(savedUUIDs == [lockedA, unlockedB])
+
+        await #expect(throws: APFSVolumeEncryption.Failure.self) {
+            _ = try await APFSVolumeEncryption.unlockMatchingVolumes(
+                volumeUUIDs: [wrongPassC, offlineD],
+                credentials: creds,
+                fetchInfo: { infos[$0.uppercased()] },
+                unlock: { _, _ in throw APFSVolumeEncryption.Failure.commandFailed },
+                verify: { _, _ in throw APFSVolumeEncryption.Failure.commandFailed },
+                save: { _, _ in }
+            )
+        }
     }
 
     // MARK: 恢复建议

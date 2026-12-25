@@ -135,6 +135,7 @@ struct OverviewDashboardView: View {
         case compact(CompactPrompt)
         case expand(ExpandPrompt)
         case repairSparse(ContainerMountRecord)
+        case unlockAPFS([ContainerMountRecord])
         case dropFolders(DropFoldersPrompt)
 
         var id: String {
@@ -146,6 +147,7 @@ struct OverviewDashboardView: View {
             case .compact(let prompt): return "compact-\(prompt.id.uuidString)"
             case .expand(let prompt): return "expand-\(prompt.id.uuidString)"
             case .repairSparse(let record): return "repair-\(record.volumeUUID)"
+            case .unlockAPFS(let records): return "unlock-apfs-\(records.map(\.volumeUUID).joined(separator: "-"))"
             case .dropFolders(let prompt): return "drop-folders-\(prompt.id.uuidString)"
             }
         }
@@ -555,6 +557,10 @@ struct OverviewDashboardView: View {
                     onCancel: { activeSheet = nil },
                     onConfirm: { startSparseRepair(record) }
                 )
+            case .unlockAPFS(let records):
+                APFSVolumePasswordSheet(isCreating: false) { credentials in
+                    try await unlockAPFSVolumes(records, credentials: credentials)
+                }
             case .dropFolders(let prompt):
                 OverviewDropFolderConfirmationSheet(
                     folders: prompt.folders,
@@ -866,6 +872,9 @@ struct OverviewDashboardView: View {
             activeSheet = .pendingRecovery
         case .cleanupPendingDataTransfers(let operationIDs):
             startOneClickDataCleanup(operationIDs: operationIDs)
+        case .unlockAPFSVolumes(let records):
+            guard !records.isEmpty else { return }
+            activeSheet = .unlockAPFS(records)
         case .unlockSparseImage(let record):
             presentPassphraseUnlock(for: record)
         case .repairSparseImage(let record):
@@ -2902,6 +2911,41 @@ struct OverviewDashboardView: View {
                 blockingApps: blockers
             ))
         }
+    }
+
+    private func unlockAPFSVolumes(
+        _ records: [ContainerMountRecord],
+        credentials: APFSVolumeEncryption.Credentials
+    ) async throws {
+        let inspection = try ContainerMountStore.shared.recordsForInspection()
+        if let error = inspection.validationError { throw error }
+        let knownUUIDs = Set(
+            (inspection.mounts + inspection.transfers.compactMap(\.recoveryMountRecord))
+                .map { $0.volumeUUID.uppercased() }
+        )
+        let candidateUUIDs = records
+            .map(\.volumeUUID)
+            .filter { knownUUIDs.contains($0.uppercased()) }
+        guard !candidateUUIDs.isEmpty else {
+            activeSheet = nil
+            triggerModelRefresh()
+            return
+        }
+        let disk = DiskUtility()
+        let unlocked = try await APFSVolumeEncryption.unlockMatchingVolumes(
+            volumeUUIDs: candidateUUIDs,
+            credentials: credentials,
+            fetchInfo: { try? await disk.volumeInfo(for: $0) },
+            unlock: { try await disk.unlockVolume($0, passphrase: $1) },
+            verify: { try await disk.verifyPassphrase($0, passphrase: $1) }
+        )
+        for uuid in unlocked {
+            try? ContainerMountStore.shared.setRemountIntervention(volumeUUID: uuid, reason: nil)
+        }
+        activeSheet = nil
+        model.beginManualReconnectWatch(for: externalDriveURL)
+        onRefreshAll()
+        triggerModelRefresh()
     }
 
     private func presentPassphraseUnlock(for record: ContainerMountRecord) {

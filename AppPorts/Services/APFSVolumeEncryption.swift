@@ -1,6 +1,114 @@
+import Darwin
 import Foundation
 import Security
 import LocalAuthentication
+
+/// Coordinates non-interactive reads and ACL-refreshing writes for macOS's
+/// legacy file-based login keychain (`login.keychain-db`).
+///
+/// On macOS, `LAContext.interactionNotAllowed` applies to the Data Protection
+/// Keychain and does not suppress legacy `securityd` ACL dialogs when an
+/// executable's code signature changes. Resolving
+/// `SecKeychain{Get,Set}UserInteractionAllowed` dynamically suppresses those
+/// prompts in headless/non-interactive contexts without deprecation warnings.
+enum LegacyKeychainAccess {
+    struct Operations: Sendable {
+        let add: @Sendable ([String: Any]) -> OSStatus
+        let delete: @Sendable ([String: Any]) -> OSStatus
+        let update: @Sendable ([String: Any], [String: Any]) -> OSStatus
+
+        static let live = Operations(
+            add: { SecItemAdd($0 as CFDictionary, nil) },
+            delete: { SecItemDelete($0 as CFDictionary) },
+            update: { SecItemUpdate($0 as CFDictionary, $1 as CFDictionary) }
+        )
+    }
+
+    private typealias GetAllowedFn = @convention(c) (UnsafeMutablePointer<UInt8>) -> OSStatus
+    private typealias SetAllowedFn = @convention(c) (UInt8) -> OSStatus
+
+    private static let lock = NSLock()
+    private static var processInteractionPermanentlyDisabled = false
+
+    private static let securityFrameworkHandle: UnsafeMutableRawPointer? = dlopen(
+        "/System/Library/Frameworks/Security.framework/Security",
+        RTLD_LAZY | RTLD_LOCAL
+    )
+
+    private static let getUserInteractionAllowed: GetAllowedFn? = {
+        guard let handle = securityFrameworkHandle,
+              let sym = dlsym(handle, "SecKeychainGetUserInteractionAllowed") else { return nil }
+        return unsafeBitCast(sym, to: GetAllowedFn.self)
+    }()
+
+    private static let setUserInteractionAllowed: SetAllowedFn? = {
+        guard let handle = securityFrameworkHandle,
+              let sym = dlsym(handle, "SecKeychainSetUserInteractionAllowed") else { return nil }
+        return unsafeBitCast(sym, to: SetAllowedFn.self)
+    }()
+
+    /// Reads the live macOS legacy `SecKeychain` interaction flag for diagnostics and tests.
+    static func currentUserInteractionAllowed() -> Bool? {
+        var value: UInt8 = 1
+        guard let getter = getUserInteractionAllowed, getter(&value) == errSecSuccess else { return nil }
+        return value != 0
+    }
+
+    /// Permanently disables legacy file-based keychain prompts for headless
+    /// background processes such as `--mount-agent`.
+    static func disableUserInteractionForProcess() {
+        lock.lock()
+        defer { lock.unlock() }
+        processInteractionPermanentlyDisabled = true
+        _ = setUserInteractionAllowed?(0)
+    }
+
+    /// Executes a non-interactive legacy keychain call with `SecKeychain` user
+    /// interaction temporarily suppressed and restored on exit.
+    static func withUserInteractionSuppressed<T>(_ body: () throws -> T) rethrows -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        if processInteractionPermanentlyDisabled {
+            _ = setUserInteractionAllowed?(0)
+            return try body()
+        }
+        var previous: UInt8 = 1
+        let hadPrevious = (getUserInteractionAllowed?(&previous) == errSecSuccess)
+        _ = setUserInteractionAllowed?(0)
+        defer {
+            _ = setUserInteractionAllowed?(hadPrevious ? previous : 1)
+        }
+        return try body()
+    }
+
+    /// Adds a generic password item; if an item already exists (`errSecDuplicateItem`),
+    /// removes and re-adds it so macOS binds the legacy `login.keychain-db` ACL to
+    /// the currently running binary instead of preserving a stale build's ACL.
+    static func saveReplacingExisting(
+        query: [String: Any],
+        attributes: [String: Any],
+        operations: Operations = .live
+    ) -> OSStatus {
+        var item = query
+        item.merge(attributes) { _, new in new }
+        let addStatus = operations.add(item)
+        guard addStatus == errSecDuplicateItem else { return addStatus }
+
+        var deleteQuery = query
+        let context = LAContext()
+        context.interactionNotAllowed = true
+        deleteQuery[kSecUseAuthenticationContext as String] = context
+        let deleteStatus = withUserInteractionSuppressed {
+            operations.delete(deleteQuery)
+        }
+        if deleteStatus == errSecSuccess || deleteStatus == errSecItemNotFound {
+            let readdStatus = operations.add(item)
+            if readdStatus == errSecSuccess { return errSecSuccess }
+            if readdStatus != errSecDuplicateItem { return readdStatus }
+        }
+        return operations.update(query, attributes)
+    }
+}
 
 /// Credentials are transient. Only an explicit user choice writes them to the login keychain.
 enum APFSVolumeEncryption {
@@ -119,8 +227,11 @@ enum APFSVolumeEncryption {
         context.interactionNotAllowed = true
         request[kSecUseAuthenticationContext as String] = context
         var result: CFTypeRef?
-        let status = SecItemCopyMatching(request as CFDictionary, &result)
-        if status == errSecItemNotFound || status == errSecInteractionNotAllowed || status == errSecAuthFailed { return nil }
+        let status = LegacyKeychainAccess.withUserInteractionSuppressed {
+            SecItemCopyMatching(request as CFDictionary, &result)
+        }
+        if status == errSecItemNotFound || status == errSecInteractionNotAllowed
+            || status == errSecAuthFailed || status == errSecUserCanceled { return nil }
         guard status == errSecSuccess, let data = result as? Data,
               let value = String(data: data, encoding: .utf8) else { throw Failure.keychain(status) }
         return value
@@ -132,10 +243,13 @@ enum APFSVolumeEncryption {
         let context = LAContext()
         context.interactionNotAllowed = true
         request[kSecUseAuthenticationContext as String] = context
-        _ = SecItemDelete(request as CFDictionary)
+        _ = LegacyKeychainAccess.withUserInteractionSuppressed {
+            SecItemDelete(request as CFDictionary)
+        }
     }
 
-    static func save(_ credentials: Credentials, for uuid: String) throws {
+    static func save(_ credentials: Credentials, for uuid: String,
+                     operations: LegacyKeychainAccess.Operations = .live) throws {
         try validate(credentials.passphrase)
         rememberVerifiedPassphrase(credentials.passphrase, for: uuid)
         guard credentials.saveToKeychain else { return }
@@ -145,12 +259,54 @@ enum APFSVolumeEncryption {
             kSecAttrLabel as String: "AppPorts 加密数据卷".localized,
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         ]
-        var item = request
-        item.merge(attributes) { _, new in new }
-        let status = SecItemAdd(item as CFDictionary, nil)
-        if status == errSecDuplicateItem {
-            let updated = SecItemUpdate(request as CFDictionary, attributes as CFDictionary)
-            guard updated == errSecSuccess else { throw Failure.keychain(updated) }
-        } else if status != errSecSuccess { throw Failure.keychain(status) }
+        let status = LegacyKeychainAccess.saveReplacingExisting(
+            query: request,
+            attributes: attributes,
+            operations: operations
+        )
+        guard status == errSecSuccess else { throw Failure.keychain(status) }
+    }
+
+    /// Unlocks/verifies all online encrypted APFS volumes matching the supplied passphrase
+    /// and refreshes each matching volume's Keychain item ACL. Volumes using a different
+    /// passphrase are skipped unless none of the requested volumes matched.
+    static func unlockMatchingVolumes(
+        volumeUUIDs: [String],
+        credentials: Credentials,
+        fetchInfo: (String) async throws -> DiskUtility.VolumeInfo?,
+        unlock: (String, String) async throws -> Void,
+        verify: (String, String) async throws -> Void,
+        save: (Credentials, String) throws -> Void = { try APFSVolumeEncryption.save($0, for: $1) }
+    ) async throws -> [String] {
+        try validate(credentials.passphrase)
+        var seen: Set<String> = []
+        let uniqueUUIDs = volumeUUIDs.filter { seen.insert($0.uppercased()).inserted }
+        var unlocked: [String] = []
+        var lastMismatchError: Error?
+        var sawOnlineEncrypted = false
+
+        for uuid in uniqueUUIDs {
+            guard let info = try await fetchInfo(uuid), info.isEncrypted else { continue }
+            sawOnlineEncrypted = true
+            do {
+                if info.isLocked {
+                    try await unlock(uuid, credentials.passphrase)
+                } else {
+                    try await verify(uuid, credentials.passphrase)
+                }
+            } catch Failure.commandFailed {
+                lastMismatchError = Failure.commandFailed
+                continue
+            }
+            try save(credentials, uuid)
+            unlocked.append(uuid)
+        }
+
+        if unlocked.isEmpty {
+            if let lastMismatchError { throw lastMismatchError }
+            if !sawOnlineEncrypted { throw Failure.commandFailed }
+            throw Failure.commandFailed
+        }
+        return unlocked
     }
 }

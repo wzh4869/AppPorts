@@ -191,8 +191,16 @@ final class ContainerMountAgentTests: XCTestCase {
             choose(running: userApplications, recorded: desktopBuild, existing: [userApplications, desktopBuild]),
             userApplications
         )
-        // 两份都在「应用程序」里时保持原样，不来回切换。
+        // 两份都在「应用程序」里时，非标准副本不会抢占标准系统安装。
         XCTAssertEqual(choose(running: userApplications, recorded: installed, existing: [userApplications, installed]), installed)
+        let renamedApplications = "/Applications/AppPorts 2.6.app/Contents/MacOS/AppPorts"
+        XCTAssertEqual(choose(running: renamedApplications, recorded: installed, existing: [renamedApplications, installed]), installed)
+        // 当前运行的是标准 /Applications/AppPorts.app 时，单向收敛旧的非标准或 ~/Applications 代理记录。
+        XCTAssertEqual(choose(running: installed, recorded: renamedApplications, existing: [installed, renamedApplications]), installed)
+        XCTAssertEqual(choose(running: installed, recorded: userApplications, existing: [installed, userApplications]), installed)
+        // 两份都是非标准路径时保持原样，不来回切换。
+        let anotherRenamed = "/Applications/AppPorts 2.7.app/Contents/MacOS/AppPorts"
+        XCTAssertEqual(choose(running: anotherRenamed, recorded: renamedApplications, existing: [anotherRenamed, renamedApplications]), renamedApplications)
     }
 
     /// 从下载文件夹或安装包里直接打开的临时转移路径，退出即消失，绝不能写进代理。

@@ -1708,6 +1708,71 @@ struct OverviewAndCompactTests {
     }
 
     @MainActor
+    @Test("Overview surfaces direct unlock card for encrypted APFS volumes without stored Keychain passphrase and avoids unmounted duplication")
+    func overviewSurfacesDirectUnlockForEncryptedAPFSVolumes() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("OverviewAPFSUnlock-\(UUID().uuidString)", isDirectory: true)
+        let drive = root.appendingPathComponent("EncryptedSSD", isDirectory: true)
+        let mount1 = root.appendingPathComponent("Containers/WeChat", isDirectory: true)
+        let mount2 = root.appendingPathComponent("GroupContainers/WeChat", isDirectory: true)
+        let pausedMount = root.appendingPathComponent("Containers/PausedApp", isDirectory: true)
+        try FileManager.default.createDirectory(at: drive, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: mount1, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: mount2, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: pausedMount, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let uuid1 = "APFS-ENC-0001-1111"
+        let uuid2 = "APFS-ENC-0002-2222"
+        let pausedUUID = "APFS-ENC-0003-3333"
+        let rec1 = ContainerMountRecord(
+            appName: "WeChat.app", bundleIdentifier: "com.tencent.xinWeChat",
+            dataDirType: DataDirType.containers.rawValue,
+            mountPointPath: mount1.path, volumeUUID: uuid1, volumeName: "AppPorts-WeChat-1",
+            externalRootPath: drive.path, isEncrypted: true
+        )
+        let rec2 = ContainerMountRecord(
+            appName: "WeChat.app", bundleIdentifier: "com.tencent.xinWeChat",
+            dataDirType: DataDirType.groupContainers.rawValue,
+            mountPointPath: mount2.path, volumeUUID: uuid2, volumeName: "AppPorts-WeChat-2",
+            externalRootPath: drive.path, isEncrypted: true
+        )
+        let pausedRec = ContainerMountRecord(
+            appName: "Paused.app", bundleIdentifier: "com.example.paused",
+            dataDirType: DataDirType.containers.rawValue,
+            mountPointPath: pausedMount.path, volumeUUID: pausedUUID, volumeName: "AppPorts-Paused",
+            externalRootPath: drive.path, isEncrypted: true
+        )
+        try store.upsert(rec1)
+        try store.upsert(rec2)
+        try store.upsert(pausedRec)
+        try store.setManuallyUnmounted(true, record: pausedRec)
+
+        let model = OverviewDashboardModel(
+            store: store,
+            isMountPoint: { _ in false },
+            agentReadyProvider: { true },
+            hasStoredAPFSPassphrase: { _ in false }
+        )
+        model.refresh(externalDriveURL: drive, externalApps: [], legacyImageRecord: nil)
+        try await waitForRefresh(model)
+
+        let kinds = model.attentionItems.map(\.kind)
+        #expect(kinds.contains(.apfsPassphraseRequired))
+        #expect(!kinds.contains(.unmountedVolumes))
+        let unlockItem = try #require(model.attentionItems.first { $0.kind == .apfsPassphraseRequired })
+        #expect(unlockItem.isProminent)
+        #expect(unlockItem.isActionEnabled)
+        if case .unlockAPFSVolumes(let records) = unlockItem.action {
+            let uuids = Set(records.map(\.volumeUUID))
+            #expect(uuids == [uuid1, uuid2])
+        } else {
+            Issue.record("Expected unlockAPFSVolumes action")
+        }
+    }
+
+    @MainActor
     @Test("Low external space threshold covers small drives and avoids premature alerts on large drives")
     func lowExternalSpaceThresholdCoversSmallAndLargeDrives() {
         let gib: Int64 = 1_073_741_824

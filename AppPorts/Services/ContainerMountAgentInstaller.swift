@@ -226,14 +226,19 @@ enum ContainerMountAgentInstaller {
         return path.hasPrefix("/Applications/") || path.hasPrefix(userApplications + "/")
     }
 
+    /// 标准系统级安装路径 `/Applications/AppPorts.app/Contents/MacOS/AppPorts`。
+    static let canonicalApplicationsExecutablePath = "/Applications/AppPorts.app/Contents/MacOS/AppPorts"
+
     /// 选出登录代理应当运行的 AppPorts 可执行文件。
     ///
     /// 不能「谁最后启动就用谁」：从 Xcode 或临时目录跑起来的调试构建会把代理抢走，
     /// 而那些构建重启后可能就不在了，也未必有完全磁盘访问授权。规则：
     /// 1. 运行路径和旧记录都必须是非临时且仍可执行的本地路径，否则不作为候选。
     /// 2. 只有一个有效候选时采用它；没有有效候选时提示先安装到稳定位置。
-    /// 3. 当前这份装在「应用程序」文件夹、记录的那份不在：采用当前这份（用户装好了正式版）。
-    /// 4. 其余情况保留记录的那份。
+    /// 3. 当前这份装在标准系统路径 `/Applications/AppPorts.app`、而旧记录不是：单向收敛到标准安装，
+    ///    避免多版本并存导致前台开新版、开机后台仍跑旧版引发钥匙串签名不匹配。
+    /// 4. 当前这份装在「应用程序」文件夹、记录的那份不在：采用当前这份（用户装好了正式版）。
+    /// 5. 其余情况保留记录的那份。
     /// - Returns: nil 表示没有可用的稳定路径。
     static func agentExecutablePath(
         running: URL,
@@ -254,6 +259,10 @@ enum ContainerMountAgentInstaller {
         }
         guard let usableRunning = usablePath(running) else { return usableRecorded }
         guard let usableRecorded else { return usableRunning }
+        if usableRunning == canonicalApplicationsExecutablePath,
+           usableRecorded != canonicalApplicationsExecutablePath {
+            return usableRunning
+        }
         if isInApplicationsFolder(URL(fileURLWithPath: usableRunning), homeDirectory: homeDirectory),
            !isInApplicationsFolder(URL(fileURLWithPath: usableRecorded), homeDirectory: homeDirectory) {
             return usableRunning
@@ -399,6 +408,8 @@ enum ContainerMountAgentInstaller {
     /// 还在等的容器卷位于选中映像内时，第一轮后立即接回映像并在同一轮重试，不等满窗口。
     static func runAgentAndExit() -> Never {
         guard BackgroundAgentPreferences.diskMaintenanceEnabled() else { exit(0) }
+        // 后台无界面代理绝不允许弹出旧版登录钥匙串的 Mac 密码授权框，读不到即干净回落等待解锁。
+        LegacyKeychainAccess.disableUserInteractionForProcess()
         // 启动行：既是排障锚点，也是「开机时序」自查脚本判定代理何时被 launchd 拉起的依据，
         // 所以无论这一轮有没有活干都要留下（pid 行里的 `[pid:…]` 已经有进程号了）。
         AppLogger.shared.log("容器卷自动挂载代理启动")

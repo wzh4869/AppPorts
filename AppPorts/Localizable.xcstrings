@@ -313199,6 +313199,484 @@
           }
         }
       }
+    },
+    "%d 个加密数据卷需要输入密码解锁" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "variations" : {
+            "plural" : {
+              "zero" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "لا يتطلب أي وحدة تخزين بيانات مشفّرة إدخال كلمة مرور (%d)"
+                }
+              },
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تتطلب وحدة تخزين بيانات مشفّرة واحدة (%d) إدخال كلمة مرور لإلغاء القفل"
+                }
+              },
+              "two" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تتطلب وحدتا تخزين بيانات مشفّرتان (%d) إدخال كلمة مرور لإلغاء القفل"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تتطلب %d وحدات تخزين بيانات مشفّرة إدخال كلمة مرور لإلغاء القفل"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تتطلب %d وحدة تخزين بيانات مشفّرة إدخال كلمة مرور لإلغاء القفل"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "تتطلب %d وحدة تخزين بيانات مشفّرة إدخال كلمة مرور لإلغاء القفل"
+                }
+              }
+            }
+          }
+        },
+        "br" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d ⠑⠝⠉⠗⠽⠏⠞⠑⠙ ⠙⠁⠞⠁ ⠧⠕⠇⠥⠍⠑ ⠗⠑⠟⠥⠊⠗⠑⠎ ⠁ ⠏⠁⠎⠎⠺⠕⠗⠙ ⠞⠕ ⠥⠝⠇⠕⠉⠅"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d ⠑⠝⠉⠗⠽⠏⠞⠑⠙ ⠙⠁⠞⠁ ⠧⠕⠇⠥⠍⠑⠎ ⠗⠑⠟⠥⠊⠗⠑ ⠁ ⠏⠁⠎⠎⠺⠕⠗⠙ ⠞⠕ ⠥⠝⠇⠕⠉⠅"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d verschlüsseltes Datenvolume erfordert ein Passwort zum Entsperren"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d verschlüsselte Datenvolumes erfordern ein Passwort zum Entsperren"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d encrypted data volume requires a password to unlock"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d encrypted data volumes require a password to unlock"
+                }
+              }
+            }
+          }
+        },
+        "eo" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d ĉifrita datumvolumo postulas pasvorton por malŝlosi"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d ĉifritaj datumvolumoj postulas pasvorton por malŝlosi"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d volumen de datos cifrado requiere una contraseña para desbloquearse"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d volúmenes de datos cifrados requieren una contraseña para desbloquearse"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d volume de données chiffré nécessite un mot de passe pour être déverrouillé"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d volumes de données chiffrés nécessitent un mot de passe pour être déverrouillés"
+                }
+              }
+            }
+          }
+        },
+        "hi" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d एन्क्रिप्टेड डेटा वॉल्यूम अनलॉक करने के लिए पासवर्ड आवश्यक है"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d एन्क्रिप्टेड डेटा वॉल्यूम अनलॉक करने के लिए पासवर्ड आवश्यक है"
+                }
+              }
+            }
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d volume data terenkripsi memerlukan kata sandi untuk dibuka"
+          }
+        },
+        "it" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d volume dati crittografato richiede una password per lo sblocco"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d volumi dati crittografati richiedono una password per lo sblocco"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 件の暗号化データボリュームをロック解除するにはパスワードが必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d개의 암호화된 데이터 볼륨 잠금을 해제하려면 암호가 필요합니다"
+          }
+        },
+        "nl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d versleuteld gegevensvolume vereist een wachtwoord om te ontgrendelen"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d versleutelde gegevensvolumes vereisen een wachtwoord om te ontgrendelen"
+                }
+              }
+            }
+          }
+        },
+        "pl" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d zaszyfrowany wolumin danych wymaga hasła do odblokowania"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d zaszyfrowane woluminy danych wymagają hasła do odblokowania"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d zaszyfrowanych woluminów danych wymaga hasła do odblokowania"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d zaszyfrowanego woluminu danych wymaga hasła do odblokowania"
+                }
+              }
+            }
+          }
+        },
+        "pt" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d volume de dados criptografado exige uma senha para desbloquear"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d volumes de dados criptografados exigem uma senha para desbloquear"
+                }
+              }
+            }
+          }
+        },
+        "ru" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d зашифрованный том данных требует пароль для разблокировки"
+                }
+              },
+              "few" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d зашифрованных тома данных требуют пароль для разблокировки"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d зашифрованных томов данных требуют пароль для разблокировки"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%d зашифрованного тома данных требует пароль для разблокировки"
+                }
+              }
+            }
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "โวลุ่มข้อมูลที่เข้ารหัส %d รายการต้องใช้รหัสผ่านเพื่อปลดล็อก"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d şifreli veri biriminin kilidini açmak için parola gerekiyor"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d phân vùng dữ liệu được mã hóa cần nhập mật khẩu để mở khóa"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 个加密数据卷需要输入密码解锁"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 個加密資料卷需要輸入密碼解鎖"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%d 個加密數據卷需偠輸入密瑪解鎖"
+          }
+        }
+      }
+    },
+    "%@ · 未能从本机钥匙串自动解锁，输入一次密码后将重新记住并自动挂载" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · تعذّر إلغاء القفل تلقائيًا من سلسلة مفاتيح هذا الجهاز؛ أدخل كلمة المرور مرة واحدة لإعادة حفظها وتركيبها تلقائيًا"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · ⠠⠉⠕⠥⠇⠙ ⠝⠕⠞ ⠥⠝⠇⠕⠉⠅ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽ ⠋⠗⠕⠍ ⠞⠓⠊⠎ ⠠⠍⠁⠉ ⠠⠅⠑⠽⠉⠓⠁⠊⠝⠆ ⠑⠝⠞⠑⠗ ⠞⠓⠑ ⠏⠁⠎⠎⠺⠕⠗⠙ ⠕⠝⠉⠑ ⠞⠕ ⠎⠁⠧⠑ ⠁⠝⠙ ⠍⠕⠥⠝⠞ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Automatisches Entsperren über den Schlüsselbund fehlgeschlagen; Passwort einmal eingeben, um es erneut zu speichern und automatisch zu aktivieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Could not unlock automatically from this Mac's Keychain; enter the password once to save and mount automatically"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Ne eblis aŭtomate malŝlosi el la ŝlosilaro; enigu la pasvorton unufoje por denove memori kaj aŭtomate munti"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · No se pudo desbloquear automáticamente desde el Llavero de este Mac; introduce la contraseña una vez para guardarla y montarlo automáticamente"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Déverrouillage automatique impossible depuis le Trousseau de ce Mac ; saisissez le mot de passe une fois pour le mémoriser et monter automatiquement"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · इस Mac की कीचेन से स्वतः अनलॉक नहीं हो सका; फिर से सहेजने और स्वतः माउंट करने के लिए एक बार पासवर्ड दर्ज करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Tidak dapat membuka kunci otomatis dari Rantai Kunci Mac ini; masukkan kata sandi sekali untuk menyimpannya kembali dan memasang otomatis"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Impossibile sbloccare automaticamente dal Portachiavi di questo Mac; inserisci la password una volta per memorizzarla e montare automaticamente"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · この Mac のキーチェーンから自動ロック解除できませんでした。パスワードを一度入力すると再保存され、自動マウントされます"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 이 Mac의 키체인에서 자동으로 잠금 해제하지 못했습니다. 암호를 한 번 입력하면 다시 저장되고 자동으로 마운트됩니다"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Kon niet automatisch ontgrendelen via de Sleutelhanger van deze Mac; voer het wachtwoord eenmaal in om het opnieuw op te slaan en automatisch te koppelen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Nie udało się automatycznie odblokować z pęku kluczy tego Maca; wpisz hasło raz, aby zapisać je ponownie i zamontować automatycznie"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Não foi possível desbloquear automaticamente pelas Chaves deste Mac; digite a senha uma vez para salvá-la novamente e montar automaticamente"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Не удалось автоматически разблокировать из Связки ключей этого Mac; введите пароль один раз, чтобы сохранить его заново и подключить автоматически"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · ไม่สามารถปลดล็อกอัตโนมัติจากพวงกุญแจของ Mac เครื่องนี้ได้ ป้อนรหัสผ่านหนึ่งครั้งเพื่อบันทึกใหม่และเมาท์อัตโนมัติ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Bu Mac'in Anahtar Zinciri'nden otomatik kilit açılamadı; yeniden kaydedip otomatik bağlamak için parolayı bir kez girin"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · Không thể tự động mở khóa từ Chuỗi khóa của máy Mac này; nhập mật khẩu một lần để lưu lại và tự động gắn kết"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 未能从本机钥匙串自动解锁，输入一次密码后将重新记住并自动挂载"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 未能從本機鑰匙圈自動解鎖，輸入一次密碼後將重新記住並自動掛載"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ · 未能從夲機鑰匙串洎動解鎖，輸入①佽密瑪後將重新記住並洎動掛載"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

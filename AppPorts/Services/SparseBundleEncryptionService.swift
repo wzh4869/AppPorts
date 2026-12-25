@@ -27,13 +27,19 @@ final class SparseBundleEncryptionService: SparseBundlePassphraseProviding, @unc
 
     let serviceName: String
     private let usesKeychain: Bool
+    private let keychainOperations: LegacyKeychainAccess.Operations
     private let lock = NSLock()
     private var transient: [String: String] = [:]
 
     /// `inMemory` keeps unit tests away from the login keychain.
-    init(serviceName: String = SparseBundleEncryptionService.defaultServiceName, inMemory: Bool = false) {
+    init(
+        serviceName: String = SparseBundleEncryptionService.defaultServiceName,
+        inMemory: Bool = false,
+        keychainOperations: LegacyKeychainAccess.Operations = .live
+    ) {
         self.serviceName = serviceName
         self.usesKeychain = !inMemory
+        self.keychainOperations = keychainOperations
     }
 
     func passphrase(forVolumeUUID uuid: String, interactive: Bool) throws -> String? {
@@ -47,14 +53,20 @@ final class SparseBundleEncryptionService: SparseBundlePassphraseProviding, @unc
         request[kSecReturnData as String] = true
         request[kSecMatchLimit as String] = kSecMatchLimitOne
         // Background remounting must never display a keychain or unlock dialog.
+        var result: CFTypeRef?
+        let status: OSStatus
         if !interactive {
             let context = LAContext()
             context.interactionNotAllowed = true
             request[kSecUseAuthenticationContext as String] = context
+            status = LegacyKeychainAccess.withUserInteractionSuppressed {
+                SecItemCopyMatching(request as CFDictionary, &result)
+            }
+        } else {
+            status = SecItemCopyMatching(request as CFDictionary, &result)
         }
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(request as CFDictionary, &result)
-        if status == errSecItemNotFound || status == errSecInteractionNotAllowed || status == errSecAuthFailed { return nil }
+        if status == errSecItemNotFound || status == errSecInteractionNotAllowed
+            || status == errSecAuthFailed || status == errSecUserCanceled { return nil }
         guard status == errSecSuccess, let data = result as? Data,
               let value = String(data: data, encoding: .utf8) else { throw Failure.keychain(status) }
         return value
@@ -72,12 +84,12 @@ final class SparseBundleEncryptionService: SparseBundlePassphraseProviding, @unc
             kSecAttrLabel as String: "AppPorts 加密数据镜像".localized,
             kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         ]
-        let item = keychainQuery(account).merging(attributes) { _, new in new }
-        let status = SecItemAdd(item as CFDictionary, nil)
-        if status == errSecDuplicateItem {
-            let updated = SecItemUpdate(keychainQuery(account) as CFDictionary, attributes as CFDictionary)
-            guard updated == errSecSuccess else { throw Failure.keychain(updated) }
-        } else if status != errSecSuccess {
+        let status = LegacyKeychainAccess.saveReplacingExisting(
+            query: keychainQuery(account),
+            attributes: attributes,
+            operations: keychainOperations
+        )
+        guard status == errSecSuccess else {
             throw Failure.keychain(status)
         }
     }
@@ -88,7 +100,13 @@ final class SparseBundleEncryptionService: SparseBundlePassphraseProviding, @unc
         transient[account] = nil
         lock.unlock()
         guard usesKeychain else { return }
-        _ = SecItemDelete(keychainQuery(account) as CFDictionary)
+        var request = keychainQuery(account)
+        let context = LAContext()
+        context.interactionNotAllowed = true
+        request[kSecUseAuthenticationContext as String] = context
+        _ = LegacyKeychainAccess.withUserInteractionSuppressed {
+            keychainOperations.delete(request)
+        }
     }
 
     static func account(for uuid: String) -> String { uuid.uppercased() }

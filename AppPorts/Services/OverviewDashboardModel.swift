@@ -183,6 +183,7 @@ final class OverviewDashboardModel: ObservableObject {
         case updateRecoveryAttention
         case pendingMoveOutApps
         case pendingLedger
+        case apfsPassphraseRequired
         case sparsePassphraseRequired
         case sparseRepairNeeded
         case dirtySparseImage
@@ -204,6 +205,7 @@ final class OverviewDashboardModel: ObservableObject {
         case openUpdateRecoveryTask(String?)
         case openPendingRecoverySheet
         case cleanupPendingDataTransfers([UUID])
+        case unlockAPFSVolumes([ContainerMountRecord])
         case unlockSparseImage(ContainerMountRecord)
         case repairSparseImage(ContainerMountRecord)
         case expandSparseImage(SparseImageActionItem)
@@ -522,6 +524,7 @@ final class OverviewDashboardModel: ObservableObject {
     private let directorySizeMapProvider: @Sendable ([String]) async -> [String: Int64]
     private let openFileProbeRunner: any ShellCommandRunning
     private let hasStoredPassphrase: @Sendable (String) -> Bool
+    private let hasStoredAPFSPassphrase: @Sendable (String) -> Bool
     private let reconnectGraceDuration: TimeInterval
     private let initialReconnectProbeDuration: TimeInterval
     private let reconnectPostLockGraceDuration: TimeInterval
@@ -597,6 +600,12 @@ final class OverviewDashboardModel: ObservableObject {
                 return true
             }
             return (try? SparseBundleEncryptionService.shared.passphrase(forVolumeUUID: uuid, interactive: false))?.isEmpty == false
+        },
+        hasStoredAPFSPassphrase: @escaping @Sendable (String) -> Bool = { uuid in
+            guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else {
+                return true
+            }
+            return (try? APFSVolumeEncryption.reusablePassphrase(for: uuid))?.isEmpty == false
         },
         reconnectGraceDuration: TimeInterval = 15,
         initialReconnectProbeDuration: TimeInterval = 3,
@@ -688,6 +697,7 @@ final class OverviewDashboardModel: ObservableObject {
         }
         self.openFileProbeRunner = openFileProbeRunner
         self.hasStoredPassphrase = hasStoredPassphrase
+        self.hasStoredAPFSPassphrase = hasStoredAPFSPassphrase
         self.reconnectGraceDuration = reconnectGraceDuration
         self.initialReconnectProbeDuration = initialReconnectProbeDuration
         self.reconnectPostLockGraceDuration = reconnectPostLockGraceDuration
@@ -1969,9 +1979,17 @@ final class OverviewDashboardModel: ObservableObject {
         let interventionUUIDs = Set(computed.inspection.remountInterventions.keys.map { $0.uppercased() })
         let excludedReconnectIDs = Set(
             computed.inspection.mounts
-                .filter {
-                    $0.imageHealth == .maintenance
-                        || (!isMountPoint($0.mountPointURL) && interventionUUIDs.contains($0.volumeUUID.uppercased()))
+                .filter { record in
+                    if record.imageHealth == .maintenance { return true }
+                    guard !isMountPoint(record.mountPointURL) else { return false }
+                    if interventionUUIDs.contains(record.volumeUUID.uppercased()) { return true }
+                    if record.effectiveBackingEngine == .apfsSubvolume,
+                       record.isEncrypted == true,
+                       (try? store.isManuallyUnmounted(record)) != true,
+                       !hasStoredAPFSPassphrase(record.volumeUUID) {
+                        return true
+                    }
+                    return false
                 }
                 .map(\.id)
         )
@@ -3173,8 +3191,18 @@ final class OverviewDashboardModel: ObservableObject {
             for: BackingVolumeError.dirtyImageBlocked(volumeUUID: "", summary: "")
         )?.message
 
-        // Identify unmounted sparsebundles that specifically require an interactive unlock
-        // or confirmed filesystem repair so Overview surfaces direct actions without double-reporting.
+        // Identify unmounted encrypted APFS volumes and sparsebundles that specifically require
+        // an interactive unlock or confirmed filesystem repair so Overview surfaces direct actions
+        // without double-reporting.
+        let apfsPassphraseBlockedMounts = inspection.mounts.filter { record in
+            guard record.effectiveBackingEngine == .apfsSubvolume,
+                  record.isEncrypted == true,
+                  !isMountPoint(record.mountPointURL),
+                  (try? store.isManuallyUnmounted(record)) != true else { return false }
+            return !hasStoredAPFSPassphrase(record.volumeUUID)
+        }
+        let apfsPassphraseBlockedIDs = Set(apfsPassphraseBlockedMounts.map(\.id))
+
         let passphraseBlockedMounts = inspection.mounts.filter { record in
             guard record.effectiveBackingEngine == .sparseBundle,
                   record.isEncrypted == true,
@@ -3250,6 +3278,29 @@ final class OverviewDashboardModel: ObservableObject {
                     secondaryAction: (inspection.validationError == nil && !cleanableRetainedIDs.isEmpty) ? .cleanupPendingDataTransfers(cleanableRetainedIDs) : nil
                 ))
             }
+        }
+
+        // 1a. Encrypted physical APFS volumes whose passphrase cannot be read non-interactively
+        // from this Mac's Keychain (e.g., after switching app builds/certificates or not yet saved).
+        if !apfsPassphraseBlockedMounts.isEmpty {
+            let uniqueApps = Array(
+                NSOrderedSet(array: apfsPassphraseBlockedMounts.map { Self.stripAppSuffix($0.appName) })
+                    .compactMap { $0 as? String }
+            )
+            let preview = uniqueApps.prefix(3).localizedListJoined
+            items.append(AttentionItem(
+                kind: .apfsPassphraseRequired,
+                iconName: "lock.shield",
+                title: "%d 个加密数据卷需要输入密码解锁".localizedFormat(apfsPassphraseBlockedMounts.count),
+                detail: String(
+                    format: "%@ · 未能从本机钥匙串自动解锁，输入一次密码后将重新记住并自动挂载".localized,
+                    preview
+                ),
+                actionTitle: canTouchVolume ? "输入密码解锁".localized : "等待连接外置盘".localized,
+                action: .unlockAPFSVolumes(apfsPassphraseBlockedMounts),
+                isActionEnabled: canTouchVolume,
+                isProminent: true
+            ))
         }
 
         // 1b. Encrypted sparsebundles whose passphrase is not in this Mac's Keychain.
@@ -3398,6 +3449,7 @@ final class OverviewDashboardModel: ObservableObject {
         if canTouchVolume && reconnectProgress == nil {
             let unmounted = inspection.mounts.filter { record in
                 !dirtyIDs.contains(record.id)
+                    && !apfsPassphraseBlockedIDs.contains(record.id)
                     && !passphraseBlockedIDs.contains(record.id)
                     && !repairNeededIDs.contains(record.id)
                     && !(record.effectiveBackingEngine == .sparseBundle && record.imageHealth == .dirty)
