@@ -389,6 +389,90 @@ final class DirectorySizeTraversalTests: XCTestCase {
         let encoded = try JSONEncoder().encode(roundTrip)
         let decoded = try JSONDecoder().decode(ToolDirectorySizeCacheStore.Entry.self, from: encoded)
         XCTAssertEqual(decoded.allocatedBytes, 7_550_000_000)
+        XCTAssertFalse(decodedLegacy.needsAllocatedBytesBackfill)
+        XCTAssertFalse(decoded.needsAllocatedBytesBackfill)
+
+        let largeLegacy = ToolDirectorySizeCacheStore.Entry(
+            identity: "id-3", sourcePath: "/a", targetPath: "/b",
+            bytes: DirectorySizeDisplay.minimumAbsoluteDifferenceBytes,
+            allocatedBytes: nil, measuredAt: Date(timeIntervalSince1970: 0)
+        )
+        XCTAssertTrue(largeLegacy.needsAllocatedBytesBackfill)
+    }
+
+    func testLegacyCacheEntriesBackfillAllocatedBytesOnlyAtOrAboveThreshold() throws {
+        let root = try workspace()
+        defer {
+            invalidateSizeCache(for: root)
+            try? manager.removeItem(at: root)
+        }
+        let sparseDir = root.appendingPathComponent("LargeLegacy")
+        let smallDir = root.appendingPathComponent("SmallLegacy")
+        try manager.createDirectory(at: sparseDir, withIntermediateDirectories: true)
+        try manager.createDirectory(at: smallDir, withIntermediateDirectories: true)
+
+        let sparseFile = sparseDir.appendingPathComponent("disk.raw")
+        XCTAssertTrue(manager.createFile(atPath: sparseFile.path, contents: nil))
+        let handle = try FileHandle(forWritingTo: sparseFile)
+        let sparseLogical: Int64 = 128 * 1024 * 1024
+        try handle.truncate(atOffset: UInt64(sparseLogical))
+        try handle.close()
+        try Data(repeating: 0x11, count: 4096).write(to: smallDir.appendingPathComponent("tiny.dat"))
+
+        let largeItem = detailItem(sparseDir)
+        let smallItem = detailItem(smallDir)
+        let largeIdentity = try XCTUnwrap(ToolDirectorySizeCacheStore.identity(for: largeItem))
+        let smallIdentity = try XCTUnwrap(ToolDirectorySizeCacheStore.identity(for: smallItem))
+        let cacheURL = root.appendingPathComponent("cache.json")
+        let store = ToolDirectorySizeCacheStore(fileURL: cacheURL)
+
+        var snapshot = ToolDirectorySizeCacheStore.Snapshot(entries: [
+            sparseDir.standardizedFileURL.path: .init(
+                identity: largeIdentity,
+                sourcePath: sparseDir.standardizedFileURL.path,
+                targetPath: sparseDir.resolvingSymlinksInPath().standardizedFileURL.path,
+                bytes: sparseLogical,
+                allocatedBytes: nil,
+                measuredAt: Date(timeIntervalSince1970: 0)
+            ),
+            smallDir.standardizedFileURL.path: .init(
+                identity: smallIdentity,
+                sourcePath: smallDir.standardizedFileURL.path,
+                targetPath: smallDir.resolvingSymlinksInPath().standardizedFileURL.path,
+                bytes: 4096,
+                allocatedBytes: nil,
+                measuredAt: Date(timeIntervalSince1970: 0)
+            )
+        ])
+
+        // Small legacy entry (< 64 MiB) stays a fast cache hit without re-measuring.
+        let smallResult = measureDataDirectorySizeWithPersistentCache(
+            for: smallItem, useCache: true, pausedMountDirectories: [],
+            cacheStore: store, snapshot: &snapshot
+        )
+        XCTAssertFalse(smallResult.cacheUpdated)
+        XCTAssertEqual(smallResult.result.bytes, 4096)
+        XCTAssertNil(smallResult.result.allocatedBytes)
+
+        // Large legacy entry (>= 64 MiB, allocatedBytes == nil) triggers one-time backfill.
+        let firstLarge = measureDataDirectorySizeWithPersistentCache(
+            for: largeItem, useCache: true, pausedMountDirectories: [],
+            cacheStore: store, snapshot: &snapshot
+        )
+        XCTAssertTrue(firstLarge.cacheUpdated)
+        XCTAssertEqual(firstLarge.result.bytes, sparseLogical)
+        let backfilledAllocated = try XCTUnwrap(firstLarge.result.allocatedBytes)
+        XCTAssertLessThan(backfilledAllocated, sparseLogical)
+        XCTAssertEqual(snapshot.entries[sparseDir.standardizedFileURL.path]?.allocatedBytes, backfilledAllocated)
+
+        // Subsequent read uses the backfilled entry directly without re-scanning.
+        let secondLarge = measureDataDirectorySizeWithPersistentCache(
+            for: largeItem, useCache: true, pausedMountDirectories: [],
+            cacheStore: store, snapshot: &snapshot
+        )
+        XCTAssertFalse(secondLarge.cacheUpdated)
+        XCTAssertEqual(secondLarge.result.bytes, sparseLogical)
+        XCTAssertEqual(secondLarge.result.allocatedBytes, backfilledAllocated)
     }
 
     func testSubtreeSinglePassPropagatesSparseAllocatedBytes() throws {

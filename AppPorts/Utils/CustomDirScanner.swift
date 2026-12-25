@@ -99,7 +99,8 @@ actor CustomDirScanner {
                 let request = SizeMeasurementRequest(pairIndex: pairIndex, kind: kind,
                                                      identity: identity, rootURL: rootURL)
                 entriesByRoot[rootPath, default: []].append(request)
-                if !forceRefresh, let cached = snapshot.entries[entry.id], cached.identity == identity {
+                if !forceRefresh, let cached = snapshot.entries[entry.id],
+                   cached.identity == identity, !cached.needsAllocatedBytesBackfill {
                     entry.sizeBytes = cached.bytes
                     entry.allocatedSizeBytes = cached.allocatedBytes
                     entry.size = LocalizedByteCountFormatter.string(fromByteCount: cached.bytes)

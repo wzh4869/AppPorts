@@ -310,6 +310,9 @@ extension DataDirsView {
                 if !forceSizeRefresh, let identity = identities[i],
                    let cached = snapshot.entries[key], cached.identity == identity {
                     initialItems[i].applySize(DirectorySizeResult(bytes: cached.bytes, allocatedBytes: cached.allocatedBytes))
+                    if cached.needsAllocatedBytesBackfill {
+                        missingIndices.append(i)
+                    }
                 } else {
                     snapshot.entries.removeValue(forKey: key)
                     missingIndices.append(i)

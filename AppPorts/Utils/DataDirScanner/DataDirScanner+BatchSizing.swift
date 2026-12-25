@@ -43,12 +43,15 @@ extension DataDirScanner {
                 if let cached = snapshot.entries[sourceKey],
                    cached.identity == cacheIdentity {
                     stateByKey[key] = (cached.bytes, false)
-                    continue
-                }
-                let memKey = sizeCacheKey(for: measurementURL.standardizedFileURL.path, isMountPoint: isMountPoint(measurementURL))
-                if let memCached = MemoryDirectorySizeCache.shared.object(forKey: memKey) {
-                    stateByKey[key] = (memCached.int64Value, false)
-                    continue
+                    if !cached.needsAllocatedBytesBackfill {
+                        continue
+                    }
+                } else {
+                    let memKey = sizeCacheKey(for: measurementURL.standardizedFileURL.path, isMountPoint: isMountPoint(measurementURL))
+                    if let memCached = MemoryDirectorySizeCache.shared.object(forKey: memKey) {
+                        stateByKey[key] = (memCached.int64Value, false)
+                        continue
+                    }
                 }
             }
             pendingKeys.append(key)

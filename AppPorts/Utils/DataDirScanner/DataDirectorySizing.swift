@@ -200,7 +200,8 @@ func measureDataDirectorySizeWithPersistentCache(
     let key = item.path.standardizedFileURL.path
     let identity = includesPausedMount ? nil : ToolDirectorySizeCacheStore.identity(for: item)
     if useCache, !includesPausedMount, let identity,
-       let cached = snapshot.entries[key], cached.identity == identity {
+       let cached = snapshot.entries[key], cached.identity == identity,
+       !cached.needsAllocatedBytesBackfill {
         return (DirectorySizeResult(bytes: cached.bytes, allocatedBytes: cached.allocatedBytes), false)
     }
 
