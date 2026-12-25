@@ -35,7 +35,7 @@ Move apps and data to an external drive. Open them as usual.
 ---
 
 <div align="center">
-  <img src="assets/screenshots/appports-showcase.webp" alt="AppPorts" width="100%" />
+  <img src="assets/screenshots/appports-overview-showcase.webp" alt="AppPorts" width="100%" />
 </div>
 
 ## ✨ Introduction
@@ -82,6 +82,10 @@ Apps are only part of the picture. WeChat chat history, photos, videos, and othe
 Background components, permissions, and update mechanisms can affect compatibility. See [limitations](https://docs-appports.shimoko.com/en/docs/faq#compatibility).
 
 ## 🔍 Closer Look
+
+### Overview
+
+![AppPorts Overview](assets/screenshots/appports-overview-showcase.webp)
 
 ### App Migration
 

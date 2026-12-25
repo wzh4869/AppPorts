@@ -35,7 +35,7 @@
 ---
 
 <div align="center">
-  <img src="assets/screenshots/appports-showcase.webp" alt="AppPorts" width="100%" />
+  <img src="assets/screenshots/zh/appports-overview-showcase.webp" alt="AppPorts" width="100%" />
 </div>
 
 ## ✨ 简介
@@ -83,21 +83,25 @@ Mac 的内置空间，留给正在做的事。**AppPorts** 是一款免费开源
 
 ## 🔍 定睛细看
 
+### 总览
+
+![AppPorts 总览](assets/screenshots/zh/appports-overview-showcase.webp)
+
 ### 应用迁移
 
-![AppPorts 应用迁移](assets/screenshots/appports-showcase.webp)
+![AppPorts 应用迁移](assets/screenshots/zh/appports-showcase.webp)
 
 ### 应用数据
 
-![AppPorts 应用数据](assets/screenshots/appports-app-data-showcase.webp)
+![AppPorts 应用数据](assets/screenshots/zh/appports-app-data-showcase.webp)
 
 ### 工具目录
 
-![AppPorts 工具目录](assets/screenshots/appports-tool-dirs-showcase.webp)
+![AppPorts 工具目录](assets/screenshots/zh/appports-tool-dirs-showcase.webp)
 
 ### 目录迁移
 
-![AppPorts 目录迁移](assets/screenshots/appports-dir-migration-showcase.webp)
+![AppPorts 目录迁移](assets/screenshots/zh/appports-dir-migration-showcase.webp)
 
 ## 🛠️ 安装与运行
 
