@@ -1,10 +1,10 @@
 # AppPorts Privacy Policy
 
-Updated: December 22, 2026
+Updated: December 26, 2026
 
-Effective: December 22, 2026
+Effective: December 26, 2026
 
-Applies to: AppPorts 2.7.1 and later
+Applies to: AppPorts 2.7.2 and later
 
 AppPorts (“the Software”) is an application migration tool for macOS. This Privacy Policy (“the Policy”) explains how we collect, use, share, and protect personal information and the rights you have in relation to it.
 
@@ -82,7 +82,7 @@ The Software stores these files and settings on your local devices without provi
 - `disk-ejection-pauses.plist` and `launch-locks`: local mounting-pause information after an explicit physical-disk eject, app library image unmount, or individual data-volume unmount, and lock files used by local processes to coordinate launch protection during migration; these are not uploaded;
 - ~/Library/Application Support/AppPorts/contributors-cache.json: contributor cache to reduce repeated requests.
 - ~/Library/Application Support/AppPorts/sponsors-cache.json: sponsor cache for offline display.
-- Migration, mount, signing, and recovery records under ~/Library/Application Support/AppPorts/ (including update recovery receipts, rollback intents, and per-request task status files under `shipit-recovery/`, `update-guardian-notices.json` for deduplicating local **Pending Move Out** reminders, plus Homebrew Cask upgrade registration receipts) and the hidden `.appports-brew` relative-symlink directory at the external volume root: app identity, paths, volume identifiers, and operation states needed for reconnection, signature restoration, background update-guardian status synchronization, avoiding duplicate reminders, routing `brew upgrade` directly to external drives, and unfinished operations.
+- Migration, mount, signing, and recovery records under ~/Library/Application Support/AppPorts/ (including externalized large-directory transfer baselines under `container-mounts.plist.baselines/`, update recovery receipts, rollback intents, and per-request task status files under `shipit-recovery/`, `update-guardian-notices.json` for deduplicating local **Pending Move Out** reminders, plus Homebrew Cask upgrade registration receipts) and the hidden `.appports-brew` relative-symlink directory at the external volume root: app identity, paths, volume identifiers, and operation states needed for reconnection, signature restoration, resuming interrupted transfers, background update-guardian status synchronization, avoiding duplicate reminders, routing `brew upgrade` directly to external drives, and unfinished operations.
 - `~/Library/LaunchAgents/com.shimoko.AppPorts.container-mount.plist` and `~/Library/LaunchAgents/com.shimoko.AppPorts.update-guardian.plist`: user LaunchAgent definitions written only when you enable the corresponding background agent (automatic container/image mounting or Application update guardian) to run local recovery at login or when external storage mounts; disabling an agent in Settings removes it.
 - AppPorts Backups at a suitable external drive's root: since 1.9.1 build 31, verified official originals are saved automatically before manual re-signing, with README.txt. They restore app contents and signatures; they are not backups of chats, documents, or other personal data.
 - Preference files under ~/Library/Preferences: interface language, multi-drive storage profiles and speed-test results, custom scan paths, app library and sparse disk image location records (SMB share URL without credentials, or backing volume and internal APFS volume identifiers), background-agent switches, onboarding and “What’s New” acknowledgement state, and feature switches.

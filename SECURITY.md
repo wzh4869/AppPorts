@@ -12,7 +12,7 @@
 
 | 版本 | 支持状态 |
 | --- | --- |
-| 2.7.x（当前最新） · v2.7.1 | ✅ 支持安全更新 |
+| 2.7.x（当前最新） · v2.7.2 | ✅ 支持安全更新 |
 | 2.6.x 及更早版本 | ❌ 不再维护 |
 
 ### 如何报告安全漏洞
@@ -47,7 +47,7 @@ Security fixes are only provided for the latest release series. We recommend alw
 
 | Version | Supported |
 | --- | --- |
-| 2.7.x (current) · v2.7.1 | ✅ Yes |
+| 2.7.x (current) · v2.7.2 | ✅ Yes |
 | 2.6.x and earlier | ❌ No |
 
 ### Reporting a Vulnerability

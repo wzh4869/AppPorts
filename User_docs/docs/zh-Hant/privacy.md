@@ -1,10 +1,10 @@
 # AppPorts 隱私政策
 
-更新日期：2026 年 12 月 22 日
+更新日期：2026 年 12 月 26 日
 
-生效日期：2026 年 12 月 22 日
+生效日期：2026 年 12 月 26 日
 
-適用版本：AppPorts 2.7.1 及後續版本
+適用版本：AppPorts 2.7.2 及後續版本
 
 AppPorts（以下稱“本軟體”）是一款執行於 macOS 平臺的應用程式遷移工具。本隱私政策（以下稱“本政策”）闡釋我們如何收集、使用、共享與保護您的個人資訊，以及您就此享有的權利。
 
@@ -84,7 +84,7 @@ AppPorts（以下稱“本軟體”）是一款執行於 macOS 平臺的應用�
 - `disk-ejection-pauses.plist` 與 `launch-locks`：分別儲存主動退出磁碟、卸載應用庫映像或卸載單個資料卷宗後的自動掛載暫停資訊，以及供本機程序協調遷移期間啟動保護的鎖定檔案；不會上傳；
 - ~/Library/Application Support/AppPorts/contributors-cache.json：貢獻者名單快取，用於減少重複的網路請求；
 - ~/Library/Application Support/AppPorts/sponsors-cache.json：贊助者名單快取，用於離線狀態下展示；
-- ~/Library/Application Support/AppPorts/ 下的遷移、掛載、簽名與恢復記錄（含 `shipit-recovery/` 下的更新恢復收據、復原意圖與單次更新狀態檔案、`update-guardian-notices.json` 本機新版「待遷出」提醒去重記錄，以及 Homebrew Cask 升級登記記錄）和外接磁碟根目錄隱藏的 `.appports-brew` 相對軟連結入口：儲存應用身份、相關路徑、卷標識及操作狀態，用於接回資料、恢復簽名、同步背景更新守護結果、避免重複提醒、讓 `brew upgrade` 直接升級外接磁碟應用以及繼續未完成的操作；
+- ~/Library/Application Support/AppPorts/ 下的遷移、掛載、簽名與恢復記錄（含 `container-mounts.plist.baselines/` 下的超大目錄遷移基線檔案、`shipit-recovery/` 下的更新恢復收據、復原意圖與單次更新狀態檔案、`update-guardian-notices.json` 本機新版「待遷出」提醒去重記錄，以及 Homebrew Cask 升級登記記錄）和外接磁碟根目錄隱藏的 `.appports-brew` 相對軟連結入口：儲存應用身份、相關路徑、卷標識及操作狀態，用於接回資料、恢復簽名、斷點續傳、同步背景更新守護結果、避免重複提醒、讓 `brew upgrade` 直接升級外接磁碟應用以及繼續未完成的操作；
 - `~/Library/LaunchAgents/com.shimoko.AppPorts.container-mount.plist` 與 `~/Library/LaunchAgents/com.shimoko.AppPorts.update-guardian.plist`：僅當您主動啟用對應背景代理（容器資料與映像自動掛載或應用程式更新守護）時按需寫入的使用者級啟動代理定義，用於在登入或儲存裝置掛載時於本機執行自動恢復，可在設定中隨時關閉並移除；
 - 外接磁碟根目錄的 AppPorts Backups 資料夾：自 1.9.1 build 31 起，自動儲存手動重簽前經核對的官方應用原包，內附 README.txt；這些原包用於恢復應用內容和簽名，不是聊天記錄、文件等個人資料的備份；
 - ~/Library/Preferences 目錄下的偏好設定檔案：介面語言、多部外部儲存檔案與測速結果、應用庫映像與稀疏映像位置記錄（SMB 共享位址不含密碼，或底層卷宗與映像內 APFS 卷宗標識）、自定義掃描路徑、背景代理開關、引導與「新版本說明」確認狀態及各項功能開關。
