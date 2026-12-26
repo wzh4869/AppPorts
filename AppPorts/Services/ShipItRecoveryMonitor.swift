@@ -99,6 +99,8 @@ final class ShipItRecoveryMonitor {
             }.store(in: &observers)
         for name in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
             workspaceCenter.publisher(for: name).receive(on: RunLoop.main).sink { [weak self] notification in
+                let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL
+                guard !GitHubUpdatePackage.isUpdateStagingMount(volumeURL) else { return }
                 self?.clearUnmountingVolume(from: notification)
                 self?.requestCheck()
             }.store(in: &observers)
@@ -129,7 +131,8 @@ final class ShipItRecoveryMonitor {
     }
 
     private func handleWillUnmount(_ notification: Notification) {
-        guard let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
+        guard let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL,
+              !GitHubUpdatePackage.isUpdateStagingMount(volumeURL) else { return }
         let volumePath = DiskEjectionController.standardizedPath(volumeURL.path)
         guard !volumePath.isEmpty, volumePath != "/" else { return }
         unmountingVolumePaths.insert(volumePath)

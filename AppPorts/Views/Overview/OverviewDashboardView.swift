@@ -470,10 +470,14 @@ struct OverviewDashboardView: View {
             ) else { return }
             model.yieldForEjection()
         }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { _ in
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { notification in
+            let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL
+            guard !GitHubUpdatePackage.isUpdateStagingMount(volumeURL) else { return }
             triggerModelRefresh()
         }
-        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { _ in
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { notification in
+            let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL
+            guard !GitHubUpdatePackage.isUpdateStagingMount(volumeURL) else { return }
             triggerModelRefresh()
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didLaunchApplicationNotification)) { _ in

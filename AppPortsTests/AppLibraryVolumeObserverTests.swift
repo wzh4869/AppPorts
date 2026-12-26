@@ -82,4 +82,30 @@ final class AppLibraryVolumeObserverTests: XCTestCase {
         XCTAssertEqual(staleCalls, 0)
         XCTAssertEqual(currentCalls, 1)
     }
+
+    func testUpdateStagingMountEventsAreIgnoredWhileExternalVolumeEventsStillDeliver() async {
+        let center = NotificationCenter()
+        let observer = AppLibraryVolumeObserver(center: center)
+        defer { observer.stop() }
+        var observed: [Bool] = []
+        let externalDelivered = expectation(description: "Real external volume mount is delivered")
+        observer.start { isMount in
+            observed.append(isMount)
+            if isMount { externalDelivered.fulfill() }
+        }
+
+        let stagingURL = URL(fileURLWithPath: "/Applications/.AppPorts-update-\(UUID().uuidString)/mount")
+        center.post(name: NSWorkspace.didMountNotification, object: nil,
+                    userInfo: [NSWorkspace.volumeURLUserInfoKey: stagingURL])
+        center.post(name: NSWorkspace.didUnmountNotification, object: nil,
+                    userInfo: [NSWorkspace.volumeURLUserInfoKey: stagingURL])
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertTrue(observed.isEmpty, "AppPorts update DMG staging mount/unmount must not trigger library rescan")
+
+        let externalURL = URL(fileURLWithPath: "/Volumes/ExternalDisk")
+        center.post(name: NSWorkspace.didMountNotification, object: nil,
+                    userInfo: [NSWorkspace.volumeURLUserInfoKey: externalURL])
+        await fulfillment(of: [externalDelivered], timeout: 2)
+        XCTAssertEqual(observed, [true])
+    }
 }

@@ -1781,6 +1781,54 @@ final class ShipItUpdateRecoveryTests: XCTestCase {
         XCTAssertEqual(failDelivered.first?.outcome, .attention)
     }
 
+    @MainActor
+    func testMonitorIgnoresAppPortsUpdateStagingMountEvents() async throws {
+        let fixture = try Fixture()
+        defer { try? FileManager.default.removeItem(at: fixture.root) }
+        let center = NotificationCenter()
+        let state = AppOperationState(notificationCenter: center)
+        var checks = 0
+        let initialCheck = expectation(description: "Initial check completes")
+        let logLock = NSLock()
+        var recordedLogs: [String] = []
+        let monitor = ShipItRecoveryMonitor(
+            recovery: fixture.recovery(),
+            interval: 60_000_000_000,
+            operationState: state,
+            debounce: 20_000_000,
+            workspaceCenter: center,
+            didCheck: {
+                checks += 1
+                if checks == 1 { initialCheck.fulfill() }
+            },
+            allowsNotificationPrompt: false,
+            startEvents: { _, _ in true },
+            logContext: { title, _, _ in
+                logLock.lock()
+                recordedLogs.append(title)
+                logLock.unlock()
+            }
+        )
+        monitor.start()
+        await fulfillment(of: [initialCheck], timeout: 5)
+
+        let stagingURL = URL(fileURLWithPath: "/Applications/.AppPorts-update-\(UUID().uuidString)/mount")
+        center.post(name: NSWorkspace.didMountNotification, object: nil,
+                    userInfo: [NSWorkspace.volumeURLUserInfoKey: stagingURL])
+        center.post(name: NSWorkspace.willUnmountNotification, object: nil,
+                    userInfo: [NSWorkspace.volumeURLUserInfoKey: stagingURL])
+        center.post(name: NSWorkspace.didUnmountNotification, object: nil,
+                    userInfo: [NSWorkspace.volumeURLUserInfoKey: stagingURL])
+        try await Task.sleep(nanoseconds: 120_000_000)
+
+        XCTAssertEqual(checks, 1, "Update staging DMG mount/unmount must not trigger guardian recovery checks")
+        logLock.lock()
+        let logsSnapshot = recordedLogs
+        logLock.unlock()
+        XCTAssertFalse(logsSnapshot.contains("外盘即将卸载，更新守护主动退让"))
+        await monitor.stop()
+    }
+
     func testAttentionSummariesRetainedBackupsDiscoveryAndSafeCleanup() async throws {
         let fixture = try Fixture()
         defer { try? FileManager.default.removeItem(at: fixture.root) }

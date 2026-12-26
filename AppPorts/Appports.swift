@@ -55,20 +55,23 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             ("update_allows_termination", String(AppUpdateController.shared.allowsTermination)),
             ("busy", String(AppOperationState.shared.isBusy))
         ])
-        if !AppOperationState.shared.isBusy || AppUpdateController.shared.allowsTermination {
-            if AppLibraryAgentSync.shared.finishBeforeTerminating({ [weak self] completed in
-                guard completed else {
-                    AppUpdateController.shared.cancelInstallationForTerminationRefusal()
-                    sender.reply(toApplicationShouldTerminate: false)
-                    AppLogger.shared.log("退出等待后台挂载配置超时，配置继续同步，本次取消退出", level: "WARN")
-                    let alert = NSAlert()
-                    alert.messageText = "还有任务尚未结束".localized
-                    alert.informativeText = "其他程序正在处理磁盘，请稍后重试。".localized
-                    alert.addButton(withTitle: "返回".localized)
-                    sender.activate(ignoringOtherApps: true)
-                    alert.runModal()
-                    return
-                }
+        return Self.resolveTermination(
+            sender: sender,
+            allowsUpdateTermination: AppUpdateController.shared.allowsTermination,
+            isOperationBusy: AppOperationState.shared.isBusy,
+            agentSync: AppLibraryAgentSync.shared,
+            onAgentSyncTimeout: {
+                AppUpdateController.shared.cancelInstallationForTerminationRefusal()
+                sender.reply(toApplicationShouldTerminate: false)
+                AppLogger.shared.log("退出等待后台挂载配置超时，配置继续同步，本次取消退出", level: "WARN")
+                let alert = NSAlert()
+                alert.messageText = "还有任务尚未结束".localized
+                alert.informativeText = "其他程序正在处理磁盘，请稍后重试。".localized
+                alert.addButton(withTitle: "返回".localized)
+                sender.activate(ignoringOtherApps: true)
+                alert.runModal()
+            },
+            recheckTermination: { [weak self] in
                 guard let self else {
                     sender.reply(toApplicationShouldTerminate: false)
                     return
@@ -79,30 +82,53 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 case .terminateLater: break
                 @unknown default: sender.reply(toApplicationShouldTerminate: false)
                 }
+            },
+            fallback: {
+                AppUpdateController.shared.cancelInstallationForTerminationRefusal()
+                if AppOperationState.shared.isBusy {
+                    let alert = NSAlert()
+                    alert.messageText = "还有任务尚未结束".localized
+                    alert.informativeText = "请先等待任务完成，或在任务列表中取消任务并等待安全收尾，再退出 AppPorts。暂停和等待中的任务也需要先结束。".localized
+                    alert.addButton(withTitle: "查看任务".localized)
+                    alert.addButton(withTitle: "返回".localized)
+                    sender.activate(ignoringOtherApps: true)
+                    Self.mainWindow?.makeKeyAndOrderFront(nil)
+                    if alert.runModal() == .alertFirstButtonReturn {
+                        MigrationTaskCenter.shared.detailID = nil
+                        MigrationTaskCenter.shared.showsList = true
+                    }
+                    return .terminateCancel
+                }
+                if AppUpdateController.shared.finishBeforeTerminating({
+                    sender.reply(toApplicationShouldTerminate: !AppOperationState.shared.isBusy)
+                }) { return .terminateLater }
+                return AppOperationState.shared.finishBeforeTerminating {
+                    sender.reply(toApplicationShouldTerminate: true)
+                } ? .terminateLater : .terminateNow
+            }
+        )
+    }
+
+    static func resolveTermination(
+        sender: NSApplication,
+        allowsUpdateTermination: Bool,
+        isOperationBusy: Bool,
+        agentSync: AppLibraryAgentSync,
+        onAgentSyncTimeout: @escaping @MainActor () -> Void,
+        recheckTermination: @escaping @MainActor () -> Void,
+        fallback: @MainActor () -> NSApplication.TerminateReply
+    ) -> NSApplication.TerminateReply {
+        if allowsUpdateTermination { return .terminateNow }
+        if !isOperationBusy {
+            if agentSync.finishBeforeTerminating({ completed in
+                guard completed else {
+                    onAgentSyncTimeout()
+                    return
+                }
+                recheckTermination()
             }) { return .terminateLater }
         }
-        if AppUpdateController.shared.allowsTermination { return .terminateNow }
-        AppUpdateController.shared.cancelInstallationForTerminationRefusal()
-        if AppOperationState.shared.isBusy {
-            let alert = NSAlert()
-            alert.messageText = "还有任务尚未结束".localized
-            alert.informativeText = "请先等待任务完成，或在任务列表中取消任务并等待安全收尾，再退出 AppPorts。暂停和等待中的任务也需要先结束。".localized
-            alert.addButton(withTitle: "查看任务".localized)
-            alert.addButton(withTitle: "返回".localized)
-            sender.activate(ignoringOtherApps: true)
-            Self.mainWindow?.makeKeyAndOrderFront(nil)
-            if alert.runModal() == .alertFirstButtonReturn {
-                MigrationTaskCenter.shared.detailID = nil
-                MigrationTaskCenter.shared.showsList = true
-            }
-            return .terminateCancel
-        }
-        if AppUpdateController.shared.finishBeforeTerminating({
-            sender.reply(toApplicationShouldTerminate: !AppOperationState.shared.isBusy)
-        }) { return .terminateLater }
-        return AppOperationState.shared.finishBeforeTerminating {
-            sender.reply(toApplicationShouldTerminate: true)
-        } ? .terminateLater : .terminateNow
+        return fallback()
     }
 
     func applicationWillTerminate(_ notification: Notification) {

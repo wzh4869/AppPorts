@@ -246,6 +246,18 @@ struct GitHubUpdatePackage: Sendable {
         return "\(device):\(inode)"
     }
 
+    /// Matches the transient read-only DMG mountpoint created by `extractDMG`:
+    /// `<parent>/.AppPorts-update-<UUID>/mount`.
+    static func isUpdateStagingMount(_ url: URL?) -> Bool {
+        guard let url else { return false }
+        let components = url.standardizedFileURL.pathComponents
+        guard components.count >= 2, components.last == "mount" else { return false }
+        let workspaceName = components[components.count - 2]
+        guard workspaceName.hasPrefix(".AppPorts-update-") else { return false }
+        let token = String(workspaceName.dropFirst(".AppPorts-update-".count))
+        return UUID(uuidString: token) != nil
+    }
+
     private func extractDMG(_ archive: URL, workspace: URL) async throws {
         let mount = workspace.appendingPathComponent("mount", isDirectory: true)
         try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: false)

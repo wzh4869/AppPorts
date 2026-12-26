@@ -425,6 +425,144 @@ final class AppUpdateTests: XCTestCase {
         XCTAssertFalse(state.isOnlyOperation(token))
     }
 
+    @MainActor
+    func testScheduledApplicationTerminationAllowsNestedRunLoopToDrainMainActorTasks() async throws {
+        var nestedTaskRan = false
+        var terminationInvoked = false
+        let completed = expectation(description: "Scheduled termination completes without starving @MainActor")
+
+        let trigger = Task { @MainActor in
+            AppUpdateController.scheduleApplicationTermination(
+                shouldTerminate: { true },
+                terminate: {
+                    terminationInvoked = true
+                    Task { @MainActor in
+                        nestedTaskRan = true
+                    }
+                    // Simulate AppKit's `-[NSApplication _shouldTerminate]` nested RunLoop
+                    // waiting for `.terminateLater` while a @MainActor Task must still run.
+                    let deadline = Date().addingTimeInterval(2)
+                    while !nestedTaskRan && Date() < deadline {
+                        RunLoop.current.run(mode: .default, before: Date().addingTimeInterval(0.01))
+                    }
+                    completed.fulfill()
+                }
+            )
+        }
+        await trigger.value
+        await fulfillment(of: [completed], timeout: 3)
+
+        XCTAssertTrue(terminationInvoked)
+        XCTAssertTrue(nestedTaskRan, "Nested termination RunLoop must not starve @MainActor Swift Concurrency tasks")
+
+        var skippedInvoked = false
+        let guardChecked = expectation(description: "Cancelled update skips queued termination")
+        AppUpdateController.scheduleApplicationTermination(
+            shouldTerminate: {
+                guardChecked.fulfill()
+                return false
+            },
+            terminate: { skippedInvoked = true }
+        )
+        await fulfillment(of: [guardChecked], timeout: 2)
+        XCTAssertFalse(skippedInvoked)
+    }
+
+    @MainActor
+    func testInstallLockContentionAndCancelDoNotPublishRecordsRevision() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let lockURL = root.appendingPathComponent("operation.lock")
+        let holder = OperationLock(fileURL: lockURL, writerAdmissionCheck: {})
+        XCTAssertTrue(holder.tryAcquire())
+
+        let operations = AppOperationState(notificationCenter: NotificationCenter())
+        let controller = AppUpdateController(
+            operationState: operations,
+            makeOperationLock: { OperationLock(fileURL: lockURL, writerAdmissionCheck: {}) },
+            launchInstaller: { _ in
+                let helper = Process()
+                helper.executableURL = URL(fileURLWithPath: "/bin/sleep")
+                helper.arguments = ["30"]
+                try helper.run()
+                return helper
+            },
+            suspendUpdateAgent: { false },
+            resumeUpdateAgent: {},
+            requestTermination: {}
+        )
+        let prepared = PreparedAppUpdate(workspace: root, destination: root.appendingPathComponent("AppPorts.app"),
+                                         originalIdentity: "old", stagedIdentity: "new", version: "2.0.1")
+
+        controller.install(prepared)
+        XCTAssertFalse(controller.isInstalling)
+        XCTAssertFalse(controller.isInstallingNonisolated)
+        XCTAssertFalse(operations.isBusy)
+        XCTAssertEqual(operations.recordsRevision, 0, "Pre-lock refusal must not trigger recordsRevision or agent resync")
+        XCTAssertEqual(controller.errorMessage, "其他程序正在处理磁盘，请稍后重试。".localized)
+
+        holder.release()
+        controller.install(prepared)
+        XCTAssertTrue(controller.isInstalling)
+        XCTAssertTrue(controller.isInstallingNonisolated)
+        controller.cancel()
+        await controller.waitForCleanup()
+        XCTAssertFalse(controller.isInstalling)
+        XCTAssertFalse(controller.isInstallingNonisolated)
+        XCTAssertEqual(operations.recordsRevision, 0, "Cancelling an app update must not bump recordsRevision")
+    }
+
+    func testUpdateStagingMountDetectionOnlyMatchesUpdateWorkspaces() {
+        let token = UUID().uuidString
+        XCTAssertTrue(GitHubUpdatePackage.isUpdateStagingMount(
+            URL(fileURLWithPath: "/Applications/.AppPorts-update-\(token)/mount")
+        ))
+        XCTAssertTrue(GitHubUpdatePackage.isUpdateStagingMount(
+            URL(fileURLWithPath: "/Users/demo/Applications/.AppPorts-update-\(token)/mount/")
+        ))
+        XCTAssertFalse(GitHubUpdatePackage.isUpdateStagingMount(nil))
+        XCTAssertFalse(GitHubUpdatePackage.isUpdateStagingMount(URL(fileURLWithPath: "/Volumes/hano")))
+        XCTAssertFalse(GitHubUpdatePackage.isUpdateStagingMount(
+            URL(fileURLWithPath: "/Applications/.AppPorts-update-not-a-uuid/mount")
+        ))
+        XCTAssertFalse(GitHubUpdatePackage.isUpdateStagingMount(
+            URL(fileURLWithPath: "/Applications/.AppPorts-update-\(token)/AppPorts.app")
+        ))
+    }
+
+    @MainActor
+    func testApprovedUpdateTerminationDoesNotWaitOnInFlightAgentSync() async throws {
+        let gate = UpdateSyncGate()
+        let sync = AppLibraryAgentSync(synchronize: { await gate.wait() })
+        sync.selectionDidChange()
+        while !(await gate.started) { await Task.yield() }
+
+        let updateReply = AppDelegate.resolveTermination(
+            sender: NSApp,
+            allowsUpdateTermination: true,
+            isOperationBusy: true,
+            agentSync: sync,
+            onAgentSyncTimeout: { XCTFail("Approved update termination must not wait on agent sync") },
+            recheckTermination: { XCTFail("Approved update termination must return immediately") },
+            fallback: { XCTFail("Approved update termination must short-circuit before fallback"); return .terminateCancel }
+        )
+        XCTAssertEqual(updateReply, .terminateNow)
+
+        let normalQuitRechecked = expectation(description: "Idle normal quit still waits for agent sync")
+        let idleReply = AppDelegate.resolveTermination(
+            sender: NSApp,
+            allowsUpdateTermination: false,
+            isOperationBusy: false,
+            agentSync: sync,
+            onAgentSyncTimeout: { XCTFail("Sync should finish before timeout") },
+            recheckTermination: { normalQuitRechecked.fulfill() },
+            fallback: { XCTFail("Should defer while agent sync is running"); return .terminateCancel }
+        )
+        XCTAssertEqual(idleReply, .terminateLater)
+        await gate.release()
+        await fulfillment(of: [normalQuitRechecked], timeout: 2)
+    }
+
     private func asset(_ name: String, digest: String? = "sha256:" + String(repeating: "a", count: 64),
                        size: Int64 = 10, url: String? = nil) -> GitHubUpdateAsset {
         GitHubUpdateAsset(name: name, size: size,
@@ -465,6 +603,25 @@ final class AppUpdateTests: XCTestCase {
             try script.write(to: url, atomically: true, encoding: .utf8)
             return try await ProcessCommandRunner().run(executable: "/bin/sh", arguments: [url.path], timeout: 10)
         }
+    }
+}
+
+private actor UpdateSyncGate {
+    private(set) var started = false
+    private var released = false
+    private var continuations: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        started = true
+        guard !released else { return }
+        await withCheckedContinuation { continuations.append($0) }
+    }
+
+    func release() {
+        released = true
+        let waiting = continuations
+        continuations.removeAll()
+        for continuation in waiting { continuation.resume() }
     }
 }
 
