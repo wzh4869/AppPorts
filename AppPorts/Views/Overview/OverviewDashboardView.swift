@@ -450,6 +450,19 @@ struct OverviewDashboardView: View {
         }
         .onAppear {
             observedActiveTaskIDs = Set(taskCenter.jobs.filter { !$0.status.isFinished }.map(\.id))
+            let incoming = PendingFinderMigrationStore.shared.consume()
+            if !incoming.isEmpty {
+                handleIncomingFileURLs(incoming)
+            }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .appPortsIncomingFinderMigration)
+                .receive(on: RunLoop.main)
+        ) { _ in
+            let incoming = PendingFinderMigrationStore.shared.consume()
+            if !incoming.isEmpty {
+                handleIncomingFileURLs(incoming)
+            }
         }
         .onChange(of: diskEjection.yieldRevision) { _ in
             guard isTargetSuppressed else { return }
@@ -1441,6 +1454,20 @@ struct OverviewDashboardView: View {
     private func handleDroppedProviders(_ providers: [NSItemProvider]) -> Bool {
         let fileProviders = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
         guard !fileProviders.isEmpty else { return false }
+        guard ensureCanAcceptIncomingMigration() else { return false }
+
+        Task {
+            let urls = await Self.extractDroppedFileURLs(from: fileProviders)
+            guard !urls.isEmpty else { return }
+            await MainActor.run {
+                handleIncomingFileURLs(urls)
+            }
+        }
+        return true
+    }
+
+    @MainActor
+    private func ensureCanAcceptIncomingMigration() -> Bool {
         guard canAcceptDropNow else {
             if externalDriveURL == nil {
                 model.errorMessage = "请先选择外置存储，再拖入应用或文件夹。".localized
@@ -1451,40 +1478,38 @@ struct OverviewDashboardView: View {
             }
             return false
         }
-
-        Task {
-            let urls = await Self.extractDroppedFileURLs(from: fileProviders)
-            guard !urls.isEmpty else { return }
-            let result = OverviewDropClassifier.classify(
-                urls: urls,
-                externalDriveURL: externalDriveURL,
-                existingCustomDirConfigs: CustomDirConfigStore.shared.configs
-            )
-            await MainActor.run {
-                let rejectedNotice = result.rejected.isEmpty
-                    ? nil
-                    : OverviewDropClassifier.rejectedSummary(result.rejected)
-                if !result.applications.isEmpty {
-                    onDropApplications(result.applications)
-                    if !result.folders.isEmpty {
-                        activeSheet = .dropFolders(DropFoldersPrompt(
-                            folders: result.folders,
-                            rejectedNotice: rejectedNotice
-                        ))
-                    } else if rejectedNotice != nil {
-                        model.statusNotice = "已跳过 %d 项不支持的对象".localizedFormat(result.rejected.count)
-                    }
-                } else if !result.folders.isEmpty {
-                    activeSheet = .dropFolders(DropFoldersPrompt(
-                        folders: result.folders,
-                        rejectedNotice: rejectedNotice
-                    ))
-                } else if let rejectedNotice {
-                    model.errorMessage = rejectedNotice
-                }
-            }
-        }
         return true
+    }
+
+    @MainActor
+    private func handleIncomingFileURLs(_ urls: [URL]) {
+        guard !urls.isEmpty, ensureCanAcceptIncomingMigration() else { return }
+        let result = OverviewDropClassifier.classify(
+            urls: urls,
+            externalDriveURL: externalDriveURL,
+            existingCustomDirConfigs: CustomDirConfigStore.shared.configs
+        )
+        let rejectedNotice = result.rejected.isEmpty
+            ? nil
+            : OverviewDropClassifier.rejectedSummary(result.rejected)
+        if !result.applications.isEmpty {
+            onDropApplications(result.applications)
+            if !result.folders.isEmpty {
+                activeSheet = .dropFolders(DropFoldersPrompt(
+                    folders: result.folders,
+                    rejectedNotice: rejectedNotice
+                ))
+            } else if rejectedNotice != nil {
+                model.statusNotice = "已跳过 %d 项不支持的对象".localizedFormat(result.rejected.count)
+            }
+        } else if !result.folders.isEmpty {
+            activeSheet = .dropFolders(DropFoldersPrompt(
+                folders: result.folders,
+                rejectedNotice: rejectedNotice
+            ))
+        } else if let rejectedNotice {
+            model.errorMessage = rejectedNotice
+        }
     }
 
     private static func extractDroppedFileURLs(from providers: [NSItemProvider]) async -> [URL] {

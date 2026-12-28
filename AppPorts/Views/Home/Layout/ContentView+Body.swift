@@ -73,6 +73,9 @@ extension ContentView {
             if let pendingOffline = PendingOfflineDriveFocusStore.shared.consume() {
                 focusOverview(for: pendingOffline)
             }
+            if !PendingFinderMigrationStore.shared.pendingURLs.isEmpty {
+                mainTab = .overview
+            }
             // Restoring a different drive already schedules the initial scan in onChange.
             if previousDrive == externalDriveURL {
                 scanBothApps()
@@ -129,6 +132,12 @@ extension ContentView {
             if let pendingOffline = PendingOfflineDriveFocusStore.shared.consume() {
                 focusOverview(for: pendingOffline)
             }
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .appPortsIncomingFinderMigration)
+                .receive(on: RunLoop.main)
+        ) { _ in
+            mainTab = .overview
         }
         .onReceive(
             NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)

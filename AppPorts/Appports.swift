@@ -143,6 +143,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         MigrationNotificationService.shared.refreshAuthorizationStatus()
         OfflineLaunchReconnectMonitor.shared.start()
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            NSApp.servicesProvider = FinderMigrationServiceProvider.shared
+            NSUpdateDynamicServices()
             if let coldStartRecord = OfflineLaunchStore.shared.consumeLatestOpenRequest() {
                 PendingOfflineDriveFocusStore.shared.enqueue(coldStartRecord)
             }

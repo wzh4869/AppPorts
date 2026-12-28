@@ -708,6 +708,22 @@ final class LocalizationAuditTests: XCTestCase {
         }
     }
 
+    func testServicesMenuCatalogContainsTranslationsForAllSupportedLanguages() throws {
+        let supportedLocales = Set(AppLanguageCatalog.selectableLanguages.map(\.code))
+        let strings = try stringCatalog(named: "ServicesMenu.xcstrings")
+        let key = "使用 AppPorts 迁往外置盘…"
+        let entry = try XCTUnwrap(strings[key] as? [String: Any], "ServicesMenu.xcstrings 缺少 \(key)")
+        let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any])
+
+        XCTAssertEqual(Set(localizations.keys), supportedLocales)
+        for locale in supportedLocales.sorted() {
+            XCTAssertTrue(
+                localizationHasTranslatedValue(localizations[locale] as Any),
+                "ServicesMenu.xcstrings 缺少翻译: [\(locale)] \(key)"
+            )
+        }
+    }
+
     func testBrailleTranslationsContainBrailleCharactersAndNoBretonText() throws {
         let strings = try stringCatalog()
         var findings: [String] = []
