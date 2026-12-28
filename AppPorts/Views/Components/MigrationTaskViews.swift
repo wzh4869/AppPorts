@@ -442,8 +442,13 @@ struct MigrationTaskDetail: View {
                             in: RoundedRectangle(cornerRadius: 16))
             } else {
                 TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-                    DataDirProgressContent(title: job.displayTitle, snapshot: job.progress.snapshot(),
-                        overallProgress: job.fraction, actions: AnyView(actions))
+                    DataDirProgressContent(
+                        title: job.displayTitle,
+                        snapshot: job.progress.snapshot(),
+                        overallProgress: job.fraction,
+                        actions: AnyView(actions),
+                        isPreventingSystemSleep: center.isPreventingSystemSleep && job.status == .running && !job.control.snapshot().paused
+                    )
                 }
             }
         }

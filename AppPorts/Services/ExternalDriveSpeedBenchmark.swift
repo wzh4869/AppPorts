@@ -47,6 +47,117 @@ struct ExternalDriveSpeedBenchmark: Sendable {
             }
             return String(format: "%.1f MB/s", max(0, mbPerSecond))
         }
+
+        enum SpeedRatingTier: String, Equatable, Sendable {
+            case veryFast
+            case fast
+            case moderate
+            case slow
+        }
+
+        struct SpeedRating: Equatable, Sendable {
+            let tier: SpeedRatingTier
+            let badgeTitle: String
+            let summary: String
+        }
+
+        struct EstimatedTransferDuration: Equatable, Sendable {
+            let minSeconds: TimeInterval
+            let maxSeconds: TimeInterval
+            let formattedBulletText: String
+        }
+
+        func speedRating(isNetworkFileSystem: Bool = false) -> SpeedRating {
+            let bottleneck = min(writeMBPerSecond, readMBPerSecond)
+            if isNetworkFileSystem {
+                if bottleneck >= 80 {
+                    return SpeedRating(
+                        tier: .fast,
+                        badgeTitle: "高速网络共享".localized,
+                        summary: "适合常规应用与共享数据，大文件迁移视网络稳定性而定".localized
+                    )
+                }
+                if bottleneck >= 30 {
+                    return SpeedRating(
+                        tier: .moderate,
+                        badgeTitle: "常规网络速度".localized,
+                        summary: "适合中小型应用与低频数据，大目录迁移耗时较长".localized
+                    )
+                }
+                return SpeedRating(
+                    tier: .slow,
+                    badgeTitle: "网络偏慢".localized,
+                    summary: "链路较慢，大体积迁移耗时较长，建议优先使用有线网络".localized
+                )
+            }
+
+            if writeMBPerSecond >= 500 && readMBPerSecond >= 500 {
+                return SpeedRating(
+                    tier: .veryFast,
+                    badgeTitle: "高速固态".localized,
+                    summary: "适合大型应用与高频聊天、开发数据".localized
+                )
+            }
+            if writeMBPerSecond >= 200 && readMBPerSecond >= 200 {
+                return SpeedRating(
+                    tier: .fast,
+                    badgeTitle: "流畅够用".localized,
+                    summary: "适合绝大多数应用与日常数据目录".localized
+                )
+            }
+            if bottleneck >= BackingRouteInput.slowDriveThresholdMBPerSecond {
+                return SpeedRating(
+                    tier: .moderate,
+                    badgeTitle: "中速存储".localized,
+                    summary: "日常应用可用，大体积数据首次迁移会稍慢".localized
+                )
+            }
+            return SpeedRating(
+                tier: .slow,
+                badgeTitle: "速度偏慢".localized,
+                summary: "建议仅放低频冷应用或素材，高频数据可能卡顿（可检查线材或扩展坞）".localized
+            )
+        }
+
+        func estimatedTransferDuration(forBytes dataBytes: Int64) -> EstimatedTransferDuration? {
+            guard dataBytes >= 500 * 1024 * 1024,
+                  writeBytesPerSecond > 1_024,
+                  readBytesPerSecond > 1_024 else {
+                return nil
+            }
+            let lower = (Double(dataBytes) / writeBytesPerSecond) * 1.15
+            let upper = (Double(dataBytes) / writeBytesPerSecond) * 1.8
+                + (Double(dataBytes) / readBytesPerSecond) * 0.6
+            guard lower >= 15 || upper >= 30 else { return nil }
+
+            let text: String
+            if upper < 60 {
+                text = "按上次测速，迁移与校验预计不足 1 分钟".localized
+            } else {
+                let minMinutes = max(1, Int((lower / 60).rounded(.down)))
+                let maxMinutes = max(minMinutes, Int((upper / 60).rounded(.up)))
+                if maxMinutes < 60 {
+                    if minMinutes == maxMinutes {
+                        text = String(format: "按上次测速，迁移与校验预计约 %d 分钟".localized, minMinutes)
+                    } else {
+                        text = String(format: "按上次测速，迁移与校验预计约 %d～%d 分钟".localized, minMinutes, maxMinutes)
+                    }
+                } else {
+                    let minHours = max(1, Int((Double(minMinutes) / 60).rounded(.down)))
+                    let maxHours = max(minHours, Int((Double(maxMinutes) / 60).rounded(.up)))
+                    if minHours == maxHours {
+                        text = String(format: "按上次测速，迁移与校验预计约 %d 小时".localized, minHours)
+                    } else {
+                        text = String(format: "按上次测速，迁移与校验预计约 %d～%d 小时".localized, minHours, maxHours)
+                    }
+                }
+            }
+            return EstimatedTransferDuration(
+                minSeconds: lower,
+                maxSeconds: upper,
+                formattedBulletText: text
+            )
+        }
     }
 
     enum BenchmarkError: LocalizedError {

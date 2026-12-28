@@ -232,12 +232,18 @@ extension DataDirsView {
     ) {
         let effectiveTab = sourceTab ?? selectedTab
         let displayAppName = effectiveTab == .appDirs ? (selectedApp?.displayName ?? item.name) : item.name
+        let estimatedDurationText = destination.flatMap {
+            ExternalDriveSpeedBenchmark.cachedResult(for: $0)?
+                .estimatedTransferDuration(forBytes: item.sizeBytes)?
+                .formattedBulletText
+        }
         let guidance = MountMigrationGuidance.make(
             outcome: outcome,
             appName: displayAppName,
             dataSize: item.size,
             sourcePath: item.path.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
-            destinationPath: destination?.path
+            destinationPath: destination?.path,
+            estimatedTransferDurationText: estimatedDurationText
         )
         // 确认框里写明的存储方式随「迁移数据」原样交给迁移器，只属于这一次检查结果：
         // 换目录、换目标盘或重新检查都会得到各自的方案，弹窗之间互不串扰。

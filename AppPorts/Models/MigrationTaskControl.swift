@@ -19,6 +19,18 @@ final class MigrationTaskControl: @unchecked Sendable {
     private var state = State()
     private var accumulatedPausedDuration: TimeInterval = 0
     private var pausedSinceUptime: TimeInterval?
+    private var pauseStateChangedHandler: (@Sendable (Bool) -> Void)?
+
+    var onPauseStateChanged: (@Sendable (Bool) -> Void)? {
+        get {
+            condition.lock(); defer { condition.unlock() }
+            return pauseStateChangedHandler
+        }
+        set {
+            condition.lock(); defer { condition.unlock() }
+            pauseStateChangedHandler = newValue
+        }
+    }
 
     func snapshot() -> State {
         condition.lock(); defer { condition.unlock() }
@@ -34,7 +46,8 @@ final class MigrationTaskControl: @unchecked Sendable {
         return total
     }
 
-    private func setPausedLocked(_ newValue: Bool, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+    private func setPausedLocked(_ newValue: Bool, now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> (@Sendable (Bool) -> Void)? {
+        let changed = state.paused != newValue
         if newValue {
             if pausedSinceUptime == nil {
                 pausedSinceUptime = now
@@ -44,6 +57,7 @@ final class MigrationTaskControl: @unchecked Sendable {
             pausedSinceUptime = nil
         }
         state.paused = newValue
+        return changed ? pauseStateChangedHandler : nil
     }
 
     func pause() {
@@ -53,18 +67,24 @@ final class MigrationTaskControl: @unchecked Sendable {
     }
 
     func resume(at now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
-        condition.lock(); defer { condition.unlock() }
+        let callback: (@Sendable (Bool) -> Void)?
+        condition.lock()
         state.pauseRequested = false
-        setPausedLocked(false, now: now)
+        callback = setPausedLocked(false, now: now)
         condition.broadcast()
+        condition.unlock()
+        callback?(false)
     }
 
     func cancel(at now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
-        condition.lock(); defer { condition.unlock() }
+        let callback: (@Sendable (Bool) -> Void)?
+        condition.lock()
         state.cancelled = true
         state.pauseRequested = false
-        setPausedLocked(false, now: now)
+        callback = setPausedLocked(false, now: now)
         condition.broadcast()
+        condition.unlock()
+        callback?(false)
     }
 
     /// Wakes threads sleeping in `checkpoint()` without marking the shared
@@ -78,17 +98,28 @@ final class MigrationTaskControl: @unchecked Sendable {
 
     /// Used only in file traversal and copy loops, never on the main thread.
     func checkpoint() throws {
+        var exitedCallback: (@Sendable (Bool) -> Void)?
+        var shouldThrow = false
         condition.lock()
-        defer { condition.unlock() }
         while state.pauseRequested && !state.cancelled && !state.criticalSection
               && !Thread.isMainThread && !Task.isCancelled {
-            setPausedLocked(true)
+            if let cb = setPausedLocked(true) {
+                condition.unlock()
+                cb(true)
+                condition.lock()
+                if !state.pauseRequested || state.cancelled || state.criticalSection || Task.isCancelled {
+                    break
+                }
+            }
             condition.wait(until: Date(timeIntervalSinceNow: 0.1))
         }
         if !state.pauseRequested || state.cancelled || state.criticalSection {
-            setPausedLocked(false)
+            exitedCallback = setPausedLocked(false)
         }
-        if state.cancelled || Task.isCancelled { throw CancellationError() }
+        if state.cancelled || Task.isCancelled { shouldThrow = true }
+        condition.unlock()
+        exitedCallback?(false)
+        if shouldThrow { throw CancellationError() }
     }
 
     func checkpointAsync() async throws {
@@ -100,22 +131,31 @@ final class MigrationTaskControl: @unchecked Sendable {
     }
 
     private func shouldWaitForPause() -> Bool {
-        condition.lock(); defer { condition.unlock() }
+        let waiting: Bool
+        let callback: (@Sendable (Bool) -> Void)?
+        condition.lock()
         if !state.pauseRequested || state.cancelled || state.criticalSection {
-            setPausedLocked(false)
-            return false
+            callback = setPausedLocked(false)
+            waiting = false
+        } else {
+            callback = setPausedLocked(true)
+            waiting = true
         }
-        setPausedLocked(true)
-        return true
+        condition.unlock()
+        callback?(waiting)
+        return waiting
     }
 
     func setCriticalSection(_ value: Bool) {
-        condition.lock(); defer { condition.unlock() }
+        var callback: (@Sendable (Bool) -> Void)?
+        condition.lock()
         state.criticalSection = value
         if value {
-            setPausedLocked(false)
+            callback = setPausedLocked(false)
             condition.broadcast()
         }
+        condition.unlock()
+        callback?(false)
     }
 }
 

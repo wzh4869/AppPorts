@@ -427,6 +427,58 @@ struct DataTransferProgressTests {
         try Data().write(to: root.appendingPathComponent("empty"))
         return root
     }
+
+    @Test func smoothedCopyETAGatesOnThreeSecondsActivityAndResetsOnStageChange() {
+        let clock = ProgressClock()
+        let progress = DataTransferProgress(clock: { clock.now })
+        let total: Int64 = 1_000_000_000
+
+        // Start copying: before 3 seconds elapsed, ETA stays hidden.
+        progress.update(.init(copiedBytes: 0, totalBytes: total, currentFile: "a"))
+        clock.advance(1.0)
+        progress.update(.init(copiedBytes: 100_000_000, totalBytes: total, currentFile: "a"))
+        #expect(progress.snapshot().estimatedCopyRemainingSeconds == nil)
+
+        clock.advance(1.0)
+        progress.update(.init(copiedBytes: 200_000_000, totalBytes: total, currentFile: "b"))
+        #expect(progress.snapshot().estimatedCopyRemainingSeconds == nil)
+
+        // At 3 seconds with consistent 100 MB/s throughput, ETA becomes visible (~7s remaining).
+        clock.advance(1.0)
+        progress.update(.init(copiedBytes: 300_000_000, totalBytes: total, currentFile: "c"))
+        let firstETA = progress.snapshot().estimatedCopyRemainingSeconds
+        #expect(firstETA != nil)
+        if let firstETA {
+            #expect(firstETA > 5 && firstETA < 9)
+        }
+
+        // Smooths sudden spike instead of jumping wildly.
+        clock.advance(1.0)
+        progress.update(.init(copiedBytes: 500_000_000, totalBytes: total, currentFile: "d"))
+        let smoothedRate = progress.snapshot().smoothedCopyBytesPerSecond ?? 0
+        #expect(smoothedRate > 110_000_000 && smoothedRate < 150_000_000)
+
+        // Hidden after 3s of no progress activity.
+        clock.advance(3.1)
+        #expect(progress.snapshot().estimatedCopyRemainingSeconds == nil)
+
+        // Resets on stage transition.
+        progress.begin(.verifying)
+        #expect(progress.snapshot().smoothedCopyBytesPerSecond == nil)
+        #expect(progress.snapshot().estimatedCopyRemainingSeconds == nil)
+    }
+
+    @Test func formatEstimatedRemainingUsesExpectedBuckets() {
+        let previous = LanguageManager.shared.language
+        defer { LanguageManager.shared.language = previous }
+        LanguageManager.shared.language = "zh-Hans"
+
+        #expect(DataTransferProgress.formatEstimatedRemaining(25) == "复制阶段预计剩余不足 1 分钟")
+        #expect(DataTransferProgress.formatEstimatedRemaining(180) == "复制阶段预计剩余约 3 分钟")
+        #expect(DataTransferProgress.formatEstimatedRemaining(7_200) == "复制阶段预计剩余约 2 小时")
+        #expect(DataTransferProgress.formatEstimatedRemaining(8_100) == "复制阶段预计剩余约 2 小时 15 分钟")
+        #expect(DataTransferProgress.formatEstimatedRemaining(90_000) == "复制阶段预计剩余超过 24 小时")
+    }
 }
 
 private final class ProgressClock: @unchecked Sendable {

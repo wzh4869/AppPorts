@@ -409,6 +409,26 @@ struct MountMigrationPreflightTests {
         #expect(loaded?.readMBPerSecond == 35)
     }
 
+    @Test("预检确认框在提供测速耗时估算时展示时钟条目")
+    func readyGuidanceShowsOptionalEstimatedTransferDurationBullet() {
+        let route = BackingRouteDecision(strategy: .apfsSubvolume, reason: .defaultAPFS, warnings: [])
+        let outcome = MountMigrationPreflight.Outcome.ready(availableBytes: 50_000_000_000, route: route)
+        let estimateText = "按上次测速，迁移与校验预计约 3～5 分钟"
+
+        let withEstimate = MountMigrationGuidance.make(
+            outcome: outcome,
+            appName: "WeChat",
+            dataSize: "2.5 GB",
+            sourcePath: "~/Library/Containers/com.tencent.xinWeChat",
+            destinationPath: destination.path,
+            estimatedTransferDurationText: estimateText
+        )
+        #expect(withEstimate.bullets.contains { $0.icon == "clock" && $0.text == estimateText })
+
+        let withoutEstimate = makeGuidance(outcome)
+        #expect(!withoutEstimate.bullets.contains { $0.icon == "clock" })
+    }
+
     // MARK: 辅助
 
     private func makeGuidance(_ outcome: MountMigrationPreflight.Outcome) -> MountMigrationGuidance {

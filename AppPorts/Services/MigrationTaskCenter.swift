@@ -220,20 +220,24 @@ final class MigrationTaskCenter: ObservableObject {
     @Published var detailID: UUID?
     @Published var showsList = false
     @Published var recoveryJobID: UUID?
+    @Published private(set) var isPreventingSystemSleep = false
     private let maximumConcurrentJobs = 3
     private let historyStore: MigrationTaskHistoryStore
     private let operationState: AppOperationState
     private let makeOperationLock: @Sendable () -> OperationLock
     private let notificationService: MigrationNotificationService?
+    private let sleepPrevention: any SleepPreventionManaging
 
     init(historyStore: MigrationTaskHistoryStore = MigrationTaskHistoryStore(),
          operationState: AppOperationState? = nil,
          makeOperationLock: @escaping @Sendable () -> OperationLock = { OperationLock() },
-         notificationService: MigrationNotificationService? = nil) {
+         notificationService: MigrationNotificationService? = nil,
+         sleepPrevention: (any SleepPreventionManaging)? = nil) {
         self.historyStore = historyStore
         self.operationState = operationState ?? .shared
         self.makeOperationLock = makeOperationLock
         self.notificationService = notificationService
+        self.sleepPrevention = sleepPrevention ?? SystemSleepPreventionController()
         jobs = historyStore.load().map { entry in
             let job = MigrationJob(id: entry.id, title: entry.title, category: entry.category,
                                    resources: entry.resources, startedAt: entry.startedAt, observedKey: entry.observedKey)
@@ -404,6 +408,7 @@ final class MigrationTaskCenter: ObservableObject {
 
     func pause(_ ids: Set<UUID>) {
         for job in jobs where ids.contains(job.id) && job.supportsExecutionControls && !job.status.isFinished { job.control.pause() }
+        updateSleepAssertion()
         objectWillChange.send()
         persistHistory()
     }
@@ -411,6 +416,7 @@ final class MigrationTaskCenter: ObservableObject {
     func resume(_ ids: Set<UUID>) {
         for job in jobs where ids.contains(job.id) && job.supportsExecutionControls && !job.status.isFinished { job.control.resume() }
         scheduleRunnableJobs()
+        updateSleepAssertion()
         objectWillChange.send()
         persistHistory()
     }
@@ -440,6 +446,7 @@ final class MigrationTaskCenter: ObservableObject {
             completion()
         }
         scheduleRunnableJobs()
+        updateSleepAssertion()
         publishCount()
     }
 
@@ -465,6 +472,7 @@ final class MigrationTaskCenter: ObservableObject {
 
     func schedule() {
         if scheduleRunnableJobs() {
+            updateSleepAssertion()
             objectWillChange.send()
             persistHistory()
         }
@@ -484,6 +492,11 @@ final class MigrationTaskCenter: ObservableObject {
             didStart = true
             active.append(job)
             let control = job.control
+            control.onPauseStateChanged = { [weak self] _ in
+                Task { @MainActor in
+                    self?.updateSleepAssertion()
+                }
+            }
             let progress = job.progress
             let preflight = job.preflight
             let makeOperationLock = self.makeOperationLock
@@ -519,6 +532,32 @@ final class MigrationTaskCenter: ObservableObject {
             }
         }
         return didStart
+    }
+
+    func updateSleepAssertion() {
+        let shouldPrevent = jobs.contains { job in
+            job.status == .running && job.supportsExecutionControls && !job.control.snapshot().paused
+        }
+        if shouldPrevent {
+            if !sleepPrevention.isActive {
+                sleepPrevention.begin(reason: "AppPorts migration task in progress")
+            }
+            if !isPreventingSystemSleep {
+                isPreventingSystemSleep = true
+            }
+        } else {
+            if sleepPrevention.isActive {
+                sleepPrevention.end()
+            }
+            if isPreventingSystemSleep {
+                isPreventingSystemSleep = false
+            }
+        }
+    }
+
+    func releaseSleepAssertionForExit() {
+        sleepPrevention.end()
+        isPreventingSystemSleep = false
     }
 
     private func finish(_ job: MigrationJob, result: Result<String?, Error>) {
@@ -580,6 +619,7 @@ final class MigrationTaskCenter: ObservableObject {
         let finishedUptime = ProcessInfo.processInfo.systemUptime
         job.finishedAt = finishedUptime
         job.restoredPaused = false
+        job.control.onPauseStateChanged = nil
         job.control.resume(at: finishedUptime)
         job.worker = nil
         job.preflight = nil
@@ -606,6 +646,7 @@ final class MigrationTaskCenter: ObservableObject {
     }
 
     private func publishCount() {
+        updateSleepAssertion()
         operationState.setMigrationCount(jobs.filter { !$0.status.isFinished && $0.supportsExecutionControls }.count)
         persistHistory()
         objectWillChange.send()

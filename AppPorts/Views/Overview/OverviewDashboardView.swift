@@ -2227,12 +2227,13 @@ struct OverviewDashboardView: View {
     private func speedBenchmarkRow(drive: OverviewDashboardModel.DriveSnapshot, driveURL: URL) -> some View {
         let sampleLabel = ExternalDriveSpeedBenchmark.sampleSizeLabel(for: drive.fileSystem)
         let cached = model.currentBenchmarkResult(for: driveURL, suppressVolumeAccess: isTargetSuppressed)
+        let rating = cached?.speedRating(isNetworkFileSystem: drive.fileSystem?.isNetworkFileSystem == true)
         let detailText: String = {
-            if let cached {
+            if let cached, let rating {
                 return String(
-                    format: "上次测速：%@ · 按需测速（%@ 临时文件），不后台占用硬盘".localized,
-                    cached.formattedRelativeAge(),
-                    sampleLabel
+                    format: "%@ · 上次测速：%@".localized,
+                    rating.summary,
+                    cached.formattedRelativeAge()
                 )
             }
             return String(format: "按需测速（%@ 临时文件），不后台占用硬盘".localized, sampleLabel)
@@ -2245,6 +2246,7 @@ struct OverviewDashboardView: View {
                 Text(detailText)
                     .font(.system(size: 12))
                     .foregroundStyle(.secondary)
+                    .lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -2260,6 +2262,22 @@ struct OverviewDashboardView: View {
                     }
                     .buttonStyle(.bordered)
                 } else {
+                    if let rating {
+                        let tint: Color = {
+                            switch rating.tier {
+                            case .veryFast: return .green
+                            case .fast: return .accentColor
+                            case .moderate: return .secondary
+                            case .slow: return .orange
+                            }
+                        }()
+                        Text(rating.badgeTitle)
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(tint)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(tint.opacity(0.12), in: Capsule())
+                    }
                     Text(cached?.formattedSummary ?? "尚未测试".localized)
                         .font(.system(size: 13, weight: cached == nil ? .regular : .medium))
                         .foregroundStyle(cached == nil ? .secondary : .primary)

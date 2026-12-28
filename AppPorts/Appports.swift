@@ -133,6 +133,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        MigrationTaskCenter.shared.releaseSleepAssertionForExit()
         MigrationTaskCenter.shared.saveHistoryForExit()
         AppLogger.shared.flush()
     }

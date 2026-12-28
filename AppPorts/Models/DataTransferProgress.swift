@@ -80,6 +80,7 @@ final class DataTransferProgress: @unchecked Sendable {
         var copiedBytes: Int64 = 0
         var totalBytes: Int64 = 0
         var copyBytesPerSecond: Double?
+        var smoothedCopyBytesPerSecond: Double? = nil
         // Weighted whole-operation progress. A scan or signature check before
         // copying cannot jump into the post-copy verification part of the bar.
         var unitFraction: Double = 0
@@ -134,6 +135,41 @@ final class DataTransferProgress: @unchecked Sendable {
             guard stage == .copying, activityAge < 3 else { return nil }
             return copyBytesPerSecond
         }
+
+        var estimatedCopyRemainingSeconds: TimeInterval? {
+            guard stage == .copying,
+                  totalBytes > 0,
+                  copiedBytes > 0,
+                  copiedBytes < totalBytes,
+                  stageElapsed >= 3,
+                  activityAge < 3,
+                  let rate = smoothedCopyBytesPerSecond ?? copyBytesPerSecond,
+                  rate >= 1_024 else {
+                return nil
+            }
+            return Double(totalBytes - copiedBytes) / rate
+        }
+    }
+
+    static func formatEstimatedRemaining(_ seconds: TimeInterval) -> String {
+        let clamped = max(0, seconds)
+        if clamped < 60 {
+            return "复制阶段预计剩余不足 1 分钟".localized
+        }
+        if clamped < 3_600 {
+            let minutes = max(1, Int((clamped / 60).rounded()))
+            return String(format: "复制阶段预计剩余约 %d 分钟".localized, minutes)
+        }
+        if clamped <= 86_400 {
+            let totalMinutes = Int((clamped / 60).rounded())
+            let hours = totalMinutes / 60
+            let mins = totalMinutes % 60
+            if mins == 0 {
+                return String(format: "复制阶段预计剩余约 %d 小时".localized, hours)
+            }
+            return String(format: "复制阶段预计剩余约 %d 小时 %d 分钟".localized, hours, mins)
+        }
+        return "复制阶段预计剩余超过 24 小时".localized
     }
 
     private let lock = NSLock()
@@ -285,8 +321,20 @@ final class DataTransferProgress: @unchecked Sendable {
             rateSampleTime = now
             rateSampleBytes = bytes
             state.copyBytesPerSecond = nil
+            state.smoothedCopyBytesPerSecond = nil
         } else if now - rateSampleTime >= 0.5 {
-            state.copyBytesPerSecond = Double(bytes - rateSampleBytes) / (now - rateSampleTime)
+            let interval = now - rateSampleTime
+            let instantRate = Double(bytes - rateSampleBytes) / interval
+            state.copyBytesPerSecond = instantRate
+            if let previous = state.smoothedCopyBytesPerSecond {
+                state.smoothedCopyBytesPerSecond = 0.25 * instantRate + 0.75 * previous
+            } else {
+                let stageElapsed = max(0.5, now - state.stageStartedAt)
+                let cumulativeRate = Double(bytes) / stageElapsed
+                state.smoothedCopyBytesPerSecond = instantRate > 0
+                    ? (0.5 * instantRate + 0.5 * cumulativeRate)
+                    : cumulativeRate
+            }
             rateSampleTime = now
             rateSampleBytes = bytes
         }
@@ -380,6 +428,7 @@ final class DataTransferProgress: @unchecked Sendable {
         state.expectedItems = 0
         state.readBytes = 0
         state.copyBytesPerSecond = nil
+        state.smoothedCopyBytesPerSecond = nil
         rateSampleTime = now
         rateSampleBytes = stage == .copying ? 0 : state.copiedBytes
         if stage == .copying {

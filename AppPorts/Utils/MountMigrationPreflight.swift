@@ -303,7 +303,8 @@ struct MountMigrationGuidance: Equatable {
         appName: String,
         dataSize: String?,
         sourcePath: String,
-        destinationPath: String?
+        destinationPath: String?,
+        estimatedTransferDurationText: String? = nil
     ) -> MountMigrationGuidance {
         let destinationName = destinationPath.map(driveName(for:)) ?? ""
         let paths = String(format: "数据目录：%@\n外部存储：%@".localized, sourcePath, destinationPath ?? "—")
@@ -318,6 +319,9 @@ struct MountMigrationGuidance: Equatable {
             var bullets: [Bullet] = []
             if let dataSize {
                 bullets.append(Bullet(icon: "internaldrive", text: String(format: "本机将释放约 %@ 空间".localized, dataSize)))
+            }
+            if let estimatedTransferDurationText, !estimatedTransferDurationText.isEmpty {
+                bullets.append(Bullet(icon: "clock", text: estimatedTransferDurationText))
             }
             bullets.append(Bullet(icon: "checkmark.shield", text: "不会抹掉或重新分区外部存储，盘上现有文件保持不变".localized))
             if strategy.engineKind == .sparseBundle {
