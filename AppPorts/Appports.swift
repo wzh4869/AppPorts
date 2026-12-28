@@ -29,6 +29,7 @@ import Combine
 class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var aboutWindowController = AboutWindowController.shared
     fileprivate static weak var mainWindow: NSWindow?
+    private var offlineDriveObserver: NSObjectProtocol?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         BackingEngineWiring.registerRuntimeDefaults()
@@ -139,6 +140,26 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         MigrationNotificationService.shared.configureDelegate()
         MigrationNotificationService.shared.refreshAuthorizationStatus()
+        OfflineLaunchReconnectMonitor.shared.start()
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            if let coldStartRecord = OfflineLaunchStore.shared.consumeLatestOpenRequest() {
+                PendingOfflineDriveFocusStore.shared.enqueue(coldStartRecord)
+            }
+            offlineDriveObserver = DistributedNotificationCenter.default().addObserver(
+                forName: OfflineLaunchStore.openAppPortsNotificationName,
+                object: nil,
+                queue: .main
+            ) { _ in
+                Task { @MainActor in
+                    NSApp.activate(ignoringOtherApps: true)
+                    AppDelegate.bringMainWindowToFront()
+                    if let record = OfflineLaunchStore.shared.consumeLatestOpenRequest() {
+                        PendingOfflineDriveFocusStore.shared.enqueue(record)
+                    }
+                    NotificationCenter.default.post(name: .appPortsOpenOverviewForDrive, object: nil)
+                }
+            }
+        }
         AppUpdateInstaller.acknowledgeLaunch()
         ShipItTaskObserver.shared.start()
         AppLibraryAgentSync.shared.selectionDidChange()

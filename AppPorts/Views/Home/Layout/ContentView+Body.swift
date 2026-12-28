@@ -70,6 +70,9 @@ extension ContentView {
                 }
             }
             refreshMASGuidance()
+            if let pendingOffline = PendingOfflineDriveFocusStore.shared.consume() {
+                focusOverview(for: pendingOffline)
+            }
             // Restoring a different drive already schedules the initial scan in onChange.
             if previousDrive == externalDriveURL {
                 scanBothApps()
@@ -117,6 +120,15 @@ extension ContentView {
         ) { _ in
             mainTab = .apps
             scanBothApps()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: .appPortsOpenOverviewForDrive)
+                .receive(on: RunLoop.main)
+        ) { _ in
+            mainTab = .overview
+            if let pendingOffline = PendingOfflineDriveFocusStore.shared.consume() {
+                focusOverview(for: pendingOffline)
+            }
         }
         .onReceive(
             NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)

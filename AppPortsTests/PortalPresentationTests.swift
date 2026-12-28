@@ -144,6 +144,29 @@ final class PortalPresentationTests: XCTestCase {
         }
     }
 
+    func testFormatVersionAndTargetStorageMetadataForPhysicalAndImagePortals() throws {
+        XCTAssertEqual(PortalPresentation.formatVersion, 9)
+        try withFixture { source, destination in
+            try writePlist(["CFBundleIdentifier": "org.example.app"], to: source.appendingPathComponent("Info.plist"))
+            _ = try PortalPresentation.write(from: source, to: destination)
+            let physical = try readPlist(destination.appendingPathComponent("Info.plist"))
+            XCTAssertEqual(physical[PortalPresentation.versionKey] as? Int, 9)
+            XCTAssertEqual(physical[OfflineLaunchStore.targetStorageKindInfoKey] as? String, OfflineLaunchStorageKind.externalDisk.rawValue)
+            XCTAssertFalse((physical[OfflineLaunchStore.targetDriveNameInfoKey] as? String ?? "").isEmpty)
+            XCTAssertNil(physical[PortalImageLaunchPreparation.helperKey])
+
+            var imageRecord = AppLibraryImageService.Record(
+                imageURL: URL(fileURLWithPath: "/Volumes/NAS/MyAppLibrary.sparsebundle")
+            )
+            imageRecord.libraryPath = "/Volumes/MyAppLibrary/Apps"
+            let metadata = PortalImageLaunchPreparation.Metadata(helperPath: "/Applications/AppPorts.app/Contents/MacOS/AppPorts", image: imageRecord)
+            _ = try PortalPresentation.write(from: source, to: destination, launchPreparation: metadata)
+            let imagePortal = try readPlist(destination.appendingPathComponent("Info.plist"))
+            XCTAssertEqual(imagePortal[OfflineLaunchStore.targetStorageKindInfoKey] as? String, OfflineLaunchStorageKind.appLibraryImage.rawValue)
+            XCTAssertEqual(imagePortal[OfflineLaunchStore.targetDriveNameInfoKey] as? String, "MyAppLibrary")
+        }
+    }
+
     private func withFixture(_ body: (URL, URL) throws -> Void) throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }

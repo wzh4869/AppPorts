@@ -250,6 +250,15 @@ extension MigrationNotificationService: UNUserNotificationCenterDelegate {
                 NSApp.activate(ignoringOtherApps: true)
                 AppDelegate.bringMainWindowToFront()
             }
+        } else if (userInfo["kind"] as? String) == OfflineLaunchReconnectMonitor.notificationKind {
+            let portalPath = userInfo[OfflineLaunchReconnectMonitor.portalPathUserInfoKey] as? String
+            let bundleIdentifier = userInfo[OfflineLaunchReconnectMonitor.bundleIdentifierUserInfoKey] as? String
+            Task { @MainActor in
+                OfflineLaunchReconnectMonitor.handleNotificationClick(
+                    portalPath: portalPath,
+                    bundleIdentifier: bundleIdentifier
+                )
+            }
         }
         completionHandler()
     }

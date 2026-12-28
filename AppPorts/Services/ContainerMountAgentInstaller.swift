@@ -559,6 +559,7 @@ enum ContainerMountAgentInstaller {
             notificationSession: notificationSession,
             flushNotificationIfSettled: false
         )
+        await OfflineLaunchReconnectMonitor.shared.checkAndNotify()
         if shouldRetireAgentAfterPass(store: .shared, adoption: adoption, ejectionResolved: ejection != nil) {
             // All filesystem work and journal writes are complete. Remove the
             // persisted definition before bootout can terminate this process.

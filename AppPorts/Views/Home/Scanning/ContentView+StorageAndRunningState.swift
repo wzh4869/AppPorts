@@ -30,6 +30,29 @@ extension ContentView {
         }
     }
 
+    func focusOverview(for record: OfflineLaunchRecord) {
+        mainTab = .overview
+        let drives = ExternalDriveRegistry.shared.drives
+        let matched: RegisteredExternalDrive? = {
+            if let uuid = record.volumeUUID?.trimmingCharacters(in: .whitespacesAndNewlines), !uuid.isEmpty,
+               let byUUID = drives.first(where: { $0.volumeUUID?.caseInsensitiveCompare(uuid) == .orderedSame }) {
+                return byUUID
+            }
+            let targetDrive = record.driveName.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !targetDrive.isEmpty,
+               let byName = drives.first(where: {
+                   $0.displayName.caseInsensitiveCompare(targetDrive) == .orderedSame
+                       || $0.url.lastPathComponent.caseInsensitiveCompare(targetDrive) == .orderedSame
+               }) {
+                return byName
+            }
+            return nil
+        }()
+        if let matched, matched.url.standardizedFileURL.path != externalDriveURL?.standardizedFileURL.path {
+            applyExternalDriveSelection(matched.url)
+        }
+    }
+
     func removeRegisteredExternalDrive(_ drive: RegisteredExternalDrive) {
         let wasActive = externalDriveURL.map { DiskEjectionController.standardizedPath($0.path) == drive.path } ?? false
         ExternalDriveRegistry.shared.remove(id: drive.id)

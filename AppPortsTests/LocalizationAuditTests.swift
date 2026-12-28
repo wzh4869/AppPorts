@@ -43,6 +43,11 @@ final class LocalizationAuditTests: XCTestCase {
         XCTAssertEqual(Set(PortalLocalizedStrings.translations.keys), [
             "外部存储未连接，请连接后重试。", "好", ApplicationLaunchGate.busyMessage,
             ApplicationLaunchGate.unavailableMessage, "无法打开应用", "系统未能完成启动，请重试。",
+            "无法打开「%@」",
+            "该应用位于外置盘「%@」，当前未连接。请接入该硬盘后重试。",
+            "该应用位于网络存储「%@」，当前未连接。请先连接该共享后重试。",
+            "该应用位于应用库映像「%@」，当前未挂载或所在存储未连接。请连接存储或打开 AppPorts 检查状态。",
+            "打开 AppPorts",
         ])
         for (key, translations) in PortalLocalizedStrings.translations {
             let entry = try XCTUnwrap(strings[key] as? [String: Any])

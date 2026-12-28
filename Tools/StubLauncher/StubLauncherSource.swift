@@ -18,6 +18,29 @@ enum DiskMissingStrings {
         (PortalLocalizedStrings.text("外部存储未连接，请连接后重试。"),
          PortalLocalizedStrings.text("好"))
     }
+
+    static func detailed(
+        appName: String,
+        driveName: String,
+        storageKind: OfflineLaunchStorageKind
+    ) -> (message: String, okButton: String, openButton: String) {
+        let header = String(format: PortalLocalizedStrings.text("无法打开「%@」"), appName)
+        let bodyKey: String
+        switch storageKind {
+        case .externalDisk:
+            bodyKey = "该应用位于外置盘「%@」，当前未连接。请接入该硬盘后重试。"
+        case .networkShare:
+            bodyKey = "该应用位于网络存储「%@」，当前未连接。请先连接该共享后重试。"
+        case .appLibraryImage:
+            bodyKey = "该应用位于应用库映像「%@」，当前未挂载或所在存储未连接。请连接存储或打开 AppPorts 检查状态。"
+        }
+        let body = String(format: PortalLocalizedStrings.text(bodyKey), driveName)
+        return (
+            message: header + "\n\n" + body,
+            okButton: PortalLocalizedStrings.text("好"),
+            openButton: PortalLocalizedStrings.text("打开 AppPorts")
+        )
+    }
 }
 
 final class AppDelegate: NSObject {
@@ -270,8 +293,142 @@ final class AppDelegate: NSObject {
     }
 
     func showExternalDiskMissing() {
-        let strings = DiskMissingStrings.current
-        showDialog(message: strings.message, button: strings.button)
+        let realPath = readRealAppPath()
+        let appName = resolvedPortalDisplayName()
+        let targetBundleID = (Bundle.main.object(forInfoDictionaryKey: "AppPortsTargetBundleIdentifier") as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let rawDriveName = (Bundle.main.object(forInfoDictionaryKey: OfflineLaunchStore.targetDriveNameInfoKey) as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let driveName: String? = (rawDriveName?.isEmpty == false ? rawDriveName : nil)
+            ?? OfflineLaunchStore.fallbackDriveName(fromRealAppPath: realPath)
+        let rawKind = Bundle.main.object(forInfoDictionaryKey: OfflineLaunchStore.targetStorageKindInfoKey) as? String
+        let storageKind: OfflineLaunchStorageKind = rawKind.flatMap(OfflineLaunchStorageKind.init(rawValue:))
+            ?? (Bundle.main.object(forInfoDictionaryKey: "AppPortsLaunchImageRecord") != nil ? .appLibraryImage : .externalDisk)
+        let volumeUUID = (Bundle.main.object(forInfoDictionaryKey: "AppPortsTargetVolumeUUID") as? String)?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        let recordToSave: OfflineLaunchRecord?
+        if !realPath.isEmpty, !targetBundleID.isEmpty {
+            let record = OfflineLaunchRecord(
+                portalPath: Bundle.main.bundleURL.path,
+                realAppPath: realPath,
+                appName: appName,
+                bundleIdentifier: targetBundleID,
+                driveName: driveName ?? "",
+                volumeUUID: volumeUUID?.isEmpty == false ? volumeUUID : nil,
+                storageKind: storageKind,
+                failedAt: Date(),
+                openAppPortsRequested: false
+            )
+            OfflineLaunchStore.shared.record(record)
+            recordToSave = record
+        } else {
+            recordToSave = nil
+        }
+
+        let appPortsURL = NSWorkspace.shared.urlForApplication(
+            withBundleIdentifier: OfflineLaunchStore.appPortsBundleIdentifier
+        )
+
+        if let driveName, !driveName.isEmpty, !appName.isEmpty {
+            let strings = DiskMissingStrings.detailed(
+                appName: appName,
+                driveName: driveName,
+                storageKind: storageKind
+            )
+            if let appPortsURL {
+                let clicked = showTwoButtonDialog(
+                    message: strings.message,
+                    secondaryButton: strings.openButton,
+                    defaultButton: strings.okButton
+                )
+                if clicked == strings.openButton {
+                    openAppPorts(at: appPortsURL, record: recordToSave)
+                }
+            } else {
+                showDialog(message: strings.message, button: strings.okButton)
+            }
+        } else {
+            let strings = DiskMissingStrings.current
+            if let appPortsURL {
+                let openTitle = PortalLocalizedStrings.text("打开 AppPorts")
+                let clicked = showTwoButtonDialog(
+                    message: strings.message,
+                    secondaryButton: openTitle,
+                    defaultButton: strings.button
+                )
+                if clicked == openTitle {
+                    openAppPorts(at: appPortsURL, record: recordToSave)
+                }
+            } else {
+                showDialog(message: strings.message, button: strings.button)
+            }
+        }
+    }
+
+    private func resolvedPortalDisplayName() -> String {
+        let info = Bundle.main.localizedInfoDictionary ?? [:]
+        let fallbackInfo = Bundle.main.infoDictionary ?? [:]
+        for key in ["CFBundleDisplayName", "CFBundleName"] {
+            if let value = (info[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty {
+                return value
+            }
+            if let value = (fallbackInfo[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !value.isEmpty {
+                return value
+            }
+        }
+        return Bundle.main.bundleURL.deletingPathExtension().lastPathComponent
+    }
+
+    private func openAppPorts(at appPortsURL: URL, record: OfflineLaunchRecord?) {
+        if var record {
+            record.openAppPortsRequested = true
+            OfflineLaunchStore.shared.record(record)
+        }
+        DistributedNotificationCenter.default().post(
+            name: OfflineLaunchStore.openAppPortsNotificationName,
+            object: nil
+        )
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        let semaphore = DispatchSemaphore(value: 0)
+        NSWorkspace.shared.openApplication(at: appPortsURL, configuration: configuration) { _, error in
+            if let error {
+                self.logger.error("Failed to open AppPorts: \(String(describing: error), privacy: .public)")
+            }
+            semaphore.signal()
+        }
+        _ = semaphore.wait(timeout: .now() + 5)
+    }
+
+    private func showTwoButtonDialog(message: String, secondaryButton: String, defaultButton: String) -> String? {
+        let script = "display dialog \(appleScriptLiteral(message)) "
+            + "buttons {\(appleScriptLiteral(secondaryButton)), \(appleScriptLiteral(defaultButton))} "
+            + "default button \(appleScriptLiteral(defaultButton)) with icon caution"
+        let proc = Process()
+        let stdout = Pipe()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        proc.arguments = ["-e", script]
+        proc.standardOutput = stdout
+        proc.standardError = FileHandle.nullDevice
+        do {
+            try proc.run()
+            let outputData = stdout.fileHandleForReading.readDataToEndOfFile()
+            proc.waitUntilExit()
+            guard proc.terminationStatus == 0,
+                  let text = String(data: outputData, encoding: .utf8) else {
+                return nil
+            }
+            let prefix = "button returned:"
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.hasPrefix(prefix) {
+                return String(trimmed.dropFirst(prefix.count))
+            }
+            return nil
+        } catch {
+            logger.error("Dialog helper failed: \(String(describing: error), privacy: .public)")
+            return nil
+        }
     }
 
     private func showDialog(message: String, button: String) {
