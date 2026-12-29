@@ -561,6 +561,10 @@ enum AppPortsEntryPoint {
         AppLibraryImageRecovery.runNetworkMountIfRequested()
         PortalImageLaunchPreparation.runIfRequested()
         MainWindowAppearance.applyOverlayScrollbarsIfAutomatic()
-        AppMoverApp.main()
+        if #available(macOS 13.0, *) {
+            AppMoverSingleWindowApp.main()
+        } else {
+            AppMoverApp.main()
+        }
     }
 }
