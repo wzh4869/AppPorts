@@ -51,6 +51,21 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
+    func application(_ application: NSApplication, open urls: [URL]) {
+        var collected: [URL] = []
+        var seen = Set<String>()
+        for url in urls {
+            for fileURL in FinderMigrationServiceProvider.extractFileURLs(fromAppPortsURL: url) {
+                let path = DiskEjectionController.standardizedPath(fileURL.path)
+                if seen.insert(path).inserted {
+                    collected.append(fileURL)
+                }
+            }
+        }
+        guard !collected.isEmpty else { return }
+        FinderMigrationServiceProvider.enqueueIncomingFileURLs(collected, source: "finder-sync")
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         AppLogger.shared.logContext("应用收到退出请求", details: [
             ("update_allows_termination", String(AppUpdateController.shared.allowsTermination)),
@@ -233,6 +248,7 @@ struct AppMoverApp: App {
 
         }
         .windowStyle(HiddenTitleBarWindowStyle())
+        .handlesExternalEvents(matching: Set<String>())
         .commands {
             CommandGroup(replacing: .newItem) {}
             // 原有的关于菜单

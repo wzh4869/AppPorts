@@ -66,6 +66,58 @@ final class FinderMigrationServiceProvider: NSObject {
         return collected
     }
 
+    static func makeMigrationURL(for fileURLs: [URL]) -> URL? {
+        var seen = Set<String>()
+        var items: [URLQueryItem] = []
+        for raw in fileURLs where raw.isFileURL {
+            let standardized = raw.standardizedFileURL
+            let path = DiskEjectionController.standardizedPath(standardized.path)
+            guard path.hasPrefix("/"), seen.insert(path).inserted else { continue }
+            items.append(URLQueryItem(name: "path", value: path))
+        }
+        guard !items.isEmpty else { return nil }
+        var components = URLComponents()
+        components.scheme = "appports"
+        components.host = "migrate"
+        components.queryItems = items
+        return components.url
+    }
+
+    static func extractFileURLs(fromAppPortsURL url: URL) -> [URL] {
+        guard url.scheme?.lowercased() == "appports",
+              url.host?.lowercased() == "migrate",
+              let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              let queryItems = components.queryItems else {
+            return []
+        }
+        var collected: [URL] = []
+        var seen = Set<String>()
+        for item in queryItems where item.name == "path" {
+            guard let rawPath = item.value, rawPath.hasPrefix("/") else { continue }
+            let standardized = URL(fileURLWithPath: rawPath).standardizedFileURL
+            let path = DiskEjectionController.standardizedPath(standardized.path)
+            guard path.hasPrefix("/"), seen.insert(path).inserted else { continue }
+            collected.append(standardized)
+        }
+        return collected
+    }
+
+    @MainActor
+    static func enqueueIncomingFileURLs(_ urls: [URL], source: String) {
+        guard !urls.isEmpty else { return }
+        AppLogger.shared.logContext(
+            "收到访达右键迁移请求",
+            details: [
+                ("source", source),
+                ("item_count", String(urls.count))
+            ]
+        )
+        PendingFinderMigrationStore.shared.enqueue(urls)
+        NSApp.activate(ignoringOtherApps: true)
+        AppDelegate.bringMainWindowToFront()
+        NotificationCenter.default.post(name: .appPortsIncomingFinderMigration, object: nil)
+    }
+
     @objc func migrateItemsFromFinderService(
         _ pboard: NSPasteboard,
         userData: String?,
@@ -76,15 +128,8 @@ final class FinderMigrationServiceProvider: NSObject {
             error.pointee = "未检测到可迁移的应用或文件夹。".localized as NSString
             return
         }
-        AppLogger.shared.logContext(
-            "收到访达右键迁移请求",
-            details: [("item_count", String(urls.count))]
-        )
         Task { @MainActor in
-            PendingFinderMigrationStore.shared.enqueue(urls)
-            NSApp.activate(ignoringOtherApps: true)
-            AppDelegate.bringMainWindowToFront()
-            NotificationCenter.default.post(name: .appPortsIncomingFinderMigration, object: nil)
+            Self.enqueueIncomingFileURLs(urls, source: "nsservices")
         }
     }
 }

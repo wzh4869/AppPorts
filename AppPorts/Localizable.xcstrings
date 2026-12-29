@@ -324363,6 +324363,828 @@
           }
         }
       }
+    },
+    "在访达右键一级菜单显示「迁往外置盘」" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إظهار «النقل إلى القرص الخارجي» في القائمة الرئيسية لـ Finder"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠎⠓⠕⠺ ⠦⠠⠍⠊⠛⠗⠁⠞⠑ ⠞⠕ ⠠⠑⠭⠞⠑⠗⠝⠁⠇ ⠠⠙⠗⠊⠧⠑⠴ ⠊⠝ ⠠⠋⠊⠝⠙⠑⠗’⠎ ⠞⠕⠏⠤⠇⠑⠧⠑⠇ ⠍⠑⠝⠥"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Auf externes Laufwerk verschieben“ direkt im Finder-Menü anzeigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show “Migrate to External Drive” in Finder’s top-level menu"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Montri “Migrigi al ekstera disko” en la ĉefa menuo de Finder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar «Migrar al disco externo» en el menú principal del Finder"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher « Migrer vers le disque externe » dans le menu principal du Finder"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder के शीर्ष मेनू में “बाहरी ड्राइव पर ले जाएँ” दिखाएँ"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tampilkan “Migrasi ke Drive Eksternal” di menu utama Finder"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostra «Migra su disco esterno» nel menu principale del Finder"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder の右クリック第 1 階層に「外部ドライブへ移行」を表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder 오른쪽 클릭 상위 메뉴에 ‘외장 드라이브로 이전’ 표시"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘Naar externe schijf verplaatsen’ direct in Finder-menu tonen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pokaż „Przenieś na dysk zewnętrzny” w głównym menu Findera"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar «Migrar para disco externo» no menu principal do Finder"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показывать «Перенести на внешний диск» в верхнем меню Finder"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แสดง “ย้ายไปยังไดรฟ์ภายนอก” ในเมนูระดับบนของ Finder"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder üst düzey menüsünde “Harici Diske Taşı” öğesini göster"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hiện «Chuyển sang ổ ngoài» ngay trong menu chính của Finder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在访达右键一级菜单显示「迁往外置盘」"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Finder 右鍵第一層選單顯示「移轉至外接磁碟」"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在訪達右鍵一級菜單顯示「遷往外置盤」"
+          }
+        }
+      }
+    },
+    "开启后，在访达右键本地应用或文件夹时直接显示带图标的快捷入口，一键进入 AppPorts 总览校验并确认迁移。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عند التفعيل، يظهر عند النقر بالزر الأيمن على التطبيقات أو المجلدات المحلية في Finder اختصار بأيقونة AppPorts للتحقق والتأكيد."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠺⠓⠑⠝ ⠑⠝⠁⠃⠇⠑⠙⠂ ⠗⠊⠛⠓⠞⠤⠉⠇⠊⠉⠅⠊⠝⠛ ⠇⠕⠉⠁⠇ ⠁⠏⠏⠎ ⠕⠗ ⠋⠕⠇⠙⠑⠗⠎ ⠊⠝ ⠠⠋⠊⠝⠙⠑⠗ ⠎⠓⠕⠺⠎ ⠁ ⠞⠕⠏⠤⠇⠑⠧⠑⠇ ⠊⠞⠑⠍ ⠺⠊⠞⠓ ⠞⠓⠑ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠊⠉⠕⠝ ⠞⠓⠁⠞ ⠕⠏⠑⠝⠎ ⠠⠕⠧⠑⠗⠧⠊⠑⠺ ⠋⠕⠗ ⠧⠁⠇⠊⠙⠁⠞⠊⠕⠝ ⠁⠝⠙ ⠉⠕⠝⠋⠊⠗⠍⠁⠞⠊⠕⠝⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeigt beim Rechtsklick auf lokale Apps oder Ordner im Finder einen direkten Eintrag mit AppPorts-Symbol zum Prüfen und Bestätigen an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When enabled, right-clicking local apps or folders in Finder shows a top-level item with the AppPorts icon that opens Overview for validation and confirmation."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiam ebligita, dekstra klako sur lokaj aplikaĵoj aŭ dosierujoj en Finder montras ŝparvojon kun ikono de AppPorts por kontrolo kaj konfirmo."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Al activarlo, hacer clic derecho en apps o carpetas locales del Finder muestra un acceso directo con el icono de AppPorts para validar y confirmar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une fois activé, le clic droit sur une app ou un dossier local dans le Finder affiche un accès direct avec l’icône AppPorts pour vérifier et confirmer."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चालू करने पर Finder में स्थानीय ऐप्स या फ़ोल्डर पर राइट-क्लिक करने पर AppPorts आइकन के साथ सीधा शॉर्टकट दिखता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saat aktif, klik kanan aplikasi atau folder lokal di Finder menampilkan pintasan berikon AppPorts untuk validasi dan konfirmasi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se attivo, il clic destro su app o cartelle locali nel Finder mostra una voce con l’icona di AppPorts per verificare e confermare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有効にすると、Finder でローカルのアプリやフォルダーを右クリックした際、アイコン付きのショートカットが直接表示され、AppPorts の概要で検証・確認できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "켜면 Finder에서 로컬 앱이나 폴더를 오른쪽 클릭할 때 AppPorts 아이콘이 포함된 항목이 바로 표시되어 개요에서 확인 후 이전할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toont bij rechtsklikken op lokale apps of mappen in Finder direct een item met AppPorts-icoon om te controleren en te bevestigen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Po włączeniu kliknięcie prawym przyciskiem lokalnych aplikacji lub folderów w Finderze pokazuje skrót z ikoną AppPorts do weryfikacji."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando ativado, clicar com o botão direito em apps ou pastas locais no Finder mostra um atalho com o ícone do AppPorts para validar e confirmar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "При включении правый клик по локальным приложениям или папкам в Finder показывает пункт со значком AppPorts для проверки и подтверждения."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เมื่อเปิดใช้ การคลิกขวาที่แอปหรือโฟลเดอร์ในเครื่องบน Finder จะแสดงทางลัดพร้อมไอคอน AppPorts เพื่อตรวจสอบและยืนยัน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etkinleştirildiğinde, Finder’da yerel uygulamalara veya klasörlere sağ tıkladığınızda doğrulama için AppPorts simgeli kısayol görünür."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khi bật, nhấp chuột phải vào ứng dụng hoặc thư mục cục bộ trong Finder sẽ hiện mục có biểu tượng AppPorts để kiểm tra và xác nhận."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开启后，在访达右键本地应用或文件夹时直接显示带图标的快捷入口，一键进入 AppPorts 总览校验并确认迁移。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，在 Finder 右鍵本機應用程式或資料夾時直接顯示帶圖示的捷徑，一鍵進入 AppPorts 總覽驗證並確認移轉。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟後，在訪達右鍵本機應詠或文件夾時直接顯示帶圖標的快捷入口，一鍵進入 AppPorts 總覽校驗並確認遷迻。"
+          }
+        }
+      }
+    },
+    "当前运行环境未包含访达扩展组件，请从正式安装的 AppPorts 打开。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يتضمن هذا الإصدار ملحق Finder. افتح تطبيق AppPorts المثبّت لتفعيله."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠞⠓⠑ ⠠⠋⠊⠝⠙⠑⠗ ⠑⠭⠞⠑⠝⠎⠊⠕⠝ ⠊⠎ ⠝⠕⠞ ⠊⠝⠉⠇⠥⠙⠑⠙ ⠊⠝ ⠞⠓⠊⠎ ⠃⠥⠊⠇⠙⠲ ⠠⠕⠏⠑⠝ ⠞⠓⠑ ⠊⠝⠎⠞⠁⠇⠇⠑⠙ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠁⠏⠏ ⠞⠕ ⠑⠝⠁⠃⠇⠑ ⠊⠞⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Build enthält keine Finder-Erweiterung. Öffnen Sie die installierte AppPorts-App, um sie zu aktivieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Finder extension is not included in this build. Open the installed AppPorts app to enable it."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĉi tiu konstruo ne enhavas la Finder-etendaĵon. Malfermu la instalitan AppPorts por ebligi ĝin."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta compilación no incluye la extensión del Finder. Abre la app instalada de AppPorts para activarla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette version ne contient pas l’extension du Finder. Ouvrez l’application AppPorts installée pour l’activer."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "इस बिल्ड में Finder एक्सटेंशन शामिल नहीं है। इसे चालू करने के लिए इंस्टॉल किया गया AppPorts ऐप खोलें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Build ini tidak menyertakan ekstensi Finder. Buka aplikasi AppPorts yang terpasang untuk mengaktifkannya."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa build non include l’estensione del Finder. Apri l’app AppPorts installata per attivarla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この実行環境には Finder 機能拡張が含まれていません。インストール済みの AppPorts から開いてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "현재 실행 환경에는 Finder 확장 프로그램이 포함되어 있지 않습니다. 설치된 AppPorts 앱에서 열어 활성화하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze build bevat geen Finder-extensie. Open de geïnstalleerde AppPorts-app om deze in te schakelen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta kompilacja nie zawiera rozszerzenia Findera. Otwórz zainstalowaną aplikację AppPorts, aby je włączyć."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta compilação não inclui a extensão do Finder. Abra a app AppPorts instalada para a ativar."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эта сборка не содержит расширение Finder. Откройте установленное приложение AppPorts для включения."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บิลด์นี้ไม่มีส่วนขยาย Finder โปรดเปิดจากแอป AppPorts ที่ติดตั้งไว้เพื่อเปิดใช้งาน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu yapıda Finder uzantısı bulunmuyor. Etkinleştirmek için yüklü AppPorts uygulamasını açın."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bản chạy này không bao gồm tiện ích Finder. Hãy mở ứng dụng AppPorts đã cài đặt để bật."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前运行环境未包含访达扩展组件，请从正式安装的 AppPorts 打开。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "目前執行環境未包含 Finder 延伸功能元件，請從正式安裝的 AppPorts 開啟。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當前運行環境未包含訪達擴展組件，請從正式安裝的 AppPorts 打開。"
+          }
+        }
+      }
+    },
+    "打开系统扩展设置" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فتح إعدادات الملحقات"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠕⠏⠑⠝ ⠠⠑⠭⠞⠑⠝⠎⠊⠕⠝ ⠠⠎⠑⠞⠞⠊⠝⠛⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erweiterungseinstellungen öffnen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Extension Settings"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Malfermi etendaĵagordojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir ajustes de extensiones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir les réglages d’extensions"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक्सटेंशन सेटिंग्स खोलें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buka Pengaturan Ekstensi"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apri impostazioni estensioni"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "機能拡張設定を開く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확장 프로그램 설정 열기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Extensie-instellingen openen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otwórz ustawienia rozszerzeń"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir definições de extensões"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть настройки расширений"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เปิดการตั้งค่าส่วนขยาย"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uzantı Ayarlarını Aç"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mở cài đặt tiện ích"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开系统扩展设置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開啟系統延伸功能設定"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打開繫統擴展設置"
+          }
+        }
+      }
+    },
+    "系统未自动启用访达扩展，请在「系统设置 → 通用 → 登录项与扩展 → 访达扩展」中勾选 AppPorts。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يقم macOS بتفعيل الملحق تلقائياً. فعّل AppPorts من إعدادات النظام ← عام ← عناصر تسجيل الدخول والملحقات ← ملحقات Finder."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠍⠁⠉⠠⠕⠠⠎ ⠙⠊⠙ ⠝⠕⠞ ⠑⠝⠁⠃⠇⠑ ⠞⠓⠑ ⠠⠋⠊⠝⠙⠑⠗ ⠑⠭⠞⠑⠝⠎⠊⠕⠝ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽⠲ ⠠⠑⠝⠁⠃⠇⠑ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎ ⠊⠝ ⠠⠎⠽⠎⠞⠑⠍ ⠠⠎⠑⠞⠞⠊⠝⠛⠎ ⠒⠕ ⠠⠛⠑⠝⠑⠗⠁⠇ ⠒⠕ ⠠⠇⠕⠛⠊⠝ ⠠⠊⠞⠑⠍⠎ & ⠠⠑⠭⠞⠑⠝⠎⠊⠕⠝⠎ ⠒⠕ ⠠⠋⠊⠝⠙⠑⠗ ⠠⠑⠭⠞⠑⠝⠎⠊⠕⠝⠎⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS hat die Erweiterung nicht automatisch aktiviert. Aktivieren Sie AppPorts unter Systemeinstellungen → Allgemein → Anmeldeobjekte & Erweiterungen → Finder-Erweiterungen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS did not enable the Finder extension automatically. Enable AppPorts in System Settings → General → Login Items & Extensions → Finder Extensions."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS ne aŭtomate ebligis la Finder-etendaĵon. Ebligu AppPorts en Sistemaj Agordoj → Ĝenerala → Ensalutaj eroj kaj etendaĵoj → Finder-etendaĵoj."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS no activó la extensión automáticamente. Activa AppPorts en Ajustes del Sistema → General → Ítems de inicio y extensiones → Extensiones del Finder."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS n’a pas activé l’extension automatiquement. Activez AppPorts dans Réglages Système → Général → Ouverture et extensions → Extensions du Finder."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS ने Finder एक्सटेंशन स्वतः चालू नहीं किया। सिस्टम सेटिंग्स → सामान्य → लॉगिन आइटम और एक्सटेंशन → Finder एक्सटेंशन में AppPorts सक्षम करें।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS tidak mengaktifkan ekstensi secara otomatis. Aktifkan AppPorts di Pengaturan Sistem → Umum → Item Masuk & Ekstensi → Ekstensi Finder."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS non ha attivato l’estensione automaticamente. Abilita AppPorts in Impostazioni di Sistema → Generali → Elementi login ed estensioni → Estensioni Finder."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder 機能拡張が自動で有効になりませんでした。「システム設定 → 一般 → ログイン項目と機能拡張 → Finder 機能拡張」で AppPorts を有効にしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS에서 Finder 확장 프로그램을 자동으로 활성화하지 못했습니다. 시스템 설정 → 일반 → 로그인 항목 및 확장 프로그램 → Finder 확장 프로그램에서 AppPorts를 켜세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS heeft de Finder-extensie niet automatisch ingeschakeld. Schakel AppPorts in via Systeeminstellingen → Algemeen → Inlogonderdelen en extensies → Finder-extensies."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS nie włączył rozszerzenia automatycznie. Włącz AppPorts w Ustawieniach systemowych → Ogólne → Logowanie i rozszerzenia → Rozszerzenia Findera."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O macOS não ativou a extensão automaticamente. Ative o AppPorts em Definições do Sistema → Geral → Itens de início e extensões → Extensões do Finder."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS не включила расширение автоматически. Включите AppPorts в Системные настройки → Основные → Объекты входа и расширения → Расширения Finder."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS ไม่ได้เปิดส่วนขยาย Finder อัตโนมัติ โปรดเปิด AppPorts ในการตั้งค่าระบบ → ทั่วไป → รายการเข้าสู่ระบบและส่วนขยาย → ส่วนขยาย Finder"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS uzantıyı otomatik etkinleştirmedi. Sistem Ayarları → Genel → Oturum Açma Öğeleri ve Uzantılar → Finder Uzantıları bölümünden AppPorts’u etkinleştirin."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS chưa tự động bật tiện ích Finder. Hãy bật AppPorts trong Cài đặt hệ thống → Cài đặt chung → Mục đăng nhập & Tiện ích → Tiện ích Finder."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系统未自动启用访达扩展，请在「系统设置 → 通用 → 登录项与扩展 → 访达扩展」中勾选 AppPorts。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "系統未自動啟用 Finder 延伸功能，請在「系統設定 → 一般 → 登入項目與延伸功能 → Finder 延伸功能」中勾選 AppPorts。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "繫統未自動啟詠訪達擴展，請在「繫統設置 → 通詠 → 登錄項與擴展 → 訪達擴展」中勾選 AppPorts。"
+          }
+        }
+      }
+    },
+    "访达右键菜单" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قائمة سياق Finder"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠋⠊⠝⠙⠑⠗ ⠠⠉⠕⠝⠞⠑⠭⠞ ⠠⠍⠑⠝⠥"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder-Kontextmenü"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder Context Menu"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kunteksta menuo de Finder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menú contextual del Finder"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu contextuel du Finder"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder संदर्भ मेनू"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu Konteks Finder"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu contestuale del Finder"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder コンテキストメニュー"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder 단축 메뉴"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder-contextmenu"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu kontekstowe Findera"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu de contexto do Finder"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Контекстное меню Finder"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เมนูคลิกขวาของ Finder"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder Bağlam Menüsü"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu chuột phải Finder"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "访达右键菜单"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder 右鍵選單"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "訪達右鍵菜單"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

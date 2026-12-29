@@ -50,6 +50,7 @@ struct AppStoreSettingsView: View {
     @ObservedObject private var operationState = AppOperationState.shared
     @ObservedObject private var permissionReadiness = PermissionReadiness.shared
     @ObservedObject private var notifications = MigrationNotificationService.shared
+    @ObservedObject private var finderExtension = FinderSyncExtensionController.shared
     @ObservedObject private var agentSync: AppLibraryAgentSync
     @ObservedObject private var appStoreInstall: AppStoreExternalInstallSettings
     private let canOpenSearchExclusion: Bool
@@ -90,6 +91,7 @@ struct AppStoreSettingsView: View {
                     launchPageSection
                     appIconSection
                     backgroundAgentsSection
+                    finderExtensionSection
                     taskCenterSection
                     searchExclusionSection
                 }
@@ -132,12 +134,14 @@ struct AppStoreSettingsView: View {
             refreshLogSettingsState()
             refreshGuardianSnapshot()
             notifications.refreshAuthorizationStatus()
+            Task { await finderExtension.refresh() }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshAppStoreInstall()
             refreshLogSettingsState()
             refreshGuardianSnapshot()
             notifications.refreshAuthorizationStatus()
+            Task { await finderExtension.refresh() }
         }
         .onChange(of: migrationNotificationsEnabled) { enabled in
             guard enabled else { return }
@@ -389,6 +393,46 @@ struct AppStoreSettingsView: View {
             }
         }
         .disabled(operationState.blocksInteraction || agentSync.isSynchronizing)
+    }
+
+    private var finderExtensionSection: some View {
+        AppSettingsGroup(title: "访达右键菜单".localized) {
+            AppSettingsToggle(
+                title: "在访达右键一级菜单显示「迁往外置盘」".localized,
+                detail: "开启后，在访达右键本地应用或文件夹时直接显示带图标的快捷入口，一键进入 AppPorts 总览校验并确认迁移。".localized,
+                isOn: Binding(
+                    get: { finderExtension.isEnabled },
+                    set: { finderExtension.setEnabled($0) }
+                )
+            )
+            .disabled(finderExtension.isUpdating)
+            if finderExtension.needsManualApproval {
+                Divider()
+                HStack(alignment: .center, spacing: AppSettingsStyle.gap) {
+                    Text("系统未自动启用访达扩展，请在「系统设置 → 通用 → 登录项与扩展 → 访达扩展」中勾选 AppPorts。".localized)
+                        .font(AppSettingsStyle.secondaryFont)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button("打开系统扩展设置".localized) {
+                        FinderSyncExtensionController.openSystemExtensionsSettings()
+                    }
+                    .font(AppSettingsStyle.bodyFont)
+                    .fixedSize()
+                }
+                .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                .padding(.vertical, 10)
+            } else if let message = finderExtension.statusMessage, !message.isEmpty {
+                Divider()
+                Text(verbatim: message)
+                    .font(AppSettingsStyle.secondaryFont)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                    .padding(.vertical, 10)
+            }
+        }
     }
 
     @ViewBuilder

@@ -12,6 +12,7 @@
 		A92026092900000000000001 /* sponsors.json in Resources */ = {isa = PBXBuildFile; fileRef = A92026092900000000000002 /* sponsors.json */; };
 		B20261020000000000000001 /* StubLauncherBinary in Resources */ = {isa = PBXBuildFile; fileRef = B20261020000000000000002 /* StubLauncherBinary */; };
 		D20261207000000000000001 /* DockTilePlugin.plugin in Embed PlugIns */ = {isa = PBXBuildFile; fileRef = D20261207000000000000002 /* DockTilePlugin.plugin */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		F20261229000000000000001 /* AppPortsFinderSync.appex in Embed PlugIns */ = {isa = PBXBuildFile; fileRef = F20261229000000000000002 /* AppPortsFinderSync.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -22,6 +23,7 @@
 			dstSubfolderSpec = 13;
 			files = (
 				D20261207000000000000001 /* DockTilePlugin.plugin in Embed PlugIns */,
+				F20261229000000000000001 /* AppPortsFinderSync.appex in Embed PlugIns */,
 			);
 			name = "Embed PlugIns";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -45,6 +47,7 @@
 		A92026092900000000000002 /* sponsors.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = sponsors.json; sourceTree = "<group>"; };
 		B20261020000000000000002 /* StubLauncherBinary */ = {isa = PBXFileReference; lastKnownFileType = "compiled.mach-o.executable"; path = StubLauncherBinary; sourceTree = DERIVED_FILE_DIR; };
 		D20261207000000000000002 /* DockTilePlugin.plugin */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = DockTilePlugin.plugin; sourceTree = DERIVED_FILE_DIR; };
+		F20261229000000000000002 /* AppPortsFinderSync.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; path = AppPortsFinderSync.appex; sourceTree = DERIVED_FILE_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -83,6 +86,7 @@
 			children = (
 				B20261020000000000000002 /* StubLauncherBinary */,
 				D20261207000000000000002 /* DockTilePlugin.plugin */,
+				F20261229000000000000002 /* AppPortsFinderSync.appex */,
 				A92026092900000000000002 /* sponsors.json */,
 				2A6892F12ECB9A7D0074F02E /* AppPorts */,
 				B10000012F00100000000002 /* AppPortsTests */,
@@ -101,6 +105,7 @@
 			buildPhases = (
 				B20261020000000000000004 /* Build Stub Launcher */,
 				D20261207000000000000004 /* Build Dock Tile Plugin */,
+				F20261229000000000000004 /* Build Finder Sync Extension */,
 				2A6892EB2ECB9A7D0074F02E /* Sources */,
 				2A6892EC2ECB9A7D0074F02E /* Frameworks */,
 				2A6892ED2ECB9A7D0074F02E /* Resources */,
@@ -265,6 +270,27 @@
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/bash;
 			shellScript = "/bin/bash \"$SRCROOT/script/build_dock_tile_plugin.sh\"\n";
+		};
+		F20261229000000000000004 /* Build Finder Sync Extension */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Tools/FinderSync/FinderSyncExtension.swift",
+				"$(SRCROOT)/Tools/FinderSync/Info.plist",
+				"$(SRCROOT)/Tools/FinderSync/FinderSync.entitlements",
+				"$(SRCROOT)/AppPorts/ServicesMenu.xcstrings",
+				"$(SRCROOT)/script/build_finder_sync_extension.sh",
+			);
+			name = "Build Finder Sync Extension";
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/AppPortsFinderSync.appex",
+				"$(DERIVED_FILE_DIR)/AppPortsFinderSyncBuild",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "/bin/bash \"$SRCROOT/script/build_finder_sync_extension.sh\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
