@@ -23,6 +23,7 @@ final class MigrationNotificationService: NSObject, ObservableObject {
 
     enum Outcome: Equatable, Sendable {
         case completed
+        case failed
         case attention
     }
 
@@ -146,13 +147,23 @@ final class MigrationNotificationService: NSObject, ObservableObject {
         case .completed:
             notificationTitle = "迁移任务已完成".localized
             notificationBody = title
+        case .failed:
+            notificationTitle = "迁移任务未能完成".localized
+            let summary = summarizeDetail(detail)
+            notificationBody = summary.map { "\(title)\n\($0)" } ?? title
         case .attention:
             notificationTitle = "迁移任务需要处理".localized
             let summary = summarizeDetail(detail)
             notificationBody = summary.map { "\(title)\n\($0)" } ?? title
         }
+        let suffix: String
+        switch outcome {
+        case .completed: suffix = "done"
+        case .failed: suffix = "failed"
+        case .attention: suffix = "attention"
+        }
         return Payload(
-            identifier: "appports-migration-\(jobID.uuidString)-\(outcome == .completed ? "done" : "attention")",
+            identifier: "appports-migration-\(jobID.uuidString)-\(suffix)",
             jobID: jobID,
             title: notificationTitle,
             body: notificationBody,
@@ -180,6 +191,8 @@ final class MigrationNotificationService: NSObject, ObservableObject {
         switch job.status {
         case .completed:
             outcome = .completed
+        case .failed:
+            outcome = .failed
         case .attention:
             outcome = .attention
         default:

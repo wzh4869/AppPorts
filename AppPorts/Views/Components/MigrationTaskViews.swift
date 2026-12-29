@@ -112,7 +112,7 @@ struct MigrationTaskList: View {
 
                     Button("清空已完成".localized) { center.clearCompleted() }
                         .buttonStyle(EmbeddedTaskToolbarCapsuleButtonStyle())
-                        .disabled(!center.jobs.contains { $0.status == .completed })
+                        .disabled(!center.jobs.contains { $0.status.isClearableFinished })
                         .help("只清空已完成的任务记录，不删除文件".localized)
                 } else {
                     Button(selection.count == center.jobs.count ? "取消全选".localized : "全选".localized) {
@@ -120,7 +120,7 @@ struct MigrationTaskList: View {
                     }
                     .disabled(center.jobs.isEmpty)
                     Button("清空已完成".localized) { center.clearCompleted() }
-                        .disabled(!center.jobs.contains { $0.status == .completed })
+                        .disabled(!center.jobs.contains { $0.status.isClearableFinished })
                         .help("只清空已完成的任务记录，不删除文件".localized)
                     Button("关闭".localized) { center.showsList = false }
                 }
@@ -143,6 +143,9 @@ struct MigrationTaskList: View {
             selection.formIntersection(Set(ids))
         }
         .task(id: "\(center.jobs.count)-\(operationState.recordsRevision)-\(showsAllPendingItems)") {
+            if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+                await center.reconcileAttentionHistory()
+            }
             guard isEmbedded else { return }
             await refreshPendingCleanupSummary()
         }
@@ -372,7 +375,7 @@ private struct MigrationTaskRow: View {
 struct MigrationTaskDetail: View {
     @State private var showsAppRecovery = false
     @State private var showsDataRecovery = false
-    @State private var hasPendingDataRecovery = false
+    @State private var hasPendingRecovery = false
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject var job: MigrationJob
     @ObservedObject private var center: MigrationTaskCenter
@@ -460,47 +463,45 @@ struct MigrationTaskDetail: View {
             DataMigrationTaskRecoveryView(job: job)
         }
         .task(id: "\(job.id.uuidString)-\(job.status.rawValue)-\(job.recoveryAction != nil)") {
-            await refreshPendingDataRecovery()
+            await refreshPendingRecovery()
         }
     }
 
     private var showsRecoveryButton: Bool {
-        if job.category == .apps { return true }
-        if job.recoveryAction != nil { return true }
-        return hasPendingDataRecovery
+        job.recoveryAction != nil || hasPendingRecovery
     }
 
-    /// 自动回滚干净、账本里没有残留待处理记录的失败任务不展示「处理异常」，
-    /// 避免用户点进去只看到“没有可确认属于此任务的待处理记录”。
-    private func refreshPendingDataRecovery() async {
+    /// 账本里没有残留待处理记录的失败任务不展示「处理异常」，
+    /// 避免用户点进去只看到“未找到待处理的迁移记录”。
+    private func refreshPendingRecovery() async {
         guard job.status == .attention,
               job.observedKey == nil,
-              job.category != .apps,
               job.recoveryAction == nil else {
-            hasPendingDataRecovery = false
+            hasPendingRecovery = false
             return
         }
-        let scope = DataTaskRecoveryScope(jobID: job.id, resources: job.resources,
-                                          startedAt: job.startedAt, elapsed: job.elapsed)
-        let hasRecords = await Task.detached(priority: .utility) {
-            do {
-                let inventory = try ContainerMountStore.shared.recordsForInspection()
-                if inventory.validationError != nil { return true }
-                let ids = scope.operationIDs(transfers: inventory.transfers, materials: inventory.preservedMaterials)
-                let hasTransfer = inventory.transfers.contains { $0.retainedCopyRemovedAt == nil && ids.contains($0.id) }
-                let hasMaterial = inventory.preservedMaterials.contains { ids.contains($0.id) }
-                return hasTransfer || hasMaterial
-            } catch {
-                return true
-            }
-        }.value
+        let scope = MigrationTaskCenter.PendingLedgerScope(
+            jobID: job.id,
+            category: job.category,
+            resources: job.resources,
+            startedAt: job.startedAt,
+            elapsed: job.elapsed
+        )
+        let hasRecords = await MigrationTaskCenter.livePendingLedgerCheck(scope)
         guard !Task.isCancelled else { return }
-        hasPendingDataRecovery = hasRecords
+        hasPendingRecovery = hasRecords
+        if !hasRecords,
+           job.blockedAppStart == nil,
+           job.recoveryAction == nil,
+           !job.restoredPaused {
+            await center.reconcileAttentionHistory()
+        }
     }
 
     private var resultIcon: String {
         switch job.status {
         case .attention: return "exclamationmark.circle.fill"
+        case .failed: return "info.circle"
         case .incomplete: return "archivebox"
         case .cancelled: return job.guardianPaused ? "pause.circle" : "xmark.circle"
         default: return "checkmark.circle"

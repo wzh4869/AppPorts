@@ -58,9 +58,14 @@ struct MigrationNotificationServiceTests {
         await service.notify(job: completedJob)?.value
 
         let failedJob = MigrationJob(title: "迁移目录 · Demo", category: .directories, resources: resources)
-        failedJob.status = .attention
+        failedJob.status = .failed
         failedJob.message = "磁盘空间不足\n第二行补充说明"
         await service.notify(job: failedJob)?.value
+
+        let attentionJob = MigrationJob(title: "迁移目录 · Demo", category: .directories, resources: resources)
+        attentionJob.status = .attention
+        attentionJob.message = "保留副本需要检查"
+        await service.notify(job: attentionJob)?.value
 
         let cancelledJob = MigrationJob(title: "迁移目录 · Demo", category: .directories, resources: resources)
         cancelledJob.status = .cancelled
@@ -74,13 +79,16 @@ struct MigrationNotificationServiceTests {
         let delivered = await deliverer.delivered
         let requests = await deliverer.requestCount
         #expect(requests == 1)
-        #expect(delivered.count == 2)
+        #expect(delivered.count == 3)
         #expect(delivered[0].outcome == .completed)
         #expect(delivered[0].title == "迁移任务已完成".localized)
         #expect(delivered[0].body == "迁移目录 · Demo")
-        #expect(delivered[1].outcome == .attention)
-        #expect(delivered[1].title == "迁移任务需要处理".localized)
+        #expect(delivered[1].outcome == .failed)
+        #expect(delivered[1].title == "迁移任务未能完成".localized)
         #expect(delivered[1].body == "迁移目录 · Demo\n磁盘空间不足")
+        #expect(delivered[2].outcome == .attention)
+        #expect(delivered[2].title == "迁移任务需要处理".localized)
+        #expect(delivered[2].body == "迁移目录 · Demo\n保留副本需要检查")
     }
 
     @Test("Denied authorization suppresses delivery without crashing and updates published status")
@@ -142,16 +150,25 @@ struct MigrationNotificationServiceTests {
         }
         await center.jobs.first(where: { $0.id == cancelID })?.worker?.value
 
+        let preflightFailID = center.submit(
+            title: "迁移目录 · Delta",
+            category: .directories,
+            resources: resources,
+            preflight: { _ in throw SampleError() },
+            operation: { _ in return nil }
+        )
+        await center.jobs.first(where: { $0.id == preflightFailID })?.worker?.value
+
         // 等待异步通知投递完成
         for _ in 0..<20 {
-            if await deliverer.delivered.count >= 2 { break }
+            if await deliverer.delivered.count >= 3 { break }
             try? await Task.sleep(nanoseconds: 20_000_000)
         }
 
         let delivered = await deliverer.delivered
-        #expect(delivered.count == 2)
-        #expect(delivered.map(\.jobID) == [okID, failID])
-        #expect(delivered.map(\.outcome) == [.completed, .attention])
+        #expect(delivered.count == 3)
+        #expect(delivered.map(\.jobID) == [okID, failID, preflightFailID])
+        #expect(delivered.map(\.outcome) == [.completed, .attention, .failed])
     }
 
     // MARK: - Remount System Notifications

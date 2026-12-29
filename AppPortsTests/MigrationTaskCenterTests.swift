@@ -524,8 +524,9 @@ struct MigrationTaskCenterTests {
         }
         let cleanJob = try #require(fixture.center.jobs.first(where: { $0.id == cleanID }))
         await cleanJob.worker?.value
-        #expect(cleanJob.status == .attention)
+        #expect(cleanJob.status == .failed)
         #expect(cleanJob.rolledBackCleanly)
+        #expect(!fixture.center.hasAttention)
 
         let retainedID = fixture.center.submit(title: "Retained rollback", category: .directories, resources: fixture.resources) { _ in
             throw ContainerVolumeMigrator.AutomaticRecoveryError.restored(
@@ -537,10 +538,155 @@ struct MigrationTaskCenterTests {
         await retainedJob.worker?.value
         #expect(retainedJob.status == .attention)
         #expect(!retainedJob.rolledBackCleanly)
+        #expect(fixture.center.hasAttention)
 
         let reopened = fixture.reopen()
+        #expect(reopened.jobs.first(where: { $0.id == cleanID })?.status == .failed)
         #expect(reopened.jobs.first(where: { $0.id == cleanID })?.rolledBackCleanly == true)
+        #expect(reopened.jobs.first(where: { $0.id == retainedID })?.status == .attention)
         #expect(reopened.jobs.first(where: { $0.id == retainedID })?.rolledBackCleanly == false)
+    }
+
+    @Test("Pre-operation failures finish as non-actionable failed and clear with completed history")
+    func preOperationFailuresAreFailedAndClearable() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+
+        let preflightID = fixture.center.submit(
+            title: "Preflight blocked",
+            category: .apps,
+            resources: fixture.resources,
+            preflight: { _ in throw Failure.offline },
+            operation: { _ in return nil }
+        )
+        let preflightJob = try #require(fixture.center.jobs.first { $0.id == preflightID })
+        await preflightJob.worker?.value
+        #expect(preflightJob.status == .failed)
+        #expect(preflightJob.recoveryAction == nil)
+        #expect(!fixture.center.hasAttention)
+
+        let dummyProc = WriterProcessIdentity(processID: 999, userID: 501, startSeconds: 1, startMicroseconds: 0, executablePath: "/tmp/AppPorts")
+        let admissionID = fixture.center.submit(
+            title: "Writer admission blocked",
+            category: .apps,
+            resources: fixture.resources,
+            operation: { _ in throw WriterAdmissionError.incompatibleWriter(dummyProc, "no presence") }
+        )
+        let admissionJob = try #require(fixture.center.jobs.first { $0.id == admissionID })
+        await admissionJob.worker?.value
+        #expect(admissionJob.status == .failed)
+        #expect(admissionJob.recoveryAction == nil)
+        #expect(!fixture.center.hasAttention)
+
+        let lockBlockID = fixture.center.submit(
+            title: "Lock busy",
+            category: .directories,
+            resources: fixture.resources,
+            operation: { _ in throw OperationBlockage(reason: .globalLockBusy) }
+        )
+        let lockBlockJob = try #require(fixture.center.jobs.first { $0.id == lockBlockID })
+        await lockBlockJob.worker?.value
+        #expect(lockBlockJob.status == .failed)
+        #expect(!fixture.center.hasAttention)
+
+        // saveHistoryForExit drops clearable (.completed/.failed) when enabled
+        let prev = UserDefaults.standard.object(forKey: MigrationTaskHistoryStore.clearCompletedOnExitKey)
+        defer {
+            if let prev {
+                UserDefaults.standard.set(prev, forKey: MigrationTaskHistoryStore.clearCompletedOnExitKey)
+            } else {
+                UserDefaults.standard.removeObject(forKey: MigrationTaskHistoryStore.clearCompletedOnExitKey)
+            }
+        }
+        UserDefaults.standard.set(true, forKey: MigrationTaskHistoryStore.clearCompletedOnExitKey)
+        fixture.center.saveHistoryForExit()
+        #expect(fixture.history.load().isEmpty)
+
+        // clearCompleted removes .failed while leaving .attention intact
+        let pendingJob = try await fixture.fail()
+        #expect(fixture.center.hasAttention)
+        fixture.center.clearCompleted()
+        #expect(fixture.center.jobs.map(\.id) == [pendingJob.id])
+    }
+
+    @Test("In-operation failure uses pending ledger check to decide between failed and attention")
+    func pendingLedgerCheckClassifiesOperationFailure() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("MigrationTaskLedgerCheck-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let lockURL = root.appendingPathComponent("operation.lock")
+        let resources = MigrationResources(paths: [root.appendingPathComponent("payload")])
+
+        let cleanCenter = MigrationTaskCenter(
+            historyStore: MigrationTaskHistoryStore(fileURL: root.appendingPathComponent("clean.json")),
+            operationState: AppOperationState(notificationCenter: NotificationCenter()),
+            makeOperationLock: { OperationLock(fileURL: lockURL, writerAdmissionCheck: {}) },
+            pendingLedgerCheck: { _ in false }
+        )
+        let cleanID = cleanCenter.submit(title: "No ledger", category: .apps, resources: resources) { _ in
+            throw Failure.offline
+        }
+        let cleanJob = try #require(cleanCenter.jobs.first { $0.id == cleanID })
+        await cleanJob.worker?.value
+        #expect(cleanJob.status == .failed)
+        #expect(!cleanCenter.hasAttention)
+
+        let pendingCenter = MigrationTaskCenter(
+            historyStore: MigrationTaskHistoryStore(fileURL: root.appendingPathComponent("pending.json")),
+            operationState: AppOperationState(notificationCenter: NotificationCenter()),
+            makeOperationLock: { OperationLock(fileURL: lockURL, writerAdmissionCheck: {}) },
+            pendingLedgerCheck: { _ in true }
+        )
+        let pendingID = pendingCenter.submit(title: "Has ledger", category: .apps, resources: resources) { _ in
+            throw Failure.offline
+        }
+        let pendingJob = try #require(pendingCenter.jobs.first { $0.id == pendingID })
+        await pendingJob.worker?.value
+        #expect(pendingJob.status == .attention)
+        #expect(pendingCenter.hasAttention)
+    }
+
+    @Test("reconcileAttentionHistory downgrades only legacy attention rows with no pending records")
+    func reconcileAttentionHistoryDowngradesStaleRows() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("MigrationTaskReconcile-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let history = MigrationTaskHistoryStore(fileURL: root.appendingPathComponent("history.json"))
+        let lockURL = root.appendingPathComponent("operation.lock")
+        let staleURL = root.appendingPathComponent("MoveChat.app")
+        let activeURL = root.appendingPathComponent("KeepMe.app")
+
+        let staleJob = MigrationJob(title: "迁移应用 · MoveChat.app", category: .apps, resources: MigrationResources(paths: [staleURL]))
+        staleJob.status = .attention
+        staleJob.message = "old writer admission error"
+
+        let activeLedgerJob = MigrationJob(title: "迁移应用 · KeepMe.app", category: .apps, resources: MigrationResources(paths: [activeURL]))
+        activeLedgerJob.status = .attention
+        activeLedgerJob.message = "pending record"
+
+        let observedJob = MigrationJob(title: "更新接手 · Observed.app", category: .apps,
+                                       resources: MigrationResources(paths: [staleURL]), observedKey: "obs-1")
+        observedJob.status = .attention
+        observedJob.message = "needs rollback"
+
+        history.save([.init(staleJob), .init(activeLedgerJob), .init(observedJob)])
+
+        let center = MigrationTaskCenter(
+            historyStore: history,
+            operationState: AppOperationState(notificationCenter: NotificationCenter()),
+            makeOperationLock: { OperationLock(fileURL: lockURL, writerAdmissionCheck: {}) },
+            pendingLedgerCheck: { scope in
+                scope.resources.paths.contains(activeURL.standardizedFileURL.path)
+            }
+        )
+        #expect(center.hasAttention)
+        await center.reconcileAttentionHistory()
+
+        #expect(center.jobs.first(where: { $0.id == staleJob.id })?.status == .failed)
+        #expect(center.jobs.first(where: { $0.id == activeLedgerJob.id })?.status == .attention)
+        #expect(center.jobs.first(where: { $0.id == observedJob.id })?.status == .attention)
+        #expect(center.hasAttention)
+        #expect(history.load().first(where: { $0.id == staleJob.id })?.status == .failed)
     }
 
     @Test("Exclusive all-file-operations jobs with distinct subjects or categories queue separately without swallowing")
