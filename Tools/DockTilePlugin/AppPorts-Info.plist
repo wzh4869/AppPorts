@@ -16,11 +16,8 @@
 			<string>migrateItemsFromFinderService</string>
 			<key>NSPortName</key>
 			<string>AppPorts</string>
-			<key>NSSendTypes</key>
-			<array>
-				<string>public.file-url</string>
-				<string>NSFilenamesPboardType</string>
-			</array>
+			<key>NSRequiredContext</key>
+			<dict/>
 			<key>NSSendFileTypes</key>
 			<array>
 				<string>com.apple.application-bundle</string>
