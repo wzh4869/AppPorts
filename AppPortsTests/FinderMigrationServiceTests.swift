@@ -132,4 +132,260 @@ final class FinderMigrationServiceTests: XCTestCase {
         XCTAssertFalse(manualController.isEnabled)
         XCTAssertTrue(manualController.needsManualApproval)
     }
+
+    func testFinderMigrationCoordinatorDriveReadinessAndFailover() {
+        let driveA = RegisteredExternalDrive(
+            id: "UUID-A",
+            path: "/Volumes/DriveA",
+            displayName: "DriveA",
+            volumeUUID: "UUID-A",
+            formatHint: "APFS",
+            isNetworkShare: false,
+            lastUsedAt: Date(),
+            hasMigratedContent: true
+        )
+        let driveB = RegisteredExternalDrive(
+            id: "UUID-B",
+            path: "/Volumes/DriveB",
+            displayName: "DriveB",
+            volumeUUID: "UUID-B",
+            formatHint: "APFS",
+            isNetworkShare: false,
+            lastUsedAt: Date(),
+            hasMigratedContent: false
+        )
+
+        // Active drive online -> ready immediately without waiting for OverviewDashboardModel
+        XCTAssertEqual(
+            FinderMigrationCoordinator.resolveReadyExternalDrive(
+                activeDriveURL: driveA.url,
+                registeredDrives: [driveA, driveB],
+                isSuppressed: { _ in false },
+                fileExists: { $0 == driveA.path }
+            ),
+            .ready(driveA.url)
+        )
+
+        // Active drive offline, second registered drive online -> auto-switches
+        XCTAssertEqual(
+            FinderMigrationCoordinator.resolveReadyExternalDrive(
+                activeDriveURL: driveA.url,
+                registeredDrives: [driveA, driveB],
+                isSuppressed: { _ in false },
+                fileExists: { $0 == driveB.path }
+            ),
+            .readySwitched(driveB.url)
+        )
+
+        // Active drive ejecting/suppressed, second drive online -> auto-switches
+        XCTAssertEqual(
+            FinderMigrationCoordinator.resolveReadyExternalDrive(
+                activeDriveURL: driveA.url,
+                registeredDrives: [driveA, driveB],
+                isSuppressed: { $0.path == driveA.path },
+                fileExists: { _ in true }
+            ),
+            .readySwitched(driveB.url)
+        )
+
+        // No drives configured at all -> noDriveConfigured
+        XCTAssertEqual(
+            FinderMigrationCoordinator.resolveReadyExternalDrive(
+                activeDriveURL: nil,
+                registeredDrives: [],
+                isSuppressed: { _ in false },
+                fileExists: { _ in false }
+            ),
+            .noDriveConfigured
+        )
+
+        // Registered drives exist but all offline/ejecting -> driveOfflineOrEjecting
+        XCTAssertEqual(
+            FinderMigrationCoordinator.resolveReadyExternalDrive(
+                activeDriveURL: driveA.url,
+                registeredDrives: [driveA, driveB],
+                isSuppressed: { _ in false },
+                fileExists: { _ in false }
+            ),
+            .driveOfflineOrEjecting
+        )
+    }
+
+    @MainActor
+    func testPendingFolderPromptHandoff() {
+        let store = PendingFinderMigrationStore.shared
+        _ = store.consumeFolderPrompt()
+        let beforeRev = store.folderPromptRevision
+        let folder = URL(fileURLWithPath: "/Users/example/Projects")
+        store.enqueueFolderPrompt(folders: [folder], rejectedNotice: "skipped 1")
+        XCTAssertEqual(store.folderPromptRevision, beforeRev + 1)
+
+        let prompt = store.consumeFolderPrompt()
+        XCTAssertEqual(prompt?.folders, [folder])
+        XCTAssertEqual(prompt?.rejectedNotice, "skipped 1")
+        XCTAssertNil(store.consumeFolderPrompt())
+    }
+
+    func testEndToEndFinderMigrationOnSpecialCharacterExampleBundle() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("FinderMigrationE2E-" + UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+
+        let localAppsDir = root.appendingPathComponent("LocalApps", isDirectory: true)
+        let externalDriveDir = root.appendingPathComponent("ExternalDrive", isDirectory: true)
+        let storeDir = root.appendingPathComponent("app-transfers", isDirectory: true)
+        let backupDir = root.appendingPathComponent("sig-backups", isDirectory: true)
+        try fm.createDirectory(at: localAppsDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: externalDriveDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: storeDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: backupDir, withIntermediateDirectories: true)
+
+        // Build a real ad-hoc signed example .app bundle with special chars, spaces, &, +, #, %20, CJK
+        let appName = "Example #1 & + %20 (测试).app"
+        let sourceAppURL = localAppsDir.appendingPathComponent(appName)
+        let macOSDir = sourceAppURL.appendingPathComponent("Contents/MacOS", isDirectory: true)
+        let resourcesDir = sourceAppURL.appendingPathComponent("Contents/Resources", isDirectory: true)
+        try fm.createDirectory(at: macOSDir, withIntermediateDirectories: true)
+        try fm.createDirectory(at: resourcesDir, withIntermediateDirectories: true)
+
+        let plist: [String: Any] = [
+            "CFBundleIdentifier": "com.example.finder-e2e-special",
+            "CFBundleName": "Example Special",
+            "CFBundleExecutable": "ExampleExec",
+            "CFBundlePackageType": "APPL",
+            "CFBundleShortVersionString": "1.0.0",
+            "CFBundleVersion": "1"
+        ]
+        let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        try plistData.write(to: sourceAppURL.appendingPathComponent("Contents/Info.plist"))
+        let execURL = macOSDir.appendingPathComponent("ExampleExec")
+        try fm.copyItem(at: URL(fileURLWithPath: "/usr/bin/true"), to: execURL)
+        try fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: execURL.path)
+        try Data("payload-content".utf8).write(to: resourcesDir.appendingPathComponent("data.bin"))
+
+        let signResult = try await ProcessCommandRunner().run(
+            executable: "/usr/bin/codesign",
+            arguments: ["--force", "--deep", "--sign", "-", sourceAppURL.path],
+            timeout: 15
+        )
+        XCTAssertEqual(signResult.status, 0, signResult.combinedText)
+
+        // Step 1: URL round-trip through FinderSync scheme
+        let schemeURL = try XCTUnwrap(FinderMigrationServiceProvider.makeMigrationURL(for: [sourceAppURL]))
+        let decodedURLs = FinderMigrationServiceProvider.extractFileURLs(fromAppPortsURL: schemeURL)
+        XCTAssertEqual(decodedURLs.map(\.path), [sourceAppURL.standardizedFileURL.path])
+
+        // Step 2: Classify (also confirm symlinks & plain files are rejected)
+        let symlinkURL = localAppsDir.appendingPathComponent("LinkedFake.app")
+        try fm.createSymbolicLink(at: symlinkURL, withDestinationURL: sourceAppURL)
+        let plainFileURL = localAppsDir.appendingPathComponent("notes.txt")
+        try Data("hi".utf8).write(to: plainFileURL)
+
+        let classified = OverviewDropClassifier.classify(
+            urls: decodedURLs + [symlinkURL, plainFileURL],
+            externalDriveURL: externalDriveDir,
+            existingCustomDirConfigs: []
+        )
+        XCTAssertEqual(classified.applications.map(\.path), [sourceAppURL.standardizedFileURL.path])
+        XCTAssertTrue(classified.folders.isEmpty)
+        XCTAssertEqual(classified.rejected.count, 2)
+
+        // Step 3: Fast single-app inspection reflects LIVE running state (not stale cache)
+        let scanner = AppScanner(backupDirectoryURL: backupDir, adHocProbe: { _ in false })
+        let runningItem = await scanner.inspectSingleLocalApp(
+            at: sourceAppURL,
+            runningAppURLs: [sourceAppURL],
+            externalAppsDir: externalDriveDir,
+            runningApplications: [AppRunningState.RunningApplication(bundleURL: sourceAppURL, bundleIdentifier: "com.example.finder-e2e-special")]
+        )
+        XCTAssertEqual(runningItem?.isRunning, true)
+        XCTAssertEqual(
+            ContentView.moveOutBlockedMessage(for: [try XCTUnwrap(runningItem)], hasActiveJob: { _ in false }),
+            String(format: "「%@」正在运行中，请先退出应用。".localized, runningItem!.displayName)
+        )
+
+        let readyItem = await scanner.inspectSingleLocalApp(
+            at: sourceAppURL,
+            runningAppURLs: [],
+            externalAppsDir: externalDriveDir,
+            runningApplications: []
+        )
+        let appItem = try XCTUnwrap(readyItem)
+        XCTAssertFalse(appItem.isRunning)
+        XCTAssertEqual(appItem.status, AppStatus.local)
+        XCTAssertNil(ContentView.moveOutBlockedMessage(for: [appItem], hasActiveJob: { _ in false }))
+
+        // Step 4: Execute real isolated AppMigrationService.moveAndLink (whole-symlink portal to avoid touching system launcher)
+        let transferStore = AppTransferStore(directoryURL: storeDir)
+        let factStore = SignatureFactStore(backupDirectoryURL: backupDir, applicationTransferStore: transferStore)
+        let service = AppMigrationService(
+            portalCreationOverride: { item, external in
+                try FileManager.default.createSymbolicLink(at: item.path, withDestinationURL: external)
+            },
+            dockShortcutUpdater: { _, _ in 0 },
+            transferStore: transferStore,
+            signatureFactStore: factStore,
+            writerAdmissionCheck: {},
+            runningApplications: { [] }
+        )
+        let destAppURL = externalDriveDir.appendingPathComponent(appName)
+        let moveResult = try await service.moveAndLink(
+            appToMove: appItem,
+            destinationURL: destAppURL,
+            isRunning: false,
+            lockExternal: false,
+            progressHandler: nil
+        )
+        XCTAssertNil(moveResult.pendingMessage)
+        XCTAssertTrue(fm.fileExists(atPath: destAppURL.appendingPathComponent("Contents/Resources/data.bin").path))
+        XCTAssertEqual(try Data(contentsOf: destAppURL.appendingPathComponent("Contents/Resources/data.bin")), Data("payload-content".utf8))
+
+        // Step 5: Right-clicking the now-migrated entry again is blocked cleanly as already linked
+        let symlinkAttr = try fm.attributesOfItem(atPath: sourceAppURL.path)
+        XCTAssertEqual(symlinkAttr[.type] as? FileAttributeType, .typeSymbolicLink)
+        let rejectedAgain = OverviewDropClassifier.classify(
+            urls: [sourceAppURL],
+            externalDriveURL: externalDriveDir,
+            existingCustomDirConfigs: []
+        )
+        XCTAssertTrue(rejectedAgain.applications.isEmpty)
+        XCTAssertEqual(rejectedAgain.rejected.count, 1)
+
+        // Step 6: Restore back cleanly via moveBack
+        let movedItem = AppItem(
+            name: appName,
+            path: destAppURL,
+            bundleURL: destAppURL,
+            status: AppStatus.linked
+        )
+        let moveBackResult = try await service.moveBack(
+            app: movedItem,
+            localDestinationURL: sourceAppURL,
+            progressHandler: nil
+        )
+        XCTAssertNil(moveBackResult.transferResult.pendingMessage)
+        XCTAssertEqual(try Data(contentsOf: sourceAppURL.appendingPathComponent("Contents/Resources/data.bin")), Data("payload-content".utf8))
+        let restoredStatus = await scanner.detectLocalAppStatus(at: sourceAppURL)
+        XCTAssertEqual(restoredStatus, AppStatus.local)
+    }
+
+    func testOverviewDropClassifierAcceptsIOSWrapperAppBundle() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("FinderIOSWrapper-" + UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+
+        let wrapperApp = root.appendingPathComponent("MyiOSApp.app/Wrapper/MyiOSApp.app", isDirectory: true)
+        try fm.createDirectory(at: wrapperApp, withIntermediateDirectories: true)
+        let outerApp = root.appendingPathComponent("MyiOSApp.app")
+        let externalDrive = root.appendingPathComponent("ExternalDrive")
+        try fm.createDirectory(at: externalDrive, withIntermediateDirectories: true)
+
+        let result = OverviewDropClassifier.classify(
+            urls: [outerApp],
+            externalDriveURL: externalDrive,
+            existingCustomDirConfigs: []
+        )
+        XCTAssertEqual(result.applications.map(\.path), [outerApp.standardizedFileURL.path])
+        XCTAssertTrue(result.rejected.isEmpty)
+    }
 }

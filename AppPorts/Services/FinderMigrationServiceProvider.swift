@@ -1,16 +1,58 @@
 import AppKit
+import Combine
 import Foundation
 
 extension Notification.Name {
     static let appPortsIncomingFinderMigration = Notification.Name("AppPorts.incomingFinderMigration")
 }
 
+/// Pure drive-readiness resolver for incoming Finder migrations so cold starts
+/// and non-Overview tabs never depend on `OverviewDashboardModel.drive`.
+enum FinderMigrationCoordinator {
+    enum ExternalDriveReadiness: Equatable, Sendable {
+        case ready(URL)
+        case readySwitched(URL)
+        case noDriveConfigured
+        case driveOfflineOrEjecting
+    }
+
+    static func resolveReadyExternalDrive(
+        activeDriveURL: URL?,
+        registeredDrives: [RegisteredExternalDrive],
+        isSuppressed: (URL) -> Bool,
+        fileExists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
+    ) -> ExternalDriveReadiness {
+        if let activeDriveURL,
+           !isSuppressed(activeDriveURL),
+           fileExists(activeDriveURL.path) {
+            return .ready(activeDriveURL)
+        }
+        for drive in registeredDrives {
+            let candidateURL = drive.url
+            if !isSuppressed(candidateURL), fileExists(drive.path) {
+                return .readySwitched(candidateURL)
+            }
+        }
+        if activeDriveURL == nil && registeredDrives.isEmpty {
+            return .noDriveConfigured
+        }
+        return .driveOfflineOrEjecting
+    }
+}
+
 /// Holds file URLs received from the Finder right-click service until the
-/// Overview dashboard is mounted and ready to run `OverviewDropClassifier`.
+/// host window is ready to classify and hand off to existing confirmation sheets.
 @MainActor
-final class PendingFinderMigrationStore {
+final class PendingFinderMigrationStore: ObservableObject {
+    struct PendingFolderPrompt: Equatable {
+        let folders: [URL]
+        let rejectedNotice: String?
+    }
+
     static let shared = PendingFinderMigrationStore()
     private(set) var pendingURLs: [URL] = []
+    private var pendingFolderPrompt: PendingFolderPrompt?
+    @Published private(set) var folderPromptRevision: UInt64 = 0
 
     func enqueue(_ urls: [URL]) {
         var seen = Set(pendingURLs.map { DiskEjectionController.standardizedPath($0.path) })
@@ -27,6 +69,18 @@ final class PendingFinderMigrationStore {
         let items = pendingURLs
         pendingURLs.removeAll()
         return items
+    }
+
+    func enqueueFolderPrompt(folders: [URL], rejectedNotice: String?) {
+        guard !folders.isEmpty else { return }
+        pendingFolderPrompt = PendingFolderPrompt(folders: folders, rejectedNotice: rejectedNotice)
+        folderPromptRevision &+= 1
+    }
+
+    func consumeFolderPrompt() -> PendingFolderPrompt? {
+        let prompt = pendingFolderPrompt
+        pendingFolderPrompt = nil
+        return prompt
     }
 }
 
@@ -109,7 +163,8 @@ final class FinderMigrationServiceProvider: NSObject {
             "收到访达右键迁移请求",
             details: [
                 ("source", source),
-                ("item_count", String(urls.count))
+                ("item_count", String(urls.count)),
+                ("items", urls.map(\.lastPathComponent).joined(separator: ", "))
             ]
         )
         PendingFinderMigrationStore.shared.enqueue(urls)

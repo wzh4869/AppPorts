@@ -42,11 +42,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     static func bringMainWindowToFront() {
-        mainWindow?.makeKeyAndOrderFront(nil)
+        guard let window = mainWindow else { return }
+        if window.isMiniaturized {
+            window.deminiaturize(nil)
+        }
+        window.makeKeyAndOrderFront(nil)
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         guard let window = Self.mainWindow else { return true }
+        if window.isMiniaturized {
+            window.deminiaturize(nil)
+        }
         window.makeKeyAndOrderFront(nil)
         return false
     }

@@ -86,8 +86,15 @@ struct OverviewDropClassifier {
             if url.pathExtension.lowercased() == "app" {
                 let infoPlist = url.appendingPathComponent("Contents/Info.plist")
                 let wrappedPlist = url.appendingPathComponent("WrappedBundle/Info.plist")
+                let wrapperURL = url.appendingPathComponent("Wrapper")
+                let hasWrapperBundle = (try? fileManager.contentsOfDirectory(
+                    at: wrapperURL,
+                    includingPropertiesForKeys: [.isDirectoryKey],
+                    options: .skipsHiddenFiles
+                ))?.contains(where: { $0.pathExtension.lowercased() == "app" }) == true
                 if !fileManager.fileExists(atPath: infoPlist.path)
-                    && !fileManager.fileExists(atPath: wrappedPlist.path) {
+                    && !fileManager.fileExists(atPath: wrappedPlist.path)
+                    && !hasWrapperBundle {
                     rejected.append(RejectedItem(
                         url: url,
                         reason: "该 .app 目录缺少有效的应用程序包结构。".localized

@@ -111,7 +111,7 @@ extension ContentView {
         beginMoveOutWithOptionalDrivePicker(for: selected)
     }
 
-    func beginMoveOutWithOptionalDrivePicker(for apps: [AppItem]) {
+    func beginMoveOutWithOptionalDrivePicker(for apps: [AppItem], destinationOverride: URL? = nil) {
         guard !apps.isEmpty else { return }
         if ExternalDriveRegistry.shared.hasMultipleOnlineDrives(suppressVolumeAccess: { diskEjection.suppressesVolumeAccess(at: $0) }) {
             let summary: String = {
@@ -128,54 +128,91 @@ extension ContentView {
             )
             return
         }
-        performMoveOut(selectedApps: apps)
+        performMoveOut(selectedApps: apps, destinationOverride: destinationOverride)
     }
 
-    /// Resolves `.app` URLs dropped onto the Overview dashboard into full `AppItem`s
-    /// and routes them through the standard move-out & safety verification pipeline.
-    func handleDroppedApplications(_ urls: [URL]) {
+    @MainActor
+    func consumePendingFinderMigration() {
+        guard isVisible else { return }
+        let urls = PendingFinderMigrationStore.shared.consume()
         guard !urls.isEmpty else { return }
-        guard externalDriveURL != nil else {
+        if migrationTasks.detail?.status.isFinished == true {
+            migrationTasks.detailID = nil
+        }
+        if operationState.blocksInteraction {
+            showError(title: "无法迁移".localized, message: "其他操作正在进行，请等待完成后再拖入。".localized)
+            return
+        }
+        let readiness = FinderMigrationCoordinator.resolveReadyExternalDrive(
+            activeDriveURL: externalDriveURL,
+            registeredDrives: ExternalDriveRegistry.shared.drives,
+            isSuppressed: { diskEjection.suppressesVolumeAccess(at: $0) }
+        )
+        let readyDrive: URL
+        switch readiness {
+        case .ready(let driveURL):
+            readyDrive = driveURL
+        case .readySwitched(let driveURL):
+            applyExternalDriveSelection(driveURL)
+            readyDrive = driveURL
+        case .noDriveConfigured:
+            showError(title: "提示".localized, message: "请先选择外置存储，再拖入应用或文件夹。".localized)
+            return
+        case .driveOfflineOrEjecting:
+            showError(title: "无法迁移".localized, message: "当前外置存储未连接或正在弹出，请稍后重试。".localized)
+            return
+        }
+        let result = OverviewDropClassifier.classify(
+            urls: urls,
+            externalDriveURL: readyDrive,
+            existingCustomDirConfigs: CustomDirConfigStore.shared.configs
+        )
+        let rejectedNotice = result.rejected.isEmpty
+            ? nil
+            : OverviewDropClassifier.rejectedSummary(result.rejected)
+        if !result.applications.isEmpty {
+            handleDroppedApplications(result.applications, destinationOverride: readyDrive)
+            if !result.folders.isEmpty {
+                PendingFinderMigrationStore.shared.enqueueFolderPrompt(
+                    folders: result.folders,
+                    rejectedNotice: rejectedNotice
+                )
+                mainTab = .overview
+            }
+        } else if !result.folders.isEmpty {
+            PendingFinderMigrationStore.shared.enqueueFolderPrompt(
+                folders: result.folders,
+                rejectedNotice: rejectedNotice
+            )
+            mainTab = .overview
+        } else if let rejectedNotice {
+            showError(title: "无法迁移".localized, message: rejectedNotice)
+        }
+    }
+
+    /// Resolves `.app` URLs dropped onto the Overview dashboard or received from Finder
+    /// directly via single-bundle inspection (fresh live running state, no full-directory scan).
+    func handleDroppedApplications(_ urls: [URL], destinationOverride: URL? = nil) {
+        guard !urls.isEmpty else { return }
+        guard let effectiveDest = destinationOverride ?? externalDriveURL else {
             showError(title: "提示".localized, message: "请先选择外置存储路径。".localized)
             return
         }
-        let knownLocal = localApps
-        let externalDir = externalDriveURL
         let runningApps = getRunningApplications()
         let runningURLs = Set(runningApps.compactMap(\.bundleURL))
 
         Task {
+            let scanner = AppScanner()
             var resolved: [AppItem] = []
             var seenIDs: Set<String> = []
-            var scannedByParent: [String: [AppItem]] = [:]
 
             for url in urls {
-                let stdPath = DiskEjectionController.standardizedPath(url.path)
-                if let matched = knownLocal.first(where: { DiskEjectionController.standardizedPath($0.path.path) == stdPath }) {
-                    if seenIDs.insert(matched.id).inserted {
-                        resolved.append(matched)
-                    }
-                    continue
-                }
-                let parentURL = url.deletingLastPathComponent().standardizedFileURL
-                let parentKey = parentURL.path
-                let scanned: [AppItem]
-                if let cached = scannedByParent[parentKey] {
-                    scanned = cached
-                } else {
-                    let fresh = await Task.detached(priority: .userInitiated) {
-                        await AppScanner().scanLocalApps(
-                            at: parentURL,
-                            runningAppURLs: runningURLs,
-                            externalAppsDir: externalDir,
-                            runningApplications: runningApps
-                        )
-                    }.value
-                    scannedByParent[parentKey] = fresh
-                    scanned = fresh
-                }
-                if let matched = scanned.first(where: { DiskEjectionController.standardizedPath($0.path.path) == stdPath }),
-                   seenIDs.insert(matched.id).inserted {
+                if let matched = await scanner.inspectSingleLocalApp(
+                    at: url,
+                    runningAppURLs: runningURLs,
+                    externalAppsDir: effectiveDest,
+                    runningApplications: runningApps
+                ), seenIDs.insert(matched.id).inserted {
                     resolved.append(matched)
                 }
             }
@@ -190,9 +227,11 @@ extension ContentView {
                     return
                 }
                 if presentAppPortsMigrationNotice(for: resolved, onContinue: { others in
-                    DispatchQueue.main.async { self.beginMoveOutWithOptionalDrivePicker(for: others) }
+                    DispatchQueue.main.async {
+                        self.beginMoveOutWithOptionalDrivePicker(for: others, destinationOverride: effectiveDest)
+                    }
                 }) { return }
-                beginMoveOutWithOptionalDrivePicker(for: resolved)
+                beginMoveOutWithOptionalDrivePicker(for: resolved, destinationOverride: effectiveDest)
             }
         }
     }

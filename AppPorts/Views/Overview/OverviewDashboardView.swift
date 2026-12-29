@@ -49,6 +49,7 @@ struct OverviewDashboardView: View {
     @ObservedObject private var agentSync = AppLibraryAgentSync.shared
     @ObservedObject private var taskCenter = MigrationTaskCenter.shared
     @ObservedObject private var appStoreInstall = AppStoreExternalInstallSettings.shared
+    @ObservedObject private var pendingFinderStore = PendingFinderMigrationStore.shared
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var expandedCategories: Set<OverviewDashboardModel.CategoryKind>
@@ -450,19 +451,10 @@ struct OverviewDashboardView: View {
         }
         .onAppear {
             observedActiveTaskIDs = Set(taskCenter.jobs.filter { !$0.status.isFinished }.map(\.id))
-            let incoming = PendingFinderMigrationStore.shared.consume()
-            if !incoming.isEmpty {
-                handleIncomingFileURLs(incoming)
-            }
+            consumePendingFolderPrompt()
         }
-        .onReceive(
-            NotificationCenter.default.publisher(for: .appPortsIncomingFinderMigration)
-                .receive(on: RunLoop.main)
-        ) { _ in
-            let incoming = PendingFinderMigrationStore.shared.consume()
-            if !incoming.isEmpty {
-                handleIncomingFileURLs(incoming)
-            }
+        .onChange(of: pendingFinderStore.folderPromptRevision) { _ in
+            consumePendingFolderPrompt()
         }
         .onChange(of: diskEjection.yieldRevision) { _ in
             guard isTargetSuppressed else { return }
@@ -1389,13 +1381,13 @@ struct OverviewDashboardView: View {
     // MARK: - Drag & Drop Overlay & Handlers
 
     private var canAcceptDropNow: Bool {
-        guard externalDriveURL != nil,
-              model.drive?.isOnline == true,
+        guard let externalDriveURL,
               !operations.blocksInteraction,
               !isTargetSuppressed else {
             return false
         }
-        return true
+        return model.drive?.isOnline == true
+            || (model.drive == nil && FileManager.default.fileExists(atPath: externalDriveURL.path))
     }
 
     private var overviewDropOverlay: some View {
@@ -1493,6 +1485,15 @@ struct OverviewDashboardView: View {
             return false
         }
         return true
+    }
+
+    @MainActor
+    private func consumePendingFolderPrompt() {
+        guard let prompt = pendingFinderStore.consumeFolderPrompt() else { return }
+        activeSheet = .dropFolders(DropFoldersPrompt(
+            folders: prompt.folders,
+            rejectedNotice: prompt.rejectedNotice
+        ))
     }
 
     @MainActor

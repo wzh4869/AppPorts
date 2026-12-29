@@ -73,15 +73,13 @@ extension ContentView {
             if let pendingOffline = PendingOfflineDriveFocusStore.shared.consume() {
                 focusOverview(for: pendingOffline)
             }
-            if !PendingFinderMigrationStore.shared.pendingURLs.isEmpty {
-                mainTab = .overview
-            }
             // Restoring a different drive already schedules the initial scan in onChange.
             if previousDrive == externalDriveURL {
                 scanBothApps()
             } else {
                 prepareAppListSources(local: true, external: true)
             }
+            consumePendingFinderMigration()
 
             // 「签名已被替换」提醒只需要签名备份目录和每个应用的签名状态，
             // 不依赖体积扫描，所以单独查一次：首次完整扫描可能要十几分钟，不能把提醒压在它后面。
@@ -137,7 +135,7 @@ extension ContentView {
             NotificationCenter.default.publisher(for: .appPortsIncomingFinderMigration)
                 .receive(on: RunLoop.main)
         ) { _ in
-            mainTab = .overview
+            consumePendingFinderMigration()
         }
         .onReceive(
             NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification)

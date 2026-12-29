@@ -55,7 +55,10 @@ final class AppPortsFinderSync: FIFinderSync {
         for raw in rawItems where raw.isFileURL {
             let url = raw.standardizedFileURL
             let path = url.path
+            let homePath = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path
             guard !path.isEmpty, path != "/",
+                  path != "/Applications",
+                  path != homePath + "/Applications",
                   !path.hasPrefix("/Volumes/"), path != "/Volumes",
                   !path.hasPrefix("/System/"), path != "/System" else {
                 continue
@@ -64,7 +67,7 @@ final class AppPortsFinderSync: FIFinderSync {
             if components.count == 3 && components[1] == "Users" {
                 continue
             }
-            if path == FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL.path {
+            if path == homePath {
                 continue
             }
             guard isSupportedCandidate(url) else { continue }
@@ -76,16 +79,19 @@ final class AppPortsFinderSync: FIFinderSync {
     }
 
     private func isSupportedCandidate(_ url: URL) -> Bool {
-        if url.pathExtension.lowercased() == "app" {
-            return true
-        }
         if let values = try? url.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]) {
             if values.isSymbolicLink == true {
                 return false
             }
+            if url.pathExtension.lowercased() == "app" {
+                return values.isDirectory ?? true
+            }
             if let isDirectory = values.isDirectory {
                 return isDirectory
             }
+        }
+        if url.pathExtension.lowercased() == "app" {
+            return true
         }
         var isDir: ObjCBool = false
         if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir) {
