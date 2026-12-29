@@ -359,7 +359,11 @@ struct ExternalDirectoryNamingSettingsView: View {
                 if report.failedItems.isEmpty && report.skippedRunning.isEmpty {
                     return nil
                 }
-                return report.summaryMessage
+                throw NSError(
+                    domain: "AppPorts.ExternalDirectoryConsolidation",
+                    code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: report.summaryMessage]
+                )
             },
             completion: {
                 isConsolidating = false

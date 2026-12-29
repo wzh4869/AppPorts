@@ -322,7 +322,7 @@ extension DataDirsView {
             guard report.status == .clean else {
                 throw DataOperationSafety.Failure.inspection(SparseBundleRecoveryAdvisor.advice(for: report).message)
             }
-            return SparseBundleRecoveryAdvisor.advice(for: report).message
+            return nil
         }
     }
 

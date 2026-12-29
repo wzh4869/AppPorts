@@ -231,6 +231,7 @@ private struct MigrationTaskRow: View {
     @Environment(\.locale) private var locale
     @ObservedObject var job: MigrationJob
     @ObservedObject var center: MigrationTaskCenter
+    @State private var isDetailHovered = false
     @Binding var selected: Bool
     var isEmbedded = false
 
@@ -262,112 +263,129 @@ private struct MigrationTaskRow: View {
     @ViewBuilder
     private var rowContent: some View {
         HStack(alignment: .center, spacing: 10) {
-                Button {
-                    selected.toggle()
-                } label: {
-                    Image(systemName: selected ? "checkmark.square.fill" : "square")
+            Button {
+                selected.toggle()
+            } label: {
+                Image(systemName: selected ? "checkmark.square.fill" : "square")
+                    .font(.system(size: 16))
+                    .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("选择任务".localized)
+            .accessibilityValue(selected ? "已选择".localized : "未选择".localized)
+
+            Button {
+                center.openJobDetail(job)
+            } label: {
+                HStack(alignment: .center, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        HStack(spacing: 6) {
+                            if let appIconURL {
+                                AppIconView(url: appIconURL, size: 20)
+                            } else {
+                                Image(systemName: fallbackIcon)
+                                    .font(.system(size: 16))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 20, height: 20)
+                                    .accessibilityHidden(true)
+                            }
+                            Text(verbatim: job.displayTitle)
+                                .font(.system(size: 12))
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Spacer(minLength: 8)
+                            Text(verbatim: job.stateTitle)
+                                .font(.system(size: 12))
+                                .foregroundStyle(.secondary)
+                        }
+                        if job.status.isFinished || job.observedKey != nil {
+                            if !job.message.isEmpty {
+                                Text(verbatim: job.message)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                            }
+                        } else {
+                            HStack(spacing: 8) {
+                                ProgressView(value: job.fraction)
+                                    .progressViewStyle(.linear)
+                                    .accessibilityLabel("总体进度".localized)
+                                Text(job.fraction.formatted(.percent.precision(.fractionLength(0)).locale(LanguageManager.shared.formattingLocale)))
+                                    .font(.caption)
+                                    .monospacedDigit()
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 32, alignment: .trailing)
+                            }
+                        }
+                        HStack {
+                            let formattingLocale = LanguageManager.shared.formattingLocale
+                            if let startedAt = job.startedAt {
+                                Text("开始：%@".localizedFormat(startedAt.formatted(.dateTime.hour().minute().second().locale(formattingLocale))))
+                                    .help(startedAt.formatted(Date.FormatStyle(date: .numeric, time: .standard).locale(formattingLocale)))
+                            } else {
+                                Text("尚未开始".localized)
+                            }
+                            Spacer(minLength: 4)
+                            Text("处理时间：%@".localizedFormat(taskDuration(job.elapsed)))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Image(systemName: job.status == .attention ? "exclamationmark.circle.fill" : "chevron.right")
                         .font(.system(size: 16))
-                        .foregroundStyle(selected ? Color.accentColor : Color.secondary)
-                        .frame(width: 24, height: 24)
+                        .foregroundStyle(job.status == .attention ? Color.orange : Color.secondary)
+                        .frame(width: 28, height: 28)
+                }
+                .padding(.vertical, 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { isDetailHovered = $0 }
+            .help(job.displayTitle + " — " + "查看任务详情".localized)
+            .accessibilityLabel("查看任务详情".localized)
+
+            if !job.status.isFinished && job.supportsExecutionControls {
+                let controlState = job.control.snapshot()
+                let paused = controlState.pauseRequested
+                Button {
+                    if paused { center.resume([job.id]) } else { center.pause([job.id]) }
+                } label: {
+                    Image(systemName: paused ? "play.fill" : "pause.fill")
+                        .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("选择任务".localized)
-                .accessibilityValue(selected ? "已选择".localized : "未选择".localized)
-                VStack(alignment: .leading, spacing: 5) {
-                    HStack(spacing: 6) {
-                        if let appIconURL {
-                            AppIconView(url: appIconURL, size: 20)
-                        } else {
-                            Image(systemName: fallbackIcon)
-                                .font(.system(size: 16))
-                                .foregroundStyle(.secondary)
-                                .frame(width: 20, height: 20)
-                                .accessibilityHidden(true)
-                        }
-                        Button {
-                            center.showsList = false
-                            center.detailID = job.id
-                        } label: {
-                            Text(verbatim: job.displayTitle).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
-                        }
-                        .buttonStyle(.plain)
-                        .help(job.displayTitle + " — " + "查看任务详情".localized)
-                        Spacer(minLength: 8)
-                        Text(verbatim: job.stateTitle).font(.system(size: 12)).foregroundStyle(.secondary)
-                    }
-                    if job.observedKey != nil {
-                        Text(verbatim: job.message)
-                            .font(.caption).foregroundStyle(.secondary)
-                            .lineLimit(2)
-                    } else {
-                        HStack(spacing: 8) {
-                            ProgressView(value: job.fraction)
-                                .progressViewStyle(.linear)
-                                .accessibilityLabel("总体进度".localized)
-                            Text(job.fraction.formatted(.percent.precision(.fractionLength(0)).locale(LanguageManager.shared.formattingLocale)))
-                                .font(.caption)
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                                .frame(width: 32, alignment: .trailing)
-                        }
-                    }
-                    HStack {
-                        let formattingLocale = LanguageManager.shared.formattingLocale
-                        if let startedAt = job.startedAt {
-                            Text("开始：%@".localizedFormat(startedAt.formatted(.dateTime.hour().minute().second().locale(formattingLocale))))
-                                .help(startedAt.formatted(Date.FormatStyle(date: .numeric, time: .standard).locale(formattingLocale)))
-                        } else {
-                            Text("尚未开始".localized)
-                        }
-                        Spacer(minLength: 4)
-                        Text("处理时间：%@".localizedFormat(taskDuration(job.elapsed)))
-                            .monospacedDigit().foregroundStyle(.secondary)
-                    }
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                .disabled(controlState.cancelled || controlState.criticalSection)
+                .help(controlState.criticalSection ? "当前处于切换关键阶段，暂不支持暂停".localized : "")
+                .accessibilityLabel(paused ? "继续".localized : "暂停".localized)
+            } else if job.status.isFinished {
+                Button {
+                    center.removeFinished([job.id])
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 16))
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
                 }
-                VStack(spacing: 10) {
-                    Button {
-                        center.showsList = false
-                        center.detailID = job.id
-                    } label: {
-                        Image(systemName: job.status == .attention ? "exclamationmark.circle.fill" : "chevron.right")
-                            .font(.system(size: 16))
-                            .foregroundStyle(job.status == .attention ? Color.orange : Color.secondary)
-                            .frame(width: 26, height: 26)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("查看任务详情".localized)
-                    if !job.status.isFinished && job.supportsExecutionControls {
-                        let controlState = job.control.snapshot()
-                        let paused = controlState.pauseRequested
-                        Button {
-                            if paused { center.resume([job.id]) } else { center.pause([job.id]) }
-                        } label: {
-                            Image(systemName: paused ? "play.fill" : "pause.fill").frame(width: 24, height: 24)
-                        }
-                        .buttonStyle(.plain)
-                        .disabled(controlState.cancelled || controlState.criticalSection)
-                        .help(controlState.criticalSection ? "当前处于切换关键阶段，暂不支持暂停".localized : "")
-                        .accessibilityLabel(paused ? "继续".localized : "暂停".localized)
-                    } else if job.status.isFinished {
-                        Button {
-                            center.removeFinished([job.id])
-                        } label: {
-                            Image(systemName: "trash")
-                                .font(.system(size: 16))
-                                .frame(width: 26, height: 26)
-                        }
-                        .buttonStyle(.plain)
-                        .help("移除任务记录，不删除文件".localized)
-                        .accessibilityLabel("移除任务记录".localized)
-                    }
-                }
+                .buttonStyle(.plain)
+                .help("移除任务记录，不删除文件".localized)
+                .accessibilityLabel("移除任务记录".localized)
             }
-            .padding(10)
-            .background(job.status == .attention ? Color.orange.opacity(0.12) : Color.primary.opacity(isEmbedded ? 0 : 0.04),
-                        in: RoundedRectangle(cornerRadius: isEmbedded ? 0 : 10))
+        }
+        .padding(10)
+        .background(
+            job.status == .attention
+                ? Color.orange.opacity(isDetailHovered ? 0.17 : 0.12)
+                : Color.primary.opacity(isDetailHovered ? (isEmbedded ? 0.04 : 0.07) : (isEmbedded ? 0 : 0.04)),
+            in: RoundedRectangle(cornerRadius: isEmbedded ? 0 : 10)
+        )
     }
 }
 
@@ -392,7 +410,6 @@ struct MigrationTaskDetail: View {
                     Text(verbatim: job.displayTitle).font(AppDialogTypography.title)
                     Label(job.stateTitle, systemImage: resultIcon)
                         .foregroundStyle(job.status == .attention ? Color.orange : Color.primary)
-                    if job.observedKey == nil { MigrationOverallProgress(fraction: job.fraction) }
                     ScrollView {
                         Text(verbatim: job.message)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -492,8 +509,7 @@ struct MigrationTaskDetail: View {
         hasPendingRecovery = hasRecords
         if !hasRecords,
            job.blockedAppStart == nil,
-           job.recoveryAction == nil,
-           !job.restoredPaused {
+           job.recoveryAction == nil {
             await center.reconcileAttentionHistory()
         }
     }

@@ -669,7 +669,19 @@ struct MigrationTaskCenterTests {
         observedJob.status = .attention
         observedJob.message = "needs rollback"
 
-        history.save([.init(staleJob), .init(activeLedgerJob), .init(observedJob)])
+        let stalePausedJob = MigrationJob(title: "迁移应用 · PausedStale.app", category: .apps,
+                                          resources: MigrationResources(paths: [staleURL]))
+        stalePausedJob.status = .attention
+        stalePausedJob.restoredPaused = true
+        stalePausedJob.message = "paused without ledger"
+
+        let activePausedJob = MigrationJob(title: "迁移应用 · PausedActive.app", category: .apps,
+                                           resources: MigrationResources(paths: [activeURL]))
+        activePausedJob.status = .attention
+        activePausedJob.restoredPaused = true
+        activePausedJob.message = "paused with ledger"
+
+        history.save([.init(staleJob), .init(activeLedgerJob), .init(observedJob), .init(stalePausedJob), .init(activePausedJob)])
 
         let center = MigrationTaskCenter(
             historyStore: history,
@@ -685,8 +697,67 @@ struct MigrationTaskCenterTests {
         #expect(center.jobs.first(where: { $0.id == staleJob.id })?.status == .failed)
         #expect(center.jobs.first(where: { $0.id == activeLedgerJob.id })?.status == .attention)
         #expect(center.jobs.first(where: { $0.id == observedJob.id })?.status == .attention)
+        #expect(center.jobs.first(where: { $0.id == stalePausedJob.id })?.status == .failed)
+        #expect(center.jobs.first(where: { $0.id == stalePausedJob.id })?.restoredPaused == false)
+        #expect(center.jobs.first(where: { $0.id == activePausedJob.id })?.status == .attention)
+        #expect(center.jobs.first(where: { $0.id == activePausedJob.id })?.restoredPaused == true)
         #expect(center.hasAttention)
         #expect(history.load().first(where: { $0.id == staleJob.id })?.status == .failed)
+        #expect(history.load().first(where: { $0.id == stalePausedJob.id })?.status == .failed)
+    }
+
+    @Test("recoveryHandler only triggers attention for actionable errors or pending ledger records")
+    func recoveryHandlerFiltersUnactionableErrors() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("MigrationTaskRecoveryFilter-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let lockURL = root.appendingPathComponent("operation.lock")
+        let resources = MigrationResources(paths: [root.appendingPathComponent("payload")])
+
+        let center = MigrationTaskCenter(
+            historyStore: MigrationTaskHistoryStore(fileURL: root.appendingPathComponent("history.json")),
+            operationState: AppOperationState(notificationCenter: NotificationCenter()),
+            makeOperationLock: { OperationLock(fileURL: lockURL, writerAdmissionCheck: {}) },
+            pendingLedgerCheck: { _ in false }
+        )
+
+        let plainID = center.submit(
+            title: "Plain mount failure",
+            category: .directories,
+            resources: resources,
+            recovery: { _, _ in },
+            operation: { _ in throw Failure.offline }
+        )
+        let plainJob = try #require(center.jobs.first { $0.id == plainID })
+        await plainJob.worker?.value
+        #expect(plainJob.status == .failed)
+        #expect(plainJob.recoveryAction == nil)
+        #expect(!center.hasAttention)
+
+        let unlockID = center.submit(
+            title: "Locked APFS volume",
+            category: .directories,
+            resources: resources,
+            recovery: { _, _ in },
+            operation: { _ in throw APFSVolumeEncryption.Failure.waitingForUnlock("VOL-1") }
+        )
+        let unlockJob = try #require(center.jobs.first { $0.id == unlockID })
+        await unlockJob.worker?.value
+        #expect(unlockJob.status == .attention)
+        #expect(unlockJob.recoveryAction != nil)
+        #expect(center.hasAttention)
+
+        let passphraseID = center.submit(
+            title: "Encrypted sparsebundle",
+            category: .directories,
+            resources: resources,
+            recovery: { _, _ in },
+            operation: { _ in throw BackingVolumeError.passphraseRequired(volumeUUID: "VOL-2") }
+        )
+        let passphraseJob = try #require(center.jobs.first { $0.id == passphraseID })
+        await passphraseJob.worker?.value
+        #expect(passphraseJob.status == .attention)
+        #expect(passphraseJob.recoveryAction != nil)
     }
 
     @Test("Exclusive all-file-operations jobs with distinct subjects or categories queue separately without swallowing")

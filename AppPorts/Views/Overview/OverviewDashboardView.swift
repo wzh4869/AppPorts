@@ -972,7 +972,14 @@ struct OverviewDashboardView: View {
                         warnings.append(error.localizedDescription)
                     }
                 }
-                return warnings.isEmpty ? nil : warnings.joined(separator: "\n\n")
+                guard warnings.isEmpty else {
+                    throw NSError(
+                        domain: "AppPorts.RetainedCleanup",
+                        code: 1,
+                        userInfo: [NSLocalizedDescriptionKey: warnings.joined(separator: "\n\n")]
+                    )
+                }
+                return nil
             },
             completion: {
                 onRefreshAll()
@@ -1096,7 +1103,14 @@ struct OverviewDashboardView: View {
                         dashboardModel.errorMessage = warnings.joined(separator: "\n")
                     }
                 }
-                return warnings.isEmpty ? nil : warnings.joined(separator: "\n\n")
+                guard warnings.isEmpty else {
+                    throw NSError(
+                        domain: "AppPorts.RetainedCleanup",
+                        code: 1,
+                        userInfo: [NSLocalizedDescriptionKey: warnings.joined(separator: "\n\n")]
+                    )
+                }
+                return nil
             },
             completion: {
                 onRefreshAll()

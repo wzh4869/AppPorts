@@ -343,7 +343,6 @@ final class MigrationTaskCenter: ObservableObject {
                 && $0.observedKey == nil
                 && $0.blockedAppStart == nil
                 && $0.recoveryAction == nil
-                && !$0.restoredPaused
         }
         guard !candidates.isEmpty else { return }
         var changed = false
@@ -366,17 +365,33 @@ final class MigrationTaskCenter: ObservableObject {
                   liveJob.status == .attention,
                   liveJob.observedKey == nil,
                   liveJob.blockedAppStart == nil,
-                  liveJob.recoveryAction == nil,
-                  !liveJob.restoredPaused else {
+                  liveJob.recoveryAction == nil else {
                 continue
             }
             liveJob.status = .failed
+            liveJob.restoredPaused = false
             changed = true
         }
         if changed {
             persistHistory()
             objectWillChange.send()
         }
+    }
+
+    static func isActionableRecoveryError(_ error: Error) -> Bool {
+        if case APFSVolumeEncryption.Failure.waitingForUnlock = error {
+            return true
+        }
+        if SparseBundleRecoveryAdvisor.advice(for: error) != nil {
+            return true
+        }
+        if DataOperationIssue.needsAccessPermission(error) {
+            return true
+        }
+        if DataOperationIssue.occupiedPath(error) != nil {
+            return true
+        }
+        return false
     }
 
     private func persistHistory() {
@@ -743,19 +758,24 @@ final class MigrationTaskCenter: ObservableObject {
                     needsAttention = true
                 } else if rolledBackCleanly || isPreOperationBlockage {
                     needsAttention = false
-                } else if let recovery = job.recoveryHandler {
-                    let retry = job.retryToken
-                    job.recoveryAction = { recovery(error, retry) }
-                    needsAttention = true
                 } else {
-                    let scope = PendingLedgerScope(
-                        jobID: job.id,
-                        category: job.category,
-                        resources: job.resources,
-                        startedAt: job.startedAt,
-                        elapsed: job.elapsed
-                    )
-                    needsAttention = await pendingLedgerCheck(scope)
+                    let hasActionableError = job.recoveryHandler != nil && Self.isActionableRecoveryError(error)
+                    if hasActionableError {
+                        needsAttention = true
+                    } else {
+                        let scope = PendingLedgerScope(
+                            jobID: job.id,
+                            category: job.category,
+                            resources: job.resources,
+                            startedAt: job.startedAt,
+                            elapsed: job.elapsed
+                        )
+                        needsAttention = await pendingLedgerCheck(scope)
+                    }
+                    if needsAttention, let recovery = job.recoveryHandler {
+                        let retry = job.retryToken
+                        job.recoveryAction = { recovery(error, retry) }
+                    }
                 }
                 job.status = needsAttention ? .attention : .failed
             }
