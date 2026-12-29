@@ -407,10 +407,12 @@ final class FinderMigrationServiceTests: XCTestCase {
             return url
         }
 
-        // Normal local app & folder
+        // Normal local app & folders (strictly inside user home, allowed subfolders)
         let normalApp = try makeApp("Normal")
-        let normalFolder = root.appendingPathComponent("NormalFolder", isDirectory: true)
+        let normalFolder = fakeHome.appendingPathComponent("Projects/NormalFolder", isDirectory: true)
         try fm.createDirectory(at: normalFolder, withIntermediateDirectories: true)
+        let desktopSubFolder = fakeHome.appendingPathComponent("Desktop/SubFolder", isDirectory: true)
+        try fm.createDirectory(at: desktopSubFolder, withIntermediateDirectories: true)
 
         // Native stub portal (launcher + real_app_path.txt)
         let nativeStub = try makeApp("NativeStub")
@@ -425,6 +427,11 @@ final class FinderMigrationServiceTests: XCTestCase {
         // Info.plist stub marker without real_app_path.txt
         let plistStubID = try makeApp("PlistStubID", plist: ["CFBundleIdentifier": "com.example.foo.appports.stub"])
         let plistStubVersion = try makeApp("PlistStubVersion", plist: ["CFBundleIdentifier": "com.example.ver", "AppPortsPortalFormatVersion": 9])
+
+        // AppPorts itself & invalid .app bundle
+        let appPortsSelf = try makeApp("AppPorts", plist: ["CFBundleIdentifier": "com.shimoko.AppPorts"])
+        let brokenApp = root.appendingPathComponent("Broken.app", isDirectory: true)
+        try fm.createDirectory(at: brokenApp, withIntermediateDirectories: true)
 
         // Whole-app symlink
         let symlinkApp = root.appendingPathComponent("Symlink.app")
@@ -451,33 +458,75 @@ final class FinderMigrationServiceTests: XCTestCase {
             withDestinationURL: dummyFrameworks
         )
 
-        // Folder mirror & whole-folder symlink
-        let folderMirror = root.appendingPathComponent("FolderMirror", isDirectory: true)
+        // Folder mirror & whole-folder symlink inside home
+        let folderMirror = fakeHome.appendingPathComponent("FolderMirror", isDirectory: true)
         try fm.createDirectory(at: folderMirror, withIntermediateDirectories: true)
         try Data("plist".utf8).write(to: folderMirror.appendingPathComponent(".appports-folder-portal.plist"))
 
-        let symlinkFolder = root.appendingPathComponent("SymlinkFolder")
+        let symlinkFolder = fakeHome.appendingPathComponent("SymlinkFolder")
         try fm.createSymbolicLink(at: symlinkFolder, withDestinationURL: normalFolder)
+
+        // Disallowed folder paths: outside home, home itself, protected top-level home dirs, trash, cloud storage, symlinked ancestor, uchg-protected
+        let outsideFolder = root.appendingPathComponent("OutsideFolder", isDirectory: true)
+        try fm.createDirectory(at: outsideFolder, withIntermediateDirectories: true)
+
+        let protectedNames = ["Desktop", "Documents", "Downloads", "Library", "Movies", "Music", "Pictures", "Public", "Applications", ".Trash"]
+        var protectedDirs: [URL] = []
+        for name in protectedNames {
+            let dir = fakeHome.appendingPathComponent(name, isDirectory: true)
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            protectedDirs.append(dir)
+        }
+
+        let trashSub = fakeHome.appendingPathComponent(".Trash/OldFolder", isDirectory: true)
+        let iCloudSub = fakeHome.appendingPathComponent("Library/Mobile Documents/TestDir", isDirectory: true)
+        let cloudStorageSub = fakeHome.appendingPathComponent("Library/CloudStorage/OneDrive", isDirectory: true)
+        for dir in [trashSub, iCloudSub, cloudStorageSub] {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+
+        let realParent = root.appendingPathComponent("RealParent", isDirectory: true)
+        try fm.createDirectory(at: realParent.appendingPathComponent("ChildDir"), withIntermediateDirectories: true)
+        let symlinkParent = fakeHome.appendingPathComponent("SymlinkedParent")
+        try fm.createSymbolicLink(at: symlinkParent, withDestinationURL: realParent)
+        let childUnderSymlink = symlinkParent.appendingPathComponent("ChildDir")
+
+        let lockedFolder = fakeHome.appendingPathComponent("LockedFolder", isDirectory: true)
+        try fm.createDirectory(at: lockedFolder, withIntermediateDirectories: true)
+        chflags(lockedFolder.path, UInt32(UF_IMMUTABLE))
+        defer { chflags(lockedFolder.path, 0) }
+
+        let disallowed: [URL] = [
+            nativeStub, legacyStub, plistStubID, plistStubVersion,
+            appPortsSelf, brokenApp,
+            symlinkApp, deepContentsApp, transparentHybrid, legacyHybrid,
+            folderMirror, symlinkFolder,
+            outsideFolder, fakeHome,
+            trashSub, iCloudSub, cloudStorageSub,
+            childUnderSymlink, lockedFolder
+        ] + protectedDirs
 
         // Mixed selection keeps only normal local items
         let mixed = FinderSyncCandidateFilter.filterCandidates(
-            [normalApp, normalFolder, nativeStub, legacyStub, plistStubID, plistStubVersion,
-             symlinkApp, deepContentsApp, transparentHybrid, legacyHybrid, folderMirror, symlinkFolder],
+            [normalApp, normalFolder, desktopSubFolder] + disallowed,
             homeURL: fakeHome,
             fileManager: fm
         )
         XCTAssertEqual(
             mixed.map(\.path),
-            [normalApp.standardizedFileURL.path, normalFolder.standardizedFileURL.path]
+            [
+                normalApp.standardizedFileURL.path,
+                normalFolder.standardizedFileURL.path,
+                desktopSubFolder.standardizedFileURL.path
+            ]
         )
 
-        // All-portal selection yields empty (so menu item is hidden)
-        let allPortals = FinderSyncCandidateFilter.filterCandidates(
-            [nativeStub, legacyStub, plistStubID, plistStubVersion, symlinkApp, deepContentsApp,
-             transparentHybrid, legacyHybrid, folderMirror, symlinkFolder],
+        // All-disallowed selection yields empty (so menu item is hidden)
+        let filteredDisallowed = FinderSyncCandidateFilter.filterCandidates(
+            disallowed,
             homeURL: fakeHome,
             fileManager: fm
         )
-        XCTAssertTrue(allPortals.isEmpty)
+        XCTAssertTrue(filteredDisallowed.isEmpty, "Expected empty but got: \(filteredDisallowed.map(\.path))")
     }
 }
