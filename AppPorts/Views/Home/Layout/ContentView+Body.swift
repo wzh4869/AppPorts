@@ -11,6 +11,10 @@ extension ContentView {
         .onAppear {
             // A unit-test host must not scan apps, refresh agents, or observe real volumes.
             guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+            if isVisible {
+                consumePendingFinderMigration()
+                return
+            }
             permissionReadiness.refresh()
             if !hasEvaluatedLegacyPermissionReset {
                 hasEvaluatedLegacyPermissionReset = true
