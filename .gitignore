@@ -41,3 +41,9 @@ design/UI-VI-GUIDELINES.md
 .workbuddy/
 /script/package_dmg.sh
 /tmp/
+
+# Local pstack verification skills
+.agents/skills/verify-appports/
+.agents/skills/formal-verify-app-transfer/
+.claude/skills/verify-appports
+.claude/skills/formal-verify-app-transfer
