@@ -278,6 +278,7 @@
 			);
 			inputPaths = (
 				"$(SRCROOT)/Tools/FinderSync/FinderSyncExtension.swift",
+				"$(SRCROOT)/AppPorts/Services/FinderSyncCandidateFilter.swift",
 				"$(SRCROOT)/Tools/FinderSync/Info.plist",
 				"$(SRCROOT)/Tools/FinderSync/FinderSync.entitlements",
 				"$(SRCROOT)/AppPorts/ServicesMenu.xcstrings",

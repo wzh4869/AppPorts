@@ -4,6 +4,7 @@ set -euo pipefail
 # Build Contents/PlugIns/AppPortsFinderSync.appex as a universal app extension
 # before Xcode embeds PlugIns (without CodeSignOnCopy so sandbox entitlements stay intact).
 ext_source="$SRCROOT/Tools/FinderSync/FinderSyncExtension.swift"
+ext_filter="$SRCROOT/AppPorts/Services/FinderSyncCandidateFilter.swift"
 ext_plist="$SRCROOT/Tools/FinderSync/Info.plist"
 ext_entitlements="$SRCROOT/Tools/FinderSync/FinderSync.entitlements"
 ext_strings_catalog="$SRCROOT/AppPorts/ServicesMenu.xcstrings"
@@ -27,7 +28,7 @@ for ext_arch in arm64 x86_64; do
     -target "$ext_arch-apple-macos${MACOSX_DEPLOYMENT_TARGET:-12.0}" \
     -sdk "$SDKROOT" \
     -module-cache-path "$ext_work/ModuleCache" \
-    -O "$ext_source" \
+    -O "$ext_filter" "$ext_source" \
     -o "$ext_work/$ext_arch"
 done
 

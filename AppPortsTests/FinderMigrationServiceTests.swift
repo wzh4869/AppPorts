@@ -388,4 +388,96 @@ final class FinderMigrationServiceTests: XCTestCase {
         XCTAssertEqual(result.applications.map(\.path), [outerApp.standardizedFileURL.path])
         XCTAssertTrue(result.rejected.isEmpty)
     }
+
+    func testFinderSyncCandidateFilterExcludesAllMigratedPortalsAndPreservesNormalItems() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("FinderFilter-" + UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let fakeHome = root.appendingPathComponent("Home", isDirectory: true)
+        let targetApp = root.appendingPathComponent("Target.app", isDirectory: true)
+        try fm.createDirectory(at: fakeHome, withIntermediateDirectories: true)
+        try fm.createDirectory(at: targetApp.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+
+        func makeApp(_ name: String, plist: [String: Any] = ["CFBundleIdentifier": "com.example.\(name)"]) throws -> URL {
+            let url = root.appendingPathComponent("\(name).app", isDirectory: true)
+            try fm.createDirectory(at: url.appendingPathComponent("Contents/MacOS"), withIntermediateDirectories: true)
+            try fm.createDirectory(at: url.appendingPathComponent("Contents/Resources"), withIntermediateDirectories: true)
+            let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+            try data.write(to: url.appendingPathComponent("Contents/Info.plist"))
+            return url
+        }
+
+        // Normal local app & folder
+        let normalApp = try makeApp("Normal")
+        let normalFolder = root.appendingPathComponent("NormalFolder", isDirectory: true)
+        try fm.createDirectory(at: normalFolder, withIntermediateDirectories: true)
+
+        // Native stub portal (launcher + real_app_path.txt)
+        let nativeStub = try makeApp("NativeStub")
+        try Data("binary".utf8).write(to: nativeStub.appendingPathComponent("Contents/MacOS/launcher"))
+        try Data("/Volumes/Disk/NativeStub.app".utf8).write(to: nativeStub.appendingPathComponent("Contents/Resources/real_app_path.txt"))
+
+        // Legacy bash stub portal (REAL_APP=)
+        let legacyStub = try makeApp("LegacyStub")
+        try Data("#!/bin/bash\nREAL_APP='/Volumes/Disk/LegacyStub.app'\n".utf8)
+            .write(to: legacyStub.appendingPathComponent("Contents/MacOS/launcher"))
+
+        // Info.plist stub marker without real_app_path.txt
+        let plistStubID = try makeApp("PlistStubID", plist: ["CFBundleIdentifier": "com.example.foo.appports.stub"])
+        let plistStubVersion = try makeApp("PlistStubVersion", plist: ["CFBundleIdentifier": "com.example.ver", "AppPortsPortalFormatVersion": 9])
+
+        // Whole-app symlink
+        let symlinkApp = root.appendingPathComponent("Symlink.app")
+        try fm.createSymbolicLink(at: symlinkApp, withDestinationURL: targetApp)
+
+        // Deep Contents symlink wrapper
+        let deepContentsApp = root.appendingPathComponent("DeepContents.app", isDirectory: true)
+        try fm.createDirectory(at: deepContentsApp, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(
+            at: deepContentsApp.appendingPathComponent("Contents"),
+            withDestinationURL: targetApp.appendingPathComponent("Contents")
+        )
+
+        // Transparent hybrid portal
+        let transparentHybrid = try makeApp("TransparentHybrid")
+        try Data("plist".utf8).write(to: transparentHybrid.appendingPathComponent("Contents/.appports-hybrid-portal.plist"))
+
+        // Legacy hybrid portal (Frameworks symlink)
+        let legacyHybrid = try makeApp("LegacyHybrid")
+        let dummyFrameworks = root.appendingPathComponent("DummyFrameworks", isDirectory: true)
+        try fm.createDirectory(at: dummyFrameworks, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(
+            at: legacyHybrid.appendingPathComponent("Contents/Frameworks"),
+            withDestinationURL: dummyFrameworks
+        )
+
+        // Folder mirror & whole-folder symlink
+        let folderMirror = root.appendingPathComponent("FolderMirror", isDirectory: true)
+        try fm.createDirectory(at: folderMirror, withIntermediateDirectories: true)
+        try Data("plist".utf8).write(to: folderMirror.appendingPathComponent(".appports-folder-portal.plist"))
+
+        let symlinkFolder = root.appendingPathComponent("SymlinkFolder")
+        try fm.createSymbolicLink(at: symlinkFolder, withDestinationURL: normalFolder)
+
+        // Mixed selection keeps only normal local items
+        let mixed = FinderSyncCandidateFilter.filterCandidates(
+            [normalApp, normalFolder, nativeStub, legacyStub, plistStubID, plistStubVersion,
+             symlinkApp, deepContentsApp, transparentHybrid, legacyHybrid, folderMirror, symlinkFolder],
+            homeURL: fakeHome,
+            fileManager: fm
+        )
+        XCTAssertEqual(
+            mixed.map(\.path),
+            [normalApp.standardizedFileURL.path, normalFolder.standardizedFileURL.path]
+        )
+
+        // All-portal selection yields empty (so menu item is hidden)
+        let allPortals = FinderSyncCandidateFilter.filterCandidates(
+            [nativeStub, legacyStub, plistStubID, plistStubVersion, symlinkApp, deepContentsApp,
+             transparentHybrid, legacyHybrid, folderMirror, symlinkFolder],
+            homeURL: fakeHome,
+            fileManager: fm
+        )
+        XCTAssertTrue(allPortals.isEmpty)
+    }
 }
