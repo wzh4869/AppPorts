@@ -16,22 +16,9 @@ extension DataDirsView {
     }
 
     private var toolDirsColumnHeader: some View {
-        HStack(spacing: 12) {
-            Text("名称".localized)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            Text("大小".localized + " · " + "状态".localized)
-                .frame(width: DataDirRowView.sizeStatusColumnMinWidth, alignment: .trailing)
-            Text("操作".localized)
-                .frame(width: DataDirRowView.actionColumnMinWidth, alignment: .trailing)
-        }
-        .font(.system(size: 11, weight: .medium))
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 12)
-        .frame(height: 30)
-        .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .padding(.horizontal, 12)
-        .padding(.top, dotFolderItems.isEmpty ? 10 : 0)
-        .padding(.bottom, 4)
+        DataDirListColumnHeader()
+            .padding(.top, dotFolderItems.isEmpty ? 10 : 0)
+            .padding(.bottom, 4)
     }
 
     private var toolDirsListSurface: some View {

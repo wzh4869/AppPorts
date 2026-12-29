@@ -953,4 +953,221 @@ final class MigrationSafetyRenderTests: XCTestCase {
                 item("Library", bytes: 131_072, locked: true), item("Library/Application Support", locked: true), legacy,
                 item("Library/Caches", bytes: 131_072, locked: true), unreadable, item("tmp", locked: true)]
     }
+
+    private func toolDirectoryAlignmentFixtures() -> [DataDirItem] {
+        let home = URL(fileURLWithPath: "/AppPortsSyntheticHome")
+        func make(
+            _ name: String,
+            _ rel: String,
+            bytes: Int64?,
+            allocatedBytes: Int64? = nil,
+            status: String,
+            priority: DataDirPriority = .recommended,
+            description: String = "开发工具缓存目录",
+            migratable: Bool = true,
+            autoMountPaused: Bool = false
+        ) -> DataDirItem {
+            var item = DataDirItem(
+                name: name,
+                path: home.appendingPathComponent(rel),
+                type: .dotFolder,
+                priority: priority,
+                description: description,
+                status: status,
+                isMigratable: migratable
+            )
+            if let bytes {
+                item.applySize(DirectorySizeResult(bytes: bytes, allocatedBytes: allocatedBytes))
+            }
+            if status == DataDirStatus.parentRestricted {
+                item.nonMigratableReason = "上级目录 ~/.cache 是符号链接，无法单独迁移此目录。"
+            }
+            item.autoMountPaused = autoMountPaused
+            return item
+        }
+        return [
+            make("Docker Desktop", ".docker", bytes: 5_293_547_520, status: DataDirStatus.mounted, priority: .critical, description: "容器镜像与卷缓存"),
+            make("CocoaPods", ".cocoapods", bytes: 2_566_242_304, status: DataDirStatus.mounted, description: "iOS 依赖缓存"),
+            make("Gradle", ".gradle", bytes: 1_567_663_104, status: DataDirStatus.local, description: "Java 与 Android 构建缓存"),
+            make("Cargo", ".cargo", bytes: 776_470_528, status: DataDirStatus.mounted, description: "Rust 工具链与包缓存", autoMountPaused: true),
+            make("npm", ".npm", bytes: 460_744_294, allocatedBytes: 432_013_312, status: DataDirStatus.local, description: "Node.js 包缓存"),
+            make("Hugging Face", ".cache/huggingface", bytes: 0, status: DataDirStatus.parentRestricted, description: "机器学习模型缓存", migratable: false),
+            make("Homebrew", ".homebrew", bytes: nil, status: DataDirStatus.linked, description: "软件包管理缓存")
+        ]
+    }
+
+    @MainActor
+    func testToolDirectoryColumnTrackAlignmentAcrossRowsAndLocales() async throws {
+        var items = toolDirectoryAlignmentFixtures()
+        // Include a long localized-style status pill to verify overflow stays inside the fixed track.
+        var longStatusItem = DataDirItem(
+            name: "SwiftPM",
+            path: URL(fileURLWithPath: "/AppPortsSyntheticHome/.swiftpm"),
+            type: .dotFolder,
+            priority: .optional,
+            description: "Swift Package Manager 缓存",
+            status: DataDirStatus.local
+        )
+        longStatusItem.applySize(DirectorySizeResult(bytes: 982_341_120))
+        items.append(longStatusItem)
+
+        struct ColumnFrame: Equatable {
+            let role: String
+            let rect: CGRect
+        }
+        struct ColumnFramesKey: PreferenceKey {
+            static var defaultValue: [ColumnFrame] = []
+            static func reduce(value: inout [ColumnFrame], nextValue: () -> [ColumnFrame]) {
+                value.append(contentsOf: nextValue())
+            }
+        }
+        func probe(_ role: String) -> some View {
+            GeometryReader { proxy in
+                Color.clear.preference(
+                    key: ColumnFramesKey.self,
+                    value: [ColumnFrame(role: role, rect: proxy.frame(in: .named("toolDirList")))]
+                )
+            }
+        }
+
+        // Verify shared DataDirListColumns track geometry with both header and wide/narrow rows.
+        var captured: [ColumnFrame] = []
+        let probeList = VStack(spacing: 4) {
+            DataDirListColumns {
+                Text("名称".localized).background(probe("hdr.name"))
+            } size: {
+                Text("大小".localized).background(probe("hdr.size"))
+            } status: {
+                Text("状态".localized).background(probe("hdr.status"))
+            } actions: {
+                Text("操作".localized).background(probe("hdr.actions"))
+            }
+            .padding(.horizontal, 12)
+
+            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                let isLongGerman = (index == items.count - 1)
+                DataDirListColumns {
+                    Text(item.name).lineLimit(1).background(probe("row\(index).name"))
+                } size: {
+                    Text(item.size ?? "计算中...".localized)
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                        .background(probe("row\(index).size"))
+                } status: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        DataDirStatusBadge(status: isLongGerman ? "Wartet auf erneute Verknüpfung" : item.displayedStatus)
+                        if item.autoMountPaused {
+                            DataDirStatusBadge(status: DataDirStatus.mountPaused)
+                        }
+                    }
+                    .background(probe("row\(index).status"))
+                } actions: {
+                    ZStack(alignment: .trailing) {
+                        Color.clear.frame(height: 1)
+                        DataDirOperationButtons(
+                            item: item,
+                            onMigrate: { _ in },
+                            onRestore: { _ in },
+                            onManageExistingLink: { _ in },
+                            onNormalizeManagedLink: { _ in },
+                            onRelinkExternalData: { _ in },
+                            onMountMigrate: { _ in },
+                            onMount: { _ in },
+                            onUnmount: { _ in },
+                            onMountRestore: { _ in },
+                            prefersMountMigration: true
+                        )
+                    }
+                    .background(probe("row\(index).actions"))
+                }
+                .padding(.horizontal, 12)
+            }
+        }
+        .coordinateSpace(name: "toolDirList")
+        .onPreferenceChange(ColumnFramesKey.self) { captured = $0 }
+        .frame(width: 760)
+
+        let host = NSHostingView(rootView: probeList)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 760, height: 600),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = host
+        host.frame = NSRect(x: 0, y: 0, width: 760, height: 600)
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(nanoseconds: 100_000_000)
+
+        func rect(_ role: String) -> CGRect {
+            guard let found = captured.first(where: { $0.role == role }) else {
+                XCTFail("Missing column frame for \(role)")
+                return .zero
+            }
+            return found.rect
+        }
+
+        let hdrSize = rect("hdr.size")
+        let hdrStatus = rect("hdr.status")
+        let hdrActions = rect("hdr.actions")
+        for index in items.indices {
+            let rowSize = rect("row\(index).size")
+            let rowStatus = rect("row\(index).status")
+            let rowActions = rect("row\(index).actions")
+            XCTAssertEqual(rowSize.maxX, hdrSize.maxX, accuracy: 0.5, "Row \(index) size trailing misaligned")
+            XCTAssertEqual(rowStatus.minX, hdrStatus.minX, accuracy: 0.5, "Row \(index) status leading misaligned")
+            XCTAssertEqual(rowActions.maxX, hdrActions.maxX, accuracy: 0.5, "Row \(index) actions trailing misaligned")
+            XCTAssertLessThanOrEqual(rowStatus.width, DataDirListColumns<EmptyView, EmptyView, EmptyView, EmptyView>.statusColumnWidth + 0.5, "Row \(index) status overflowed track")
+            XCTAssertGreaterThanOrEqual(rowActions.minX, rowStatus.maxX + DataDirListColumns<EmptyView, EmptyView, EmptyView, EmptyView>.columnSpacing - 0.5, "Row \(index) actions encroached into status track")
+        }
+
+        guard let path = ProcessInfo.processInfo.environment["APPPORTS_RENDER_UI_OUTPUT"], path.hasPrefix("/") else {
+            return
+        }
+        let output = URL(fileURLWithPath: path, isDirectory: true)
+        try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+
+        let listContent = VStack(spacing: 0) {
+            DataDirListColumnHeader()
+                .padding(.top, 10)
+                .padding(.bottom, 4)
+
+            VStack(spacing: 4) {
+                ForEach(Array(items.enumerated()), id: \.offset) { index, item in
+                    let activeStatus: String? = (index == items.count - 1) ? "Wartet auf erneute Verknüpfung" : nil
+                    DataDirRowView(
+                        item: item,
+                        isSelected: false,
+                        onMigrate: { _ in },
+                        onRestore: { _ in },
+                        onManageExistingLink: { _ in },
+                        onNormalizeManagedLink: { _ in },
+                        onRelinkExternalData: { _ in },
+                        onMountMigrate: { _ in },
+                        onMount: { _ in },
+                        onUnmount: { _ in },
+                        onMountRestore: { _ in },
+                        prefersMountMigration: true,
+                        activeStatus: activeStatus
+                    )
+                    .padding(.horizontal, 12)
+                }
+            }
+            .padding(.vertical, 4)
+        }
+        .background(AppSurfaceColors.content)
+
+        try await render(listContent, size: NSSize(width: 760, height: 610),
+                         to: output.appendingPathComponent("tool-dirs-after-light.png"),
+                         colorScheme: .light)
+        try await render(listContent, size: NSSize(width: 760, height: 610),
+                         to: output.appendingPathComponent("tool-dirs-after-dark.png"),
+                         colorScheme: .dark)
+        try await render(listContent, size: NSSize(width: 686, height: 610),
+                         to: output.appendingPathComponent("tool-dirs-after-compact.png"),
+                         colorScheme: .light)
+    }
 }

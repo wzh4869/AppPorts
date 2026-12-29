@@ -10,11 +10,66 @@ private extension DataDirPriority {
     }
 }
 
+/// Shared column track layout for the Tool Directories header and rows.
+struct DataDirListColumns<Name: View, Size: View, Status: View, Actions: View>: View {
+    static var columnSpacing: CGFloat { 12 }
+    static var horizontalPadding: CGFloat { 12 }
+    static var sizeColumnWidth: CGFloat { 76 }
+    static var statusColumnWidth: CGFloat { 104 }
+    static var actionColumnWidth: CGFloat { 176 }
+
+    @ViewBuilder var name: Name
+    @ViewBuilder var size: Size
+    @ViewBuilder var status: Status
+    @ViewBuilder var actions: Actions
+
+    var body: some View {
+        HStack(spacing: Self.columnSpacing) {
+            name
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            size
+                .frame(width: Self.sizeColumnWidth, alignment: .trailing)
+            status
+                .frame(width: Self.statusColumnWidth, alignment: .leading)
+            ZStack(alignment: .trailing) {
+                Color.clear.frame(width: Self.actionColumnWidth, height: 1)
+                actions
+            }
+            .frame(width: Self.actionColumnWidth, alignment: .trailing)
+        }
+        .padding(.horizontal, Self.horizontalPadding)
+    }
+}
+
+/// Shared column header aligned to `DataDirListColumns`.
+struct DataDirListColumnHeader: View {
+    var body: some View {
+        DataDirListColumns {
+            Text("名称".localized)
+                .lineLimit(1)
+        } size: {
+            Text("大小".localized)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        } status: {
+            Text("状态".localized)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        } actions: {
+            Text("操作".localized)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+        }
+        .font(.system(size: 11, weight: .medium))
+        .foregroundStyle(.secondary)
+        .frame(height: 30)
+        .background(Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .padding(.horizontal, 12)
+    }
+}
+
 /// 工具目录与通用数据目录列表行。
 struct DataDirRowView: View {
-    static let sizeStatusColumnMinWidth: CGFloat = 132
-    static let actionColumnMinWidth: CGFloat = 152
-
     let item: DataDirItem
     let isSelected: Bool
     var level: Int = 0
@@ -43,18 +98,20 @@ struct DataDirRowView: View {
     }
 
     private var rowContent: some View {
-        HStack(spacing: 12) {
-            treeIndentGuides
-            directoryIconBadge
-            directorySummaryColumn
-
-            Spacer()
-
-            sizeAndStatusGroup
+        DataDirListColumns {
+            HStack(spacing: 12) {
+                treeIndentGuides
+                directoryIconBadge
+                directorySummaryColumn
+            }
+        } size: {
+            sizeColumn
+        } status: {
+            statusColumn
+        } actions: {
             actionControls
         }
         .padding(.vertical, 10)
-        .padding(.horizontal, 12)
         .background(rowCardBackground)
         .overlay(rowCardBorder)
         .contentShape(Rectangle())
@@ -127,43 +184,43 @@ struct DataDirRowView: View {
         }
     }
 
-    private var sizeAndStatusGroup: some View {
-        // 大小与状态徽章分列横向排布，避免「—」与多枚徽章竖向叠高
-        HStack(spacing: 10) {
-            VStack(alignment: .trailing, spacing: 2) {
-                if let formattedSize = item.size {
-                    Text(formattedSize)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(formattedSize == "—" ? Color.secondary : Color.primary)
-                        .monospacedDigit()
-                } else {
-                    Text("计算中...".localized)
-                        .font(.system(size: 11))
-                        .foregroundStyle(Color.secondary.opacity(0.5))
-                }
-                if let allocatedSubtitle = item.allocatedSizeSubtitle {
-                    Text(allocatedSubtitle)
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                        .monospacedDigit()
-                }
+    private var sizeColumn: some View {
+        VStack(alignment: .trailing, spacing: 2) {
+            if let formattedSize = item.size {
+                Text(formattedSize)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(formattedSize == "—" ? Color.secondary : Color.primary)
+                    .monospacedDigit()
+            } else {
+                Text("计算中...".localized)
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.secondary.opacity(0.5))
             }
-            .lineLimit(1)
-            .frame(minWidth: 56, alignment: .trailing)
-
-            HStack(spacing: 6) {
-                if activeStatus == nil, item.autoMountPaused {
-                    DataDirStatusBadge(status: DataDirStatus.mountPaused)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.85)
-                        .help(ManualMountPauseError.paused.localizedDescription)
-                }
-                DataDirStatusBadge(status: activeStatus ?? item.displayedStatus)
-                    .lineLimit(1)
+            if let allocatedSubtitle = item.allocatedSizeSubtitle {
+                Text(allocatedSubtitle)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
             }
         }
-        .fixedSize(horizontal: true, vertical: false)
-        .frame(minWidth: Self.sizeStatusColumnMinWidth, alignment: .trailing)
+        .lineLimit(1)
+        .minimumScaleFactor(0.85)
+    }
+
+    private var statusColumn: some View {
+        let primaryStatus = activeStatus ?? item.displayedStatus
+        return VStack(alignment: .leading, spacing: 3) {
+            DataDirStatusBadge(status: primaryStatus)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .help(DataDirStatus.localized(primaryStatus))
+            if activeStatus == nil, item.autoMountPaused {
+                DataDirStatusBadge(status: DataDirStatus.mountPaused)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .help(ManualMountPauseError.paused.localizedDescription)
+            }
+        }
     }
 
     private var rowCardBackground: some View {
@@ -205,7 +262,6 @@ struct DataDirRowView: View {
             prefersMountMigration: prefersMountMigration,
             onViewTask: onViewTask
         )
-        .frame(minWidth: Self.actionColumnMinWidth, alignment: .trailing)
     }
 }
 
@@ -430,9 +486,14 @@ struct DataDirOperationButtons: View {
         Button(action: action) {
             HStack(spacing: 5) {
                 Image(systemName: icon)
-                if !compact { Text(title).lineLimit(1) }
+                if !compact {
+                    Text(title)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                        .truncationMode(.tail)
+                }
             }
-            .fixedSize(horizontal: true, vertical: true)
+            .fixedSize(horizontal: false, vertical: true)
             .font(.system(size: 12, weight: .medium))
             .foregroundColor(.white)
             .padding(.horizontal, inline ? 8 : 10)
@@ -474,7 +535,12 @@ struct DataDirOperationButtons: View {
             }) {
                 HStack(spacing: 5) {
                     Image(systemName: primaryIcon)
-                    if !compact { Text(primaryTitle).lineLimit(1) }
+                    if !compact {
+                        Text(primaryTitle)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
+                            .truncationMode(.tail)
+                    }
                 }
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(.white)
@@ -504,7 +570,7 @@ struct DataDirOperationButtons: View {
             .help(secondaryHelp)
             .background(PopupMenuAnchor { anchorView = $0 })
         }
-        .fixedSize()
+        .fixedSize(horizontal: false, vertical: true)
         .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.accentColor))
         .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
@@ -543,7 +609,12 @@ struct DataDirOperationButtons: View {
         Button(action: { onRestore(item) }) {
             HStack(spacing: 5) {
                 Image(systemName: "arrow.uturn.backward.circle")
-                if !compact { Text("还原".localized) }
+                if !compact {
+                    Text("还原".localized)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                        .truncationMode(.tail)
+                }
             }
             .font(.system(size: 12, weight: .medium))
             .foregroundColor(.white)
@@ -563,9 +634,14 @@ struct DataDirOperationButtons: View {
         Button(action: { action(item) }) {
             HStack(spacing: 5) {
                 Image(systemName: "arrow.uturn.backward.circle")
-                if !compact { Text("还原".localized).lineLimit(1) }
+                if !compact {
+                    Text("还原".localized)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
+                        .truncationMode(.tail)
+                }
             }
-                .fixedSize(horizontal: true, vertical: true)
+                .fixedSize(horizontal: false, vertical: true)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(.white)
                 .padding(.horizontal, inline ? 8 : 10)
@@ -591,7 +667,12 @@ struct DataDirOperationButtons: View {
                     HStack(spacing: 5) {
                         Image(systemName: "eject")
                             .font(.system(size: inline ? 14 : 12))
-                        if !inline { Text("卸载".localized) }
+                        if !inline {
+                            Text("卸载".localized)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.82)
+                                .truncationMode(.tail)
+                        }
                     }
                     .font(.system(size: 12, weight: .medium))
                     .foregroundColor(.primary)
@@ -614,7 +695,12 @@ struct DataDirOperationButtons: View {
                     HStack(spacing: 5) {
                         Image(systemName: "externaldrive.badge.checkmark")
                             .font(.system(size: inline ? 14 : 12))
-                        if !inline { Text(item.status == DataDirStatus.waitingForUnlock ? "解锁".localized : "挂载".localized) }
+                        if !inline {
+                            Text(item.status == DataDirStatus.waitingForUnlock ? "解锁".localized : "挂载".localized)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.82)
+                                .truncationMode(.tail)
+                        }
                     }
                     .font(.system(size: 12, weight: .medium))
                     .foregroundColor(.white)
@@ -685,6 +771,8 @@ struct DataDirStatusBadge: View {
                 .font(.system(size: compact ? 8 : 10))
             Text(DataDirStatus.localized(status))
                 .font(.system(size: compact ? 10 : 11, weight: .medium))
+                .lineLimit(1)
+                .truncationMode(.tail)
         }
         .foregroundStyle(isEmphasized ? Color.white : style.tint)
         .padding(.horizontal, compact ? 7 : 8)
