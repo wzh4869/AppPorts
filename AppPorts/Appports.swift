@@ -246,6 +246,7 @@ struct AppMoverApp: App {
                 }
             }
 
+            .handlesExternalEvents(preferring: Set(["*"]), allowing: Set(["*"]))
             .environment(\.locale, languageManager.locale)
             .environment(\.layoutDirection, languageManager.layoutDirection)
 
@@ -255,7 +256,7 @@ struct AppMoverApp: App {
 
         }
         .windowStyle(HiddenTitleBarWindowStyle())
-        .handlesExternalEvents(matching: Set<String>())
+        .handlesExternalEvents(matching: Set(["*"]))
         .commands {
             CommandGroup(replacing: .newItem) {}
             // 原有的关于菜单
@@ -487,6 +488,14 @@ struct MainWindowAppearance: NSViewRepresentable {
             // Content controls, including text fields, must receive the complete
             // mouse drag so users can select text without moving the window.
             window.isMovableByWindowBackground = false
+            if let existing = AppDelegate.mainWindow, existing !== window {
+                window.orderOut(nil)
+                DispatchQueue.main.async {
+                    window.close()
+                    AppDelegate.bringMainWindowToFront()
+                }
+                return
+            }
             let isInitialWindow = AppDelegate.mainWindow !== window
             AppDelegate.mainWindow = window
             if isInitialWindow, !window.styleMask.contains(.fullScreen) {
