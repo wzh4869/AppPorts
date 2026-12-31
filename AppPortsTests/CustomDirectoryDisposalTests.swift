@@ -29,7 +29,7 @@ struct CustomDirectoryDisposalTests {
         let config: CustomDirConfig
         var local: URL { config.localURL }
         var external: URL { config.externalDestinationURL }
-        var trashed: URL { root.appendingPathComponent("Trashed") }
+        var trashed: URL { root.appendingPathComponent("Trash/Trashed") }
 
         init() throws {
             root = try disposalFixtureRoot()
@@ -39,6 +39,9 @@ struct CustomDirectoryDisposalTests {
                                      externalBasePath: root.appendingPathComponent("External").path)
             try FileManager.default.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
             try FileManager.default.createDirectory(at: config.externalBaseURL, withIntermediateDirectories: true)
+            // Without Full Disk Access, macOS allows moving items in and out of the Trash but not reading it.
+            try FileManager.default.createDirectory(at: trashed.deletingLastPathComponent(), withIntermediateDirectories: false,
+                                                    attributes: [.posixPermissions: 0o300])
         }
 
         enum Origin { case adopted, migrated, retainedBackup }
@@ -72,7 +75,10 @@ struct CustomDirectoryDisposalTests {
             }
         }
 
-        func cleanup() { try? FileManager.default.removeItem(at: root) }
+        func cleanup() {
+            _ = chmod(trashed.deletingLastPathComponent().path, 0o700)
+            try? FileManager.default.removeItem(at: root)
+        }
     }
 
     @Test func movesOnlyConfirmedTreeAndReleasesIndex() async throws {

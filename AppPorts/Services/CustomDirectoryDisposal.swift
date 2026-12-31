@@ -65,7 +65,11 @@ struct CustomDirectoryDisposal: Sendable {
                     throw ExternalDisposalError.ledgerUpdateFailed
                 }
                 try target.validateParent()
-                try DataTreeRelocator.move(trashedURL, to: target.url)
+                // DataTreeRelocator opens both parents for reading. Without Full Disk Access
+                // macOS denies that for the Trash, but still allows an exclusive rename out of it.
+                guard renamex_np(trashedURL.path, target.url.path, UInt32(RENAME_EXCL)) == 0 else {
+                    throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                }
             } catch {
                 throw ExternalDisposalError.ledgerUpdateFailed
             }
