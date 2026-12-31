@@ -382,7 +382,10 @@ extension ContainerVolumeMigrator {
         if let validationError = inspection.validationError {
             throw validationError
         }
-        if record.dataDirType == DataDirType.custom.rawValue || customDirectory != nil {
+        // App data such as a Conda install root also uses the custom type, but names its owning app.
+        let isUserConfigured = record.dataDirType == DataDirType.custom.rawValue
+            && record.bundleIdentifier?.isEmpty != false
+        if isUserConfigured || customDirectory != nil {
             guard customDirectory?.record == record else { throw ExternalDisposalError.unsafeTarget }
         }
         guard inspection.mounts.contains(where: {

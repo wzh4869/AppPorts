@@ -69,15 +69,14 @@ struct ExternalAppDisposal: Sendable {
         try DataOperationSafety(store: mountStore).requireNoOverlap(at: target.url)
         try requireNoPendingTransfer(store)
         let records = try searchStore.records().filter { overlaps($0.externalPath) }
-        for record in records {
-            guard let bundle = bundles.first(where: { $0.key.path == record.externalPath })?.value,
-                  record.volumeUUID == nil || record.volumeUUID == bundle.identity.volumeUUID,
-                  record.targetBundleIdentifier == nil || record.targetBundleIdentifier == bundle.identifier else {
-                throw ExternalDisposalError.unsafeTarget
-            }
+        // Records outlive renamed suite members and replaced drives, so they only name local
+        // entries to recheck. A record from another volume may describe an offline app: keep it.
+        let volumeUUID = bundles.values.first?.identity.volumeUUID
+        let discardedRecords = records.filter { record in
+            (record.externalPath == target.url.path || record.externalPath.hasPrefix(target.url.path + "/"))
+                && (record.volumeUUID == nil || record.volumeUUID == volumeUUID)
         }
         let protection = AppUpdateProtectionStore(transferStore: store)
-        let receipt = try protection.captureForExchange(at: target.url)
         func recheck() throws {
             try target.validate()
             try requireUnlinked(remembered: records)
@@ -92,6 +91,9 @@ struct ExternalAppDisposal: Sendable {
             try target.validate()
         }
         try recheck()
+        // AppPorts 1.9.0 locked apps without saving a record. Returns the existing record if there is one.
+        let receipt = try protection.adoptLegacyLock(target.url, evidence: .init(managedLocalEntry: nil,
+                                                                                 sameApplicationSource: nil))
         do {
             if let receipt {
                 try protection.suspendForExchange(receipt, at: target.url)
@@ -108,7 +110,7 @@ struct ExternalAppDisposal: Sendable {
         // Trash already succeeded. A bookkeeping error cannot authorize a retry against a new app.
         do {
             if let receipt { try protection.forget(path: receipt.path, identity: receipt.identity) }
-            if !records.isEmpty { try searchStore.forgetDiscardedApps(records) }
+            if !discardedRecords.isEmpty { try searchStore.forgetDiscardedApps(discardedRecords) }
         } catch {
             AppLogger.shared.logError("外部应用已移入废纸篓，清理关联记录失败", error: error,
                                       relatedURLs: [("path", target.url)])

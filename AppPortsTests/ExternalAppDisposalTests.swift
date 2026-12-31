@@ -126,4 +126,64 @@ final class ExternalAppDisposalTests: XCTestCase {
         XCTAssertEqual(try records.records().count, 1)
         XCTAssertEqual(try fm.attributesOfItem(atPath: appURL.path)[.immutable] as? Bool, true)
     }
+
+    /// AppPorts 1.9.0 ran `chflags -R uchg` without saving a protection record.
+    func testUnrecordedLegacyLockIsRestoredOnFailureAndReleasedForTrash() async throws {
+        let plist = appURL.appendingPathComponent("Contents/Info.plist")
+        let locked = [plist, plist.deletingLastPathComponent(), appURL]
+        defer { for url in locked.reversed() { _ = lchflags(url.path, 0) } }
+        for url in locked { XCTAssertEqual(lchflags(url.path, UInt32(UF_IMMUTABLE)), 0) }
+        let plan = try ExternalAppDisposal.prepare(app, library: library, localApps: local)
+        let protection = AppUpdateProtectionStore(transferStore: transfers)
+
+        do { try await execute(plan, running: true); XCTFail("Allowed a running application") }
+        catch AppMoverError.appIsRunning {}
+        XCTAssertTrue(try protection.inventory().records.isEmpty)
+
+        let mounts = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        do {
+            try await plan.execute(store: transfers, mountStore: mounts, searchStore: records,
+                                   runningApplications: { [] }, trash: { _ in throw CocoaError(.fileWriteNoPermission) })
+            XCTFail("Ignored a failed trash operation")
+        } catch let error as CocoaError { XCTAssertEqual(error.code, .fileWriteNoPermission) }
+        for url in locked {
+            XCTAssertEqual(try fm.attributesOfItem(atPath: url.path)[.immutable] as? Bool, true, url.lastPathComponent)
+        }
+
+        try await execute(plan)
+        XCTAssertFalse(fm.fileExists(atPath: appURL.path))
+        XCTAssertEqual(try fm.attributesOfItem(atPath: trash.path)[.immutable] as? Bool, false)
+        XCTAssertTrue(try protection.inventory().records.isEmpty)
+    }
+
+    func testRecordForARenamedSuiteMemberDoesNotBlockDisposal() async throws {
+        let suite = library.appendingPathComponent("Suite")
+        try createApp(at: suite.appendingPathComponent("Tool 2026.app"))
+        try records.record(name: "Tool 2025", localURL: local.appendingPathComponent("Suite/Tool 2025.app"),
+                           externalURL: suite.appendingPathComponent("Tool 2025.app"), expectsLocalEntry: false)
+        let item = AppItem(name: "Suite", path: suite, status: AppStatus.unlinked, containerKind: .singleAppContainer, appCount: 1)
+        let plan = try ExternalAppDisposal.prepare(item, library: library, localApps: local)
+        try await execute(plan)
+        XCTAssertFalse(fm.fileExists(atPath: suite.path))
+        XCTAssertTrue(try records.records().isEmpty)
+    }
+
+    func testRecordFromAnotherVolumeIsKeptAndItsLiveEntryStillBlocksDisposal() async throws {
+        let entry = root.appendingPathComponent("Elsewhere/Example.app")
+        let record = AppSearchRecord(name: app.name, localPath: entry.path, externalPath: appURL.path,
+                                     volumeUUID: UUID().uuidString, expectsLocalEntry: true)
+        try JSONEncoder().encode([record]).write(to: records.storageURL)
+        let plan = try ExternalAppDisposal.prepare(app, library: library, localApps: local)
+
+        try fm.createDirectory(at: entry.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: entry, withDestinationURL: appURL)
+        do { try await execute(plan); XCTFail("Deleted an application that still has a local entry") }
+        catch ExternalDisposalError.unsafeTarget {}
+        XCTAssertTrue(fm.fileExists(atPath: appURL.path))
+
+        try fm.removeItem(at: entry)
+        try await execute(plan)
+        XCTAssertFalse(fm.fileExists(atPath: appURL.path))
+        XCTAssertEqual(try records.records(), [record])
+    }
 }
