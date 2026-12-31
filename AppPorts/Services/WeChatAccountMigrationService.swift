@@ -67,12 +67,20 @@ struct WeChatAccountMigrationService: Sendable {
          migrator: (any WeChatAccountMountDriving)? = nil,
          enabled: Bool = false,
          containerIdentifier: String = PartialWeChatMigrationPolicy.bundleIdentifier,
-         encryption: APFSVolumeEncryption.Credentials? = nil) {
+         encryption: APFSVolumeEncryption.Credentials? = nil,
+         strategy: BackingStorageStrategy? = nil) {
         policy = PartialWeChatMigrationPolicy(homeDirectory: homeDirectory, containerIdentifier: containerIdentifier)
         self.store = store
+        let validator = BackingMountRedLines(
+            homeDirectory: homeDirectory,
+            partialWeChatMigrationEnabled: enabled,
+            weChatContainerIdentifier: policy.containerIdentifier
+        )
         self.migrator = migrator ?? ContainerVolumeMigrator(store: store, homeDirectory: homeDirectory,
                                                           partialWeChatMigrationEnabled: enabled, weChatContainerIdentifier: policy.containerIdentifier,
-                                                          encryption: encryption)
+                                                          encryption: encryption,
+                                                          redLineValidator: validator,
+                                                          backingStrategyOverride: strategy)
         self.enabled = enabled
     }
 

@@ -32,6 +32,8 @@ Status: implemented
 
 当前 capability 为 `appports-verified-writer-v8-manual-mount-pause`，以确保旧进程不能忽略[单卷手动暂停](2026-10-28-manual-unmount-and-link-adoption.md)。
 
+内嵌只读沙盒访达扩展 `com.shimoko.AppPorts.FinderSync`（`com.apple.FinderSync`）无法访问 Application Support 且仅转发路径，按精确 `.appex` 身份与路径排除出写入者候选，其余嵌套可执行文件仍 fail-closed；详见[访达右键服务复用总览迁移校验](../feature/2026-12-29-访达右键服务复用总览迁移校验.md)。
+
 ## Alternatives considered
 
 - **拒绝同 UID 的全部不可读进程**：保守但把无关程序变成全局操作障碍。

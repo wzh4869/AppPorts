@@ -190,22 +190,22 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
         pattern: #"(<key>(VolumeName|IORegistryEntryName|Name)</key>\s*<string>)([^<]*)(</string>)"#
     )
     private static let usersPathRegex = try! NSRegularExpression(
-        pattern: #"/Users/[^/\r\n"',;<>]+"#
+        pattern: #"/Users/(?:[^/\r\n"',;<>]|'(?=[A-Za-z0-9%]))+"#
     )
     private static let volumesPathRegex = try! NSRegularExpression(
-        pattern: #"/Volumes/[^/\r\n"',;<>]+"#
+        pattern: #"/Volumes/(?:[^/\r\n"',;<>]|'(?=[A-Za-z0-9%]))+"#
     )
     private static let dotLocalHostRegex = try! NSRegularExpression(
         pattern: #"\b[A-Za-z0-9][A-Za-z0-9_-]{1,62}\.local\b"#
     )
     private static let fileURLRegex = try! NSRegularExpression(
-        pattern: #"file:///[^\s"'<>|,;）\)\]]+"#
+        pattern: #"file:///(?:[^\s"'<>|,;）\)\]]|'(?=[A-Za-z0-9%]))+"#
     )
     private static let escapedJSONPathRegex = try! NSRegularExpression(
-        pattern: #"\\/(?:Users|Volumes|Applications|Library|System|private|var|tmp)\\/(?:<(?:redacted-user|redacted-volume|(?:item|account)_[0-9a-f]{4,16})>|[^\r\n"'<>|,;）\)\]])+"#
+        pattern: #"\\/(?:Users|Volumes|Applications|Library|System|private|var|tmp)\\/(?:<(?:redacted-user|redacted-volume|(?:item|account)_[0-9a-f]{4,16})>|[^\r\n"'<>|,;）\)\]]|'(?=[A-Za-z0-9%]))+"#
     )
     private static let absolutePathInTextRegex = try! NSRegularExpression(
-        pattern: #"(?:~/|/(?:Users|Volumes|Applications|Library|System|private|var|tmp)/)(?:<(?:redacted-user|redacted-volume|(?:item|account)_[0-9a-f]{4,16})>|[^\r\n"'<>|,;）\)\]])+"#
+        pattern: #"(?:~/|/(?:Users|Volumes|Applications|Library|System|private|var|tmp)/)(?:<(?:redacted-user|redacted-volume|(?:item|account)_[0-9a-f]{4,16})>|[^\r\n"'<>|,;）\)\]]|'(?=[A-Za-z0-9%]))+"#
     )
     private static let apfsVolumeNameRegex = try! NSRegularExpression(
         pattern: #"\bAppPorts-(?!Diagnostic-|update-)([^\s"'<>/,;）\)\]]+)"#
@@ -223,7 +223,7 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
         pattern: #"(?m)^((?:路径|检查源端目录|校验目标端目录|校验源端目录|读取目录|复制源端|复制目标端|Path|Source|Destination|.*?(?:保留原件|保留两端|保留数据|后重试|然后继续|子目录|原迁移|权限))[:：][ \t]*)([^\r\n]+)$"#
     )
     private static let commandFlagSplitRegex = try! NSRegularExpression(
-        pattern: #"[ \t]+-(?:mountOptions|mountPoint|nomount|plist|force|nobrowse|owners|noowners)\b"#
+        pattern: #"[ \t]+-(?:mountOptions|mount[Pp]oint|nomount|plist|force|nobrowse|owners|noowners)\b"#
     )
     private static let issueLineRegex = try! NSRegularExpression(
         pattern: #"^(.+?)([ \t]+\[permissionDenied=(?:true|false)\]:.*)$"#
@@ -432,6 +432,10 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
 
     nonisolated private func redactFreeText(_ rawText: String) -> String {
         var text = rawText
+        // 0. 内嵌 XML plist 卷名字段（JSON 字段或单段报错输出不会经过 redactLogText，需在此同样保护）
+        if text.contains("<key>") {
+            text = redactPlistVolumeEntries(in: text)
+        }
         // 1. 网络共享地址（先脱敏，避免其中的路径或主机名被二次拆分）
         text = replaceRegex(Self.networkShareRegex, in: text, template: "$1://<redacted-share>")
         // 2. file:// URL（解码百分号编码并按模式脱敏）
@@ -481,7 +485,10 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
             let replacementValue: String
             if keyName == "VolumeName" {
                 replacementValue = "<redacted-volume>"
-            } else if rawValue.isEmpty || Self.systemAPFSVolumeNames.contains(rawValue) {
+            } else if rawValue.isEmpty
+                || rawValue == "<redacted-volume>"
+                || rawValue.contains("<item_")
+                || Self.systemAPFSVolumeNames.contains(rawValue) {
                 replacementValue = rawValue
             } else if rawValue.hasPrefix("AppPorts-") {
                 replacementValue = mode == .redactedPaths ? redactAPFSVolumeNames(in: rawValue) : rawValue
@@ -574,7 +581,11 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
         return replaceMatches(Self.absolutePathInTextRegex, in: text) { rawMatch in
             let (pathSlice, trailingSuffix) = self.splitTrailingCommandOrSentence(rawMatch)
             let redacted = self.redactStructuredPath(pathSlice)
-            return redacted + trailingSuffix
+            // 截断出的尾部命令参数或附加说明可能仍含后续绝对路径（如 `-mountpoint /Users/...`），继续脱敏。
+            let redactedSuffix = (!trailingSuffix.isEmpty && trailingSuffix.count < rawMatch.count)
+                ? self.redactInlinePaths(in: trailingSuffix)
+                : trailingSuffix
+            return redacted + redactedSuffix
         }
         .applying { current in
             guard let originalHomePrefix else { return current }
@@ -697,9 +708,10 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
                 continue
             }
 
-            // 3. 已经是脱敏占位符则原样保留
+            // 3. 已经是脱敏占位符则原样保留（含隐藏文件与 AppleDouble 形式 `.<item_...>` / `._<item_...>`）
             if segment == "<redacted-user>" || segment == "<redacted-volume>"
-                || segment.hasPrefix("<item_") || segment.hasPrefix("<account_") {
+                || segment.hasPrefix("<item_") || segment.hasPrefix("<account_")
+                || segment.hasPrefix(".<item_") || segment.hasPrefix("._<item_") {
                 outputSegments.append(segment)
                 continue
             }
@@ -893,15 +905,28 @@ final class DiagnosticRedactionSession: @unchecked Sendable {
     }
 
     nonisolated private func redactTaskTitle(_ title: String) -> String {
-        // 形如 `迁移目录 · <目录名>` 或 `挂载迁移「<目录名>」`
+        // 形如 `迁移目录 · <目录名>` 或 `挂载迁移「<目录名>」` / `Mount Migration "<目录名>"` / `« <目录名> »`
         if let sepRange = title.range(of: " · ") {
             let head = String(title[..<sepRange.upperBound])
             let tail = String(title[sepRange.upperBound...]).trimmingCharacters(in: .whitespaces)
             return head + redactTaskSubject(tail)
         }
-        if let open = title.range(of: "「"), let close = title.range(of: "」", range: open.upperBound..<title.endIndex) {
-            let subject = String(title[open.upperBound..<close.lowerBound])
-            return String(title[..<open.upperBound]) + redactTaskSubject(subject) + String(title[close.lowerBound...])
+        for (openQuote, closeQuote) in [("「", "」"), ("“", "”"), ("„", "“"), ("«", "»"), ("\"", "\"")] {
+            if let open = title.range(of: openQuote),
+               let close = title.range(of: closeQuote, range: open.upperBound..<title.endIndex) {
+                let rawSubject = String(title[open.upperBound..<close.lowerBound])
+                let trimmed = rawSubject.trimmingCharacters(in: .whitespaces)
+                guard !trimmed.isEmpty, let innerRange = rawSubject.range(of: trimmed) else {
+                    return String(title[..<open.upperBound]) + redactTaskSubject(rawSubject) + String(title[close.lowerBound...])
+                }
+                let prefixWS = String(rawSubject[..<innerRange.lowerBound])
+                let suffixWS = String(rawSubject[innerRange.upperBound...])
+                return String(title[..<open.upperBound])
+                    + prefixWS
+                    + redactTaskSubject(trimmed)
+                    + suffixWS
+                    + String(title[close.lowerBound...])
+            }
         }
         return redactFreeText(title)
     }

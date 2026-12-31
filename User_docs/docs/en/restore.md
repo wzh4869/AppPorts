@@ -1,119 +1,193 @@
-# Restore, reconnect and unlink
+# Restore, reconnect, and unlink
 
-Decide whether you want to change the **storage location** or the **access entry**. Connect the original external drive, save your work and quit related apps. Restoring locally also requires enough internal space.
+First decide whether you want to change **where content lives** or **how you reach it**. Before you start, connect the original external drive, save your work, and quit the related apps; restoring to the Mac also needs enough local space.
 
 ## Choose the right action {#choose}
 
-| Goal | Action | Where content ends up |
+| Goal | Action | Where the data ends up |
 | --- | --- | --- |
-| Move an app from the external drive back to the Mac | Move Back to Local | The real app is local. |
-| Return moved data to its original directory | Restore | Data returns to the original local location. |
-| App is external but its launch entry is missing | Link Back to Local | The real app stays external. |
-| Data is external but its local link is missing | Relink | Data stays external; a local entry is rebuilt. |
-| A data volume is online but not attached at the original directory | Mount / Resume automatic mounting | Data stays external; access at the original path and automatic remounting resume. |
-| Temporarily detach a single mounted data volume | Unmount | Data stays external; a read-only empty directory remains locally and automatic mounting stays paused. |
-| Move a volume-mounted directory back to its original location | Restore locally | Unmount the volume first, then copy the data back to its original local location. |
-| Temporarily detach the volume of a volume-mounted directory | Unmount Volume | Data stays on the external drive; the original local path no longer attaches that volume. |
-| Drive is unavailable; remove only a data symlink and start with an empty folder | Link Details → Force Unlink | An empty folder is created locally while external originals remain untouched. |
-| Remove only an app's local entry | Row `…` (More Actions) or context menu in Local Apps → Delete Local Entry | The real external app is retained. |
-| The external drive is online but the original app was uninstalled, and the leftover data volume is no longer needed | Overview → Needs Attention → Select to Delete → tick the confirmation in the red warning sheet and choose Delete Permanently | The data is permanently destroyed and no longer occupies space on the external drive. |
-| After the migration ledger is lost, an unregistered AppPorts volume appears on the disk | Overview → Needs Attention → Adopt & Remount (if local files exist at the original path, first use Reveal Conflict) | After verifying the volume root marker, the ledger record is restored and the volume is remounted at its original location without overwriting new local files. |
-| An encrypted sparse disk image needs unlocking | Overview → Needs Attention → enter passphrase | Data stays on the external drive; after unlocking and saving to this Mac’s Keychain, the image is remounted automatically. |
-| A sparse disk image failed its integrity check | Overview → Repair disk image (back up the image file first) | It stays offline during repair and reconnects afterwards. |
-| A sparse disk image is nearing its capacity limit | Overview → Expand or Reclaim Space | Data stays on the external drive; the image is remounted automatically afterwards. |
+| Move an app from the external drive back to the Mac | Move Back to Local | The real app returns to the Mac. |
+| Move migrated data back to its original directory | Restore | The data returns to its original location on the Mac. |
+| The app is on the drive but the launch entry is missing | Link Back to Local | The real app stays on the drive. |
+| The data is on the drive but the local link is gone | Relink | The data stays on the drive; a local access entry is rebuilt. |
+| A data volume is online but not attached to its original directory | Mount / Resume automatic mounting | The data stays on the drive; access through the original path and automatic mounting resume. |
+| Temporarily detach one mounted data volume | Unmount | The data stays on the drive; a read-only empty directory remains locally and automatic mounting stays paused. |
+| Move a volume-mounted directory back to its original location | Restore locally | The volume is unmounted first, then the data is copied back to its original location on the Mac. |
+| Temporarily detach the volume of a volume-mounted directory | Unmount Volume | The data stays on the external drive; the original local path no longer attaches the volume. |
+| The drive is away; remove a data symlink and recreate an empty directory | Link Details → Force Unlink | The local directory becomes empty; the external original is left untouched. |
+| Remove only the local entry of an app | `…` (More Actions) on the right of the local row or the context menu → Delete Local Entry | The real app on the drive is kept. |
+| The drive is online but the original app was uninstalled, and the leftover data volume is no longer needed | Needs Attention in Overview → Select to Delete → tick the confirmation in the red warning sheet → Delete Permanently | The data is destroyed permanently and no longer takes space on the drive. |
+| The migration ledger was lost and an unregistered AppPorts volume appears on the disk | Needs Attention in Overview → Adopt & Remount (use Reveal Conflict first when the original path has local files) | The ledger is restored after the volume root marker is checked and the volume is reconnected to its original location; local new files are not overwritten. |
+| An encrypted sparse disk image needs unlocking | Needs Attention in Overview → enter the passphrase | The data stays on the drive; after unlocking and saving to the keychain it mounts again automatically. |
+| A sparse disk image failed its integrity check | Overview → Repair disk image (back up the image file first) | It stays offline during the repair and reconnects afterwards. |
+| A sparse disk image is close to its capacity limit | Overview → Expand or Reclaim Space | The data stays on the drive and mounts again automatically when finished. |
 
 ```mermaid
 flowchart TB
-    A["What do you need back?"]
-    B["Content back on the Mac"]
-    C["External content present, entry missing"]
-    D["Move back or restore"]
-    E["Verify the target, then reconnect"]
+    A["What do you want to restore?"]
+    B["Content needs to come back to the Mac"]
+    C["External content still exists, the entry is missing"]
+    D["Choose move back or restore"]
+    E["Check the target, then reconnect the entry"]
     A --> B
     A --> C
     B --> D
     C --> E
 ```
 
-## Move an app back locally {#apps}
+## Move an app back to the Mac {#apps}
 
-1. Select it in the external library and choose Move Back to Local.
-2. Check the local destination. If the external drive lacks certain filesystem capabilities, AppPorts probes outside the app bundle and warns if the copy may already be degraded; if a real app with the same name or another conflict exists, follow the prompt rather than overwriting it yourself.
-3. Wait for copying, verification and cleanup. Moving back also clears protection locks from associated updater caches.
-4. Open the app from Finder or the Dock and check that it uses the local copy.
+::: steps
 
-Moving the app back does not automatically restore separately managed data. Continue below if that data must return too.
+::: step Select the external app and click Move Back to Local
+Select the app under External Drive and click Move Back to Local.
+:::
+
+::: step Check the local target
+If the external drive itself lacks some file attribute capabilities, AppPorts checks outside the app bundle and warns that the copy may be degraded; if a real app with the same name or another conflict exists, handle the prompt first and do not overwrite on your own.
+:::
+
+::: step Wait for the copy, verification, and cleanup
+Moving back also clears the protection locks on the related updater caches.
+:::
+
+::: step Open the app and check
+Open the app from Finder or the Dock and check the local copy it now uses.
+:::
+
+:::
+
+::: tip Moving the app back does not move separately managed data back
+If that data also has to be restored, continue with the data directories below.
+:::
 
 ## Restore data to its original location {#data}
 
-1. Find the managed item under App Data, Tool Directories or Directory Migration and choose Restore. Eligible legacy container symbolic links can also be restored locally through the recovery flow without automatically re-signing the app.
-2. Confirm that the related app is closed, the original drive is online and local space is sufficient.
-3. Wait for AppPorts to copy data back and switch the entry.
-4. Open the app, check existing content and saving, and confirm the final state.
+::: steps
 
-AppPorts then handles external copies or dedicated volumes that can safely be cleaned up. If retained content or unfinished cleanup is reported, keep it and follow the prompt. An app opening successfully does not prove all cleanup is finished.
+::: step Find the managed item and click Restore
+Find the managed item under App Data, Tool Directories, or Directory Migration and click Restore. Eligible old container symlinks can also move back to the Mac directly through the restore flow; the app is not re-signed automatically.
+:::
 
-A volume-mounted directory uses Restore locally in its row: AppPorts unmounts the volume first, then copies the data back to the original location. To detach it only temporarily, use Unmount Volume; the data stays on the external drive. When the volume is online but not mounted, use Mount Volume; when an encrypted volume is not yet unlocked, use Unlock volume. Remove Record is unavailable while a mount record remains. Before restoring, AppPorts also detects processes still reading or writing that directory; when it finds one, end the selected processes or cancel this operation as prompted. See [Prepare before migration](/docs/datamigrae/operation#prepare).
+::: step Confirm the prerequisites
+Confirm the app has quit, the original external drive is online, and the Mac has enough space.
+:::
 
-## Restore only the entry {#reconnect}
+::: step Wait for the copy and the switch
+Wait for AppPorts to copy the data back to its original location and finish switching.
+:::
 
-For an Unlinked app or an external copy without an entry, use Link Back to Local. For data marked Awaiting Relink, check the external destination and use Relink; existing links already pointing to the expected managed location can also complete management records after confirmation. A container volume marked Awaiting Mount uses Mount; if you previously clicked Unmount on an individual data volume, automatic mounting stays paused until you explicitly choose Mount or Resume automatic mounting.
+::: step Open the app and check
+Check the content and the save function, and confirm the final state.
+:::
 
-These actions do not move data back internally. If new content has appeared at the original local location, establish what each copy contains before proceeding; do not force reconnection by overwriting it.
+:::
 
-For an existing symlink, **Normalize Management** requires that its target be a real directory. The action is unavailable if the target is missing, a regular file, or another symlink. If the original drive is offline and you want to recover the data, reconnect it and check the target first. AppPorts filters out macOS system shortcuts that point into `~/Library` from inside the WeChat container and blocks restoring or unlinking them.
+After the restore finishes, AppPorts handles the external copy or dedicated volume that can be cleaned up safely. If it says content is still retained or cleanup is unfinished, keep it and follow the prompt; do not treat "the app opens" as proof that all cleanup is done.
 
-## Unlink an application or force-unlink data {#unlink}
+::: details Learn more: volume-mounted directories
+Volume-mounted directories use Restore locally on the row: AppPorts unmounts the volume first, then copies the data back to the original location; to detach it only temporarily, use Unmount Volume, and the data stays on the external drive. When the volume is online but not mounted, use Mount Volume, and when an encrypted volume is not unlocked, use Unlock volume. Remove Record is unavailable while a mount record remains. Before a restore, AppPorts also checks for processes still reading or writing that directory; if any are found, end the selected processes or cancel the operation as prompted. See [Prepare before migrating](/docs/datamigrae/operation#prepare).
+:::
 
-In the local app list, open the linked app row's `…` (More Actions) menu or context menu and choose Delete Local Entry; an orphaned link also offers Delete Orphaned Link. This removes the local entry managed by AppPorts while retaining the real external app. **It does not restore a data directory.** You can use Link Back to Local again later.
+## Restore the entry only {#reconnect}
 
-For a tool directory or ordinary data directory whose external drive is unavailable, if you do not need old contents back and only want the app to generate fresh local data, choose Force Unlink inside Link Details. After confirmation, AppPorts removes the local symlink, clears the old link record and creates an empty directory at the original path without requiring the drive online or deleting external originals. Newly created local files will not merge automatically with old external data later.
+- When an app shows Not Linked or only an external copy exists, select it and use Link Back to Local.
+- When data shows Awaiting Relink, check the external target and use Relink; an existing link that points to the expected managed location can also complete the management record after confirmation.
+- A container volume marked Awaiting Mount uses Mount; if you clicked Unmount on an individual data volume earlier, automatic mounting stays paused until you explicitly click Mount or Resume automatic mounting.
 
-Before removing AppPorts, restore container data it still manages. Otherwise the automatic mount task may lose the program it needs. See [troubleshooting](/docs/faq) for interruption, offline drives and conflicts.
+::: warning These actions do not move data back to the internal drive
+If new content has already been created at the original local location, confirm the purpose of both copies first; never force an entry back by overwriting.
+:::
 
-## Resolve unfinished work and retained copies {#recovery}
+::: details Learn more: normalized management of existing symlinks
+Before you use Normalize Management on an Existing Symlink, the target must be a directory that actually exists. The button is unavailable when the target is missing, is a regular file, or is itself a symlink. If the external drive is offline and you want the data back, reconnect the original drive and check the target first. macOS system shortcuts inside the WeChat container that point to `~/Library` are filtered out during scanning, and AppPorts also blocks restoring or unlinking those shortcuts.
+:::
 
-Overview → Needs Attention brings old copies awaiting cleanup, orphan volumes, leftover data volumes and sparse image problems together in one place with direct action buttons; the task-detail recovery flow follows.
+## Unlink an app and force-unlink data {#unlink}
 
-Open a task needing attention in Task Center and choose Resolve Issues. Read the current migration records first; the panel displays the Current data location separately from the Retained old copy path so you can tell which copy is active. Quit the associated app and connect and unlock the original drive. Use Check Permissions if needed, then retry. A task shows only records that can be linked to it. Choose View All Pending Items to inspect other tasks or older records that cannot be matched. Retry All Pending Items in that view can affect multiple tasks.
+In the local app list, find the linked app, click the `…` (More Actions) button on the right of the row or open the context menu, and choose Delete Local Entry; an orphaned link can also be removed with Delete Orphaned Link in the row actions or context menu. This removes the local entry managed by AppPorts while the real app on the external drive is kept. **It is not a restore of a data directory.** You can use Link Back to Local again afterwards.
 
-[![Recovery example. Compare the current data path with the retained copy before choosing Retry, Open Old Copy, or Decide Later.](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-recovery-code-en-d9a52652047127a6.png?sign=sIwyVu4T51_Do5djyWlhD3XVxLu3ttPNeA4irVW_Qow%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-recovery-code-en-d9a52652047127a6.png?sign=sIwyVu4T51_Do5djyWlhD3XVxLu3ttPNeA4irVW_Qow%3D%3A0)
+::: figure The more menu on an app row: Delete Local Entry only removes the local entry; the real app on the drive is kept.
+![App more menu](image:apps-menu)
+:::
 
-*Recovery example. Compare the current data path with the retained copy before choosing Retry, Open Old Copy, or Decide Later.*
+For a tool directory or an ordinary data directory, if the external drive is not with you and you do not need the old content back, only want the app to generate local files again, choose Force Unlink in Link Details. After you confirm, AppPorts removes the local symlink, clears the old link record, and creates an empty directory at the original path; the drive does not need to be connected and the external original is not deleted. Newly generated local data will not merge automatically with the old external data.
 
-| Choice in the data recovery panel | Effect |
+::: warning Before deleting AppPorts
+Restore the container data it still manages first; otherwise the automatic mounting job may lose the program it needs. See [FAQ and troubleshooting](/docs/faq) for interruptions, offline drives, and conflicts.
+:::
+
+## Handle unfinished operations and retained copies {#recovery}
+
+::: steps
+
+::: step Open the task that needs attention
+Needs Attention in Overview gathers old copies waiting for cleanup, orphan volumes, leftover data volumes, and sparse image problems in one place, with an action button for each; you can also open a task that needs attention in Task Center and click Resolve Issues.
+:::
+
+::: step Compare Current data with Retained old copy
+The panel lists the two paths separately to help you tell which one is in use. Quit the related app, connect and unlock the original drive; if permissions are insufficient, use Check Permissions and then retry.
+
+::: figure The Resolve Issues panel: compare the Current data and Retained old copy paths first, then decide whether to retry, open the old copy, or handle it later.
+![Resolve issues](image:restore-recovery)
+:::
+
+:::
+
+::: step Choose what to do
+A single task shows only records that can be confirmed as its own. To inspect other tasks or old records that cannot be matched, click View all pending items. Retry All Pending Items in the global panel handles several items at once.
+:::
+
+:::
+
+| Choice in the data recovery panel | What it does |
 | --- | --- |
-| Retry / Try Cleanup Again | Recheck and continue the relevant operation; differing old files are not forcibly deleted. |
-| Authorize Old-Copy Cleanup | Shown when data has switched and the retained old copy is owned by root; prompts for macOS administrator authorization to clean it up, preserving the copy if cancelled without repeated background prompts. |
-| Decide Later | Pause automatic handling and keep files; you can retry explicitly later. |
-| Open Old Copy | Inspect retained content after data has switched and its location is verified. |
-| Keep Copy and End Cleanup | Available only after data has switched. Stop automatic cleanup and warnings; the old copy still occupies space and can be opened or retried individually later. |
+| Retry / Try Cleanup Again | Checks again and continues the operation; differing old files are not deleted by force. |
+| Authorize Old-Copy Cleanup | Shown when the data has switched and the retained old copy belongs to the administrator (root); authorize the cleanup in the system password prompt, or cancel to keep the copy without repeated background prompts. |
+| Decide Later | Pauses automatic handling and keeps the files; you can retry later. |
+| Open Old Copy | Inspect the retained content when the data has switched and the location is verified. |
+| Keep Copy and End Cleanup | Offered only after the data has switched; stops automatic cleanup and warnings. The old copy still takes space and can be opened or cleaned up individually later. |
 
-A task can still need attention when migration has finished but old-copy cleanup has not. Background cleanup of an old attempt does not prove the original migration succeeded. Check the actual directory state as well. Removing task history does not resolve these records. After you choose Keep Copy and End Cleanup, the old copy no longer appears repeatedly in attention warnings; it stays under Retained Local Copies at the bottom of Overview's Migrated Content, where you can still inspect it or retry cleanup individually.
+::: details Learn more: old copies, orphan volumes, and app errors
+A task can still show Needs Attention when the main migration has finished but the old copy has not been cleaned up. A background cleanup of the old attempt does not prove the original migration succeeded; check the actual directory state. Removing task history does not resolve these records. After you choose Keep Copy and End Cleanup, the old copy no longer appears repeatedly in warnings; it stays in the Retained Local Copies list at the bottom of Migrated Content in Overview, where you can still inspect it or retry cleanup individually.
 
-If the migration ledger was accidentally deleted by an external cleanup tool, the main app and the background disk maintenance agent attempt to automatically adopt online orphan volumes and restore ledger records and mounts based on the volume root marker, real volume UUID, same-container relationship, non-overlapping paths and empty mount point; if new local files appeared at the original path while it was offline, AppPorts does not overwrite them and instead prompts Reveal Conflict in Overview → Needs Attention, asking you to clean up or move the local files before checking again.
+If the migration ledger was deleted by an external cleanup tool by mistake, the main app and the background Disk maintenance agent try to adopt online orphan volumes automatically and restore the ledger and the mounts, based on the volume root marker, the real volume UUID, same-container relationships, non-overlapping paths, and empty mount points. If new local files appeared at the original path while it was offline, AppPorts does not overwrite them; it shows Reveal Conflict under Needs Attention in Overview, and you check again after cleaning up or moving the local files.
 
-The app recovery panel also offers Retry Processing, Ignore Errors and End Task, and Ignore Errors and Move Back. Prefer normal retry. Ignore Errors and End Task archives the original record as incomplete and keeps files. **Ignore Errors and Move Back skips content verification.** After a successful copy, it replaces the local entry, keeps the external original and any existing local copy, and archives the original record as incomplete. Use it only if you understand the confirmation and will check the result yourself; it is not a verified successful restore.
+The app recovery panel also offers Retry, Ignore Errors and End Task, and Ignore Errors and Move Back. Prefer a normal retry. Ignore Errors and End Task only archives the original record as unfinished and keeps the files; **Ignore Errors and Move Back skips content verification**. After a successful copy it replaces the local entry, keeps the external original and any existing local copy, and archives the original record as unfinished. Use it only when you understand the confirmation and are willing to check the result yourself; it cannot be treated as a successful restore.
 
-For an observed ShipIt update task reported by Application update guardian in Task Center, task details offer Roll Back Update: when a complete, validly signed pre-update bundle is verified, AppPorts restores it to the original external path, refreshes the local entry, and cleans up that update request's download cache and temporary copies directly without creating an archive directory. If a verified complete old version is unavailable, existing files remain in place with an explanation.
+If the task that needs attention in Task Center is a ShipIt update record synced by the background Application update guardian, the details offer Roll Back Update: when a complete, validly signed pre-update version exists, it is restored to the original path on the external drive, the local entry is refreshed, and the download cache and temporary copies of that update are cleaned up directly without creating an extra archive directory. If a complete old version cannot be confirmed, the current files are kept and the reason is shown.
+:::
 
 ## Leftover data volumes and orphan volumes {#leftover}
 
 ### Leftover data volumes {#leftover-volume}
 
-When an external drive is online and not in the reconnection flow, a migrated data volume is identified as a leftover data volume if its original `.app` or explicitly associated desktop tool app (such as Antigravity, Trae, MarsCode, CodeBuddy or WorkBuddy, excluding pure command-line cache directories such as `.npm` and `.gradle`) no longer exists on this Mac or on the external drive (including after being moved to the Trash). Volumes with an unfinished switch, a pending cleanup transaction or unmet automatic unmount conditions are not listed.
+When the external drive is online and not in the middle of reconnecting, a migrated data volume is recognized as a leftover data volume if the original `.app` or the explicitly linked desktop tool app it belongs to (such as Antigravity, Trae, MarsCode, CodeBuddy, or WorkBuddy; pure command-line cache directories such as `.npm` or `.gradle` are not included) is no longer on the Mac or the external drive, including when it has been moved to the Trash. Volumes with an unfinished switch, a pending cleanup transaction, or unmet automatic unmount conditions are not listed.
 
-1. In Overview → Needs Attention, check the number of leftover data volumes and each volume's actual usage, then click Select to Delete.
-2. In the Manage Leftover Data Volumes sheet, verify the app, original mount path and size for each volume, and tick the volumes you no longer need.
-3. In the separate red warning sheet, verify again, tick “I understand the data will be permanently deleted and cannot be recovered”, and click Delete Permanently.
-4. AppPorts directly and permanently destroys the corresponding APFS subvolume or sparse disk image, and clears the migration ledger, Finder aliases and background mount agent entries.
+::: steps
 
-Deletion does not move the data back to the Mac first, and it cannot be recovered afterwards; do not delete if you may still need historical data inside. Do not erase these volumes directly in Disk Utility either.
+::: step Click Select to Delete under Needs Attention in Overview
+See the number of leftover data volumes and the space each one actually uses.
+:::
+
+::: step Check and select
+In the Manage Leftover Data Volumes sheet, check the app, original mount path, and size of each volume, and tick the volumes you no longer need.
+:::
+
+::: step Confirm again and delete permanently
+Check once more in the separate red warning sheet, tick "I understand the data will be permanently deleted and cannot be recovered", and click Delete Permanently. AppPorts destroys the matching APFS sub-volume or sparse disk image directly, and clears the migration ledger, the Finder alias, and the background mount agent.
+:::
+
+:::
+
+::: danger Deletion cannot be undone
+Deletion does not move the data back to the Mac first, and it cannot be recovered afterwards; as long as you might still need the data in it, do not delete. Also do not erase these volumes directly in Disk Utility.
+:::
 
 ### Orphan volumes {#orphan-volume}
 
-An orphan volume is an AppPorts data volume that is not registered in the migration ledger but is still online or stranded at `/Volumes/AppPorts-*`. It may appear after the migration ledger is accidentally deleted by an external cleanup tool or after a drive is reconnected before being remounted; the `.appports-mount-metadata.plist` marker at the volume root can verify its identity.
+An orphan volume is an AppPorts data volume that is not registered in the migration ledger but is still online or stranded under `/Volumes/AppPorts-*`. This can happen when the migration ledger was deleted by an external cleanup tool, or after the drive is plugged in again and the volume has not been mounted back yet. The `.appports-mount-metadata.plist` marker at the volume root can be used to verify its identity.
 
-- The main app and the background disk maintenance agent attempt to automatically adopt online orphan volumes and restore ledger records and mounts based on the volume root marker, real volume UUID, same-container relationship, non-overlapping paths and empty mount point; if local files appeared at the original path while it was offline, AppPorts never overwrites them and prompts Reveal Conflict in Overview → Needs Attention.
-- In Overview → Needs Attention, you can click Adopt & Remount; if it reports that local files already exist at the original path, clean up or move those local files first and then check again.
-- **Do not delete or erase these volumes in Disk Utility**, or data that can still be adopted may be lost; to permanently delete a leftover data volume whose original app was uninstalled, use only the Select to Delete flow in Overview.
+- The main app and the background Disk maintenance agent try to adopt online orphan volumes automatically based on the volume root marker, the real volume UUID, same-container relationships, non-overlapping paths, and empty mount points, then restore the ledger and the mounts; if local files were created at the original path while it was offline, they are never overwritten, and Needs Attention in Overview shows Reveal Conflict instead.
+- Under Needs Attention in Overview, click Adopt & Remount; if it says the original path already has local files, clean up or move those files first, then check again.
+- **Do not delete or erase these volumes in Disk Utility**, or data that could still be adopted will be lost; to permanently delete a leftover data volume whose original app was uninstalled, use only the Select to Delete flow in Overview.

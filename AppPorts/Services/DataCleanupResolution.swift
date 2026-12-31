@@ -17,12 +17,49 @@ enum DataCleanupResolution {
         })
     }
 
-    static func requiresAdministrator(_ transfer: DataTransferRecord) -> Bool {
-        guard transfer.mode == .symlink, transfer.isDataSwitchComplete, geteuid() != 0,
+    static func requiresAdministrator(_ transfer: DataTransferRecord, currentUID: uid_t = geteuid()) -> Bool {
+        guard transfer.mode == .symlink, transfer.isDataSwitchComplete, currentUID != 0,
               let path = transfer.backupPath,
               let actual = try? TreeCopySession.retainedRemovalURL(at: URL(fileURLWithPath: path), removalID: transfer.operationID) else { return false }
-        var info = stat()
-        return lstat(actual.path, &info) == 0 && info.st_uid == 0
+        return containsEntryRequiringAdministrator(at: actual, currentUID: currentUID)
+    }
+
+    /// 检查旧副本根目录、不可写父目录或其子树内是否存在非当前用户（如 root）拥有
+    /// 或因权限拒绝无法展开的条目。只做 `lstat` 与目录枚举，绝不跟随符号链接。
+    static func containsEntryRequiringAdministrator(at url: URL, currentUID: uid_t = geteuid()) -> Bool {
+        guard currentUID != 0 else { return false }
+        let parentPath = url.deletingLastPathComponent().resolvingSymlinksInPath().path
+        var parentInfo = stat()
+        if lstat(parentPath, &parentInfo) == 0,
+           parentInfo.st_uid == 0,
+           access(parentPath, W_OK) != 0 {
+            return true
+        }
+        var pending: [String] = [url.path]
+        while let currentPath = pending.popLast() {
+            var info = stat()
+            guard lstat(currentPath, &info) == 0 else {
+                if errno == EACCES || errno == EPERM { return true }
+                continue
+            }
+            if info.st_uid == 0 || info.st_uid != currentUID {
+                return true
+            }
+            guard (info.st_mode & S_IFMT) == S_IFDIR else { continue }
+            guard let dir = opendir(currentPath) else {
+                if errno == EACCES || errno == EPERM { return true }
+                continue
+            }
+            defer { closedir(dir) }
+            while let entry = readdir(dir) {
+                let name = withUnsafePointer(to: &entry.pointee.d_name) { ptr in
+                    ptr.withMemoryRebound(to: CChar.self, capacity: Int(MAXNAMLEN) + 1) { String(cString: $0) }
+                }
+                if name == "." || name == ".." { continue }
+                pending.append(currentPath + "/" + name)
+            }
+        }
+        return false
     }
 
     static func decide(_ disposition: DataTransferRecord.CleanupDisposition,
@@ -84,7 +121,7 @@ struct DataCleanupFailure: LocalizedError, CustomNSError {
     static var errorDomain: String { "AppPorts.DataCleanup" }
     var errorCode: Int { underlying.code }
     var errorDescription: String? {
-        let detail = DataCleanupResolution.requiresAdministrator(transfer) && Self.isPermissionFailure(underlying)
+        let detail = Self.isPermissionFailure(underlying) && DataCleanupResolution.requiresAdministrator(transfer)
             ? "旧副本由管理员（root）拥有，需要授权后才能清理。当前数据未受影响。".localized
             : underlying.localizedDescription
         return String(format: "清理旧副本失败：%@\n%@".localized, transfer.backupPath ?? transfer.originalPath, detail)

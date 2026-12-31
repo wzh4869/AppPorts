@@ -50,13 +50,26 @@ struct AppTransferRecord: Codable, Identifiable, Sendable {
     var homebrewRoutingFinished: Bool?
     var dockSynchronized = false
     var stagingCleanupComplete = false
+    /// Per-stage removal completion flags (nil on pre-2.7.2 records). Once a
+    /// stage directory is verified absent and its parent synced, retries skip
+    /// re-checking that side even if its parent inode later rotates.
+    var stageRemoved: Bool? = nil
+    var portalStageRemoved: Bool? = nil
     var cleanupItems: [AppTransferCleanupItem] = []
     var legacyPortals: [AppTransferLegacyPortal] = []
     var unclaimedPaths: [String] = []
     var recoverableReason: String?
+    var retryFailureCount: Int? = nil
+    var nextAutomaticRetryAt: Date? = nil
 
     var isSwitchComplete: Bool { committedAt != nil }
     var canCancel: Bool { !isSwitchComplete && phase != .cancelled }
+    /// All switch and verifiable cleanup steps have completed; only unknown
+    /// items retained in `unclaimedPaths` remain for the user to inspect.
+    var hasOnlyUnclaimedArtifactsRemaining: Bool {
+        guard isSwitchComplete, phase == .committed, !unclaimedPaths.isEmpty else { return false }
+        return pendingTasks.allSatisfy { $0.kind == .unclaimedArtifact || $0.kind == .staging }
+    }
     var activeDestinationPath: String { successorActivation?.path ?? destinationPath }
     var activation: AppTransferActivation? {
         if let successorActivation { return successorActivation }
@@ -103,7 +116,8 @@ struct AppTransferRecord: Codable, Identifiable, Sendable {
             result.append(.init(kind: .unclaimedArtifact, path: path, message: "暂存对象归属无法确认，已保留。".localized))
         }
         if !stagingCleanupComplete {
-            result.append(.init(kind: .staging, path: stagePath, message: "应用暂存目录待清理。".localized))
+            let remainingStagePath = (stageRemoved == true ? portalStagePath : nil) ?? stagePath
+            result.append(.init(kind: .staging, path: remainingStagePath, message: "应用暂存目录待清理。".localized))
         }
         return result
     }

@@ -74,6 +74,11 @@ struct TreeCopySnapshot: Codable, Equatable, Sendable {
     /// A destination must reproduce the selected links and have no outside links.
     var externalFileHardlinks: [String: Int]? = nil
 
+    /// Caller-authorized skip of single-link orphan Unix domain sockets (`S_IFSOCK`)
+    /// on the source tree after live socket occupancy inspection (`lsof -U`).
+    /// Absent (`nil`) in historical manifests and standalone strict copies.
+    var skipsOrphanUnixSockets: Bool? = nil
+
     func destinationEntry(_ entry: Entry) -> Entry {
         let owner = entry.path.isEmpty ? restoredRootOwnership ?? ownershipCompatibility?.projectedSourceOwner
                                       : ownershipCompatibility?.projectedSourceOwner

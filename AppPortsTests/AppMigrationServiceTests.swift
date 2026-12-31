@@ -447,6 +447,53 @@ final class AppMigrationServiceTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: externalAppURL.appendingPathComponent("Contents/Resources/payload.txt")), "new-local")
     }
 
+    func testMoveAndLinkAdoptsLegacyLockWhenReplacingPendingMoveOut() async throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupPortalLockWorkspace(workspace.rootURL) }
+
+        let localAppURL = workspace.localAppsURL.appendingPathComponent("LegacyLocked.app")
+        let externalAppURL = workspace.externalRootURL.appendingPathComponent("LegacyLocked.app")
+        try createAppBundle(at: localAppURL, payload: "v2-local")
+        try createAppBundle(at: externalAppURL, payload: "v1-external")
+        try updateReviewPlist(localAppURL, values: ["CFBundleShortVersionString": "2.0"])
+        try updateReviewPlist(externalAppURL, values: ["CFBundleShortVersionString": "1.0"])
+
+        // Simulate a v1.9.0 locked external app (`UF_IMMUTABLE` with no AppUpdateProtectionStore record).
+        let lockedFile = externalAppURL.appendingPathComponent("Contents/Resources/payload.txt")
+        try fileManager.setAttributes([.immutable: true], ofItemAtPath: lockedFile.path)
+        try fileManager.setAttributes([.immutable: true], ofItemAtPath: externalAppURL.path)
+
+        try await makeService(dockShortcutUpdater: { _, _ in 0 }).moveAndLink(
+            appToMove: AppItem(name: "LegacyLocked.app", path: localAppURL, status: AppStatus.pendingMoveOut),
+            destinationURL: externalAppURL,
+            isRunning: false,
+            progressHandler: nil
+        )
+
+        try assertStubPortal(localAppURL, pointsTo: externalAppURL)
+        try assertRealAppBundle(externalAppURL)
+        XCTAssertEqual(try String(contentsOf: externalAppURL.appendingPathComponent("Contents/Resources/payload.txt")), "v2-local")
+    }
+
+    func testResolveMoveBackTargetResolvesLocalPortalEvenWhenExternalListIsEmpty() throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        let externalAppURL = workspace.externalRootURL.appendingPathComponent("MultiDrive.app")
+        let localPortalURL = workspace.localAppsURL.appendingPathComponent("MultiDrive.app")
+        try createAppBundle(at: externalAppURL, payload: "external-body")
+        let service = makeService(dockShortcutUpdater: { _, _ in 0 })
+        try service.linkApp(
+            appToLink: AppItem(name: "MultiDrive.app", path: externalAppURL, status: AppStatus.unlinked),
+            destinationURL: localPortalURL
+        )
+
+        let localPortalItem = AppItem(name: "MultiDrive.app", path: localPortalURL, status: AppStatus.linked)
+        let resolved = try service.resolveMoveBackTarget(for: localPortalItem, in: [])
+        XCTAssertEqual(resolved.path.resolvingSymlinksInPath().path, externalAppURL.resolvingSymlinksInPath().path)
+        XCTAssertEqual(resolved.name, "MultiDrive.app")
+    }
+
     func testMoveAndLinkAllowsCleaningExistingAppPortsStubPortalAtExternalTarget() async throws {
         let workspace = try makeWorkspace()
         defer { cleanupWorkspace(workspace.rootURL) }

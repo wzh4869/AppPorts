@@ -135,8 +135,10 @@ struct CustomDirectoryDisposalTests {
     }
 
     private struct BusyRunner: ShellCommandRunning {
+        let file: URL
+
         func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
-            ShellCommandResult(status: 0, standardOutput: Data("p999999\ncWriter\nf3\naw\n".utf8),
+            ShellCommandResult(status: 0, standardOutput: Data("p999999\ncWriter\nf3\naw\nn\(file.path)\n".utf8),
                                standardError: Data(), timedOut: false)
         }
     }
@@ -145,7 +147,7 @@ struct CustomDirectoryDisposalTests {
         let fixture = try Fixture()
         defer { fixture.cleanup() }
         try await fixture.disconnect()
-        let busy = try fixture.prepare(runner: BusyRunner())
+        let busy = try fixture.prepare(runner: BusyRunner(file: fixture.external.appendingPathComponent("payload")))
         await #expect(throws: DataOperationSafety.Failure.self) { try await busy.execute() }
         let blocked = try fixture.prepare(failTrash: true)
         await #expect(throws: POSIXError.self) { try await blocked.execute() }

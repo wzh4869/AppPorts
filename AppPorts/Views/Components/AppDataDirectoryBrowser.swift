@@ -584,6 +584,14 @@ private struct AppDataDirectoryRow<Actions: View>: View {
                     .monospacedDigit()
                     .lineLimit(1)
                     .foregroundColor(isEmphasized ? .white : ((row.item.size == nil || row.item.size == "—") ? .secondary : .primary))
+                if let allocatedSubtitle = row.item.allocatedSizeSubtitle {
+                    Text(allocatedSubtitle)
+                        .font(.system(size: 10))
+                        .monospacedDigit()
+                        .lineLimit(1)
+                        .foregroundColor(isEmphasized ? .white.opacity(0.8) : .secondary)
+                        .help(row.item.sizeScopeExplanation)
+                }
                 DataDirStatusBadge(status: activeStatus ?? row.item.displayedStatus, isEmphasized: isEmphasized)
                 if activeStatus == nil, row.item.autoMountPaused {
                     DataDirStatusBadge(status: DataDirStatus.mountPaused, isEmphasized: isEmphasized)

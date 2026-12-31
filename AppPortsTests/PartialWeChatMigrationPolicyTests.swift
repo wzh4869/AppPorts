@@ -398,6 +398,42 @@ final class PartialWeChatMigrationPolicyTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: fixture.account.appendingPathComponent("msg/payload"), encoding: .utf8), "msg")
     }
 
+    func testWeChatSplitServiceWiresRedLineValidatorAndStrategyOverride() async throws {
+        let f = try Fixture()
+        defer { f.cleanup() }
+        let msgFile = f.account.appendingPathComponent("msg/file")
+        try FileManager.default.createDirectory(at: msgFile, withIntermediateDirectories: true)
+
+        let service = WeChatAccountMigrationService(
+            homeDirectory: f.home,
+            store: f.store,
+            enabled: true,
+            strategy: .encryptedStandaloneSparseBundle
+        )
+        let migrator = try XCTUnwrap(service.migrator as? ContainerVolumeMigrator)
+        let strategy = await migrator.backingStrategyOverride
+        XCTAssertEqual(strategy, .encryptedStandaloneSparseBundle)
+        let rawValidator = await migrator.redLineValidator
+        let validator = try XCTUnwrap(rawValidator)
+        XCTAssertNoThrow(try validator.validateMountPoint(f.account.appendingPathComponent("msg"), imageURL: nil, existingManagedPaths: []))
+        XCTAssertNoThrow(try validator.validateMountPoint(msgFile, imageURL: nil, existingManagedPaths: []))
+
+        let wired = BackingEngineWiring.migrator(
+            strategy: .standaloneSparseBundle,
+            partialWeChatMigrationEnabled: true,
+            weChatContainerIdentifier: PartialWeChatMigrationPolicy.bundleIdentifier
+        )
+        let wiredStrategy = await wired.backingStrategyOverride
+        XCTAssertEqual(wiredStrategy, .standaloneSparseBundle)
+        let rawWiredValidator = await wired.redLineValidator
+        let wiredValidator = try XCTUnwrap(rawWiredValidator)
+        XCTAssertNoThrow(try wiredValidator.validateMountPoint(
+            PartialWeChatMigrationPolicy().accountsRoot.appendingPathComponent("wxid_wired/msg"),
+            imageURL: nil,
+            existingManagedPaths: []
+        ))
+    }
+
     private final class Fixture {
         let root: URL
         let home: URL

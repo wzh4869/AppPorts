@@ -32,7 +32,9 @@ enum ResourceForkStream {
         deinit { if let namedDescriptor { close(namedDescriptor) } }
 
         func size() throws -> Int64? {
-            let count = fgetxattr(fileDescriptor, attributeName, nil, 0, 0, 0)
+            let count = try POSIXRetry.callInt(checkpoint: { try MigrationExecution.checkpoint() }) {
+                fgetxattr(fileDescriptor, attributeName, nil, 0, 0, 0)
+            }
             if count < 0 {
                 if errno == ENOATTR { return nil }
                 throw failure()
@@ -43,7 +45,7 @@ enum ResourceForkStream {
         func read(into buffer: UnsafeMutableRawBufferPointer, at offset: Int64) throws -> Int {
             guard offset >= 0 else { throw failure(EINVAL) }
             while true {
-                try Task.checkCancellation()
+                try MigrationExecution.checkpoint()
                 let count: Int
                 if let position = UInt32(exactly: offset) {
                     count = fgetxattr(fileDescriptor, attributeName, buffer.baseAddress, buffer.count, position, 0)
@@ -60,7 +62,7 @@ enum ResourceForkStream {
             guard writable, offset >= 0 else { throw failure(EINVAL) }
             if let position = UInt32(exactly: offset) {
                 while true {
-                    try Task.checkCancellation()
+                    try MigrationExecution.checkpoint()
                     if fsetxattr(fileDescriptor, attributeName, buffer.baseAddress, buffer.count, position, 0) == 0 { return }
                     if errno != EINTR { throw failure() }
                 }
@@ -68,7 +70,7 @@ enum ResourceForkStream {
             let descriptor = try largeOffsetDescriptor()
             var written = 0
             while written < buffer.count {
-                try Task.checkCancellation()
+                try MigrationExecution.checkpoint()
                 let count = pwrite(descriptor, buffer.baseAddress?.advanced(by: written), buffer.count - written,
                                    off_t(offset + Int64(written)))
                 if count < 0, errno == EINTR { continue }
@@ -81,31 +83,47 @@ enum ResourceForkStream {
         /// the already claimed destination inode, never a replacement path.
         func clear() throws {
             guard writable else { throw failure(EBADF) }
-            if fremovexattr(fileDescriptor, attributeName, 0) != 0, errno != ENOATTR { throw failure() }
+            let removed = try POSIXRetry.callInt32(checkpoint: { try MigrationExecution.checkpoint() }) {
+                fremovexattr(fileDescriptor, attributeName, 0)
+            }
+            if removed != 0, errno != ENOATTR { throw failure() }
         }
 
         func synchronize() throws {
-            if let namedDescriptor, fsync(namedDescriptor) != 0 { throw failure() }
-            guard fsync(fileDescriptor) == 0 else { throw failure() }
+            if let namedDescriptor {
+                guard try POSIXRetry.callInt32(checkpoint: { try MigrationExecution.checkpoint() }, { fsync(namedDescriptor) }) == 0 else {
+                    throw failure()
+                }
+            }
+            guard try POSIXRetry.callInt32(checkpoint: { try MigrationExecution.checkpoint() }, { fsync(fileDescriptor) }) == 0 else {
+                throw failure()
+            }
         }
 
         private func largeOffsetDescriptor() throws -> Int32 {
             if let namedDescriptor { return namedDescriptor }
             guard !name.isEmpty, name != ".", name != "..", !name.contains("/") else { throw failure(EINVAL) }
             var original = stat()
-            guard fstat(fileDescriptor, &original) == 0 else { throw failure() }
+            guard try POSIXRetry.callInt32(checkpoint: { try MigrationExecution.checkpoint() }, { fstat(fileDescriptor, &original) }) == 0 else {
+                throw failure()
+            }
             guard original.st_mode & S_IFMT == S_IFREG else { throw failure(EINVAL) }
             // No O_CREAT/O_TRUNC: writable forks already exist from the first
             // fd-based chunk. Opening a raced name cannot modify another file.
-            let descriptor = openat(parentDescriptor, name + "/..namedfork/rsrc",
-                                    (writable ? O_RDWR : O_RDONLY) | O_CLOEXEC | O_NOFOLLOW)
+            let descriptor = try POSIXRetry.openAt(
+                parentDescriptor, name + "/..namedfork/rsrc",
+                flags: (writable ? O_RDWR : O_RDONLY) | O_CLOEXEC | O_NOFOLLOW,
+                checkpoint: { try MigrationExecution.checkpoint() }
+            )
             guard descriptor >= 0 else { throw failure() }
             var accepted = false
             defer { if !accepted { close(descriptor) } }
             var fork = stat()
             var named = stat()
-            guard fstat(descriptor, &fork) == 0,
-                  fstatat(parentDescriptor, name, &named, AT_SYMLINK_NOFOLLOW) == 0 else { throw failure() }
+            guard try POSIXRetry.callInt32(checkpoint: { try MigrationExecution.checkpoint() }, { fstat(descriptor, &fork) }) == 0,
+                  try POSIXRetry.callInt32(checkpoint: { try MigrationExecution.checkpoint() }, {
+                      fstatat(parentDescriptor, name, &named, AT_SYMLINK_NOFOLLOW)
+                  }) == 0 else { throw failure() }
             guard fork.st_mode & S_IFMT == S_IFREG, named.st_mode & S_IFMT == S_IFREG,
                   fork.st_dev == original.st_dev, fork.st_ino == original.st_ino,
                   named.st_dev == original.st_dev, named.st_ino == original.st_ino else { throw failure(ESTALE) }
@@ -125,7 +143,7 @@ enum ResourceForkStream {
         var buffer = [UInt8](repeating: 0, count: bufferByteCount)
         var offset: Int64 = 0
         while offset < byteCount {
-            try Task.checkCancellation()
+            try MigrationExecution.checkpoint()
             let wanted = min(buffer.count, Int(byteCount - offset))
             let count = try buffer.withUnsafeMutableBytes {
                 try handle.read(into: UnsafeMutableRawBufferPointer(rebasing: $0.prefix(wanted)), at: offset)
@@ -134,7 +152,7 @@ enum ResourceForkStream {
             try buffer.withUnsafeBytes { try body(UnsafeRawBufferPointer(rebasing: $0.prefix(count))) }
             offset += Int64(count)
         }
-        try Task.checkCancellation()
+        try MigrationExecution.checkpoint()
     }
 
     static func digest(in handle: Handle, byteCount: Int64) throws -> Data {
@@ -153,7 +171,7 @@ enum ResourceForkStream {
         try data.withUnsafeBytes { bytes in
             var offset = 0
             while offset < bytes.count {
-                try Task.checkCancellation()
+                try MigrationExecution.checkpoint()
                 let end = min(bytes.count, offset + bufferByteCount)
                 hash.update(bufferPointer: UnsafeRawBufferPointer(rebasing: bytes[offset..<end]))
                 offset = end

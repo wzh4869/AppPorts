@@ -15,6 +15,7 @@ struct AppTransferHooks {
     var synchronizeStagingParent: (URL) throws -> Void = { try DurableFileIO.syncDirectory(at: $0) }
     var exchange: (URL, URL) throws -> Void = { try AppTransferTransaction.exchange($0, $1) }
     var administratorOperation: ((PrivilegedAppTransfer.Request) throws -> Void)?
+    var systemManagedParentPaths: Set<String> = AppTransferTransaction.defaultSystemManagedParentPaths
 }
 
 /// Executes the application's own location journal. It never signs real code.
@@ -80,7 +81,10 @@ final class AppTransferTransaction {
             guard record.isSwitchComplete, record.switchIntentRecorded, record.hasCandidateBaseline else {
                 throw OperationBlockage(reason: .applicationTransfer, applicationURL: app, blockingOperationID: record.operationID, blockingPhase: record.phase.rawValue, recordURL: url)
             }
-            guard try DataPathIdentity.capture(destination.deletingLastPathComponent()).matchesFilesystemObject(activation.parentIdentity) else {
+            guard try Self.verifiedLiveParentIdentity(
+                expected: activation.parentIdentity,
+                at: destination.deletingLastPathComponent()
+            ) != nil else {
                 throw CodeSigner.SigningError.applicationChanged
             }
             try store.recheckWriterAdmission()
@@ -232,10 +236,16 @@ final class AppTransferTransaction {
                 do {
                     try store.writeBaseline(try captureBaseline(destination), named: "existing", operationID: id)
                 } catch {
-                    // Nothing was copied yet: end this intent instead of leaving a
-                    // record whose only outcome is the refusal on the next attempt.
-                    throw Self.failure("无法记录替换目标的初始状态，本次操作尚未开始，未改动任何一方：".localized
+                    // Nothing was copied yet: end this intent and restore suspended
+                    // protection instead of leaving a record whose only outcome is
+                    // refusal on the next attempt.
+                    let failure = Self.failure("无法记录替换目标的初始状态，本次操作尚未开始，未改动任何一方：".localized
                         + error.localizedDescription, at: destination)
+                    if (try? cancel(id)) != nil {
+                        // Bypass outer `handle()` so it does not resurrect the deleted journal.
+                        throw AbortedBeforeCopy(underlying: failure)
+                    }
+                    throw failure
                 }
                 journal.record.hasExistingDestinationBaseline = true
                 try journal.save()
@@ -253,7 +263,13 @@ final class AppTransferTransaction {
             }
             try journal.save()
             return try await continueTransfer(journal, progress: progress)
+        } catch let aborted as AbortedBeforeCopy {
+            throw aborted.underlying
         } catch { return try handle(error, journal: journal) }
+    }
+
+    private struct AbortedBeforeCopy: Error {
+        let underlying: Error
     }
 
     private func shouldResume(_ record: AppTransferRecord, from source: URL, to destination: URL) -> Bool {
@@ -402,13 +418,16 @@ final class AppTransferTransaction {
 
     private func continueTransfer(_ journal: Journal, progress: FileCopier.ProgressHandler?) async throws -> AppTransferResult {
         DataTransferSession.progress?.setDirectory(URL(fileURLWithPath: journal.record.sourcePath))
+        if journal.record.isSwitchComplete {
+            if try observeActivation(journal.record) {
+                return try finishCommitted(journal)
+            }
+            throw Self.failure("记录中的活动应用已被替换或磁盘尚未连接，保留所有旧副本。".localized,
+                               at: URL(fileURLWithPath: journal.record.activeDestinationPath))
+        }
         try requireParents(journal.record)
         if try observeActivation(journal.record) {
             return try finishCommitted(journal)
-        }
-        guard !journal.record.isSwitchComplete else {
-            throw Self.failure("记录中的活动应用已被替换或磁盘尚未连接，保留所有旧副本。".localized,
-                               at: URL(fileURLWithPath: journal.record.activeDestinationPath))
         }
         let source = URL(fileURLWithPath: journal.record.sourcePath)
         // Announce work before the first byte moves so the overlay shows a
@@ -559,30 +578,39 @@ final class AppTransferTransaction {
     /// closed on them. Only a restore needs this: a migration reads the local app,
     /// which AppPorts never locks. Record the whole tree's immutable bits first,
     /// then clear them through the normal suspension path.
-    private func adoptLegacyLockIfNeeded(for record: AppTransferRecord) throws {
-        guard record.direction == .restore else { return }
+    @discardableResult
+    private func adoptLegacyLockIfNeeded(for record: AppTransferRecord) throws -> Bool {
+        guard record.direction == .restore else { return false }
         let source = URL(fileURLWithPath: record.sourcePath)
         // The root is not a reliable indicator: an app that was updated after
         // being locked can have an unlocked root with locked children. Record the
         // whole tree whenever anything in it is still locked.
         let destination = URL(fileURLWithPath: record.destinationPath)
-        _ = try protection.adoptLegacyLock(source, evidence: .init(
+        return try protection.adoptLegacyLock(source, evidence: .init(
             managedLocalEntry: portalMatches(destination, source) ? destination : nil,
-            sameApplicationSource: nil))
+            sameApplicationSource: nil)) != nil
     }
 
     private func protectionRecovery(_ journal: Journal) throws -> AppTransferProtectionRecovery {
         if var recovery = journal.record.protectionRecovery {
             // A journal written by the first attempt at a v1.9.0-locked tree
-            // recorded empty tokens. Adopt now instead of leaving the resume
-            // path to fail at the same flag check forever.
-            let source = URL(fileURLWithPath: journal.record.sourcePath)
-            let locked = (try? SignatureSnapshot.info(at: source).st_flags & UInt32(UF_IMMUTABLE)) ?? 0 != 0
-            if recovery.source == nil, locked {
-                try adoptLegacyLockIfNeeded(for: journal.record)
-                recovery = try captureProtectionRecovery(for: journal.record)
-                journal.record.protectionRecovery = recovery
-                try journal.save()
+            // recorded empty tokens. An updated app can have an unlocked root
+            // with locked children, so inspect the whole tree rather than gating
+            // only on the root's `UF_IMMUTABLE` bit. Only capture a new source
+            // token when adoption actually recorded a legacy lock; calling
+            // `captureProtectionRecovery` unconditionally would also re-check
+            // `existingDestinationIdentity` and fail when cancelling a restore
+            // whose local portal was concurrently replaced by a real app.
+            if journal.record.direction == .restore, recovery.source == nil,
+               try adoptLegacyLockIfNeeded(for: journal.record) {
+                let source = URL(fileURLWithPath: journal.record.sourcePath)
+                try requireIdentity(journal.record.sourceIdentity, at: source)
+                if let sourceToken = try protection.captureForExchange(at: source) {
+                    try requireIdentity(journal.record.sourceIdentity, at: source)
+                    recovery = AppTransferProtectionRecovery(source: sourceToken, existingDestination: recovery.existingDestination)
+                    journal.record.protectionRecovery = recovery
+                    try journal.save()
+                }
             }
             try validateProtectionRecovery(recovery, for: journal.record)
             return recovery
@@ -668,6 +696,9 @@ final class AppTransferTransaction {
         guard try observeActivation(journal.record) else {
             throw Self.failure("无法确认本次应用入口已切换，保留双方。".localized, at: URL(fileURLWithPath: journal.record.activeDestinationPath))
         }
+        if journal.record.phase == .committed && !journal.record.cleanupItems.isEmpty {
+            return
+        }
         if journal.record.committedAt == nil { journal.record.committedAt = Date() }
         // These writes are also retried after a switched-but-unrecorded crash.
         // Never replay root metadata or compare active contents to an old hash.
@@ -695,10 +726,18 @@ final class AppTransferTransaction {
             throw Self.failure("活动应用身份无法确认，已暂停清理。".localized,
                                at: URL(fileURLWithPath: journal.record.activeDestinationPath))
         }
+        let sourceParent = URL(fileURLWithPath: journal.record.sourcePath).deletingLastPathComponent()
         for reference in predecessors {
+            let parentsAgree = reference.activation.parentIdentity.matchesFilesystemObject(journal.record.sourceParentIdentity)
+                || Self.canAcceptRotatedSystemParent(
+                    at: sourceParent,
+                    expected: reference.activation.parentIdentity,
+                    current: journal.record.sourceParentIdentity,
+                    systemManagedParents: hooks.systemManagedParentPaths
+                )
             guard reference.operationID != journal.record.operationID,
                   reference.activation.path == journal.record.sourcePath,
-                  reference.activation.parentIdentity.matchesFilesystemObject(journal.record.sourceParentIdentity) else {
+                  parentsAgree else {
                 throw CocoaError(.fileReadCorruptFile)
             }
             let url = store.directoryURL.appendingPathComponent(reference.operationID.uuidString + ".plist")
@@ -801,13 +840,23 @@ final class AppTransferTransaction {
         }
         if journal.record.cleanupItems.allSatisfy(\.completed) {
             do {
-                try removeEmptyStage(URL(fileURLWithPath: journal.record.stagePath), identity: journal.record.stageIdentity,
-                                     parentIdentity: journal.record.destinationParentIdentity, journal: journal)
-                if let path = journal.record.portalStagePath {
+                if journal.record.stageRemoved != true {
+                    try removeEmptyStage(URL(fileURLWithPath: journal.record.stagePath), identity: journal.record.stageIdentity,
+                                         parentIdentity: journal.record.destinationParentIdentity, journal: journal)
+                    if !journal.record.unclaimedPaths.contains(journal.record.stagePath) {
+                        journal.record.stageRemoved = true
+                    }
+                }
+                if let path = journal.record.portalStagePath, journal.record.portalStageRemoved != true {
                     try removeEmptyStage(URL(fileURLWithPath: path), identity: journal.record.portalStageIdentity,
                                          parentIdentity: journal.record.sourceParentIdentity, journal: journal)
+                    if !journal.record.unclaimedPaths.contains(path) {
+                        journal.record.portalStageRemoved = true
+                    }
                 }
-                journal.record.stagingCleanupComplete = journal.record.unclaimedPaths.isEmpty
+                journal.record.stagingCleanupComplete = journal.record.stageRemoved == true
+                    && (journal.record.portalStagePath == nil || journal.record.portalStageRemoved == true)
+                    && journal.record.unclaimedPaths.isEmpty
                 try journal.save()
             } catch { warnings.append(error.localizedDescription) }
         }
@@ -828,7 +877,15 @@ final class AppTransferTransaction {
     private func prepareCleanupItems(_ journal: Journal) throws {
         guard journal.record.cleanupItems.isEmpty else { return }
         let record = journal.record
-        let sourceURL = record.direction == .migrate ? record.stagedPortalURL! : URL(fileURLWithPath: record.sourcePath)
+        let sourceURL: URL
+        if record.direction == .migrate {
+            guard let stagedPortalURL = record.stagedPortalURL else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            sourceURL = stagedPortalURL
+        } else {
+            sourceURL = URL(fileURLWithPath: record.sourcePath)
+        }
         journal.record.cleanupItems.append(.init(id: UUID(), role: .source, path: sourceURL.path,
             originalPath: record.sourcePath, identity: record.sourceIdentity,
             parentIdentity: try DataPathIdentity.capture(sourceURL.deletingLastPathComponent()), baselineName: "source"))
@@ -861,7 +918,7 @@ final class AppTransferTransaction {
         var item = journal.record.cleanupItems[index]
         let url = URL(fileURLWithPath: item.path)
         try requireActive(journal.record)
-        try requireIdentity(item.parentIdentity, at: url.deletingLastPathComponent())
+        let liveParentIdentity = try requireParentIdentity(item.parentIdentity, at: url.deletingLastPathComponent())
         let remaining = try TreeCopySession.retainedRemovalURL(at: url, removalID: item.id)
         if let remaining {
             try requireIdentity(item.identity, at: remaining)
@@ -881,8 +938,10 @@ final class AppTransferTransaction {
                 let retained = try TreeCopySession.retainedRemovalURL(at: url, removalID: item.id) ?? url
                 guard item.role == .source, journal.record.direction == .migrate,
                       let reason = authorizationReason(for: error, at: retained) else { throw error }
+                let activeURL = URL(fileURLWithPath: journal.record.activeDestinationPath)
+                let verifiedActiveIdentity = try? DataPathIdentity.capture(activeURL)
                 try authorize(.init(action: .remove, record: journal.record, sourceBaseline: baseline,
-                                    cleanupItem: item), reason: reason)
+                                    cleanupItem: item, verifiedActiveIdentity: verifiedActiveIdentity), reason: reason)
             }
         } else if !item.deletionStarted {
             throw Self.failure("旧副本已不在记录位置，未将其视为已清理。".localized, at: url)
@@ -890,7 +949,7 @@ final class AppTransferTransaction {
         // A missing name proves neither that a prior unlink was durable nor
         // that the parent is still the recorded directory. Cold retries owe
         // this same barrier before either the protection fact or journal exits.
-        try finishRemovalBarrier(parent: url.deletingLastPathComponent(), identity: item.parentIdentity, record: journal.record)
+        try finishRemovalBarrier(parent: url.deletingLastPathComponent(), identity: liveParentIdentity, record: journal.record)
         try checkpoint(.afterCleanup, journal)
         if item.role == .source || item.role == .replacedDestination {
             try protection.forget(path: item.originalPath, identity: item.identity)
@@ -908,7 +967,7 @@ final class AppTransferTransaction {
         let local = URL(fileURLWithPath: portal.path)
         if !portal.retired {
             try requireActive(journal.record)
-            try requireIdentity(portal.parentIdentity, at: local.deletingLastPathComponent())
+            let liveParentIdentity = try requireParentIdentity(portal.parentIdentity, at: local.deletingLastPathComponent())
             if let remaining = try TreeCopySession.retainedRemovalURL(at: local, removalID: portal.removalID) {
                 try requireIdentity(portal.identity, at: remaining)
                 let baseline = portal.baseline
@@ -925,7 +984,7 @@ final class AppTransferTransaction {
             } else if !portal.deletionStarted {
                 throw Self.failure("旧入口已离开记录位置，未自动认定已清理。".localized, at: local)
             }
-            try finishRemovalBarrier(parent: local.deletingLastPathComponent(), identity: portal.parentIdentity, record: journal.record)
+            try finishRemovalBarrier(parent: local.deletingLastPathComponent(), identity: liveParentIdentity, record: journal.record)
             journal.record.legacyPortals[index].retired = true
             try journal.save()
         }
@@ -952,7 +1011,7 @@ final class AppTransferTransaction {
         guard record.switchIntentRecorded, record.hasCandidateBaseline, let activation = record.activation,
               record.successorActivation == nil || record.isSwitchComplete else { return false }
         let destination = URL(fileURLWithPath: activation.path)
-        try requireIdentity(activation.parentIdentity, at: destination.deletingLastPathComponent())
+        try requireParentIdentity(activation.parentIdentity, at: destination.deletingLastPathComponent())
         guard try AppTransferStore.exists(destination) else { return false }
         if try !activation.identity.matchesFilesystemObject(DataPathIdentity.capture(destination)) {
             // A later AppPorts signature/official repair swaps the app root.
@@ -980,15 +1039,76 @@ final class AppTransferTransaction {
     }
 
     private func requireActive(_ record: AppTransferRecord) throws {
-        try requireParents(record)
+        if !record.isSwitchComplete { try requireParents(record) }
         guard try observeActivation(record) else {
             throw Self.failure("活动应用身份无法确认，已暂停清理。".localized, at: URL(fileURLWithPath: record.activeDestinationPath))
         }
     }
 
     private func requireParents(_ record: AppTransferRecord) throws {
-        try requireIdentity(record.sourceParentIdentity, at: URL(fileURLWithPath: record.sourcePath).deletingLastPathComponent())
-        try requireIdentity(record.destinationParentIdentity, at: URL(fileURLWithPath: record.destinationPath).deletingLastPathComponent())
+        try requireParentIdentity(record.sourceParentIdentity, at: URL(fileURLWithPath: record.sourcePath).deletingLastPathComponent())
+        try requireParentIdentity(record.destinationParentIdentity, at: URL(fileURLWithPath: record.destinationPath).deletingLastPathComponent())
+    }
+
+    static let defaultSystemManagedParentPaths: Set<String> = [
+        "/Applications",
+        "/Applications/Utilities",
+    ]
+
+    /// macOS SSV updates recreate `/Applications` and `/Applications/Utilities`
+    /// with new inodes while preserving the boot Data volume UUID and user apps
+    /// inside. Arbitrary paths (external volumes, custom directories, test
+    /// fixtures) still require an exact parent inode match.
+    static func canAcceptRotatedSystemParent(
+        at parent: URL,
+        expected: DataPathIdentity,
+        current: DataPathIdentity,
+        systemManagedParents: Set<String> = defaultSystemManagedParentPaths
+    ) -> Bool {
+        guard expected.isResolved, current.isResolved,
+              let expectedUUID = expected.volumeUUID, !expectedUUID.isEmpty,
+              let currentUUID = current.volumeUUID, !currentUUID.isEmpty,
+              expectedUUID.caseInsensitiveCompare(currentUUID) == .orderedSame else {
+            return false
+        }
+        let standardized = parent.standardizedFileURL
+        guard systemManagedParents.contains(standardized.path),
+              standardized.resolvingSymlinksInPath().path == standardized.path,
+              let info = try? SignatureSnapshot.info(at: standardized),
+              (info.st_mode & S_IFMT) == S_IFDIR else {
+            return false
+        }
+        return true
+    }
+
+    static func verifiedLiveParentIdentity(
+        expected: DataPathIdentity,
+        at parent: URL,
+        systemManagedParents: Set<String> = defaultSystemManagedParentPaths
+    ) throws -> DataPathIdentity? {
+        let current = try DataPathIdentity.capture(parent)
+        if expected.matchesFilesystemObject(current) { return current }
+        if canAcceptRotatedSystemParent(
+            at: parent,
+            expected: expected,
+            current: current,
+            systemManagedParents: systemManagedParents
+        ) {
+            return current
+        }
+        return nil
+    }
+
+    @discardableResult
+    private func requireParentIdentity(_ expected: DataPathIdentity, at parent: URL) throws -> DataPathIdentity {
+        guard let live = try Self.verifiedLiveParentIdentity(
+            expected: expected,
+            at: parent,
+            systemManagedParents: hooks.systemManagedParentPaths
+        ) else {
+            throw Self.failure("路径对应的对象或磁盘已改变，已保留内容。".localized, at: parent)
+        }
+        return live
     }
 
     private func verifySource(_ record: AppTransferRecord) throws {
@@ -1014,7 +1134,15 @@ final class AppTransferTransaction {
     }
 
     private func ensureStage(_ journal: Journal, portal: Bool) throws {
-        let path = portal ? journal.record.portalStagePath! : journal.record.stagePath
+        let path: String
+        if portal {
+            guard let portalStagePath = journal.record.portalStagePath else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            path = portalStagePath
+        } else {
+            path = journal.record.stagePath
+        }
         let url = URL(fileURLWithPath: path)
         let identity = portal ? journal.record.portalStageIdentity : journal.record.stageIdentity
         if try AppTransferStore.exists(url) {
@@ -1038,7 +1166,10 @@ final class AppTransferTransaction {
         guard let identity = journal.record.candidateIdentity else {
             throw Self.failure("候选对象创建后未完成归属记账，已保留，可取消本次尝试。".localized, at: url)
         }
-        try requireIdentity(journal.record.stageIdentity!, at: url.deletingLastPathComponent())
+        guard let stageIdentity = journal.record.stageIdentity else {
+            throw Self.failure("暂存目录创建后未完成归属记账，可以取消此尝试并保留该目录。".localized, at: url.deletingLastPathComponent())
+        }
+        try requireIdentity(stageIdentity, at: url.deletingLastPathComponent())
         try requireIdentity(identity, at: url)
         try removeFreshOwned(url)
         journal.record.candidateIdentity = nil
@@ -1056,32 +1187,274 @@ final class AppTransferTransaction {
     private func removeEmptyStage(_ url: URL, identity: DataPathIdentity?, parentIdentity: DataPathIdentity,
                                   journal: Journal) throws {
         let parent = url.deletingLastPathComponent()
-        try requireIdentity(parentIdentity, at: parent)
+        let liveParentIdentity = try requireParentIdentity(parentIdentity, at: parent)
         if try AppTransferStore.exists(url) {
             guard let identity else {
                 if !journal.record.unclaimedPaths.contains(url.path) { journal.record.unclaimedPaths.append(url.path) }
                 return
             }
             try requireIdentity(identity, at: url)
-            guard try fileManager.contentsOfDirectory(atPath: url.path).isEmpty else {
+            var removedStage = false
+            for attempt in 0..<2 {
+                guard try removeDisposableFinderMetadataIfOtherwiseEmpty(at: url, expectedIdentity: identity) else {
+                    if !journal.record.unclaimedPaths.contains(url.path) { journal.record.unclaimedPaths.append(url.path) }
+                    return
+                }
+                try store.recheckWriterAdmission()
+                try requireIdentity(identity, at: url)
+                if rmdir(url.path) == 0 {
+                    removedStage = true
+                    break
+                }
+                let code = errno
+                if code == ENOTEMPTY && attempt == 0 { continue }
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(code), userInfo: [NSFilePathErrorKey: url.path])
+            }
+            guard removedStage else {
                 if !journal.record.unclaimedPaths.contains(url.path) { journal.record.unclaimedPaths.append(url.path) }
                 return
             }
-            try store.recheckWriterAdmission()
-            guard rmdir(url.path) == 0 else { throw Self.posix(url) }
         }
         // A prior rmdir may have succeeded before its parent sync failed. The
-        // same identity-bound barrier is owed on a cold retry of that absence.
-        try requireIdentity(parentIdentity, at: parent)
+        // same identity-bound barrier is owed on a cold retry of that absence;
+        // enforce exact inode continuity across the synchronization barrier.
+        try requireIdentity(liveParentIdentity, at: parent)
         try hooks.synchronizeStagingParent(parent)
-        try requireIdentity(parentIdentity, at: parent)
-        try requireParents(journal.record)
+        try requireIdentity(liveParentIdentity, at: parent)
         guard try !AppTransferStore.exists(url) else {
             throw Self.failure("暂存对象归属无法确认，已保留。".localized, at: url)
         }
         // Unknown contents were never deleted here. Once the user has removed
-        // them and the owned empty directory is gone, its warning can finish.
+        // them (or only disposable Finder metadata remained) and the owned
+        // empty directory is gone, its warning can finish.
         journal.record.unclaimedPaths.removeAll { $0 == url.path }
+    }
+
+    /// Returns `true` when `url` is empty or contains only single-link regular
+    /// Finder metadata files (`.DS_Store` / `._.DS_Store`) on the same device,
+    /// safely unlinking them through a pinned directory descriptor. Returns
+    /// `false` without deleting anything if any other entry is present.
+    private func removeDisposableFinderMetadataIfOtherwiseEmpty(
+        at url: URL,
+        expectedIdentity: DataPathIdentity
+    ) throws -> Bool {
+        let fd = open(url.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+        guard fd >= 0 else { throw Self.posix(url) }
+        defer { close(fd) }
+
+        var dirInfo = stat()
+        guard fstat(fd, &dirInfo) == 0 else { throw Self.posix(url) }
+        let liveIdentity = try DataPathIdentity.capture(url)
+        guard (dirInfo.st_mode & S_IFMT) == S_IFDIR,
+              UInt64(UInt32(bitPattern: dirInfo.st_dev)) == liveIdentity.device,
+              UInt64(dirInfo.st_ino) == liveIdentity.inode,
+              expectedIdentity.matchesFilesystemObject(liveIdentity) else {
+            throw Self.failure("路径对应的对象或磁盘已改变，已保留内容。".localized, at: url)
+        }
+
+        let dupFD = dup(fd)
+        guard dupFD >= 0 else { throw Self.posix(url) }
+        guard let dir = fdopendir(dupFD) else {
+            let code = errno
+            close(dupFD)
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(code), userInfo: [NSFilePathErrorKey: url.path])
+        }
+        defer { closedir(dir) }
+
+        var disposableNames: [String] = []
+        while true {
+            errno = 0
+            guard let entry = readdir(dir) else {
+                if errno != 0 { throw Self.posix(url) }
+                break
+            }
+            let rawName = entry.pointee.d_name
+            let nameCapacity = MemoryLayout.size(ofValue: rawName)
+            let name = withUnsafePointer(to: rawName) { ptr in
+                ptr.withMemoryRebound(to: CChar.self, capacity: nameCapacity) {
+                    String(cString: $0)
+                }
+            }
+            if name == "." || name == ".." { continue }
+            guard Self.isDisposableStageMetadata(parentFD: fd, expectedDevice: dirInfo.st_dev, name: name) else {
+                return false
+            }
+            disposableNames.append(name)
+        }
+
+        if disposableNames.isEmpty { return true }
+
+        try store.recheckWriterAdmission()
+        let confirmedIdentity = try DataPathIdentity.capture(url)
+        guard UInt64(UInt32(bitPattern: dirInfo.st_dev)) == confirmedIdentity.device,
+              UInt64(dirInfo.st_ino) == confirmedIdentity.inode,
+              expectedIdentity.matchesFilesystemObject(confirmedIdentity) else {
+            throw Self.failure("路径对应的对象或磁盘已改变，已保留内容。".localized, at: url)
+        }
+
+        for name in disposableNames {
+            guard Self.isDisposableStageMetadata(parentFD: fd, expectedDevice: dirInfo.st_dev, name: name) else {
+                return false
+            }
+            if unlinkat(fd, name, 0) != 0, errno != ENOENT {
+                throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno),
+                              userInfo: [NSFilePathErrorKey: url.appendingPathComponent(name).path])
+            }
+        }
+        return true
+    }
+
+    private static func isDisposableStageMetadata(parentFD: Int32, expectedDevice: dev_t, name: String) -> Bool {
+        guard name == ".DS_Store" || name == "._.DS_Store" else { return false }
+        var info = stat()
+        guard fstatat(parentFD, name, &info, AT_SYMLINK_NOFOLLOW) == 0 else { return false }
+        return info.st_dev == expectedDevice
+            && (info.st_mode & S_IFMT) == S_IFREG
+            && info.st_nlink == 1
+    }
+
+    /// Removes historical empty (or `.DS_Store`-only) `.appports-transfer-<UUID>`
+    /// and `.appports-entry-<UUID>` directories that are not referenced by any
+    /// active or unreadable transfer record. Never deletes any directory
+    /// containing real files, subdirectories, symlinks, or hardlinks.
+    ///
+    /// Caller must hold `AppMigrationService`'s mutation coordinator and
+    /// `OperationLock`.
+    @discardableResult
+    static func sweepEmptyOrphanStagingDirectories(
+        in directories: [URL],
+        store: AppTransferStore,
+        ejection: DiskEjectionPauseStore.Snapshot? = nil
+    ) -> Int {
+        guard !directories.isEmpty,
+              let inventory = try? store.inventory() else { return 0 }
+        var claimedIDs = Set(inventory.records.map(\.operationID))
+        var claimedPaths: Set<String> = []
+        for record in inventory.records {
+            claimedPaths.insert(URL(fileURLWithPath: record.stagePath).standardizedFileURL.path)
+            if let portalStage = record.portalStagePath {
+                claimedPaths.insert(URL(fileURLWithPath: portalStage).standardizedFileURL.path)
+            }
+            for path in record.unclaimedPaths {
+                claimedPaths.insert(URL(fileURLWithPath: path).standardizedFileURL.path)
+            }
+        }
+        for issue in inventory.issues {
+            if let id = UUID(uuidString: issue.url.deletingPathExtension().lastPathComponent) {
+                claimedIDs.insert(id)
+            }
+            for path in issue.knownPaths {
+                claimedPaths.insert(URL(fileURLWithPath: path).standardizedFileURL.path)
+            }
+        }
+
+        let prefixes = [".appports-transfer-", ".appports-entry-"]
+        let fm = FileManager.default
+        var removedCount = 0
+        var seenParents: Set<String> = []
+
+        for rawParent in directories {
+            let parent = rawParent.standardizedFileURL
+            guard seenParents.insert(parent.path).inserted else { continue }
+            if let ejection, ejection.blocks(volumeUUIDs: [], paths: [parent.path]) { continue }
+            guard parent.resolvingSymlinksInPath().path == parent.path,
+                  let parentInfo = try? SignatureSnapshot.info(at: parent),
+                  (parentInfo.st_mode & S_IFMT) == S_IFDIR,
+                  let names = try? fm.contentsOfDirectory(atPath: parent.path) else {
+                continue
+            }
+            var removedInParent = false
+            for name in names {
+                guard let prefix = prefixes.first(where: { name.hasPrefix($0) }) else { continue }
+                let suffix = String(name.dropFirst(prefix.count))
+                guard let uuid = UUID(uuidString: suffix), !claimedIDs.contains(uuid) else { continue }
+                let candidate = parent.appendingPathComponent(name).standardizedFileURL
+                guard !claimedPaths.contains(candidate.path) else { continue }
+                if let ejection, ejection.blocks(volumeUUIDs: [], paths: [candidate.path]) { continue }
+
+                let fd = open(candidate.path, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC)
+                guard fd >= 0 else { continue }
+                var dirInfo = stat()
+                guard fstat(fd, &dirInfo) == 0, (dirInfo.st_mode & S_IFMT) == S_IFDIR else {
+                    close(fd)
+                    continue
+                }
+                let dupFD = dup(fd)
+                guard dupFD >= 0, let dir = fdopendir(dupFD) else {
+                    if dupFD >= 0 { close(dupFD) }
+                    close(fd)
+                    continue
+                }
+
+                var disposableNames: [String] = []
+                var hasNonDisposable = false
+                while true {
+                    errno = 0
+                    guard let entry = readdir(dir) else {
+                        if errno != 0 { hasNonDisposable = true }
+                        break
+                    }
+                    let rawName = entry.pointee.d_name
+                    let nameCapacity = MemoryLayout.size(ofValue: rawName)
+                    let childName = withUnsafePointer(to: rawName) { ptr in
+                        ptr.withMemoryRebound(to: CChar.self, capacity: nameCapacity) {
+                            String(cString: $0)
+                        }
+                    }
+                    if childName == "." || childName == ".." { continue }
+                    guard isDisposableStageMetadata(parentFD: fd, expectedDevice: dirInfo.st_dev, name: childName) else {
+                        hasNonDisposable = true
+                        break
+                    }
+                    disposableNames.append(childName)
+                }
+                closedir(dir)
+
+                if hasNonDisposable {
+                    close(fd)
+                    continue
+                }
+
+                guard (try? store.recheckWriterAdmission()) != nil else {
+                    close(fd)
+                    return removedCount
+                }
+
+                var unlinkFailed = false
+                for childName in disposableNames {
+                    guard isDisposableStageMetadata(parentFD: fd, expectedDevice: dirInfo.st_dev, name: childName) else {
+                        unlinkFailed = true
+                        break
+                    }
+                    if unlinkat(fd, childName, 0) != 0, errno != ENOENT {
+                        unlinkFailed = true
+                        break
+                    }
+                }
+                close(fd)
+                guard !unlinkFailed else { continue }
+
+                var liveInfo = stat()
+                guard lstat(candidate.path, &liveInfo) == 0,
+                      liveInfo.st_dev == dirInfo.st_dev,
+                      liveInfo.st_ino == dirInfo.st_ino,
+                      (liveInfo.st_mode & S_IFMT) == S_IFDIR else {
+                    continue
+                }
+                if rmdir(candidate.path) == 0 {
+                    removedCount += 1
+                    removedInParent = true
+                }
+            }
+            if removedInParent {
+                try? DurableFileIO.syncDirectory(at: parent)
+            }
+        }
+        if removedCount > 0 {
+            AppLogger.shared.logContext("已自动清理空的无主应用暂存目录",
+                details: [("count", String(removedCount))])
+        }
+        return removedCount
     }
 
     private func syncStageIfPresent(_ url: URL, identity: DataPathIdentity?, record: AppTransferRecord) throws {

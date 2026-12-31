@@ -62,6 +62,7 @@ struct CustomDirsView: View {
     @State private var errorMessage = ""
     @State private var retainedTransfers: [DataTransferRecord] = []
     @State private var managedLinks: [ManagedDataLinkRecord] = []
+    @State private var mountRecords: [ContainerMountRecord] = []
     /// 迁移前先让用户选承载方式，再走对应的执行路径。
     @State private var carrierChoiceRequest: WarningSheetRequest?
     @State private var externalDisposalRequest: WarningSheetRequest?
@@ -131,6 +132,17 @@ struct CustomDirsView: View {
         let targetRoot = DiskEjectionController.mountedExternalVolumeRoot(for: targetURL)
             ?? ExternalDriveRegistry.externalVolumeRoot(from: targetURL.path)
         let targetUUID = driveRegistry.drive(matching: targetURL)?.volumeUUID
+        if let mountRecord = mountRecords.first(where: {
+            DataPathTopology.relationship($0.mountPointPath, config.localURL.path) == .same
+        }) {
+            return ExternalDriveRegistry.belongsToDrive(
+                recordPath: mountRecord.imagePath ?? mountRecord.externalRootPath,
+                recordVolumeUUID: mountRecord.backingVolumeUUID ?? mountRecord.volumeUUID,
+                targetURL: targetURL,
+                targetVolumeRoot: targetRoot,
+                targetVolumeUUID: targetUUID
+            )
+        }
         return ExternalDriveRegistry.belongsToDrive(
             recordPath: config.externalBasePath,
             targetURL: targetURL,
@@ -158,16 +170,24 @@ struct CustomDirsView: View {
     }
 
     private var selectedLocalPairs: [CustomDirPair] {
-        pairs.filter { selectedLocalIDs.contains($0.local.id) }
+        filteredPairs.filter { !isVolumeBacked($0) && selectedLocalIDs.contains($0.local.id) }
     }
 
     private var selectedExternalPairs: [CustomDirPair] {
-        pairs.filter { pair in
-            // 卷挂载在「外部」列展示的是本地条目（载体是卷本身，没有单独的外部路径），
-            // 因此选中集合里记录的是 local.id 而不是 external.id。
-            selectedExternalIDs.contains(pair.external.id)
-                || (pair.config.isVolumeCarrier && selectedExternalIDs.contains(pair.local.id))
+        filteredPairs.filter { pair in
+            guard belongsToSelectedDrive(pair.config) else { return false }
+            if pair.config.isVolumeCarrier {
+                // 卷挂载在「外部」列展示的是本地条目（载体是卷本身，没有单独的外部路径），
+                // 因此选中集合里记录的是 local.id 而不是 external.id。
+                return isVolumeBacked(pair) && selectedExternalIDs.contains(pair.local.id)
+            }
+            return selectedExternalIDs.contains(pair.external.id)
         }
+    }
+
+    private func pruneHiddenSelections() {
+        selectedLocalIDs.formIntersection(Set(localEntries.map(\.id)))
+        selectedExternalIDs.formIntersection(Set(externalEntries.map(\.id)))
     }
 
     private func activeJob(for config: CustomDirConfig) -> MigrationJob? {
@@ -273,6 +293,12 @@ struct CustomDirsView: View {
             }) else { return }
             invalidateRefresh()
         }
+        .onChange(of: searchText) { _ in
+            pruneHiddenSelections()
+        }
+        .onChange(of: externalDriveURL) { _ in
+            pruneHiddenSelections()
+        }
         .onChange(of: operationState.recordsRevision) { _ in
             areMigrationRecordsReady = false
             refresh()
@@ -335,10 +361,8 @@ struct CustomDirsView: View {
             ContentView.HeaderView(
                 title: "本地文件夹".localized,
                 subtitle: "%lld 个目录".localizedFormat(Int64(configs.count)),
-                icon: "folder.fill",
-                iconColumnWidth: 40,
-                actionButtonText: "＋",
-                onAction: { showAddSheet = true }
+                icon: "folder",
+                iconColumnWidth: 40
             )
 
             directoryColumnHeader
@@ -404,9 +428,8 @@ struct CustomDirsView: View {
             ContentView.HeaderView(
                 title: externalTitle,
                 subtitle: "%lld 个目录".localizedFormat(Int64(externalCount)),
-                icon: "externaldrive.fill",
-                iconColumnWidth: 40,
-                tint: .teal
+                icon: "externaldrive",
+                iconColumnWidth: 40
             )
 
             directoryColumnHeader
@@ -560,8 +583,10 @@ struct CustomDirsView: View {
         do { try configStore.remove(id: config.id) }
         catch { errorMessage = error.localizedDescription; showError = true; return }
         pairs.removeAll { $0.config.id == config.id }
-        selectedLocalIDs.remove("\(config.id.uuidString)-\(CustomDirEntryKind.local.rawValue)")
+        let localID = "\(config.id.uuidString)-\(CustomDirEntryKind.local.rawValue)"
+        selectedLocalIDs.remove(localID)
         selectedExternalIDs.remove("\(config.id.uuidString)-\(CustomDirEntryKind.external.rawValue)")
+        selectedExternalIDs.remove(localID)
         refresh()
     }
 
@@ -604,11 +629,7 @@ struct CustomDirsView: View {
             await MainActor.run {
                 guard isVisible, refreshRequestID == requestID, configs == requestedConfigs else { return }
                 pairs = initialResult
-                selectedLocalIDs.formIntersection(Set(initialResult.map(\.local.id)))
-                selectedExternalIDs.formIntersection(
-                    Set(initialResult.map(\.external.id))
-                        .union(initialResult.filter { $0.config.isVolumeCarrier }.map(\.local.id))
-                )
+                pruneHiddenSelections()
             }
             let (inspection, inspectionError) = await withTaskCancellationHandler {
                 await inspectionTask.value
@@ -641,20 +662,16 @@ struct CustomDirsView: View {
             await MainActor.run {
                 guard isVisible, refreshRequestID == requestID, configs == requestedConfigs else { return }
                 pairs = statusResult
-                selectedLocalIDs.formIntersection(Set(statusResult.map(\.local.id)))
-                // 外部列对卷挂载展示的是本地条目（存 local.id），链接行存 external.id，
-                // 两个都要保留，否则每次刷新都会把卷行的选中清掉。
-                selectedExternalIDs.formIntersection(
-                    Set(statusResult.map(\.external.id))
-                        .union(statusResult.filter { $0.config.isVolumeCarrier }.map(\.local.id))
-                )
+                pruneHiddenSelections()
                 if inspection != nil {
                     managedLinks = links
                     retainedTransfers = transfers
+                    mountRecords = relevantMountRecords
                     areMigrationRecordsReady = true
                 } else {
                     managedLinks = []
                     retainedTransfers = []
+                    mountRecords = []
                     areMigrationRecordsReady = false
                     errorMessage = inspectionError ?? "迁移记录无法读取，数据和记录已保留，未继续更改。".localized
                     showError = true
@@ -743,7 +760,7 @@ struct CustomDirsView: View {
                     .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
                 var resolvedTargets: [UUID: URL] = [:]
                 for pair in selectedPairs {
-                    switch ExternalVolumeCatalog.resolveTarget(
+                    switch Self.resolveVolumeMigrationTarget(
                         recordedBaseURL: pair.config.externalBaseURL,
                         catalog: catalog,
                         fallbackURL: fallbackURL
@@ -819,22 +836,90 @@ struct CustomDirsView: View {
         submitDirectoryTasks(
             title: "迁移目录".localized,
             pairs: selectedPairs,
-            onBeforeSubmit: {
-                // 只在所有前置提示与占用拦截都通过并真正提交迁移后，才写回承载方式，
-                // 避免用户中途取消却把原配置改写掉。
-                for pair in selectedPairs {
-                    do { try configStore.updateCarrier(carrier, for: pair.config.id) }
-                    catch {
-                        AppLogger.shared.logError("记录承载方式失败", error: error,
-                                                  context: [("local_path", pair.config.localPath)])
-                    }
-                }
+            mount: carrier == .volume,
+            onBeforeSubmit: { pair in
+                // 只写回已经通过自身探测并真正开始的条目；批量中仍在探测、
+                // 失败或取消的条目不提前改写承载方式。
+                Self.recordCarrierForStartedMigration(
+                    pair: pair,
+                    carrier: carrier,
+                    resolvedTarget: resolvedTargets[pair.config.id],
+                    configStore: configStore
+                )
             }
         ) { pair, handler in
             try await Self.migratePair(pair, carrier: carrier,
                                        resolvedVolumeTarget: resolvedTargets[pair.config.id],
                                        progressHandler: handler)
         }
+    }
+
+    @MainActor
+    static func recordCarrierForStartedMigration(
+        pair: CustomDirPair,
+        carrier: DirectoryCarrier,
+        resolvedTarget: URL?,
+        configStore: CustomDirConfigStore
+    ) {
+        let updatedBasePath: String?
+        if carrier == .volume, let resolved = resolvedTarget {
+            let resolvedStd = resolved.standardizedFileURL.path
+            let recordedRoot = ExternalDriveRegistry.externalVolumeRoot(from: pair.config.externalBasePath)
+            let resolvedRoot = ExternalDriveRegistry.externalVolumeRoot(from: resolvedStd)
+            let switchedDrive = (recordedRoot != nil || resolvedRoot != nil)
+                ? (recordedRoot != resolvedRoot)
+                : (pair.config.externalBaseURL.path != resolvedStd)
+            updatedBasePath = switchedDrive ? resolvedStd : nil
+        } else {
+            updatedBasePath = nil
+        }
+        do {
+            try configStore.updateCarrier(carrier, externalBasePath: updatedBasePath, for: pair.config.id)
+        } catch {
+            AppLogger.shared.logError("记录承载方式失败", error: error,
+                                      context: [("local_path", pair.config.localPath)])
+        }
+    }
+
+    /// Resolves a volume-backed custom directory target across both physical APFS
+    /// volumes (via `ExternalVolumeCatalog`) and online non-APFS / SMB destinations
+    /// backed by sparsebundle images, never silently redirecting past an online recorded drive.
+    nonisolated static func resolveVolumeMigrationTarget(
+        recordedBaseURL: URL,
+        catalog: [ExternalVolumeCatalog.Candidate],
+        fallbackURL: URL?,
+        isOnlineExternal: (URL) -> Bool = { url in
+            var isDir: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), isDir.boolValue else {
+                return false
+            }
+            return DiskEjectionController.mountedExternalVolumeRoot(for: url) != nil
+        }
+    ) -> ExternalVolumeCatalog.TargetResolution {
+        switch ExternalVolumeCatalog.resolveTarget(recordedBaseURL: recordedBaseURL, catalog: catalog, fallbackURL: nil) {
+        case .ready(let url):
+            return .ready(url)
+        case .encrypted(let candidate):
+            return .encrypted(candidate)
+        case .unavailable:
+            break
+        }
+        if isOnlineExternal(recordedBaseURL) {
+            return .ready(recordedBaseURL)
+        }
+        if let fallbackURL {
+            switch ExternalVolumeCatalog.resolveTarget(recordedBaseURL: fallbackURL, catalog: catalog, fallbackURL: nil) {
+            case .ready(let url):
+                return .ready(url)
+            case .encrypted(let candidate):
+                return .encrypted(candidate)
+            case .unavailable:
+                if isOnlineExternal(fallbackURL) {
+                    return .ready(fallbackURL)
+                }
+            }
+        }
+        return .unavailable
     }
 
     nonisolated static func migratePair(_ pair: CustomDirPair, carrier: DirectoryCarrier,
@@ -860,7 +945,7 @@ struct CustomDirsView: View {
                 let catalog = await ExternalVolumeCatalog.available()
                 let fallbackURL = UserDefaults.standard.string(forKey: LaunchReadinessChecker.externalDrivePathKey)
                     .flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
-                switch ExternalVolumeCatalog.resolveTarget(
+                switch Self.resolveVolumeMigrationTarget(
                     recordedBaseURL: pair.config.externalBaseURL,
                     catalog: catalog,
                     fallbackURL: fallbackURL
@@ -915,7 +1000,7 @@ struct CustomDirsView: View {
         AppLogger.shared.logContext(
             "用户请求断开目录迁移链接",
             details: [
-                ("name", entry.name),
+                ("item_name", entry.name),
                 ("local_path", entry.url.path),
                 ("external_path", entry.counterpartURL.path),
                 ("status", entry.status)
@@ -947,7 +1032,9 @@ struct CustomDirsView: View {
     }
 
     /// 卷挂载的本地项：挂载/解锁/卸载直接走容器迁移的同一份账本与挂载校验。
-    private func mountEntry(_ entry: CustomDirEntry, retrying: MigrationJob.RetryToken? = nil) {
+    private func mountEntry(_ entry: CustomDirEntry,
+                            retrying: MigrationJob.RetryToken? = nil,
+                            skipUnlockPrompt: Bool = false) {
         if let retrying, !MigrationTaskCenter.shared.canRetry(retrying) { return }
         guard entry.kind == .local else { return }
         guard let record = ContainerMountStore.shared.record(forMountPoint: entry.url) else {
@@ -956,17 +1043,18 @@ struct CustomDirsView: View {
             return
         }
         guard let pair = pairs.first(where: { $0.config.id == entry.config.id }) else { return }
-        if retrying == nil, entry.status == CustomDirStatus.waitingForUnlock {
+        if retrying == nil, !skipUnlockPrompt, entry.status == CustomDirStatus.waitingForUnlock {
             unlockRequest = CustomDirUnlockRequest(
                 mountPointPath: entry.url.path,
                 volumeUUID: record.volumeUUID,
-                retry: { mountEntry(entry) }
+                retry: { mountEntry(entry, skipUnlockPrompt: true) }
             )
             return
         }
         submitDirectoryTasks(
             title: "挂载卷".localized,
             pairs: [pair],
+            mount: true,
             retrying: retrying,
             recovery: { error, retry in
                 handleMountRecovery(error, mountPointPath: entry.url.path, retryToken: retry) {
@@ -1012,6 +1100,7 @@ struct CustomDirsView: View {
         submitDirectoryTasks(
             title: "还原目录".localized,
             pairs: [pair],
+            mount: true,
             retrying: retrying,
             recovery: { error, retry in
                 handleMountRecovery(error, mountPointPath: entry.url.path, retryToken: retry) {
@@ -1035,7 +1124,7 @@ struct CustomDirsView: View {
             return
         }
         guard let pair = pairs.first(where: { $0.config.id == entry.config.id }) else { return }
-        submitDirectoryTasks(title: "卸载卷".localized, pairs: [pair]) { _, _ in
+        submitDirectoryTasks(title: "卸载卷".localized, pairs: [pair], mount: true) { _, _ in
             try await BackingEngineWiring.migrator().unmount(record: record)
             return nil
         }
@@ -1043,68 +1132,92 @@ struct CustomDirsView: View {
 
     /// 所有目录操作的统一提交点。
     ///
-    /// 占用检查必须放在这里而不是某个按钮的处理函数里：迁移、还原、接回、挂载
-    /// 以及「添加目录后立即迁移」都汇到这一个入口，只在 `startMigration` 拦会漏掉
-    /// 其余路径——实测「添加并迁移」就是这样绕过检查直接开跑的。
+    /// 任务必须立即创建并显示进度详情；占用探测在任务执行器里进行。
+    /// 超大目录或需要用户处理占用进程时，任务框和进度框已经可见；重复点击也会
+    /// 复用已有未完成任务，而不会再次启动一轮递归扫描。
     private func submitDirectoryTasks(
         title: String, pairs selectedPairs: [CustomDirPair],
+        mount: Bool = false,
         retrying: MigrationJob.RetryToken? = nil,
         recovery: (@MainActor (Error, MigrationJob.RetryToken) -> Void)? = nil,
-        onBeforeSubmit: (@MainActor () -> Void)? = nil,
-        operation: @escaping @Sendable (CustomDirPair, FileCopier.ProgressHandler?) async throws -> String?
-    ) {
-        let sources = selectedPairs.map { $0.config.localURL }
-        Task { @MainActor in
-            for source in sources {
-                let writers: [WriterProcess]
-                do {
-                    writers = try await DataOperationSafety().detectWriterProcessesForOperation(at: source)
-                } catch {
-                    AppLogger.shared.logError("目录操作前占用探测失败", error: error,
-                                              context: [("local_path", source.path)])
-                    errorMessage = "无法检查目录是否被占用，已停止操作：".localized + source.path
-                    showError = true
-                    return
-                }
-                AppLogger.shared.logContext("提交目录任务前的写入者检查", details: [
-                    ("path", source.path), ("detected", String(writers.count))
-                ])
-                guard !writers.isEmpty else { continue }
-                let allowed = await WriterInterventionPanel.shared.present(targetPath: source.path, processes: writers)
-                guard allowed else {
-                    AppLogger.shared.logContext("用户取消了目录操作：目录仍被占用", details: [("path", source.path)])
-                    return
-                }
-            }
-            onBeforeSubmit?()
-            submitDirectoryTasksNow(title: title, pairs: selectedPairs,
-                                    retrying: retrying, recovery: recovery, operation: operation)
-        }
-    }
-
-    private func submitDirectoryTasksNow(
-        title: String, pairs selectedPairs: [CustomDirPair],
-        retrying: MigrationJob.RetryToken? = nil,
-        recovery: (@MainActor (Error, MigrationJob.RetryToken) -> Void)? = nil,
+        onBeforeSubmit: (@MainActor (CustomDirPair) -> Void)? = nil,
         operation: @escaping @Sendable (CustomDirPair, FileCopier.ProgressHandler?) async throws -> String?
     ) {
         for (index, pair) in selectedPairs.enumerated() {
+            let hooks = DirectoryTaskSubmissionHooks {
+                onBeforeSubmit?(pair)
+            }
+            let keys: Set<String> = (mount || pair.config.isVolumeCarrier) ? ["apfs-layout"] : []
+            let source = pair.config.localURL
             MigrationTaskCenter.shared.submit(title: title + " · " + pair.config.displayName,
                 category: .directories,
-                resources: MigrationResources(paths: [pair.config.localURL, pair.config.externalDestinationURL]),
+                resources: MigrationResources(paths: [pair.config.localURL, pair.config.externalDestinationURL], keys: keys),
                 presentDetails: index == 0,
                 retrying: index == 0 ? retrying : nil,
                 recovery: recovery,
+                preflight: { progress in
+                    try await MigrationExecution.control?.checkpointAsync()
+                    progress.setDirectory(source)
+                    progress.begin(.preparing,
+                                   detail: "正在检查…".localized,
+                                   title: "正在准备数据操作".localized)
+                    AppLogger.shared.logContext("目录任务开始占用检查", details: [("path", source.path)])
+                    let writers: [WriterProcess]
+                    do {
+                        writers = try await DataOperationSafety().detectWriterProcessesForOperation(at: source)
+                    } catch is CancellationError {
+                        throw CancellationError()
+                    } catch {
+                        try Task.checkCancellation()
+                        AppLogger.shared.logError("目录操作前占用探测失败", error: error,
+                                                  context: [("local_path", source.path)])
+                        throw NSError(domain: "AppPorts.DirectoryOperation", code: 1, userInfo: [
+                            NSLocalizedDescriptionKey: "无法检查目录是否被占用，已停止操作：".localized + source.path,
+                            NSUnderlyingErrorKey: error
+                        ])
+                    }
+                    AppLogger.shared.logContext("提交目录任务前的写入者检查", details: [
+                        ("path", source.path), ("detected", String(writers.count))
+                    ])
+                    if !writers.isEmpty {
+                        let allowed = await WriterInterventionPanel.shared.present(
+                            targetPath: source.path, processes: writers)
+                        guard allowed else {
+                            AppLogger.shared.logContext("用户取消了目录操作：目录仍被占用",
+                                details: [("path", source.path)])
+                            throw CancellationError()
+                        }
+                    }
+                },
                 operation: { progress in
                     try await MigrationExecution.control?.checkpointAsync()
-                    progress.setDirectory(pair.config.localURL)
+                    progress.setDirectory(source)
+                    await hooks.runIfNeeded()
                     return try await operation(pair, { progress.update($0) })
                 }, completion: {
                     selectedLocalIDs.remove(pair.local.id)
                     selectedExternalIDs.remove(pair.external.id)
+                    selectedExternalIDs.remove(pair.local.id)
                     refresh(forceSizeRefresh: true)
                 })
         }
+    }
+}
+
+/// 任务在后台执行占用探测；配置写回等 UI 绑定动作仍回到主线程执行。
+@MainActor
+private final class DirectoryTaskSubmissionHooks {
+    private let onBeforeSubmit: (@MainActor () -> Void)?
+    private var didRun = false
+
+    init(onBeforeSubmit: (@MainActor () -> Void)?) {
+        self.onBeforeSubmit = onBeforeSubmit
+    }
+
+    func runIfNeeded() {
+        guard !didRun else { return }
+        didRun = true
+        onBeforeSubmit?()
     }
 }
 
@@ -1161,13 +1274,15 @@ final class CustomDirConfigStore: ObservableObject {
         try save(current)
     }
 
-    /// 从列表发起迁移时记录用户选的承载方式：卷挂载的条目没有外部文件夹，
-    /// 不写回就会在外部栏一直挂一条永远「未找到」的路径。
-    func updateCarrier(_ carrier: DirectoryCarrier, for id: UUID) throws {
+    /// 从列表发起迁移时记录用户选的承载方式（以及跨盘回退时同步外部基准路径）：
+    /// 卷挂载的条目没有外部文件夹，不写回就会在外部栏一直挂一条永远「未找到」的路径。
+    func updateCarrier(_ carrier: DirectoryCarrier, externalBasePath: String? = nil, for id: UUID) throws {
         var current = Self.load(defaults)
         guard let index = current.firstIndex(where: { $0.id == id }) else { return }
-        guard current[index].carrier != carrier else { return }
+        let nextBasePath = externalBasePath ?? current[index].externalBasePath
+        guard current[index].carrier != carrier || current[index].externalBasePath != nextBasePath else { return }
         current[index].carrier = carrier
+        current[index].externalBasePath = nextBasePath
         try save(current)
     }
 
@@ -1487,7 +1602,7 @@ private struct AddCustomDirSheet: View {
                     sheetFooterLabel(title: "迁移".localized, icon: "arrow.right")
                 }
                 .buttonStyle(.borderedProminent)
-                .tint(.blue)
+                .tint(.accentColor)
                 // 卷挂载不需要外部文件夹，用 externalBaseURL 判断会把它永久禁用。
                 .disabled(operationState.blocksInteraction || localURL == nil || !canSubmit)
             }

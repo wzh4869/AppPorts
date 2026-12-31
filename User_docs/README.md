@@ -22,7 +22,7 @@ npm run docs:check
 npm run docs:preview
 ```
 
-Stop the development server before starting the production preview on the same port. `docs:check` requires a fresh build. It verifies all 93 articles and three homepages, chapter IDs, links, metadata, portable Markdown, the navigation contract, removed routes, and public assets.
+Stop the development server before starting the production preview on the same port. `docs:check` requires a fresh build. It verifies all 96 articles and three homepages, chapter IDs, links, metadata, portable Markdown, the navigation contract, registered WebP images, removed routes, and public assets.
 
 ## Content and routes
 
@@ -32,7 +32,9 @@ Stop the development server before starting the production preview on the same p
 | Traditional Chinese | `docs/zh-Hant/` | `/zh-Hant` | `/zh-Hant/docs/<slug>` |
 | English | `docs/en/` | `/en` | `/en/docs/<slug>` |
 
-Each language contains the same 31 articles, all listed in the sidebar, with the contributor guide immediately after Sponsor. `config/docs-navigation.json` defines their shared order. `config/locales.json` contains navigation, interface text, and descriptions. Simplified Chinese is the content baseline; update both translations alongside it.
+Each language contains the same 32 articles, all listed in the sidebar, grouped into 开始, 指南, 深入了解, 博客, 帮助与支持, 项目, and 历史功能归档. `config/docs-navigation.json` defines their shared order. `config/locales.json` contains navigation, interface text, and descriptions. Simplified Chinese is the content baseline; update both translations alongside it.
+
+Guide pages lead with actions: one sentence on what the page helps you do, a short checklist, then a `::: steps` block whose `::: step 标题` entries each describe a single action with one screenshot. Background and limits belong in `::: details 深入了解` blocks or in the 深入了解 pages. Wrap a screenshot in `::: figure 图注 | markers x,y;x,y` (markers optional, percentages 0–100) with exactly one image inside; `::: tip`, `::: info`, `::: warning`, `::: danger`, and `::: details` stay available. Screenshots are captured from the real app in each language, compressed to WebP, served from the Dogecloud CDN, and registered in `config/images.json` (`url`, `width`, `height`, `bytes`, `locale`, `scene`, optional `variant`); `docs:check` rejects unregistered images, non-WebP images, and legacy cloud-drive links.
 
 Keep explicit `{#chapter-id}` markers identical and in the same order across translations. Author language-neutral `/docs/<slug>#chapter-id` links in Markdown; preparation localizes them for each language. Keep experimental dates, app/build versions, measurements, failed cases, and evidence limitations. Do not publish private conversations, account identifiers, or personal paths. Translate visible diagram labels while preserving syntax, paths, and identifiers.
 

@@ -65,7 +65,7 @@ final class ContainerMountStore: @unchecked Sendable {
         init(from decoder: Decoder) throws {
             let values = try decoder.container(keyedBy: CodingKeys.self)
             schemaVersion = try values.decode(Int.self, forKey: .schemaVersion)
-            guard (2...14).contains(schemaVersion) else { throw StoreError.unsupportedSchema(schemaVersion) }
+            guard (2...15).contains(schemaVersion) else { throw StoreError.unsupportedSchema(schemaVersion) }
             manualMountPauses = try values.decodeIfPresent([String: String].self, forKey: .manualMountPauses) ?? [:]
             mounts = try values.decode([ContainerMountRecord].self, forKey: .mounts)
             cleanups = try values.decode([ContainerCleanupRecord].self, forKey: .cleanups)
@@ -152,7 +152,9 @@ final class ContainerMountStore: @unchecked Sendable {
     /// The caller holds OperationLock across saving intent and changing mounts.
     func setManuallyUnmounted(_ paused: Bool, record: ContainerMountRecord) throws {
         try mutate { document in
-            guard document.mounts.contains(record) else { throw StoreError.conflict(record.mountPointPath) }
+            guard document.mounts.contains(where: { $0.matchesIdentity(of: record) }) else {
+                throw StoreError.conflict(record.mountPointPath)
+            }
             document.manualMountPauses[record.volumeUUID.uppercased()] = paused ? record.mountPointPath : nil
         }
     }
@@ -457,9 +459,10 @@ final class ContainerMountStore: @unchecked Sendable {
                 let samePath = DataPathTopology.relationship(transfer.originalPath, record.mountPointPath) == .same
                 let sameUUID = self.sameUUID(transfer.createdVolumeUUID, record.volumeUUID)
                     || self.sameUUID(transfer.sourceIdentity.volumeUUID, record.volumeUUID)
+                    || self.sameUUID(transfer.destinationIdentity?.volumeUUID, record.volumeUUID)
+                    || self.sameUUID(transfer.destinationVolumeUUID, record.volumeUUID)
                     || self.sameUUID(transfer.recoveryMountRecord?.volumeUUID, record.volumeUUID)
-                guard samePath || sameUUID else { return false }
-                return !transfer.isDataSwitchComplete || (transfer.retainedCopyRemovedAt == nil && transfer.needsAttention)
+                return samePath || sameUUID
             }
             let hasBlockingCleanup = current.cleanups.contains { cleanup in
                 DataPathTopology.relationship(cleanup.mountRecord.mountPointPath, record.mountPointPath) == .same
@@ -474,9 +477,12 @@ final class ContainerMountStore: @unchecked Sendable {
                 throw StoreError.conflict("Leftover volume still has pending recovery or cleanup records")
             }
             current.mounts.removeAll { $0 == existing }
-            // The pool must cover this subvolume until the mount is retired in this same write.
-            if let poolID = existing.poolID, let index = current.pools.firstIndex(where: { $0.id == poolID }) {
-                current.pools[index].removeMember(existing.volumeUUID, logicalBytes: existing.lastKnownLogicalUsedBytes)
+            if let poolID = existing.poolID,
+               let poolIndex = current.pools.firstIndex(where: { $0.id == poolID }) {
+                current.pools[poolIndex].removeMember(
+                    existing.volumeUUID,
+                    logicalBytes: existing.lastKnownLogicalUsedBytes
+                )
             }
         }
     }
@@ -601,13 +607,16 @@ final class ContainerMountStore: @unchecked Sendable {
                 guard let record = expected.recoveryMountRecord,
                       record.mountPointPath == expected.originalPath,
                       self.sameUUID(record.volumeUUID, expected.sourceIdentity.volumeUUID),
-                      existing == nil || existing == record else {
+                      existing == nil || existing!.matchesIdentity(of: record) else {
                     throw StoreError.conflict("Rollback no longer owns the original mount")
                 }
-                try self.putMount(record, into: &current)
+                if existing == nil {
+                    try self.putMount(record, into: &current)
+                }
                 current.remountInterventions.removeValue(forKey: record.volumeUUID.uppercased())
             } else if let existing {
-                guard existing == expected.recoveryMountRecord else {
+                guard let expectedMount = expected.recoveryMountRecord,
+                      existing.matchesIdentity(of: expectedMount) else {
                     throw StoreError.conflict("Rollback cannot remove a different mount")
                 }
                 current.mounts.removeAll { $0 == existing }
@@ -857,8 +866,8 @@ final class ContainerMountStore: @unchecked Sendable {
                     throw StoreError.conflict("Restore mount does not match source identity")
                 }
                 if let existing = current.mounts.first(where: { DataPathTopology.relationship($0.mountPointPath, mount.mountPointPath) == .same }) {
-                    guard existing == mount else { throw StoreError.conflict("Recorded mount changed") }
-                    current.mounts.removeAll { $0 == mount }
+                    guard existing.matchesIdentity(of: mount) else { throw StoreError.conflict("Recorded mount changed") }
+                    current.mounts.removeAll { $0 == existing }
                 }
             } else if transfer.mode == .mount {
                 throw StoreError.invalidState("Mount restore requires its mount record")
@@ -1078,7 +1087,8 @@ final class ContainerMountStore: @unchecked Sendable {
         let needsBackingSchema = !document.pools.isEmpty
             || document.mounts.contains { $0.effectiveBackingEngine == .sparseBundle }
             || document.transfers.contains { $0.backingEngine == .sparseBundle || $0.poolID != nil }
-        document.schemaVersion = max(document.schemaVersion, needsBackingSchema ? 14 : !document.manualMountPauses.isEmpty ? 13 : needsActivationSchema ? 12 : needsRetrySchema ? 11 : needsCleanupDecisionSchema ? 10 : needsRollbackSchema ? 9 : needsLocationSchema || needsResourceForkSchema ? 8 : needsPreparationSchema ? 7 : needsCleanupSchema ? 6 : needsCompatibilitySchema ? 5 : needsOwnershipSchema ? 4 : 3)
+        let needsBaselineReferenceSchema = self.needsBaselineReferenceSchema(in: document)
+        document.schemaVersion = max(document.schemaVersion, needsBaselineReferenceSchema ? 15 : needsBackingSchema ? 14 : !document.manualMountPauses.isEmpty ? 13 : needsActivationSchema ? 12 : needsRetrySchema ? 11 : needsCleanupDecisionSchema ? 10 : needsRollbackSchema ? 9 : needsLocationSchema || needsResourceForkSchema ? 8 : needsPreparationSchema ? 7 : needsCleanupSchema ? 6 : needsCompatibilitySchema ? 5 : needsOwnershipSchema ? 4 : 3)
         // Removing a mount also resolves its remount-only block; transfer recovery remains independent.
         let activeVolumes = Set(document.mounts.map { $0.volumeUUID.uppercased() })
         document.remountInterventions = document.remountInterventions.filter { activeVolumes.contains($0.key) }
@@ -1118,39 +1128,46 @@ final class ContainerMountStore: @unchecked Sendable {
     }
 
     private func load(validateState: Bool = true, using validation: BaselineValidation = BaselineValidation()) throws -> Document {
-        // fileExists follows links and conflates missing state with unreadable
-        // state. An existing broken link must never authorize a fresh document.
-        let descriptor = open(fileURL.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
-        if descriptor < 0 {
-            guard errno == ENOENT else { throw StoreError.unreadable }
-            var parent = fileURL.deletingLastPathComponent()
-            while true {
-                var info = stat()
-                if lstat(parent.path, &info) == 0 {
-                    guard info.st_mode & S_IFMT == S_IFDIR else { throw StoreError.unreadable }
-                    return Document()
-                }
-                guard errno == ENOENT, parent.path != "/" else { throw StoreError.unreadable }
-                parent.deleteLastPathComponent()
-            }
-        }
-        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-        defer { try? handle.close() }
-        var identity = stat()
-        guard fstat(descriptor, &identity) == 0, identity.st_mode & S_IFMT == S_IFREG else {
-            throw StoreError.unreadable
-        }
+        let sidecar = self.baselineSidecar()
         do {
-            let data = try handle.readToEnd() ?? Data()
-            let decoder = PropertyListDecoder()
-            let document: Document
-            if let legacy = try? decoder.decode([ContainerMountRecord].self, from: data) {
-                document = Document(mounts: legacy)
-            } else {
-                document = try decoder.decode(Document.self, from: data)
+            return try sidecar.withSharedReadLock {
+                // fileExists follows links and conflates missing state with unreadable
+                // state. An existing broken link must never authorize a fresh document.
+                let descriptor = open(fileURL.path, O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK)
+                if descriptor < 0 {
+                    guard errno == ENOENT else { throw StoreError.unreadable }
+                    var parent = fileURL.deletingLastPathComponent()
+                    while true {
+                        var info = stat()
+                        if lstat(parent.path, &info) == 0 {
+                            guard info.st_mode & S_IFMT == S_IFDIR else { throw StoreError.unreadable }
+                            return Document()
+                        }
+                        guard errno == ENOENT, parent.path != "/" else { throw StoreError.unreadable }
+                        parent.deleteLastPathComponent()
+                    }
+                }
+                let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+                defer { try? handle.close() }
+                var identity = stat()
+                guard fstat(descriptor, &identity) == 0, identity.st_mode & S_IFMT == S_IFREG else {
+                    throw StoreError.unreadable
+                }
+                let data = try handle.readToEnd() ?? Data()
+                let decoder = PropertyListDecoder()
+                var document: Document
+                if let legacy = try? decoder.decode([ContainerMountRecord].self, from: data) {
+                    document = Document(mounts: legacy)
+                } else {
+                    document = try decoder.decode(Document.self, from: data)
+                }
+                if document.schemaVersion < 15, self.containsBaselineReference(in: document) {
+                    throw StoreError.unreadable
+                }
+                try self.hydrateBaselines(in: &document, sidecar: sidecar)
+                if validateState { try validate(document, using: validation) }
+                return document
             }
-            if validateState { try validate(document, using: validation) }
-            return document
         } catch let error as StoreError { throw error }
         catch { throw StoreError.unreadable }
     }
@@ -1159,9 +1176,80 @@ final class ContainerMountStore: @unchecked Sendable {
         if !fileManager.fileExists(atPath: directory.path) {
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         }
+        var persisted = document
+        let sidecar = baselineSidecar()
+        var referenced = Set<Data>()
+        try externalizeBaselines(in: &persisted, sidecar: sidecar, referenced: &referenced)
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
-        try writeData(encoder.encode(document), fileURL)
+        try writeData(encoder.encode(persisted), fileURL)
+        sidecar.removeUnreferenced(referencedDigests: referenced)
+    }
+
+    private func baselineSidecar() -> TransferBaselineSidecar {
+        TransferBaselineSidecar(plistURL: fileURL, writeData: writeData)
+    }
+
+    private func forEachBaseline(in transfer: inout DataTransferRecord,
+                                 _ body: (inout Data?) throws -> Void) rethrows {
+        try body(&transfer.baseline)
+        try body(&transfer.sourceBaseline)
+        try body(&transfer.preparationRemovalBaseline)
+    }
+
+    private func containsBaselineReference(in document: Document) -> Bool {
+        func contains(_ transfer: DataTransferRecord) -> Bool {
+            [transfer.baseline, transfer.sourceBaseline, transfer.preparationRemovalBaseline]
+                .contains { $0.map(TransferBaselineSidecar.isMarker) == true }
+        }
+        return document.transfers.contains(where: contains)
+            || document.preservedMaterials.contains { $0.recoveryRecord.map(contains) == true }
+    }
+
+    private func needsBaselineReferenceSchema(in document: Document) -> Bool {
+        func needs(_ transfer: DataTransferRecord) -> Bool {
+            [transfer.baseline, transfer.sourceBaseline, transfer.preparationRemovalBaseline]
+                .contains { TransferBaselineSidecar.shouldExternalize($0) }
+        }
+        return document.transfers.contains(where: needs)
+            || document.preservedMaterials.contains { $0.recoveryRecord.map(needs) == true }
+    }
+
+    private func hydrateBaselines(in document: inout Document, sidecar: TransferBaselineSidecar) throws {
+        var cache: [TransferBaselineSidecar.Reference: Data] = [:]
+        for index in document.transfers.indices {
+            try forEachBaseline(in: &document.transfers[index]) { value in
+                value = try sidecar.materialize(value, cache: &cache)
+            }
+        }
+        for index in document.preservedMaterials.indices {
+            guard var recovery = document.preservedMaterials[index].recoveryRecord else { continue }
+            try forEachBaseline(in: &recovery) { value in
+                value = try sidecar.materialize(value, cache: &cache)
+            }
+            document.preservedMaterials[index].recoveryRecord = recovery
+        }
+    }
+
+    private func externalizeBaselines(in document: inout Document, sidecar: TransferBaselineSidecar,
+                                      referenced: inout Set<Data>) throws {
+        func externalize(_ transfer: inout DataTransferRecord) throws {
+            try forEachBaseline(in: &transfer) { value in
+                let marker = try sidecar.externalize(value)
+                if let marker, let reference = TransferBaselineSidecar.reference(from: marker) {
+                    referenced.insert(reference.digest)
+                }
+                value = marker
+            }
+        }
+        for index in document.transfers.indices {
+            try externalize(&document.transfers[index])
+        }
+        for index in document.preservedMaterials.indices {
+            guard var recovery = document.preservedMaterials[index].recoveryRecord else { continue }
+            try externalize(&recovery)
+            document.preservedMaterials[index].recoveryRecord = recovery
+        }
     }
 
     private func putMount(_ mount: ContainerMountRecord, into document: inout Document) throws {
@@ -1226,7 +1314,8 @@ final class ContainerMountStore: @unchecked Sendable {
               old.originalSourceMountFlags == nil || old.originalSourceMountFlags == transfer.originalSourceMountFlags,
               old.preparationRemovalBaseline == nil || old.preparationRemovalBaseline == transfer.preparationRemovalBaseline,
               old.preparationRemovalParentIdentity == nil || old.preparationRemovalParentIdentity == transfer.preparationRemovalParentIdentity,
-              old.recoveryMountRecord == nil || old.recoveryMountRecord == transfer.recoveryMountRecord,
+              old.recoveryMountRecord == nil
+                || (transfer.recoveryMountRecord.map { old.recoveryMountRecord!.matchesIdentity(of: $0) } ?? false),
               old.cleanupParentIdentity == transfer.cleanupParentIdentity
                 || (old.phase == .cleanupRequested && transfer.phase == .cleanupRequested && old.cleanupParentIdentity == nil),
               old.cleanupVolumeContainerUUID == transfer.cleanupVolumeContainerUUID
@@ -1286,11 +1375,11 @@ final class ContainerMountStore: @unchecked Sendable {
 
     private struct BaselineKey: Hashable {
         let byteCount: Int
-        let digest: SHA256.Digest
+        let digest: Data
 
         init(data: Data) {
             byteCount = data.count
-            digest = SHA256.hash(data: data)
+            digest = TransferBaselineSidecar.cachedDigest(for: data) ?? Data(SHA256.hash(data: data))
         }
     }
 

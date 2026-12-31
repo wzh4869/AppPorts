@@ -133,6 +133,21 @@ struct ContainerMountRecord: Codable, Equatable, Identifiable, Sendable {
             isEncrypted: isSparse && isEncrypted == true
         )
     }
+
+    /// Compares immutable identity and contract fields while ignoring mutable
+    /// runtime metadata (`imagePath`, `imageHealth`, `lastKnownLogicalUsedBytes`)
+    /// that may refresh across disk renames, auto-expansions, or clean unmounts.
+    func matchesIdentity(of other: ContainerMountRecord) -> Bool {
+        var lhs = self
+        var rhs = other
+        lhs.imagePath = nil
+        lhs.imageHealth = nil
+        lhs.lastKnownLogicalUsedBytes = nil
+        rhs.imagePath = nil
+        rhs.imageHealth = nil
+        rhs.lastKnownLogicalUsedBytes = nil
+        return lhs == rhs
+    }
 }
 
 /// 操作完成后仍需清理的副本。与活动挂载记录分开保存，不能被自动重挂。

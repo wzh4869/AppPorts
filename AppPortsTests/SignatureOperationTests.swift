@@ -181,6 +181,35 @@ struct SignatureOperationTests {
         #expect(restored.committed && restored.cleanupWarning == nil)
     }
 
+    @Test("Offline schema v3 backup surfaces backupStorageUnavailable instead of snapshotInvalid")
+    func offlineSchemaV3BackupSurfacesStorageUnavailable() async throws {
+        let fixture = try Fixture(sandboxed: true)
+        defer { fixture.remove() }
+        let folder = fixture.root.appendingPathComponent("AppPorts Backups")
+        let location = try SignatureBackupStorage.prepareDirectory(folder)
+        let signer = fixture.signer(officialEvidence: true, captureOfficialOriginal: true, backupDestination: { _, _ in location })
+        _ = try await signer.sign(appURL: fixture.app, bundleIdentifier: fixture.identifier, allowSandboxed: true)
+
+        let disconnected = fixture.root.appendingPathComponent("Disconnected")
+        try FileManager.default.moveItem(at: folder, to: disconnected)
+        defer { try? FileManager.default.moveItem(at: disconnected, to: folder) }
+
+        let history = SignatureHistoryStore(backupDirectoryURL: fixture.backups)
+        let backup = try #require(try history.read(bundleIdentifier: fixture.identifier))
+        do {
+            _ = try history.verifiedSnapshot(for: backup)
+            Issue.record("expected backupStorageUnavailable when external backup directory is offline")
+        } catch CodeSigner.SigningError.backupStorageUnavailable {
+            // Expected: offline storage must never be masked as snapshotInvalid.
+        }
+        do {
+            _ = try await signer.restoreSignature(appURL: fixture.app, bundleIdentifier: fixture.identifier)
+            Issue.record("expected restoreSignature to throw backupStorageUnavailable")
+        } catch CodeSigner.SigningError.backupStorageUnavailable {
+            // Expected.
+        }
+    }
+
     @Test("Committed cleanup records the typed blocker before returning a success warning")
     func committedCleanupRetainsDiagnosticCause() async throws {
         let fixture = try Fixture(sandboxed: true)

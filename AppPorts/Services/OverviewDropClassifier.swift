@@ -86,8 +86,15 @@ struct OverviewDropClassifier {
             if url.pathExtension.lowercased() == "app" {
                 let infoPlist = url.appendingPathComponent("Contents/Info.plist")
                 let wrappedPlist = url.appendingPathComponent("WrappedBundle/Info.plist")
+                let wrapperURL = url.appendingPathComponent("Wrapper")
+                let hasWrapperBundle = (try? fileManager.contentsOfDirectory(
+                    at: wrapperURL,
+                    includingPropertiesForKeys: [.isDirectoryKey],
+                    options: .skipsHiddenFiles
+                ))?.contains(where: { $0.pathExtension.lowercased() == "app" }) == true
                 if !fileManager.fileExists(atPath: infoPlist.path)
-                    && !fileManager.fileExists(atPath: wrappedPlist.path) {
+                    && !fileManager.fileExists(atPath: wrappedPlist.path)
+                    && !hasWrapperBundle {
                     rejected.append(RejectedItem(
                         url: url,
                         reason: "该 .app 目录缺少有效的应用程序包结构。".localized
@@ -105,11 +112,21 @@ struct OverviewDropClassifier {
                 continue
             }
 
-            // Regular local directory: enforce full CustomDirValidator boundary checks.
+            // Regular local directory: enforce full CustomDirValidator boundary checks,
+            // including pairwise overlap against folders already accepted in the same drop batch.
+            let batchPlaceholderExternal = externalDriveURL?.standardizedFileURL.path
+                ?? "/Volumes/.appports-drop-batch"
+            let batchConfigs = existingCustomDirConfigs + folders.map { accepted in
+                CustomDirConfig(
+                    localPath: accepted.standardizedFileURL.path,
+                    externalBasePath: batchPlaceholderExternal,
+                    carrier: .link
+                )
+            }
             do {
                 try CustomDirValidator.validateLocalDirectory(
                     url,
-                    existingConfigs: existingCustomDirConfigs,
+                    existingConfigs: batchConfigs,
                     homeURL: homeURL,
                     fileManager: fileManager
                 )
@@ -131,7 +148,7 @@ struct OverviewDropClassifier {
             "• \(item.url.lastPathComponent)：\(item.reason)"
         }
         if rejected.count > 5 {
-            let more = String(format: "以及其他 %d 项不支持的对象。".localized, rejected.count - 5)
+            let more = "以及其他 %d 项不支持的对象。".localizedFormat(rejected.count - 5)
             return (lines + [more]).joined(separator: "\n")
         }
         return lines.joined(separator: "\n")

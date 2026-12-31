@@ -164,12 +164,12 @@ struct BackingEngineContractTests {
         }
     }
 
-    @Test("Schema 15 is refused and the journal bytes survive untouched")
+    @Test("Schema 16 is refused and the journal bytes survive untouched")
     func futureSchemaRejected() throws {
         let fixture = try Fixture()
         defer { fixture.remove() }
         let bytes = try PropertyListSerialization.data(fromPropertyList: [
-            "schemaVersion": 15, "mounts": [], "cleanups": [], "transfers": [], "pools": []
+            "schemaVersion": 16, "mounts": [], "cleanups": [], "transfers": [], "pools": []
         ], format: .binary, options: 0)
         try bytes.write(to: fixture.file)
         #expect(throws: ContainerMountStore.StoreError.self) { try fixture.store.recordsStrict() }

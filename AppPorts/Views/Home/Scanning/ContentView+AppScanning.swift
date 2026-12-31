@@ -98,9 +98,28 @@ extension ContentView {
     }
 
     @MainActor
+    func cancelStaleInFlightScans() {
+        if localScanState.isScanning,
+           let request = localScanState.request,
+           request.externalDirectory != externalDriveURL || request.customPaths != customLocalScanPaths {
+            localAppScanTask?.cancel()
+            localAppScanTask = nil
+            localScanState.cancelInFlight()
+        }
+        if externalScanState.isScanning,
+           let request = externalScanState.request,
+           request.externalDirectory != externalDriveURL || request.customPaths != customLocalScanPaths {
+            externalAppScanTask?.cancel()
+            externalAppScanTask = nil
+            externalScanState.cancelInFlight()
+        }
+    }
+
+    @MainActor
     func scanBothApps(forceSizeRefresh: Bool = false) {
         guard !operationState.isBusy else {
             prepareAppListSources(local: true, external: true)
+            cancelStaleInFlightScans()
             needsAppRescan = true
             return
         }
@@ -138,7 +157,7 @@ extension ContentView {
                    let cached = externalAppsCacheByPath[targetPath] {
                     externalApps = cached
                 } else {
-                    externalApps = externalScanState.preview
+                    externalApps.removeAll()
                 }
             }
         }
@@ -154,6 +173,7 @@ extension ContentView {
     func scanAppLists(local: Bool, external: Bool, forceSizeRefresh: Bool) {
         guard isVisible else { return }
         if !forceSizeRefresh, isExternalVolumeSuppressedAndMounted(externalDriveURL) {
+            cancelStaleInFlightScans()
             return
         }
         prepareAppListSources(local: local, external: external)
@@ -167,49 +187,77 @@ extension ContentView {
         let localRows = localApps.isEmpty ? localScanState.preview : localApps
         let externalRows = externalApps.isEmpty ? externalScanState.preview : externalApps
         let generation = AppMigrationService.maintenanceGeneration
-        appScanTask?.cancel()
-        appScanTask = Task.detached(priority: .userInitiated) {
-            guard !Task.isCancelled else { return }
-            let runningApplications = await MainActor.run { self.getRunningApplications() }
-            guard !Task.isCancelled else { return }
-            let runningURLs = Set(runningApplications.compactMap(\.bundleURL))
-            await withTaskGroup(of: PaneSizeWork?.self) { group in
-                if let request = localRequest {
-                    if localPreviewCache != nil && !request.forceSizeRefresh {
-                        group.addTask {
-                            await self.verifyRestoredUpdates(localRows, request: request, isLocal: true)
-                            return nil
+        let runningApplications = getRunningApplications()
+        let runningURLs = Set(runningApplications.compactMap(\.bundleURL))
+
+        if let request = localRequest {
+            localAppScanTask?.cancel()
+            localAppScanTask = Task.detached(priority: .userInitiated) {
+                if !Task.isCancelled {
+                    let work: PaneSizeWork? = await withTaskGroup(of: PaneSizeWork?.self) { group in
+                        if localPreviewCache != nil && !request.forceSizeRefresh {
+                            group.addTask {
+                                await self.verifyRestoredUpdates(localRows, request: request, isLocal: true)
+                                return nil
+                            }
                         }
-                    }
-                    group.addTask {
-                        let apps = await self.discoverLocalApps(request: request, previous: localRows, runningURLs: runningURLs,
-                            runningApplications: runningApplications, previewCache: localPreviewCache,
-                            maintenanceGeneration: generation)
-                        guard !Task.isCancelled else { return nil }
-                        return await self.publishDiscoveredApps(apps, isLocal: true, request: request)
-                    }
-                }
-                if let request = externalRequest {
-                    if externalPreviewCache != nil && !request.forceSizeRefresh {
                         group.addTask {
-                            await self.verifyRestoredUpdates(externalRows, request: request, isLocal: false)
-                            return nil
+                            let apps = await self.discoverLocalApps(request: request, previous: localRows, runningURLs: runningURLs,
+                                runningApplications: runningApplications, previewCache: localPreviewCache,
+                                maintenanceGeneration: generation)
+                            guard !Task.isCancelled else { return nil }
+                            return await self.publishDiscoveredApps(apps, isLocal: true, request: request)
                         }
+                        var discovered: PaneSizeWork?
+                        for await result in group {
+                            if let result { discovered = result }
+                        }
+                        return discovered
                     }
-                    group.addTask {
-                        let apps = await self.discoverExternalApps(request: request, previous: externalRows, runningURLs: runningURLs,
-                            runningApplications: runningApplications, previewCache: externalPreviewCache)
-                        guard !Task.isCancelled else { return nil }
-                        return await self.publishDiscoveredApps(apps, isLocal: false, request: request)
-                    }
-                }
-                // Discovery publishes independently. Size misses share the existing four-worker budget.
-                let scanner = AppScanner()
-                for await work in group {
-                    guard !Task.isCancelled else { group.cancelAll(); return }
-                    if let work {
+                    if !Task.isCancelled, let work {
                         await self.computeAndStoreSizes(misses: work.misses, isLocal: work.isLocal,
-                            scanner: scanner, request: work.request)
+                            scanner: AppScanner(), request: work.request)
+                    }
+                }
+                await MainActor.run {
+                    if self.localScanState.request == request && self.localScanState.isScanning {
+                        self.localScanState.cancelInFlight()
+                    }
+                }
+            }
+        }
+
+        if let request = externalRequest {
+            externalAppScanTask?.cancel()
+            externalAppScanTask = Task.detached(priority: .userInitiated) {
+                if !Task.isCancelled {
+                    let work: PaneSizeWork? = await withTaskGroup(of: PaneSizeWork?.self) { group in
+                        if externalPreviewCache != nil && !request.forceSizeRefresh {
+                            group.addTask {
+                                await self.verifyRestoredUpdates(externalRows, request: request, isLocal: false)
+                                return nil
+                            }
+                        }
+                        group.addTask {
+                            let apps = await self.discoverExternalApps(request: request, previous: externalRows, runningURLs: runningURLs,
+                                runningApplications: runningApplications, previewCache: externalPreviewCache)
+                            guard !Task.isCancelled else { return nil }
+                            return await self.publishDiscoveredApps(apps, isLocal: false, request: request)
+                        }
+                        var discovered: PaneSizeWork?
+                        for await result in group {
+                            if let result { discovered = result }
+                        }
+                        return discovered
+                    }
+                    if !Task.isCancelled, let work {
+                        await self.computeAndStoreSizes(misses: work.misses, isLocal: work.isLocal,
+                            scanner: AppScanner(), request: work.request)
+                    }
+                }
+                await MainActor.run {
+                    if self.externalScanState.request == request && self.externalScanState.isScanning {
+                        self.externalScanState.cancelInFlight()
                     }
                 }
             }

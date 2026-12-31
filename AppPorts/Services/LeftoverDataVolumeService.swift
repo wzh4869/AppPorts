@@ -191,7 +191,7 @@ enum LeftoverDataVolumeService {
         transfers: [DataTransferRecord],
         cleanups: [ContainerCleanupRecord],
         preservedMaterials: [DataTransferMaterial],
-        knownDotFolders: [KnownDotFolder] = DataDirScanner.knownDotFolders,
+        knownDotFolders: [KnownDotFolder] = DataDirScanner.allKnownDotFoldersForMetadata,
         homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
         presence: InstalledAppPresenceSnapshot,
         isMountPoint: (URL) -> Bool = { DiskUtility.isMountPoint($0) },
@@ -269,9 +269,10 @@ enum LeftoverDataVolumeService {
             let samePath = DataPathTopology.relationship(transfer.originalPath, record.mountPointPath) == .same
             let sameUUID = transfer.createdVolumeUUID?.uppercased() == recordUUID
                 || transfer.sourceIdentity.volumeUUID?.uppercased() == recordUUID
+                || transfer.destinationIdentity?.volumeUUID?.uppercased() == recordUUID
+                || transfer.destinationVolumeUUID?.uppercased() == recordUUID
                 || transfer.recoveryMountRecord?.volumeUUID.uppercased() == recordUUID
-            guard samePath || sameUUID else { return false }
-            return !transfer.isDataSwitchComplete || (transfer.retainedCopyRemovedAt == nil && transfer.needsAttention)
+            return samePath || sameUUID
         }
         if hasBlockingTransfer { return true }
 
@@ -343,7 +344,7 @@ extension ContainerVolumeMigrator {
             case .backingUnavailable(let name):
                 return String(format: "无法访问「%@」对应的外置数据卷，请确认外置盘已连接并解锁后重试。".localized, name)
             case .occupied(let path, let processes):
-                let names = processes.map(\.name).joined(separator: "、")
+                let names = processes.map(\.name).localizedListJoined
                 return String(format: "目录「%@」当前正被以下进程占用（%@），已取消删除。".localized, path, names)
             }
         }
@@ -378,7 +379,9 @@ extension ContainerVolumeMigrator {
 
         try store.recheckWriterAdmission()
         let inspection = try store.recordsForInspection()
-        if let error = inspection.validationError { throw error }
+        if let validationError = inspection.validationError {
+            throw validationError
+        }
         if record.dataDirType == DataDirType.custom.rawValue || customDirectory != nil {
             guard customDirectory?.record == record else { throw ExternalDisposalError.unsafeTarget }
         }
@@ -415,29 +418,52 @@ extension ContainerVolumeMigrator {
             }
             if let mountPath = info.mountPoint, !mountPath.isEmpty {
                 activeMountURL = URL(fileURLWithPath: mountPath)
-            } else if isMountPoint(record.mountPointURL) {
-                activeMountURL = record.mountPointURL
             }
         case .sparseBundle:
-            let resolvedURL = SparseBundleBackend.resolveLocalImageURL(
-                imagePath: record.imagePath,
-                backingVolumeUUID: record.backingVolumeUUID,
-                imageRelativePath: record.imageRelativePath
-            ) ?? record.imagePath.map { URL(fileURLWithPath: $0) }
+            let resolvedURL: URL?
+            if let shareAddress = record.networkShareURL, !shareAddress.isEmpty,
+               let remote = URL(string: shareAddress) {
+                if let shareRoot = AppLibraryImageRecovery.mountedShare(for: remote) {
+                    if let relative = record.imageRelativePath,
+                       AppLibraryImageRecovery.validRelativePath(relative) {
+                        resolvedURL = shareRoot.appendingPathComponent(relative)
+                    } else if let rawPath = record.imagePath,
+                              DiskEjectionController.path(rawPath, isWithin: shareRoot.path) {
+                        resolvedURL = URL(fileURLWithPath: rawPath)
+                    } else {
+                        resolvedURL = nil
+                    }
+                } else {
+                    resolvedURL = nil
+                }
+            } else {
+                resolvedURL = SparseBundleBackend.resolveLocalImageURL(
+                    imagePath: record.imagePath,
+                    backingVolumeUUID: record.backingVolumeUUID,
+                    imageRelativePath: record.imageRelativePath
+                ) ?? (record.backingVolumeUUID == nil
+                    ? record.imagePath.map { URL(fileURLWithPath: $0) }
+                    : nil)
+            }
             guard let imageURL = resolvedURL,
                   FileManager.default.fileExists(atPath: imageURL.path) else {
                 throw LeftoverDeletionError.backingUnavailable(displayName)
             }
             if isMountPoint(record.mountPointURL) {
                 activeMountURL = record.mountPointURL
+            } else if let info = try? await disk.volumeInfo(for: record.volumeUUID),
+                      info.volumeUUID?.caseInsensitiveCompare(record.volumeUUID) == .orderedSame,
+                      let mountPath = info.mountPoint, !mountPath.isEmpty {
+                activeMountURL = URL(fileURLWithPath: mountPath)
             }
         }
 
-        // 2. Check open file writers and unmount if currently mounted.
+        // 2. Verify volume identity, check open file writers, and unmount if currently mounted.
         try customDirectory?.validateMounted(at: activeMountURL)
         var evidence: DiskUtility.DeletionAuthorizationEvidence?
         var stubIdentity: DataPathIdentity?
         if let mountURL = activeMountURL {
+            try await requireExpectedVolume(record.volumeUUID, at: mountURL)
             let writers = try await detectWriters(mountURL)
             if !writers.isEmpty {
                 throw LeftoverDeletionError.occupied(path: mountURL.path, processes: writers)
@@ -485,8 +511,26 @@ extension ContainerVolumeMigrator {
             Self.removeEmptyProtectedMountStubIfSafe(at: record.mountPointURL)
         }
 
-        // 5. Remove ledger entry, Finder shortcut, and synchronize background mount agent.
+        // 5. Remove ledger entry, retire any now-empty shared pool image, clear Finder shortcut, and synchronize agent.
         try store.removeLeftoverMount(record)
+        if let poolID = record.poolID,
+           let sparse = engine(for: .sparseBundle) as? SparseBundleBackend {
+            do {
+                try await sparse.retireEmptyPoolIfNeeded(poolID: poolID, volume: record.provisionedBackingVolume)
+                if (try? store.pool(id: poolID)) != nil {
+                    try? await detachSparseBundleImageIfIdle(record)
+                }
+            } catch {
+                AppLogger.shared.logError(
+                    "清理空共享稀疏映像池失败，已保留空池记录待后续回收",
+                    error: error,
+                    context: [
+                        ("pool_id", poolID.uuidString),
+                        ("image_path", record.imagePath ?? "")
+                    ]
+                )
+            }
+        }
         AppDataShortcutService.update(for: record, removing: true)
         synchronizeAgent(store)
 

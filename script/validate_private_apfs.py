@@ -16,6 +16,7 @@ import datetime as dt
 import json
 import os
 from pathlib import Path
+import platform
 import plistlib
 import re
 import stat
@@ -165,15 +166,17 @@ class Coordinator:
         write_json(self.output / "fixture.json", self.fixture)
 
     def execute(self, derived_data, timeout, selector):
+        run_file = derived_data / "Build/Products/LifecycleValidation.xctestrun"
+        if not run_file.is_file():
+            raise RuntimeError("Run script/isolate_test_host.py before real-volume validation")
         self.prepare()
         environment = os.environ.copy()
         environment["APPPORTS_REAL_MOUNT_ROOT"] = self.fixture["rootPath"]
         environment["TEST_RUNNER_APPPORTS_REAL_MOUNT_ROOT"] = self.fixture["rootPath"]
-        run_file = derived_data / "Build/Products/LifecycleValidation.xctestrun"
-        if not run_file.is_file():
-            raise RuntimeError("Run script/isolate_test_host.py before real-volume validation")
+        host_arch = platform.machine()
+        destination = f"platform=macOS,arch={host_arch}" if host_arch in {"arm64", "x86_64"} else "platform=macOS"
         arguments = ["/usr/bin/xcodebuild", "test-without-building", "-xctestrun", str(run_file),
-            "-destination", "platform=macOS,arch=arm64", "-jobs", "2", "-parallel-testing-enabled", "NO",
+            "-destination", destination, "-jobs", "2", "-parallel-testing-enabled", "NO",
             "-resultBundlePath", str(self.output / "test.xcresult"), "-only-testing:" + selector]
         self.command("xcodebuild", arguments, timeout=timeout, environment=environment)
         result = read_json(Path(self.fixture["rootPath"]) / "real-mount-result.json")

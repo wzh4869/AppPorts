@@ -43,6 +43,11 @@ final class LocalizationAuditTests: XCTestCase {
         XCTAssertEqual(Set(PortalLocalizedStrings.translations.keys), [
             "外部存储未连接，请连接后重试。", "好", ApplicationLaunchGate.busyMessage,
             ApplicationLaunchGate.unavailableMessage, "无法打开应用", "系统未能完成启动，请重试。",
+            "无法打开「%@」",
+            "该应用位于外置盘「%@」，当前未连接。请接入该硬盘后重试。",
+            "该应用位于网络存储「%@」，当前未连接。请先连接该共享后重试。",
+            "该应用位于应用库映像「%@」，当前未挂载或所在存储未连接。请连接存储或打开 AppPorts 检查状态。",
+            "打开 AppPorts",
         ])
         for (key, translations) in PortalLocalizedStrings.translations {
             let entry = try XCTUnwrap(strings[key] as? [String: Any])
@@ -431,6 +436,12 @@ final class LocalizationAuditTests: XCTestCase {
         "%@ (%lld 个应用)|de", "%@ (%lld 个应用)|es", "%@ (%lld 个应用)|fr",
         "%@ (%lld 个应用)|nl", "%@ (%lld 个应用)|pt",
         "%lld 个应用|de", "%lld 个应用|it",
+        "%d 个|de", "%d 个|fr", "%d 个|it", "%d 个|nl",
+        "%d 个应用、%d 项数据卷|de", "%d 个应用、%d 项数据卷|es", "%d 个应用、%d 项数据卷|fr",
+        "%d 个应用、%d 项数据卷|it", "%d 个应用、%d 项数据卷|nl", "%d 个应用、%d 项数据卷|pt",
+        "%d 应用|de", "%d 应用|fr", "%d 应用|it", "%d 应用|nl",
+        "%d 数据卷|it", "%d 软链|id",
+        "%d 项|id", "%d 项|nl", "%d 项|pt",
         "%@/秒|es", "%@/秒|fr", "%@/秒|pt", "%@/秒|it", "%@/秒|de",
         "%@/秒|nl", "%@/秒|pl", "%@/秒|eo",
         "Auto|fr",
@@ -697,6 +708,22 @@ final class LocalizationAuditTests: XCTestCase {
         }
     }
 
+    func testServicesMenuCatalogContainsTranslationsForAllSupportedLanguages() throws {
+        let supportedLocales = Set(AppLanguageCatalog.selectableLanguages.map(\.code))
+        let strings = try stringCatalog(named: "ServicesMenu.xcstrings")
+        let key = "使用 AppPorts 迁往外置盘…"
+        let entry = try XCTUnwrap(strings[key] as? [String: Any], "ServicesMenu.xcstrings 缺少 \(key)")
+        let localizations = try XCTUnwrap(entry["localizations"] as? [String: Any])
+
+        XCTAssertEqual(Set(localizations.keys), supportedLocales)
+        for locale in supportedLocales.sorted() {
+            XCTAssertTrue(
+                localizationHasTranslatedValue(localizations[locale] as Any),
+                "ServicesMenu.xcstrings 缺少翻译: [\(locale)] \(key)"
+            )
+        }
+    }
+
     func testBrailleTranslationsContainBrailleCharactersAndNoBretonText() throws {
         let strings = try stringCatalog()
         var findings: [String] = []
@@ -940,6 +967,33 @@ final class LocalizationAuditTests: XCTestCase {
 
         LanguageManager.shared.language = "zh-Hans"
         XCTAssertEqual("%lld 个应用".localizedFormat(Int64(1)), "1 个应用")
+
+        // Verify newly pluralized single- and multi-argument keys at runtime.
+        LanguageManager.shared.language = "en"
+        XCTAssertEqual("%d 个外置应用".localizedFormat(1), "1 external app")
+        XCTAssertEqual("%d 个外置应用".localizedFormat(3), "3 external apps")
+        XCTAssertEqual("%d 个外置应用、%d 项数据卷".localizedFormat(1, 2), "1 external app, 2 data volumes")
+        XCTAssertEqual("已迁移 %d 个应用、%d 项数据 · 本机剩余 %@".localizedFormat(1, 1, "50 GB"),
+                       "1 app and 1 data item migrated · 50 GB available on this Mac")
+        XCTAssertEqual("已跳过 %lld 个正在运行的关联应用（%@），关闭后可再次整理。".localizedFormat(Int64(1), "Xcode"),
+                       "Skipped 1 running app (Xcode). Run consolidation again after quitting.")
+
+        LanguageManager.shared.language = "ru"
+        XCTAssertEqual("已整理 %lld 个数据目录".localizedFormat(Int64(1)), "Объединён 1 каталог данных")
+        XCTAssertEqual("已整理 %lld 个数据目录".localizedFormat(Int64(5)), "Объединено 5 каталогов данных")
+        XCTAssertEqual("有 %d 项应用更新恢复需要处理".localizedFormat(1), "1 восстановление обновления требует внимания")
+        XCTAssertEqual("有 %d 项应用更新恢复需要处理".localizedFormat(2), "2 восстановления обновлений требуют внимания")
+        XCTAssertEqual("有 %d 项应用更新恢复需要处理".localizedFormat(5), "5 восстановлений обновлений требуют внимания")
+
+        LanguageManager.shared.language = "ar"
+        XCTAssertEqual("%d 个外置应用".localizedFormat(1), "تطبيق خارجي واحد (1)")
+        XCTAssertEqual("%d 个外置应用".localizedFormat(2), "تطبيقان خارجيان (2)")
+        XCTAssertEqual("%d 个外置应用".localizedFormat(3), "3 تطبيقات خارجية")
+        XCTAssertEqual("%d 个外置应用".localizedFormat(11), "11 تطبيقًا خارجيًا")
+
+        LanguageManager.shared.language = "en"
+        XCTAssertEqual("请输入大于 %d 且不超过 65536 的整数（GiB）。".localizedFormat(64),
+                       "Enter a whole number greater than 64 and no more than 65536 (GiB).")
     }
 
     func testLocalizedListJoinedMatchesSelectedLanguage() {

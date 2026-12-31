@@ -2,7 +2,41 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLName</key>
+			<string>com.shimoko.AppPorts.url</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>appports</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSDockTilePlugIn</key>
 	<string>DockTilePlugin.plugin</string>
+	<key>NSServices</key>
+	<array>
+		<dict>
+			<key>NSMenuItem</key>
+			<dict>
+				<key>default</key>
+				<string>使用 AppPorts 迁往外置盘…</string>
+			</dict>
+			<key>NSMessage</key>
+			<string>migrateItemsFromFinderService</string>
+			<key>NSPortName</key>
+			<string>AppPorts</string>
+			<key>NSRequiredContext</key>
+			<dict/>
+			<key>NSSendFileTypes</key>
+			<array>
+				<string>com.apple.application-bundle</string>
+				<string>public.folder</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

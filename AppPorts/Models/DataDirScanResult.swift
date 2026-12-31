@@ -65,6 +65,7 @@ struct DataDirScanResult: Sendable {
 
 struct DirectorySizeResult: Sendable {
     var bytes: Int64 = 0
+    var allocatedBytes: Int64? = nil
     var readIssues: [DataDirReadIssue] = []
 
     var isComplete: Bool { readIssues.isEmpty }
@@ -76,5 +77,49 @@ struct DirectorySizeResult: Sendable {
         return bytes > 0
             ? String(format: "至少 %@".localized, formattedBytes)
             : "无法读取".localized
+    }
+
+    static func combine(_ results: [DirectorySizeResult]) -> DirectorySizeResult {
+        var totalBytes: Int64 = 0
+        var totalAllocated: Int64 = 0
+        var allHaveAllocated = !results.isEmpty
+        var issues: [DataDirReadIssue] = []
+        for item in results {
+            totalBytes += item.bytes
+            if let allocated = item.allocatedBytes {
+                totalAllocated += allocated
+            } else if item.bytes > 0 {
+                allHaveAllocated = false
+            }
+            issues += item.readIssues
+        }
+        return DirectorySizeResult(
+            bytes: totalBytes,
+            allocatedBytes: allHaveAllocated ? totalAllocated : nil,
+            readIssues: issues
+        )
+    }
+}
+
+enum DirectorySizeDisplay {
+    /// Minimum absolute (64 MiB) and relative (20%) divergence between logical file length
+    /// and physical on-disk allocation before rendering the secondary "占盘" caption.
+    static let minimumAbsoluteDifferenceBytes: Int64 = 64 * 1024 * 1024
+    static let minimumRelativeDifference: Double = 0.20
+
+    static func shouldShowAllocatedSubtitle(logicalBytes: Int64, allocatedBytes: Int64?) -> Bool {
+        guard logicalBytes > 0, let allocatedBytes, allocatedBytes >= 0 else { return false }
+        let diff = abs(logicalBytes - allocatedBytes)
+        guard diff >= minimumAbsoluteDifferenceBytes else { return false }
+        let baseline = max(logicalBytes, allocatedBytes)
+        guard Double(diff) / Double(baseline) >= minimumRelativeDifference else { return false }
+        return LocalizedByteCountFormatter.string(fromByteCount: logicalBytes)
+            != LocalizedByteCountFormatter.string(fromByteCount: allocatedBytes)
+    }
+
+    static func allocatedSubtitle(logicalBytes: Int64, allocatedBytes: Int64?) -> String? {
+        guard shouldShowAllocatedSubtitle(logicalBytes: logicalBytes, allocatedBytes: allocatedBytes),
+              let allocatedBytes else { return nil }
+        return String(format: "占盘 %@".localized, LocalizedByteCountFormatter.string(fromByteCount: allocatedBytes))
     }
 }

@@ -18,6 +18,7 @@ final class FakeDiskCommandRunner: ShellCommandRunning, @unchecked Sendable {
     private var containerReference: String
     private var externalFilesystem: String
     private var externalEncrypted: Bool
+    private var externalSolidState: Bool?
     private var failingCommandPrefix: [String]?
     private var privilegeDeniedPrefixes: [[String]] = []
     private var createdVolumeNames: [String: String] = [:]
@@ -101,10 +102,11 @@ final class FakeDiskCommandRunner: ShellCommandRunning, @unchecked Sendable {
         return runner
     }
 
-    init(containerReference: String = "disk7", externalFilesystem: String = "apfs", externalEncrypted: Bool = false, onlineVolumes: Set<String> = [], createdVolumeUUID: String? = nil) {
+    init(containerReference: String = "disk7", externalFilesystem: String = "apfs", externalEncrypted: Bool = false, externalSolidState: Bool? = nil, onlineVolumes: Set<String> = [], createdVolumeUUID: String? = nil) {
         self.containerReference = containerReference
         self.externalFilesystem = externalFilesystem
         self.externalEncrypted = externalEncrypted
+        self.externalSolidState = externalSolidState
         self.onlineVolumes = onlineVolumes
         self.createdVolumeUUID = createdVolumeUUID
     }
@@ -270,7 +272,7 @@ final class FakeDiskCommandRunner: ShellCommandRunning, @unchecked Sendable {
         case "info":
             let target = arguments.last ?? ""
             if target.hasPrefix("/") {
-                return success(plist: [
+                var plist: [String: Any] = [
                     "DeviceIdentifier": "disk7s1",
                     "VolumeUUID": mountPathByVolume.first { Self.normalized($0.value) == Self.normalized(target) }?.key ?? "EXTERNAL-UUID",
                     "VolumeName": "hano",
@@ -278,7 +280,11 @@ final class FakeDiskCommandRunner: ShellCommandRunning, @unchecked Sendable {
                     "Encrypted": externalEncrypted,
                     "APFSContainerReference": containerReference,
                     "MountPoint": target
-                ])
+                ]
+                if let externalSolidState {
+                    plist["SolidState"] = externalSolidState
+                }
+                return success(plist: plist)
             }
             guard onlineVolumes.contains(target) else { return failure("Could not find disk: \(target)") }
             let device = target.hasPrefix("disk") ? target
@@ -3890,6 +3896,209 @@ struct ContainerVolumeMigratorTests {
         }
     }
 
+    @Test("Network share migration falls back to statfs when diskutil volumeInfo fails")
+    func networkShareRoutesToSparseBundleWhenDiskutilFails() async throws {
+        let workspace = try Workspace()
+        defer { workspace.cleanup() }
+        let defaults = UserDefaults.standard
+        let previousClassic = defaults.object(forKey: MigrationPreferences.classicDataMigrationKey)
+        defer {
+            if let previousClassic { defaults.set(previousClassic, forKey: MigrationPreferences.classicDataMigrationKey) }
+            else { defaults.removeObject(forKey: MigrationPreferences.classicDataMigrationKey) }
+        }
+        defaults.removeObject(forKey: MigrationPreferences.classicDataMigrationKey)
+
+        let source = try workspace.makeContainerDirectory(named: "SMBShare")
+        let router = RecordingRouter()
+        let engine = RecordingBackingEngine()
+        engine.provisionError = BackingVolumeError.commandFailed("stop before external writes")
+        let runner = FakeDiskCommandRunner()
+        runner.failWhen(prefix: ["info", "-plist"])
+        let migrator = workspace.makeMigrator(
+            runner: runner,
+            backingRouter: router,
+            sparseBundleEngine: engine,
+            redLineValidator: BackingMountRedLines(homeDirectory: workspace.rootURL.appendingPathComponent("Home")),
+            detectDestinationFileSystem: { _ in .network("SMBFS") }
+        )
+
+        _ = try? await migrator.migrate(
+            item: workspace.item(for: source),
+            externalRootURL: workspace.externalRootURL,
+            appName: "Chat",
+            bundleIdentifier: "com.example.chat",
+            progressHandler: nil
+        )
+
+        #expect(router.inputs.first?.fileSystem == .network("SMBFS"))
+        #expect(router.decisions.first?.strategy == .sharedPoolSparseBundle)
+        #expect(engine.provisions.map(\.strategy) == [.sharedPoolSparseBundle])
+    }
+
+    @Test("Offline sparsebundle imageNotFound maps to unavailable and other BackingVolumeErrors stay localized")
+    func offlineSparseRemountMapsToUnavailableAndLocalizesFailures() async throws {
+        let workspace = try Workspace()
+        defer { workspace.cleanup() }
+        let mountPoint = try workspace.makeContainerDirectory(named: "OfflineSparse")
+        let record = workspace.sparseRecord(mountPoint: mountPoint, volumeUUID: "OFFLINE-SPARSE-UUID")
+        try workspace.store.upsert(record)
+        let engine = RecordingBackingEngine()
+        engine.attachError = BackingVolumeError.imageNotFound(record.imagePath ?? "")
+        let migrator = workspace.makeMigrator(runner: FakeDiskCommandRunner(), sparseBundleEngine: engine)
+
+        let offlineOutcomes = await migrator.remountAvailableRecords()
+        #expect(offlineOutcomes.first?.state == .unavailable)
+
+        let failure = BackingVolumeError.commandFailed("raw English developer message")
+        engine.attachError = failure
+        let failedOutcomes = await migrator.remountAvailableRecords()
+        guard case .failed(let message)? = failedOutcomes.first?.state else {
+            Issue.record("expected .failed state, got \(failedOutcomes.map(\.state))")
+            return
+        }
+        #expect(message == SparseBundleRecoveryAdvisor.advice(for: failure)?.message)
+        #expect(!message.contains("raw English developer message"))
+    }
+
+    @Test("Sparsebundle migration rejects red-line mount points before creating journals or provisioning")
+    func sparseMigrationRejectsRedLineBeforeProvisioning() async throws {
+        let workspace = try Workspace()
+        defer { workspace.cleanup() }
+        // Place a real directory inside a `.app` bundle under Documents: DataOperationSafety
+        // allows it, while BackingMountRedLines must refuse before any journal or image exists.
+        let bundleChild = workspace.rootURL.appendingPathComponent("Home/Documents/Example.app/Contents/Resources")
+        try FileManager.default.createDirectory(at: bundleChild, withIntermediateDirectories: true)
+        let engine = RecordingBackingEngine()
+        let migrator = workspace.makeMigrator(
+            runner: FakeDiskCommandRunner(),
+            sparseBundleEngine: engine,
+            redLineValidator: BackingMountRedLines(homeDirectory: workspace.rootURL.appendingPathComponent("Home")),
+            backingStrategyOverride: .standaloneSparseBundle
+        )
+
+        await #expect(throws: BackingVolumeError.self) {
+            _ = try await migrator.migrate(
+                item: DataDirItem(name: "Resources", path: bundleChild, type: .custom, priority: .optional, description: "fixture"),
+                externalRootURL: workspace.externalRootURL,
+                appName: "Example",
+                bundleIdentifier: nil,
+                progressHandler: nil
+            )
+        }
+
+        #expect(engine.provisions.isEmpty)
+        #expect(try workspace.store.transfers().isEmpty)
+    }
+
+    @Test("Mount migration skips an orphan Unix domain socket and cleanly removes the retained source copy")
+    func mountMigrationSkipsOrphanUnixSocketAndCleansUpSource() async throws {
+        // Keep the path short so sockaddr_un.sun_path (104 bytes on macOS) can bind inside the migrated folder.
+        let shortRoot = URL(fileURLWithPath: "/tmp/ap-mig-\(UUID().uuidString.prefix(8))")
+        let home = shortRoot.appendingPathComponent("H")
+        let externalRoot = shortRoot.appendingPathComponent("Ext")
+        let workbuddy = home.appendingPathComponent(".workbuddy")
+        let rpcDir = workbuddy.appendingPathComponent(".runtime/pac-rpc")
+        try FileManager.default.createDirectory(at: rpcDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: externalRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: shortRoot) }
+
+        try Data("session-data".utf8).write(to: workbuddy.appendingPathComponent("state.json"))
+        let sockURL = rpcDir.appendingPathComponent("wb.sock")
+        let fd = socket(AF_UNIX, SOCK_STREAM, 0)
+        #expect(fd >= 0)
+        var addr = sockaddr_un()
+        addr.sun_family = sa_family_t(AF_UNIX)
+        addr.sun_len = UInt8(MemoryLayout<sockaddr_un>.size)
+        let bytes = Array(sockURL.path.utf8CString)
+        #expect(bytes.count < MemoryLayout.size(ofValue: addr.sun_path))
+        withUnsafeMutableBytes(of: &addr.sun_path) { buf in
+            for (i, b) in bytes.enumerated() { buf[i] = UInt8(bitPattern: b) }
+        }
+        let bound = withUnsafePointer(to: &addr) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                Darwin.bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+            }
+        }
+        close(fd)
+        #expect(bound == 0)
+
+        let store = ContainerMountStore(fileURL: shortRoot.appendingPathComponent("mounts.plist"))
+        let runner = FakeDiskCommandRunner()
+        let migrator = ContainerVolumeMigrator(
+            disk: DiskUtility(runner: runner, commandTimeout: 5),
+            store: store,
+            stagingMountRootURL: shortRoot.appendingPathComponent("m"),
+            isMountPoint: { runner.isMounted($0) },
+            mountedVolumePath: { url in url.path.hasPrefix(externalRoot.path) ? "/Volumes/hano" : "/" },
+            mountedVolumeUUID: { runner.mountedUUID(at: $0) },
+            volumeUUIDMarker: { _ in nil },
+            synchronizeAgent: { _ in },
+            availableCapacity: { _ in nil },
+            mountFlags: { _ in UInt32(MNT_DONTBROWSE) },
+            homeDirectory: home,
+            safetyRunner: SyntheticNoWritersRunner(),
+            makeMountPointLease: { try runner.makeMountPointLease(at: $0) }
+        )
+        let item = DataDirItem(name: "WorkBuddy 数据", path: workbuddy, type: .dotFolder,
+                               priority: .optional, description: "",
+                               associatedBundleIdentifier: "com.tencent.workbuddy.mac")
+        let result = try await migrator.migrateAndComplete(
+            item: item,
+            externalRootURL: externalRoot,
+            appName: "WorkBuddy 数据",
+            bundleIdentifier: "com.tencent.workbuddy.mac",
+            progressHandler: nil
+        )
+        #expect(result.cleanupWarning == nil)
+        #expect(result.record.bundleIdentifier == "com.tencent.workbuddy.mac")
+        #expect(try Data(contentsOf: workbuddy.appendingPathComponent("state.json")) == Data("session-data".utf8))
+        #expect(!FileManager.default.fileExists(atPath: sockURL.path))
+        // Retained local backup (which originally held the orphan .sock) must be completely cleaned up.
+        let siblings = try FileManager.default.contentsOfDirectory(atPath: home.path)
+        #expect(siblings.contains(".workbuddy"))
+        #expect(!siblings.contains(where: { $0.contains("appports-migration-backup") }))
+    }
+
+    @Test("Mechanical destination forces serial small-file copy concurrency while SSD keeps parallel batches")
+    func mechanicalDestinationForcesSerialSmallFileCopyConcurrency() async throws {
+        func observedConcurrency(solidState: Bool) async throws -> Set<Int> {
+            let workspace = try Workspace()
+            defer { workspace.cleanup() }
+            let source = try workspace.makeContainerDirectory(named: "SmallFiles")
+            for index in 0..<4 {
+                try Data("file-\(index)".utf8).write(to: source.appendingPathComponent("f\(index).dat"))
+            }
+            let runner = FakeDiskCommandRunner(externalSolidState: solidState)
+            let migrator = workspace.makeMigrator(runner: runner)
+            let lock = NSLock()
+            var observed: Set<Int> = []
+            _ = try await POSIXRetry.$openAtHook.withValue({ dirFD, name, flags, mode in
+                if (flags & O_CREAT) != 0 && (flags & O_EXCL) != 0 && name.hasPrefix("f") {
+                    lock.lock()
+                    observed.insert(TreeCopySession.concurrentSmallFileCopies)
+                    lock.unlock()
+                }
+                return openat(dirFD, name, flags, mode)
+            }) {
+                try await migrator.migrateAndComplete(
+                    item: workspace.item(for: source),
+                    externalRootURL: workspace.externalRootURL,
+                    appName: "Chat",
+                    bundleIdentifier: "com.example.chat",
+                    progressHandler: nil
+                )
+            }
+            return observed
+        }
+
+        let hddObserved = try await observedConcurrency(solidState: false)
+        #expect(hddObserved == [1])
+
+        let ssdObserved = try await observedConcurrency(solidState: true)
+        #expect(ssdObserved == [TreeCopySession.concurrentSmallFileCopies])
+        #expect((ssdObserved.first ?? 0) > 1)
+    }
+
     private final class Workspace {
         let rootURL: URL
         let externalRootURL: URL
@@ -3926,7 +4135,8 @@ struct ContainerVolumeMigratorTests {
             sparseBundleEngine: (any BackingVolumeEngine)? = nil,
             passphraseProvider: (any SparseBundlePassphraseProviding)? = nil,
             redLineValidator: (any BackingMountRedLineValidating)? = nil,
-            backingStrategyOverride: BackingStorageStrategy? = nil
+            backingStrategyOverride: BackingStorageStrategy? = nil,
+            detectDestinationFileSystem: @escaping @Sendable (URL) -> BackingDestinationFileSystem? = { BackingEngineRouter.detectFileSystem(at: $0) }
         ) -> ContainerVolumeMigrator {
             let counter = agentSyncCounter
             let externalRoot = externalRootURL.path
@@ -3953,7 +4163,8 @@ struct ContainerVolumeMigratorTests {
                 sparseBundleEngine: sparseBundleEngine,
                 passphraseProvider: passphraseProvider,
                 redLineValidator: redLineValidator,
-                backingStrategyOverride: backingStrategyOverride
+                backingStrategyOverride: backingStrategyOverride,
+                detectDestinationFileSystem: detectDestinationFileSystem
             )
         }
 

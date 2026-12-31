@@ -16,7 +16,10 @@ final class AppUpdateController: ObservableObject {
     @Published private(set) var errorMessage: String?
     @Published private(set) var version: String?
     private var task: Task<Void, Never>?
-    @Published private var installToken: UUID?
+    @Published private var installToken: UUID? {
+        didSet { installingState.write(installToken != nil) }
+    }
+    private let installingState = AtomicFlag()
     private var installationHelper: Process?
     private var restartTask: Task<Void, Never>?
     private var cleanupTask: Task<Void, Never>?
@@ -38,7 +41,11 @@ final class AppUpdateController: ObservableObject {
          },
          resumeUpdateAgent: @escaping @MainActor () -> Void = { AppLibraryAgentSync.shared.selectionDidChange() },
          requestTermination: @escaping @MainActor () async throws -> Void = {
-             try await AppUpdateController.requestApplicationTermination()
+             try await AppUpdateController.requestApplicationTermination(terminate: {
+                 AppUpdateController.scheduleApplicationTermination(shouldTerminate: {
+                     AppUpdateController.shared.allowsTermination
+                 })
+             })
          }) {
         operations = operationState ?? .shared
         self.makeOperationLock = makeOperationLock
@@ -54,6 +61,10 @@ final class AppUpdateController: ObservableObject {
     }
 
     var isInstalling: Bool { installToken != nil }
+
+    /// Thread-safe mirror of `isInstalling` so background workers holding
+    /// `operation.lock` never hop onto `@MainActor` to check update state.
+    nonisolated var isInstallingNonisolated: Bool { installingState.read() }
 
     var installationBlocked: Bool {
         if let installToken { return !operations.isOnlyOperation(installToken) }
@@ -132,7 +143,7 @@ final class AppUpdateController: ObservableObject {
         }
         let lock = makeOperationLock()
         guard lock.tryAcquire() else {
-            operations.finish(token)
+            operations.finish(token, publishRecordsChange: false)
             errorMessage = lock.admissionFailureReason ?? "其他程序正在处理磁盘，请稍后重试。".localized
             return
         }
@@ -169,7 +180,7 @@ final class AppUpdateController: ObservableObject {
             }
         } catch {
             installToken = nil
-            operations.finish(token)
+            operations.finish(token, publishRecordsChange: false)
             errorMessage = error.localizedDescription
             resumeSuspendedUpdateAgent()
         }
@@ -199,7 +210,7 @@ final class AppUpdateController: ObservableObject {
         queueCleanup(nil, waitingFor: installationHelper)
         installationHelper = nil
         installToken = nil
-        operations.finish(token)
+        operations.finish(token, publishRecordsChange: false)
         resumeSuspendedUpdateAgent()
     }
 
@@ -223,7 +234,7 @@ final class AppUpdateController: ObservableObject {
     static func requestApplicationTermination(
         windows: @MainActor () -> [NSWindow] = { NSApp.windows },
         modalWindow: @MainActor () -> NSWindow? = { NSApp.modalWindow },
-        terminate: @MainActor () -> Void = { NSApp.terminate(nil) }
+        terminate: @MainActor () -> Void = { AppUpdateController.scheduleApplicationTermination() }
     ) async throws {
         AppLogger.shared.logContext("更新退出开始关闭弹窗", details: [])
         NotificationCenter.default.post(name: .appPortsWillInstallUpdate, object: nil)
@@ -236,6 +247,26 @@ final class AppUpdateController: ObservableObject {
         guard modalWindow() == nil else { throw AppUpdateError.quitBlocked }
         AppLogger.shared.logContext("更新请求 AppKit 退出", details: [])
         terminate()
+    }
+
+    /// Invoke `NSApp.terminate(nil)` from a top-level main RunLoop turn rather than
+    /// synchronously inside a `@MainActor` Swift Concurrency job or `DispatchQueue.main`
+    /// drain. If `applicationShouldTerminate(_:)` returns `.terminateLater`, AppKit runs
+    /// a nested event loop inside `-[NSApplication _shouldTerminate]`; doing so while
+    /// occupying the serial main dispatch queue permanently starves every `@MainActor`
+    /// Task and continuation (including the reply/timeout callback itself).
+    static func scheduleApplicationTermination(
+        shouldTerminate: @escaping @MainActor () -> Bool = { true },
+        terminate: @escaping @MainActor () -> Void = { NSApp.terminate(nil) }
+    ) {
+        let runLoop = CFRunLoopGetMain()
+        CFRunLoopPerformBlock(runLoop, CFRunLoopMode.defaultMode.rawValue) {
+            MainActor.assumeIsolated {
+                guard shouldTerminate() else { return }
+                terminate()
+            }
+        }
+        CFRunLoopWakeUp(runLoop)
     }
 
     private static func endSheet(_ sheet: NSWindow, parent: NSWindow) async throws {
@@ -269,6 +300,23 @@ final class AppUpdateController: ObservableObject {
 
     func waitForCleanup() async {
         await cleanupTask?.value
+    }
+}
+
+private final class AtomicFlag: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value = false
+
+    func read() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+    }
+
+    func write(_ newValue: Bool) {
+        lock.lock()
+        value = newValue
+        lock.unlock()
     }
 }
 

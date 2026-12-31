@@ -39,8 +39,7 @@ extension ContentView {
                     showError(title: "应用已恢复，正在完成收尾".localized, message: warning)
                 }
                 await MainActor.run {
-                    scanLocalApps()
-                    scanExternalApps()
+                    scanBothApps()
                 }
             } catch CodeSigner.SigningError.noBackupFound {
                 offerOriginalApplication(for: app, reason: "没有内置原版备份，请选择同版本官方原件。".localized)
@@ -68,7 +67,7 @@ extension ContentView {
         signatureRestoreSourceRequest = WarningSheetRequest(
             title: "恢复原始签名".localized,
             icon: "arrow.counterclockwise",
-            tint: .blue,
+            tint: .accentColor,
             intro: reason + "\n\n" + "选择同版本的官方原版 .app 后，AppPorts 会校验并替换当前应用文件。应用数据目录不会被替换；本地启动入口仍指向当前应用位置。".localized,
             onCancel: {},
             actions: [WarningAction("选择原版应用…".localized, style: .preferred) {
@@ -204,8 +203,10 @@ extension ContentView {
     func yieldExternalVolumeAccess(reason: String) {
         monitorRescanDebouncer.cancel()
         stopMonitoringExternal()
-        appScanTask?.cancel()
-        appScanTask = nil
+        localAppScanTask?.cancel()
+        localAppScanTask = nil
+        externalAppScanTask?.cancel()
+        externalAppScanTask = nil
         localScanState.cancelInFlight()
         externalScanState.cancelInFlight()
         needsAppRescan = false

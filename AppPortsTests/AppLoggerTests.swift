@@ -1180,6 +1180,123 @@ final class AppLoggerTests: XCTestCase {
         )
     }
 
+    func testRedactionHandlesApostrophePathsLocalizedTaskQuotesAndJSONEmbeddedPlist() {
+        let session = DiagnosticRedactionSession(mode: .redactedPaths)
+
+        // 1. Paths containing in-word apostrophes redact completely while keeping single-quoted wrappers intact.
+        let apostropheLog = """
+        [2026-12-20 12:00:00] [ERROR] failed on /Volumes/Bob's SSD/My Secret/report.pdf and /Users/o'connor/Documents/Tax.xlsx
+        [2026-12-20 12:00:01] [ERROR] url=file:///Volumes/Bob's%20SSD/Secret%20Dir user='/Users/alice'
+        [2026-12-20 12:00:02] [ERROR] json="\\/Volumes\\/Bob's SSD\\/SecretDir\\/file.txt"
+        """
+        let redactedLog = session.redactLogText(apostropheLog)
+        XCTAssertFalse(redactedLog.contains("Bob's"))
+        XCTAssertFalse(redactedLog.contains("o'connor"))
+        XCTAssertFalse(redactedLog.contains("My Secret"))
+        XCTAssertFalse(redactedLog.contains("SecretDir"))
+        XCTAssertTrue(redactedLog.contains("user='/Users/<redacted-user>'"))
+        XCTAssertTrue(redactedLog.contains("file:///Volumes/<redacted-volume>/"))
+
+        // 2. Non-Chinese localized task title quote pairs redact custom directory names.
+        for localizedTitle in [
+            #"Mount Migration "SecretWorkspace""#,
+            "Mount Migration “SecretWorkspace”",
+            "Migration „SecretWorkspace“",
+            "Migration « SecretWorkspace »"
+        ] {
+            let redactedTitle = session.redactFieldValue(localizedTitle, forKey: "task_title")
+            XCTAssertFalse(redactedTitle.contains("SecretWorkspace"), "Failed for title: \(localizedTitle) -> \(redactedTitle)")
+            XCTAssertTrue(redactedTitle.contains("<item_"), "Expected token for title: \(localizedTitle) -> \(redactedTitle)")
+        }
+
+        // 3. JSON-embedded XML plist output redacts VolumeName / IORegistryEntryName.
+        let jsonPayload: [String: Any] = [
+            "output": "<dict>\n<key>VolumeName</key>\n<string>Bob's Private Disk</string>\n</dict>",
+            "item_name": "SecretWorkspace"
+        ]
+        let redactedJSON = session.redactJSONValue(jsonPayload) as? [String: Any]
+        let outputValue = redactedJSON?["output"] as? String ?? ""
+        let itemValue = redactedJSON?["item_name"] as? String ?? ""
+        XCTAssertFalse(outputValue.contains("Bob's Private Disk"))
+        XCTAssertTrue(outputValue.contains("<string><redacted-volume></string>"))
+        XCTAssertFalse(itemValue.contains("SecretWorkspace"))
+        XCTAssertTrue(itemValue.hasPrefix("<item_"))
+    }
+
+    func testRedactionCoversTrailingCommandPathsAndPreservesHiddenFileURLTokens() {
+        let session = DiagnosticRedactionSession(mode: .redactedPaths)
+
+        // 1. Multiple paths separated by command flags (e.g. `-mountpoint` / `-mountPoint`) must ALL be redacted.
+        let cmdLog = """
+        [2026-12-21 12:00:00] [DIAG] command: hdiutil attach /Volumes/PrivateSSD/AppPorts Volumes/AppPortsPool-1.sparsebundle -mountpoint /Users/alice_secret/Library/Containers/com.example.demo/Data
+        [2026-12-21 12:00:00] [DIAG] command: diskutil mount -mountPoint /Volumes/PrivateSSD/Temp -mountOptions noowners /Users/bob_secret/Library/Containers/com.example.demo/Data
+        """
+        let redactedCmd = session.redactLogText(cmdLog)
+        XCTAssertFalse(redactedCmd.contains("PrivateSSD"))
+        XCTAssertFalse(redactedCmd.contains("alice_secret"))
+        XCTAssertFalse(redactedCmd.contains("bob_secret"))
+        XCTAssertTrue(redactedCmd.contains("/Volumes/<redacted-volume>/"))
+        XCTAssertTrue(redactedCmd.contains("-mountpoint /Users/<redacted-user>/Library/Containers/com.example.demo/Data"))
+        XCTAssertTrue(redactedCmd.contains("-mountOptions noowners /Users/<redacted-user>/Library/Containers/com.example.demo/Data"))
+
+        // 2. Hidden dotfiles & AppleDouble entries inside `file://` URLs must not be double-redacted.
+        let urlLog = """
+        [2026-12-21 12:00:01] [DIAG] a=file:///Volumes/PrivateSSD/.secret_env b=file:///Volumes/PrivateSSD/._secret_resource
+        """
+        let redactedURL = session.redactLogText(urlLog)
+        XCTAssertFalse(redactedURL.contains("PrivateSSD"))
+        XCTAssertFalse(redactedURL.contains("secret_env"))
+        XCTAssertFalse(redactedURL.contains("secret_resource"))
+        let record = session.makeMapRecord(createdAt: "2026-12-21T12:00:00Z")
+        let tokenOriginals = Array((record?.tokens.values).map(Array.init) ?? [])
+        XCTAssertFalse(tokenOriginals.contains { $0.contains("<item_") })
+        XCTAssertTrue(tokenOriginals.contains("secret_env") || tokenOriginals.contains(".secret_env"))
+        XCTAssertTrue(tokenOriginals.contains("secret_resource") || tokenOriginals.contains("._secret_resource"))
+    }
+
+    func testDiskInfoPlistParsingExtractsSolidStateProtocolAndAPFSPhysicalStore() throws {
+        let plist: [String: Any] = [
+            "DeviceIdentifier": "disk5s1",
+            "ParentWholeDisk": "disk5",
+            "VolumeUUID": "VOL-HDD-001",
+            "VolumeName": "TOSHIBA",
+            "FilesystemType": "apfs",
+            "APFSContainerReference": "disk5",
+            "MountPoint": "/Volumes/TOSHIBA",
+            "BusProtocol": "USB",
+            "SolidState": false,
+            "DeviceBlockSize": 4096,
+            "MediaName": "TOSHIBA External USB 3.0",
+            "APFSPhysicalStores": [
+                ["APFSPhysicalStore": "disk4s2"]
+            ]
+        ]
+
+        let parsed = AppLogger.parseDiskInfoPlist(plist)
+        XCTAssertEqual(parsed.solidState, false)
+        XCTAssertEqual(parsed.busProtocol, "USB")
+        XCTAssertEqual(parsed.physicalStore, "disk4s2")
+        XCTAssertEqual(parsed.parentWholeDisk, "disk5")
+        XCTAssertTrue(parsed.logDetails.contains { $0.0 == "solid_state" && $0.1 == "false" })
+        XCTAssertTrue(parsed.logDetails.contains { $0.0 == "bus_protocol" && $0.1 == "USB" })
+
+        let terms = parsed.searchIdentifiers(volumeName: "TOSHIBA")
+        XCTAssertTrue(terms.contains("disk4s2"))
+        XCTAssertTrue(terms.contains("disk4"))
+        XCTAssertTrue(terms.contains("disk5"))
+
+        let volumeInfo = try DiskUtility.parseVolumeInfo(plist, target: "/Volumes/TOSHIBA")
+        XCTAssertEqual(volumeInfo.isSolidState, false)
+        XCTAssertEqual(volumeInfo.busProtocol, "USB")
+
+        // A subdirectory must resolve to its mounted volume root before calling diskutil info.
+        let nestedDir = try XCTUnwrap(tempRootURL).appendingPathComponent("nested-subdir", isDirectory: true)
+        try fileManager.createDirectory(at: nestedDir, withIntermediateDirectories: true)
+        let targetPath = AppLogger.diskutilTargetPath(for: nestedDir)
+        XCTAssertNotEqual(targetPath, nestedDir.standardizedFileURL.path)
+        XCTAssertEqual(targetPath, DiskUtility.mountedVolumePath(containing: nestedDir))
+    }
+
     private func stringValues(in value: Any) -> [String] {
         if let string = value as? String { return [string] }
         if let array = value as? [Any] { return array.flatMap(stringValues) }

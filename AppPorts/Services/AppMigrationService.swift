@@ -504,12 +504,12 @@ struct AppMigrationService {
         } else if replaceExistingSameApplication {
             confirmedReplacement = try self.replacementChoice(for: appToMove, destinationURL: destinationURL)
         } else { confirmedReplacement = nil }
-        let mayReplace = externalTargetReplacementReason(for: appToMove, destinationURL: destinationURL) != nil
-            || confirmedReplacement != nil
+        let replacementReason = externalTargetReplacementReason(for: appToMove, destinationURL: destinationURL)
+        let mayReplace = replacementReason != nil || confirmedReplacement != nil
         // Re-migrating over a v1.9.0-locked external copy needs the same adoption
         // as a restore: without a provenance record the replacement's copy step
         // fails closed on the very lock this app already carries.
-        if confirmedReplacement != nil {
+        if confirmedReplacement != nil || replacementReason == "pending_move_out" {
             try adoptLegacyLockOnReplacement(of: appToMove.path, at: destinationURL)
         }
         let kind: LocalPortalKind = portalCreationOverride != nil ? .wholeAppSymlink
@@ -529,7 +529,9 @@ struct AppMigrationService {
     /// to be replaced by a verified copy of the same application. Record what is
     /// locked so the replacement's removal step can proceed.
     private func adoptLegacyLockOnReplacement(of sourceURL: URL, at destinationURL: URL) throws {
-        guard (try? SignatureSnapshot.info(at: destinationURL).st_flags & UInt32(UF_IMMUTABLE)) ?? 0 != 0 else { return }
+        // The root is not a reliable indicator: an app updated after being locked
+        // can have an unlocked root with locked children. Let `adoptLegacyLock`
+        // scan the whole tree (it returns nil without writing when nothing is locked).
         let protection = AppUpdateProtectionStore(transferStore: transferStore)
         let identity = try DataPathIdentity.capture(destinationURL)
         _ = try protection.adoptLegacyLock(destinationURL, evidence: .init(managedLocalEntry: nil,
@@ -561,6 +563,8 @@ struct AppMigrationService {
     @discardableResult
     func retryTransfer(operationID: UUID,
                        allowsAdministratorPrompt: Bool = false,
+                       recordAutomaticRetryBackoff: Bool = false,
+                       now: @Sendable () -> Date = { Date() },
                        progressHandler: FileCopier.ProgressHandler? = nil) async throws -> AppTransferResult {
         try await Self.mutationCoordinator.begin()
         defer { Self.mutationCoordinator.end() }
@@ -580,9 +584,24 @@ struct AppMigrationService {
         guard !ejection.blocks(volumeUUIDs: [record.sourceIdentity.volumeUUID,
             record.sourceParentIdentity.volumeUUID, record.destinationParentIdentity.volumeUUID],
             paths: [record.sourcePath, record.destinationPath, record.stagePath]) else { throw DiskEjectionError.paused }
-        return try await transferTransaction(retrying: true,
-                                             allowsAdministratorPrompt: allowsAdministratorPrompt)
-            .resume(operationID, progress: progressHandler)
+        do {
+            let result = try await transferTransaction(retrying: true,
+                                                       allowsAdministratorPrompt: allowsAdministratorPrompt)
+                .resume(operationID, progress: progressHandler)
+            if !result.isComplete {
+                if recordAutomaticRetryBackoff {
+                    try? transferStore.recordAutomaticRetryOutcome(operationID: operationID, failed: true, now: now())
+                } else {
+                    try? transferStore.recordAutomaticRetryOutcome(operationID: operationID, failed: false, now: now())
+                }
+            }
+            return result
+        } catch {
+            if recordAutomaticRetryBackoff {
+                try? transferStore.recordAutomaticRetryOutcome(operationID: operationID, failed: true, now: now())
+            }
+            throw error
+        }
     }
 
     /// User-requested recovery bypasses content verification, never the operation locks.
@@ -643,10 +662,44 @@ struct AppMigrationService {
         let destination = URL(fileURLWithPath: record.destinationPath)
         // Both original parents must be available before interpreting absence.
         // An offline volume or unreadable path is still recoverable.
-        guard let sourceParent = try? DataPathIdentity.capture(source.deletingLastPathComponent()),
-              sourceParent.matchesFilesystemObject(record.sourceParentIdentity),
-              let destinationParent = try? DataPathIdentity.capture(destination.deletingLastPathComponent()),
-              destinationParent.matchesFilesystemObject(record.destinationParentIdentity) else { return .retry }
+        // System-managed `/Applications` and `/Applications/Utilities` rotate
+        // inodes across macOS updates while keeping the same boot Data volume UUID.
+        let sourceParentURL = source.deletingLastPathComponent()
+        let destinationParentURL = destination.deletingLastPathComponent()
+        let sourceParentMatches = (try? AppTransferTransaction.verifiedLiveParentIdentity(
+            expected: record.sourceParentIdentity,
+            at: sourceParentURL,
+            systemManagedParents: transferHooks.systemManagedParentPaths
+        )) != nil
+        let destinationParentMatches = (try? AppTransferTransaction.verifiedLiveParentIdentity(
+            expected: record.destinationParentIdentity,
+            at: destinationParentURL,
+            systemManagedParents: transferHooks.systemManagedParentPaths
+        )) != nil
+        guard sourceParentMatches, destinationParentMatches else {
+            if !sourceParentMatches,
+               let reason = terminalLocalApplicationsParentMismatchReason(
+                   for: record,
+                   parentURL: sourceParentURL,
+                   expectedParent: record.sourceParentIdentity,
+                   childURL: source,
+                   expectedActivatedChild: record.portalIdentity
+               ) {
+                return .terminal(reason)
+            }
+            if !destinationParentMatches,
+               record.direction == .restore,
+               let reason = terminalLocalApplicationsParentMismatchReason(
+                   for: record,
+                   parentURL: destinationParentURL,
+                   expectedParent: record.destinationParentIdentity,
+                   childURL: destination,
+                   expectedActivatedChild: record.candidateIdentity
+               ) {
+                return .terminal(reason)
+            }
+            return .retry
+        }
         do {
             let object = try DataPathIdentity.capture(source)
             // An exchanged local portal can outlive commit bookkeeping. If its
@@ -658,6 +711,9 @@ struct AppMigrationService {
         } catch {
             guard (error as? POSIXError)?.code == .ENOENT else { return .retry }
             return .terminal("记录中的源应用已不在原位。")
+        }
+        if !record.hasExistingDestinationBaseline, record.existingDestinationIdentity != nil {
+            return .terminal("替换目标的初始核验记录尚未保存，旧记录已归档，可重新操作。")
         }
         if AppTransferJournalIntegrity.missingManifests(for: record, store: transferStore,
                                                        onlyConfirmedMissing: true) {
@@ -681,6 +737,48 @@ struct AppMigrationService {
         return .retry
     }
 
+    /// A nested directory under `/Applications/...` on the online boot Data volume
+    /// is never an offline external drive. When that directory was removed or
+    /// replaced without leaving a switched portal/activated app behind, an
+    /// uncommitted record cannot advance and should retire instead of blocking
+    /// the path forever.
+    private func terminalLocalApplicationsParentMismatchReason(
+        for record: AppTransferRecord,
+        parentURL: URL,
+        expectedParent: DataPathIdentity,
+        childURL: URL,
+        expectedActivatedChild: DataPathIdentity?
+    ) -> String? {
+        let parentPath = parentURL.standardizedFileURL.path
+        guard let rootPath = transferHooks.systemManagedParentPaths.first(where: { root in
+            parentPath.hasPrefix(root + "/")
+        }) else {
+            return nil
+        }
+        guard let expectedUUID = expectedParent.volumeUUID, !expectedUUID.isEmpty,
+              let rootIdentity = try? DataPathIdentity.capture(URL(fileURLWithPath: rootPath)),
+              let rootUUID = rootIdentity.volumeUUID, !rootUUID.isEmpty,
+              expectedUUID.caseInsensitiveCompare(rootUUID) == .orderedSame else {
+            return nil
+        }
+        if let expectedActivatedChild,
+           let liveChild = try? DataPathIdentity.capture(childURL),
+           expectedActivatedChild.matchesFilesystemObject(liveChild) {
+            return nil
+        }
+        do {
+            let liveParent = try DataPathIdentity.capture(parentURL)
+            guard let liveUUID = liveParent.volumeUUID,
+                  liveUUID.caseInsensitiveCompare(expectedUUID) == .orderedSame else {
+                return nil
+            }
+            return "记录中的源应用已被替换。"
+        } catch {
+            guard (error as? POSIXError)?.code == .ENOENT else { return nil }
+            return "记录中的源应用已不在原位。"
+        }
+    }
+
     /// Close out journals that can no longer advance, so they stop blocking their
     /// paths. Only bookkeeping moves: the record and its manifests are archived
     /// under `app-transfers/archived/`, while every application, retained copy
@@ -691,22 +789,32 @@ struct AppMigrationService {
     /// A committed transfer is never retired: its remaining work is deleting a
     /// copy under its own verified manifest, and retrying performs that safely.
     @discardableResult
-    func retireUnrecoverableTransfers() -> [String] {
+    func retireUnrecoverableTransfers(orphanStageScanDirectories: [URL]? = nil) -> [String] {
         do { try Self.mutationCoordinator.beginSynchronously() } catch { return [] }
         defer { Self.mutationCoordinator.end() }
         let operationLock = makeOperationLock()
         guard operationLock.tryAcquire() else { return [] }
         defer { operationLock.release() }
-        return retireUnrecoverableTransfersWhileLocked()
+        return retireUnrecoverableTransfersWhileLocked(orphanStageScanDirectories: orphanStageScanDirectories)
     }
 
     /// Caller holds both the mutation coordinator and the operation lock.
-    private func retireUnrecoverableTransfersWhileLocked() -> [String] {
+    private func retireUnrecoverableTransfersWhileLocked(orphanStageScanDirectories: [URL]? = nil) -> [String] {
         guard let inventory = try? pendingTransferInspection() else { return [] }
         var notes: [String] = []
         for record in inventory.records {
             guard case .terminal(let reason) = retryDisposition(for: record), !record.isSwitchComplete else { continue }
             do {
+                if !record.hasExistingDestinationBaseline, record.existingDestinationIdentity != nil {
+                    // Best-effort cancel restores any suspended update protection and removes
+                    // the unstarted journal cleanly; if the path changed, fall through to archive.
+                    if (try? transferTransaction().cancel(record.operationID)) != nil {
+                        AppLogger.shared.logContext("应用位置记录已自动取消并恢复保护，保留所有副本",
+                            details: [("operation_id", record.operationID.uuidString), ("app", record.appName),
+                                      ("reason", reason)])
+                        continue
+                    }
+                }
                 guard try transferStore.archive(record.operationID) != nil else { continue }
                 // The diagnostic package deliberately ships no record files, so
                 // the facts that explain *why* the record could not advance have
@@ -738,7 +846,42 @@ struct AppMigrationService {
                         record.operationID.uuidString + ".plist"))])
             }
         }
+        let scanDirs = orphanStageScanDirectories ?? defaultOrphanStageScanDirectories()
+        if !scanDirs.isEmpty {
+            let ejection = try? DiskEjectionPauseStore(
+                directory: transferStore.operationLockURL.deletingLastPathComponent()
+            ).snapshot()
+            _ = AppTransferTransaction.sweepEmptyOrphanStagingDirectories(
+                in: scanDirs,
+                store: transferStore,
+                ejection: ejection
+            )
+        }
         return notes
+    }
+
+    private func defaultOrphanStageScanDirectories() -> [URL] {
+        guard transferStore === AppTransferStore.shared,
+              ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else {
+            return []
+        }
+        var directories: [URL] = [URL(fileURLWithPath: "/Applications")]
+        var externalRoots: [URL] = []
+        if let saved = UserDefaults.standard.string(forKey: "ExternalDrivePath"), !saved.isEmpty {
+            externalRoots.append(URL(fileURLWithPath: saved))
+        }
+        if let data = UserDefaults.standard.data(forKey: ExternalDriveRegistry.defaultsKey),
+           let drives = try? JSONDecoder().decode([RegisteredExternalDrive].self, from: data) {
+            for drive in drives where !drive.path.isEmpty {
+                externalRoots.append(URL(fileURLWithPath: drive.path))
+            }
+        }
+        for root in externalRoots {
+            guard FileManager.default.fileExists(atPath: root.path) else { continue }
+            directories.append(root)
+            directories.append(AppSearchExclusionService.library(in: root))
+        }
+        return directories
     }
 
     private func transferTransaction(retrying: Bool = false, allowsAdministratorPrompt: Bool? = nil) -> AppTransferTransaction {
@@ -1168,6 +1311,28 @@ struct AppMigrationService {
         }
     }
 
+    /// Resolves a local portal to its external counterpart even when the target
+    /// drive is not the currently active pane or has not been scanned yet.
+    func resolveMoveBackTarget(for app: AppItem, in externalApps: [AppItem]) throws -> AppItem {
+        if let counterpart = externalCounterpart(of: app, in: externalApps) {
+            return counterpart
+        }
+        guard !app.usesFolderOperation,
+              app.status == AppStatus.linked || app.status == AppStatus.partialLinked,
+              localPortalKind(at: app.path) != nil else {
+            return app
+        }
+        let realURL = try CodeSigner.resolveAppURL(at: app.path).standardizedFileURL
+        guard realURL.path != app.path.standardizedFileURL.path else {
+            throw CodeSigner.SigningError.applicationUnavailable(app.path)
+        }
+        var resolved = app
+        resolved.path = realURL
+        resolved.name = realURL.lastPathComponent
+        resolved.bundleURL = nil
+        return resolved
+    }
+
     func localDestinationForRestore(
         of app: AppItem,
         defaultDirectory: URL,
@@ -1344,6 +1509,14 @@ struct AppMigrationService {
         migrationBundles(for: app).filter { url in
             guard case .success(let identity) = AppIdentityResolver.resolve(at: url) else { return false }
             return identity.bodyMigrationPolicy == .requiresConfirmation
+        }
+    }
+
+    /// 返回迁出后需要迁回本机才能完成应用内更新的真实应用包（例如 WorkBuddy）。
+    func moveBackUpdateNoticeBundles(for app: AppItem) -> [URL] {
+        migrationBundles(for: app).filter { url in
+            guard case .success(let identity) = AppIdentityResolver.resolve(at: url) else { return false }
+            return AppUpdateRoute.detectMechanism(identity) == .known(.moveBackToUpdate)
         }
     }
 
@@ -2745,6 +2918,19 @@ private final class PortalStaging {
                 throw CocoaError(.fileWriteInvalidFileName)
             }
             if expected.kind == S_IFLNK {
+                let raw = try current(parentFD, name: name)
+                if raw.st_flags & UInt32(UF_IMMUTABLE) != 0 {
+                    let linkFD = openat(parentFD, name, O_RDONLY | O_SYMLINK | O_NONBLOCK | O_CLOEXEC)
+                    guard linkFD >= 0 else { throw Self.posixError(root) }
+                    defer { close(linkFD) }
+                    var value = stat()
+                    guard fstat(linkFD, &value) == 0, Entry(value) == expected else { throw CocoaError(.fileWriteInvalidFileName) }
+                    guard value.st_nlink == 1 else { throw CocoaError(.fileWriteNoPermission) }
+                    guard fchflags(linkFD, value.st_flags & ~UInt32(UF_IMMUTABLE)) == 0 else { throw Self.posixError(root) }
+                    guard expected.sameIdentity(Entry(try current(parentFD, name: name))) else {
+                        throw CocoaError(.fileWriteInvalidFileName)
+                    }
+                }
                 guard unlinkat(parentFD, name, 0) == 0 else { throw Self.posixError(root) }
                 return
             }

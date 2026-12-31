@@ -22,7 +22,18 @@ enum AppSurfaceColors {
 
     static func sidebarTint(for scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(.sRGB, red: 0.03, green: 0.075, blue: 0.09, opacity: 0.60)
+            ? Color(.sRGB, red: 26 / 255, green: 27 / 255, blue: 29 / 255, opacity: 0.45)
             : .white.opacity(0.25)
     }
+}
+
+enum AppSemanticColors {
+    static let accent = Color.accentColor
+    static let info = Color.blue
+    static let externalStorage = Color.teal
+    static let positive = Color.green
+    static let caution = Color.orange
+    static let danger = Color.red
+    static let highlight = Color.indigo
+    static let neutral = Color.secondary
 }

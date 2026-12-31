@@ -14,7 +14,9 @@ final class AppLibraryVolumeObserver {
         stop()
         let generation = generation
         for (name, isMount) in [(NSWorkspace.didMountNotification, true), (NSWorkspace.didUnmountNotification, false)] {
-            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+            observers.append(center.addObserver(forName: name, object: nil, queue: .main) { [weak self] notification in
+                let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL
+                guard !GitHubUpdatePackage.isUpdateStagingMount(volumeURL) else { return }
                 Task { @MainActor [weak self] in
                     guard let self, self.generation == generation else { return }
                     onChange(isMount)

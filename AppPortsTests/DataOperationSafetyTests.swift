@@ -32,7 +32,7 @@ struct DataOperationSafetyTests {
         try Data("unchanged".utf8).write(to: file)
         let timedOut = scenario.hasPrefix("timeout")
         let output = scenario == "timeoutWithPartialOutput" ? "p987\ncReader\nf3\nar\n"
-            : scenario == "writer" ? "p987\ncWriter\nf3\naw\n" : ""
+            : scenario == "writer" ? "p987\ncWriter\nf3\naw\nn\(source.path)/data\n" : ""
         let diagnostic = scenario == "permission" ? "lsof: Operation not permitted\n"
             : scenario == "diagnostic" ? "lsof: incomplete inspection\n" : ""
         let runner = InspectionRunner(expectedPath: source.path, directory: true,
@@ -111,7 +111,7 @@ struct DataOperationSafetyTests {
         }
     }
 
-    @Test("Real lsof still catches a live writer when a 0311 .TemporaryItems sibling exists")
+    @Test("Real lsof snapshot still catches a live writer when a 0311 .TemporaryItems sibling exists")
     @MainActor
     func realLsofWithProtectedTemporaryItems() async throws {
         guard geteuid() != 0 else { return }
@@ -126,9 +126,9 @@ struct DataOperationSafetyTests {
         #expect(chmod(tempItems.path, 0o311) == 0)
 
         let safety = DataOperationSafety(homeDirectory: fixture.home, store: fixture.store)
-        await #expect(throws: DataOperationSafety.Failure.self) {
-            try await safety.requireNoKnownWriters(at: source)
-        }
+        // 快照探测不遍历目录树，因此不会读取权限为 0311 的子孙目录；
+        // 这不影响稍后对真实打开句柄的拦截。
+        try await safety.requireNoKnownWriters(at: source)
 
         let child = Process()
         let input = Pipe(), output = Pipe()
@@ -168,8 +168,23 @@ struct DataOperationSafetyTests {
 
         func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
             #expect(executable == "/usr/sbin/lsof")
-            #expect(arguments == ["-nP", "-F", "pcfa", directory ? "+D" : "--", expectedPath])
-            #expect(timeout == (directory ? 1800 : 30))
+            if arguments == ["-nP", "-U", "-F", "pcftan"] {
+                #expect(directory)
+                #expect(timeout == 30)
+                return .init(status: 1, standardOutput: Data(), standardError: Data(), timedOut: false)
+            }
+            let expectedSelection: [String]
+            if directory {
+                if let mountPoint = DiskUtility.mountedVolumePath(containing: URL(fileURLWithPath: expectedPath)) {
+                    expectedSelection = ["+f", "--", mountPoint]
+                } else {
+                    expectedSelection = []
+                }
+            } else {
+                expectedSelection = ["--", expectedPath]
+            }
+            #expect(arguments == ["-nP", "-F", "pcfan"] + expectedSelection)
+            #expect(timeout == 30)
             return result
         }
     }
@@ -190,6 +205,7 @@ struct DataOperationSafetyTests {
     private struct WriterProbeRunner: ShellCommandRunning {
         let expectedPath: String
         let output: String
+        var unixOutput: String = ""
         func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
             // 探测之后还会补父进程信息，这一路走 ps，不属于本用例的断言范围。
             if executable == "/bin/ps" {
@@ -197,8 +213,22 @@ struct DataOperationSafetyTests {
                                           standardError: Data(), timedOut: false)
             }
             #expect(executable == "/usr/sbin/lsof")
-            // 探测必须带 n 字段，否则拿不到路径，也就没法按目标目录过滤。
-            #expect(arguments == ["-nP", "-F", "pcfan", "+D", expectedPath])
+            if arguments == ["-nP", "-U", "-F", "pcftan"] {
+                #expect(timeout == 30)
+                return ShellCommandResult(status: unixOutput.isEmpty ? 1 : 0,
+                                          standardOutput: Data(unixOutput.utf8),
+                                          standardError: Data(),
+                                          timedOut: false)
+            }
+            // 探测必须带 n 字段，否则拿不到路径，也就没法按目标目录过滤；
+            // 普通目录优先按所在卷 `+f -- <mountPoint>` 限定范围，避免扫描无关挂载点。
+            let expectedSelection: [String]
+            if let mountPoint = DiskUtility.mountedVolumePath(containing: URL(fileURLWithPath: expectedPath)) {
+                expectedSelection = ["+f", "--", mountPoint]
+            } else {
+                expectedSelection = []
+            }
+            #expect(arguments == ["-nP", "-F", "pcfan"] + expectedSelection)
             return ShellCommandResult(status: 0,
                                       standardOutput: Data(output.utf8),
                                       standardError: Data(),
@@ -228,6 +258,95 @@ struct DataOperationSafetyTests {
         let writers = try await safety.detectWriterProcesses(at: root)
         #expect(writers.map(\.pid) == [4242])
         #expect(writers.first?.name == "Editor")
+    }
+
+    @Test("目录占用探测使用一次快照，忽略目录外句柄与无关警告")
+    func directorySnapshotFiltersOutsidePaths() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("WriterSnapshot-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let output = """
+        p4242
+        cEditor
+        f7
+        aw
+        n\(root.path)/inside.bin
+        p5151
+        cOther
+        f7
+        aw
+        n/tmp/outside.bin
+        """
+        struct SnapshotRunner: ShellCommandRunning {
+            let rootPath: String
+            let output: String
+            func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+                if executable == "/bin/ps" {
+                    return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data(), timedOut: false)
+                }
+                #expect(executable == "/usr/sbin/lsof")
+                if arguments == ["-nP", "-U", "-F", "pcftan"] {
+                    return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data(), timedOut: false)
+                }
+                let expectedSelection: [String]
+                if let mountPoint = DiskUtility.mountedVolumePath(containing: URL(fileURLWithPath: rootPath)) {
+                    expectedSelection = ["+f", "--", mountPoint]
+                } else {
+                    expectedSelection = []
+                }
+                #expect(arguments == ["-nP", "-F", "pcfan"] + expectedSelection)
+                #expect(timeout == 30)
+                let warning = "lsof: WARNING: can\u{27}t stat(/private/var/other): Permission denied\n"
+                return ShellCommandResult(status: 0, standardOutput: Data(output.utf8),
+                                          standardError: Data(warning.utf8), timedOut: false)
+            }
+        }
+        let safety = DataOperationSafety(runner: SnapshotRunner(rootPath: root.path, output: output))
+        let writers = try await safety.detectWriterProcesses(at: root)
+        #expect(writers.map(\.pid) == [4242])
+        do {
+            try await safety.requireNoKnownWriters(at: root)
+            Issue.record("目录内写入者必须被拦截")
+        } catch DataOperationSafety.Failure.writers(let path, let processes) {
+            #expect(path == root.path)
+            #expect(processes.map(\.pid) == [4242])
+        }
+    }
+
+    @Test("按目录过滤快照时识别 /System/Volumes/Data firmlink 等价路径，无描述符异常输出仍保守拦截")
+    func filteredSnapshotMatchesDataVolumeFirmlinkAndFailsClosedOnTruncatedProcess() {
+        let output = """
+        p2020
+        cFirmlinkWriter
+        f7
+        aw
+        n/System/Volumes/Data/Users/alice/Project/data.bin
+        p3030
+        cUnrelated
+        f7
+        aw
+        n/System/Volumes/Data/Users/alice/Other/data.bin
+        """
+        let matchedFromLogical = DataOperationSafety.writerProcesses(
+            in: output, ownPID: 123, under: "/Users/alice/Project"
+        )
+        #expect(matchedFromLogical.map(\.pid) == [2020])
+
+        let logicalOutput = """
+        p4040
+        cLogicalWriter
+        f8
+        aw
+        n/Users/alice/Project/db.sqlite
+        """
+        let matchedFromDataVolume = DataOperationSafety.writerProcesses(
+            in: logicalOutput, ownPID: 123, under: "/System/Volumes/Data/Users/alice/Project"
+        )
+        #expect(matchedFromDataVolume.map(\.pid) == [4040])
+
+        // 缺少 f 描述符行的异常/截断进程记录保持保守失败关闭，避免漏报占用者。
+        let truncated = DataOperationSafety.writerProcesses(in: "p1010\n", ownPID: 123, under: "/Users/alice/Project")
+        #expect(truncated.map(\.pid) == [1010])
     }
 
     @Test("探测接口排除卷根系统目录警告后仍可返回正常结果或真实写入者")
@@ -639,6 +758,156 @@ struct DataOperationSafetyTests {
         #expect(WriterResolutionSheet.quitCandidateParents(in: processes, includeNonApplicationParents: true) == ["WorkBuddy", "zsh"])
         #expect(WriterResolutionSheet.parentPIDsToQuit(named: "WorkBuddy", in: processes) == [89033])
         #expect(WriterResolutionSheet.parentPIDsToQuit(named: "zsh", in: processes) == [91000])
+        // 混合场景（应用子进程 + 独立后台进程）提供「一键退出全部并继续」
+        #expect(!WriterResolutionSheet.prefersQuittingSingleParent(in: processes, includeNonApplicationParents: false))
+        #expect(WriterResolutionSheet.needsQuitAllAction(in: processes, includeNonApplicationParents: false))
+        // 纯单一 .app 子进程仍直接以「退出 WorkBuddy 并继续」为主按钮
+        let appOnly = Array(processes.prefix(2))
+        #expect(WriterResolutionSheet.prefersQuittingSingleParent(in: appOnly, includeNonApplicationParents: false))
+        #expect(!WriterResolutionSheet.needsQuitAllAction(in: appOnly, includeNonApplicationParents: false))
+        // 多 .app 父应用混合时同样启用「一键退出全部并继续」
+        let multiApp = [
+            WriterProcess(pid: 89233, name: "node", paths: [], parentPID: 89033, parentName: "WorkBuddy", parentIsApplication: true),
+            WriterProcess(pid: 90020, name: "langsrv", paths: [], parentPID: 90001, parentName: "Antigravity", parentIsApplication: true),
+        ]
+        #expect(!WriterResolutionSheet.prefersQuittingSingleParent(in: multiApp, includeNonApplicationParents: false))
+        #expect(WriterResolutionSheet.needsQuitAllAction(in: multiApp, includeNonApplicationParents: false))
+        // 纯独立后台进程不展示父应用行，默认全选走「结束所选并继续」
+        let standaloneOnly = [
+            WriterProcess(pid: 92000, name: "pac-rpc", paths: [], parentPID: 1, parentName: nil, parentIsApplication: false),
+        ]
+        #expect(!WriterResolutionSheet.needsQuitAllAction(in: standaloneOnly, includeNonApplicationParents: false))
+    }
+
+    @Test("unixSocketProcesses parses tunix paths across aliases and merges with regular writers without duplicates")
+    func unixSocketParsingAndMerging() {
+        let output = [
+            "p7001", "cpac-rpc", "f5", "au", "tunix", "n/private/tmp/wb-sock/.runtime/pac.sock",
+            "f6", "au", "tunix", "n->0x12345678",
+            "p7002", "cnode", "f3", "ar", "tREG", "n/private/tmp/wb-sock/readme.txt",
+            "p7003", "cother", "f4", "au", "tunix", "n/private/tmp/other-dir/other.sock",
+            "p1", "cself", "f4", "au", "tunix", "n/private/tmp/wb-sock/self.sock",
+        ].joined(separator: "\n")
+
+        let sockets = DataOperationSafety.unixSocketProcesses(in: output, ownPID: 1, under: "/tmp/wb-sock")
+        #expect(sockets.map(\.pid) == [7001])
+        #expect(sockets.first?.name == "pac-rpc")
+        #expect(sockets.first?.paths == ["/private/tmp/wb-sock/.runtime/pac.sock"])
+
+        let primary = [
+            WriterProcess(pid: 7001, name: "pac-rpc", paths: ["/private/tmp/wb-sock/state.db"]),
+            WriterProcess(pid: 7009, name: "writer", paths: ["/private/tmp/wb-sock/log.txt"]),
+        ]
+        let merged = DataOperationSafety.mergingWriterProcesses(primary, sockets)
+        #expect(merged.map(\.pid) == [7001, 7009])
+        #expect(merged[0].paths == ["/private/tmp/wb-sock/state.db", "/private/tmp/wb-sock/.runtime/pac.sock"])
+    }
+
+    @Test("Real live Unix domain socket holder is blocked and terminable; stale orphan .sock passes inspection")
+    @MainActor
+    func realLiveUnixSocketBlockedAndOrphanSocketAllowed() async throws {
+        // Keep path well within sockaddr_un.sun_path's 104-byte limit.
+        let shortRoot = URL(fileURLWithPath: "/tmp/ap-sock-\(UUID().uuidString.prefix(8))")
+        let runtimeDir = shortRoot.appendingPathComponent(".runtime/pac-rpc")
+        try FileManager.default.createDirectory(at: runtimeDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: shortRoot) }
+        let sockURL = runtimeDir.appendingPathComponent("wb.sock")
+
+        let script = """
+        import os, signal, socket, sys
+        path = sys.argv[1]
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        s.bind(path)
+        s.listen(1)
+        sys.stdout.write("READY\\n")
+        sys.stdout.flush()
+        # Intentionally leave the .sock file behind when terminated to simulate a stale socket.
+        signal.pause()
+        """
+        let child = Process()
+        let stdoutPipe = Pipe()
+        child.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
+        child.arguments = ["-c", script, sockURL.path]
+        child.standardOutput = stdoutPipe
+        child.standardError = FileHandle.nullDevice
+        try child.run()
+        defer {
+            if child.isRunning { child.terminate() }
+            child.waitUntilExit()
+        }
+        let ready = stdoutPipe.fileHandleForReading.readData(ofLength: 6)
+        #expect(String(data: ready, encoding: .utf8) == "READY\n")
+
+        let safety = DataOperationSafety(homeDirectory: shortRoot.deletingLastPathComponent(),
+                                         store: ContainerMountStore(fileURL: shortRoot.appendingPathComponent("records.plist")))
+        let detected = try await safety.detectWriterProcesses(at: shortRoot)
+        #expect(detected.contains(where: { $0.pid == child.processIdentifier }))
+        #expect(detected.first(where: { $0.pid == child.processIdentifier })?.paths.contains(where: { $0.hasSuffix("wb.sock") }) == true)
+
+        do {
+            try await safety.requireNoKnownWriters(at: shortRoot, mode: .writersOnly)
+            Issue.record("Live Unix domain socket holder must block writersOnly inspection")
+        } catch DataOperationSafety.Failure.writers(let path, let processes) {
+            #expect(path == shortRoot.path)
+            #expect(processes.contains(where: { $0.pid == child.processIdentifier }))
+        }
+        do {
+            try await safety.requireNoKnownWriters(at: shortRoot, mode: .anyVolumeReference)
+            Issue.record("Live Unix domain socket holder must block anyVolumeReference inspection")
+        } catch DataOperationSafety.Failure.volumeHolders(let path, let processes) {
+            #expect(path == shortRoot.path)
+            #expect(processes.contains(where: { $0.pid == child.processIdentifier }))
+        }
+
+        // One-click termination clears the live holder while leaving the stale .sock on disk.
+        let targets = detected.filter { $0.pid == child.processIdentifier }
+        let survivors = await DataOperationSafety.terminate(processes: targets)
+        #expect(survivors.isEmpty)
+        child.waitUntilExit()
+
+        var staleStat = stat()
+        #expect(lstat(sockURL.path, &staleStat) == 0)
+        #expect((staleStat.st_mode & S_IFMT) == S_IFSOCK)
+
+        let afterQuit = try await safety.detectWriterProcesses(at: shortRoot)
+        #expect(afterQuit.isEmpty)
+        try await safety.requireNoKnownWriters(at: shortRoot, mode: .writersOnly)
+        try await safety.requireNoKnownWriters(at: shortRoot, mode: .anyVolumeReference)
+    }
+
+    @Test("DataOperationIssue unwraps occupiedPath from nested recovery and copy errors")
+    func dataOperationIssueExtractsOccupiedPath() {
+        let writerError = DataOperationSafety.Failure.writers("/Users/test/.workbuddy", [
+            WriterProcess(pid: 99902, name: "pac-rpc", paths: [])
+        ])
+        let wrapped = ContainerVolumeMigrator.AutomaticRecoveryError.restored(operation: writerError, retainedDetails: nil)
+        #expect(DataOperationIssue.occupiedPath(writerError) == "/Users/test/.workbuddy")
+        #expect(DataOperationIssue.occupiedPath(wrapped) == "/Users/test/.workbuddy")
+        #expect(DataOperationIssue.occupiedPath(DataDirError.copyFailed(writerError)) == "/Users/test/.workbuddy")
+        #expect(DataOperationIssue.occupiedPath(DataOperationSafety.Failure.accessDenied("/tmp")) == nil)
+    }
+
+    @Test("探测时记录的启动时刻与当前不符（PID 被复用）时，terminate 绝不向新进程发信号")
+    func terminateSkipsProcessWhenRecordedStartTimeDiffers() async throws {
+        let innocent = Process()
+        innocent.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        innocent.arguments = ["30"]
+        try innocent.run()
+        defer {
+            if innocent.isRunning { innocent.terminate() }
+            innocent.waitUntilExit()
+        }
+        let pid = innocent.processIdentifier
+        let staleRecord = WriterProcess(
+            pid: pid,
+            name: "old-writer",
+            paths: [],
+            startTime: "Mon Jan  1 00:00:00 2001"
+        )
+        let survivors = await DataOperationSafety.terminate(processes: [staleRecord], graceMilliseconds: 100)
+        #expect(survivors.isEmpty)
+        #expect(innocent.isRunning)
+        #expect(kill(pid, 0) == 0)
     }
 
     private struct NoWriters: ShellCommandRunning {

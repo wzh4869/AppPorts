@@ -162,9 +162,18 @@ class FolderMonitor {
         }
         
         stateLock.lock()
+        let previousTimer = self.debounceTimer
+        let previousSource = self.dispatchSource
+        self.debounceTimer = nil
         self.onChange = onChange
         self.dispatchSource = source
+        self.pendingRawEventCount = 0
+        self.suppressedChangeLogCount = 0
+        self.lastChangeLogUptime = 0
         stateLock.unlock()
+
+        previousTimer?.cancel()
+        previousSource?.cancel()
 
         // 启动监控
         source.resume()

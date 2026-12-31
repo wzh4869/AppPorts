@@ -15,6 +15,10 @@ enum PrivilegedAppTransfer {
         var candidateBaseline: AppTransferBaseline?
         var portalBaseline: AppTransferBaseline?
         var cleanupItem: AppTransferCleanupItem?
+        /// Set only when `action == .remove` and the active app was legitimately replaced
+        /// in-place by an AppPorts signature/official repair (verified against `SignatureFactStore`
+        /// by the non-privileged transaction immediately before authorization).
+        var verifiedActiveIdentity: DataPathIdentity?
         var contentFingerprints: [String: String] = [:]
 
         func preparedForAuthorization() throws -> Self {
@@ -373,10 +377,9 @@ enum PrivilegedAppTransfer {
               !destination.path.hasPrefix(source.path + "/"), !source.path.hasPrefix(destination.path + "/") else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        try require(record.sourceParentIdentity, at: parent)
-        try require(record.destinationParentIdentity, at: destination.deletingLastPathComponent())
+        let liveSourceParent = try requireParent(record.sourceParentIdentity, at: parent)
+        _ = try requireParent(record.destinationParentIdentity, at: destination.deletingLastPathComponent())
         try require(stageIdentity, at: stage)
-        try require(candidateIdentity, at: destination)
         // The app-bundle profile deliberately omits per-file digests. Bind the
         // password-prompt window to full fingerprints rather than weakening it
         // to file sizes or merely re-adopting whatever is present afterwards.
@@ -396,6 +399,7 @@ enum PrivilegedAppTransfer {
         case .exchange:
             guard !record.isSwitchComplete, let candidate = request.candidateBaseline,
                   let portalBaseline = request.portalBaseline else { throw CocoaError(.fileReadCorruptFile) }
+            try require(candidateIdentity, at: destination)
             try MigrationExecution.checkpoint()
             try require(record.sourceIdentity, at: source)
             try require(portalIdentity, at: portal)
@@ -427,7 +431,7 @@ enum PrivilegedAppTransfer {
             // Recheck object identities after the potentially long verification and password prompt.
             try require(record.sourceIdentity, at: source)
             try require(portalIdentity, at: portal)
-            try require(record.sourceParentIdentity, at: parent)
+            try require(liveSourceParent, at: parent)
             try require(stageIdentity, at: stage)
             try MigrationExecution.checkpoint()
             DataTransferSession.progress?.begin(.switching, currentFile: source.lastPathComponent, title: "exchange")
@@ -440,7 +444,7 @@ enum PrivilegedAppTransfer {
             let stageFD = openat(parentFD, stage.lastPathComponent, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
             guard stageFD >= 0 else { throw POSIXError(.EACCES) }
             defer { close(stageFD) }
-            try requireDescriptor(parentFD, identity: record.sourceParentIdentity, at: parent)
+            try requireDescriptor(parentFD, identity: liveSourceParent, at: parent)
             try requireDescriptor(stageFD, identity: stageIdentity, at: stage)
             var original = stat(), entry = stat()
             guard fstatat(parentFD, source.lastPathComponent, &original, AT_SYMLINK_NOFOLLOW) == 0,
@@ -456,13 +460,20 @@ enum PrivilegedAppTransfer {
             try DurableFileIO.syncDirectory(at: stage)
         case .remove:
             guard record.isSwitchComplete, record.signatureFactsCommitted,
+                  let activation = record.activation,
                   let item = request.cleanupItem, item.role == .source,
                   item.path == portal.path, item.originalPath == source.path,
                   item.identity.matchesFilesystemObject(record.sourceIdentity), item.deletionStarted,
                   record.cleanupItems.contains(where: { $0.id == item.id && $0.path == item.path && $0.deletionStarted }),
                   let tree = request.sourceBaseline.tree else { throw CocoaError(.fileReadCorruptFile) }
+            let activeURL = URL(fileURLWithPath: activation.path)
+            let expectedActiveIdentity = request.verifiedActiveIdentity ?? activation.identity
             try MigrationExecution.checkpoint()
-            try require(portalIdentity, at: source)
+            let liveActivationParent = try requireParent(activation.parentIdentity, at: activeURL.deletingLastPathComponent())
+            try require(expectedActiveIdentity, at: activeURL)
+            if record.successorActivation == nil {
+                try require(portalIdentity, at: source)
+            }
             try require(item.parentIdentity, at: stage)
             guard let retained = try TreeCopySession.retainedRemovalURL(at: portal, removalID: item.id) else { return }
             try MigrationExecution.checkpoint()
@@ -475,9 +486,12 @@ enum PrivilegedAppTransfer {
                 expectedVolumeUUID: item.identity.volumeUUID, removalID: item.id, requireSourceIdentity: true,
                 profile: .appBundle, willRemove: {
                     try MigrationExecution.checkpoint()
-                    try require(candidateIdentity, at: destination)
-                    try require(portalIdentity, at: source)
-                    try require(record.sourceParentIdentity, at: parent)
+                    try require(liveActivationParent, at: activeURL.deletingLastPathComponent())
+                    try require(expectedActiveIdentity, at: activeURL)
+                    if record.successorActivation == nil {
+                        try require(portalIdentity, at: source)
+                    }
+                    try require(liveSourceParent, at: parent)
                     try require(stageIdentity, at: stage)
                 })
             try DurableFileIO.syncDirectory(at: stage)
@@ -488,6 +502,13 @@ enum PrivilegedAppTransfer {
         guard try identity.matchesFilesystemObject(DataPathIdentity.capture(url)) else {
             throw TreeCopyError.sourceChanged(url.path)
         }
+    }
+
+    private static func requireParent(_ identity: DataPathIdentity, at url: URL) throws -> DataPathIdentity {
+        guard let live = try AppTransferTransaction.verifiedLiveParentIdentity(expected: identity, at: url) else {
+            throw TreeCopyError.sourceChanged(url.path)
+        }
+        return live
     }
 
     private static func requireDescriptor(_ fd: Int32, identity: DataPathIdentity, at url: URL) throws {
@@ -540,6 +561,10 @@ enum AppPortsEntryPoint {
         AppLibraryImageRecovery.runNetworkMountIfRequested()
         PortalImageLaunchPreparation.runIfRequested()
         MainWindowAppearance.applyOverlayScrollbarsIfAutomatic()
-        AppMoverApp.main()
+        if #available(macOS 13.0, *) {
+            AppMoverSingleWindowApp.main()
+        } else {
+            AppMoverApp.main()
+        }
     }
 }

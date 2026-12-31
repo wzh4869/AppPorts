@@ -415,17 +415,41 @@ final class WriterAdmission {
         return URL(fileURLWithPath: String(cString: buffer)).standardizedFileURL.path
     }
 
-    private static func isAppPortsExecutable(_ path: String) -> Bool {
+    static func isAppPortsExecutable(_ path: String) -> Bool {
         let executable = URL(fileURLWithPath: path)
         if executable.lastPathComponent.caseInsensitiveCompare("AppPorts") == .orderedSame { return true }
         var ancestor = executable.deletingLastPathComponent()
         while ancestor.path != "/" {
-            if ancestor.pathExtension.lowercased() == "app" {
+            let ext = ancestor.pathExtension.lowercased()
+            if ext == "appex", isReadOnlyFinderSyncExtension(at: ancestor, executable: executable) {
+                return false
+            }
+            if ext == "app" {
                 return Bundle(url: ancestor)?.bundleIdentifier == "com.shimoko.AppPorts"
             }
             ancestor.deleteLastPathComponent()
         }
         return false
+    }
+
+    /// Excludes only the embedded, App-Sandboxed Finder Sync extension (`com.apple.FinderSync`)
+    /// which cannot access Application Support and only forwards selected URLs via `appports://migrate`.
+    /// Any other helper, `.appex`, or renamed binary inside `AppPorts.app` remains fail-closed.
+    private static func isReadOnlyFinderSyncExtension(at appexURL: URL, executable: URL) -> Bool {
+        guard appexURL.deletingLastPathComponent().lastPathComponent == "PlugIns" else { return false }
+        let macOSDir = executable.deletingLastPathComponent()
+        let contentsDir = macOSDir.deletingLastPathComponent()
+        guard macOSDir.lastPathComponent == "MacOS",
+              contentsDir.lastPathComponent == "Contents",
+              contentsDir.deletingLastPathComponent().standardizedFileURL == appexURL.standardizedFileURL,
+              let bundle = Bundle(url: appexURL),
+              bundle.bundleIdentifier == FinderSyncExtensionController.extensionBundleIdentifier,
+              bundle.object(forInfoDictionaryKey: "CFBundleExecutable") as? String == executable.lastPathComponent,
+              let extensionDict = bundle.object(forInfoDictionaryKey: "NSExtension") as? [String: Any],
+              extensionDict["NSExtensionPointIdentifier"] as? String == "com.apple.FinderSync" else {
+            return false
+        }
+        return true
     }
 
     private static func processHasExited(_ pid: Int32) -> Bool { kill(pid, 0) != 0 && errno == ESRCH }

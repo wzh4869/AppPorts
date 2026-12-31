@@ -10,13 +10,13 @@ extension ResolvedAppIdentity {
 
 /// Evidence about the real bundle. Update recommendations never authorize a write or a lock.
 enum AppUpdateRoute: Codable, Equatable, Sendable {
-    case appPorts, sparkle, shipIt, nativeShipIt, independent, moveOut, unknown
+    case appPorts, sparkle, shipIt, nativeShipIt, independent, moveOut, moveBackToUpdate, unknown
     case appStore(directory: URL)
 
     // Only add independent or move-out entries after an update and a cold launch were verified.
     static let verifiedApplications: [String: Self] = [
         "com.netease.163music": .sparkle,
-        "com.tencent.workbuddy.mac": .shipIt,
+        "com.tencent.workbuddy.mac": .moveBackToUpdate,
         "com.deepseek.dsh": .shipIt
     ]
 
@@ -114,6 +114,7 @@ enum AppUpdateRoute: Codable, Equatable, Sendable {
         case .nativeShipIt: return context.guardian == .ready ? .shipIt : .inApp
         case .independent: return .inApp
         case .moveOut: return .moveOut
+        case .moveBackToUpdate: return .moveBackToUpdate
         case .unknown: return .unknown
         }
     }
@@ -137,10 +138,11 @@ struct UpdateRecommendationContext: Equatable {
 }
 
 enum UpdateAvailability {
-    case appPorts, inApp, shipIt, store, moveOut, guardianDisabled, guardianUnavailable, unknown
+    case appPorts, inApp, shipIt, store, moveOut, moveBackToUpdate, guardianDisabled, guardianUnavailable, unknown
 
     var badgeTitle: String {
         if self == .appPorts { return "自有" }
+        if self == .moveBackToUpdate { return "需迁回" }
         if self == .guardianUnavailable { return "检测中" }
         return isAvailable ? "可用" : "未知"
     }
@@ -148,7 +150,7 @@ enum UpdateAvailability {
     var isAvailable: Bool {
         switch self {
         case .inApp, .shipIt, .store, .moveOut: return true
-        case .appPorts, .guardianDisabled, .guardianUnavailable, .unknown: return false
+        case .appPorts, .moveBackToUpdate, .guardianDisabled, .guardianUnavailable, .unknown: return false
         }
     }
 
@@ -159,6 +161,7 @@ enum UpdateAvailability {
         case .shipIt: return "可在应用内更新。安装失败时，守护可尝试接手。".localized
         case .store: return "通过 App Store 更新外盘副本。".localized
         case .moveOut: return "更新到本机后，请将新版再次迁出。".localized
+        case .moveBackToUpdate: return "此应用在外置存储上无法直接应用内更新。需要更新时，请先通过 AppPorts 迁回本机再更新，更新完成后可再次迁出。".localized
         case .guardianDisabled: return "更新守护已关闭，仍可尝试应用内更新。".localized
         case .guardianUnavailable: return "当前版本的更新守护尚未就绪。".localized
         case .unknown: return "尚未确认此应用迁移后的更新方式。".localized

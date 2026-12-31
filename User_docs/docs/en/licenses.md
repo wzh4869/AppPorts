@@ -4,23 +4,17 @@ AppPorts and its documentation use the following projects. Follow each project's
 
 ## AppPorts {#section-1}
 
-AppPorts uses the [Apache License 2.0](https://github.com/wzh4869/AppPorts/blob/main/LICENSE). The app icon was created by this project. The full license text and the [NOTICE](https://github.com/wzh4869/AppPorts/blob/main/NOTICE) file (copyright: AppPorts © 2025–2026 shimoko.com) ship with the app; their source copies are `LICENSE` and `NOTICE` at the repository root. The "Apache License 2.0" link in the app's About window points to the same text in the repository.
+AppPorts is licensed under the [GNU General Public License v3.0 or later](https://github.com/wzh4869/AppPorts/blob/main/LICENSE) (`GPL-3.0-or-later`). Copyright is held by AppPorts © 2025–2026 shimoko.com and contributors, and the app icon was created by this project. The full GNU GPLv3 license text ships with the app; its source copy is `LICENSE` at the repository root. The "GNU General Public License v3.0" link in the app's About window points to the same text in the repository.
 
-[![The Copyright and License section of About AppPorts links to Apache License 2.0, third-party license details and the privacy policy.](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-licenses-en-f94d8063102ce4c5.png?sign=vduWxH_BgEbtTIXw8lv7b7J3lulc1xqUEmCfA0mCw8U%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-licenses-en-f94d8063102ce4c5.png?sign=vduWxH_BgEbtTIXw8lv7b7J3lulc1xqUEmCfA0mCw8U%3D%3A0)
+::: figure In Copyright and License under About AppPorts, you can open GNU General Public License v3.0, the third-party license notices, and the privacy policy.
+![Copyright and License in About](image:about-licenses)
+:::
 
-*The Copyright and License section of About AppPorts links to Apache License 2.0, third-party license details and the privacy policy.*
+## Referenced third-party projects {#section-2}
 
-## Referenced and incorporated third-party projects {#section-2}
+Design ideas such as directory-size scanning and event-triggered update checks reference [Pearcleaner](https://github.com/alienator88/Pearcleaner) (for example, skipping Spotlight for directory size estimation and triggering update-log checks on file events). Pearcleaner is distributed under **Apache 2.0 with Commons Clause**, a source-available fair-code license rather than an OSI-approved open-source license.
 
-Directory-size scanning and related implementations reference [Pearcleaner](https://github.com/alienator88/Pearcleaner). It is distributed under **Apache 2.0 with Commons Clause**, a source-available fair-code license, not an OSI-approved open-source license.
-
-In addition to Apache 2.0 terms, the Commons Clause prohibits “selling” products or services whose principal value derives from the software's functionality. Retain the complete license, including:
-
-```text
-Software: Pearcleaner
-License: Apache 2.0 with Commons Clause
-Licensor: alienator88
-```
+AppPorts **does not include, copy, or reuse any Pearcleaner source code**; directory size traversal is independently implemented in Swift using `getattrlistbulk`. This entry serves solely as attribution and design-idea acknowledgement.
 
 ## Third-party code in the app {#third-party-code}
 

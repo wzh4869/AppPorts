@@ -106,9 +106,9 @@ extension AppScanner {
                     return true
                 }
             }
-            // 旧版 bash launcher：检查脚本内容
-            if let script = try? String(contentsOf: launcherPath, encoding: .utf8),
-               script.contains(standardizedExternalAppURL.path) {
+            // 旧版 bash launcher：解析并反转义 REAL_APP='...' 后比对真实目标
+            if let realPath = Self.parseLegacyBashRealAppPath(at: launcherPath),
+               sameResolvedTarget(URL(fileURLWithPath: realPath), standardizedExternalAppURL) {
                 return true
             }
         }

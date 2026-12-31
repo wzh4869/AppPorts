@@ -3,8 +3,8 @@ import type { Root, Node } from 'fumadocs-core/page-tree';
 import { source } from './source';
 import { entries } from './docs-structure';
 import { createElement } from 'react';
-import { AppWindow, BookOpen, BookA, Rocket, Boxes, Tags, FolderOpen, HardDrive, ShieldAlert, ShieldCheck, RefreshCw, Settings, CircleHelp, ScrollText, FlaskConical, Heart, Scale, Lock, Undo2, History, Newspaper, FolderLock, Archive, FileText, type LucideIcon } from 'lucide-react';
-const icons: Record<string, LucideIcon> = { AppWindow, BookOpen, BookA, Rocket, Boxes, Tags, FolderOpen, HardDrive, ShieldAlert, ShieldCheck, RefreshCw, Settings, CircleHelp, ScrollText, FlaskConical, Heart, Scale, Lock, Undo2, History, Newspaper, FolderLock, Archive };
+import { AppWindow, BookOpen, BookA, Rocket, Boxes, Tags, FolderOpen, HardDrive, ShieldAlert, ShieldCheck, RefreshCw, Settings, CircleHelp, ScrollText, FlaskConical, Heart, Scale, Lock, Undo2, History, Newspaper, FolderLock, Archive, FileText, Flag, Compass, GraduationCap, Landmark, LayoutDashboard, GitPullRequest, type LucideIcon } from 'lucide-react';
+const icons: Record<string, LucideIcon> = { AppWindow, BookOpen, BookA, Rocket, Boxes, Tags, FolderOpen, HardDrive, ShieldAlert, ShieldCheck, RefreshCw, Settings, CircleHelp, ScrollText, FlaskConical, Heart, Scale, Lock, Undo2, History, Newspaper, FolderLock, Archive, Flag, Compass, GraduationCap, Landmark, LayoutDashboard, GitPullRequest };
 
 
 export function docsTree(locale: Locale): Root {
@@ -17,7 +17,6 @@ export function docsTree(locale: Locale): Root {
 }
 
 export function pageSection(slug: string, locale: Locale): { name: string; url: string } {
-  if (slug === 'contributing' || slug === 'archive/overview') return { name: text(locale, '项目'), url: docUrl(locale, 'AppPorts') };
   for (const entry of entries) {
     if (entry.children?.some(child => child.slug === slug)) return { name: text(locale, entry.name), url: docUrl(locale, entry.children[0].slug!) };
   }

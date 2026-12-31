@@ -223,6 +223,50 @@ final class BackgroundAgentTests: XCTestCase {
         XCTAssertEqual(afterRelease, 1)
     }
 
+    func testSynchronizeAgentsExitsWithoutApplyingOrHoldingLockWhenUpdateStartsInstalling() async throws {
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let lockURL = root.appendingPathComponent("operation.lock")
+        let holder = OperationLock(fileURL: lockURL, writerAdmissionCheck: {})
+        XCTAssertTrue(holder.tryAcquire())
+
+        let flagLock = NSLock()
+        var installing = false
+        let setInstalling: @Sendable (Bool) -> Void = { newValue in
+            flagLock.lock()
+            installing = newValue
+            flagLock.unlock()
+        }
+        let readInstalling: @Sendable () -> Bool = {
+            flagLock.lock()
+            defer { flagLock.unlock() }
+            return installing
+        }
+
+        let applied = AttemptCounter()
+        let syncTask = Task {
+            try await BackgroundAgents.synchronizeAgents(
+                makeLock: { OperationLock(fileURL: lockURL, writerAdmissionCheck: {}) },
+                isInstalling: readInstalling,
+                diskMaintenance: { Task { _ = await applied.next() } },
+                updateGuardian: { Task { _ = await applied.next() } }
+            )
+        }
+        try await Task.sleep(nanoseconds: 150_000_000)
+
+        // Flip installing synchronously before releasing operation.lock, matching AppUpdateController.install.
+        setInstalling(true)
+        holder.release()
+        try await syncTask.value
+
+        let appliedCount = await applied.value
+        XCTAssertEqual(appliedCount, 0, "Background agent sync must skip applyConfiguration once update installation begins")
+
+        let probe = OperationLock(fileURL: lockURL, writerAdmissionCheck: {})
+        XCTAssertTrue(probe.tryAcquire(), "operation.lock must be released immediately after skipping for installation")
+        probe.release()
+    }
+
     private func temporaryDirectory() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("BackgroundAgents-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)

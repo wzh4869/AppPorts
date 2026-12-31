@@ -110,13 +110,15 @@ final class MigrationJob: ObservableObject, Identifiable {
     }
 
     enum Status: String, Codable, Equatable {
-        case queued, running, completed, attention, cancelled, incomplete
-        var isFinished: Bool { self == .completed || self == .attention || self == .cancelled || self == .incomplete }
+        case queued, running, completed, failed, attention, cancelled, incomplete
+        var isFinished: Bool { self == .completed || self == .failed || self == .attention || self == .cancelled || self == .incomplete }
+        var isClearableFinished: Bool { self == .completed || self == .failed }
         var title: String {
             switch self {
             case .queued: return "等待中".localized
             case .running: return "处理中".localized
             case .completed: return "已完成".localized
+            case .failed: return "未能完成".localized
             case .attention: return "需要处理".localized
             case .cancelled: return "已取消".localized
             case .incomplete: return "未完成（已归档）".localized
@@ -146,6 +148,7 @@ final class MigrationJob: ObservableObject, Identifiable {
     var restoredElapsed: TimeInterval?
     var finishedAt: TimeInterval?
     var worker: Task<Void, Never>?
+    var preflight: (@Sendable (DataTransferProgress) async throws -> Void)?
     var operation: (@Sendable (DataTransferProgress) async throws -> String?)?
     var completion: (@MainActor () -> Void)?
     var recoveryHandler: (@MainActor (Error, RetryToken) -> Void)?
@@ -214,25 +217,96 @@ final class MigrationJob: ObservableObject, Identifiable {
 /// Completed rows stay available until explicitly removed by the user.
 @MainActor
 final class MigrationTaskCenter: ObservableObject {
+    struct PendingLedgerScope: Sendable {
+        let jobID: UUID
+        let category: MigrationCategory
+        let resources: MigrationResources
+        let startedAt: Date?
+        let elapsed: TimeInterval
+    }
+
+    typealias PendingLedgerChecker = @Sendable (PendingLedgerScope) async -> Bool
+
     static let shared = MigrationTaskCenter(notificationService: .shared)
+    static let livePendingLedgerCheck: PendingLedgerChecker = { scope in
+        await Task.detached(priority: .utility) {
+            do {
+                if scope.category == .apps {
+                    let inventory = try AppMigrationService().pendingTransferInspection()
+                    let filtered = AppMigrationTaskRecoveryView.filterInventory(
+                        inventory,
+                        paths: scope.resources.paths,
+                        operationIDs: scope.resources.dataOperationIDs ?? [],
+                        scopeDrive: nil
+                    )
+                    return !filtered.records.isEmpty || !filtered.issues.isEmpty
+                } else {
+                    let inventory = try ContainerMountStore.shared.recordsForInspection()
+                    if inventory.validationError != nil { return true }
+                    let recoveryScope = DataTaskRecoveryScope(
+                        jobID: scope.jobID,
+                        resources: scope.resources,
+                        startedAt: scope.startedAt,
+                        elapsed: scope.elapsed
+                    )
+                    let ids = recoveryScope.operationIDs(
+                        transfers: inventory.transfers,
+                        materials: inventory.preservedMaterials
+                    )
+                    let hasTransfer = inventory.transfers.contains {
+                        $0.retainedCopyRemovedAt == nil && ids.contains($0.id)
+                    }
+                    let hasMaterial = inventory.preservedMaterials.contains { ids.contains($0.id) }
+                    return hasTransfer || hasMaterial
+                }
+            } catch {
+                return true
+            }
+        }.value
+    }
+
     @Published private(set) var jobs: [MigrationJob] = []
     @Published var detailID: UUID?
     @Published var showsList = false
     @Published var recoveryJobID: UUID?
+    @Published private(set) var isPreventingSystemSleep = false
     private let maximumConcurrentJobs = 3
     private let historyStore: MigrationTaskHistoryStore
     private let operationState: AppOperationState
     private let makeOperationLock: @Sendable () -> OperationLock
     private let notificationService: MigrationNotificationService?
+    private let sleepPrevention: any SleepPreventionManaging
+    private let pendingLedgerCheck: PendingLedgerChecker
+    private let usesLivePendingLedgerCheck: Bool
+
+    private static var isRunningUnitTests: Bool {
+        let environment = ProcessInfo.processInfo.environment
+        return environment["XCTestConfigurationFilePath"] != nil
+            || environment["XCTestBundlePath"] != nil
+            || NSClassFromString("XCTestCase") != nil
+    }
 
     init(historyStore: MigrationTaskHistoryStore = MigrationTaskHistoryStore(),
          operationState: AppOperationState? = nil,
          makeOperationLock: @escaping @Sendable () -> OperationLock = { OperationLock() },
-         notificationService: MigrationNotificationService? = nil) {
+         notificationService: MigrationNotificationService? = nil,
+         sleepPrevention: (any SleepPreventionManaging)? = nil,
+         pendingLedgerCheck: PendingLedgerChecker? = nil) {
         self.historyStore = historyStore
         self.operationState = operationState ?? .shared
         self.makeOperationLock = makeOperationLock
         self.notificationService = notificationService
+        self.sleepPrevention = sleepPrevention ?? SystemSleepPreventionController()
+        if let pendingLedgerCheck {
+            self.pendingLedgerCheck = pendingLedgerCheck
+            self.usesLivePendingLedgerCheck = false
+        } else if Self.isRunningUnitTests {
+            self.pendingLedgerCheck = { _ in true }
+            self.usesLivePendingLedgerCheck = false
+        } else {
+            self.pendingLedgerCheck = Self.livePendingLedgerCheck
+            self.usesLivePendingLedgerCheck = true
+        }
         jobs = historyStore.load().map { entry in
             let job = MigrationJob(id: entry.id, title: entry.title, category: entry.category,
                                    resources: entry.resources, startedAt: entry.startedAt, observedKey: entry.observedKey)
@@ -251,11 +325,73 @@ final class MigrationTaskCenter: ObservableObject {
             }
             return job
         }
+        if !Self.isRunningUnitTests && usesLivePendingLedgerCheck {
+            Task { @MainActor [weak self] in
+                await self?.reconcileAttentionHistory()
+            }
+        }
     }
 
     func saveHistoryForExit() {
         let clearCompleted = UserDefaults.standard.object(forKey: MigrationTaskHistoryStore.clearCompletedOnExitKey) as? Bool ?? true
-        historyStore.save(jobs.filter { !clearCompleted || $0.status != .completed }.map(MigrationTaskHistoryStore.Entry.init))
+        historyStore.save(jobs.filter { !clearCompleted || !$0.status.isClearableFinished }.map(MigrationTaskHistoryStore.Entry.init))
+    }
+
+    func reconcileAttentionHistory() async {
+        let candidates = jobs.filter {
+            $0.status == .attention
+                && $0.observedKey == nil
+                && $0.blockedAppStart == nil
+                && $0.recoveryAction == nil
+        }
+        guard !candidates.isEmpty else { return }
+        var changed = false
+        for job in candidates {
+            let scope = PendingLedgerScope(
+                jobID: job.id,
+                category: job.category,
+                resources: job.resources,
+                startedAt: job.startedAt,
+                elapsed: job.elapsed
+            )
+            let shouldDowngrade: Bool
+            if job.rolledBackCleanly {
+                shouldDowngrade = true
+            } else {
+                shouldDowngrade = !(await pendingLedgerCheck(scope))
+            }
+            guard shouldDowngrade,
+                  let liveJob = jobs.first(where: { $0.id == job.id }),
+                  liveJob.status == .attention,
+                  liveJob.observedKey == nil,
+                  liveJob.blockedAppStart == nil,
+                  liveJob.recoveryAction == nil else {
+                continue
+            }
+            liveJob.status = .failed
+            liveJob.restoredPaused = false
+            changed = true
+        }
+        if changed {
+            persistHistory()
+            objectWillChange.send()
+        }
+    }
+
+    static func isActionableRecoveryError(_ error: Error) -> Bool {
+        if case APFSVolumeEncryption.Failure.waitingForUnlock = error {
+            return true
+        }
+        if SparseBundleRecoveryAdvisor.advice(for: error) != nil {
+            return true
+        }
+        if DataOperationIssue.needsAccessPermission(error) {
+            return true
+        }
+        if DataOperationIssue.occupiedPath(error) != nil {
+            return true
+        }
+        return false
     }
 
     private func persistHistory() {
@@ -298,11 +434,22 @@ final class MigrationTaskCenter: ObservableObject {
         return activeJob(overlappingSubject: urls) != nil
     }
 
-    private func conflictingUnfinishedJob(for resources: MigrationResources) -> MigrationJob? {
+    private func conflictingUnfinishedJob(for resources: MigrationResources,
+                                          category: MigrationCategory) -> MigrationJob? {
         jobs.first { job in
             guard !job.status.isFinished, job.supportsExecutionControls else { return false }
             if job.resources.keys.contains("all-file-operations") && resources.keys.contains("all-file-operations") {
-                return job.resources.dataOperationIDs == resources.dataOperationIDs
+                let jobHasSubjects = !job.resources.subjectPaths.isEmpty
+                let incomingHasSubjects = !resources.subjectPaths.isEmpty
+                if jobHasSubjects && incomingHasSubjects {
+                    return job.resources.overlapsSubject(with: resources)
+                }
+                if jobHasSubjects || incomingHasSubjects {
+                    return false
+                }
+                return job.category == category
+                    && job.resources.keys == resources.keys
+                    && job.resources.dataOperationIDs == resources.dataOperationIDs
             }
             return job.resources.overlapsSubject(with: resources)
         }
@@ -321,7 +468,6 @@ final class MigrationTaskCenter: ObservableObject {
             jobs.append(job)
         }
         if status == .running, job.startedAt == nil { job.markStarted() }
-        let previousStatus = job.status
         job.status = status
         job.message = message
         job.observedResult = result
@@ -332,9 +478,9 @@ final class MigrationTaskCenter: ObservableObject {
         job.finishedAt = status.isFinished ? ProcessInfo.processInfo.systemUptime : nil
         persistHistory()
         objectWillChange.send()
-        if previousStatus != status, status == .completed || status == .attention {
-            notificationService?.notify(job: job)
-        }
+        // Observed update-guardian tasks deliver their own notifications directly from
+        // ShipItRecoveryMonitor via UpdateGuardianNotificationService so headless runs
+        // notify immediately and reopening the GUI never fires stale duplicate alerts.
         return job
     }
 
@@ -347,6 +493,7 @@ final class MigrationTaskCenter: ObservableObject {
                 presentDetails: Bool = true,
                 retrying retry: MigrationJob.RetryToken? = nil,
                 recovery: (@MainActor (Error, MigrationJob.RetryToken) -> Void)? = nil,
+                preflight: (@Sendable (DataTransferProgress) async throws -> Void)? = nil,
                 operation: @escaping @Sendable (DataTransferProgress) async throws -> String?,
                 completion: (@MainActor () -> Void)? = nil) -> UUID {
         let retryIndex: Int?
@@ -364,12 +511,13 @@ final class MigrationTaskCenter: ObservableObject {
         } else {
             retryIndex = nil
         }
-        if retry == nil, let existing = conflictingUnfinishedJob(for: resources) {
+        if retry == nil, let existing = conflictingUnfinishedJob(for: resources, category: category) {
             if presentDetails { openJobDetail(existing) }
             return existing.id
         }
         let job = MigrationJob(id: retry?.jobID ?? UUID(), title: title, category: category, resources: resources,
                                expectedAppStart: retryIndex.flatMap { jobs[$0].blockedAppStart })
+        job.preflight = preflight
         job.operation = operation
         job.completion = completion
         job.recoveryHandler = recovery
@@ -391,6 +539,7 @@ final class MigrationTaskCenter: ObservableObject {
 
     func pause(_ ids: Set<UUID>) {
         for job in jobs where ids.contains(job.id) && job.supportsExecutionControls && !job.status.isFinished { job.control.pause() }
+        updateSleepAssertion()
         objectWillChange.send()
         persistHistory()
     }
@@ -398,18 +547,24 @@ final class MigrationTaskCenter: ObservableObject {
     func resume(_ ids: Set<UUID>) {
         for job in jobs where ids.contains(job.id) && job.supportsExecutionControls && !job.status.isFinished { job.control.resume() }
         scheduleRunnableJobs()
+        updateSleepAssertion()
         objectWillChange.send()
         persistHistory()
     }
 
     func cancel(_ ids: Set<UUID>) {
         let now = ProcessInfo.processInfo.systemUptime
+        var queuedCompletions: [@MainActor () -> Void] = []
         for job in jobs where ids.contains(job.id) && job.supportsExecutionControls && !job.status.isFinished {
             job.control.cancel(at: now)
             if job.status == .queued {
                 job.status = .cancelled
                 job.finishedAt = now
+                job.preflight = nil
                 job.operation = nil
+                if let completion = job.completion {
+                    queuedCompletions.append(completion)
+                }
                 job.completion = nil
                 job.recoveryHandler = nil
             } else {
@@ -418,7 +573,11 @@ final class MigrationTaskCenter: ObservableObject {
                 job.worker?.cancel()
             }
         }
+        for completion in queuedCompletions {
+            completion()
+        }
         scheduleRunnableJobs()
+        updateSleepAssertion()
         publishCount()
     }
 
@@ -437,13 +596,14 @@ final class MigrationTaskCenter: ObservableObject {
         persistHistory()
     }
 
-    /// Removes only successful task records; never touches migrated files or pending tasks.
+    /// Removes only completed and non-actionable failed task records; never touches migrated files or pending tasks.
     func clearCompleted() {
-        removeFinished(Set(jobs.filter { $0.status == .completed }.map(\.id)))
+        removeFinished(Set(jobs.filter { $0.status.isClearableFinished }.map(\.id)))
     }
 
     func schedule() {
         if scheduleRunnableJobs() {
+            updateSleepAssertion()
             objectWillChange.send()
             persistHistory()
         }
@@ -463,15 +623,26 @@ final class MigrationTaskCenter: ObservableObject {
             didStart = true
             active.append(job)
             let control = job.control
+            control.onPauseStateChanged = { [weak self] _ in
+                Task { @MainActor in
+                    self?.updateSleepAssertion()
+                }
+            }
             let progress = job.progress
+            let preflight = job.preflight
             let makeOperationLock = self.makeOperationLock
             job.worker = Task { [weak self] in
+                var operationStarted = false
                 let result: Result<String?, Error>
                 do {
                     let message = try await MigrationExecution.$managed.withValue(true) {
                         try await MigrationExecution.$control.withValue(control) {
                             try await control.checkpointAsync()
                             return try await progress.track { _ in
+                                if let preflight {
+                                    try await preflight(progress)
+                                    try await control.checkpointAsync()
+                                }
                                 progress.begin(.waiting, detail: "正在等待取得磁盘操作权限。".localized)
                                 let lock = makeOperationLock()
                                 guard await lock.acquire(timeout: OperationLock.appWaitTimeout) else {
@@ -481,6 +652,7 @@ final class MigrationTaskCenter: ObservableObject {
                                 defer { lock.release() }
                                 try await control.checkpointAsync()
                                 progress.begin(.preparing)
+                                operationStarted = true
                                 return try await MigrationExecution.$dataTaskID.withValue(job.id) {
                                     try await operation(progress)
                                 }
@@ -489,13 +661,39 @@ final class MigrationTaskCenter: ObservableObject {
                     }
                     result = .success(message)
                 } catch { result = .failure(error) }
-                self?.finish(job, result: result)
+                await self?.finish(job, result: result, operationStarted: operationStarted)
             }
         }
         return didStart
     }
 
-    private func finish(_ job: MigrationJob, result: Result<String?, Error>) {
+    func updateSleepAssertion() {
+        let shouldPrevent = jobs.contains { job in
+            job.status == .running && job.supportsExecutionControls && !job.control.snapshot().paused
+        }
+        if shouldPrevent {
+            if !sleepPrevention.isActive {
+                sleepPrevention.begin(reason: "AppPorts migration task in progress")
+            }
+            if !isPreventingSystemSleep {
+                isPreventingSystemSleep = true
+            }
+        } else {
+            if sleepPrevention.isActive {
+                sleepPrevention.end()
+            }
+            if isPreventingSystemSleep {
+                isPreventingSystemSleep = false
+            }
+        }
+    }
+
+    func releaseSleepAssertionForExit() {
+        sleepPrevention.end()
+        isPreventingSystemSleep = false
+    }
+
+    private func finish(_ job: MigrationJob, result: Result<String?, Error>, operationStarted: Bool) async {
         switch result {
         case .success(let warning):
             job.message = warning ?? ""
@@ -505,22 +703,50 @@ final class MigrationTaskCenter: ObservableObject {
                 job.message = "取消请求已处理；已完成的迁移步骤不会撤销。".localized
             } else { job.status = .completed }
         case .failure(let error):
-            if error is CancellationError {
+            let cancellation = Self.cleanCancellation(for: error)
+            if cancellation.isCleanCancel {
                 job.status = .cancelled
-                job.message = "任务已取消。已保留的数据和未完成的清理可在原页面查看。".localized
+                if cancellation.rolledBackCleanly {
+                    job.rolledBackCleanly = true
+                    job.message = "任务已取消，已撤回本次变更，原数据已保留。".localized
+                    AppLogger.shared.logContext(
+                        "迁移任务已取消并完成回滚",
+                        details: [
+                            ("operation_id", job.id.uuidString),
+                            ("task_title", job.title),
+                            ("task_category", String(describing: job.category))
+                        ],
+                        level: "INFO"
+                    )
+                } else {
+                    job.message = "任务已取消。已保留的数据和未完成的清理可在原页面查看。".localized
+                }
             } else {
                 let snapshot = job.progress.snapshot()
+                let reportedStage = snapshot.failureStage ?? snapshot.stage
                 AppLogger.shared.logOperationFailure(category: "migration_task", operationID: job.id.uuidString,
-                    error: error, stage: String(describing: snapshot.stage), startedAt: job.startedAt,
+                    error: error, stage: String(describing: reportedStage), startedAt: job.startedAt,
                     details: [("task_title", job.title), ("attempt_id", job.retryToken.attemptID.uuidString),
                               ("task_category", String(describing: job.category)),
                               ("resource_paths", job.resources.paths.sorted().joined(separator: "\n"))])
-                job.status = .attention
                 job.message = error.localizedDescription
+                let rolledBackCleanly: Bool
                 if case ContainerVolumeMigrator.AutomaticRecoveryError.restored(_, let retainedDetails) = error,
                    retainedDetails == nil {
+                    rolledBackCleanly = true
+                } else {
+                    rolledBackCleanly = false
+                }
+                if rolledBackCleanly {
                     job.rolledBackCleanly = true
                 }
+                let isPreOperationBlockage = !operationStarted
+                    || error is WriterAdmissionError
+                    || (error as? OperationBlockage).map {
+                        [.writerAdmission, .globalLockBusy, .signatureLockBusy, .lockUnavailable].contains($0.reason)
+                    } == true
+
+                let needsAttention: Bool
                 if let block = error as? AppMigrationStartBlock, let operation = job.operation {
                     job.blockedAppStart = block
                     let retry = job.retryToken, title = job.title, resources = job.resources
@@ -529,17 +755,38 @@ final class MigrationTaskCenter: ObservableObject {
                         self?.submit(title: title, category: .apps, resources: resources, retrying: retry,
                                      operation: operation, completion: completion)
                     }
-                } else if let recovery = job.recoveryHandler {
-                    let retry = job.retryToken
-                    job.recoveryAction = { recovery(error, retry) }
+                    needsAttention = true
+                } else if rolledBackCleanly || isPreOperationBlockage {
+                    needsAttention = false
+                } else {
+                    let hasActionableError = job.recoveryHandler != nil && Self.isActionableRecoveryError(error)
+                    if hasActionableError {
+                        needsAttention = true
+                    } else {
+                        let scope = PendingLedgerScope(
+                            jobID: job.id,
+                            category: job.category,
+                            resources: job.resources,
+                            startedAt: job.startedAt,
+                            elapsed: job.elapsed
+                        )
+                        needsAttention = await pendingLedgerCheck(scope)
+                    }
+                    if needsAttention, let recovery = job.recoveryHandler {
+                        let retry = job.retryToken
+                        job.recoveryAction = { recovery(error, retry) }
+                    }
                 }
+                job.status = needsAttention ? .attention : .failed
             }
         }
         let finishedUptime = ProcessInfo.processInfo.systemUptime
         job.finishedAt = finishedUptime
         job.restoredPaused = false
+        job.control.onPauseStateChanged = nil
         job.control.resume(at: finishedUptime)
         job.worker = nil
+        job.preflight = nil
         job.operation = nil
         job.recoveryHandler = nil
         let completion = job.completion
@@ -550,7 +797,20 @@ final class MigrationTaskCenter: ObservableObject {
         notificationService?.notify(job: job)
     }
 
+    private static func cleanCancellation(for error: Error) -> (isCleanCancel: Bool, rolledBackCleanly: Bool) {
+        if error is CancellationError {
+            return (true, false)
+        }
+        if case ContainerVolumeMigrator.AutomaticRecoveryError.restored(let operation, let retainedDetails) = error,
+           retainedDetails == nil,
+           ContainerVolumeMigrator.operationWasCancelled(operation) {
+            return (true, true)
+        }
+        return (false, false)
+    }
+
     private func publishCount() {
+        updateSleepAssertion()
         operationState.setMigrationCount(jobs.filter { !$0.status.isFinished && $0.supportsExecutionControls }.count)
         persistHistory()
         objectWillChange.send()

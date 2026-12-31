@@ -357,12 +357,127 @@ struct DataTransferProgressTests {
         #expect(progress.snapshot().fraction == nil)
     }
 
+    @Test func switchingBeforeCopyClearsCriticalSectionWhenEnteringScanOrCopy() async throws {
+        let control = MigrationTaskControl()
+        let progress = DataTransferProgress()
+        try await MigrationExecution.$control.withValue(control) {
+            progress.begin(.switching)
+            control.pause()
+            #expect(control.snapshot().criticalSection)
+            try await control.checkpointAsync()
+            #expect(!control.snapshot().paused)
+
+            progress.begin(.scanning)
+            #expect(!control.snapshot().criticalSection)
+
+            progress.begin(.switching)
+            #expect(control.snapshot().criticalSection)
+
+            progress.begin(.copying)
+            #expect(!control.snapshot().criticalSection)
+
+            let waiter = Task.detached {
+                try await MigrationExecution.$control.withValue(control) {
+                    try await control.checkpointAsync()
+                }
+            }
+            for _ in 0..<50 {
+                if control.snapshot().paused { break }
+                try await Task.sleep(nanoseconds: 10_000_000)
+            }
+            #expect(control.snapshot().paused)
+            control.resume()
+            try await waiter.value
+            #expect(!control.snapshot().paused)
+        }
+    }
+
+    @Test func fileDataAndResourceForkStreamsHonorExternalCancellationCheck() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("StreamCheckpoint-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let srcURL = root.appendingPathComponent("src.bin")
+        let dstURL = root.appendingPathComponent("dst.bin")
+        try Data(repeating: 0x42, count: 4096).write(to: srcURL)
+        let srcFD = open(srcURL.path, O_RDONLY)
+        let dstFD = open(dstURL.path, O_RDWR | O_CREAT | O_TRUNC, 0o600)
+        #expect(srcFD >= 0 && dstFD >= 0)
+        defer {
+            if srcFD >= 0 { close(srcFD) }
+            if dstFD >= 0 { close(dstFD) }
+        }
+
+        var stream = FileDataCopyStream(from: srcFD, to: dstFD, size: 4096, path: srcURL.path, isCompressed: true)
+        MigrationExecution.$externalCancellationCheck.withValue({ true }) {
+            #expect(throws: CancellationError.self) {
+                _ = try stream.copyNextChunk()
+            }
+            #expect(throws: CancellationError.self) {
+                _ = try ResourceForkStream.digest(of: Data(repeating: 0x55, count: 4096))
+            }
+        }
+    }
+
     private func fixture() throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("DataTransferProgress-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         try Data(repeating: 0x61, count: 2_097_152).write(to: root.appendingPathComponent("payload"))
         try Data().write(to: root.appendingPathComponent("empty"))
         return root
+    }
+
+    @Test func smoothedCopyETAGatesOnThreeSecondsActivityAndResetsOnStageChange() {
+        let clock = ProgressClock()
+        let progress = DataTransferProgress(clock: { clock.now })
+        let total: Int64 = 1_000_000_000
+
+        // Start copying: before 3 seconds elapsed, ETA stays hidden.
+        progress.update(.init(copiedBytes: 0, totalBytes: total, currentFile: "a"))
+        clock.advance(1.0)
+        progress.update(.init(copiedBytes: 100_000_000, totalBytes: total, currentFile: "a"))
+        #expect(progress.snapshot().estimatedCopyRemainingSeconds == nil)
+
+        clock.advance(1.0)
+        progress.update(.init(copiedBytes: 200_000_000, totalBytes: total, currentFile: "b"))
+        #expect(progress.snapshot().estimatedCopyRemainingSeconds == nil)
+
+        // At 3 seconds with consistent 100 MB/s throughput, ETA becomes visible (~7s remaining).
+        clock.advance(1.0)
+        progress.update(.init(copiedBytes: 300_000_000, totalBytes: total, currentFile: "c"))
+        let firstETA = progress.snapshot().estimatedCopyRemainingSeconds
+        #expect(firstETA != nil)
+        if let firstETA {
+            #expect(firstETA > 5 && firstETA < 9)
+        }
+
+        // Smooths sudden spike instead of jumping wildly.
+        clock.advance(1.0)
+        progress.update(.init(copiedBytes: 500_000_000, totalBytes: total, currentFile: "d"))
+        let smoothedRate = progress.snapshot().smoothedCopyBytesPerSecond ?? 0
+        #expect(smoothedRate > 110_000_000 && smoothedRate < 150_000_000)
+
+        // Hidden after 3s of no progress activity.
+        clock.advance(3.1)
+        #expect(progress.snapshot().estimatedCopyRemainingSeconds == nil)
+
+        // Resets on stage transition.
+        progress.begin(.verifying)
+        #expect(progress.snapshot().smoothedCopyBytesPerSecond == nil)
+        #expect(progress.snapshot().estimatedCopyRemainingSeconds == nil)
+    }
+
+    @Test func formatEstimatedRemainingUsesExpectedBuckets() {
+        let previous = LanguageManager.shared.language
+        defer { LanguageManager.shared.language = previous }
+        LanguageManager.shared.language = "zh-Hans"
+
+        #expect(DataTransferProgress.formatEstimatedRemaining(25) == "复制阶段预计剩余不足 1 分钟")
+        #expect(DataTransferProgress.formatEstimatedRemaining(180) == "复制阶段预计剩余约 3 分钟")
+        #expect(DataTransferProgress.formatEstimatedRemaining(7_200) == "复制阶段预计剩余约 2 小时")
+        #expect(DataTransferProgress.formatEstimatedRemaining(8_100) == "复制阶段预计剩余约 2 小时 15 分钟")
+        #expect(DataTransferProgress.formatEstimatedRemaining(90_000) == "复制阶段预计剩余超过 24 小时")
     }
 }
 

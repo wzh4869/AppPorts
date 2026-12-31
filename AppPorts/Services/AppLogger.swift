@@ -914,68 +914,127 @@ final class AppLogger: @unchecked Sendable {
         return info
     }
     
+    struct ParsedDiskInfo: Equatable, Sendable {
+        let deviceLocation: String?
+        let mediaName: String?
+        let blockSize: Int?
+        let busProtocol: String?
+        let solidState: Bool?
+        let volumeUUID: String?
+        let deviceIdentifier: String?
+        let parentWholeDisk: String?
+        let physicalStore: String?
+
+        var logDetails: [(String, String)] {
+            var info: [(String, String)] = []
+            if let deviceLocation {
+                info.append(("device_location", deviceLocation))
+            } else if let mediaName {
+                info.append(("media_name", mediaName))
+            }
+            if let blockSize {
+                info.append(("block_size", String(format: "%d Bytes", blockSize)))
+            }
+            if let busProtocol {
+                info.append(("bus_protocol", busProtocol))
+            }
+            if let solidState {
+                info.append(("solid_state", solidState ? "true" : "false"))
+            }
+            if let volumeUUID {
+                info.append(("volume_uuid", volumeUUID))
+            }
+            return info
+        }
+
+        /// 生成 `system_profiler` 匹配关键词，包含卷名、分区及对应的物理整盘标识（如 disk4s2 → disk4）。
+        func searchIdentifiers(volumeName: String) -> [String] {
+            var terms: [String] = []
+            func appendUnique(_ value: String?) {
+                guard let value, !value.isEmpty, !terms.contains(value) else { return }
+                terms.append(value)
+            }
+            appendUnique(volumeName)
+            appendUnique(deviceIdentifier)
+            appendUnique(parentWholeDisk)
+            appendUnique(physicalStore)
+            if let physicalStore, let whole = Self.wholeDiskIdentifier(from: physicalStore) {
+                appendUnique(whole)
+            }
+            if let deviceIdentifier, let whole = Self.wholeDiskIdentifier(from: deviceIdentifier) {
+                appendUnique(whole)
+            }
+            return terms
+        }
+
+        static func wholeDiskIdentifier(from identifier: String) -> String? {
+            guard let range = identifier.range(of: #"^disk[0-9]+"#, options: .regularExpression) else { return nil }
+            let whole = String(identifier[range])
+            return whole == identifier ? nil : whole
+        }
+    }
+
+    nonisolated static func diskutilTargetPath(for url: URL) -> String {
+        DiskUtility.mountedVolumePath(containing: url) ?? url.standardizedFileURL.path
+    }
+
+    nonisolated static func parseDiskInfoPlist(_ plist: [String: Any]) -> ParsedDiskInfo {
+        let physicalStore: String?
+        if let stores = plist["APFSPhysicalStores"] as? [[String: Any]],
+           let firstStore = stores.first {
+            physicalStore = (firstStore["APFSPhysicalStore"] as? String)
+                ?? (firstStore["DeviceIdentifier"] as? String)
+        } else {
+            physicalStore = nil
+        }
+        return ParsedDiskInfo(
+            deviceLocation: plist["DeviceLocation"] as? String,
+            mediaName: plist["MediaName"] as? String,
+            blockSize: plist["DeviceBlockSize"] as? Int,
+            busProtocol: plist["BusProtocol"] as? String,
+            solidState: plist["SolidState"] as? Bool,
+            volumeUUID: plist["VolumeUUID"] as? String,
+            deviceIdentifier: plist["DeviceIdentifier"] as? String,
+            parentWholeDisk: plist["ParentWholeDisk"] as? String,
+            physicalStore: physicalStore
+        )
+    }
+
     nonisolated private func getDiskInterfaceInfo(at url: URL) -> [(String, String)] {
         var info: [(String, String)] = []
-        
-        // 1. 使用 diskutil info -plist 获取基础信息
-        var diskName = ""
-        var physicalStore = ""
-        
+        var parsedInfo: ParsedDiskInfo?
+
+        // 1. 使用所在卷挂载点查询 diskutil info -plist，避免传入子目录失败；
+        //    放宽超时到 10s，兼容休眠唤醒较慢的外置机械硬盘。
+        let targetPath = Self.diskutilTargetPath(for: url)
         do {
             let data = try Self.runDiagnosticCommand(
                 executableURL: URL(fileURLWithPath: "/usr/sbin/diskutil"),
-                arguments: ["info", "-plist", url.path]
+                arguments: ["info", "-plist", targetPath],
+                timeout: 10
             )
             if let plist = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] {
-                
-                // 提取基本信息
-                if let location = plist["DeviceLocation"] as? String {
-                    info.append(("device_location", location))
-                } else if let mediaName = plist["MediaName"] as? String {
-                    info.append(("media_name", mediaName))
-                }
-                
-                if let blockSize = plist["DeviceBlockSize"] as? Int {
-                    info.append(("block_size", String(format: "%d Bytes", blockSize)))
-                }
-                
-                if let protocolName = plist["BusProtocol"] as? String {
-                    info.append(("bus_protocol", protocolName))
-                }
-                
-                if let uuid = plist["VolumeUUID"] as? String {
-                    info.append(("volume_uuid", uuid))
-                }
-                
-                if let deviceIdentifier = plist["DeviceIdentifier"] as? String {
-                    diskName = deviceIdentifier
-                }
-                
-                // APFS 容器处理：获取物理存储标识符
-                if let parent = plist["APFSPhysicalStores"] as? [[String: Any]],
-                   let firstStore = parent.first,
-                   let storeIdentifier = firstStore["DeviceIdentifier"] as? String {
-                    physicalStore = storeIdentifier
-                } else if plist["Partitions"] != nil {
-                    // HFS+ 分区不需要额外处理物理存储
-                }
+                let parsed = Self.parseDiskInfoPlist(plist)
+                parsedInfo = parsed
+                info.append(contentsOf: parsed.logDetails)
             }
         } catch {
             info.append(("diskutil_error", error.localizedDescription))
         }
-        
+
         // 2. 使用 system_profiler 获取更详细的速率信息
-        // 我们会尝试使用卷名称、设备标识符 (diskX) 和物理存储标识符
         let volumeName = (try? url.resourceValues(forKeys: [.volumeNameKey]))?.volumeName ?? ""
-        let speedInfo = getConnectionSpeedInfo(volumeName: volumeName, diskIdentifier: diskName, physicalStore: physicalStore)
+        let searchTerms = parsedInfo?.searchIdentifiers(volumeName: volumeName)
+            ?? (volumeName.isEmpty ? [] : [volumeName])
+        let speedInfo = getConnectionSpeedInfo(searchTerms: searchTerms)
         info.append(contentsOf: speedInfo)
-        
+
         return info
     }
-    
-    nonisolated private func getConnectionSpeedInfo(volumeName: String, diskIdentifier: String, physicalStore: String) -> [(String, String)] {
+
+    nonisolated private func getConnectionSpeedInfo(searchTerms: [String]) -> [(String, String)] {
         var info: [(String, String)] = []
-        let searchTerms = [volumeName, diskIdentifier, physicalStore].filter { !$0.isEmpty }
+        let searchTerms = searchTerms.filter { !$0.isEmpty }
         
         // 用于避免重复添加
         var foundSpeed = false
@@ -1024,10 +1083,21 @@ final class AppLogger: @unchecked Sendable {
         return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
     }
 
-    enum DiagnosticCommandError: Error, Equatable {
+    enum DiagnosticCommandError: Error, LocalizedError, Equatable {
         case timedOut
         case outputLimitExceeded
         case unsuccessfulExit(Int32)
+
+        var errorDescription: String? {
+            switch self {
+            case .timedOut:
+                return "diagnostic command timed out"
+            case .outputLimitExceeded:
+                return "diagnostic command output limit exceeded"
+            case .unsuccessfulExit(let status):
+                return "diagnostic command exited with status \(status)"
+            }
+        }
     }
 
     /// 持续排空 stdout；即使子进程不退出或不关闭管道，也会在期限内返回。
@@ -1135,7 +1205,7 @@ final class AppLogger: @unchecked Sendable {
                     }
                     // Check bsd name of media
                     if let bsdName = mediaItem["bsd_name"] as? String {
-                         if searchTerms.contains(where: { bsdName.localizedCaseInsensitiveContains($0) }) {
+                         if searchTerms.contains(where: { bsdName.caseInsensitiveCompare($0) == .orderedSame }) {
                              mediaMatch = true
                          }
                     }
@@ -1145,7 +1215,7 @@ final class AppLogger: @unchecked Sendable {
             // Check direct match on device name or disk identifier
             let directMatch = searchTerms.contains { term in
                 return deviceName.localizedCaseInsensitiveContains(term) ||
-                       deviceBSDName.localizedCaseInsensitiveContains(term)
+                       deviceBSDName.caseInsensitiveCompare(term) == .orderedSame
             }
             
             if mediaMatch || directMatch {

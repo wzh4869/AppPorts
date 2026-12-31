@@ -153,7 +153,15 @@ enum SparseBundleRecoveryAdvisor {
             if volume.isEncrypted, let passphraseProvider {
                 passphrase = try passphraseProvider.passphrase(forVolumeUUID: record.volumeUUID, interactive: true)
             }
-            let attached = try await engine.attach(volume, passphrase: passphrase)
+            let attached: AttachedBackingVolume
+            do {
+                attached = try await engine.attach(volume, passphrase: passphrase)
+            } catch BackingVolumeError.passphraseRequired {
+                if volume.isEncrypted, passphrase != nil {
+                    passphraseProvider?.removePassphrase(forVolumeUUID: record.volumeUUID)
+                }
+                throw BackingVolumeError.passphraseRequired(volumeUUID: record.volumeUUID)
+            }
             let report = try await engine.repair(volume, device: attached.volumeDevice)
             if attached.wasAlreadyAttached == false {
                 try await engine.detach(volume, force: false)

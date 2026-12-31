@@ -136,7 +136,29 @@ final class ToolDirectorySizeCacheStore: @unchecked Sendable {
         let sourcePath: String
         let targetPath: String
         let bytes: Int64
+        let allocatedBytes: Int64?
         let measuredAt: Date
+
+        /// 旧版本缓存未记录物理占盘字节数；仅当逻辑体积达到占盘副标展示阈值（64 MiB）时才需触发一次补扫。
+        var needsAllocatedBytesBackfill: Bool {
+            allocatedBytes == nil && bytes >= DirectorySizeDisplay.minimumAbsoluteDifferenceBytes
+        }
+
+        init(
+            identity: String,
+            sourcePath: String,
+            targetPath: String,
+            bytes: Int64,
+            allocatedBytes: Int64? = nil,
+            measuredAt: Date
+        ) {
+            self.identity = identity
+            self.sourcePath = sourcePath
+            self.targetPath = targetPath
+            self.bytes = bytes
+            self.allocatedBytes = allocatedBytes
+            self.measuredAt = measuredAt
+        }
     }
 
     struct Snapshot: Codable, Sendable {

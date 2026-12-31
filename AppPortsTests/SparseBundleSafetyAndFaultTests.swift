@@ -1,4 +1,6 @@
 import Foundation
+import LocalAuthentication
+import Security
 import Testing
 @testable import AppPorts
 
@@ -59,6 +61,14 @@ struct SparseBundleSafetyAndFaultTests {
         try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
         for url in [
             home,
+            URL(fileURLWithPath: "/"),
+            URL(fileURLWithPath: "/Applications"),
+            URL(fileURLWithPath: "/Library"),
+            URL(fileURLWithPath: "/System"),
+            URL(fileURLWithPath: "/usr"),
+            URL(fileURLWithPath: "/etc"),
+            URL(fileURLWithPath: "/var"),
+            URL(fileURLWithPath: "/tmp"),
             URL(fileURLWithPath: "/Applications/Utilities"),
             URL(fileURLWithPath: "/Library/Caches"),
             URL(fileURLWithPath: "/private/var/folders"),
@@ -186,6 +196,146 @@ struct SparseBundleSafetyAndFaultTests {
             try SparseBundleEncryptionService.generatePassphrase(byteCount: 0)
         }
         try APFSVolumeEncryption.validate(first)
+    }
+
+    @Test("Legacy keychain save deletes and re-adds duplicates to refresh binary ACL without updating stale ACLs")
+    func legacyKeychainSaveRefreshesACLOnDuplicate() throws {
+        final class Recorder: @unchecked Sendable {
+            let lock = NSLock()
+            var events: [String] = []
+            var deleteHadNonInteractiveContext = false
+            var addAttempts = 0
+        }
+        let recorder = Recorder()
+        let operations = LegacyKeychainAccess.Operations(
+            add: { _ in
+                recorder.lock.withLock {
+                    recorder.addAttempts += 1
+                    recorder.events.append("add#\(recorder.addAttempts)")
+                    return recorder.addAttempts == 1 ? errSecDuplicateItem : errSecSuccess
+                }
+            },
+            delete: { query in
+                recorder.lock.withLock {
+                    recorder.events.append("delete")
+                    if let ctx = query[kSecUseAuthenticationContext as String] as? LAContext {
+                        recorder.deleteHadNonInteractiveContext = ctx.interactionNotAllowed
+                    }
+                    return errSecSuccess
+                }
+            },
+            update: { _, _ in
+                recorder.lock.withLock { recorder.events.append("update") }
+                return errSecSuccess
+            }
+        )
+
+        try APFSVolumeEncryption.save(
+            APFSVolumeEncryption.Credentials(passphrase: "fresh-secret", saveToKeychain: true),
+            for: "11111111-2222-3333-4444-555555555555",
+            operations: operations
+        )
+        #expect(recorder.events == ["add#1", "delete", "add#2"])
+        #expect(recorder.deleteHadNonInteractiveContext)
+        APFSVolumeEncryption.forgetTransientPassphrase(for: "11111111-2222-3333-4444-555555555555")
+    }
+
+    @Test("Legacy keychain save falls back to update only when non-interactive delete cannot remove the duplicate")
+    func legacyKeychainSaveFallsBackToUpdateWhenDeleteFails() throws {
+        final class Recorder: @unchecked Sendable {
+            let lock = NSLock()
+            var events: [String] = []
+        }
+        let recorder = Recorder()
+        let operations = LegacyKeychainAccess.Operations(
+            add: { _ in
+                recorder.lock.withLock { recorder.events.append("add") }
+                return errSecDuplicateItem
+            },
+            delete: { _ in
+                recorder.lock.withLock { recorder.events.append("delete") }
+                return errSecInteractionNotAllowed
+            },
+            update: { _, _ in
+                recorder.lock.withLock { recorder.events.append("update") }
+                return errSecSuccess
+            }
+        )
+        let service = SparseBundleEncryptionService(
+            serviceName: "track-g-tests-fallback",
+            inMemory: false,
+            keychainOperations: operations
+        )
+        try service.savePassphrase("fallback-secret", forVolumeUUID: "66666666-7777-8888-9999-AAAAAAAAAAAA", saveToKeychain: true)
+        #expect(recorder.events == ["add", "delete", "update"])
+    }
+
+    @Test("LegacyKeychainAccess suppresses macOS SecKeychain user interaction during the scoped call and restores prior state")
+    func legacyKeychainAccessSuppressesAndRestoresUserInteraction() {
+        let before = LegacyKeychainAccess.currentUserInteractionAllowed()
+        #expect(before != nil)
+        var inside: Bool?
+        LegacyKeychainAccess.withUserInteractionSuppressed {
+            inside = LegacyKeychainAccess.currentUserInteractionAllowed()
+        }
+        let after = LegacyKeychainAccess.currentUserInteractionAllowed()
+        #expect(inside == false)
+        #expect(after == before)
+    }
+
+    @Test("Batch APFS unlock unlocks matching locked and unlocked volumes, skips mismatched siblings, and throws when none match")
+    func batchAPFSUnlockMatchesSiblingsAndThrowsWhenNoneMatch() async throws {
+        let lockedA = "AAAA-1111"
+        let unlockedB = "BBBB-2222"
+        let wrongPassC = "CCCC-3333"
+        let offlineD = "DDDD-4444"
+        var unlockedCalls: [String] = []
+        var verifiedCalls: [String] = []
+        var savedUUIDs: [String] = []
+
+        let infos: [String: DiskUtility.VolumeInfo] = [
+            lockedA: .init(deviceIdentifier: "disk5s1", volumeUUID: lockedA, volumeName: "A",
+                           filesystemType: "apfs", apfsContainerReference: "disk5", mountPoint: nil,
+                           isEncrypted: true, isLocked: true),
+            unlockedB: .init(deviceIdentifier: "disk5s2", volumeUUID: unlockedB, volumeName: "B",
+                             filesystemType: "apfs", apfsContainerReference: "disk5", mountPoint: nil,
+                             isEncrypted: true, isLocked: false),
+            wrongPassC: .init(deviceIdentifier: "disk5s3", volumeUUID: wrongPassC, volumeName: "C",
+                              filesystemType: "apfs", apfsContainerReference: "disk5", mountPoint: nil,
+                              isEncrypted: true, isLocked: true)
+        ]
+
+        let creds = APFSVolumeEncryption.Credentials(passphrase: "shared-secret", saveToKeychain: true)
+        let matched = try await APFSVolumeEncryption.unlockMatchingVolumes(
+            volumeUUIDs: [lockedA, lockedA.lowercased(), unlockedB, wrongPassC, offlineD],
+            credentials: creds,
+            fetchInfo: { infos[$0.uppercased()] },
+            unlock: { uuid, _ in
+                if uuid.uppercased() == wrongPassC { throw APFSVolumeEncryption.Failure.commandFailed }
+                unlockedCalls.append(uuid.uppercased())
+            },
+            verify: { uuid, _ in
+                verifiedCalls.append(uuid.uppercased())
+            },
+            save: { _, uuid in
+                savedUUIDs.append(uuid.uppercased())
+            }
+        )
+        #expect(matched.map { $0.uppercased() } == [lockedA, unlockedB])
+        #expect(unlockedCalls == [lockedA])
+        #expect(verifiedCalls == [unlockedB])
+        #expect(savedUUIDs == [lockedA, unlockedB])
+
+        await #expect(throws: APFSVolumeEncryption.Failure.self) {
+            _ = try await APFSVolumeEncryption.unlockMatchingVolumes(
+                volumeUUIDs: [wrongPassC, offlineD],
+                credentials: creds,
+                fetchInfo: { infos[$0.uppercased()] },
+                unlock: { _, _ in throw APFSVolumeEncryption.Failure.commandFailed },
+                verify: { _, _ in throw APFSVolumeEncryption.Failure.commandFailed },
+                save: { _, _ in }
+            )
+        }
     }
 
     // MARK: 恢复建议
@@ -412,6 +562,45 @@ struct SparseBundleSafetyAndFaultTests {
         f.ejected.expect([URL(fileURLWithPath: "/Volumes/USB")])
     }
 
+    @Test("Ejecting preserves pre-existing unmounted dirty or maintenance health states")
+    func ejectPreservesUnmountedDirtyAndMaintenanceHealth() async throws {
+        let f = try EjectFixture(); defer { f.remove() }
+        let dirtyMount = f.root.appendingPathComponent("dirty-container")
+        let maintenanceMount = f.root.appendingPathComponent("maintenance-container")
+        let cleanMount = f.root.appendingPathComponent("clean-container")
+        let poolID = UUID()
+        let poolImage = "/Volumes/USB/AppPorts/AppPortsPool-1.sparsebundle"
+        try f.store.upsertPool(BackingPoolRecord(
+            id: poolID,
+            poolIndex: 1,
+            imagePath: poolImage,
+            imageRelativePath: "AppPorts/AppPortsPool-1.sparsebundle",
+            backingVolumeUUID: Self.diskUUID,
+            volumeUUIDs: ["VOL-DIRTY", "VOL-CLEAN"],
+            estimatedLogicalBytes: 0,
+            healthState: .dirty
+        ))
+        var dirtyRecord = f.record(volumeUUID: "VOL-DIRTY", imageHealth: .dirty, mountPoint: dirtyMount, imagePath: poolImage)
+        dirtyRecord.poolID = poolID
+        var cleanRecord = f.record(volumeUUID: "VOL-CLEAN", imageHealth: .dirty, mountPoint: cleanMount, imagePath: poolImage)
+        cleanRecord.poolID = poolID
+        let maintenanceRecord = f.record(volumeUUID: "VOL-MAINT", imageHealth: .maintenance, mountPoint: maintenanceMount,
+                                         imagePath: "/Volumes/USB/AppPorts/Maint.sparsebundle")
+        try f.store.upsert(dirtyRecord)
+        try f.store.upsert(cleanRecord)
+        try f.store.upsert(maintenanceRecord)
+        // Only VOL-CLEAN was actively mounted; VOL-DIRTY and VOL-MAINT were already unmounted with fault states.
+        f.mountState.mount(cleanMount)
+
+        _ = try await f.service().request(at: URL(fileURLWithPath: "/Volumes/USB"))
+
+        let byUUID = Dictionary(uniqueKeysWithValues: try f.store.recordsStrict().map { ($0.volumeUUID, $0.imageHealth) })
+        #expect(byUUID["VOL-CLEAN"] == .clean)
+        #expect(byUUID["VOL-DIRTY"] == .dirty)
+        #expect(byUUID["VOL-MAINT"] == .maintenance)
+        #expect(try f.store.pool(id: poolID)?.healthState == .dirty)
+    }
+
     @Test("An app still writing to an image volume stops the eject before anything changes")
     func ejectStopsWhenWriterIsActive() async throws {
         let f = try EjectFixture(); defer { f.remove() }
@@ -582,6 +771,202 @@ struct SparseBundleSafetyAndFaultTests {
         #expect(lsofCalls.first?.arguments == ["-nP", "-F", "pc", "+f", "--", expectedPath])
         #expect(lsofCalls.first?.arguments.contains(DiskEjectionController.standardizedPath(unmounted.path)) == false)
         #expect(lsofCalls.first?.arguments.contains(DiskEjectionController.standardizedPath(otherMounted.path)) == false)
+    }
+
+    @Test("Provisioning a new subvolume in an already-attached shared pool never detaches the pool")
+    func provisionPoolSubvolumeKeepsAlreadyAttachedPoolAttached() async throws {
+        let root = try makeHome()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let drive = root.appendingPathComponent("Drive", isDirectory: true)
+        let bundle = drive.appendingPathComponent("AppPorts Volumes/AppPortsPool-1.sparsebundle", isDirectory: true)
+        try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+        try Data("info".utf8).write(to: bundle.appendingPathComponent("Info.plist"))
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let poolID = UUID()
+        let existingUUID = UUID().uuidString.uppercased()
+        let addedUUID = UUID().uuidString.uppercased()
+        try store.upsertPool(BackingPoolRecord(
+            id: poolID,
+            poolIndex: 1,
+            imagePath: bundle.path,
+            imageRelativePath: "AppPorts Volumes/AppPortsPool-1.sparsebundle",
+            volumeUUIDs: [existingUUID],
+            estimatedLogicalBytes: 1024,
+            healthState: .clean
+        ))
+
+        let runner = AttachedPoolProvisionRunner(bundlePath: bundle.path, addedVolumeUUID: addedUUID)
+        let disk = DiskUtility(runner: runner, commandTimeout: 5, administratorRunner: nil)
+        let backend = SparseBundleBackend(store: store, disk: disk, runner: runner, commandTimeout: 5)
+        let provisioned = try await backend.provision(BackingProvisionRequest(
+            operationID: UUID(),
+            volumeName: "AppPorts-SecondApp",
+            dataBytes: 2048,
+            strategy: .sharedPoolSparseBundle,
+            destination: drive
+        ))
+
+        #expect(provisioned.volumeUUID == addedUUID)
+        #expect(provisioned.poolID == poolID)
+        #expect(runner.detachCallCount == 0)
+    }
+
+    @Test("Idle sparsebundle compact guards all pool members and marks every member dirty on failure")
+    func idleCompactGuardsAllPoolMembersAndMarksAllDirtyOnFailure() async throws {
+        let root = try makeHome()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let poolID = UUID()
+        let imagePath = root.appendingPathComponent("AppPortsPool-1.sparsebundle").path
+        let mountA = root.appendingPathComponent("MountA", isDirectory: true)
+        let mountB = root.appendingPathComponent("MountB", isDirectory: true)
+        try FileManager.default.createDirectory(at: mountA, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: mountB, withIntermediateDirectories: true)
+
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        try store.upsertPool(BackingPoolRecord(
+            id: poolID,
+            poolIndex: 1,
+            imagePath: imagePath,
+            volumeUUIDs: ["POOL-VOL-A", "POOL-VOL-B"],
+            estimatedLogicalBytes: 200_000_000,
+            lastKnownLogicalUsedBytes: 200_000_000,
+            healthState: .clean
+        ))
+        try store.upsert(sparseRecord(volumeUUID: "POOL-VOL-A", mountPoint: mountA.path, imagePath: imagePath, imageHealth: .clean, poolID: poolID))
+        try store.upsert(sparseRecord(volumeUUID: "POOL-VOL-B", mountPoint: mountB.path, imagePath: imagePath, imageHealth: .clean, poolID: poolID))
+
+        let engine = FailingReclaimPoolEngine()
+        let lockURL = root.appendingPathComponent("operation.lock")
+
+        // 1. Sibling member B is mounted -> skip compact completely.
+        let skippedReports = await OperationMaintenance.runIdleSparseBundleCompactIfNeeded(
+            store: store,
+            engine: engine,
+            lock: OperationLock(fileURL: lockURL, writerAdmissionCheck: {}),
+            isMountPoint: { $0.standardizedFileURL.path == mountB.standardizedFileURL.path }
+        )
+        #expect(skippedReports.isEmpty)
+        #expect(engine.reclaimAttempts == 0)
+
+        // 2. Both unmounted, reclaim fails -> BOTH members and pool are marked `.dirty`.
+        let failedReports = await OperationMaintenance.runIdleSparseBundleCompactIfNeeded(
+            store: store,
+            engine: engine,
+            lock: OperationLock(fileURL: lockURL, writerAdmissionCheck: {}),
+            isMountPoint: { _ in false }
+        )
+        #expect(failedReports.isEmpty)
+        #expect(engine.reclaimAttempts == 1)
+        let healthByUUID = Dictionary(uniqueKeysWithValues: try store.recordsStrict().map { ($0.volumeUUID, $0.imageHealth) })
+        #expect(healthByUUID["POOL-VOL-A"] == .dirty)
+        #expect(healthByUUID["POOL-VOL-B"] == .dirty)
+        #expect(try store.pool(id: poolID)?.healthState == .dirty)
+    }
+
+    private final class AttachedPoolProvisionRunner: ShellCommandRunning, @unchecked Sendable {
+        let bundlePath: String
+        let addedVolumeUUID: String
+        private let lock = NSLock()
+        private(set) var detachCallCount = 0
+
+        init(bundlePath: String, addedVolumeUUID: String) {
+            self.bundlePath = bundlePath
+            self.addedVolumeUUID = addedVolumeUUID
+        }
+
+        func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+            if executable.hasSuffix("hdiutil") {
+                if arguments == ["info", "-plist"] {
+                    let plist: [String: Any] = [
+                        "images": [[
+                            "image-path": bundlePath,
+                            "system-entities": [
+                                ["dev-entry": "/dev/disk19", "content-hint": "GUID_partition_scheme"],
+                                ["dev-entry": "/dev/disk19s1", "content-hint": "Apple_APFS"],
+                                ["dev-entry": "/dev/disk20s1", "content-hint": "41504653-0000-11AA-AA11-00306543ECAC"]
+                            ]
+                        ]]
+                    ]
+                    let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+                    return ShellCommandResult(status: 0, standardOutput: data, standardError: Data(), timedOut: false)
+                }
+                if arguments.first == "detach" {
+                    lock.withLock { detachCallCount += 1 }
+                    return ShellCommandResult(status: 0, standardOutput: Data(), standardError: Data(), timedOut: false)
+                }
+            }
+            if executable.hasSuffix("diskutil") {
+                if arguments.prefix(2) == ["info", "-plist"] {
+                    let target = arguments.last ?? ""
+                    let plist: [String: Any]
+                    if target == "disk20s2" || target == addedVolumeUUID {
+                        plist = [
+                            "DeviceIdentifier": "disk20s2",
+                            "VolumeUUID": addedVolumeUUID,
+                            "VolumeName": "AppPorts-SecondApp",
+                            "FilesystemType": "apfs",
+                            "APFSContainerReference": "disk20"
+                        ]
+                    } else {
+                        plist = [
+                            "DeviceIdentifier": "disk20s1",
+                            "VolumeUUID": "EXISTING-UUID",
+                            "VolumeName": "AppPorts-FirstApp",
+                            "FilesystemType": "apfs",
+                            "APFSContainerReference": "disk20"
+                        ]
+                    }
+                    let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+                    return ShellCommandResult(status: 0, standardOutput: data, standardError: Data(), timedOut: false)
+                }
+                if arguments.prefix(2) == ["apfs", "addVolume"] {
+                    let out = "Created new APFS Volume disk20s2\n"
+                    return ShellCommandResult(status: 0, standardOutput: Data(out.utf8), standardError: Data(), timedOut: false)
+                }
+            }
+            return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data("unexpected".utf8), timedOut: false)
+        }
+    }
+
+    private final class FailingReclaimPoolEngine: BackingVolumeEngine, @unchecked Sendable {
+        let kind = BackingEngineKind.sparseBundle
+        private let lock = NSLock()
+        private var attempts = 0
+        var reclaimAttempts: Int { lock.withLock { attempts } }
+
+        func provision(_ request: BackingProvisionRequest) async throws -> ProvisionedBackingVolume {
+            throw BackingVolumeError.unsupportedStrategy(request.strategy)
+        }
+        func attach(_ volume: ProvisionedBackingVolume, passphrase: String?) async throws -> AttachedBackingVolume {
+            throw BackingVolumeError.commandFailed("unused")
+        }
+        func verifyBeforeMount(_ volume: ProvisionedBackingVolume, device: String) async throws -> BackingHealthReport {
+            BackingHealthReport(status: .clean, toolUsed: "fsck_apfs", summary: "")
+        }
+        func mount(_ volume: ProvisionedBackingVolume, at mountPoint: URL, requireOwnership: Bool) async throws {}
+        func unmount(at mountPoint: URL, force: Bool) async throws {}
+        func detach(_ volume: ProvisionedBackingVolume, force: Bool) async throws {}
+        func release(
+            _ volume: ProvisionedBackingVolume,
+            requireUnmounted: Bool,
+            evidence: DiskUtility.DeletionAuthorizationEvidence?,
+            beforeRelease: @escaping @Sendable () throws -> Void
+        ) async throws {}
+        func evaluateCompactNeed(_ volume: ProvisionedBackingVolume, logicalUsedBytes: Int64) async throws -> CompactEvaluation {
+            CompactEvaluation(logicalUsedBytes: logicalUsedBytes, bandsPhysicalBytes: logicalUsedBytes + 3 * 1024 * 1024 * 1024)
+        }
+        func reclaim(
+            _ volume: ProvisionedBackingVolume,
+            passphrase: String?,
+            progress: (@Sendable (Int64, Int64) -> Void)?
+        ) async throws -> BackingReclaimReport {
+            lock.withLock { attempts += 1 }
+            throw BackingVolumeError.commandFailed("compact interrupted")
+        }
+        func repair(_ volume: ProvisionedBackingVolume, device: String) async throws -> BackingHealthReport {
+            BackingHealthReport(status: .clean, toolUsed: "fsck_apfs", summary: "")
+        }
     }
 
     // MARK: 辅助
@@ -829,6 +1214,272 @@ struct SparseBundleSafetyAndFaultTests {
         func passphrase(forVolumeUUID uuid: String, interactive: Bool) throws -> String? { "secret" }
         func savePassphrase(_ passphrase: String, forVolumeUUID uuid: String, saveToKeychain: Bool) throws {}
         func removePassphrase(forVolumeUUID uuid: String) {}
+    }
+
+    @Test("Wrong passphrase on encrypted sparsebundle attach throws passphraseRequired and evicts stored passphrase")
+    func wrongPassphraseThrowsPassphraseRequiredAndEvictsStoredPassphrase() async throws {
+        let root = try makeHome()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let bundle = root.appendingPathComponent("AppPorts-Secret.sparsebundle", isDirectory: true)
+        try FileManager.default.createDirectory(at: bundle, withIntermediateDirectories: true)
+        try Data("ok".utf8).write(to: bundle.appendingPathComponent("Info.plist"))
+        let mountPoint = root.appendingPathComponent("Library/Containers/com.example.secret/Data/Documents/Payload", isDirectory: true)
+        try FileManager.default.createDirectory(at: mountPoint, withIntermediateDirectories: true)
+
+        let volumeUUID = "ENC-VOL-UUID-1234"
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let record = ContainerMountRecord(
+            appName: "Secret",
+            bundleIdentifier: "com.example.secret",
+            dataDirType: DataDirType.containers.rawValue,
+            mountPointPath: mountPoint.path,
+            volumeUUID: volumeUUID,
+            volumeName: "AppPorts-Secret",
+            externalRootPath: root.path,
+            isEncrypted: true,
+            backingEngine: .sparseBundle,
+            imagePath: bundle.path,
+            imageHealth: .clean
+        )
+        try store.upsert(record)
+
+        // 1. Authentication failure classifies as `.passphraseRequired(volumeUUID:)` instead of `.commandFailed`.
+        let authFailRunner = HdiutilErrorRunner(stderr: "hdiutil: attach failed - Authentication error\n")
+        let backend = SparseBundleBackend(
+            store: store,
+            disk: DiskUtility(runner: authFailRunner, commandTimeout: 5, administratorRunner: nil),
+            runner: authFailRunner,
+            commandTimeout: 5
+        )
+        do {
+            _ = try await backend.attach(record.provisionedBackingVolume, passphrase: "wrong-password-123")
+            Issue.record("Expected passphraseRequired on hdiutil authentication failure")
+        } catch BackingVolumeError.passphraseRequired(let reportedUUID) {
+            #expect(reportedUUID == volumeUUID)
+        }
+
+        // 2. Non-authentication failure (e.g. Resource busy) stays `.commandFailed` so valid passphrases are not evicted.
+        let busyRunner = HdiutilErrorRunner(stderr: "hdiutil: attach failed - Resource busy\n")
+        let busyBackend = SparseBundleBackend(
+            store: store,
+            disk: DiskUtility(runner: busyRunner, commandTimeout: 5, administratorRunner: nil),
+            runner: busyRunner,
+            commandTimeout: 5
+        )
+        do {
+            _ = try await busyBackend.attach(record.provisionedBackingVolume, passphrase: "valid-password-123")
+            Issue.record("Expected commandFailed on non-authentication failure")
+        } catch BackingVolumeError.commandFailed {
+            // Expected
+        }
+
+        // 3. ContainerVolumeMigrator.mount evicts the bad stored passphrase and records remount intervention.
+        let passphrases = SparseBundleEncryptionService(inMemory: true)
+        try passphrases.savePassphrase("wrong-password-123", forVolumeUUID: volumeUUID, saveToKeychain: false)
+        #expect(try passphrases.passphrase(forVolumeUUID: volumeUUID, interactive: true) == "wrong-password-123")
+
+        let migrator = ContainerVolumeMigrator(
+            disk: DiskUtility(runner: authFailRunner, commandTimeout: 5, administratorRunner: nil),
+            store: store,
+            isMountPoint: { _ in false },
+            homeDirectory: root,
+            sparseBundleEngine: backend,
+            passphraseProvider: passphrases
+        )
+        do {
+            try await migrator.mount(record: record, resumingManualPause: true)
+            Issue.record("Expected passphraseRequired from migrator.mount")
+        } catch BackingVolumeError.passphraseRequired(let reportedUUID) {
+            #expect(reportedUUID == volumeUUID)
+        }
+        #expect(try passphrases.passphrase(forVolumeUUID: volumeUUID, interactive: true) == nil)
+        #expect(try store.remountIntervention(forVolumeUUID: volumeUUID) != nil)
+    }
+
+    @Test("ContainerMountRecord runtime metadata changes do not deadlock restore or automatic rollback")
+    func runtimeMetadataChangesDoNotDeadlockRestoreOrRollback() throws {
+        let root = try makeHome()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let mountPoint = root.appendingPathComponent("Library/Containers/com.example.meta/Data", isDirectory: true)
+        try FileManager.default.createDirectory(at: mountPoint, withIntermediateDirectories: true)
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+
+        let original = ContainerMountRecord(
+            appName: "Meta",
+            bundleIdentifier: "com.example.meta",
+            dataDirType: DataDirType.containers.rawValue,
+            mountPointPath: mountPoint.path,
+            volumeUUID: "VOL-META-1",
+            volumeName: "AppPorts-Meta",
+            externalRootPath: "/Volumes/USB",
+            backingEngine: .sparseBundle,
+            imagePath: "/Volumes/USB/AppPorts Volumes/AppPorts-Meta.sparsebundle",
+            imageRelativePath: "AppPorts Volumes/AppPorts-Meta.sparsebundle",
+            backingVolumeUUID: "DISK-META-1",
+            imageHealth: .clean
+        )
+        try store.upsert(original)
+
+        // Simulate disk rename (`/Volumes/USB 1`), dirty health transition, and logical usage update.
+        try store.updateImagePath("/Volumes/USB 1/AppPorts Volumes/AppPorts-Meta.sparsebundle", forVolumeUUID: original.volumeUUID)
+        try store.updateImageHealth(.dirty, forVolumeUUID: original.volumeUUID)
+        try store.updateLastKnownLogicalUsedBytes(4_096_000, forVolumeUUID: original.volumeUUID)
+        let refreshed = try #require(store.recordsStrict().first)
+        #expect(refreshed != original)
+        #expect(refreshed.matchesIdentity(of: original))
+
+        // Mutating an immutable contract field must still be rejected.
+        var differentDisk = original
+        differentDisk.backingVolumeUUID = "DISK-OTHER"
+        #expect(!refreshed.matchesIdentity(of: differentDisk))
+
+        // `setManuallyUnmounted` accepts the pre-refresh record snapshot.
+        try store.setManuallyUnmounted(true, record: original)
+        try store.setManuallyUnmounted(false, record: original)
+
+        // `beginRestore` succeeds even though `transfer.recoveryMountRecord` captured `original` before relocation.
+        let restoreID = UUID()
+        var restore = DataTransferRecord(
+            operationID: restoreID,
+            mode: .mount,
+            direction: .restore,
+            appName: original.appName,
+            bundleIdentifier: original.bundleIdentifier,
+            dataDirType: original.dataDirType,
+            originalPath: original.mountPointPath,
+            activePath: original.mountPointPath,
+            destinationPath: original.mountPointPath,
+            backupPath: root.appendingPathComponent("recovery-\(restoreID.uuidString)").path,
+            stagingPath: root.appendingPathComponent(".appports-restore-staging-\(restoreID.uuidString)").path,
+            sourceIdentity: DataPathIdentity(volumeUUID: original.volumeUUID)
+        )
+        restore.recoveryMountRecord = original
+        try store.beginTransfer(restore)
+
+        // Automatic rollback preserves the fresher `refreshed` mount metadata instead of failing conflict.
+        try store.finishAutomaticMountRollback(restore, preserving: nil, verifyingFilesystem: {})
+        #expect(try store.recordsStrict().first == refreshed)
+
+        // Starting a fresh restore and calling `beginRestore` removes the refreshed mount cleanly.
+        let restoreID2 = UUID()
+        let resolvedIdentity = try DataPathIdentity.capture(mountPoint)
+        let resolvedSource = DataPathIdentity(
+            device: resolvedIdentity.device ?? 1,
+            inode: resolvedIdentity.inode ?? 1,
+            volumeUUID: original.volumeUUID
+        )
+        var restore2 = DataTransferRecord(
+            operationID: restoreID2,
+            mode: .mount,
+            direction: .restore,
+            appName: original.appName,
+            bundleIdentifier: original.bundleIdentifier,
+            dataDirType: original.dataDirType,
+            originalPath: original.mountPointPath,
+            activePath: original.mountPointPath,
+            destinationPath: original.mountPointPath,
+            backupPath: root.appendingPathComponent("recovery-\(restoreID2.uuidString)").path,
+            stagingPath: root.appendingPathComponent(".appports-restore-staging-\(restoreID2.uuidString)").path,
+            sourceIdentity: resolvedSource
+        )
+        restore2.recoveryMountRecord = original
+        try store.beginTransfer(restore2)
+        restore2.phase = .copying
+        try store.updateTransfer(restore2)
+        restore2.baseline = Data([0x01])
+        restore2.destinationIdentity = resolvedIdentity
+        restore2.backupIdentity = resolvedSource
+        restore2.phase = .verified
+        try store.updateTransfer(restore2)
+        try store.beginRestore(transfer: restore2, removingMount: original)
+        #expect(try store.recordsStrict().isEmpty)
+    }
+
+    @Test("Ejection pause blocks records by backingVolumeUUID and imagePath, and unmounting an already-unmounted sparsebundle re-seals UF_IMMUTABLE")
+    func ejectionPauseBlocksBackingIdentityAndAlreadyUnmountedSparseBundleResealsImmutable() async throws {
+        let root = try makeHome()
+        defer {
+            let mountDir = root.appendingPathComponent("Library/Containers/com.example.seal/Data", isDirectory: true)
+            try? MountPointLease.clearImmutableFlag(at: mountDir)
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: mountDir.path)
+            try? FileManager.default.removeItem(at: root)
+        }
+        let mountPoint = root.appendingPathComponent("Library/Containers/com.example.seal/Data", isDirectory: true)
+        try FileManager.default.createDirectory(at: mountPoint, withIntermediateDirectories: true)
+        try MountPointLease.lockOfflineMountPoint(at: mountPoint, engine: .sparseBundle)
+
+        let volumeUUID = UUID().uuidString.uppercased()
+        let backingUUID = UUID().uuidString.uppercased()
+        let imagePath = "/Volumes/ExtDisk/AppPorts Volumes/AppPorts-Seal.sparsebundle"
+        let record = ContainerMountRecord(
+            appName: "Seal",
+            bundleIdentifier: "com.example.seal",
+            dataDirType: DataDirType.containers.rawValue,
+            mountPointPath: mountPoint.path,
+            volumeUUID: volumeUUID,
+            volumeName: "AppPorts-Seal",
+            externalRootPath: "/Volumes/ExtDisk",
+            backingEngine: .sparseBundle,
+            imagePath: imagePath,
+            imageRelativePath: "AppPorts Volumes/AppPorts-Seal.sparsebundle",
+            backingVolumeUUID: backingUUID,
+            imageHealth: .clean
+        )
+
+        // 1. Pause keyed by physical disk `backingUUID` blocks the sparsebundle record even when subvolume UUID isn't listed.
+        let physicalPause = DiskEjectionPauseStore.Pause(disk: ExternalDiskInventory.Disk(
+            deviceIdentifier: "disk7",
+            connectionID: "conn-1",
+            displayName: "ExtDisk",
+            volumeUUIDs: [backingUUID],
+            containerUUIDs: [],
+            mountPaths: ["/Volumes/OtherName"]
+        ))
+        #expect(DiskEjectionPauseStore.Snapshot(pauses: [physicalPause]).blocks(record))
+
+        // 2. Image pause keyed by `imagePath` blocks the record even when subvolume UUID differs.
+        let imagePause = DiskEjectionPauseStore.ImagePause(
+            imagePath: imagePath,
+            volumeUUIDs: [UUID().uuidString.uppercased()],
+            mountPaths: ["/Volumes/OtherName"]
+        )
+        #expect(DiskEjectionPauseStore.Snapshot(pauses: [], images: [imagePause]).blocks(record))
+
+        // 3. Unmounting an already-unmounted sparsebundle preserves UF_IMMUTABLE on the offline stub.
+        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        try store.upsert(record)
+        let migrator = ContainerVolumeMigrator(
+            disk: DiskUtility(runner: TrackGInfoRunner(), commandTimeout: 5, administratorRunner: nil),
+            store: store,
+            isMountPoint: { _ in false },
+            homeDirectory: root
+        )
+        try await migrator.unmount(record: record)
+        var info = stat()
+        #expect(lstat(mountPoint.path, &info) == 0)
+        #expect(info.st_flags & UInt32(UF_IMMUTABLE) != 0)
+    }
+
+    private struct HdiutilErrorRunner: ShellCommandRunning {
+        let stderr: String
+        func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+            try respond(arguments: arguments)
+        }
+        func run(executable: String, arguments: [String], standardInput: Data, timeout: TimeInterval) async throws -> ShellCommandResult {
+            try respond(arguments: arguments)
+        }
+        private func respond(arguments: [String]) throws -> ShellCommandResult {
+            if arguments.first == "info" {
+                let empty: [String: Any] = ["images": []]
+                return ShellCommandResult(
+                    status: 0,
+                    standardOutput: try PropertyListSerialization.data(fromPropertyList: empty, format: .xml, options: 0),
+                    standardError: Data(),
+                    timedOut: false
+                )
+            }
+            return ShellCommandResult(status: 1, standardOutput: Data(), standardError: Data(stderr.utf8), timedOut: false)
+        }
     }
 
     private struct TrackGInfoRunner: ShellCommandRunning {

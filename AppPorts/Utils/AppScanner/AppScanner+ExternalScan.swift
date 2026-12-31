@@ -45,6 +45,14 @@ extension AppScanner {
         let keys: [URLResourceKey] = [.isSymbolicLinkKey, .isDirectoryKey]
         let items = AppSearchExclusionService.applicationItems(in: dir)
         let runningSnapshot = makeRunningSnapshot(runningAppURLs: runningAppURLs, runningApplications: runningApplications)
+        let masDirPath: String? = AppMigrationService.isMASExternalInstallSupported
+            ? AppMigrationService.masApplicationsURL(for: dir).resolvingSymlinksInPath().standardizedFileURL.path
+            : nil
+        func isUnderMASExternalDirectory(_ appURL: URL) -> Bool {
+            guard let masDirPath else { return false }
+            let parentPath = appURL.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL.path
+            return parentPath == masDirPath
+        }
 
         for itemURL in items {
             guard !Task.isCancelled else { return [] }
@@ -68,6 +76,7 @@ extension AppScanner {
                     isSystemApp: false,
                     isRunning: matchesRunningApp(itemURL, in: runningSnapshot),
                     isAppStoreApp: isAppStore,
+                    isMASExternal: isUnderMASExternalDirectory(itemURL),
                     isIOSApp: isIOS,
                     isResigned: signing.isResigned,
                     signatureReplaced: signing.signatureReplaced,
@@ -168,13 +177,14 @@ extension AppScanner {
                     isSystemApp: false,
                     isRunning: matchesRunningApp(externalTargetURL, in: runningSnapshot) || matchesRunningApp(localItemURL, in: runningSnapshot),
                     isAppStoreApp: isAppStore,
+                    isMASExternal: isUnderMASExternalDirectory(externalTargetURL),
                     isIOSApp: isIOS,
                     isResigned: signing.isResigned,
                     signatureReplaced: signing.signatureReplaced,
                     signatureCheckUnavailable: signing.signatureCheckUnavailable,
                     containerKind: .standaloneApp
                 )
-                candidates.append(makeCandidate(for: app, bundleURL: externalTargetURL, priority: 40, localEntry: localItemURL))
+                candidates.append(makeCandidate(for: app, bundleURL: externalTargetURL, priority: 40, localEntry: localItemURL, checkFrameworks: true))
                 continue
             }
 
@@ -251,7 +261,7 @@ extension AppScanner {
                     signatureCheckUnavailable: signing.signatureCheckUnavailable,
                     containerKind: .standaloneApp
                 )
-                candidates.append(makeCandidate(for: app, bundleURL: itemURL, priority: 15))
+                candidates.append(makeCandidate(for: app, bundleURL: itemURL, priority: 15, localEntry: localAppURL, checkFrameworks: true))
             }
         }
 

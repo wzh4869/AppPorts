@@ -197,17 +197,30 @@ struct OrphanedVolumeAdoptionTests {
         #expect(OrphanedVolumeAdoption.sliceIndex("/dev/disk7s") == nil)
     }
 
-    @Test("容器路径推出 Bundle ID，工具目录没有")
+    @Test("容器路径仅对 Library/Containers 推出 Bundle ID，Group Containers 与工具目录不写入")
     func containerIdentifierDerivation() {
         let home = URL(fileURLWithPath: "/Users/fixture")
         #expect(OrphanedVolumeAdoption.containerIdentifier(
             forMountPointPath: "/Users/fixture/Library/Containers/com.example.app/Data/Caches", homeDirectory: home) == "com.example.app")
         #expect(OrphanedVolumeAdoption.containerIdentifier(
-            forMountPointPath: "/Users/fixture/Library/Group Containers/TEAM.com.example.app/Data", homeDirectory: home) == "TEAM.com.example.app")
+            forMountPointPath: "/Users/fixture/Library/Group Containers/TEAM.com.example.app/Data", homeDirectory: home) == nil)
         #expect(OrphanedVolumeAdoption.containerIdentifier(
             forMountPointPath: "/Users/fixture/.android", homeDirectory: home) == nil)
         #expect(OrphanedVolumeAdoption.containerIdentifier(
             forMountPointPath: "/Users/other/.android", homeDirectory: home) == nil)
+
+        // externalRoot must exclude AppPortsPool-* sparse pool volumes from being treated as the physical main volume.
+        let poolVol = OrphanedVolumeAdoption.MountedVolume(
+            device: "/dev/disk9s1", mountPath: "/Volumes/AppPortsPool-1",
+            volumeName: "AppPortsPool-1", volumeUUID: "POOL-UUID"
+        )
+        let orphanChild = OrphanedVolumeAdoption.MountedVolume(
+            device: "/dev/disk9s2", mountPath: "/Volumes/AppPorts-WeChat",
+            volumeName: "AppPorts-WeChat", volumeUUID: "CHILD-UUID"
+        )
+        #expect(OrphanedVolumeAdoption.externalRoot(
+            for: orphanChild, in: [poolVol, orphanChild], autoMountRoot: "/Volumes"
+        ) == nil)
     }
 
     @Test("台账丢失但卷仍在原路径在位挂载（H 类）时直接认领，避免下次拔盘才失联")

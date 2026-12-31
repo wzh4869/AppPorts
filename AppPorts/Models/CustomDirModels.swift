@@ -59,6 +59,8 @@ enum CustomDirStatus {
             return "待挂载".localized
         case volumeMissing:
             return DataDirStatus.localized(volumeMissing)
+        case waitingForUnlock:
+            return DataDirStatus.localized(waitingForUnlock)
         case "处理中":
             return "处理中".localized
         case "等待中":
@@ -477,7 +479,13 @@ struct CustomDirEntry: Identifiable, Equatable, Sendable {
     var status: String
     var size: String? = nil
     var sizeBytes: Int64 = 0
+    var allocatedSizeBytes: Int64? = nil
     var linkedDestination: URL? = nil
+
+    var allocatedSizeSubtitle: String? {
+        guard size != nil else { return nil }
+        return DirectorySizeDisplay.allocatedSubtitle(logicalBytes: sizeBytes, allocatedBytes: allocatedSizeBytes)
+    }
 
     nonisolated var id: String {
         "\(config.id.uuidString)-\(kind.rawValue)"

@@ -12,8 +12,12 @@ final class CustomVolumeDisposalTests: XCTestCase {
         let plan = try CustomVolumeDisposal.prepare(fixture.config, store: fixture.store, home: fixture.home,
             configs: { [fixture.config] }, mountedUUID: { _ in record.volumeUUID })
         let runner = VolumeRunner(record: record)
-        let migrator = ContainerVolumeMigrator(disk: DiskUtility(runner: runner, administratorRunner: nil),
-                                               store: fixture.store, isMountPoint: { _ in true }, synchronizeAgent: { _ in })
+        let migrator = ContainerVolumeMigrator(
+            disk: DiskUtility(runner: runner, administratorRunner: nil),
+            store: fixture.store, isMountPoint: { _ in true },
+            mountedVolumeUUID: { $0.standardizedFileURL.path == record.mountPointURL.standardizedFileURL.path ? record.volumeUUID : nil },
+            synchronizeAgent: { _ in }
+        )
         try await migrator.deleteLeftoverVolume(record: record, customDirectory: plan, detectWriters: { _ in [] })
         let deleted = await runner.deleted
         XCTAssertTrue(deleted)

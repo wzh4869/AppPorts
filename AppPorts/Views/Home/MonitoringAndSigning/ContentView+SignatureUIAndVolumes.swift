@@ -30,7 +30,10 @@ extension ContentView {
 
     func signatureRepairSheet(for app: AppItem) -> some View {
         SignatureRepairSheet(
-            app: localApps.first(where: { $0.id == app.id }) ?? app,
+            app: localApps.first(where: { $0.id == app.id })
+                ?? externalApps.first(where: { $0.id == app.id })
+                ?? externalAppsCacheByPath.values.lazy.flatMap({ $0 }).first(where: { $0.id == app.id })
+                ?? app,
             onRestoreSignature: { target in
                 DispatchQueue.main.async { performRestoreSignature(app: target) }
             },
@@ -153,7 +156,10 @@ extension ContentView {
               ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
               !operationState.isBusy else { return }
         Task {
-            _ = await OperationMaintenance.shared.run(minimumInterval: trigger == "retry" ? 60 : 0)
+            _ = await OperationMaintenance.shared.run(
+                minimumInterval: trigger == "retry" ? 60 : 0,
+                ignoresAppTransferBackoff: trigger == "overview-recheck"
+            )
         }
     }
 }

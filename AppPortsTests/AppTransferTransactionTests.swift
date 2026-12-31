@@ -30,11 +30,13 @@ final class AppTransferTransactionTests: XCTestCase {
                      synchronizeCleanupParent: @escaping (URL) throws -> Void = { try DurableFileIO.syncDirectory(at: $0) },
                      synchronizeStagingParent: @escaping (URL) throws -> Void = { try DurableFileIO.syncDirectory(at: $0) },
                      exchange: @escaping (URL, URL) throws -> Void = { try AppTransferTransaction.exchange($0, $1) },
-                     administratorOperation: ((PrivilegedAppTransfer.Request) throws -> Void)? = nil) -> AppMigrationService {
+                     administratorOperation: ((PrivilegedAppTransfer.Request) throws -> Void)? = nil,
+                     systemManagedParentPaths: Set<String> = AppTransferTransaction.defaultSystemManagedParentPaths) -> AppMigrationService {
             AppMigrationService(dockShortcutUpdater: dock, transferStore: storeOverride ?? store, signatureFactStore: facts,
                                 transferHooks: .init(checkpoint: hook, synchronizeCleanupParent: synchronizeCleanupParent,
                                                      synchronizeStagingParent: synchronizeStagingParent,
-                                                     exchange: exchange, administratorOperation: administratorOperation),
+                                                     exchange: exchange, administratorOperation: administratorOperation,
+                                                     systemManagedParentPaths: systemManagedParentPaths),
                                 updaterCacheDirectory: root.appendingPathComponent("Caches"),
                                 runningApplications: running)
         }
@@ -460,6 +462,48 @@ final class AppTransferTransactionTests: XCTestCase {
         XCTAssertNil(updateProtectionRequest(for: [suite], service: w.service()) { _ in XCTFail("Unexpected confirmation") })
         try makeApp(folder.appendingPathComponent("Other.app"), sparkle: true)
         XCTAssertNotNil(updateProtectionRequest(for: [suite], service: w.service()) { _ in })
+    }
+
+    @MainActor
+    func testMoveBackUpdateNoticePromptsForWorkBuddyAndSupportsMixedSelection() throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let service = w.service()
+
+        let renamedWB = w.local.appendingPathComponent("RenamedWorkBuddy.app")
+        try makeApp(renamedWB, identifier: "com.tencent.workbuddy.mac", sparkle: true)
+        let ordinaryURL = w.local.appendingPathComponent("Ordinary.app")
+        try makeApp(ordinaryURL, identifier: "example.unrelated", sparkle: true)
+
+        let wbItem = item(renamedWB)
+        let ordinaryItem = item(ordinaryURL)
+
+        XCTAssertNil(ContentView.moveBackUpdateNoticeRequest(for: [ordinaryItem], service: service) { _ in
+            XCTFail("Unexpected move-back notice for unrelated app")
+        })
+
+        var singleChoice: [AppItem]?
+        let singleRequest = try XCTUnwrap(ContentView.moveBackUpdateNoticeRequest(for: [wbItem], service: service) {
+            singleChoice = $0
+        })
+        XCTAssertEqual(singleRequest.actions.map(\.title), ["继续迁移".localized])
+        singleRequest.actions[0].handler()
+        XCTAssertEqual(singleChoice?.map(\.path), [renamedWB])
+
+        var mixedChoice: [AppItem]?
+        let mixedRequest = try XCTUnwrap(ContentView.moveBackUpdateNoticeRequest(for: [wbItem, ordinaryItem], service: service) {
+            mixedChoice = $0
+        })
+        XCTAssertEqual(mixedRequest.actions.map(\.title), ["仅迁移其他应用".localized, "继续迁移".localized])
+        mixedRequest.actions[0].handler()
+        XCTAssertEqual(mixedChoice?.map(\.path), [ordinaryURL])
+        mixedRequest.actions[1].handler()
+        XCTAssertEqual(mixedChoice?.map(\.path), [renamedWB, ordinaryURL])
+
+        let folder = w.local.appendingPathComponent("WorkBuddySuite")
+        try makeApp(folder.appendingPathComponent("WorkBuddy.app"), identifier: "com.tencent.workbuddy.mac", sparkle: true)
+        var suite = item(folder)
+        suite.isFolder = true
+        XCTAssertNotNil(ContentView.moveBackUpdateNoticeRequest(for: [suite], service: service) { _ in })
     }
 
     func testSparkleCacheLocksAreRemovedByRestoreBeforeNonLockedMigration() async throws {
@@ -2977,6 +3021,67 @@ final class AppTransferTransactionTests: XCTestCase {
         XCTAssertEqual(try SignatureSnapshot.fingerprint(of: external), before, "tree untouched")
     }
 
+    func testNestedOnlyLegacyLockIsAdoptedOnSameAppReplacement() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let local = w.local.appendingPathComponent("WeChat.app")
+        let external = w.external.appendingPathComponent("WeChat.app")
+        try await installV1_9_0LockedState(in: w, local: local, external: external)
+        // Unlock root only while keeping nested children immutable (the post-update shape).
+        let rootFlags = try SignatureSnapshot.info(at: external).st_flags & ~UInt32(UF_IMMUTABLE)
+        XCTAssertEqual(lchflags(external.path, rootFlags), 0)
+        XCTAssertGreaterThan(try immutablePaths(in: external).count, 0)
+
+        // Replace local portal with a fresh local copy of the same app, then migrate replacing external.
+        try FileManager.default.removeItem(at: local)
+        try makeApp(local, payload: "wechat-v2-payload", identifier: "com.tencent.xinWeChat", sparkle: true)
+        let moved = try await w.service().moveAndLink(
+            appToMove: item(local),
+            destinationURL: external,
+            isRunning: false,
+            replaceExistingSameApplication: true,
+            progressHandler: nil
+        )
+        XCTAssertTrue(moved.isComplete, moved.pendingMessage ?? "")
+        XCTAssertEqual(try payload(external), "wechat-v2-payload")
+    }
+
+    func testCorruptTransferJournalMissingOptionalFieldsFailsClosedWithoutCrashing() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let local = w.local.appendingPathComponent("Corrupt.app")
+        let external = w.external.appendingPathComponent("Corrupt.app")
+        try makeApp(local, payload: "corrupt-test")
+        do {
+            _ = try await w.service(hook: { point, _ in if point == .copied { throw Interrupted() } })
+                .moveAndLink(appToMove: item(local), destinationURL: external, isRunning: false, progressHandler: nil)
+            XCTFail("Expected interrupted migration")
+        } catch is Interrupted {}
+
+        let pending = try XCTUnwrap(w.store.records().first)
+        // Strip optional `portalStagePath` and `stageIdentity` directly in the persisted plist.
+        let plistURL = w.store.directoryURL.appendingPathComponent(pending.id.uuidString + ".plist")
+        var plist = try XCTUnwrap(
+            PropertyListSerialization.propertyList(from: Data(contentsOf: plistURL), format: nil) as? [String: Any]
+        )
+        plist.removeValue(forKey: "portalStagePath")
+        plist.removeValue(forKey: "stageIdentity")
+        let encoded = try PropertyListSerialization.data(fromPropertyList: plist, format: .binary, options: 0)
+        try encoded.write(to: plistURL, options: .atomic)
+
+        do {
+            _ = try await w.service().retryTransfer(operationID: pending.id)
+            XCTFail("Expected corrupt transfer journal to fail closed")
+        } catch {
+            XCTAssertFalse(error.localizedDescription.isEmpty)
+        }
+        // Attempting cancel on a record with nil stageIdentity must fail closed without fatal crash.
+        do {
+            _ = try await w.service().cancelTransfer(operationID: pending.id)
+            XCTFail("Expected cancel on corrupt stageIdentity to fail closed")
+        } catch {
+            XCTAssertFalse(error.localizedDescription.isEmpty)
+        }
+    }
+
     func testAdoptedLegacyLockIsReappliedBySearchExclusion() async throws {
         let w = try Workspace(); defer { w.cleanup() }
         let local = w.local.appendingPathComponent("WeChat.app")
@@ -3360,6 +3465,498 @@ final class AppTransferTransactionTests: XCTestCase {
         XCTAssertEqual(afterExternal.completedItems, 5)
         XCTAssertEqual(afterExternal.readBytes, 8192)
         XCTAssertEqual(afterExternal.stageStartedAt, initialStageStartedAt)
+    }
+
+    func testStartCancelsJournalWhenExistingDestinationBaselineCaptureFails() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let source = w.local.appendingPathComponent("App.app")
+        let destination = w.external.appendingPathComponent("App.app")
+        try makeApp(source, payload: "new-app")
+        try makeApp(destination, payload: "existing-app")
+
+        let choice = try XCTUnwrap(w.service().replacementChoice(for: item(source), destinationURL: destination))
+
+        // Make an existing file inside destination unreadable so captureBaseline fails before copy starts.
+        let unreadable = destination.appendingPathComponent("Contents/Resources/locked.bin")
+        try FileManager.default.createDirectory(at: unreadable.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("secret".utf8).write(to: unreadable)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: unreadable.path)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: unreadable.path) }
+        guard !FileManager.default.isReadableFile(atPath: unreadable.path) else {
+            throw XCTSkip("Current process bypasses 000 permissions")
+        }
+
+        do {
+            _ = try await w.service().moveAndLink(
+                appToMove: item(source),
+                destinationURL: destination,
+                isRunning: false,
+                replacementChoice: choice,
+                progressHandler: nil
+            )
+            XCTFail("Expected baseline capture failure")
+        } catch {}
+
+        // Journal must be cancelled cleanly rather than stuck in `.intentSaved` with missing baseline.
+        XCTAssertTrue(try w.store.records().isEmpty)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: source.path))
+    }
+
+    func testPrivilegedRemoveSucceedsAfterAppRestoredToSuccessorActivation() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let local = w.local.appendingPathComponent("App.app")
+        let external = w.external.appendingPathComponent("App.app")
+        try makeApp(local, payload: "original")
+
+        // 1. Move out with cleanup paused so the retained local source copy remains.
+        let migrated = try await w.service(hook: { point, _ in
+            if point == .beforeCleanup { throw Interrupted() }
+        }).moveAndLink(appToMove: item(local), destinationURL: external, isRunning: false, progressHandler: nil)
+        XCTAssertTrue(migrated.isSwitchComplete)
+        XCTAssertFalse(migrated.isComplete)
+
+        // 2. Restore the app back to local, setting successorActivation on the pending migration.
+        let restored = try await w.service().moveBack(app: item(external), localDestinationURL: local, progressHandler: nil)
+        XCTAssertTrue(restored.transferResult.isComplete)
+        XCTAssertNotNil(try w.store.record(migrated.operationID).successorActivation)
+
+        // 3. Verify PrivilegedAppTransfer.perform(.remove) succeeds directly when the record carries
+        //    a verified successorActivation (without tripping over the superseded external candidate or portal).
+        var pending = try w.store.record(migrated.operationID)
+        let retainedItemIndex = try XCTUnwrap(pending.cleanupItems.firstIndex { $0.role == .source })
+        var retainedItem = pending.cleanupItems[retainedItemIndex]
+        retainedItem.deletionStarted = true
+        pending.cleanupItems[retainedItemIndex] = retainedItem
+        try w.store.save(pending)
+        let retainedURL = URL(fileURLWithPath: retainedItem.path)
+        let sourceBaseline = try w.store.baseline("source", operationID: migrated.operationID)
+        let request = try PrivilegedAppTransfer.Request(
+            action: .remove,
+            record: pending,
+            sourceBaseline: sourceBaseline,
+            cleanupItem: retainedItem,
+            verifiedActiveIdentity: try DataPathIdentity.capture(local)
+        ).preparedForAuthorization()
+        try PrivilegedAppTransfer.perform(request)
+
+        XCTAssertFalse(try AppTransferStore.exists(retainedURL))
+        XCTAssertTrue(try AppTransferStore.exists(local))
+        let retried = try await w.service().retryTransfer(operationID: migrated.operationID)
+        XCTAssertTrue(retried.isComplete, retried.warnings.joined(separator: "\n"))
+        XCTAssertTrue(try w.store.records().isEmpty)
+    }
+
+    func testCommittedStageContainingFinderMetadataIsCleanedAutomatically() async throws {
+        for includeAppleDouble in [false, true] {
+            let w = try Workspace(); defer { w.cleanup() }
+            let source = w.local.appendingPathComponent("App.app")
+            let destination = w.external.appendingPathComponent("App.app")
+            try makeApp(source)
+            let result = try await w.service(hook: { point, record in
+                if point == .afterCleanup {
+                    let stage = URL(fileURLWithPath: record.stagePath)
+                    let dsStore = stage.appendingPathComponent(".DS_Store")
+                    try Data([0x00, 0x00, 0x00, 0x01, 0x42, 0x75, 0x64, 0x31]).write(to: dsStore)
+                    var info = stat()
+                    XCTAssertEqual(lstat(dsStore.path, &info), 0)
+                    XCTAssertEqual(lchflags(dsStore.path, info.st_flags | UInt32(UF_HIDDEN)), 0)
+                    let finderInfo = Data(repeating: 0, count: 32)
+                    finderInfo.withUnsafeBytes { ptr in
+                        _ = setxattr(dsStore.path, "com.apple.FinderInfo", ptr.baseAddress, ptr.count, 0, XATTR_NOFOLLOW)
+                    }
+                    if includeAppleDouble {
+                        try Data([0x00, 0x05, 0x16, 0x07]).write(to: stage.appendingPathComponent("._.DS_Store"))
+                    }
+                }
+            }).moveAndLink(appToMove: item(source), destinationURL: destination, isRunning: false, progressHandler: nil)
+            XCTAssertTrue(result.isComplete, result.pendingMessage ?? "")
+            XCTAssertTrue(try w.store.records().isEmpty)
+            try assertNoStages(w)
+            XCTAssertEqual(try payload(destination), "payload")
+        }
+    }
+
+    func testStageContainingNonRegularOrHardlinkedDSStoreIsPreservedAsUnclaimed() async throws {
+        enum Shape: CaseIterable { case directory, symlink, hardlink, alongsideUserFile }
+        for shape in Shape.allCases {
+            let w = try Workspace(); defer { w.cleanup() }
+            let source = w.local.appendingPathComponent("App.app")
+            let destination = w.external.appendingPathComponent("App.app")
+            let externalAnchor = w.root.appendingPathComponent("important-user-data")
+            try Data("keep-me".utf8).write(to: externalAnchor)
+            try makeApp(source)
+            let result = try await w.service(hook: { point, record in
+                if point == .afterCleanup {
+                    let stage = URL(fileURLWithPath: record.stagePath)
+                    let dsStore = stage.appendingPathComponent(".DS_Store")
+                    switch shape {
+                    case .directory:
+                        try FileManager.default.createDirectory(at: dsStore, withIntermediateDirectories: false)
+                        try Data("nested".utf8).write(to: dsStore.appendingPathComponent("note.txt"))
+                    case .symlink:
+                        try FileManager.default.createSymbolicLink(at: dsStore, withDestinationURL: externalAnchor)
+                    case .hardlink:
+                        XCTAssertEqual(link(externalAnchor.path, dsStore.path), 0)
+                    case .alongsideUserFile:
+                        try Data("finder".utf8).write(to: dsStore)
+                        try Data("user-file".utf8).write(to: stage.appendingPathComponent("personal-file"))
+                    }
+                }
+            }).moveAndLink(appToMove: item(source), destinationURL: destination, isRunning: false, progressHandler: nil)
+            XCTAssertTrue(result.isSwitchComplete)
+            XCTAssertFalse(result.isComplete, "Shape \(shape) must stay unclaimed")
+            let record = try w.store.record(result.operationID)
+            XCTAssertEqual(record.unclaimedPaths, [record.stagePath])
+            XCTAssertFalse(record.stagingCleanupComplete)
+            XCTAssertTrue(record.hasOnlyUnclaimedArtifactsRemaining)
+            XCTAssertTrue(try AppTransferStore.exists(URL(fileURLWithPath: record.stagePath).appendingPathComponent(".DS_Store")))
+            XCTAssertEqual(try String(contentsOf: externalAnchor), "keep-me")
+            if shape == .alongsideUserFile {
+                XCTAssertEqual(try String(contentsOf: URL(fileURLWithPath: record.stagePath).appendingPathComponent("personal-file")), "user-file")
+            }
+        }
+    }
+
+    func testCommittedStageCleanupCompletesAfterSystemParentInodeRotatesWithLegacyRecord() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let source = w.local.appendingPathComponent("App.app")
+        let destination = w.external.appendingPathComponent("App.app")
+        try makeApp(source)
+
+        // Create a committed record whose external stage stayed behind (as in pre-2.7.2 records
+        // where Finder dropped `.DS_Store` inside `.appports-transfer-<UUID>` while portal stage
+        // was already removed).
+        let initial = try await w.service(hook: { point, record in
+            if point == .afterCleanup {
+                try Data("placeholder".utf8).write(to: URL(fileURLWithPath: record.stagePath).appendingPathComponent("placeholder"))
+            }
+        }).moveAndLink(appToMove: item(source), destinationURL: destination, isRunning: false, progressHandler: nil)
+        XCTAssertTrue(initial.isSwitchComplete)
+        XCTAssertFalse(initial.isComplete)
+
+        // Simulate pre-2.7.2 persisted state: stageRemoved/portalStageRemoved are nil, portalStagePath
+        // is already gone, and stagePath contains only Finder `.DS_Store` (hidden + FinderInfo).
+        var legacy = try w.store.record(initial.operationID)
+        let stage = URL(fileURLWithPath: legacy.stagePath)
+        try FileManager.default.removeItem(at: stage.appendingPathComponent("placeholder"))
+        let dsStore = stage.appendingPathComponent(".DS_Store")
+        try Data([0x00, 0x00, 0x00, 0x01]).write(to: dsStore)
+        var dsInfo = stat()
+        XCTAssertEqual(lstat(dsStore.path, &dsInfo), 0)
+        XCTAssertEqual(lchflags(dsStore.path, dsInfo.st_flags | UInt32(UF_HIDDEN)), 0)
+        legacy.stageRemoved = nil
+        legacy.portalStageRemoved = nil
+        try w.store.save(legacy)
+        if let portalStage = legacy.portalStagePath {
+            XCTAssertFalse(try AppTransferStore.exists(URL(fileURLWithPath: portalStage)))
+        }
+
+        // Simulate a macOS SSV update rotating `/Applications` (`w.local`) to a brand-new inode
+        // on the same boot volume while preserving user portals/apps inside it.
+        let rotatedBackup = w.root.appendingPathComponent("OldApplications")
+        try FileManager.default.moveItem(at: w.local, to: rotatedBackup)
+        try FileManager.default.createDirectory(at: w.local, withIntermediateDirectories: false)
+        for name in try FileManager.default.contentsOfDirectory(atPath: rotatedBackup.path) {
+            try FileManager.default.moveItem(
+                at: rotatedBackup.appendingPathComponent(name),
+                to: w.local.appendingPathComponent(name)
+            )
+        }
+        try FileManager.default.removeItem(at: rotatedBackup)
+        XCTAssertFalse(try legacy.sourceParentIdentity.matchesFilesystemObject(DataPathIdentity.capture(w.local)))
+
+        // With `w.local` registered as a system-managed parent (modeling `/Applications`),
+        // retry removes `.DS_Store` + stage, finishes portal stage barrier, and retires the record.
+        let completed = try await w.service(
+            systemManagedParentPaths: [w.local.standardizedFileURL.path]
+        ).retryTransfer(operationID: legacy.operationID)
+        XCTAssertTrue(completed.isComplete, completed.pendingMessage ?? "")
+        XCTAssertTrue(try w.store.records().isEmpty)
+        XCTAssertFalse(try AppTransferStore.exists(stage))
+        XCTAssertEqual(try payload(destination), "payload")
+    }
+
+    func testUncommittedTransfersHandleSystemParentRotationAndNestedDirectoryRetirement() async throws {
+        // 1. Uncommitted migration from rotated system parent with intact source completes cleanly.
+        do {
+            let w = try Workspace(); defer { w.cleanup() }
+            let source = w.local.appendingPathComponent("App.app")
+            let destination = w.external.appendingPathComponent("App.app")
+            try makeApp(source, payload: "intact")
+            do {
+                _ = try await w.service(hook: { point, _ in if point == .verified { throw Interrupted() } })
+                    .moveAndLink(appToMove: item(source), destinationURL: destination, isRunning: false,
+                                 lockExternal: false, progressHandler: nil)
+                XCTFail("Expected interruption")
+            } catch is Interrupted {}
+            let pending = try XCTUnwrap(w.store.records().first)
+
+            // Rotate `w.local` inode (same volume UUID, source App.app preserved).
+            let moved = w.root.appendingPathComponent("OldApps")
+            try FileManager.default.moveItem(at: w.local, to: moved)
+            try FileManager.default.createDirectory(at: w.local, withIntermediateDirectories: false)
+            for name in try FileManager.default.contentsOfDirectory(atPath: moved.path) {
+                try FileManager.default.moveItem(at: moved.appendingPathComponent(name), to: w.local.appendingPathComponent(name))
+            }
+            try FileManager.default.removeItem(at: moved)
+
+            let service = w.service(systemManagedParentPaths: [w.local.standardizedFileURL.path])
+            XCTAssertFalse(service.retryDisposition(for: pending).isTerminal)
+            let finished = try await service.retryTransfer(operationID: pending.operationID)
+            XCTAssertTrue(finished.isComplete, finished.pendingMessage ?? "")
+            XCTAssertTrue(try w.store.records().isEmpty)
+            XCTAssertEqual(try payload(destination), "intact")
+        }
+
+        // 2. Uncommitted migration from rotated system parent whose source was deleted is retired.
+        do {
+            let w = try Workspace(); defer { w.cleanup() }
+            let source = w.local.appendingPathComponent("Gone.app")
+            let destination = w.external.appendingPathComponent("Gone.app")
+            try makeApp(source)
+            do {
+                _ = try await w.service(hook: { point, _ in if point == .copied { throw Interrupted() } })
+                    .moveAndLink(appToMove: item(source), destinationURL: destination, isRunning: false,
+                                 lockExternal: false, progressHandler: nil)
+                XCTFail("Expected interruption")
+            } catch is Interrupted {}
+            let pending = try XCTUnwrap(w.store.records().first)
+
+            // Rotate `w.local` and remove `Gone.app`.
+            let moved = w.root.appendingPathComponent("OldApps")
+            try FileManager.default.moveItem(at: w.local, to: moved)
+            try FileManager.default.createDirectory(at: w.local, withIntermediateDirectories: false)
+            try FileManager.default.removeItem(at: moved)
+
+            let service = w.service(systemManagedParentPaths: [w.local.standardizedFileURL.path])
+            XCTAssertTrue(service.retryDisposition(for: pending).isTerminal)
+            XCTAssertEqual(service.retireUnrecoverableTransfers().count, 1)
+            XCTAssertTrue(try w.store.records().isEmpty)
+        }
+
+        // 3. Nested subdirectory under system parent removed or recreated retires cleanly without deleting files.
+        for recreateNested in [false, true] {
+            let w = try Workspace(); defer { w.cleanup() }
+            let nestedDir = w.local.appendingPathComponent("VendorSuite")
+            try FileManager.default.createDirectory(at: nestedDir, withIntermediateDirectories: true)
+            let source = nestedDir.appendingPathComponent("Nested.app")
+            let destination = w.external.appendingPathComponent("Nested.app")
+            try makeApp(source)
+            do {
+                _ = try await w.service(hook: { point, _ in if point == .copied { throw Interrupted() } })
+                    .moveAndLink(appToMove: item(source), destinationURL: destination, isRunning: false,
+                                 lockExternal: false, progressHandler: nil)
+                XCTFail("Expected interruption")
+            } catch is Interrupted {}
+            let pending = try XCTUnwrap(w.store.records().first)
+
+            let saved = w.root.appendingPathComponent("SavedNested")
+            try FileManager.default.moveItem(at: nestedDir, to: saved)
+            if recreateNested {
+                try FileManager.default.createDirectory(at: nestedDir, withIntermediateDirectories: false)
+                try makeApp(source, payload: "reinstalled")
+            }
+            let service = w.service(systemManagedParentPaths: [w.local.standardizedFileURL.path])
+            XCTAssertTrue(service.retryDisposition(for: pending).isTerminal)
+            XCTAssertEqual(service.retireUnrecoverableTransfers().count, 1)
+            XCTAssertTrue(try w.store.records().isEmpty)
+            if recreateNested {
+                XCTAssertEqual(try payload(source), "reinstalled")
+            }
+        }
+    }
+
+    func testAutomaticAppTransferMaintenanceBacksOffUnclaimedStagingAndManualRetryRunsImmediately() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let source = w.local.appendingPathComponent("App.app")
+        let destination = w.external.appendingPathComponent("App.app")
+        try makeApp(source)
+
+        let initial = try await w.service(hook: { point, record in
+            if point == .afterCleanup {
+                try Data("user-file".utf8).write(to: URL(fileURLWithPath: record.stagePath).appendingPathComponent("personal-file"))
+            }
+        }).moveAndLink(appToMove: item(source), destinationURL: destination, isRunning: false, progressHandler: nil)
+        XCTAssertTrue(initial.isSwitchComplete)
+        XCTAssertFalse(initial.isComplete)
+        let recordID = initial.operationID
+        let stage = URL(fileURLWithPath: try w.store.record(recordID).stagePath)
+
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        // First maintenance tick attempts retry, stays unclaimed, and schedules 60s backoff.
+        let firstWarnings = await OperationMaintenance.performAppTransferMaintenance(
+            applications: w.service(),
+            now: { start }
+        )
+        XCTAssertFalse(firstWarnings.isEmpty)
+        let afterFirst = try w.store.record(recordID)
+        XCTAssertEqual(afterFirst.retryFailureCount, 1)
+        XCTAssertEqual(afterFirst.nextAutomaticRetryAt, start.addingTimeInterval(60))
+
+        // Inside the backoff window (t + 30s): deferred silently without re-logging warnings.
+        let deferredWarnings = await OperationMaintenance.performAppTransferMaintenance(
+            applications: w.service(),
+            now: { start.addingTimeInterval(30) }
+        )
+        XCTAssertTrue(deferredWarnings.isEmpty)
+        XCTAssertEqual(try w.store.record(recordID).retryFailureCount, 1)
+
+        // At t + 60s: retries once and escalates backoff to 300s.
+        let secondWarnings = await OperationMaintenance.performAppTransferMaintenance(
+            applications: w.service(),
+            now: { start.addingTimeInterval(60) }
+        )
+        XCTAssertFalse(secondWarnings.isEmpty)
+        let afterSecond = try w.store.record(recordID)
+        XCTAssertEqual(afterSecond.retryFailureCount, 2)
+        XCTAssertEqual(afterSecond.nextAutomaticRetryAt, start.addingTimeInterval(360))
+
+        // Still inside the 300s window (t + 100s), user removes the file in Finder and triggers
+        // manual retry -> bypasses backoff and completes immediately.
+        try FileManager.default.removeItem(at: stage.appendingPathComponent("personal-file"))
+        let manual = try await w.service().retryTransfer(operationID: recordID)
+        XCTAssertTrue(manual.isComplete, manual.pendingMessage ?? "")
+        XCTAssertTrue(try w.store.records().isEmpty)
+        try assertNoStages(w)
+    }
+
+    func testAppTransferFinderRevealOpensHiddenStageDirectoryDirectlyAndRevealsPackages() throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let stage = w.external.appendingPathComponent(".appports-transfer-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: stage, withIntermediateDirectories: false)
+        let userFile = stage.appendingPathComponent("notes.txt")
+        try Data("hello".utf8).write(to: userFile)
+        let bundledApp = stage.appendingPathComponent("Sample.app")
+        try makeApp(bundledApp)
+        let missingChild = stage.appendingPathComponent("gone.txt")
+
+        XCTAssertEqual(
+            AppTransferFinderReveal.action(for: stage, isFilePackage: { $0.hasSuffix(".app") }),
+            .openDirectory(stage.standardizedFileURL)
+        )
+        XCTAssertEqual(
+            AppTransferFinderReveal.action(for: bundledApp, isFilePackage: { $0.hasSuffix(".app") }),
+            .revealItem(bundledApp.standardizedFileURL)
+        )
+        XCTAssertEqual(
+            AppTransferFinderReveal.action(for: userFile, isFilePackage: { $0.hasSuffix(".app") }),
+            .revealItem(userFile.standardizedFileURL)
+        )
+        XCTAssertEqual(
+            AppTransferFinderReveal.action(for: missingChild, isFilePackage: { $0.hasSuffix(".app") }),
+            .openDirectory(stage.standardizedFileURL)
+        )
+    }
+
+    func testManualRecheckBypassesAutomaticAppTransferBackoffAndCompletesNowEmptyStage() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let source = w.local.appendingPathComponent("App.app")
+        let destination = w.external.appendingPathComponent("App.app")
+        try makeApp(source)
+
+        let initial = try await w.service(hook: { point, record in
+            if point == .afterCleanup {
+                try Data("user-file".utf8).write(to: URL(fileURLWithPath: record.stagePath).appendingPathComponent("personal-file"))
+            }
+        }).moveAndLink(appToMove: item(source), destinationURL: destination, isRunning: false, progressHandler: nil)
+        let recordID = initial.operationID
+        let stage = URL(fileURLWithPath: try w.store.record(recordID).stagePath)
+
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        _ = await OperationMaintenance.performAppTransferMaintenance(applications: w.service(), now: { start })
+        XCTAssertEqual(try w.store.record(recordID).retryFailureCount, 1)
+
+        // User deletes the unknown file in Finder (leaving Finder `.DS_Store`) while still inside the 60s backoff window.
+        try FileManager.default.removeItem(at: stage.appendingPathComponent("personal-file"))
+        try Data("finder".utf8).write(to: stage.appendingPathComponent(".DS_Store"))
+
+        // Automatic tick inside backoff still defers.
+        _ = await OperationMaintenance.performAppTransferMaintenance(
+            applications: w.service(),
+            ignoresRetryBackoff: false,
+            now: { start.addingTimeInterval(20) }
+        )
+        XCTAssertEqual(try w.store.records().count, 1)
+
+        // Manual recheck (`ignoresRetryBackoff: true`) bypasses backoff and cleans up immediately.
+        let warnings = await OperationMaintenance.performAppTransferMaintenance(
+            applications: w.service(),
+            ignoresRetryBackoff: true,
+            now: { start.addingTimeInterval(20) }
+        )
+        XCTAssertTrue(warnings.isEmpty, warnings.joined(separator: "\n"))
+        XCTAssertTrue(try w.store.records().isEmpty)
+        XCTAssertFalse(try AppTransferStore.exists(stage))
+    }
+
+    func testSweepEmptyOrphanStagingDirectoriesRemovesOnlyUnownedEmptyShells() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let emptyOrphan = w.external.appendingPathComponent(".appports-transfer-\(UUID().uuidString)")
+        let dsStoreOrphan = w.local.appendingPathComponent(".appports-entry-\(UUID().uuidString)")
+        let nonEmptyOrphan = w.external.appendingPathComponent(".appports-transfer-\(UUID().uuidString)")
+        let symlinkTarget = w.root.appendingPathComponent("RealEmptyTarget")
+        let symlinkOrphan = w.external.appendingPathComponent(".appports-transfer-\(UUID().uuidString)")
+        let corruptID = UUID()
+        let corruptClaimed = w.external.appendingPathComponent(".appports-transfer-\(corruptID.uuidString)")
+        let activeID = UUID()
+        let activeClaimed = w.external.appendingPathComponent(".appports-transfer-\(activeID.uuidString)")
+
+        for dir in [emptyOrphan, dsStoreOrphan, nonEmptyOrphan, symlinkTarget, corruptClaimed, activeClaimed] {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        try Data("ds".utf8).write(to: dsStoreOrphan.appendingPathComponent(".DS_Store"))
+        try Data("keep".utf8).write(to: nonEmptyOrphan.appendingPathComponent("important.txt"))
+        try FileManager.default.createSymbolicLink(at: symlinkOrphan, withDestinationURL: symlinkTarget)
+
+        // Write an unreadable/corrupt journal plist claiming `corruptID`.
+        try FileManager.default.createDirectory(at: w.store.directoryURL, withIntermediateDirectories: true)
+        try Data("corrupt-plist".utf8).write(to: w.store.directoryURL.appendingPathComponent("\(corruptID.uuidString).plist"))
+
+        // Write an active journal claiming `activeID`.
+        let localID = try DataPathIdentity.capture(w.local)
+        let extID = try DataPathIdentity.capture(w.external)
+        let activeRecord = AppTransferRecord(
+            operationID: activeID, appName: "Active.app", direction: .migrate, usesFolderOperation: false,
+            sourcePath: w.local.appendingPathComponent("Active.app").path,
+            destinationPath: w.external.appendingPathComponent("Active.app").path,
+            sourceIdentity: localID, sourceParentIdentity: localID, destinationParentIdentity: extID,
+            createdAt: Date(), stagePath: activeClaimed.path, portalStagePath: nil, portalKind: nil,
+            protectDestination: false
+        )
+        try w.store.save(activeRecord)
+
+        let removed = AppTransferTransaction.sweepEmptyOrphanStagingDirectories(
+            in: [w.local, w.external],
+            store: w.store
+        )
+        XCTAssertEqual(removed, 2)
+        XCTAssertFalse(try AppTransferStore.exists(emptyOrphan))
+        XCTAssertFalse(try AppTransferStore.exists(dsStoreOrphan))
+        XCTAssertTrue(try AppTransferStore.exists(nonEmptyOrphan))
+        XCTAssertEqual(try String(contentsOf: nonEmptyOrphan.appendingPathComponent("important.txt")), "keep")
+        XCTAssertTrue(try AppTransferStore.exists(symlinkOrphan))
+        XCTAssertTrue(try AppTransferStore.exists(symlinkTarget))
+        XCTAssertTrue(try AppTransferStore.exists(corruptClaimed))
+        XCTAssertTrue(try AppTransferStore.exists(activeClaimed))
+    }
+
+    func testForceRecoveryRemovesEmptyReceiptOnlyStageAndPreservesRealReplacedCopy() throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let receiptOnly = w.local.appendingPathComponent(".appports-force-restore-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: receiptOnly, withIntermediateDirectories: false)
+        try Data("receipt".utf8).write(to: receiptOnly.appendingPathComponent("recovery.plist"))
+        try Data("finder".utf8).write(to: receiptOnly.appendingPathComponent(".DS_Store"))
+
+        XCTAssertTrue(AppTransferForceRecovery.removeEmptyRecoveryStageIfOnlyReceipt(receiptOnly))
+        XCTAssertFalse(try AppTransferStore.exists(receiptOnly))
+
+        let withReplacedApp = w.local.appendingPathComponent(".appports-force-restore-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: withReplacedApp, withIntermediateDirectories: false)
+        try Data("receipt".utf8).write(to: withReplacedApp.appendingPathComponent("recovery.plist"))
+        try makeApp(withReplacedApp.appendingPathComponent("OldApp.app"))
+
+        XCTAssertFalse(AppTransferForceRecovery.removeEmptyRecoveryStageIfOnlyReceipt(withReplacedApp))
+        XCTAssertTrue(try AppTransferStore.exists(withReplacedApp.appendingPathComponent("OldApp.app")))
     }
 
     private func assertNoStages(_ workspace: Workspace, file: StaticString = #filePath, line: UInt = #line) throws {

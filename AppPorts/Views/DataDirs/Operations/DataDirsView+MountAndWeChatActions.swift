@@ -2,32 +2,37 @@ import SwiftUI
 import AppKit
 
 extension DataDirsView {
-    func performMountMigrate(_ item: DataDirItem, encryption: APFSVolumeEncryption.Credentials? = nil,
+    func performMountMigrate(_ item: DataDirItem,
+                                     destination: URL? = nil,
+                                     encryption: APFSVolumeEncryption.Credentials? = nil,
                                      strategy: BackingStorageStrategy? = nil,
                                      retrying: MigrationJob.RetryToken? = nil) {
         // 与符号链接迁移同样要求目录安静：卷挂载同样要把内容整体搬走。
         // 重试路径跳过，避免用户重试时被再次拦住。
         if retrying == nil {
             guardNoWriters(at: item.path) {
-                performMountMigrateNow(item, encryption: encryption, strategy: strategy, retrying: nil)
+                performMountMigrateNow(item, destination: destination, encryption: encryption, strategy: strategy, retrying: nil)
             }
             return
         }
-        performMountMigrateNow(item, encryption: encryption, strategy: strategy, retrying: retrying)
+        performMountMigrateNow(item, destination: destination, encryption: encryption, strategy: strategy, retrying: retrying)
     }
 
-    func performMountMigrateNow(_ item: DataDirItem, encryption: APFSVolumeEncryption.Credentials? = nil,
+    func performMountMigrateNow(_ item: DataDirItem,
+                                        destination: URL? = nil,
+                                        encryption: APFSVolumeEncryption.Credentials? = nil,
                                         strategy: BackingStorageStrategy? = nil,
                                         retrying: MigrationJob.RetryToken? = nil) {
         if let retrying, !MigrationTaskCenter.shared.canRetry(retrying) { return }
         if retrying == nil, !AppInstallationLocation.confirmIfNeeded() { return }
         if retrying == nil, weChatMigrationMode.isSplit, selectedWeChatPolicy.isAccount(item.path) {
-            performWeChatSplitOperation(item, mode: weChatMigrationMode, restoring: false, encryption: encryption, retrying: retrying)
+            performWeChatSplitOperation(item, mode: weChatMigrationMode, restoring: false,
+                                        destination: destination, encryption: encryption, strategy: strategy, retrying: retrying)
             return
         }
-        guard let dest = externalDriveURL else { return }
+        guard let dest = destination ?? externalDriveURL else { return }
         if requestAssociatedAppExit(for: item, retrying: retrying, continuing: {
-            performMountMigrate(item, encryption: encryption, strategy: strategy, retrying: retrying)
+            performMountMigrate(item, destination: dest, encryption: encryption, strategy: strategy, retrying: retrying)
         }) { return }
         // 镜像文件迁移在复制前先核对挂载点红线，避免复制完才发现位置不合格。
         if strategy?.engineKind == .sparseBundle {
@@ -47,6 +52,7 @@ extension DataDirsView {
         let app = selectedTab == .appDirs ? selectedApp : nil
         let name = app?.displayName ?? item.name
         let bundleID = app.flatMap { (try? resolveRealAppURL($0)).flatMap { CodeSigner.bundleIdentifier(at: $0) } }
+            ?? item.associatedBundleIdentifier
         let wholeWeChatAccount = selectedWeChatPolicy.isAccount(item.path)
         let preparation = retrying == nil
             ? appDataPreparation(for: app, destination: dest, splitMode: wholeWeChatAccount ? false : nil)
@@ -54,7 +60,7 @@ extension DataDirsView {
         submitDataTask(item, title: "挂载迁移「%@」".localizedFormat(item.name),
                        mount: true, retrying: retrying, recovery: { error, retry in
             presentAPFSFailure(error, item: item, retryToken: retry, retry: {
-                performMountMigrate(item, encryption: encryption, strategy: strategy, retrying: retry)
+                performMountMigrate(item, destination: dest, encryption: encryption, strategy: strategy, retrying: retry)
             })
         }) { progress in
             let fresh = try await preparation?.refresh(item, progress: progress) ?? item
@@ -180,18 +186,21 @@ extension DataDirsView {
     func performWeChatSplitOperation(_ item: DataDirItem,
                                                mode: WeChatAccountMigrationService.Mode = .split,
                                                restoring: Bool,
+                                               destination: URL? = nil,
                                                encryption: APFSVolumeEncryption.Credentials? = nil,
+                                               strategy: BackingStorageStrategy? = nil,
                                                retrying: MigrationJob.RetryToken? = nil) {
         if let retrying, !MigrationTaskCenter.shared.canRetry(retrying) { return }
+        let resolvedDestination = destination ?? externalDriveURL
         if requestAssociatedAppExit(for: item, retrying: retrying, continuing: {
-            performWeChatSplitOperation(item, mode: mode, restoring: restoring, encryption: encryption, retrying: retrying)
+            performWeChatSplitOperation(item, mode: mode, restoring: restoring,
+                                        destination: resolvedDestination, encryption: encryption, strategy: strategy, retrying: retrying)
         }) { return }
-        let destination = externalDriveURL
         let appName = selectedApp?.displayName ?? item.name
         let splitEnabled = partialWeChatMigrationEnabled
         let containerIdentifier = weChatContainerIdentifier
         let preparation = !restoring && retrying == nil && !item.hasMountTransferRecord
-            ? appDataPreparation(for: selectedApp, destination: destination, splitMode: true, preferredSplitGroup: mode.splitGroup)
+            ? appDataPreparation(for: selectedApp, destination: resolvedDestination, splitMode: true, preferredSplitGroup: mode.splitGroup)
             : nil
         let fallbackGroup = mode.splitGroup ?? .media
         let members: [URL] = {
@@ -205,7 +214,8 @@ extension DataDirsView {
         submitDataTask(item, title: restoring ? "还原微信账号数据".localized : "拆分迁移微信账号数据".localized,
                        destinations: members, mount: true, retrying: retrying, recovery: { error, retry in
             presentAPFSFailure(error, item: item, retryToken: retry, retry: {
-                performWeChatSplitOperation(item, mode: mode, restoring: restoring, encryption: encryption, retrying: retry)
+                performWeChatSplitOperation(item, mode: mode, restoring: restoring,
+                                            destination: resolvedDestination, encryption: encryption, strategy: strategy, retrying: retry)
             })
         }) { progress in
             let fresh: DataDirItem
@@ -219,7 +229,7 @@ extension DataDirsView {
                 preverifiedSources = []
             }
             let service = WeChatAccountMigrationService(enabled: splitEnabled,
-                containerIdentifier: containerIdentifier, encryption: encryption)
+                containerIdentifier: containerIdentifier, encryption: encryption, strategy: strategy)
             let activeUnits: [URL]
             if restoring {
                 activeUnits = members
@@ -232,8 +242,8 @@ extension DataDirsView {
             if restoring {
                 warnings = try await service.restoreSplit(account: item.path, progress: { progress.update($0) })
             } else {
-                guard let destination else { throw DataOperationSafety.Failure.inspection("请先选择外部存储路径".localized) }
-                warnings = try await service.migrate(account: fresh.path, mode: mode, externalRoot: destination,
+                guard let resolvedDestination else { throw DataOperationSafety.Failure.inspection("请先选择外部存储路径".localized) }
+                warnings = try await service.migrate(account: fresh.path, mode: mode, externalRoot: resolvedDestination,
                     appName: appName, preverifiedSources: preverifiedSources, progress: { progress.update($0) })
             }
             return warnings.isEmpty ? nil : warnings.joined(separator: "\n")
@@ -265,6 +275,7 @@ extension DataDirsView {
             return
         }
         var actions: [WarningAction] = []
+        let occupiedPath = DataOperationIssue.occupiedPath(error)
         if DataOperationIssue.needsAccessPermission(error) {
             actions.append(WarningAction("访问权限设置".localized) {
                 if let retryToken, !MigrationTaskCenter.shared.canRetry(retryToken) { return }
@@ -273,7 +284,15 @@ extension DataDirsView {
                 presentAPFSFailure(error, item: item, retryToken: retryToken, retry: retry)
             })
         }
-        actions.append(WarningAction("重试".localized, style: .preferred, handler: retry))
+        if let occupiedPath {
+            actions.append(WarningAction("处理占用进程并重试".localized, style: .preferred) {
+                if let retryToken, !MigrationTaskCenter.shared.canRetry(retryToken) { return }
+                guardNoWriters(at: URL(fileURLWithPath: occupiedPath)) {
+                    retry()
+                }
+            })
+        }
+        actions.append(WarningAction("重试".localized, style: occupiedPath == nil ? .preferred : .normal, handler: retry))
         confirmRequest = WarningSheetRequest(title: "数据操作未完成".localized, tint: .orange,
             intro: error.localizedDescription, cancelTitle: "稍后".localized, actions: actions)
     }
@@ -303,7 +322,7 @@ extension DataDirsView {
             guard report.status == .clean else {
                 throw DataOperationSafety.Failure.inspection(SparseBundleRecoveryAdvisor.advice(for: report).message)
             }
-            return SparseBundleRecoveryAdvisor.advice(for: report).message
+            return nil
         }
     }
 

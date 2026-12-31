@@ -53,6 +53,7 @@ Status: implemented
 - 签名备份的选择不纳入迁移父工作流，见[保留仍有恢复价值的签名原包](../../implemented/architecture/2026-10-12-recoverable-signature-backups.md)。
 - 后台 writer 的身份和登记竞态扩展见[后台写入者准入绑定实际进程与代理签名](../../implemented/bug-fix/2026-10-13-background-writer-identity.md)。
 - 应用本体的原基线一次清理重试扩展见[清理观察失败只按原基线立即重试一次](../../implemented/bug-fix/2026-10-14-cleanup-baseline-retry.md)。
+- 应用暂存目录的 `.DS_Store` 安全清理、macOS 更新轮换 `/Applications` 父目录 inode 适配与自动重试退避见[应用暂存目录清理 Finder 元数据与系统父目录 inode 轮换适配](../../implemented/bug-fix/2026-12-24-app-staging-ds-store-and-parent-inode-rotation.md)。
 - 迁移不拥有独立签名副作用，见[迁移与手动签名分离，手动签名只保留临时候选](2026-10-10-independent-manual-signing.md)。
 
 本轮卷盘点与清理退避沿用持久化切换和内容证明，见[卷状态适配](2026-10-22-volume-state-adaptation.md)。

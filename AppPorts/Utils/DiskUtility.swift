@@ -239,6 +239,8 @@ struct DiskUtility: Sendable {
         let mountPoint: String?
         var isEncrypted: Bool = false
         var isLocked: Bool = false
+        var isSolidState: Bool? = nil
+        var busProtocol: String? = nil
 
         var isAPFS: Bool {
             filesystemType?.lowercased() == "apfs"
@@ -337,6 +339,10 @@ struct DiskUtility: Sendable {
     /// `target` 可以是挂载路径、设备标识（disk5s2）或 Volume UUID。
     func volumeInfo(for target: String) async throws -> VolumeInfo {
         let plist = try await runPlist(["info", "-plist", target])
+        return try Self.parseVolumeInfo(plist, target: target)
+    }
+
+    static func parseVolumeInfo(_ plist: [String: Any], target: String) throws -> VolumeInfo {
         guard let deviceIdentifier = plist["DeviceIdentifier"] as? String else {
             throw Failure.unexpectedOutput(command: "diskutil info", output: target)
         }
@@ -349,7 +355,9 @@ struct DiskUtility: Sendable {
             mountPoint: plist["MountPoint"] as? String,
             isEncrypted: (plist["Encryption"] as? Bool == true)
                 || (plist["Encrypted"] as? Bool == true) || (plist["FileVault"] as? Bool == true),
-            isLocked: plist["Locked"] as? Bool == true
+            isLocked: plist["Locked"] as? Bool == true,
+            isSolidState: plist["SolidState"] as? Bool,
+            busProtocol: plist["BusProtocol"] as? String
         )
     }
 
@@ -850,13 +858,15 @@ struct DiskUtility: Sendable {
         }
     }
 
-    /// 路径本身是否为挂载点（而不是挂载卷内的普通目录或未挂载的空目录）。
+    /// 路径本身是否为挂载点（而不是挂载卷内的普通目录、符号链接或未挂载的空目录）。
     static func isMountPoint(_ url: URL) -> Bool {
         let standardized = url.standardizedFileURL
         let path = standardized.path
         var childStat = stat()
         guard lstat(path, &childStat) == 0 else { return false }
-        if (childStat.st_mode & S_IFMT) == S_IFDIR, path != "/" {
+        // 挂载点本身必须是目录；指向挂载点的符号链接绝不是挂载点。
+        guard (childStat.st_mode & S_IFMT) == S_IFDIR else { return false }
+        if path != "/" {
             var parentStat = stat()
             if stat(standardized.deletingLastPathComponent().path, &parentStat) == 0,
                childStat.st_dev == parentStat.st_dev,

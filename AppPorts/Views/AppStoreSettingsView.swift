@@ -22,6 +22,7 @@ struct AppStoreSettingsView: View {
     @AppStorage(MigrationTaskHistoryStore.clearCompletedOnExitKey) private var clearCompletedTasksOnExit = true
     @AppStorage(MigrationNotificationService.enabledDefaultsKey) private var migrationNotificationsEnabled = true
     @AppStorage(RemountNotificationService.enabledDefaultsKey) private var remountNotificationsEnabled = true
+    @AppStorage(UpdateGuardianNotificationService.enabledDefaultsKey) private var updateGuardianNotificationsEnabled = true
     @AppStorage("allowAppStoreMigration") private var allowAppStoreMigration = false
     @AppStorage("allowIOSAppMigration") private var allowIOSAppMigration = false
     @AppStorage("LogEnabled") private var isLoggingEnabled = true
@@ -43,10 +44,13 @@ struct AppStoreSettingsView: View {
     @State private var logDirectoryPath = AppLogger.shared.logFileURL.deletingLastPathComponent().path
     @State private var isUsingCustomLogPath = AppLogger.shared.isUsingCustomLogPath
     @State private var logSizeRefreshTask: Task<Void, Never>?
+    @State private var guardianSnapshot: UpdateGuardianReporting.Snapshot?
+    @State private var guardianSnapshotTask: Task<Void, Never>?
     @StateObject private var readiness: ReadinessCheckModel
     @ObservedObject private var operationState = AppOperationState.shared
     @ObservedObject private var permissionReadiness = PermissionReadiness.shared
     @ObservedObject private var notifications = MigrationNotificationService.shared
+    @ObservedObject private var finderExtension = FinderSyncExtensionController.shared
     @ObservedObject private var agentSync: AppLibraryAgentSync
     @ObservedObject private var appStoreInstall: AppStoreExternalInstallSettings
     private let canOpenSearchExclusion: Bool
@@ -87,6 +91,7 @@ struct AppStoreSettingsView: View {
                     launchPageSection
                     appIconSection
                     backgroundAgentsSection
+                    finderExtensionSection
                     taskCenterSection
                     searchExclusionSection
                 }
@@ -127,12 +132,16 @@ struct AppStoreSettingsView: View {
             }
             refreshAppStoreInstall()
             refreshLogSettingsState()
+            refreshGuardianSnapshot()
             notifications.refreshAuthorizationStatus()
+            Task { await finderExtension.refresh() }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             refreshAppStoreInstall()
             refreshLogSettingsState()
+            refreshGuardianSnapshot()
             notifications.refreshAuthorizationStatus()
+            Task { await finderExtension.refresh() }
         }
         .onChange(of: migrationNotificationsEnabled) { enabled in
             guard enabled else { return }
@@ -142,16 +151,27 @@ struct AppStoreSettingsView: View {
             guard enabled else { return }
             Task { _ = await notifications.requestAuthorizationIfNeeded() }
         }
+        .onChange(of: updateGuardianNotificationsEnabled) { enabled in
+            guard enabled else { return }
+            Task { _ = await notifications.requestAuthorizationIfNeeded() }
+        }
         .onChange(of: selectedTab) { tab in
             if tab == .migration { hasOpenedMigration = true }
             if tab == .logsAndAbout { hasOpenedLogsAndAbout = true }
         }
         .onChange(of: externalDrivePath) { _ in refreshAppStoreInstall() }
         .onChange(of: diskMaintenanceEnabled) { _ in agentSync.selectionDidChange() }
-        .onChange(of: updateGuardianEnabled) { _ in agentSync.selectionDidChange() }
+        .onChange(of: updateGuardianEnabled) { _ in
+            agentSync.selectionDidChange()
+            refreshGuardianSnapshot()
+        }
+        .onChange(of: agentSync.guardianReady) { _ in refreshGuardianSnapshot() }
+        .onChange(of: operationState.recordsRevision) { _ in refreshGuardianSnapshot() }
         .onDisappear {
             logSizeRefreshTask?.cancel()
             logSizeRefreshTask = nil
+            guardianSnapshotTask?.cancel()
+            guardianSnapshotTask = nil
         }
     }
 
@@ -274,7 +294,13 @@ struct AppStoreSettingsView: View {
                 detail: "插入外置盘开始接回 APFS 数据卷、稀疏映像或应用库映像，以及接回完成或遇到问题时，通过 macOS 系统通知提醒你（未打开主程序时也可由后台代理发送）。".localized,
                 isOn: $remountNotificationsEnabled
             )
-            if (migrationNotificationsEnabled || remountNotificationsEnabled),
+            Divider()
+            AppSettingsToggle(
+                title: "更新守护系统通知".localized,
+                detail: "后台更新守护接手完成、自动回退、需要处理异常或检测到本机新版本待迁出时，通过 macOS 系统通知提醒你（未打开主程序时也可由后台代理发送）。".localized,
+                isOn: $updateGuardianNotificationsEnabled
+            )
+            if (migrationNotificationsEnabled || remountNotificationsEnabled || updateGuardianNotificationsEnabled),
                notifications.authorizationStatus == .denied {
                 Divider()
                 HStack(alignment: .center, spacing: AppSettingsStyle.gap) {
@@ -328,9 +354,13 @@ struct AppStoreSettingsView: View {
             AppSettingsToggle(
                 title: "Application update guardian".localized,
                 badge: "BETA",
-                detail: "退出后仍在后台监测已迁移应用的更新，遇故障尝试自动恢复，结果见任务中心。并非所有应用都支持。".localized,
+                detail: "退出后仍在后台监测已迁移应用的更新：遇更新故障尝试自动恢复，应用独立更新或 Homebrew 升级后静默刷新本地入口，并在本机安装新版本时提醒你重新迁出。".localized,
                 isOn: $updateGuardianEnabled
             )
+            if updateGuardianEnabled && !agentSync.isSynchronizing && agentSync.errorMessage == nil && !agentSync.guardianRetrying {
+                Divider()
+                updateGuardianStatusRow
+            }
             if agentSync.isSynchronizing {
                 Divider()
                 HStack(spacing: 8) {
@@ -363,6 +393,46 @@ struct AppStoreSettingsView: View {
             }
         }
         .disabled(operationState.blocksInteraction || agentSync.isSynchronizing)
+    }
+
+    private var finderExtensionSection: some View {
+        AppSettingsGroup(title: "访达右键菜单".localized) {
+            AppSettingsToggle(
+                title: "在访达右键一级菜单显示「迁往外置盘」".localized,
+                detail: "开启后，在访达右键本地应用或文件夹时直接显示带图标的快捷入口，一键进入 AppPorts 总览校验并确认迁移。".localized,
+                isOn: Binding(
+                    get: { finderExtension.isEnabled },
+                    set: { finderExtension.setEnabled($0) }
+                )
+            )
+            .disabled(finderExtension.isUpdating)
+            if finderExtension.needsManualApproval {
+                Divider()
+                HStack(alignment: .center, spacing: AppSettingsStyle.gap) {
+                    Text("系统未自动启用访达扩展，请在「系统设置 → 通用 → 登录项与扩展 → 访达扩展」中勾选 AppPorts。".localized)
+                        .font(AppSettingsStyle.secondaryFont)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Button("打开系统扩展设置".localized) {
+                        FinderSyncExtensionController.openSystemExtensionsSettings()
+                    }
+                    .font(AppSettingsStyle.bodyFont)
+                    .fixedSize()
+                }
+                .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                .padding(.vertical, 10)
+            } else if let message = finderExtension.statusMessage, !message.isEmpty {
+                Divider()
+                Text(verbatim: message)
+                    .font(AppSettingsStyle.secondaryFont)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                    .padding(.vertical, 10)
+            }
+        }
     }
 
     @ViewBuilder
@@ -566,6 +636,59 @@ struct AppStoreSettingsView: View {
             }
         } else {
             singleRow
+        }
+    }
+
+    @MainActor
+    private var updateGuardianStatusRow: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(agentSync.guardianReady ? Color.green : Color.secondary.opacity(0.6))
+                .frame(width: 7, height: 7)
+            Text(updateGuardianStatusSummary)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .font(AppSettingsStyle.secondaryFont)
+        .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+        .padding(.vertical, 10)
+    }
+
+    private var updateGuardianStatusSummary: String {
+        guard agentSync.guardianReady else {
+            return "正在检查更新守护状态…".localized
+        }
+        guard let snapshot = guardianSnapshot, let monitored = snapshot.monitoredCount else {
+            return "更新守护运行中".localized
+        }
+        var parts = ["更新守护运行中 · 正监测 %d 个已迁移应用".localizedFormat(monitored)]
+        if snapshot.homebrewCount > 0 {
+            parts.append("%d 个 Homebrew 应用".localizedFormat(snapshot.homebrewCount))
+        }
+        if snapshot.pendingRollbackCount > 0 {
+            parts.append("%d 项待回退".localizedFormat(snapshot.pendingRollbackCount))
+        }
+        if snapshot.pendingMoveOutCount > 0 {
+            parts.append("%d 个待迁出".localizedFormat(snapshot.pendingMoveOutCount))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    @MainActor
+    private func refreshGuardianSnapshot() {
+        guardianSnapshotTask?.cancel()
+        guard updateGuardianEnabled else {
+            guardianSnapshot = nil
+            guardianSnapshotTask = nil
+            return
+        }
+        guardianSnapshotTask = Task.detached(priority: .utility) {
+            let collected = UpdateGuardianReporting.collect()
+            guard !Task.isCancelled else { return }
+            await MainActor.run {
+                guardianSnapshot = collected
+            }
         }
     }
 

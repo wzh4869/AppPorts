@@ -11,26 +11,36 @@ actor OperationMaintenance {
 
     private var active: RunningMaintenance?
     private var lastFinishedAt: Date?
-    private let perform: @Sendable () async -> [String]
+    private let perform: @Sendable (Bool) async -> [String]
 
     init(perform: (@Sendable () async -> [String])? = nil) {
-        self.perform = perform ?? { await OperationMaintenance.performMaintenance() }
+        if let perform {
+            self.perform = { _ in await perform() }
+        } else {
+            self.perform = { ignoresAppTransferBackoff in
+                await OperationMaintenance.performMaintenance(ignoresAppTransferBackoff: ignoresAppTransferBackoff)
+            }
+        }
     }
 
     /// A foreground retry adopts the worker's reporter, including when it
     /// joins maintenance that already began in the background.
-    func run(minimumInterval: TimeInterval = 0, observeProgress: (@Sendable (DataTransferProgress) async -> Void)? = nil) async -> [String] {
+    func run(
+        minimumInterval: TimeInterval = 0,
+        ignoresAppTransferBackoff: Bool = false,
+        observeProgress: (@Sendable (DataTransferProgress) async -> Void)? = nil
+    ) async -> [String] {
         if let active {
             await observeProgress?(active.progress)
             return await active.task.value
         }
-        if let lastFinishedAt, Date().timeIntervalSince(lastFinishedAt) < minimumInterval { return [] }
+        if !ignoresAppTransferBackoff, let lastFinishedAt, Date().timeIntervalSince(lastFinishedAt) < minimumInterval { return [] }
         let progress = DataTransferProgress()
         let perform = self.perform
         let task = Task.detached(priority: .utility) {
             await progress.track { _ in
                 progress.begin(.recovering)
-                return await perform()
+                return await perform(ignoresAppTransferBackoff)
             }
         }
         active = RunningMaintenance(task: task, progress: progress)
@@ -40,30 +50,53 @@ actor OperationMaintenance {
     }
 
 
-    private static func performMaintenance() async -> [String] {
+    private static func performMaintenance(ignoresAppTransferBackoff: Bool = false) async -> [String] {
         var warnings = await finishDataOperations()
-        let applications = AppMigrationService()
-        do {
-            let inventory = try applications.pendingTransferInspection()
-            warnings += inventory.issues.map(\.message)
-            // Retry everything that can still advance, then close out whatever
-            // provably cannot. Both are AppPorts' own bookkeeping: a stuck record
-            // keeps its paths blocked, so leaving it for the user would hand them
-            // a state they cannot act on and an app they cannot operate.
-            for record in inventory.records {
-                guard !applications.retryDisposition(for: record).isTerminal else { continue }
-                do {
-                    let result = try await applications.retryTransfer(operationID: record.operationID)
-                    if let message = result.pendingMessage { warnings.append(message) }
-                } catch { warnings.append(record.appName + ": " + error.localizedDescription) }
-            }
-            warnings += applications.retireUnrecoverableTransfers()
-        } catch { warnings.append(error.localizedDescription) }
+        warnings += await performAppTransferMaintenance(ignoresRetryBackoff: ignoresAppTransferBackoff)
         // Signature work acquires its own locks, after data/app locks release.
         warnings += await CodeSigner().performAutomaticMaintenance()
         if !warnings.isEmpty {
             AppLogger.shared.logContext("操作自动收尾尚未完成", details: [("reason", warnings.joined(separator: "\n"))], level: "WARN")
         }
+        return warnings
+    }
+
+    static func performAppTransferMaintenance(
+        applications: AppMigrationService = AppMigrationService(),
+        ignoresRetryBackoff: Bool = false,
+        orphanStageScanDirectories: [URL]? = nil,
+        now: @Sendable () -> Date = { CleanupRetryContext.now() }
+    ) async -> [String] {
+        var warnings: [String] = []
+        do {
+            let inventory = try applications.pendingTransferInspection()
+            warnings += inventory.issues.map(\.message)
+            // Retry everything that can still advance (respecting per-record
+            // exponential backoff), then close out whatever provably cannot.
+            // Both are AppPorts' own bookkeeping: a stuck record keeps its paths
+            // blocked, so leaving it for the user would hand them a state they
+            // cannot act on and an app they cannot operate.
+            for record in inventory.records {
+                guard !applications.retryDisposition(for: record).isTerminal else { continue }
+                if !ignoresRetryBackoff,
+                   CleanupRetryBackoff.shouldDefer(until: record.nextAutomaticRetryAt, now: now()) {
+                    continue
+                }
+                do {
+                    let result = try await applications.retryTransfer(
+                        operationID: record.operationID,
+                        recordAutomaticRetryBackoff: !ignoresRetryBackoff,
+                        now: now
+                    )
+                    if let message = result.pendingMessage { warnings.append(message) }
+                } catch DiskEjectionError.paused {
+                    continue
+                } catch { warnings.append(record.appName + ": " + error.localizedDescription) }
+            }
+            warnings += applications.retireUnrecoverableTransfers(
+                orphanStageScanDirectories: orphanStageScanDirectories
+            )
+        } catch { warnings.append(error.localizedDescription) }
         return warnings
     }
 
@@ -152,24 +185,25 @@ actor OperationMaintenance {
             )?.path ?? record.imagePath
             guard let imagePath = effectiveImagePath, !imagePath.isEmpty,
                   handled.insert(imagePath).inserted else { continue }
-            // Never touch an image hosted on a paused/ejecting disk or network share.
-            if ejection.blocks(
-                volumeUUIDs: [record.volumeUUID, record.backingVolumeUUID],
-                paths: [record.mountPointPath, record.externalRootPath, imagePath]
-            ) {
-                continue
-            }
-            // An attached image cannot be compacted or resized; keep normal mount behaviour.
-            let stillMounted = records.contains { candidate in
+            let members = records.filter { candidate in
                 let samePool = record.poolID != nil && candidate.poolID == record.poolID
                 let candidatePath = SparseBundleBackend.resolveLocalImageURL(
                     imagePath: candidate.imagePath,
                     backingVolumeUUID: candidate.backingVolumeUUID,
                     imageRelativePath: candidate.imageRelativePath
                 )?.path ?? candidate.imagePath
-                return (samePool || candidatePath == imagePath) && isMountPoint(candidate.mountPointURL)
+                return samePool || candidatePath == imagePath
             }
-            guard !stillMounted else { continue }
+            guard !members.isEmpty else { continue }
+            // Never touch an image if any member is under maintenance, mounted, or blocked by ejection.
+            guard members.allSatisfy({ member in
+                member.imageHealth != .maintenance
+                    && !isMountPoint(member.mountPointURL)
+                    && !ejection.blocks(
+                        volumeUUIDs: [member.volumeUUID, member.backingVolumeUUID],
+                        paths: [member.mountPointPath, member.externalRootPath, imagePath]
+                    )
+            }) else { continue }
             let volume = record.provisionedBackingVolume
             // Step 1: Compact dead bands first (only when measured logical usage exists;
             // reading nil as 0 would reclaim on every idle pass).
@@ -190,23 +224,55 @@ actor OperationMaintenance {
                     }
                 }
                 if canCompact {
-                    let priorHealth = record.imageHealth ?? .clean
-                    if (try? store.updateImageHealth(.maintenance, forVolumeUUID: record.volumeUUID)) != nil {
+                    let priorHealthByUUID = Dictionary(uniqueKeysWithValues: members.map {
+                        ($0.volumeUUID.uppercased(), $0.imageHealth ?? .clean)
+                    })
+                    let priorPoolHealth = pool?.healthState ?? (priorHealthByUUID.values.contains(.dirty) ? .dirty : .clean)
+                    var markedMembers: [ContainerMountRecord] = []
+                    var markedAll = true
+                    for member in members {
+                        do {
+                            try store.updateImageHealth(.maintenance, forVolumeUUID: member.volumeUUID)
+                            markedMembers.append(member)
+                        } catch {
+                            markedAll = false
+                            for marked in markedMembers {
+                                let prior = priorHealthByUUID[marked.volumeUUID.uppercased()] ?? .clean
+                                try? store.updateImageHealth(prior, forVolumeUUID: marked.volumeUUID)
+                            }
+                            break
+                        }
+                    }
+                    if markedAll {
+                        if let poolID = record.poolID {
+                            try? store.updatePoolHealth(.maintenance, forPoolID: poolID)
+                        }
                         do {
                             let report = try await engine.reclaim(volume, passphrase: passphrase, progress: nil)
                             reports.append(report)
+                            // Compaction moves bands around; it proves nothing about the
+                            // file system. Only a repair may clear a dirty image.
+                            let restoredPoolHealth: SparseBundleHealthState =
+                                (priorPoolHealth == .dirty || priorHealthByUUID.values.contains(.dirty)) ? .dirty : .clean
+                            for member in members {
+                                let prior = priorHealthByUUID[member.volumeUUID.uppercased()] ?? .clean
+                                try store.updateImageHealth(prior == .dirty ? .dirty : .clean, forVolumeUUID: member.volumeUUID)
+                            }
                             if let poolID = record.poolID, var updated = try store.pool(id: poolID) {
+                                updated.healthState = restoredPoolHealth
                                 updated.lastCompactAt = report.completedAt
                                 updated.lastCompactBytesReclaimed = report.reclaimedBytes
                                 updated.lastKnownLogicalUsedBytes = logical
                                 try store.upsertPool(updated)
                             }
-                            // Compaction moves bands around; it proves nothing about the
-                            // file system. Only a repair may clear a dirty image.
-                            try store.updateImageHealth(priorHealth == .dirty ? .dirty : .clean, forVolumeUUID: record.volumeUUID)
                         } catch {
-                            // An unconfirmed exit must not leave the record looking healthy.
-                            try? store.updateImageHealth(.dirty, forVolumeUUID: record.volumeUUID)
+                            // An unconfirmed exit must not leave any member of the image looking healthy.
+                            for member in members {
+                                try? store.updateImageHealth(.dirty, forVolumeUUID: member.volumeUUID)
+                            }
+                            if let poolID = record.poolID {
+                                try? store.updatePoolHealth(.dirty, forPoolID: poolID)
+                            }
                             AppLogger.shared.logError("空闲回收稀疏包空间失败", error: error,
                                 errorCode: "SPARSEBUNDLE-IDLE-COMPACT-FAILED")
                         }
@@ -279,6 +345,9 @@ actor OperationMaintenance {
             let parents = Set(transfers.filter { $0.rollbackCompletedAt == nil }.compactMap(\.priorOperationID))
             for transfer in transfers where transfer.mode == .symlink && transfer.needsAutomaticCompletion && !parents.contains(transfer.operationID) {
                 if ejection.blocks(transfer) { continue }
+                // Resumable symlink preparations wait for an explicit user retry
+                // instead of silently consuming disk I/O or discarding partial copies in the background.
+                if !interactive, transfer.isPreparationRecoverable, transfer.sourceBaseline != nil { continue }
                 if !interactive, transfer.isDataSwitchComplete,
                    CleanupRetryBackoff.shouldDefer(until: transfer.nextAutomaticRetryAt, now: Date()) { continue }
                 do {

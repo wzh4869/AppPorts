@@ -31,7 +31,8 @@ struct ContentView: View {
     typealias ScanRequest = AppListScanState.Request
     @State var localScanState = AppListScanState()
     @State var externalScanState = AppListScanState()
-    @State var appScanTask: Task<Void, Never>?
+    @State var localAppScanTask: Task<Void, Never>?
+    @State var externalAppScanTask: Task<Void, Never>?
     @State var unmountingVolumePaths: Set<String> = []
     @State var unmountGraceTask: Task<Void, Never>?
     @State var isVisible = false
@@ -171,7 +172,6 @@ struct ContentView: View {
     @AppStorage("homeLocalAppSort") var localAppSort = AppListSort.nameAscending
     @AppStorage("homeExternalAppSort") var externalAppSort = AppListSort.nameAscending
 
-    // MARK: - Tab
     enum MainTab { case overview, apps, dataDirs, customDirs, tasks, settings }
     @State var mainTab: MainTab
     @State var hasOpenedDataDirs: Bool
@@ -216,6 +216,7 @@ struct ContentView: View {
     @State var customDirsRefreshTrigger = 0
     @State var customDirsAddTrigger = 0
     @State var toolDirsSearchText = ""
+    @State var toolDirsMigrationFilter: DataDirsView.ToolDirectoryMigrationFilter = .all
     @State var appDataSearchText = ""
     @State var isAppDataBatchSizing = false
     @AppStorage("appDataAppListSortMode") var appDataAppListSortModeRaw = AppDataAppListSortMode.size.rawValue

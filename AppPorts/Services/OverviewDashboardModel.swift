@@ -12,11 +12,57 @@ import Foundation
 
 @MainActor
 final class OverviewDashboardModel: ObservableObject {
-    struct DetailItem: Identifiable, Equatable {
+    enum DetailIconKind: Equatable, Sendable {
+        case app
+        case volume
+        case symlink
+        case retainedBackup
+    }
+
+    enum RetainedDeletionTarget: Equatable, Sendable {
+        case orphanArtifact(URL)
+        case signatureMaterial(String)
+    }
+
+    enum OrphanArtifactTrashError: LocalizedError, Equatable {
+        case invalidLocation
+        case stillClaimed
+        case runningApplicationInside
+
+        var errorDescription: String? {
+            switch self {
+            case .invalidLocation:
+                return "目标路径不符合安全清理范围，已取消操作。".localized
+            case .stillClaimed:
+                return "该目录仍被活跃迁移或恢复记录占用，暂不能删除。".localized
+            case .runningApplicationInside:
+                return "检测到该备份目录中有应用正在运行，请先退出后再删除。".localized
+            }
+        }
+    }
+
+    struct DetailItem: Identifiable, Equatable, Sendable {
         let id: String
         let title: String
         let subtitle: String
         let status: String
+        var sizeBytes: Int64? = nil
+        var volumeUUID: String? = nil
+        var iconKind: DetailIconKind = .volume
+        var iconPath: String? = nil
+        var bundleIdentifier: String? = nil
+        var launchURL: URL? = nil
+        var revealURL: URL? = nil
+        var localEntryURL: URL? = nil
+        var copyPath: String? = nil
+        var isOnline: Bool = true
+        var updateBackupReceiptKey: String? = nil
+        var retainedDeletionTarget: RetainedDeletionTarget? = nil
+
+        var formattedSize: String? {
+            guard let sizeBytes, sizeBytes > 0 else { return nil }
+            return LocalizedByteCountFormatter.string(fromByteCount: sizeBytes)
+        }
     }
 
     enum CategoryKind: String, Identifiable {
@@ -25,6 +71,7 @@ final class OverviewDashboardModel: ObservableObject {
         case sparseImages
         case symlinks
         case retainedBackups
+        case updateBackups
 
         var id: String { rawValue }
     }
@@ -56,6 +103,10 @@ final class OverviewDashboardModel: ObservableObject {
         let sparseImages: [SparseImageActionItem]
         let revealURL: URL?
         let items: [DetailItem]
+        let overflowCount: Int
+        let retainedCleanupOperationIDs: [UUID]
+        let retainedUpdateBackupKeys: [String]
+        let hasManageableDataRetainedCopies: Bool
 
         var id: CategoryKind { kind }
 
@@ -70,7 +121,11 @@ final class OverviewDashboardModel: ObservableObject {
             compactTarget: ManualSparseCompactService.Target?,
             sparseImages: [SparseImageActionItem] = [],
             revealURL: URL?,
-            items: [DetailItem]
+            items: [DetailItem],
+            overflowCount: Int = 0,
+            retainedCleanupOperationIDs: [UUID] = [],
+            retainedUpdateBackupKeys: [String] = [],
+            hasManageableDataRetainedCopies: Bool = false
         ) {
             self.kind = kind
             self.title = title
@@ -83,6 +138,10 @@ final class OverviewDashboardModel: ObservableObject {
             self.sparseImages = sparseImages
             self.revealURL = revealURL
             self.items = items
+            self.overflowCount = overflowCount
+            self.retainedCleanupOperationIDs = retainedCleanupOperationIDs
+            self.retainedUpdateBackupKeys = retainedUpdateBackupKeys
+            self.hasManageableDataRetainedCopies = hasManageableDataRetainedCopies
         }
     }
 
@@ -114,26 +173,43 @@ final class OverviewDashboardModel: ObservableObject {
         let isNetworkShare: Bool
     }
 
+    enum UpdateGuardianIssue: Equatable, Sendable {
+        case notReady
+        case syncError(String)
+    }
+
     enum AttentionKind: String, Identifiable, Equatable, Sendable {
+        case appTransferPending
+        case updateRecoveryAttention
+        case pendingMoveOutApps
         case pendingLedger
+        case apfsPassphraseRequired
         case sparsePassphraseRequired
         case sparseRepairNeeded
         case dirtySparseImage
         case sparseCapacityNearLimit
+        case lowExternalSpace
         case unmountedVolumes
         case orphanedVolumes
         case leftoverVolumes
         case agentDisabled
+        case updateGuardianNotReady
         case signatureIssue
 
         var id: String { rawValue }
     }
 
     enum AttentionAction: Equatable {
+        case openAppTransferRecoverySheet
+        case cleanupAllAppTransfers([UUID])
+        case openUpdateRecoveryTask(String?)
         case openPendingRecoverySheet
+        case cleanupPendingDataTransfers([UUID])
+        case unlockAPFSVolumes([ContainerMountRecord])
         case unlockSparseImage(ContainerMountRecord)
         case repairSparseImage(ContainerMountRecord)
         case expandSparseImage(SparseImageActionItem)
+        case compactSparseImage(ManualSparseCompactService.Target)
         case openLeftoverVolumesSheet
         case recheckAndRemount
         case revealInFinder(URL)
@@ -151,8 +227,45 @@ final class OverviewDashboardModel: ObservableObject {
         let action: AttentionAction
         let isActionEnabled: Bool
         let isProminent: Bool
+        let secondaryActionTitle: String?
+        let secondaryAction: AttentionAction?
 
         var id: AttentionKind { kind }
+
+        init(
+            kind: AttentionKind,
+            iconName: String,
+            title: String,
+            detail: String,
+            actionTitle: String,
+            action: AttentionAction,
+            isActionEnabled: Bool,
+            isProminent: Bool,
+            secondaryActionTitle: String? = nil,
+            secondaryAction: AttentionAction? = nil
+        ) {
+            self.kind = kind
+            self.iconName = iconName
+            self.title = title
+            self.detail = detail
+            self.actionTitle = actionTitle
+            self.action = action
+            self.isActionEnabled = isActionEnabled
+            self.isProminent = isProminent
+            self.secondaryActionTitle = secondaryActionTitle
+            self.secondaryAction = secondaryAction
+        }
+    }
+
+    /// Low-space threshold for external storage:
+    /// triggers when free space is below 10 GiB, or below 10% AND under 50 GiB
+    /// (prevents premature alerts on 2TB/4TB drives that still have hundreds of GB free).
+    nonisolated static func isExternalSpaceLow(_ space: StorageSpaceSnapshot) -> Bool {
+        guard space.total > 0 else { return false }
+        let gib: Int64 = 1_073_741_824
+        if space.available < 10 * gib { return true }
+        let availableFraction = Double(space.available) / Double(space.total)
+        return availableFraction < 0.10 && space.available < 50 * gib
     }
 
     struct ActiveExternalApp: Identifiable, Equatable, Sendable {
@@ -203,6 +316,20 @@ final class OverviewDashboardModel: ObservableObject {
         let engineLabel: String
         let isMounted: Bool
     }
+
+    struct LiveExternalSymlink: Equatable, Sendable {
+        let originalPath: String
+        let destinationPath: String
+        let displayName: String
+    }
+
+    struct OrphanRetainedArtifact: Equatable, Sendable {
+        let url: URL
+        let displayTitle: String
+        let isExternal: Bool
+    }
+
+    nonisolated static let maxPreviewAppsCount = 5
 
     struct LiveMountedAPFSVolume: Equatable, Codable, Sendable {
         let volumeUUID: String
@@ -286,6 +413,21 @@ final class OverviewDashboardModel: ObservableObject {
         let totalCount: Int
         let volumes: [OfflineVolumeEntry]
         let currentMountingName: String?
+        let currentMountingVolumeID: String?
+
+        init(
+            mountedCount: Int,
+            totalCount: Int,
+            volumes: [OfflineVolumeEntry],
+            currentMountingName: String?,
+            currentMountingVolumeID: String? = nil
+        ) {
+            self.mountedCount = mountedCount
+            self.totalCount = totalCount
+            self.volumes = volumes
+            self.currentMountingName = currentMountingName
+            self.currentMountingVolumeID = currentMountingVolumeID
+        }
 
         var fraction: Double { totalCount > 0 ? Double(mountedCount) / Double(totalCount) : 1 }
     }
@@ -319,10 +461,12 @@ final class OverviewDashboardModel: ObservableObject {
     @Published private(set) var driveStatusesByID: [String: ExternalDriveLiveStatus] = [:]
     @Published private(set) var addablePhysicalDrives: [ExternalVolumeCatalog.Candidate] = []
     @Published private(set) var isLoadingAddableDrives: Bool = false
+    @Published private(set) var selectedDriveVolumeUUID: String? = nil
+    @Published private(set) var hasSearchExclusionLibrary: Bool? = nil
     @Published var errorMessage: String?
     @Published var statusNotice: String?
 
-    private static let benchmarkDefaultsKey = "externalDriveSpeedBenchmarks"
+    private static let benchmarkDefaultsKey = ExternalDriveSpeedBenchmark.persistedDefaultsKey
     private static let maxPersistedBenchmarks = 20
     private static let offlineAppSnapshotsKey = "overviewOfflineAppSnapshots"
     private static let offlineLiveVolumesKey = "overviewOfflineLiveAPFSVolumes"
@@ -351,6 +495,8 @@ final class OverviewDashboardModel: ObservableObject {
         let externalApps: [AppItem]
         let legacyImageRecord: AppLibraryImageService.Record?
         let suppressVolumeAccess: Bool
+        let registeredDrives: [RegisteredExternalDrive]
+        let suppressedDriveIDs: Set<String>
     }
 
     private let store: ContainerMountStore
@@ -362,11 +508,23 @@ final class OverviewDashboardModel: ObservableObject {
     private let remountActiveProvider: @Sendable () -> Bool
     private let kernelMountTableProvider: @Sendable () -> [String: String]
     private let liveAPFSVolumeDiscoverer: @Sendable (URL) -> [LiveMountedAPFSVolume]
+    private let liveSymlinkDiscoverer: @Sendable (URL, String?) -> [LiveExternalSymlink]
     private let appPresenceProvider: (@Sendable ([AppItem], [AppItem]) -> InstalledAppPresenceSnapshot)?
-    private let apfsVolumeUsageProvider: @Sendable (URL, Set<String>) async -> Int64?
-    private let directorySizeProvider: @Sendable ([String]) async -> Int64
+    private let appTransferInventoryProvider: @Sendable () -> AppTransferStore.Inventory
+    private let updateRecoveryAttentionProvider: @Sendable () -> [ShipItUpdateRecovery.AttentionSummary]
+    private let pendingLocalReplacementsProvider: @Sendable () -> [UpdateGuardianMaintenance.PendingLocalReplacement]
+    private let updateRetainedBackupsProvider: @Sendable () -> [ShipItUpdateRecovery.RetainedBackup]
+    private let signatureMaterialsProvider: @Sendable () -> [SignatureMaterial]
+    private let orphanRetainedArtifactsProvider: @Sendable ([URL], Set<String>) -> [OrphanRetainedArtifact]
+    private let updateGuardianIssueProvider: @MainActor () -> UpdateGuardianIssue?
+    private let lowSpaceEvaluator: @Sendable (StorageSpaceSnapshot) -> Bool
+    private let apfsVolumeUsageProvider: (@Sendable (URL, Set<String>) async -> Int64?)?
+    private let apfsVolumeUsageMapProvider: @Sendable (URL, Set<String>) async -> [String: Int64]?
+    private let directorySizeProvider: (@Sendable ([String]) async -> Int64)?
+    private let directorySizeMapProvider: @Sendable ([String]) async -> [String: Int64]
     private let openFileProbeRunner: any ShellCommandRunning
     private let hasStoredPassphrase: @Sendable (String) -> Bool
+    private let hasStoredAPFSPassphrase: @Sendable (String) -> Bool
     private let reconnectGraceDuration: TimeInterval
     private let initialReconnectProbeDuration: TimeInterval
     private let reconnectPostLockGraceDuration: TimeInterval
@@ -378,12 +536,19 @@ final class OverviewDashboardModel: ObservableObject {
     private var storageBreakdownTask: Task<Void, Never>?
     private var storageBreakdownGeneration: UInt64 = 0
     private var cachedAPFSBytesByTarget: [String: Int64] = [:]
+    private var cachedAPFSUsageMapByTarget: [String: [String: Int64]] = [:]
     private var cachedSymlinkBytesByTarget: [String: Int64] = [:]
+    private var cachedSymlinkSizeMapByTarget: [String: [String: Int64]] = [:]
+    private var cachedUpdateBackupBytesByTarget: [String: Int64] = [:]
+    private var cachedUpdateBackupSizeMapByTarget: [String: [String: Int64]] = [:]
+    private var cachedRetainedBackupBytesByTarget: [String: Int64] = [:]
+    private var cachedRetainedBackupSizeMapByTarget: [String: [String: Int64]] = [:]
     private var cachedSnapshotsByTarget: [String: ComputedSnapshot] = [:]
     private var cachedBreakdownsByTarget: [String: StorageBreakdown] = [:]
     private var cachedAttentionItemsByTarget: [String: [AttentionItem]] = [:]
     private var lastAppliedTargetKey: String?
     private var benchmarkTask: Task<Void, Never>?
+    private var benchmarkGeneration: UInt64 = 0
     private var activeAppsProbeTask: Task<Void, Never>?
     private var activeAppsProbeGeneration: UInt64 = 0
     private var reconnectGraceTask: Task<Void, Never>?
@@ -398,7 +563,7 @@ final class OverviewDashboardModel: ObservableObject {
         store: ContainerMountStore = .shared,
         benchmark: ExternalDriveSpeedBenchmark = ExternalDriveSpeedBenchmark(),
         defaults: UserDefaults = .standard,
-        iconCache: OverviewAppIconCache = .shared,
+        iconCache: OverviewAppIconCache? = nil,
         isMountPoint: @escaping @Sendable (URL) -> Bool = { DiskUtility.isMountPoint($0) },
         agentReadyProvider: @escaping @Sendable () -> Bool = {
             BackgroundAgentPreferences.diskMaintenanceEnabled() && ContainerMountAgentInstaller.isInstalled
@@ -410,16 +575,37 @@ final class OverviewDashboardModel: ObservableObject {
         kernelMountTableProvider: @escaping @Sendable () -> [String: String] = {
             (try? DiskUtility.kernelMountTable()) ?? [:]
         },
-        liveAPFSVolumeDiscoverer: @escaping @Sendable (URL) -> [LiveMountedAPFSVolume] = OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for:),
+        liveAPFSVolumeDiscoverer: @escaping @Sendable (URL) -> [LiveMountedAPFSVolume] = {
+            OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for: $0)
+        },
+        liveSymlinkDiscoverer: (@Sendable (URL, String?) -> [LiveExternalSymlink])? = nil,
         appPresenceProvider: (@Sendable ([AppItem], [AppItem]) -> InstalledAppPresenceSnapshot)? = nil,
+        appTransferInventoryProvider: (@Sendable () -> AppTransferStore.Inventory)? = nil,
+        updateRecoveryAttentionProvider: (@Sendable () -> [ShipItUpdateRecovery.AttentionSummary])? = nil,
+        pendingLocalReplacementsProvider: (@Sendable () -> [UpdateGuardianMaintenance.PendingLocalReplacement])? = nil,
+        updateRetainedBackupsProvider: (@Sendable () -> [ShipItUpdateRecovery.RetainedBackup])? = nil,
+        signatureMaterialsProvider: (@Sendable () -> [SignatureMaterial])? = nil,
+        orphanRetainedArtifactsProvider: (@Sendable ([URL], Set<String>) -> [OrphanRetainedArtifact])? = nil,
+        updateGuardianIssueProvider: (@MainActor () -> UpdateGuardianIssue?)? = nil,
+        lowSpaceEvaluator: @escaping @Sendable (StorageSpaceSnapshot) -> Bool = {
+            OverviewDashboardModel.isExternalSpaceLow($0)
+        },
         apfsVolumeUsageProvider: (@Sendable (URL, Set<String>) async -> Int64?)? = nil,
+        apfsVolumeUsageMapProvider: (@Sendable (URL, Set<String>) async -> [String: Int64]?)? = nil,
         directorySizeProvider: (@Sendable ([String]) async -> Int64)? = nil,
+        directorySizeMapProvider: (@Sendable ([String]) async -> [String: Int64])? = nil,
         openFileProbeRunner: any ShellCommandRunning = ProcessCommandRunner(),
         hasStoredPassphrase: @escaping @Sendable (String) -> Bool = { uuid in
             guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else {
                 return true
             }
             return (try? SparseBundleEncryptionService.shared.passphrase(forVolumeUUID: uuid, interactive: false))?.isEmpty == false
+        },
+        hasStoredAPFSPassphrase: @escaping @Sendable (String) -> Bool = { uuid in
+            guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else {
+                return true
+            }
+            return (try? APFSVolumeEncryption.reusablePassphrase(for: uuid))?.isEmpty == false
         },
         reconnectGraceDuration: TimeInterval = 15,
         initialReconnectProbeDuration: TimeInterval = 3,
@@ -430,32 +616,88 @@ final class OverviewDashboardModel: ObservableObject {
         self.store = store
         self.benchmark = benchmark
         self.defaults = defaults
-        self.iconCache = iconCache
+        self.iconCache = iconCache ?? .shared
         self.isMountPoint = isMountPoint
         self.agentReadyProvider = agentReadyProvider
         self.remountActiveProvider = remountActiveProvider
         self.kernelMountTableProvider = kernelMountTableProvider
         self.liveAPFSVolumeDiscoverer = liveAPFSVolumeDiscoverer
-        self.appPresenceProvider = appPresenceProvider ?? (
-            ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
-                ? { localApps, externalApps in
-                    InstalledAppPresenceSnapshot.capture(localApps: localApps, externalApps: externalApps)
-                }
-                : nil
-        )
+        let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        self.liveSymlinkDiscoverer = liveSymlinkDiscoverer ?? { externalDriveURL, targetVolumeRoot in
+            guard !isRunningTests else { return [] }
+            return OverviewDashboardModel.discoverLiveExternalSymlinks(
+                for: externalDriveURL,
+                targetVolumeRoot: targetVolumeRoot
+            )
+        }
+        let defaultPresenceProvider: (@Sendable ([AppItem], [AppItem]) -> InstalledAppPresenceSnapshot)? = isRunningTests
+            ? nil
+            : { @Sendable localApps, externalApps in
+                InstalledAppPresenceSnapshot.capture(localApps: localApps, externalApps: externalApps)
+            }
+        self.appPresenceProvider = appPresenceProvider ?? defaultPresenceProvider
+        self.appTransferInventoryProvider = appTransferInventoryProvider ?? {
+            guard !isRunningTests else {
+                return AppTransferStore.Inventory(records: [], issues: [])
+            }
+            return (try? AppTransferStore.shared.inventory())
+                ?? AppTransferStore.Inventory(records: [], issues: [])
+        }
+        self.updateRecoveryAttentionProvider = updateRecoveryAttentionProvider ?? {
+            guard !isRunningTests else { return [] }
+            return (try? ShipItUpdateRecovery().attentionSummaries()) ?? []
+        }
+        self.pendingLocalReplacementsProvider = pendingLocalReplacementsProvider ?? {
+            guard !isRunningTests else { return [] }
+            return UpdateGuardianMaintenance(homebrewRouting: nil).savedLocalReplacements()
+        }
+        self.updateRetainedBackupsProvider = updateRetainedBackupsProvider ?? {
+            guard !isRunningTests else { return [] }
+            return (try? ShipItUpdateRecovery().retainedBackups(requireOnlinePresence: true)) ?? []
+        }
+        self.signatureMaterialsProvider = signatureMaterialsProvider ?? {
+            guard !isRunningTests else { return [] }
+            return (try? SignatureHistoryStore(backupDirectoryURL: CodeSigner.defaultBackupDirectoryURL).materials()) ?? []
+        }
+        self.orphanRetainedArtifactsProvider = orphanRetainedArtifactsProvider ?? { externalDirectories, claimedPaths in
+            guard !isRunningTests else { return [] }
+            return OverviewDashboardModel.discoverOrphanRetainedArtifacts(
+                localDirectories: [URL(fileURLWithPath: "/Applications")],
+                externalDirectories: externalDirectories,
+                claimedPaths: claimedPaths
+            )
+        }
+        self.updateGuardianIssueProvider = updateGuardianIssueProvider ?? {
+            guard !isRunningTests else { return nil }
+            guard BackgroundAgentPreferences.updateGuardianEnabled() else { return nil }
+            guard !AppUpdateController.shared.isInstalling else { return nil }
+            let sync = AppLibraryAgentSync.shared
+            guard !sync.isSynchronizing else { return nil }
+            if let message = sync.errorMessage, !message.isEmpty {
+                return .syncError(message)
+            }
+            if !sync.guardianReady && sync.guardianRetrying {
+                return .notReady
+            }
+            return nil
+        }
+        self.lowSpaceEvaluator = lowSpaceEvaluator
         let runnerForAPFS = openFileProbeRunner
-        self.apfsVolumeUsageProvider = apfsVolumeUsageProvider ?? { externalURL, uuids in
-            await OverviewDashboardModel.measureAPFSVolumesCapacityInUse(
+        self.apfsVolumeUsageProvider = apfsVolumeUsageProvider
+        self.apfsVolumeUsageMapProvider = apfsVolumeUsageMapProvider ?? { externalURL, uuids in
+            await OverviewDashboardModel.measureAPFSVolumesCapacityMap(
                 externalDriveURL: externalURL,
                 volumeUUIDs: uuids,
                 runner: runnerForAPFS
             )
         }
-        self.directorySizeProvider = directorySizeProvider ?? { paths in
-            await OverviewDashboardModel.measureDirectoryPathsBytes(paths)
+        self.directorySizeProvider = directorySizeProvider
+        self.directorySizeMapProvider = directorySizeMapProvider ?? { paths in
+            await OverviewDashboardModel.measureDirectoryPathsSizeMap(paths)
         }
         self.openFileProbeRunner = openFileProbeRunner
         self.hasStoredPassphrase = hasStoredPassphrase
+        self.hasStoredAPFSPassphrase = hasStoredAPFSPassphrase
         self.reconnectGraceDuration = reconnectGraceDuration
         self.initialReconnectProbeDuration = initialReconnectProbeDuration
         self.reconnectPostLockGraceDuration = reconnectPostLockGraceDuration
@@ -516,7 +758,9 @@ final class OverviewDashboardModel: ObservableObject {
         isBenchmarking: Bool = false,
         benchmarkResultsByTarget: [String: ExternalDriveSpeedBenchmark.Result]? = nil,
         reconnectProgress: ReconnectProgress? = nil,
-        reconnectNotice: ReconnectNotice? = nil
+        reconnectNotice: ReconnectNotice? = nil,
+        selectedDriveVolumeUUID: String? = nil,
+        hasSearchExclusionLibrary: Bool? = nil
     ) {
         self.drive = drive
         self.storageBreakdown = storageBreakdown
@@ -537,6 +781,8 @@ final class OverviewDashboardModel: ObservableObject {
         }
         self.reconnectProgress = reconnectProgress
         self.reconnectNotice = reconnectNotice
+        self.selectedDriveVolumeUUID = selectedDriveVolumeUUID
+        self.hasSearchExclusionLibrary = hasSearchExclusionLibrary
     }
 
     func yieldForEjection() {
@@ -548,11 +794,9 @@ final class OverviewDashboardModel: ObservableObject {
         storageBreakdownTask?.cancel()
         storageBreakdownTask = nil
         storageBreakdownGeneration &+= 1
-        benchmarkTask?.cancel()
-        benchmarkTask = nil
+        cancelBenchmark()
         cancelActiveAppsProbe()
         isRefreshing = false
-        isBenchmarking = false
         cancelReconnectWindow()
     }
 
@@ -611,7 +855,14 @@ final class OverviewDashboardModel: ObservableObject {
         let appsSnapshot = externalApps
         let imageRecord = legacyImageRecord
         let discoverer = self.liveAPFSVolumeDiscoverer
+        let symlinkDiscoverer = self.liveSymlinkDiscoverer
         let presenceProvider = self.appPresenceProvider
+        let transferInventoryProvider = self.appTransferInventoryProvider
+        let updateAttentionProvider = self.updateRecoveryAttentionProvider
+        let pendingReplacementsProvider = self.pendingLocalReplacementsProvider
+        let updateBackupsProvider = self.updateRetainedBackupsProvider
+        let signatureBackupsProvider = self.signatureMaterialsProvider
+        let orphanArtifactsProvider = self.orphanRetainedArtifactsProvider
         let mountPointCheck = self.isMountPoint
         let targetKey = externalDriveURL.map { $0.standardizedFileURL.path }
         if targetKey != lastAppliedTargetKey,
@@ -626,6 +877,8 @@ final class OverviewDashboardModel: ObservableObject {
             otherDriveAttentionIDs = cached.otherDriveAttentionIDs
             driveStatusesByID = cached.driveStatusesByID
             leftoverVolumes = cached.leftoverVolumes
+            selectedDriveVolumeUUID = cached.selectedDriveVolumeUUID
+            hasSearchExclusionLibrary = cached.hasSearchExclusionLibrary
             attentionItems = cachedAttentionItemsByTarget[key] ?? []
             lastAppliedTargetKey = key
         }
@@ -636,7 +889,9 @@ final class OverviewDashboardModel: ObservableObject {
             localApps: localAppsSnapshot,
             externalApps: appsSnapshot,
             legacyImageRecord: imageRecord,
-            suppressVolumeAccess: suppressVolumeAccess
+            suppressVolumeAccess: suppressVolumeAccess,
+            registeredDrives: registeredDrives,
+            suppressedDriveIDs: suppressedDriveIDs
         )
         lastRefreshInputs = inputs
 
@@ -659,7 +914,14 @@ final class OverviewDashboardModel: ObservableObject {
                     suppressedDriveIDs: suppressedDriveIDs,
                     isMountPoint: mountPointCheck,
                     liveAPFSVolumeDiscoverer: discoverer,
-                    appPresenceProvider: presenceProvider
+                    liveSymlinkDiscoverer: symlinkDiscoverer,
+                    appPresenceProvider: presenceProvider,
+                    appTransferInventoryProvider: transferInventoryProvider,
+                    updateRecoveryAttentionProvider: updateAttentionProvider,
+                    pendingLocalReplacementsProvider: pendingReplacementsProvider,
+                    updateRetainedBackupsProvider: updateBackupsProvider,
+                    signatureMaterialsProvider: signatureBackupsProvider,
+                    orphanRetainedArtifactsProvider: orphanArtifactsProvider
                 )
             }.value
             guard !Task.isCancelled else { return }
@@ -669,6 +931,8 @@ final class OverviewDashboardModel: ObservableObject {
 
     func runSpeedBenchmark(at externalDriveURL: URL?, sampleBytes: Int64? = nil) {
         guard !isBenchmarking, let externalDriveURL else { return }
+        benchmarkGeneration &+= 1
+        let generation = benchmarkGeneration
         isBenchmarking = true
         errorMessage = nil
         statusNotice = nil
@@ -678,10 +942,15 @@ final class OverviewDashboardModel: ObservableObject {
 
         benchmarkTask?.cancel()
         benchmarkTask = Task {
-            defer { self.isBenchmarking = false }
+            defer {
+                if self.benchmarkGeneration == generation {
+                    self.isBenchmarking = false
+                    self.benchmarkTask = nil
+                }
+            }
             do {
                 let result = try await benchmark.measure(in: externalDriveURL, sampleBytes: sampleBytes)
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, self.benchmarkGeneration == generation else { return }
                 if let cacheKey {
                     self.benchmarkResultsByTarget[cacheKey] = result
                 }
@@ -691,6 +960,7 @@ final class OverviewDashboardModel: ObservableObject {
             } catch is CancellationError {
                 return
             } catch {
+                guard !Task.isCancelled, self.benchmarkGeneration == generation else { return }
                 self.errorMessage = error.localizedDescription
             }
         }
@@ -719,6 +989,7 @@ final class OverviewDashboardModel: ObservableObject {
     }
 
     func cancelBenchmark() {
+        benchmarkGeneration &+= 1
         benchmarkTask?.cancel()
         benchmarkTask = nil
         isBenchmarking = false
@@ -871,7 +1142,7 @@ final class OverviewDashboardModel: ObservableObject {
             } else if let identifier = app.bundleIdentifier?.lowercased(),
                       let directories = mountedDirectoriesByBundleID[identifier],
                       !directories.isEmpty {
-                let joined = directories.prefix(3).joined(separator: "、")
+                let joined = directories.prefix(3).localizedListJoined
                 matched[app.processIdentifier] = ActiveExternalApp(
                     pid: app.processIdentifier,
                     name: app.localizedName ?? identifier,
@@ -985,7 +1256,9 @@ final class OverviewDashboardModel: ObservableObject {
         legacyImageRecord: AppLibraryImageService.Record?,
         store: ContainerMountStore = .shared,
         isMountPoint: @escaping @Sendable (URL) -> Bool = { DiskUtility.isMountPoint($0) },
-        liveAPFSVolumeDiscoverer: @escaping @Sendable (URL) -> [LiveMountedAPFSVolume] = OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for:),
+        liveAPFSVolumeDiscoverer: @escaping @Sendable (URL) -> [LiveMountedAPFSVolume] = {
+            OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for: $0)
+        },
         kernelMountTableProvider: @escaping @Sendable () -> [String: String] = {
             (try? DiskUtility.kernelMountTable()) ?? [:]
         },
@@ -1511,7 +1784,7 @@ final class OverviewDashboardModel: ObservableObject {
         timeout: TimeInterval = 10,
         extensionForceGracePeriod: TimeInterval = 2,
         pollIntervalNanoseconds: UInt64 = 200_000_000,
-        runningSnapshot: () -> [TerminableProcess] = OverviewDashboardModel.snapshotTerminableProcesses,
+        runningSnapshot: @MainActor () -> [TerminableProcess] = OverviewDashboardModel.snapshotTerminableProcesses,
         sendTerminate: (pid_t) -> Void = { pid in
             _ = NSRunningApplication(processIdentifier: pid)?.terminate()
         },
@@ -1701,12 +1974,22 @@ final class OverviewDashboardModel: ObservableObject {
         otherDrivesAssetCount = computed.otherDrivesAssetCount
         otherDriveAttentionIDs = computed.otherDriveAttentionIDs
         driveStatusesByID = computed.driveStatusesByID
+        selectedDriveVolumeUUID = computed.selectedDriveVolumeUUID
+        hasSearchExclusionLibrary = computed.hasSearchExclusionLibrary
         let interventionUUIDs = Set(computed.inspection.remountInterventions.keys.map { $0.uppercased() })
         let excludedReconnectIDs = Set(
             computed.inspection.mounts
-                .filter {
-                    $0.imageHealth == .maintenance
-                        || (!isMountPoint($0.mountPointURL) && interventionUUIDs.contains($0.volumeUUID.uppercased()))
+                .filter { record in
+                    if record.imageHealth == .maintenance { return true }
+                    guard !isMountPoint(record.mountPointURL) else { return false }
+                    if interventionUUIDs.contains(record.volumeUUID.uppercased()) { return true }
+                    if record.effectiveBackingEngine == .apfsSubvolume,
+                       record.isEncrypted == true,
+                       (try? store.isManuallyUnmounted(record)) != true,
+                       !hasStoredAPFSPassphrase(record.volumeUUID) {
+                        return true
+                    }
+                    return false
                 }
                 .map(\.id)
         )
@@ -1725,7 +2008,11 @@ final class OverviewDashboardModel: ObservableObject {
         )
         attentionItems = makeAttentionItems(
             inspection: computed.inspection,
+            appTransferInventory: computed.appTransferInventory,
+            updateRecoveryAttentions: computed.updateRecoveryAttentions,
+            pendingMoveOutApps: computed.pendingMoveOutApps,
             drive: computed.drive,
+            externalDriveURL: inputs.externalDriveURL,
             categories: computed.categories,
             externalApps: inputs.externalApps,
             suppressVolumeAccess: inputs.suppressVolumeAccess,
@@ -1880,11 +2167,52 @@ final class OverviewDashboardModel: ObservableObject {
                       seen.insert(normalized).inserted else { continue }
                 paths.append(normalized)
             }
+            for live in computed.liveExtraSymlinks {
+                let normalized = DiskEjectionController.standardizedPath(live.destinationPath)
+                guard !normalized.isEmpty,
+                      belongsToCurrentDrive(normalized),
+                      seen.insert(normalized).inserted else { continue }
+                paths.append(normalized)
+            }
+            return paths
+        }()
+
+        let updateBackupPathsOnDrive: [String] = {
+            guard let items = computed.categories.first(where: { $0.kind == .updateBackups })?.items else { return [] }
+            var seen: Set<String> = []
+            var paths: [String] = []
+            for item in items {
+                let raw = item.copyPath ?? item.revealURL?.path ?? ""
+                let normalized = DiskEjectionController.standardizedPath(raw)
+                guard !normalized.isEmpty, seen.insert(normalized).inserted else { continue }
+                paths.append(normalized)
+            }
+            return paths
+        }()
+
+        let retainedBackupPathsToMeasure: [String] = {
+            guard let items = computed.categories.first(where: { $0.kind == .retainedBackups })?.items else { return [] }
+            var seen: Set<String> = []
+            var paths: [String] = []
+            for item in items where item.sizeBytes == nil {
+                let raw = item.copyPath ?? item.revealURL?.path ?? ""
+                let normalized = DiskEjectionController.standardizedPath(raw)
+                guard !normalized.isEmpty,
+                      FileManager.default.fileExists(atPath: normalized),
+                      seen.insert(normalized).inserted else { continue }
+                paths.append(normalized)
+            }
             return paths
         }()
 
         let cachedAPFS = apfsTargetUUIDs.isEmpty ? 0 : (targetKey.flatMap { cachedAPFSBytesByTarget[$0] } ?? 0)
+        let cachedAPFSMap = apfsTargetUUIDs.isEmpty ? [:] : (targetKey.flatMap { cachedAPFSUsageMapByTarget[$0] } ?? [:])
         let cachedSymlink = symlinkPathsOnDrive.isEmpty ? 0 : (targetKey.flatMap { cachedSymlinkBytesByTarget[$0] } ?? 0)
+        let cachedSymlinkMap = symlinkPathsOnDrive.isEmpty ? [:] : (targetKey.flatMap { cachedSymlinkSizeMapByTarget[$0] } ?? [:])
+        let cachedUpdateBackup = updateBackupPathsOnDrive.isEmpty ? 0 : (targetKey.flatMap { cachedUpdateBackupBytesByTarget[$0] } ?? 0)
+        let cachedUpdateBackupMap = updateBackupPathsOnDrive.isEmpty ? [:] : (targetKey.flatMap { cachedUpdateBackupSizeMapByTarget[$0] } ?? [:])
+        let cachedRetainedBackup = retainedBackupPathsToMeasure.isEmpty ? 0 : (targetKey.flatMap { cachedRetainedBackupBytesByTarget[$0] } ?? 0)
+        let cachedRetainedBackupMap = retainedBackupPathsToMeasure.isEmpty ? [:] : (targetKey.flatMap { cachedRetainedBackupSizeMapByTarget[$0] } ?? [:])
 
         storageBreakdown = Self.makeStorageBreakdown(
             space: space,
@@ -1897,66 +2225,178 @@ final class OverviewDashboardModel: ObservableObject {
         if let targetKey, let breakdown = storageBreakdown {
             cachedBreakdownsByTarget[targetKey] = breakdown
         }
-        applyCategoryDataSizes(apfsBytes: cachedAPFS, symlinkBytes: cachedSymlink)
+        applyCategoryDataSizes(
+            apfsBytes: cachedAPFS,
+            apfsUsageByUUID: cachedAPFSMap,
+            symlinkBytes: cachedSymlink,
+            symlinkSizeByPath: cachedSymlinkMap,
+            updateBackupBytes: cachedUpdateBackup,
+            updateBackupSizeByPath: cachedUpdateBackupMap,
+            retainedBackupBytes: cachedRetainedBackup,
+            retainedBackupSizeByPath: cachedRetainedBackupMap
+        )
 
         guard drive.isOnline,
               !inputs.suppressVolumeAccess,
               let externalDriveURL = inputs.externalDriveURL,
-              !apfsTargetUUIDs.isEmpty || !symlinkPathsOnDrive.isEmpty else {
+              !apfsTargetUUIDs.isEmpty || !symlinkPathsOnDrive.isEmpty || !updateBackupPathsOnDrive.isEmpty || !retainedBackupPathsToMeasure.isEmpty else {
             return
         }
 
         let generation = storageBreakdownGeneration
-        let apfsReader = self.apfsVolumeUsageProvider
-        let dirReader = self.directorySizeProvider
+        let legacyAPFSReader = self.apfsVolumeUsageProvider
+        let apfsMapReader = self.apfsVolumeUsageMapProvider
+        let legacyDirReader = self.directorySizeProvider
+        let dirMapReader = self.directorySizeMapProvider
 
         storageBreakdownTask = Task { [weak self] in
-            let measuredAPFS: Int64?
+            let measuredAPFSMap: [String: Int64]?
+            let measuredAPFSTotal: Int64?
             if !apfsTargetUUIDs.isEmpty {
-                measuredAPFS = await apfsReader(externalDriveURL, apfsTargetUUIDs)
+                if let legacyAPFSReader {
+                    measuredAPFSTotal = await legacyAPFSReader(externalDriveURL, apfsTargetUUIDs)
+                    measuredAPFSMap = nil
+                } else {
+                    let map = await apfsMapReader(externalDriveURL, apfsTargetUUIDs)
+                    measuredAPFSMap = map
+                    measuredAPFSTotal = map.map { values in
+                        apfsTargetUUIDs.reduce(Int64(0)) { acc, uuid in
+                            acc + max(0, values[uuid.uppercased()] ?? 0)
+                        }
+                    }
+                }
             } else {
-                measuredAPFS = 0
+                measuredAPFSMap = [:]
+                measuredAPFSTotal = 0
             }
             guard !Task.isCancelled else { return }
 
-            let measuredSymlink: Int64
+            let measuredSymlinkMap: [String: Int64]
+            let measuredSymlinkTotal: Int64
             if !symlinkPathsOnDrive.isEmpty {
-                measuredSymlink = await dirReader(symlinkPathsOnDrive)
+                if let legacyDirReader {
+                    measuredSymlinkTotal = await legacyDirReader(symlinkPathsOnDrive)
+                    measuredSymlinkMap = [:]
+                } else {
+                    let map = await dirMapReader(symlinkPathsOnDrive)
+                    measuredSymlinkMap = map
+                    measuredSymlinkTotal = map.values.reduce(Int64(0)) { $0 + max(0, $1) }
+                }
             } else {
-                measuredSymlink = 0
+                measuredSymlinkMap = [:]
+                measuredSymlinkTotal = 0
+            }
+            guard !Task.isCancelled else { return }
+
+            let measuredUpdateBackupMap: [String: Int64]
+            let measuredUpdateBackupTotal: Int64
+            if !updateBackupPathsOnDrive.isEmpty {
+                let map = await dirMapReader(updateBackupPathsOnDrive)
+                measuredUpdateBackupMap = map
+                measuredUpdateBackupTotal = map.values.reduce(Int64(0)) { $0 + max(0, $1) }
+            } else {
+                measuredUpdateBackupMap = [:]
+                measuredUpdateBackupTotal = 0
+            }
+            guard !Task.isCancelled else { return }
+
+            let measuredRetainedBackupMap: [String: Int64]
+            let measuredRetainedBackupTotal: Int64
+            if !retainedBackupPathsToMeasure.isEmpty {
+                let map = await dirMapReader(retainedBackupPathsToMeasure)
+                measuredRetainedBackupMap = map
+                measuredRetainedBackupTotal = map.values.reduce(Int64(0)) { $0 + max(0, $1) }
+            } else {
+                measuredRetainedBackupMap = [:]
+                measuredRetainedBackupTotal = 0
             }
             guard !Task.isCancelled else { return }
 
             await MainActor.run {
                 guard let self, self.storageBreakdownGeneration == generation else { return }
-                let finalAPFS = measuredAPFS ?? cachedAPFS
+                let finalAPFS = measuredAPFSTotal ?? cachedAPFS
+                let finalAPFSMap = measuredAPFSMap ?? cachedAPFSMap
+                let finalSymlinkMap = measuredSymlinkMap.isEmpty ? cachedSymlinkMap : measuredSymlinkMap
+                let finalUpdateBackupMap = measuredUpdateBackupMap.isEmpty ? cachedUpdateBackupMap : measuredUpdateBackupMap
+                let finalRetainedBackupMap = measuredRetainedBackupMap.isEmpty ? cachedRetainedBackupMap : measuredRetainedBackupMap
                 if let targetKey {
-                    if let measuredAPFS {
-                        self.cachedAPFSBytesByTarget[targetKey] = measuredAPFS
+                    if let measuredAPFSTotal {
+                        self.cachedAPFSBytesByTarget[targetKey] = measuredAPFSTotal
                     }
-                    self.cachedSymlinkBytesByTarget[targetKey] = measuredSymlink
+                    if let measuredAPFSMap {
+                        self.cachedAPFSUsageMapByTarget[targetKey] = measuredAPFSMap
+                    }
+                    self.cachedSymlinkBytesByTarget[targetKey] = measuredSymlinkTotal
+                    if !measuredSymlinkMap.isEmpty {
+                        self.cachedSymlinkSizeMapByTarget[targetKey] = measuredSymlinkMap
+                    }
+                    self.cachedUpdateBackupBytesByTarget[targetKey] = measuredUpdateBackupTotal
+                    if !measuredUpdateBackupMap.isEmpty {
+                        self.cachedUpdateBackupSizeMapByTarget[targetKey] = measuredUpdateBackupMap
+                    }
+                    self.cachedRetainedBackupBytesByTarget[targetKey] = measuredRetainedBackupTotal
+                    if !measuredRetainedBackupMap.isEmpty {
+                        self.cachedRetainedBackupSizeMapByTarget[targetKey] = measuredRetainedBackupMap
+                    }
                 }
                 self.storageBreakdown = Self.makeStorageBreakdown(
                     space: space,
                     appMigrationBytes: appBytes,
                     apfsVolumeDataBytes: finalAPFS,
                     sparseImageDataBytes: sparseBytes,
-                    symlinkDataBytes: measuredSymlink,
+                    symlinkDataBytes: measuredSymlinkTotal,
                     appCount: appCount
                 )
                 if let targetKey, let breakdown = self.storageBreakdown {
                     self.cachedBreakdownsByTarget[targetKey] = breakdown
                 }
-                self.applyCategoryDataSizes(apfsBytes: finalAPFS, symlinkBytes: measuredSymlink)
+                self.applyCategoryDataSizes(
+                    apfsBytes: finalAPFS,
+                    apfsUsageByUUID: finalAPFSMap,
+                    symlinkBytes: measuredSymlinkTotal,
+                    symlinkSizeByPath: finalSymlinkMap,
+                    updateBackupBytes: measuredUpdateBackupTotal,
+                    updateBackupSizeByPath: finalUpdateBackupMap,
+                    retainedBackupBytes: measuredRetainedBackupTotal,
+                    retainedBackupSizeByPath: finalRetainedBackupMap
+                )
             }
         }
     }
 
-    private func applyCategoryDataSizes(apfsBytes: Int64, symlinkBytes: Int64) {
-        guard apfsBytes > 0 || symlinkBytes > 0 else { return }
+    private func applyCategoryDataSizes(
+        apfsBytes: Int64,
+        apfsUsageByUUID: [String: Int64],
+        symlinkBytes: Int64,
+        symlinkSizeByPath: [String: Int64],
+        updateBackupBytes: Int64 = 0,
+        updateBackupSizeByPath: [String: Int64] = [:],
+        retainedBackupBytes: Int64 = 0,
+        retainedBackupSizeByPath: [String: Int64] = [:]
+    ) {
+        guard apfsBytes > 0 || !apfsUsageByUUID.isEmpty
+                || symlinkBytes > 0 || !symlinkSizeByPath.isEmpty
+                || updateBackupBytes > 0 || !updateBackupSizeByPath.isEmpty
+                || retainedBackupBytes > 0 || !retainedBackupSizeByPath.isEmpty else {
+            return
+        }
         categories = categories.map { category in
             switch category.kind {
-            case .apfsVolumes where apfsBytes > 0:
+            case .apfsVolumes where apfsBytes > 0 || !apfsUsageByUUID.isEmpty:
+                let updatedItems: [DetailItem] = category.items.map { item in
+                    guard let uuid = item.volumeUUID?.uppercased(),
+                          let bytes = apfsUsageByUUID[uuid], bytes > 0 else {
+                        return item
+                    }
+                    var copy = item
+                    copy.sizeBytes = bytes
+                    return copy
+                }.sorted { lhs, rhs in
+                    let lSize = lhs.sizeBytes ?? -1
+                    let rSize = rhs.sizeBytes ?? -1
+                    if lSize != rSize { return lSize > rSize }
+                    return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+                }
                 return CategorySummary(
                     kind: category.kind,
                     title: category.title,
@@ -1964,13 +2404,30 @@ final class OverviewDashboardModel: ObservableObject {
                     detail: category.detail,
                     count: category.count,
                     countText: category.countText,
-                    sizeText: LocalizedByteCountFormatter.string(fromByteCount: apfsBytes),
+                    sizeText: apfsBytes > 0 ? LocalizedByteCountFormatter.string(fromByteCount: apfsBytes) : category.sizeText,
                     compactTarget: category.compactTarget,
                     sparseImages: category.sparseImages,
                     revealURL: category.revealURL,
-                    items: category.items
+                    items: updatedItems,
+                    overflowCount: category.overflowCount,
+                    retainedCleanupOperationIDs: category.retainedCleanupOperationIDs
                 )
-            case .symlinks where symlinkBytes > 0:
+            case .symlinks where symlinkBytes > 0 || !symlinkSizeByPath.isEmpty:
+                let updatedItems: [DetailItem] = category.items.map { item in
+                    let rawPath = item.copyPath ?? item.revealURL?.path ?? item.subtitle
+                    let normalized = DiskEjectionController.standardizedPath(rawPath)
+                    guard let bytes = symlinkSizeByPath[normalized], bytes > 0 else {
+                        return item
+                    }
+                    var copy = item
+                    copy.sizeBytes = bytes
+                    return copy
+                }.sorted { lhs, rhs in
+                    let lSize = lhs.sizeBytes ?? -1
+                    let rSize = rhs.sizeBytes ?? -1
+                    if lSize != rSize { return lSize > rSize }
+                    return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+                }
                 return CategorySummary(
                     kind: category.kind,
                     title: category.title,
@@ -1978,11 +2435,81 @@ final class OverviewDashboardModel: ObservableObject {
                     detail: category.detail,
                     count: category.count,
                     countText: category.countText,
-                    sizeText: LocalizedByteCountFormatter.string(fromByteCount: symlinkBytes),
+                    sizeText: symlinkBytes > 0 ? LocalizedByteCountFormatter.string(fromByteCount: symlinkBytes) : category.sizeText,
                     compactTarget: category.compactTarget,
                     sparseImages: category.sparseImages,
                     revealURL: category.revealURL,
-                    items: category.items
+                    items: updatedItems,
+                    overflowCount: category.overflowCount,
+                    retainedCleanupOperationIDs: category.retainedCleanupOperationIDs,
+                    retainedUpdateBackupKeys: category.retainedUpdateBackupKeys
+                )
+            case .retainedBackups where retainedBackupBytes > 0 || !retainedBackupSizeByPath.isEmpty:
+                let updatedItems: [DetailItem] = category.items.map { item in
+                    let rawPath = item.copyPath ?? item.revealURL?.path ?? ""
+                    let normalized = DiskEjectionController.standardizedPath(rawPath)
+                    guard let bytes = retainedBackupSizeByPath[normalized], bytes > 0 else {
+                        return item
+                    }
+                    var copy = item
+                    copy.sizeBytes = bytes
+                    return copy
+                }.sorted { lhs, rhs in
+                    let lSize = lhs.sizeBytes ?? -1
+                    let rSize = rhs.sizeBytes ?? -1
+                    if lSize != rSize { return lSize > rSize }
+                    return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+                }
+                let combinedTotal = updatedItems.compactMap(\.sizeBytes).filter { $0 > 0 }.reduce(Int64(0), +)
+                let finalTotal = combinedTotal > 0 ? combinedTotal : retainedBackupBytes
+                return CategorySummary(
+                    kind: category.kind,
+                    title: category.title,
+                    badge: category.badge,
+                    detail: category.detail,
+                    count: category.count,
+                    countText: category.countText,
+                    sizeText: finalTotal > 0 ? LocalizedByteCountFormatter.string(fromByteCount: finalTotal) : category.sizeText,
+                    compactTarget: category.compactTarget,
+                    sparseImages: category.sparseImages,
+                    revealURL: category.revealURL,
+                    items: updatedItems,
+                    overflowCount: category.overflowCount,
+                    retainedCleanupOperationIDs: category.retainedCleanupOperationIDs,
+                    retainedUpdateBackupKeys: category.retainedUpdateBackupKeys,
+                    hasManageableDataRetainedCopies: category.hasManageableDataRetainedCopies
+                )
+            case .updateBackups where updateBackupBytes > 0 || !updateBackupSizeByPath.isEmpty:
+                let updatedItems: [DetailItem] = category.items.map { item in
+                    let rawPath = item.copyPath ?? item.revealURL?.path ?? ""
+                    let normalized = DiskEjectionController.standardizedPath(rawPath)
+                    guard let bytes = updateBackupSizeByPath[normalized], bytes > 0 else {
+                        return item
+                    }
+                    var copy = item
+                    copy.sizeBytes = bytes
+                    return copy
+                }.sorted { lhs, rhs in
+                    let lSize = lhs.sizeBytes ?? -1
+                    let rSize = rhs.sizeBytes ?? -1
+                    if lSize != rSize { return lSize > rSize }
+                    return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+                }
+                return CategorySummary(
+                    kind: category.kind,
+                    title: category.title,
+                    badge: category.badge,
+                    detail: category.detail,
+                    count: category.count,
+                    countText: category.countText,
+                    sizeText: updateBackupBytes > 0 ? LocalizedByteCountFormatter.string(fromByteCount: updateBackupBytes) : category.sizeText,
+                    compactTarget: category.compactTarget,
+                    sparseImages: category.sparseImages,
+                    revealURL: category.revealURL,
+                    items: updatedItems,
+                    overflowCount: category.overflowCount,
+                    retainedCleanupOperationIDs: category.retainedCleanupOperationIDs,
+                    retainedUpdateBackupKeys: category.retainedUpdateBackupKeys
                 )
             default:
                 return category
@@ -1990,11 +2517,11 @@ final class OverviewDashboardModel: ObservableObject {
         }
     }
 
-    nonisolated static func measureAPFSVolumesCapacityInUse(
+    nonisolated static func measureAPFSVolumesCapacityMap(
         externalDriveURL: URL,
         volumeUUIDs: Set<String>,
         runner: any ShellCommandRunning = ProcessCommandRunner()
-    ) async -> Int64? {
+    ) async -> [String: Int64]? {
         guard !volumeUUIDs.isEmpty,
               ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else {
             return nil
@@ -2020,13 +2547,29 @@ final class OverviewDashboardModel: ObservableObject {
             return nil
         }
         let map = parseAPFSVolumeCapacityMap(fromPlistData: result.standardOutput)
-        var total: Int64 = 0
+        var filtered: [String: Int64] = [:]
         for uuid in volumeUUIDs {
-            if let used = map[uuid.uppercased()] {
-                total += max(0, used)
+            let key = uuid.uppercased()
+            if let used = map[key] {
+                filtered[key] = max(0, used)
             }
         }
-        return total
+        return filtered
+    }
+
+    nonisolated static func measureAPFSVolumesCapacityInUse(
+        externalDriveURL: URL,
+        volumeUUIDs: Set<String>,
+        runner: any ShellCommandRunning = ProcessCommandRunner()
+    ) async -> Int64? {
+        guard let map = await measureAPFSVolumesCapacityMap(
+            externalDriveURL: externalDriveURL,
+            volumeUUIDs: volumeUUIDs,
+            runner: runner
+        ) else {
+            return nil
+        }
+        return map.values.reduce(Int64(0), +)
     }
 
     nonisolated static func apfsContainerIdentifier(for devicePath: String) -> String? {
@@ -2036,19 +2579,20 @@ final class OverviewDashboardModel: ObservableObject {
         return trimmed.isEmpty ? nil : String(trimmed)
     }
 
-    nonisolated static func measureDirectoryPathsBytes(_ paths: [String]) async -> Int64 {
-        guard !paths.isEmpty else { return 0 }
+    nonisolated static func measureDirectoryPathsSizeMap(_ paths: [String]) async -> [String: Int64] {
+        guard !paths.isEmpty else { return [:] }
         return await Task.detached(priority: .utility) {
             let fm = FileManager.default
             let keys: Set<URLResourceKey> = [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey, .fileSizeKey]
-            var total: Int64 = 0
+            var result: [String: Int64] = [:]
             for rawPath in paths {
-                if Task.isCancelled { return 0 }
+                if Task.isCancelled { return [:] }
+                let normalized = DiskEjectionController.standardizedPath(rawPath)
                 let url = URL(fileURLWithPath: rawPath)
                 guard fm.fileExists(atPath: url.path) else { continue }
                 if let vals = try? url.resourceValues(forKeys: [.isDirectoryKey, .totalFileAllocatedSizeKey, .fileSizeKey]),
                    vals.isDirectory != true {
-                    total += Int64(vals.totalFileAllocatedSize ?? vals.fileSize ?? 0)
+                    result[normalized] = Int64(max(0, vals.totalFileAllocatedSize ?? vals.fileSize ?? 0))
                     continue
                 }
                 guard let enumerator = fm.enumerator(
@@ -2057,16 +2601,23 @@ final class OverviewDashboardModel: ObservableObject {
                     options: [],
                     errorHandler: { _, _ in true }
                 ) else { continue }
+                var dirTotal: Int64 = 0
                 while let next = enumerator.nextObject() as? URL {
-                    if Task.isCancelled { return 0 }
+                    if Task.isCancelled { return [:] }
                     guard let values = try? next.resourceValues(forKeys: keys),
                           values.isRegularFile == true else { continue }
                     let bytes = values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? values.fileSize ?? 0
-                    total += Int64(max(0, bytes))
+                    dirTotal += Int64(max(0, bytes))
                 }
+                result[normalized] = dirTotal
             }
-            return total
+            return result
         }.value
+    }
+
+    nonisolated static func measureDirectoryPathsBytes(_ paths: [String]) async -> Int64 {
+        let map = await measureDirectoryPathsSizeMap(paths)
+        return map.values.reduce(Int64(0), +)
     }
 
     private static func makeOfflineVolumes(
@@ -2197,9 +2748,14 @@ final class OverviewDashboardModel: ObservableObject {
     func beginManualReconnectWatch(for externalDriveURL: URL?) {
         guard let externalDriveURL, drive?.isOnline == true, reconnectProgress == nil else { return }
         let targetKey = externalDriveURL.standardizedFileURL.path
+        let inspection = try? store.recordsForInspection()
+        let interventionUUIDs = Set((inspection?.remountInterventions.keys ?? Dictionary<String, String>().keys).map { $0.uppercased() })
         let excludedIDs = Set(
-            ((try? store.recordsForInspection().mounts) ?? [])
-                .filter { $0.imageHealth == .maintenance }
+            (inspection?.mounts ?? [])
+                .filter {
+                    $0.imageHealth == .maintenance
+                        || (!isMountPoint($0.mountPointURL) && interventionUUIDs.contains($0.volumeUUID.uppercased()))
+                }
                 .map(\.id)
         )
         let candidates = offlineVolumes.filter { !excludedIDs.contains($0.id) }
@@ -2391,11 +2947,13 @@ final class OverviewDashboardModel: ObservableObject {
         volumes: [OfflineVolumeEntry],
         mountedCount: Int
     ) -> ReconnectProgress {
-        ReconnectProgress(
+        let nextVolume = volumes.first { !$0.isMounted }
+        return ReconnectProgress(
             mountedCount: mountedCount,
             totalCount: volumes.count,
             volumes: volumes,
-            currentMountingName: volumes.first { !$0.isMounted }.map { stripAppSuffix($0.appName) }
+            currentMountingName: nextVolume.map { localizedMountDisplayName(appName: $0.appName, mountPointPath: $0.mountPointPath) },
+            currentMountingVolumeID: nextVolume?.id
         )
     }
 
@@ -2405,7 +2963,9 @@ final class OverviewDashboardModel: ObservableObject {
         isPartial: Bool,
         showNotice: Bool = true
     ) {
+        let runningTask = reconnectGraceTask
         reconnectGraceTask = nil
+        runningTask?.cancel()
         reconnectTargetKey = nil
         reconnectProgress = nil
         if showNotice {
@@ -2421,7 +2981,7 @@ final class OverviewDashboardModel: ObservableObject {
                 )
             } else {
                 reconnectNotice = ReconnectNotice(
-                    text: String(format: "已全部接回（共 %d 项）".localized, totalCount),
+                    text: "已全部接回（共 %d 项）".localizedFormat(totalCount),
                     isPartial: false
                 )
                 scheduleReconnectNoticeDismiss()
@@ -2433,7 +2993,9 @@ final class OverviewDashboardModel: ObservableObject {
                 localApps: inputs.localApps,
                 externalApps: inputs.externalApps,
                 legacyImageRecord: inputs.legacyImageRecord,
-                suppressVolumeAccess: inputs.suppressVolumeAccess
+                suppressVolumeAccess: inputs.suppressVolumeAccess,
+                registeredDrives: inputs.registeredDrives,
+                suppressedDriveIDs: inputs.suppressedDriveIDs
             )
         }
     }
@@ -2460,7 +3022,11 @@ final class OverviewDashboardModel: ObservableObject {
 
     private func makeAttentionItems(
         inspection: ContainerMountStore.Inspection,
+        appTransferInventory: AppTransferStore.Inventory = AppTransferStore.Inventory(records: [], issues: []),
+        updateRecoveryAttentions: [ShipItUpdateRecovery.AttentionSummary] = [],
+        pendingMoveOutApps: [PendingMoveOutItem] = [],
         drive: DriveSnapshot?,
+        externalDriveURL: URL? = nil,
         categories: [CategorySummary],
         externalApps: [AppItem],
         suppressVolumeAccess: Bool,
@@ -2472,6 +3038,152 @@ final class OverviewDashboardModel: ObservableObject {
         var items: [AttentionItem] = []
         let canTouchVolume = drive?.isOnline == true && !suppressVolumeAccess
 
+        // 0. Pending application transfers (uncleaned old copies or interrupted moves).
+        let pendingAppCount = appTransferInventory.records.count + appTransferInventory.issues.count
+        if pendingAppCount > 0 {
+            let names = appTransferInventory.records.map { Self.stripAppSuffix($0.appName) }
+                + appTransferInventory.issues.map { Self.stripAppSuffix($0.appName) }
+            let preview = Array(NSOrderedSet(array: names).compactMap { $0 as? String })
+                .prefix(3)
+                .localizedListJoined
+            let allSwitchComplete = !appTransferInventory.records.isEmpty
+                && appTransferInventory.issues.isEmpty
+                && appTransferInventory.records.allSatisfy(\.isSwitchComplete)
+            let allUnclaimedOnly = allSwitchComplete
+                && appTransferInventory.records.allSatisfy(\.hasOnlyUnclaimedArtifactsRemaining)
+            let uniqueUnclaimedPaths = Array(
+                NSOrderedSet(array: appTransferInventory.records.flatMap(\.unclaimedPaths))
+                    .compactMap { $0 as? String }
+            )
+            if allUnclaimedOnly, uniqueUnclaimedPaths.count == 1, let targetPath = uniqueUnclaimedPaths.first {
+                let title = "有 %d 项应用迁移待收尾或恢复".localizedFormat(pendingAppCount)
+                let baseDetail = "暂存对象归属无法确认，已保留。".localized
+                let detail = preview.isEmpty ? baseDetail : "\(preview) · \(baseDetail)"
+                items.append(AttentionItem(
+                    kind: .appTransferPending,
+                    iconName: "folder.badge.questionmark",
+                    title: title,
+                    detail: detail,
+                    actionTitle: "在访达中查看".localized,
+                    action: .revealInFinder(URL(fileURLWithPath: targetPath)),
+                    isActionEnabled: true,
+                    isProminent: true,
+                    secondaryActionTitle: "查看详情".localized,
+                    secondaryAction: .openAppTransferRecoverySheet
+                ))
+            } else if allSwitchComplete {
+                let ids = appTransferInventory.records.map(\.operationID)
+                let title = "有 %d 项应用迁移旧副本待清理".localizedFormat(pendingAppCount)
+                let detail = preview.isEmpty
+                    ? "应用已完成切换，旧副本或暂存目录待清理；点击可一键安全清理并释放空间".localized
+                    : String(format: "%@ · 应用已完成切换，旧副本或暂存目录待清理；点击可一键安全清理并释放空间".localized, preview)
+                items.append(AttentionItem(
+                    kind: .appTransferPending,
+                    iconName: "arrow.triangle.2.circlepath.circle",
+                    title: title,
+                    detail: detail,
+                    actionTitle: "一键清理".localized,
+                    action: .cleanupAllAppTransfers(ids),
+                    isActionEnabled: true,
+                    isProminent: true,
+                    secondaryActionTitle: "查看详情".localized,
+                    secondaryAction: .openAppTransferRecoverySheet
+                ))
+            } else {
+                let title = "有 %d 项应用迁移待收尾或恢复".localizedFormat(pendingAppCount)
+                let detail = preview.isEmpty
+                    ? "上次应用迁出未完成或旧副本待清理；点击可重试收尾、强制回迁或归档".localized
+                    : String(format: "%@ · 上次应用迁出未完成或旧副本待清理；点击可重试收尾、强制回迁或归档".localized, preview)
+                items.append(AttentionItem(
+                    kind: .appTransferPending,
+                    iconName: "arrow.triangle.2.circlepath.circle",
+                    title: title,
+                    detail: detail,
+                    actionTitle: "处理异常".localized,
+                    action: .openAppTransferRecoverySheet,
+                    isActionEnabled: true,
+                    isProminent: true
+                ))
+            }
+        }
+
+        // 0b. Pending update-guardian recovery failures or incomplete rollbacks (local-only, offline-safe).
+        if !updateRecoveryAttentions.isEmpty {
+            if updateRecoveryAttentions.count == 1, let single = updateRecoveryAttentions.first {
+                let appName = Self.stripAppSuffix(single.appName)
+                let title = single.isPendingRollback
+                    ? String(format: "「%@」的更新回退尚未完成".localized, appName)
+                    : String(format: "「%@」的自动更新接手需要处理".localized, appName)
+                let detail = UpdateGuardianNotificationService.summarizeDetail(single.message)
+                    ?? "可查看失败原因或回退到更新前版本".localized
+                items.append(AttentionItem(
+                    kind: .updateRecoveryAttention,
+                    iconName: "arrow.uturn.backward.circle",
+                    title: title,
+                    detail: detail,
+                    actionTitle: "查看详情".localized,
+                    action: .openUpdateRecoveryTask(single.observedKey),
+                    isActionEnabled: true,
+                    isProminent: true
+                ))
+            } else {
+                let preview = updateRecoveryAttentions.prefix(3)
+                    .map { Self.stripAppSuffix($0.appName) }
+                    .localizedListJoined
+                let title = "有 %d 项应用更新恢复需要处理".localizedFormat(updateRecoveryAttentions.count)
+                let detail = preview.isEmpty
+                    ? "可查看失败原因或回退到更新前版本".localized
+                    : String(format: "%@ · 可查看失败原因或回退到更新前版本".localized, preview)
+                items.append(AttentionItem(
+                    kind: .updateRecoveryAttention,
+                    iconName: "arrow.uturn.backward.circle",
+                    title: title,
+                    detail: detail,
+                    actionTitle: "查看任务".localized,
+                    action: .openUpdateRecoveryTask(nil),
+                    isActionEnabled: true,
+                    isProminent: true
+                ))
+            }
+        }
+
+        // 0c. Newer real applications installed back into local `/Applications` (`待迁出`) while old copy stays external.
+        if !pendingMoveOutApps.isEmpty {
+            if pendingMoveOutApps.count == 1, let single = pendingMoveOutApps.first {
+                let appName = Self.stripAppSuffix(single.appName)
+                let title = String(format: "「%@」的新版本已安装在本机".localized, appName)
+                let detail = "外置盘仍保留旧版本，可前往应用页重新迁出以释放本机空间".localized
+                items.append(AttentionItem(
+                    kind: .pendingMoveOutApps,
+                    iconName: "arrow.up.right.circle",
+                    title: title,
+                    detail: detail,
+                    actionTitle: "前往迁出".localized,
+                    action: .openApps,
+                    isActionEnabled: true,
+                    isProminent: false
+                ))
+            } else {
+                let preview = pendingMoveOutApps.prefix(3)
+                    .map { Self.stripAppSuffix($0.appName) }
+                    .localizedListJoined
+                let title = String(format: "有 %d 个应用的新版本已安装在本机".localized, pendingMoveOutApps.count)
+                let detail = preview.isEmpty
+                    ? "外置盘仍保留旧版本，可前往应用页重新迁出以释放本机空间".localized
+                    : String(format: "%@ · 外置盘仍保留旧版本，可前往应用页重新迁出以释放本机空间".localized, preview)
+                items.append(AttentionItem(
+                    kind: .pendingMoveOutApps,
+                    iconName: "arrow.up.right.circle",
+                    title: title,
+                    detail: detail,
+                    actionTitle: "前往应用页".localized,
+                    action: .openApps,
+                    isActionEnabled: true,
+                    isProminent: false
+                ))
+            }
+        }
+
         let passphraseAdviceMessage = SparseBundleRecoveryAdvisor.advice(
             for: BackingVolumeError.passphraseRequired(volumeUUID: "")
         )?.message
@@ -2479,8 +3191,18 @@ final class OverviewDashboardModel: ObservableObject {
             for: BackingVolumeError.dirtyImageBlocked(volumeUUID: "", summary: "")
         )?.message
 
-        // Identify unmounted sparsebundles that specifically require an interactive unlock
-        // or confirmed filesystem repair so Overview surfaces direct actions without double-reporting.
+        // Identify unmounted encrypted APFS volumes and sparsebundles that specifically require
+        // an interactive unlock or confirmed filesystem repair so Overview surfaces direct actions
+        // without double-reporting.
+        let apfsPassphraseBlockedMounts = inspection.mounts.filter { record in
+            guard record.effectiveBackingEngine == .apfsSubvolume,
+                  record.isEncrypted == true,
+                  !isMountPoint(record.mountPointURL),
+                  (try? store.isManuallyUnmounted(record)) != true else { return false }
+            return !hasStoredAPFSPassphrase(record.volumeUUID)
+        }
+        let apfsPassphraseBlockedIDs = Set(apfsPassphraseBlockedMounts.map(\.id))
+
         let passphraseBlockedMounts = inspection.mounts.filter { record in
             guard record.effectiveBackingEngine == .sparseBundle,
                   record.isEncrypted == true,
@@ -2508,25 +3230,77 @@ final class OverviewDashboardModel: ObservableObject {
 
         // 1. Migration ledger still needs a decision.
         let unremoved = inspection.transfers.filter { $0.retainedCopyRemovedAt == nil }
+        let attentionTransfers = unremoved.filter(\.needsAttention)
+        let cleanableRetainedIDs = attentionTransfers.filter(\.isDataSwitchComplete).map(\.id)
         let remainingInterventionCount = inspection.remountInterventions.keys.filter {
             !dedicatedInterventionUUIDs.contains($0.uppercased())
         }.count
-        let attentionCount = unremoved.filter(\.needsAttention).count
+        let attentionCount = attentionTransfers.count
             + inspection.cleanups.count
             + inspection.preservedMaterials.count
             + remainingInterventionCount
         if inspection.validationError != nil || attentionCount > 0 {
-            let title = inspection.validationError != nil
-                ? "迁移记录存在待核对冲突".localized
-                : String(format: "有 %d 项数据迁移待收尾或清理旧副本".localized, attentionCount)
+            let pureRetainedCleanup = inspection.validationError == nil
+                && !cleanableRetainedIDs.isEmpty
+                && cleanableRetainedIDs.count == attentionCount
+            let title: String
+            if inspection.validationError != nil {
+                title = "迁移记录存在待核对冲突".localized
+            } else if pureRetainedCleanup {
+                title = "有 %d 项数据旧副本待清理".localizedFormat(cleanableRetainedIDs.count)
+            } else {
+                title = "有 %d 项数据迁移待收尾或清理旧副本".localizedFormat(attentionCount)
+            }
+            if pureRetainedCleanup {
+                items.append(AttentionItem(
+                    kind: .pendingLedger,
+                    iconName: "exclamationmark.triangle",
+                    title: title,
+                    detail: "数据已安全切换，旧副本尚未清理完；一键清理会先核对一致性，不会强制删除有差异的文件".localized,
+                    actionTitle: "一键清理".localized,
+                    action: .cleanupPendingDataTransfers(cleanableRetainedIDs),
+                    isActionEnabled: true,
+                    isProminent: true,
+                    secondaryActionTitle: "查看详情".localized,
+                    secondaryAction: .openPendingRecoverySheet
+                ))
+            } else {
+                items.append(AttentionItem(
+                    kind: .pendingLedger,
+                    iconName: "exclamationmark.triangle",
+                    title: title,
+                    detail: "旧副本尚未清理完成，或上次迁移中断未收尾；点击可重新尝试清理释放空间或保留副本".localized,
+                    actionTitle: "查看待处理项".localized,
+                    action: .openPendingRecoverySheet,
+                    isActionEnabled: true,
+                    isProminent: true,
+                    secondaryActionTitle: (inspection.validationError == nil && !cleanableRetainedIDs.isEmpty) ? "一键清理旧副本".localized : nil,
+                    secondaryAction: (inspection.validationError == nil && !cleanableRetainedIDs.isEmpty) ? .cleanupPendingDataTransfers(cleanableRetainedIDs) : nil
+                ))
+            }
+        }
+
+        // 1a. Encrypted physical APFS volumes whose passphrase cannot be read non-interactively
+        // from this Mac's Keychain (e.g., after switching app builds/certificates or not yet saved).
+        if !apfsPassphraseBlockedMounts.isEmpty {
+            let uniqueApps = Array(
+                NSOrderedSet(array: apfsPassphraseBlockedMounts.map {
+                    Self.localizedMountDisplayName(appName: $0.appName, mountPointPath: $0.mountPointPath)
+                })
+                    .compactMap { $0 as? String }
+            )
+            let preview = uniqueApps.prefix(3).localizedListJoined
             items.append(AttentionItem(
-                kind: .pendingLedger,
-                iconName: "exclamationmark.triangle",
-                title: title,
-                detail: "旧副本尚未清理完成，或上次迁移中断未收尾；点击可重新尝试清理释放空间或保留副本".localized,
-                actionTitle: "查看待处理项".localized,
-                action: .openPendingRecoverySheet,
-                isActionEnabled: true,
+                kind: .apfsPassphraseRequired,
+                iconName: "lock.shield",
+                title: "%d 个加密数据卷需要输入密码解锁".localizedFormat(apfsPassphraseBlockedMounts.count),
+                detail: String(
+                    format: "%@ · 未能从本机钥匙串自动解锁，输入一次密码后将重新记住并自动挂载".localized,
+                    preview
+                ),
+                actionTitle: canTouchVolume ? "输入密码解锁".localized : "等待连接外置盘".localized,
+                action: .unlockAPFSVolumes(apfsPassphraseBlockedMounts),
+                isActionEnabled: canTouchVolume,
                 isProminent: true
             ))
         }
@@ -2534,12 +3308,12 @@ final class OverviewDashboardModel: ObservableObject {
         // 1b. Encrypted sparsebundles whose passphrase is not in this Mac's Keychain.
         if let firstLocked = passphraseBlockedMounts.first {
             let preview = passphraseBlockedMounts.prefix(3)
-                .map { Self.stripAppSuffix($0.appName) }
-                .joined(separator: "、")
+                .map { Self.localizedMountDisplayName(appName: $0.appName, mountPointPath: $0.mountPointPath) }
+                .localizedListJoined
             items.append(AttentionItem(
                 kind: .sparsePassphraseRequired,
                 iconName: "lock.shield",
-                title: String(format: "%d 个加密稀疏映像需要输入密码解锁".localized, passphraseBlockedMounts.count),
+                title: "%d 个加密稀疏映像需要输入密码解锁".localizedFormat(passphraseBlockedMounts.count),
                 detail: String(format: "%@ · 本机钥匙串未保存口令，输入一次后将自动记住".localized, preview),
                 actionTitle: canTouchVolume ? "输入密码解锁".localized : "等待连接外置盘".localized,
                 action: .unlockSparseImage(firstLocked),
@@ -2555,7 +3329,7 @@ final class OverviewDashboardModel: ObservableObject {
             items.append(AttentionItem(
                 kind: .sparseRepairNeeded,
                 iconName: "wrench.and.screwdriver",
-                title: String(format: "%d 个稀疏磁盘映像完整性检查未通过".localized, repairNeededMounts.count),
+                title: "%d 个稀疏磁盘映像完整性检查未通过".localizedFormat(repairNeededMounts.count),
                 detail: String(format: "%@ · 为防数据损坏已阻止挂载，建议先备份映像再执行修复".localized, imageLabel),
                 actionTitle: canTouchVolume ? "修复数据镜像".localized : "等待连接外置盘".localized,
                 action: .repairSparseImage(firstCorrupt),
@@ -2588,7 +3362,7 @@ final class OverviewDashboardModel: ObservableObject {
             items.append(AttentionItem(
                 kind: .dirtySparseImage,
                 iconName: "externaldrive.badge.exclamationmark",
-                title: String(format: "%d 个稀疏磁盘映像上次未正常断开".localized, imageCount),
+                title: "%d 个稀疏磁盘映像上次未正常断开".localizedFormat(imageCount),
                 detail: String(format: "%@ · 重新挂载前将自动执行只读检查".localized, imageLabel),
                 actionTitle: canTouchVolume ? "检查并重挂载".localized : "等待连接外置盘".localized,
                 action: .recheckAndRemount,
@@ -2611,7 +3385,7 @@ final class OverviewDashboardModel: ObservableObject {
                 iconName: "externaldrive.badge.plus",
                 title: nearLimitImages.count == 1
                     ? "稀疏磁盘映像即将达到容量上限".localized
-                    : String(format: "%d 个稀疏磁盘映像即将达到容量上限".localized, nearLimitImages.count),
+                    : "%d 个稀疏磁盘映像即将达到容量上限".localizedFormat(nearLimitImages.count),
                 detail: String(
                     format: "%@ · 已用约 %@ / 上限 %@，建议扩大上限以免写入失败".localized,
                     firstNearLimit.displayName,
@@ -2625,10 +3399,59 @@ final class OverviewDashboardModel: ObservableObject {
             ))
         }
 
+        // 2c. External drive free space is getting low (< 10 GiB, or < 10% and < 50 GiB).
+        let hasDriveAssets = !externalApps.isEmpty
+            || !inspection.mounts.isEmpty
+            || !liveExtraAPFSVolumes.isEmpty
+            || !inspection.managedLinks.isEmpty
+            || categories.contains(where: { $0.kind != .retainedBackups })
+            || activeLegacyImage != nil
+        if canTouchVolume,
+           hasDriveAssets,
+           let space = drive?.space,
+           lowSpaceEvaluator(space) {
+            let availText = LocalizedByteCountFormatter.string(fromByteCount: space.available)
+            let largestSparse = categories
+                .first(where: { $0.kind == .sparseImages })?
+                .sparseImages
+                .max(by: { $0.bandsBytes < $1.bandsBytes })
+            let actionTitle: String
+            let action: AttentionAction
+            let actionEnabled: Bool
+            if !leftoverVolumes.isEmpty {
+                actionTitle = "清理遗留卷".localized
+                action = .openLeftoverVolumesSheet
+                actionEnabled = true
+            } else if let largestSparse {
+                actionTitle = "回收空间".localized
+                action = .compactSparseImage(largestSparse.compactTarget)
+                actionEnabled = true
+            } else if let externalDriveURL {
+                actionTitle = "在 Finder 中查看".localized
+                action = .revealInFinder(externalDriveURL)
+                actionEnabled = true
+            } else {
+                actionTitle = "管理应用".localized
+                action = .openApps
+                actionEnabled = true
+            }
+            items.append(AttentionItem(
+                kind: .lowExternalSpace,
+                iconName: "externaldrive.badge.exclamationmark",
+                title: String(format: "外置盘剩余空间较低（仅剩 %@）".localized, availText),
+                detail: "可用空间偏低，可能影响外置应用更新或稀疏映像扩容；建议清理遗留卷、回收映像空间或整理无用文件".localized,
+                actionTitle: actionTitle,
+                action: action,
+                isActionEnabled: actionEnabled,
+                isProminent: false
+            ))
+        }
+
         // 3. Volumes that stayed unmounted while the drive is connected.
         if canTouchVolume && reconnectProgress == nil {
             let unmounted = inspection.mounts.filter { record in
                 !dirtyIDs.contains(record.id)
+                    && !apfsPassphraseBlockedIDs.contains(record.id)
                     && !passphraseBlockedIDs.contains(record.id)
                     && !repairNeededIDs.contains(record.id)
                     && !(record.effectiveBackingEngine == .sparseBundle && record.imageHealth == .dirty)
@@ -2636,11 +3459,13 @@ final class OverviewDashboardModel: ObservableObject {
                     && !isMountPoint(record.mountPointURL)
             }
             if !unmounted.isEmpty {
-                let preview = unmounted.prefix(3).map { Self.stripAppSuffix($0.appName) }.joined(separator: "、")
+                let preview = unmounted.prefix(3)
+                    .map { Self.localizedMountDisplayName(appName: $0.appName, mountPointPath: $0.mountPointPath) }
+                    .localizedListJoined
                 items.append(AttentionItem(
                     kind: .unmountedVolumes,
                     iconName: "externaldrive.connected.to.line.below",
-                    title: String(format: "外置盘已连接，但有 %d 个数据卷未挂载".localized, unmounted.count),
+                    title: "外置盘已连接，但有 %d 个数据卷未挂载".localizedFormat(unmounted.count),
                     detail: String(format: "%@ 等数据卷当前处于离线状态".localized, preview),
                     actionTitle: "立即重挂载".localized,
                     action: .recheckAndRemount,
@@ -2654,9 +3479,9 @@ final class OverviewDashboardModel: ObservableObject {
         if canTouchVolume && reconnectProgress == nil && !misplacedOrphanVolumes.isEmpty {
             let conflicted = misplacedOrphanVolumes.filter { $0.blockReason == "not_empty" }
             let preview = misplacedOrphanVolumes.prefix(3)
-                .map { Self.stripAppSuffix($0.appName) }
-                .joined(separator: "、")
-            let title = String(format: "有 %d 个数据卷滞留在 /Volumes 未接回".localized, misplacedOrphanVolumes.count)
+                .map { Self.localizedMountDisplayName(appName: $0.appName, mountPointPath: $0.targetMountPointPath ?? $0.mountPointPath) }
+                .localizedListJoined
+            let title = "有 %d 个数据卷滞留在 /Volumes 未接回".localizedFormat(misplacedOrphanVolumes.count)
             let detail: String
             let actionTitle: String
             let action: AttentionAction
@@ -2667,7 +3492,7 @@ final class OverviewDashboardModel: ObservableObject {
                 if conflicted.count == 1 {
                     detail = String(
                         format: "%@ · 原路径 %@ 已有本地文件，暂未自动覆盖".localized,
-                        Self.stripAppSuffix(first.appName),
+                        Self.localizedMountDisplayName(appName: first.appName, mountPointPath: first.targetMountPointPath ?? first.mountPointPath),
                         shortTarget
                     )
                 } else {
@@ -2705,11 +3530,11 @@ final class OverviewDashboardModel: ObservableObject {
 
         // 3c. Leftover migrated volumes whose host applications have been uninstalled.
         if canTouchVolume && reconnectProgress == nil && !leftoverVolumes.isEmpty {
-            let preview = leftoverVolumes.prefix(3).map(\.displayAppName).joined(separator: "、")
+            let preview = leftoverVolumes.prefix(3).map(\.displayAppName).localizedListJoined
             let totalSize = leftoverVolumes.compactMap(\.sizeBytes).reduce(Int64(0), +)
             let title = leftoverVolumes.count == 1
                 ? "发现 1 个遗留数据卷（应用已卸载）".localized
-                : String(format: "发现 %d 个已卸载应用的遗留数据卷".localized, leftoverVolumes.count)
+                : "发现 %d 个已卸载应用的遗留数据卷".localizedFormat(leftoverVolumes.count)
             let detail: String
             if totalSize > 0 {
                 let sizeText = LocalizedByteCountFormatter.string(fromByteCount: totalSize)
@@ -2748,6 +3573,27 @@ final class OverviewDashboardModel: ObservableObject {
             ))
         }
 
+        // 4b. Background update guardian is enabled for external apps but not ready or failed to sync.
+        if !externalApps.isEmpty, let guardianIssue = updateGuardianIssueProvider() {
+            let detail: String
+            switch guardianIssue {
+            case .notReady:
+                detail = "已开启更新守护但当前未检测到后台进程，外置应用自动更新失败时可能无法及时接手".localized
+            case .syncError(let message):
+                detail = String(format: "后台代理同步异常：%@".localized, message)
+            }
+            items.append(AttentionItem(
+                kind: .updateGuardianNotReady,
+                iconName: "shield.slash",
+                title: "后台更新守护未就绪".localized,
+                detail: detail,
+                actionTitle: "前往设置".localized,
+                action: .openSettings,
+                isActionEnabled: true,
+                isProminent: false
+            ))
+        }
+
         // 5. Signature facts already known from the caller's scan; never rescan here.
         let affected = externalApps.filter(\.needsSignatureAttention)
         if !affected.isEmpty {
@@ -2755,10 +3601,10 @@ final class OverviewDashboardModel: ObservableObject {
             items.append(AttentionItem(
                 kind: .signatureIssue,
                 iconName: "checkmark.seal",
-                title: String(format: "%d 个外置应用需要检查签名".localized, affected.count),
+                title: "%d 个外置应用需要检查签名".localizedFormat(affected.count),
                 detail: isSingle
                     ? String(format: "%@ · 检测到签名状态异常".localized, affected[0].name)
-                    : affected.prefix(3).map(\.name).joined(separator: "、"),
+                    : affected.prefix(3).map(\.name).localizedListJoined,
                 actionTitle: isSingle ? "修复签名".localized : "前往处理".localized,
                 action: isSingle ? .repairSingleApp(affected[0]) : .openApps,
                 isActionEnabled: true,
@@ -2769,11 +3615,49 @@ final class OverviewDashboardModel: ObservableObject {
         return items
     }
 
-    private static func stripAppSuffix(_ raw: String) -> String {
+    private nonisolated static func stripAppSuffix(_ raw: String) -> String {
         raw.hasSuffix(".app") ? String(raw.dropLast(4)) : raw
     }
 
+    private nonisolated static let knownDotFolderNameByRelativePath: [String: String] = Dictionary(
+        uniqueKeysWithValues: DataDirScanner.knownDotFolders.map { ($0.relativePath, $0.name) }
+    )
+    private nonisolated static let knownDotFolderNames: Set<String> = Set(
+        DataDirScanner.knownDotFolders.map(\.name)
+    )
+
+    /// 内置工具目录挂载记录在账本中保存的是迁移当时的目录名；展示时按路径或内置目录键名实时本地化，
+    /// 让切换界面语言后总览摘要与明细行同步切换，同时保持普通应用名原样不变。
+    nonisolated static func localizedMountDisplayName(
+        appName: String,
+        mountPointPath: String? = nil,
+        homePath: String = NSHomeDirectory()
+    ) -> String {
+        if let mountPointPath {
+            let normalizedHome = homePath.hasSuffix("/") ? String(homePath.dropLast()) : homePath
+            let prefix = normalizedHome + "/"
+            if mountPointPath.hasPrefix(prefix) {
+                let relative = String(mountPointPath.dropFirst(prefix.count))
+                if let canonicalName = knownDotFolderNameByRelativePath[relative] {
+                    return canonicalName.localized
+                }
+            }
+        }
+        let stripped = stripAppSuffix(appName)
+        if knownDotFolderNames.contains(stripped) {
+            return stripped.localized
+        }
+        return stripped
+    }
+
     // MARK: - Pure Snapshot Builder (off MainActor)
+
+    private struct PendingMoveOutItem: Equatable, Sendable {
+        let appName: String
+        let localPath: String
+        let externalPath: String?
+        let volumeUUID: String?
+    }
 
     private struct ComputedSnapshot {
         let drive: DriveSnapshot?
@@ -2781,12 +3665,17 @@ final class OverviewDashboardModel: ObservableObject {
         let totalAppsCount: Int
         let totalDataItemsCount: Int
         let inspection: ContainerMountStore.Inspection
+        let appTransferInventory: AppTransferStore.Inventory
+        let updateRecoveryAttentions: [ShipItUpdateRecovery.AttentionSummary]
+        let pendingMoveOutApps: [PendingMoveOutItem]
         let activeLegacyImage: AppLibraryImageService.Record?
         let detectedNetworkShare: Bool
         let liveExtraAPFSVolumes: [LiveMountedAPFSVolume]
+        let liveExtraSymlinks: [LiveExternalSymlink]
         let misplacedOrphanVolumes: [LiveMountedAPFSVolume]
         let leftoverVolumes: [LeftoverDataVolumeItem]
         let selectedDriveVolumeUUID: String?
+        let hasSearchExclusionLibrary: Bool?
         let otherDrivesAssetCount: Int
         let otherDriveAttentionIDs: Set<String>
         let driveStatusesByID: [String: ExternalDriveLiveStatus]
@@ -2804,8 +3693,19 @@ final class OverviewDashboardModel: ObservableObject {
         registeredDrives: [RegisteredExternalDrive] = [],
         suppressedDriveIDs: Set<String> = [],
         isMountPoint: @Sendable (URL) -> Bool = { DiskUtility.isMountPoint($0) },
-        liveAPFSVolumeDiscoverer: @Sendable (URL) -> [LiveMountedAPFSVolume] = OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for:),
-        appPresenceProvider: (@Sendable ([AppItem], [AppItem]) -> InstalledAppPresenceSnapshot)? = nil
+        liveAPFSVolumeDiscoverer: @Sendable (URL) -> [LiveMountedAPFSVolume] = {
+            OverviewDashboardModel.discoverLiveAppPortsAPFSVolumes(for: $0)
+        },
+        liveSymlinkDiscoverer: @Sendable (URL, String?) -> [LiveExternalSymlink] = { _, _ in [] },
+        appPresenceProvider: (@Sendable ([AppItem], [AppItem]) -> InstalledAppPresenceSnapshot)? = nil,
+        appTransferInventoryProvider: @Sendable () -> AppTransferStore.Inventory = {
+            AppTransferStore.Inventory(records: [], issues: [])
+        },
+        updateRecoveryAttentionProvider: @Sendable () -> [ShipItUpdateRecovery.AttentionSummary] = { [] },
+        pendingLocalReplacementsProvider: @Sendable () -> [UpdateGuardianMaintenance.PendingLocalReplacement] = { [] },
+        updateRetainedBackupsProvider: @Sendable () -> [ShipItUpdateRecovery.RetainedBackup] = { [] },
+        signatureMaterialsProvider: @Sendable () -> [SignatureMaterial] = { [] },
+        orphanRetainedArtifactsProvider: @Sendable ([URL], Set<String>) -> [OrphanRetainedArtifact] = { _, _ in [] }
     ) -> ComputedSnapshot {
         let localSpace = StorageSpaceSnapshot.read(at: URL(fileURLWithPath: "/System/Volumes/Data"))
             ?? StorageSpaceSnapshot.read(at: URL(fileURLWithPath: "/"))
@@ -2819,6 +3719,9 @@ final class OverviewDashboardModel: ObservableObject {
             pools: [],
             validationError: nil
         )
+        let fullAppTransfers = appTransferInventoryProvider()
+        let fullUpdateAttentions = updateRecoveryAttentionProvider()
+        let fullSavedReplacements = pendingLocalReplacementsProvider()
         let activeLegacyImage: AppLibraryImageService.Record? = {
             guard let externalDriveURL, let legacyImageRecord else { return nil }
             let root = legacyImageRecord.libraryPath ?? legacyImageRecord.mountPath
@@ -2922,7 +3825,38 @@ final class OverviewDashboardModel: ObservableObject {
         }
 
         let isMultiDriveActive = registeredDrives.count >= 2 && externalDriveURL != nil
+        let fullPendingMoveOuts: [PendingMoveOutItem] = {
+            var itemsByLocalPath: [String: PendingMoveOutItem] = [:]
+            for notice in fullSavedReplacements {
+                let key = DiskEjectionController.standardizedPath(notice.localPath)
+                itemsByLocalPath[key] = PendingMoveOutItem(
+                    appName: notice.appName,
+                    localPath: key,
+                    externalPath: notice.externalPath,
+                    volumeUUID: notice.volumeUUID
+                )
+            }
+            for app in localApps where app.status == AppStatus.pendingMoveOut {
+                let key = DiskEjectionController.standardizedPath(app.path.path)
+                if itemsByLocalPath[key] == nil {
+                    itemsByLocalPath[key] = PendingMoveOutItem(
+                        appName: app.name,
+                        localPath: key,
+                        externalPath: externalDriveURL?.appendingPathComponent(app.name).path,
+                        volumeUUID: selectedDriveVolumeUUID
+                    )
+                }
+            }
+            return itemsByLocalPath.values.sorted { lhs, rhs in
+                let order = lhs.appName.localizedCaseInsensitiveCompare(rhs.appName)
+                if order != .orderedSame { return order == .orderedAscending }
+                return lhs.localPath < rhs.localPath
+            }
+        }()
         let inspection: ContainerMountStore.Inspection
+        let appTransferInventory: AppTransferStore.Inventory
+        let updateRecoveryAttentions: [ShipItUpdateRecovery.AttentionSummary]
+        let pendingMoveOutApps: [PendingMoveOutItem]
         let otherDrivesAssetCount: Int
         let otherDriveAttentionIDs: Set<String>
 
@@ -2936,6 +3870,19 @@ final class OverviewDashboardModel: ObservableObject {
                     targetVolumeUUID: selectedDriveVolumeUUID
                 )
             }
+            let scopedAppRecords = fullAppTransfers.records.filter { rec in
+                matchesSelected(rec.destinationPath, nil) || matchesSelected(rec.sourcePath, nil)
+            }
+            let scopedAppIssues = fullAppTransfers.issues.filter { issue in
+                issue.knownPaths.isEmpty || issue.knownPaths.contains { matchesSelected($0, nil) }
+            }
+            appTransferInventory = AppTransferStore.Inventory(records: scopedAppRecords, issues: scopedAppIssues)
+            updateRecoveryAttentions = fullUpdateAttentions.filter { item in
+                matchesSelected(item.externalPath, item.volumeUUID)
+            }
+            pendingMoveOutApps = fullPendingMoveOuts.filter { item in
+                matchesSelected(item.externalPath, item.volumeUUID)
+            }
             let scopedMounts = fullInspection.mounts.filter { rec in
                 matchesSelected(rec.imagePath ?? rec.externalRootPath, rec.backingVolumeUUID)
             }
@@ -2947,18 +3894,32 @@ final class OverviewDashboardModel: ObservableObject {
                 scopedMountUUIDs.contains(cleanup.mountRecord.volumeUUID.uppercased())
                     || matchesSelected(cleanup.mountRecord.imagePath ?? cleanup.mountRecord.externalRootPath, cleanup.mountRecord.backingVolumeUUID)
             }
-            let scopedTransfers = fullInspection.transfers.filter { transfer in
-                if let rec = transfer.recoveryMountRecord {
-                    return matchesSelected(rec.imagePath ?? rec.externalRootPath, rec.backingVolumeUUID)
+            func externalVolumeUUID(for path: String?, candidate: String?) -> String? {
+                guard let path, ExternalDriveRegistry.externalVolumeRoot(from: path) != nil else { return nil }
+                return candidate
+            }
+            func transferMatchesDrive(
+                _ transfer: DataTransferRecord,
+                matcher: (String?, String?) -> Bool
+            ) -> Bool {
+                if let rec = transfer.recoveryMountRecord,
+                   matcher(rec.imagePath ?? rec.externalRootPath, rec.backingVolumeUUID) {
+                    return true
                 }
-                return matchesSelected(transfer.destinationPath, nil)
+                return matcher(transfer.destinationPath, externalVolumeUUID(for: transfer.destinationPath, candidate: transfer.destinationVolumeUUID))
+                    || matcher(transfer.backupPath, externalVolumeUUID(for: transfer.backupPath, candidate: transfer.backupIdentity?.volumeUUID))
+                    || matcher(transfer.activePath, externalVolumeUUID(for: transfer.activePath, candidate: transfer.sourceIdentity.volumeUUID))
+            }
+            let scopedTransfers = fullInspection.transfers.filter { transfer in
+                transferMatchesDrive(transfer, matcher: matchesSelected)
             }
             let scopedInterventions = fullInspection.remountInterventions.filter { key, _ in
                 scopedMountUUIDs.contains(key.uppercased())
             }
             let scopedPreserved = fullInspection.preservedMaterials.filter { material in
                 if let rec = material.recoveryRecord {
-                    return matchesSelected(rec.destinationPath, nil)
+                    return transferMatchesDrive(rec, matcher: matchesSelected)
+                        || material.paths.contains { matchesSelected($0, nil) }
                 }
                 return true
             }
@@ -2994,22 +3955,40 @@ final class OverviewDashboardModel: ObservableObject {
                 }
                 let otherTransfers = fullInspection.transfers.filter { transfer in
                     guard transfer.cleanupDisposition != .keep, transfer.retainedCopyRemovedAt == nil else { return false }
-                    if let rec = transfer.recoveryMountRecord {
-                        return ExternalDriveRegistry.belongsToDrive(
-                            recordPath: rec.imagePath ?? rec.externalRootPath,
-                            recordVolumeUUID: rec.backingVolumeUUID,
+                    return transferMatchesDrive(transfer) { path, uuid in
+                        ExternalDriveRegistry.belongsToDrive(
+                            recordPath: path,
+                            recordVolumeUUID: uuid,
                             targetURL: other.url,
                             targetVolumeRoot: otherRoot,
                             targetVolumeUUID: other.volumeUUID
                         )
                     }
-                    return ExternalDriveRegistry.belongsToDrive(
-                        recordPath: transfer.destinationPath,
+                }
+                let hasOtherAppTransfers = fullAppTransfers.records.contains { rec in
+                    ExternalDriveRegistry.belongsToDrive(
+                        recordPath: rec.destinationPath,
+                        recordVolumeUUID: nil,
+                        targetURL: other.url,
+                        targetVolumeRoot: otherRoot,
+                        targetVolumeUUID: other.volumeUUID
+                    ) || ExternalDriveRegistry.belongsToDrive(
+                        recordPath: rec.sourcePath,
                         recordVolumeUUID: nil,
                         targetURL: other.url,
                         targetVolumeRoot: otherRoot,
                         targetVolumeUUID: other.volumeUUID
                     )
+                } || fullAppTransfers.issues.contains { issue in
+                    issue.knownPaths.contains { path in
+                        ExternalDriveRegistry.belongsToDrive(
+                            recordPath: path,
+                            recordVolumeUUID: nil,
+                            targetURL: other.url,
+                            targetVolumeRoot: otherRoot,
+                            targetVolumeUUID: other.volumeUUID
+                        )
+                    }
                 }
                 let hasDirtyOrIntervention = otherMounts.contains { rec in
                     let mounted = isMountPoint(rec.mountPointURL)
@@ -3018,13 +3997,34 @@ final class OverviewDashboardModel: ObservableObject {
                     if otherOnline && !mounted && rec.imageHealth != .maintenance { return true }
                     return false
                 }
-                if hasDirtyOrIntervention || !otherTransfers.isEmpty {
+                let hasOtherUpdateAttentions = fullUpdateAttentions.contains { item in
+                    ExternalDriveRegistry.belongsToDrive(
+                        recordPath: item.externalPath,
+                        recordVolumeUUID: item.volumeUUID,
+                        targetURL: other.url,
+                        targetVolumeRoot: otherRoot,
+                        targetVolumeUUID: other.volumeUUID
+                    )
+                }
+                let hasOtherPendingMoveOut = fullPendingMoveOuts.contains { item in
+                    ExternalDriveRegistry.belongsToDrive(
+                        recordPath: item.externalPath,
+                        recordVolumeUUID: item.volumeUUID,
+                        targetURL: other.url,
+                        targetVolumeRoot: otherRoot,
+                        targetVolumeUUID: other.volumeUUID
+                    )
+                }
+                if hasDirtyOrIntervention || !otherTransfers.isEmpty || hasOtherAppTransfers || hasOtherUpdateAttentions || hasOtherPendingMoveOut {
                     attentionDriveIDs.insert(other.id)
                 }
             }
             otherDriveAttentionIDs = attentionDriveIDs
         } else {
             inspection = fullInspection
+            appTransferInventory = fullAppTransfers
+            updateRecoveryAttentions = fullUpdateAttentions
+            pendingMoveOutApps = fullPendingMoveOuts
             otherDrivesAssetCount = 0
             otherDriveAttentionIDs = []
         }
@@ -3067,21 +4067,44 @@ final class OverviewDashboardModel: ObservableObject {
             return (healthy, misplaced)
         }()
 
+        let liveExtraSymlinks: [LiveExternalSymlink] = {
+            guard let externalDriveURL else { return [] }
+            let knownOriginals = Set(managedLinks.map { DiskEjectionController.standardizedPath($0.originalPath) })
+            return liveSymlinkDiscoverer(externalDriveURL, selectedDriveVolumeRoot).filter { live in
+                !knownOriginals.contains(DiskEjectionController.standardizedPath(live.originalPath))
+            }
+        }()
+
         var categories: [CategorySummary] = []
 
-        // 1. External Apps (only if > 0)
+        // 1. External Apps (only if > 0; sorted by size descending, top 5 shown + overflow link)
         if !externalApps.isEmpty {
             let totalBytes = externalApps.reduce(Int64(0)) { $0 + max(0, $1.sizeBytes) }
             let sizeText = totalBytes > 0 ? LocalizedByteCountFormatter.string(fromByteCount: totalBytes) : nil
             let detail = activeLegacyImage != nil
                 ? String(format: "存放于原有应用库映像 %@".localized, legacyRoot ?? "")
                 : "已从本机迁往外置存储，桌面启动无感".localized
-            let items = externalApps.prefix(12).map { app in
-                DetailItem(
+            let sortedApps = externalApps.sorted { lhs, rhs in
+                if lhs.sizeBytes != rhs.sizeBytes { return lhs.sizeBytes > rhs.sizeBytes }
+                return lhs.name.localizedCaseInsensitiveCompare(rhs.name) == .orderedAscending
+            }
+            let driveIsOnline = driveSnapshot?.isOnline == true && !suppressVolumeAccess
+            let items = sortedApps.prefix(Self.maxPreviewAppsCount).map { app in
+                let bundleID = driveIsOnline ? Bundle(url: app.displayURL)?.bundleIdentifier : nil
+                return DetailItem(
                     id: app.id,
                     title: app.name,
                     subtitle: app.path.path,
-                    status: app.status == "已链接" ? "已链接".localized : "外置".localized
+                    status: app.status == "已链接" ? "已链接".localized : "外置".localized,
+                    sizeBytes: app.sizeBytes > 0 ? app.sizeBytes : nil,
+                    volumeUUID: nil,
+                    iconKind: .app,
+                    iconPath: app.displayURL.standardizedFileURL.path,
+                    bundleIdentifier: bundleID,
+                    launchURL: app.displayURL,
+                    revealURL: app.path,
+                    copyPath: app.path.path,
+                    isOnline: driveIsOnline
                 )
             }
             categories.append(CategorySummary(
@@ -3090,11 +4113,12 @@ final class OverviewDashboardModel: ObservableObject {
                 badge: nil,
                 detail: detail,
                 count: externalApps.count,
-                countText: String(format: "%d 个".localized, externalApps.count),
+                countText: "%d 个".localizedFormat(externalApps.count),
                 sizeText: sizeText,
                 compactTarget: nil,
                 revealURL: externalDriveURL,
-                items: items
+                items: items,
+                overflowCount: max(0, externalApps.count - Self.maxPreviewAppsCount)
             ))
         }
 
@@ -3103,12 +4127,13 @@ final class OverviewDashboardModel: ObservableObject {
         if totalPhysicalCount > 0 {
             let ledgerOnlineCount = physicalMounts.filter { isMountPoint($0.mountPointURL) }.count
             let onlineCount = ledgerOnlineCount + liveExtraAPFSVolumes.count
-            let cleanName: (String) -> String = { raw in
-                raw.hasSuffix(".app") ? String(raw.dropLast(4)) : raw
+            let combinedNames = physicalMounts.map {
+                Self.localizedMountDisplayName(appName: $0.appName, mountPointPath: $0.mountPointPath)
+            } + liveExtraAPFSVolumes.map {
+                Self.localizedMountDisplayName(appName: $0.appName, mountPointPath: $0.mountPointPath)
             }
-            let combinedNames = physicalMounts.map { cleanName($0.appName) } + liveExtraAPFSVolumes.map { cleanName($0.appName) }
             let appNames = Array(NSOrderedSet(array: combinedNames).compactMap { $0 as? String })
-            let previewNames = appNames.prefix(4).joined(separator: "、")
+            let previewNames = appNames.prefix(4).localizedListJoined
             let detail: String
             if onlineCount == totalPhysicalCount {
                 detail = previewNames.isEmpty
@@ -3119,19 +4144,39 @@ final class OverviewDashboardModel: ObservableObject {
             }
             let ledgerItems = physicalMounts.map { rec in
                 let mounted = isMountPoint(rec.mountPointURL)
+                let displayName = Self.localizedMountDisplayName(appName: rec.appName, mountPointPath: rec.mountPointPath)
                 return DetailItem(
                     id: rec.id,
-                    title: "\(cleanName(rec.appName)) · \(rec.mountPointURL.lastPathComponent)",
+                    title: "\(displayName) · \(rec.mountPointURL.lastPathComponent)",
                     subtitle: rec.mountPointPath.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
-                    status: mounted ? "在线".localized : "离线".localized
+                    status: mounted ? "在线".localized : "离线".localized,
+                    sizeBytes: nil,
+                    volumeUUID: rec.volumeUUID.uppercased(),
+                    iconKind: .volume,
+                    iconPath: nil,
+                    bundleIdentifier: rec.bundleIdentifier,
+                    launchURL: nil,
+                    revealURL: rec.mountPointURL,
+                    copyPath: rec.mountPointPath,
+                    isOnline: mounted
                 )
             }
             let liveItems = liveExtraAPFSVolumes.map { live in
-                DetailItem(
+                let displayName = Self.localizedMountDisplayName(appName: live.appName, mountPointPath: live.mountPointPath)
+                return DetailItem(
                     id: "live-\(live.volumeUUID.uppercased())",
-                    title: "\(cleanName(live.appName)) · \(live.directoryName)",
+                    title: "\(displayName) · \(live.directoryName)",
                     subtitle: live.mountPointPath.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
-                    status: "在线".localized
+                    status: "在线".localized,
+                    sizeBytes: nil,
+                    volumeUUID: live.volumeUUID.uppercased(),
+                    iconKind: .volume,
+                    iconPath: nil,
+                    bundleIdentifier: live.bundleIdentifier,
+                    launchURL: nil,
+                    revealURL: URL(fileURLWithPath: live.mountPointPath),
+                    copyPath: live.mountPointPath,
+                    isOnline: true
                 )
             }
             categories.append(CategorySummary(
@@ -3140,7 +4185,7 @@ final class OverviewDashboardModel: ObservableObject {
                 badge: "物理 APFS".localized,
                 detail: detail,
                 count: totalPhysicalCount,
-                countText: String(format: "%d 项".localized, totalPhysicalCount),
+                countText: "%d 项".localizedFormat(totalPhysicalCount),
                 sizeText: nil,
                 compactTarget: nil,
                 revealURL: nil,
@@ -3149,11 +4194,12 @@ final class OverviewDashboardModel: ObservableObject {
         }
 
         // 3. Sparse Disk Image OR Legacy App Library Image (only if active legacy image or sparse mounts > 0)
+        let allowVolumeIO = !suppressVolumeAccess && driveSnapshot?.isOnline == true
         if let legacy = activeLegacyImage {
-            let resolvedLegacy = (try? AppLibraryImageRecovery.resolveLocalImage(legacy)) ?? legacy
+            let resolvedLegacy = allowVolumeIO ? ((try? AppLibraryImageRecovery.resolveLocalImage(legacy)) ?? legacy) : legacy
             let imageURL = URL(fileURLWithPath: resolvedLegacy.imagePath)
-            let bandsBytes = SparseBundleCommandSet.bandsPhysicalBytes(bundleURL: imageURL)
-            let virtualCapacityBytes = SparseBundleCommandSet.readVirtualCapacityBytes(bundleURL: imageURL)
+            let bandsBytes = allowVolumeIO ? SparseBundleCommandSet.bandsPhysicalBytes(bundleURL: imageURL) : 0
+            let virtualCapacityBytes = allowVolumeIO ? SparseBundleCommandSet.readVirtualCapacityBytes(bundleURL: imageURL) : nil
             let capacityStatus = virtualCapacityBytes.map {
                 SparseBundleCommandSet.VirtualCapacityStatus(virtualCapacityBytes: $0, usedBytes: bandsBytes)
             }
@@ -3161,16 +4207,26 @@ final class OverviewDashboardModel: ObservableObject {
             let imageName = imageURL.lastPathComponent
             let detail = legacyChildMounts.isEmpty
                 ? String(format: "%@ · 复用原有应用库映像".localized, imageName)
-                : String(format: "%@ · 含 %d 个数据卷，共用原映像不嵌套".localized, imageName, legacyChildMounts.count)
+                : "%@ · 含 %d 个数据卷，共用原映像不嵌套".localizedFormat(imageName, legacyChildMounts.count)
             let items = legacyChildMounts.map { rec in
-                DetailItem(
+                let mounted = isMountPoint(rec.mountPointURL)
+                return DetailItem(
                     id: rec.id,
-                    title: "\(rec.appName) · \(rec.mountPointURL.lastPathComponent)",
+                    title: "\(Self.localizedMountDisplayName(appName: rec.appName, mountPointPath: rec.mountPointPath)) · \(rec.mountPointURL.lastPathComponent)",
                     subtitle: rec.mountPointPath.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
-                    status: isMountPoint(rec.mountPointURL) ? "在线".localized : "离线".localized
+                    status: mounted ? "在线".localized : "离线".localized,
+                    sizeBytes: nil,
+                    volumeUUID: rec.volumeUUID.uppercased(),
+                    iconKind: .volume,
+                    iconPath: nil,
+                    bundleIdentifier: rec.bundleIdentifier,
+                    launchURL: nil,
+                    revealURL: rec.mountPointURL,
+                    copyPath: rec.mountPointPath,
+                    isOnline: mounted
                 )
             }
-            let hostCapacity = SparseBundleCommandSet.hostStorageCapacity(for: imageURL)
+            let hostCapacity = allowVolumeIO ? SparseBundleCommandSet.hostStorageCapacity(for: imageURL) : nil
             let legacyActionItem = SparseImageActionItem(
                 id: "library:\(imageURL.path)",
                 displayName: imageName,
@@ -3200,7 +4256,7 @@ final class OverviewDashboardModel: ObservableObject {
                 count: max(1, legacyChildMounts.count),
                 countText: legacyChildMounts.isEmpty
                     ? "1 个映像".localized
-                    : String(format: "%d 项".localized, legacyChildMounts.count),
+                    : "%d 项".localizedFormat(legacyChildMounts.count),
                 sizeText: sizeText,
                 compactTarget: legacyActionItem.compactTarget,
                 sparseImages: [legacyActionItem],
@@ -3211,11 +4267,16 @@ final class OverviewDashboardModel: ObservableObject {
             let poolsByID = Dictionary(uniqueKeysWithValues: inspection.pools.map { ($0.id, $0) })
             var membersByPath: [String: [ContainerMountRecord]] = [:]
             for rec in sparseMounts {
-                let effectivePath = SparseBundleBackend.resolveLocalImageURL(
-                    imagePath: rec.imagePath,
-                    backingVolumeUUID: rec.backingVolumeUUID,
-                    imageRelativePath: rec.imageRelativePath
-                )?.path ?? rec.imagePath
+                let effectivePath: String?
+                if allowVolumeIO {
+                    effectivePath = SparseBundleBackend.resolveLocalImageURL(
+                        imagePath: rec.imagePath,
+                        backingVolumeUUID: rec.backingVolumeUUID,
+                        imageRelativePath: rec.imageRelativePath
+                    )?.path ?? rec.imagePath
+                } else {
+                    effectivePath = rec.imagePath
+                }
                 guard let effectivePath, !effectivePath.isEmpty else { continue }
                 membersByPath[effectivePath, default: []].append(rec)
             }
@@ -3223,19 +4284,21 @@ final class OverviewDashboardModel: ObservableObject {
             let sparseImageEntries: [SparseImageActionItem] = groupedPaths.compactMap { path in
                 guard let members = membersByPath[path], !members.isEmpty else { return nil }
                 let imageURL = URL(fileURLWithPath: path)
-                let bandsBytes = SparseBundleCommandSet.bandsPhysicalBytes(bundleURL: imageURL)
-                let virtualCapacityBytes = SparseBundleCommandSet.readVirtualCapacityBytes(bundleURL: imageURL)
+                let bandsBytes = allowVolumeIO ? SparseBundleCommandSet.bandsPhysicalBytes(bundleURL: imageURL) : 0
+                let virtualCapacityBytes = allowVolumeIO ? SparseBundleCommandSet.readVirtualCapacityBytes(bundleURL: imageURL) : nil
                 let poolID = members.first?.poolID
-                let hostCapacity = SparseBundleCommandSet.hostStorageCapacity(for: imageURL)
-                let liveMountedUsed: Int64? = members.first(where: { isMountPoint($0.mountPointURL) }).flatMap { mountedMember in
-                    guard let values = try? mountedMember.mountPointURL.resourceValues(
-                        forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey]
-                    ),
-                          let total = values.volumeTotalCapacity,
-                          let avail = values.volumeAvailableCapacity,
-                          total > 0 else { return nil }
-                    return Int64(max(0, total - avail))
-                }
+                let hostCapacity = allowVolumeIO ? SparseBundleCommandSet.hostStorageCapacity(for: imageURL) : nil
+                let liveMountedUsed: Int64? = allowVolumeIO
+                    ? members.first(where: { isMountPoint($0.mountPointURL) }).flatMap { mountedMember in
+                        guard let values = try? mountedMember.mountPointURL.resourceValues(
+                            forKeys: [.volumeTotalCapacityKey, .volumeAvailableCapacityKey]
+                        ),
+                              let total = values.volumeTotalCapacity,
+                              let avail = values.volumeAvailableCapacity,
+                              total > 0 else { return nil }
+                        return Int64(max(0, total - avail))
+                    }
+                    : nil
                 let logicalUsed: Int64
                 if let poolID, let pool = poolsByID[poolID] {
                     logicalUsed = pool.lastKnownLogicalUsedBytes ?? 0
@@ -3290,7 +4353,7 @@ final class OverviewDashboardModel: ObservableObject {
             let hasNearLimit = sparseImageEntries.contains(where: \.isNearCapacityCeiling)
             let imageLabel: String
             if sparseImageEntries.count > 1 {
-                imageLabel = String(format: "%d 个稀疏映像".localized, sparseImageEntries.count)
+                imageLabel = "%d 个稀疏映像".localizedFormat(sparseImageEntries.count)
             } else {
                 imageLabel = primaryImage?.displayName ?? "AppPorts.sparsebundle"
             }
@@ -3324,9 +4387,18 @@ final class OverviewDashboardModel: ObservableObject {
                 }
                 return DetailItem(
                     id: rec.id,
-                    title: "\(rec.appName) · \(rec.mountPointURL.lastPathComponent)",
+                    title: "\(Self.localizedMountDisplayName(appName: rec.appName, mountPointPath: rec.mountPointPath)) · \(rec.mountPointURL.lastPathComponent)",
                     subtitle: rec.mountPointPath.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
-                    status: status
+                    status: status,
+                    sizeBytes: rec.lastKnownLogicalUsedBytes,
+                    volumeUUID: rec.volumeUUID.uppercased(),
+                    iconKind: .volume,
+                    iconPath: nil,
+                    bundleIdentifier: rec.bundleIdentifier,
+                    launchURL: nil,
+                    revealURL: rec.mountPointURL,
+                    copyPath: rec.mountPointPath,
+                    isOnline: mounted
                 )
             }
             categories.append(CategorySummary(
@@ -3335,7 +4407,7 @@ final class OverviewDashboardModel: ObservableObject {
                 badge: hasDirty ? "待检查".localized : (hasNearLimit ? "接近上限".localized : nil),
                 detail: detail,
                 count: sparseMounts.count,
-                countText: String(format: "%d 项".localized, sparseMounts.count),
+                countText: "%d 项".localizedFormat(sparseMounts.count),
                 sizeText: totalBandsBytes > 0 ? LocalizedByteCountFormatter.string(fromByteCount: totalBandsBytes) : nil,
                 compactTarget: primaryImage?.compactTarget,
                 sparseImages: sparseImageEntries,
@@ -3344,18 +4416,52 @@ final class OverviewDashboardModel: ObservableObject {
             ))
         }
 
-        // 4. Managed Symlinks (only if > 0)
-        if !managedLinks.isEmpty {
-            let previewNames = managedLinks.prefix(4).map { URL(fileURLWithPath: $0.originalPath).lastPathComponent }.joined(separator: "、")
+        // 4. Managed + Live-discovered Symlinks (only if > 0)
+        let totalSymlinkCount = managedLinks.count + liveExtraSymlinks.count
+        if totalSymlinkCount > 0 {
+            let allNames = managedLinks.map { URL(fileURLWithPath: $0.originalPath).lastPathComponent }
+                + liveExtraSymlinks.map(\.displayName)
+            let previewNames = Array(NSOrderedSet(array: allNames).compactMap { $0 as? String })
+                .prefix(4)
+                .localizedListJoined
             let detail = previewNames.isEmpty
                 ? "非沙盒目录符号链接映射".localized
                 : String(format: "%@ 等非沙盒目录映射".localized, previewNames)
-            let items = managedLinks.map { link in
+            let driveIsOnline = driveSnapshot?.isOnline == true && !suppressVolumeAccess
+            let ledgerItems = managedLinks.map { link in
                 DetailItem(
                     id: link.id,
                     title: URL(fileURLWithPath: link.originalPath).lastPathComponent,
                     subtitle: link.destinationPath,
-                    status: "符号链接".localized
+                    status: "符号链接".localized,
+                    sizeBytes: nil,
+                    volumeUUID: nil,
+                    iconKind: .symlink,
+                    iconPath: nil,
+                    bundleIdentifier: nil,
+                    launchURL: nil,
+                    revealURL: URL(fileURLWithPath: link.destinationPath),
+                    localEntryURL: URL(fileURLWithPath: link.originalPath),
+                    copyPath: link.destinationPath,
+                    isOnline: driveIsOnline
+                )
+            }
+            let liveItems = liveExtraSymlinks.map { live in
+                DetailItem(
+                    id: "live-link-\(DiskEjectionController.standardizedPath(live.originalPath))",
+                    title: live.displayName,
+                    subtitle: live.destinationPath,
+                    status: "符号链接".localized,
+                    sizeBytes: nil,
+                    volumeUUID: nil,
+                    iconKind: .symlink,
+                    iconPath: nil,
+                    bundleIdentifier: nil,
+                    launchURL: nil,
+                    revealURL: URL(fileURLWithPath: live.destinationPath),
+                    localEntryURL: URL(fileURLWithPath: live.originalPath),
+                    copyPath: live.destinationPath,
+                    isOnline: driveIsOnline
                 )
             }
             categories.append(CategorySummary(
@@ -3363,40 +4469,215 @@ final class OverviewDashboardModel: ObservableObject {
                 title: "快捷链接".localized,
                 badge: "符号链接".localized,
                 detail: detail,
-                count: managedLinks.count,
-                countText: String(format: "%d 项".localized, managedLinks.count),
+                count: totalSymlinkCount,
+                countText: "%d 项".localizedFormat(totalSymlinkCount),
                 sizeText: nil,
                 compactTarget: nil,
                 revealURL: externalDriveURL,
-                items: items
+                items: ledgerItems + liveItems
             ))
         }
 
-        // 5. Retained local copies the user explicitly decided to keep.
+        // Prepare ShipIt retained backups first so their paths are excluded from
+        // unowned orphan disk artifact discovery below (rendered as category #6).
+        let updateBackups: [ShipItUpdateRecovery.RetainedBackup] = {
+            guard driveSnapshot?.isOnline == true, !suppressVolumeAccess else { return [] }
+            let all = updateRetainedBackupsProvider()
+            guard let targetURL = externalDriveURL else { return all }
+            return all.filter { backup in
+                ExternalDriveRegistry.belongsToDrive(
+                    recordPath: backup.backupURL.path,
+                    recordVolumeUUID: backup.volumeUUID,
+                    targetURL: targetURL,
+                    targetVolumeRoot: selectedDriveVolumeRoot,
+                    targetVolumeUUID: selectedDriveVolumeUUID
+                )
+            }
+        }()
+
+        // 5. Retained unused copies & backups: user-kept local copies, preserved
+        //    historical data materials, signature original snapshots, and unowned
+        //    hidden `.appports-*` backup/staging leftovers discovered read-only on disk.
         let keptTransfers = inspection.transfers.filter {
             $0.retainedCopyRemovedAt == nil && $0.cleanupDisposition == .keep
         }
-        if !keptTransfers.isEmpty {
-            let items = keptTransfers.map { transfer in
-                DetailItem(
-                    id: transfer.id.uuidString,
-                    title: transfer.appName,
-                    subtitle: (transfer.backupPath ?? transfer.originalPath)
-                        .replacingOccurrences(of: NSHomeDirectory(), with: "~"),
-                    status: "已保留旧副本".localized
+        var retainedItems: [DetailItem] = keptTransfers.map { transfer in
+            let rawPath = transfer.backupPath ?? transfer.originalPath
+            return DetailItem(
+                id: transfer.id.uuidString,
+                title: transfer.appName,
+                subtitle: rawPath.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
+                status: "已保留旧副本".localized,
+                sizeBytes: nil,
+                volumeUUID: nil,
+                iconKind: .retainedBackup,
+                iconPath: nil,
+                bundleIdentifier: nil,
+                launchURL: nil,
+                revealURL: URL(fileURLWithPath: rawPath),
+                copyPath: rawPath,
+                isOnline: true
+            )
+        }
+        let retainedSignatureMaterials: [SignatureMaterial] = {
+            guard !suppressVolumeAccess else { return [] }
+            let allowedKinds: Set<SignatureMaterial.Kind> = [
+                .historicalSnapshot, .retiredSnapshot, .orphanSnapshot, .unclaimedTemporary
+            ]
+            return signatureMaterialsProvider().filter { material in
+                guard allowedKinds.contains(material.kind),
+                      FileManager.default.fileExists(atPath: material.url.path) else {
+                    return false
+                }
+                guard let targetURL = externalDriveURL, registeredDrives.count >= 2 else { return true }
+                // Local backups under ~/Library or /Applications stay visible on every drive;
+                // external-volume backups follow multi-drive scoping.
+                if !material.url.path.hasPrefix("/Volumes/") { return true }
+                return ExternalDriveRegistry.belongsToDrive(
+                    recordPath: material.url.path,
+                    recordVolumeUUID: nil,
+                    targetURL: targetURL,
+                    targetVolumeRoot: selectedDriveVolumeRoot,
+                    targetVolumeUUID: selectedDriveVolumeUUID
+                )
+            }
+        }()
+        for material in inspection.preservedMaterials {
+            let candidatePath = material.paths.first(where: { path in
+                path != material.originalPath && FileManager.default.fileExists(atPath: path)
+            }) ?? material.paths.first(where: { FileManager.default.fileExists(atPath: $0) })
+                ?? material.paths.first
+                ?? material.originalPath
+            retainedItems.append(DetailItem(
+                id: "preserved-material:" + material.id.uuidString,
+                title: material.appName,
+                subtitle: candidatePath.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
+                status: "已保留".localized,
+                sizeBytes: nil,
+                volumeUUID: material.volumeUUID,
+                iconKind: .retainedBackup,
+                iconPath: nil,
+                bundleIdentifier: nil,
+                launchURL: nil,
+                revealURL: URL(fileURLWithPath: candidatePath),
+                copyPath: candidatePath,
+                isOnline: FileManager.default.fileExists(atPath: candidatePath)
+            ))
+        }
+        for material in retainedSignatureMaterials {
+            retainedItems.append(DetailItem(
+                id: "signature-material:" + material.id,
+                title: Self.stripAppSuffix(material.appName),
+                subtitle: material.url.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
+                status: material.canDelete ? "可放心删除".localized : "已保留".localized,
+                sizeBytes: material.sizeBytes,
+                volumeUUID: nil,
+                iconKind: .retainedBackup,
+                iconPath: nil,
+                bundleIdentifier: material.bundleIdentifier,
+                launchURL: nil,
+                revealURL: material.url,
+                copyPath: material.url.path,
+                isOnline: true,
+                retainedDeletionTarget: material.canDelete ? .signatureMaterial(material.id) : nil
+            ))
+        }
+        let orphanRetainedArtifacts: [OrphanRetainedArtifact] = {
+            guard !suppressVolumeAccess else { return [] }
+            let claimed = Self.collectClaimedRetainedPaths(
+                appTransfers: fullAppTransfers,
+                inspection: fullInspection,
+                updateBackups: updateBackups,
+                updateAttentions: fullUpdateAttentions,
+                signatureMaterials: retainedSignatureMaterials
+            )
+            let externalScanDirs: [URL] = {
+                guard driveSnapshot?.isOnline == true, let externalDriveURL else { return [] }
+                return [externalDriveURL, AppSearchExclusionService.library(in: externalDriveURL)]
+            }()
+            return orphanRetainedArtifactsProvider(externalScanDirs, claimed)
+        }()
+        for artifact in orphanRetainedArtifacts {
+            let normalized = DiskEjectionController.standardizedPath(artifact.url.path)
+            retainedItems.append(DetailItem(
+                id: "orphan-artifact:" + normalized,
+                title: artifact.displayTitle,
+                subtitle: artifact.url.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"),
+                status: "可放心删除".localized,
+                sizeBytes: nil,
+                volumeUUID: nil,
+                iconKind: .retainedBackup,
+                iconPath: nil,
+                bundleIdentifier: nil,
+                launchURL: nil,
+                revealURL: artifact.url,
+                copyPath: artifact.url.path,
+                isOnline: true,
+                retainedDeletionTarget: .orphanArtifact(artifact.url)
+            ))
+        }
+        if !retainedItems.isEmpty {
+            let initialRetainedBytes = retainedItems.compactMap(\.sizeBytes).filter { $0 > 0 }.reduce(Int64(0), +)
+            let hasManageableDataCopies = !keptTransfers.isEmpty || !inspection.preservedMaterials.isEmpty
+            let retainedDetail = hasManageableDataCopies
+                ? "当前正在使用的应用和数据不依赖这些旧副本，确认一切正常后可一键清理或在访达中放心删除以释放空间".localized
+                : "当前正在使用的应用和数据都不会读取这些历史备份，确认日常使用正常后可放心删除以释放空间".localized
+            categories.append(CategorySummary(
+                kind: .retainedBackups,
+                title: "历史旧副本".localized,
+                badge: "当前未使用".localized,
+                detail: retainedDetail,
+                count: retainedItems.count,
+                countText: "%d 项".localizedFormat(retainedItems.count),
+                sizeText: initialRetainedBytes > 0 ? LocalizedByteCountFormatter.string(fromByteCount: initialRetainedBytes) : nil,
+                compactTarget: nil,
+                revealURL: nil,
+                items: retainedItems,
+                overflowCount: 0,
+                retainedCleanupOperationIDs: keptTransfers.filter(\.isDataSwitchComplete).map(\.id),
+                hasManageableDataRetainedCopies: hasManageableDataCopies
+            ))
+        }
+
+        // 6. Retained ShipIt old-version backups on the external volume (only inspected while online and not yielding).
+        if !updateBackups.isEmpty {
+            let items = updateBackups.map { backup in
+                let subtitle: String
+                if let version = backup.version, !version.isEmpty {
+                    subtitle = "\(String(format: "Version %@".localized, version)) · \(backup.backupURL.lastPathComponent)"
+                } else {
+                    subtitle = backup.backupURL.lastPathComponent
+                }
+                return DetailItem(
+                    id: backup.receiptKey,
+                    title: Self.stripAppSuffix(backup.appName),
+                    subtitle: subtitle,
+                    status: "已保留旧版".localized,
+                    sizeBytes: nil,
+                    volumeUUID: backup.volumeUUID,
+                    iconKind: .retainedBackup,
+                    iconPath: nil,
+                    bundleIdentifier: backup.bundleIdentifier,
+                    launchURL: nil,
+                    revealURL: backup.backupURL,
+                    copyPath: backup.backupURL.path,
+                    isOnline: true,
+                    updateBackupReceiptKey: backup.receiptKey
                 )
             }
             categories.append(CategorySummary(
-                kind: .retainedBackups,
-                title: "本地旧副本".localized,
+                kind: .updateBackups,
+                title: "更新旧版备份".localized,
                 badge: "已保留".localized,
-                detail: "确认外置数据正常后，可重新尝试清理或打开查看以释放本机空间".localized,
-                count: keptTransfers.count,
-                countText: String(format: "%d 项".localized, keptTransfers.count),
+                detail: "应用通过更新守护完成升级后保留的旧版本；确认新版正常后可清理释放外置盘空间".localized,
+                count: updateBackups.count,
+                countText: "%d 项".localizedFormat(updateBackups.count),
                 sizeText: nil,
                 compactTarget: nil,
-                revealURL: nil,
-                items: items
+                revealURL: externalDriveURL,
+                items: items,
+                overflowCount: 0,
+                retainedUpdateBackupKeys: updateBackups.map(\.receiptKey)
             ))
         }
 
@@ -3415,19 +4696,33 @@ final class OverviewDashboardModel: ObservableObject {
             )
         }()
 
-        let totalDataItems = inspection.mounts.count + liveExtraAPFSVolumes.count + managedLinks.count
+        let hasSearchExclusionLibrary: Bool? = {
+            guard driveSnapshot?.isOnline == true,
+                  !suppressVolumeAccess,
+                  let externalDriveURL else { return nil }
+            let libraryURL = AppSearchExclusionService.library(in: externalDriveURL)
+            var isDir: ObjCBool = false
+            return FileManager.default.fileExists(atPath: libraryURL.path, isDirectory: &isDir) && isDir.boolValue
+        }()
+
+        let totalDataItems = inspection.mounts.count + liveExtraAPFSVolumes.count + totalSymlinkCount
         return ComputedSnapshot(
             drive: driveSnapshot,
             categories: categories,
             totalAppsCount: externalApps.count,
             totalDataItemsCount: totalDataItems,
             inspection: inspection,
+            appTransferInventory: appTransferInventory,
+            updateRecoveryAttentions: updateRecoveryAttentions,
+            pendingMoveOutApps: pendingMoveOutApps,
             activeLegacyImage: activeLegacyImage,
             detectedNetworkShare: detectedNetworkShare,
             liveExtraAPFSVolumes: liveExtraAPFSVolumes,
+            liveExtraSymlinks: liveExtraSymlinks,
             misplacedOrphanVolumes: misplacedOrphanVolumes,
             leftoverVolumes: leftoverVolumes,
             selectedDriveVolumeUUID: selectedDriveVolumeUUID,
+            hasSearchExclusionLibrary: hasSearchExclusionLibrary,
             otherDrivesAssetCount: otherDrivesAssetCount,
             otherDriveAttentionIDs: otherDriveAttentionIDs,
             driveStatusesByID: driveStatusesByID
@@ -3569,5 +4864,324 @@ final class OverviewDashboardModel: ObservableObject {
         let diskNumber = suffix[..<sliceIndex]
         guard !diskNumber.isEmpty, diskNumber.allSatisfy(\.isNumber) else { return nil }
         return "/dev/disk\(diskNumber)s"
+    }
+
+    // MARK: - Live local symlink discovery (pure local lstat + readlink, zero external-volume I/O)
+
+    /// Discovers legacy or pre-index AppPorts symlinks under local `~/Library/*`, known dot-folders,
+    /// and saved custom directories pointing to `externalDriveURL` (or its volume root).
+    /// Strictly uses `lstat` + `readlink` on local paths only — never follows symlinks and never
+    /// touches `/Volumes/...`, so it is safe while offline or yielding for ejection.
+    nonisolated static func discoverLiveExternalSymlinks(
+        for externalDriveURL: URL,
+        targetVolumeRoot: String? = nil,
+        homeDirectory: URL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true),
+        customLocalPaths: [String]? = nil
+    ) -> [LiveExternalSymlink] {
+        let fm = FileManager.default
+        let resolvedRoot = targetVolumeRoot ?? ExternalDriveRegistry.externalVolumeRoot(from: externalDriveURL.path)
+        var seenOriginals: Set<String> = []
+        var discovered: [LiveExternalSymlink] = []
+
+        func inspectCandidate(at candidateURL: URL) {
+            let localPath = DiskEjectionController.standardizedPath(candidateURL.path)
+            guard !localPath.isEmpty, !seenOriginals.contains(localPath) else { return }
+            var info = stat()
+            guard lstat(localPath, &info) == 0, (info.st_mode & S_IFMT) == S_IFLNK else { return }
+            guard let rawTarget = try? fm.destinationOfSymbolicLink(atPath: localPath), !rawTarget.isEmpty else { return }
+            let resolvedTarget: String
+            if rawTarget.hasPrefix("/") {
+                resolvedTarget = DiskEjectionController.standardizedPath(rawTarget)
+            } else {
+                let parent = URL(fileURLWithPath: localPath).deletingLastPathComponent()
+                resolvedTarget = DiskEjectionController.standardizedPath(
+                    URL(fileURLWithPath: rawTarget, relativeTo: parent).path
+                )
+            }
+            guard resolvedTarget.hasPrefix("/Volumes/"),
+                  !resolvedTarget.contains("/.Trash/"),
+                  !resolvedTarget.hasSuffix("/.Trash"),
+                  !resolvedTarget.contains("/.Trashes/") else { return }
+            guard ExternalDriveRegistry.belongsToDrive(
+                recordPath: resolvedTarget,
+                recordVolumeUUID: nil,
+                targetURL: externalDriveURL,
+                targetVolumeRoot: resolvedRoot,
+                targetVolumeUUID: nil
+            ) else { return }
+            seenOriginals.insert(localPath)
+            discovered.append(LiveExternalSymlink(
+                originalPath: localPath,
+                destinationPath: resolvedTarget,
+                displayName: URL(fileURLWithPath: localPath).lastPathComponent
+            ))
+        }
+
+        let libraryBase = homeDirectory.appendingPathComponent("Library", isDirectory: true)
+        let librarySubdirs = [
+            "Application Support",
+            "Caches",
+            "Containers",
+            "Group Containers",
+            "WebKit",
+            "HTTPStorages",
+            "Application Scripts",
+            "Logs",
+            "Saved Application State",
+            "Preferences"
+        ]
+        for subdir in librarySubdirs {
+            let parentURL = libraryBase.appendingPathComponent(subdir, isDirectory: true)
+            guard let names = try? fm.contentsOfDirectory(atPath: parentURL.path) else { continue }
+            for name in names {
+                inspectCandidate(at: parentURL.appendingPathComponent(name))
+            }
+        }
+
+        for folder in DataDirScanner.allKnownDotFoldersForMetadata {
+            inspectCandidate(at: homeDirectory.appendingPathComponent(folder.relativePath))
+        }
+
+        let customPaths = customLocalPaths ?? CustomDirConfig.loadSavedConfigs().map(\.localPath)
+        for path in customPaths where !path.isEmpty {
+            inspectCandidate(at: URL(fileURLWithPath: path))
+        }
+
+        return discovered.sorted {
+            $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
+        }
+    }
+
+    // MARK: - Read-only orphan `.appports-*` retained artifact discovery & safe Trash cleanup
+
+    private nonisolated static let orphanArtifactPrefixes = [
+        ".appports-force-restore-",
+        ".appports-entry-",
+        ".appports-transfer-",
+        ".appports-shipit-backup-",
+        ".appports-migration-backup-",
+        ".appports-restore-",
+        ".appports-deleting-",
+        ".appports-cleanup-",
+        ".appports-link-backup-"
+    ]
+
+    private nonisolated static let orphanArtifactExactNames: Set<String> = [
+        ".appports-app-backups"
+    ]
+
+    nonisolated static func matchesOrphanArtifactName(_ name: String) -> Bool {
+        guard !name.isEmpty, name != ".", name != "..", !name.contains("/") else { return false }
+        return orphanArtifactExactNames.contains(name)
+            || orphanArtifactPrefixes.contains(where: { name.hasPrefix($0) })
+    }
+
+    nonisolated static func collectClaimedRetainedPaths(
+        appTransfers: AppTransferStore.Inventory,
+        inspection: ContainerMountStore.Inspection,
+        updateBackups: [ShipItUpdateRecovery.RetainedBackup],
+        updateAttentions: [ShipItUpdateRecovery.AttentionSummary],
+        signatureMaterials: [SignatureMaterial]
+    ) -> Set<String> {
+        var claimed: Set<String> = []
+        func claim(_ rawPath: String?) {
+            guard let rawPath, !rawPath.isEmpty else { return }
+            let normalized = DiskEjectionController.standardizedPath(rawPath)
+            if !normalized.isEmpty {
+                claimed.insert(normalized)
+            }
+        }
+        for record in appTransfers.records {
+            claim(record.stagePath)
+            claim(record.portalStagePath)
+            claim(record.sourcePath)
+            claim(record.destinationPath)
+            for path in record.unclaimedPaths { claim(path) }
+            for item in record.cleanupItems { claim(item.path) }
+        }
+        for issue in appTransfers.issues {
+            for path in issue.knownPaths { claim(path) }
+        }
+        for backup in updateBackups {
+            claim(backup.backupURL.path)
+            claim(backup.targetBundleURL.path)
+        }
+        for attention in updateAttentions {
+            claim(attention.externalPath)
+        }
+        for transfer in inspection.transfers {
+            claim(transfer.originalPath)
+            claim(transfer.activePath)
+            claim(transfer.destinationPath)
+            claim(transfer.backupPath)
+            claim(transfer.stagingPath)
+            claim(transfer.preparationPath)
+        }
+        for cleanup in inspection.cleanups {
+            claim(cleanup.localPath)
+            claim(cleanup.restoreStagingPath)
+        }
+        for material in inspection.preservedMaterials {
+            claim(material.originalPath)
+            for path in material.paths { claim(path) }
+        }
+        for material in signatureMaterials {
+            claim(material.url.path)
+        }
+        return claimed
+    }
+
+    /// Scans top-level local and online external directories (never recursing or following
+    /// symlinks, and never deleting anything) for unowned historical `.appports-*` backup or
+    /// staging leftovers that are no longer tracked by any active transfer/recovery ledger.
+    /// Active runtime markers (`.appports-tmp-*` Tauri updater dirs, `.appports-exclusion-*`
+    /// journals/stages, `.appports-recovery-archive`, portal/mount/alias plists, `.appports-brew`)
+    /// are strictly ignored.
+    nonisolated static func discoverOrphanRetainedArtifacts(
+        localDirectories: [URL] = [URL(fileURLWithPath: "/Applications")],
+        externalDirectories: [URL] = [],
+        claimedPaths: Set<String> = []
+    ) -> [OrphanRetainedArtifact] {
+        let fm = FileManager.default
+        let normalizedClaimed = Set(claimedPaths.map { DiskEjectionController.standardizedPath($0) })
+        var seenDirs: Set<String> = []
+        var seenArtifacts: Set<String> = []
+        var discovered: [OrphanRetainedArtifact] = []
+
+        func isClaimed(_ normalizedPath: String) -> Bool {
+            if normalizedClaimed.contains(normalizedPath) { return true }
+            let prefix = normalizedPath + "/"
+            return normalizedClaimed.contains(where: { $0.hasPrefix(prefix) })
+        }
+
+        func bundleDisplayName(at bundleURL: URL) -> String? {
+            let infoURL = bundleURL.appendingPathComponent("Contents/Info.plist")
+            guard let dict = NSDictionary(contentsOf: infoURL) else { return nil }
+            for key in ["CFBundleDisplayName", "CFBundleName"] {
+                if let value = (dict[key] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                   !value.isEmpty {
+                    return Self.stripAppSuffix(value)
+                }
+            }
+            return nil
+        }
+
+        func scan(directory: URL, isExternal: Bool) {
+            let normalizedDir = DiskEjectionController.standardizedPath(directory.path)
+            guard !normalizedDir.isEmpty, seenDirs.insert(normalizedDir).inserted else { return }
+            var dirStat = stat()
+            guard lstat(normalizedDir, &dirStat) == 0, (dirStat.st_mode & S_IFMT) == S_IFDIR else { return }
+            guard let entries = try? fm.contentsOfDirectory(atPath: normalizedDir) else { return }
+
+            for name in entries {
+                guard Self.matchesOrphanArtifactName(name) else { continue }
+
+                let candidateURL = URL(fileURLWithPath: normalizedDir, isDirectory: true)
+                    .appendingPathComponent(name)
+                let normalizedCandidate = DiskEjectionController.standardizedPath(candidateURL.path)
+                guard !normalizedCandidate.isEmpty,
+                      !isClaimed(normalizedCandidate),
+                      seenArtifacts.insert(normalizedCandidate).inserted else { continue }
+
+                var info = stat()
+                guard lstat(normalizedCandidate, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR else {
+                    continue
+                }
+
+                let displayTitle: String
+                if name.lowercased().hasSuffix(".app") {
+                    displayTitle = bundleDisplayName(at: candidateURL) ?? Self.stripAppSuffix(name)
+                } else if let children = try? fm.contentsOfDirectory(atPath: normalizedCandidate) {
+                    var ignorable: Set<String> = [".DS_Store", "._.DS_Store"]
+                    if name.hasPrefix(".appports-force-restore-") {
+                        ignorable.insert("recovery.plist")
+                    }
+                    let meaningful = children.filter { !ignorable.contains($0) }
+                    guard !meaningful.isEmpty else { continue }
+                    if meaningful.count == 1,
+                       meaningful[0].lowercased().hasSuffix(".app") {
+                        let childURL = candidateURL.appendingPathComponent(meaningful[0])
+                        displayTitle = bundleDisplayName(at: childURL) ?? Self.stripAppSuffix(meaningful[0])
+                    } else {
+                        displayTitle = name
+                    }
+                } else {
+                    displayTitle = name
+                }
+
+                discovered.append(OrphanRetainedArtifact(
+                    url: candidateURL,
+                    displayTitle: displayTitle,
+                    isExternal: isExternal
+                ))
+            }
+        }
+
+        for dir in localDirectories {
+            scan(directory: dir, isExternal: false)
+        }
+        for dir in externalDirectories {
+            scan(directory: dir, isExternal: true)
+        }
+
+        return discovered.sorted { lhs, rhs in
+            let order = lhs.displayTitle.localizedCaseInsensitiveCompare(rhs.displayTitle)
+            if order != .orderedSame { return order == .orderedAscending }
+            return lhs.url.path < rhs.url.path
+        }
+    }
+
+    /// Safely moves a single unowned historical `.appports-*` backup/staging directory to macOS Trash
+    /// (reversible; never performs irreversible recursive deletion). Verifies:
+    /// 1. Parent directory is in `allowedParentDirectories`
+    /// 2. Leaf name strictly matches `matchesOrphanArtifactName`
+    /// 3. Live `lstat` confirms a real directory (never follows symlinks); returns `false` if already gone
+    /// 4. Path is not claimed by any active ledger in `claimedPaths`
+    /// 5. No running application bundle lives inside `targetURL`
+    @discardableResult
+    nonisolated static func trashOrphanRetainedArtifact(
+        at targetURL: URL,
+        allowedParentDirectories: [URL],
+        claimedPaths: Set<String>,
+        runningBundlePaths: [String] = [],
+        trashHandler: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }
+    ) throws -> Bool {
+        let standardized = targetURL.standardizedFileURL
+        let normalizedPath = DiskEjectionController.standardizedPath(standardized.path)
+        let parentPath = DiskEjectionController.standardizedPath(standardized.deletingLastPathComponent().path)
+        let name = standardized.lastPathComponent
+
+        let allowedParents = Set(allowedParentDirectories.map { DiskEjectionController.standardizedPath($0.path) })
+        guard !normalizedPath.isEmpty,
+              allowedParents.contains(parentPath),
+              Self.matchesOrphanArtifactName(name) else {
+            throw OrphanArtifactTrashError.invalidLocation
+        }
+
+        var info = stat()
+        if lstat(normalizedPath, &info) != 0 {
+            if errno == ENOENT { return false }
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        }
+        guard (info.st_mode & S_IFMT) == S_IFDIR else {
+            throw OrphanArtifactTrashError.invalidLocation
+        }
+
+        let normalizedClaimed = Set(claimedPaths.map { DiskEjectionController.standardizedPath($0) })
+        let prefix = normalizedPath + "/"
+        if normalizedClaimed.contains(normalizedPath)
+            || normalizedClaimed.contains(where: { $0.hasPrefix(prefix) }) {
+            throw OrphanArtifactTrashError.stillClaimed
+        }
+
+        for bundlePath in runningBundlePaths {
+            let normalizedBundle = DiskEjectionController.standardizedPath(bundlePath)
+            if normalizedBundle == normalizedPath || normalizedBundle.hasPrefix(prefix) {
+                throw OrphanArtifactTrashError.runningApplicationInside
+            }
+        }
+
+        try trashHandler(URL(fileURLWithPath: normalizedPath, isDirectory: true))
+        return true
     }
 }

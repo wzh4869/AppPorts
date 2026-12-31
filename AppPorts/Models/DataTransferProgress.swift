@@ -80,6 +80,7 @@ final class DataTransferProgress: @unchecked Sendable {
         var copiedBytes: Int64 = 0
         var totalBytes: Int64 = 0
         var copyBytesPerSecond: Double?
+        var smoothedCopyBytesPerSecond: Double? = nil
         // Weighted whole-operation progress. A scan or signature check before
         // copying cannot jump into the post-copy verification part of the bar.
         var unitFraction: Double = 0
@@ -117,6 +118,8 @@ final class DataTransferProgress: @unchecked Sendable {
         var stageStartedAt: TimeInterval
         var lastActivityAt: TimeInterval
         var sampledAt: TimeInterval
+        /// 首次转入 `.recovering` 前所处的业务阶段，避免自动回滚/清理覆盖真正失败阶段。
+        var failureStage: DataTransferStage? = nil
 
         var elapsed: TimeInterval { max(0, sampledAt - startedAt) }
         var stageElapsed: TimeInterval { max(0, sampledAt - stageStartedAt) }
@@ -132,6 +135,41 @@ final class DataTransferProgress: @unchecked Sendable {
             guard stage == .copying, activityAge < 3 else { return nil }
             return copyBytesPerSecond
         }
+
+        var estimatedCopyRemainingSeconds: TimeInterval? {
+            guard stage == .copying,
+                  totalBytes > 0,
+                  copiedBytes > 0,
+                  copiedBytes < totalBytes,
+                  stageElapsed >= 3,
+                  activityAge < 3,
+                  let rate = smoothedCopyBytesPerSecond ?? copyBytesPerSecond,
+                  rate >= 1_024 else {
+                return nil
+            }
+            return Double(totalBytes - copiedBytes) / rate
+        }
+    }
+
+    static func formatEstimatedRemaining(_ seconds: TimeInterval) -> String {
+        let clamped = max(0, seconds)
+        if clamped < 60 {
+            return "复制阶段预计剩余不足 1 分钟".localized
+        }
+        if clamped < 3_600 {
+            let minutes = max(1, Int((clamped / 60).rounded()))
+            return String(format: "复制阶段预计剩余约 %d 分钟".localized, minutes)
+        }
+        if clamped <= 86_400 {
+            let totalMinutes = Int((clamped / 60).rounded())
+            let hours = totalMinutes / 60
+            let mins = totalMinutes % 60
+            if mins == 0 {
+                return String(format: "复制阶段预计剩余约 %d 小时".localized, hours)
+            }
+            return String(format: "复制阶段预计剩余约 %d 小时 %d 分钟".localized, hours, mins)
+        }
+        return "复制阶段预计剩余超过 24 小时".localized
     }
 
     private let lock = NSLock()
@@ -186,6 +224,7 @@ final class DataTransferProgress: @unchecked Sendable {
                 state.tracksEntrySwitchBoundaries = false
                 state.hasEnteredEntrySwitch = false
                 state.hasEnteredCleanup = false
+                state.failureStage = nil
             }
         }
     }
@@ -239,6 +278,7 @@ final class DataTransferProgress: @unchecked Sendable {
         state.hasStartedCopy = false
         state.hasEnteredEntrySwitch = false
         state.hasEnteredCleanup = false
+        state.failureStage = nil
         state.unitFraction = 0
         state.copiedBytes = 0
         state.totalBytes = 0
@@ -246,10 +286,15 @@ final class DataTransferProgress: @unchecked Sendable {
         transition(to: .preparing, detail: "", at: clock())
     }
 
+    func clearFailureStage() {
+        lock.lock(); defer { lock.unlock() }
+        state.failureStage = nil
+    }
+
     func begin(_ stage: DataTransferStage, detail: String = "", currentFile: String = "", title: String = "") {
         if stage == .switching || stage == .recovering {
             MigrationExecution.control?.setCriticalSection(true)
-        } else if stage == .cleaning {
+        } else if stage == .cleaning || stage == .scanning || stage == .copying {
             MigrationExecution.control?.setCriticalSection(false)
         }
         lock.lock(); defer { lock.unlock() }
@@ -276,8 +321,20 @@ final class DataTransferProgress: @unchecked Sendable {
             rateSampleTime = now
             rateSampleBytes = bytes
             state.copyBytesPerSecond = nil
+            state.smoothedCopyBytesPerSecond = nil
         } else if now - rateSampleTime >= 0.5 {
-            state.copyBytesPerSecond = Double(bytes - rateSampleBytes) / (now - rateSampleTime)
+            let interval = now - rateSampleTime
+            let instantRate = Double(bytes - rateSampleBytes) / interval
+            state.copyBytesPerSecond = instantRate
+            if let previous = state.smoothedCopyBytesPerSecond {
+                state.smoothedCopyBytesPerSecond = 0.25 * instantRate + 0.75 * previous
+            } else {
+                let stageElapsed = max(0.5, now - state.stageStartedAt)
+                let cumulativeRate = Double(bytes) / stageElapsed
+                state.smoothedCopyBytesPerSecond = instantRate > 0
+                    ? (0.5 * instantRate + 0.5 * cumulativeRate)
+                    : cumulativeRate
+            }
             rateSampleTime = now
             rateSampleBytes = bytes
         }
@@ -341,6 +398,9 @@ final class DataTransferProgress: @unchecked Sendable {
 
     private func transition(to stage: DataTransferStage, detail: String, title: String = "", at now: TimeInterval) {
         guard stage != state.stage || detail != state.detail || title != state.stepTitle else { return }
+        if stage == .recovering, state.failureStage == nil, state.stage != .recovering, state.stage != .waiting {
+            state.failureStage = state.stage
+        }
         state.stage = stage
         let floor: Double
         switch stage {
@@ -368,6 +428,7 @@ final class DataTransferProgress: @unchecked Sendable {
         state.expectedItems = 0
         state.readBytes = 0
         state.copyBytesPerSecond = nil
+        state.smoothedCopyBytesPerSecond = nil
         rateSampleTime = now
         rateSampleBytes = stage == .copying ? 0 : state.copiedBytes
         if stage == .copying {

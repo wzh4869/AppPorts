@@ -19,7 +19,7 @@ enum BackgroundAgents {
               NSClassFromString("XCTestCase") == nil else { return }
         try await synchronizeAgents(
             makeLock: { OperationLock(writerAdmissionCheck: {}) },
-            isInstalling: { await AppUpdateController.shared.isInstalling },
+            isInstalling: { AppUpdateController.shared.isInstallingNonisolated },
             diskMaintenance: { try ContainerMountAgentInstaller.synchronizeConfiguration() },
             updateGuardian: { try UpdateRecoveryAgentInstaller.synchronizeConfiguration() }
         )
@@ -29,21 +29,25 @@ enum BackgroundAgents {
     /// Acquiring the exclusive file lock without WriterAdmission prevents a stale agent from a
     /// replaced app bundle from deadlocking the very bootout/bootstrap that replaces it, while
     /// still waiting if an agent actively holds `operation.lock`.
+    /// `isInstalling` must stay synchronous so this worker never awaits `@MainActor` while
+    /// holding `operation.lock`.
     static func synchronizeAgents(
         makeLock: () -> OperationLock,
-        isInstalling: @escaping @Sendable () async -> Bool = { false },
+        isInstalling: @escaping @Sendable () -> Bool = { false },
         diskMaintenance: () throws -> Void,
         updateGuardian: () throws -> Void
     ) async throws {
         let lock = makeLock()
         while !Task.isCancelled {
+            guard !isInstalling() else { return }
             if await lock.acquire(timeout: OperationLock.appWaitTimeout) {
                 defer { lock.release() }
                 try Task.checkCancellation()
-                guard await !isInstalling() else { return }
+                guard !isInstalling() else { return }
                 try applyConfiguration(diskMaintenance: diskMaintenance, updateGuardian: updateGuardian)
                 return
             }
+            guard !isInstalling() else { return }
             guard lock.diagnosticFailure(scope: .global).reason == .globalLockBusy else {
                 throw lock.diagnosticFailure(scope: .global)
             }

@@ -89,8 +89,11 @@ struct AppSettingsGroup<HeaderAccessory: View, Content: View>: View {
                 Text(title)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .lineLimit(1)
+                    .layoutPriority(1)
+                Spacer(minLength: 8)
                 headerAccessory
+                    .multilineTextAlignment(.trailing)
             }
             .padding(.horizontal, 4)
 

@@ -94,6 +94,13 @@ struct DiskEjectionPauseStore: Sendable {
             }
         }
 
+        func blocks(_ record: ContainerMountRecord) -> Bool {
+            blocks(
+                volumeUUIDs: [record.volumeUUID, record.backingVolumeUUID],
+                paths: [record.mountPointPath, record.externalRootPath, record.imagePath].compactMap { $0 }
+            )
+        }
+
         func blocks(_ transfer: DataTransferRecord) -> Bool {
             blocks(volumeUUIDs: [transfer.createdVolumeUUID, transfer.sourceIdentity.volumeUUID,
                     transfer.destinationIdentity?.volumeUUID, transfer.destinationVolumeUUID,

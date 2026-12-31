@@ -19,6 +19,7 @@ struct DataDirProgressContent: View {
     let snapshot: DataTransferProgress.Snapshot
     var overallProgress: Double? = nil
     var actions: AnyView? = nil
+    var isPreventingSystemSleep: Bool = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -116,6 +117,15 @@ struct DataDirProgressContent: View {
 
             HStack {
                 Text(String(format: "已用时 %@".localized, duration(snapshot.elapsed)))
+                if isPreventingSystemSleep {
+                    Spacer(minLength: 8)
+                    HStack(spacing: 4) {
+                        Image(systemName: "bolt.shield")
+                            .accessibilityHidden(true)
+                        Text("传输期间保持系统唤醒".localized)
+                    }
+                    .lineLimit(1)
+                }
                 Spacer(minLength: 8)
                 Text(String(format: "此阶段 %@".localized, duration(snapshot.stageElapsed)))
             }
@@ -139,17 +149,25 @@ struct DataDirProgressContent: View {
     @ViewBuilder
     private var statistics: some View {
         if snapshot.stage == .copying {
-            HStack(alignment: .firstTextBaseline) {
-                Text(snapshot.totalBytes > 0
-                    ? String(format: "已复制 %@ / %@".localized, bytes(snapshot.copiedBytes), bytes(snapshot.totalBytes))
-                    : String(format: "已复制 %@".localized, bytes(snapshot.copiedBytes)))
-                Spacer(minLength: 8)
-                if let rate = snapshot.visibleCopyRate, rate > 0 {
-                    Text(String(format: "%@/秒".localized, bytes(Int64(min(rate, Double(Int64.max / 2))))))
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(snapshot.totalBytes > 0
+                        ? String(format: "已复制 %@ / %@".localized, bytes(snapshot.copiedBytes), bytes(snapshot.totalBytes))
+                        : String(format: "已复制 %@".localized, bytes(snapshot.copiedBytes)))
+                    Spacer(minLength: 8)
+                    if let rate = snapshot.visibleCopyRate, rate > 0 {
+                        Text(String(format: "%@/秒".localized, bytes(Int64(min(rate, Double(Int64.max / 2))))))
+                    }
+                }
+                .font(.system(size: 12))
+                .monospacedDigit()
+                if let remaining = snapshot.estimatedCopyRemainingSeconds {
+                    Text(DataTransferProgress.formatEstimatedRemaining(remaining))
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
                 }
             }
-            .font(.system(size: 12))
-            .monospacedDigit()
         } else if snapshot.completedItems > 0 || snapshot.readBytes > 0 {
             HStack(alignment: .firstTextBaseline) {
                 Text("当前步骤已处理 %lld 项".localizedFormat(Int64(snapshot.completedItems)))

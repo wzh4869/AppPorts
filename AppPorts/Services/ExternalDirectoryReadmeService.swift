@@ -34,6 +34,26 @@ enum ExternalDirectoryReadmeService {
     private static let finderHiddenTipEN =
         "Tip: Folders or AppPorts metadata files starting with a dot (`.`) are hidden by default in Finder. Press `Command + Shift + .` to show hidden items."
 
+    private static func libraryFolderName(for type: DataDirType) -> String {
+        switch type {
+        case .savedState:
+            return "Saved Application State"
+        default:
+            return type.rawValue
+        }
+    }
+
+    private static func libraryType(forFolderName folderName: String) -> DataDirType? {
+        if folderName == "Saved Application State" {
+            return .savedState
+        }
+        guard let type = DataDirType(rawValue: folderName),
+              ExternalDirectorySlot.slot(for: type) == nil else {
+            return nil
+        }
+        return type
+    }
+
     /// 上一版（不含访达隐藏项提示）的受管模板，按目录类型隔离以防跨类型互相覆盖升级。
     private static let legacyV1ContentsByKind: [DirectoryKind: [String]] = [
         .tools: [
@@ -102,6 +122,25 @@ enum ExternalDirectoryReadmeService {
 
             - The `.noindex` suffix prevents macOS Spotlight from indexing duplicate external application copies.
             - Do not manually rename this folder or delete/move `.app` bundles inside it. Use **AppPorts** to restore or manage migrated apps.
+            """,
+        ],
+        .libraryData(.savedState): [
+            """
+            # AppPorts 应用数据目录（Saved State） / AppPorts App Data (Saved State)
+
+            这个目录由 **AppPorts** 创建并维护，对应本机 `~/Library/Saved State` 下迁移到外置存储的应用数据。
+
+            - \(finderHiddenTipCN)
+            - 请勿直接在 Finder 中手动删除、重命名或移动本目录及其内部文件，否则对应应用将无法正常读取配置或缓存。
+            - 如需迁回本地，请在 **AppPorts** 的「应用数据」页内操作。
+
+            ---
+
+            This folder is created and maintained by **AppPorts** to store application data migrated from `~/Library/Saved State`.
+
+            - \(finderHiddenTipEN)
+            - Do not manually delete, rename, or move items inside this folder in Finder, or the corresponding apps will fail to read their data.
+            - To restore data back to local storage, please use the App Data section in **AppPorts**.
             """,
         ],
     ]
@@ -201,10 +240,11 @@ enum ExternalDirectoryReadmeService {
             - Do not manually rename this folder or delete/move `.app` bundles inside it. Use **AppPorts** to restore or manage migrated apps.
             """
         case .libraryData(let type):
+            let folderName = libraryFolderName(for: type)
             return """
-            # AppPorts 应用数据目录（\(type.rawValue)） / AppPorts App Data (\(type.rawValue))
+            # AppPorts 应用数据目录（\(folderName)） / AppPorts App Data (\(folderName))
 
-            这个目录由 **AppPorts** 创建并维护，对应本机 `~/Library/\(type.rawValue)` 下迁移到外置存储的应用数据。
+            这个目录由 **AppPorts** 创建并维护，对应本机 `~/Library/\(folderName)` 下迁移到外置存储的应用数据。
 
             - \(finderHiddenTipCN)
             - 请勿直接在 Finder 中手动删除、重命名或移动本目录及其内部文件，否则对应应用将无法正常读取配置或缓存。
@@ -212,7 +252,7 @@ enum ExternalDirectoryReadmeService {
 
             ---
 
-            This folder is created and maintained by **AppPorts** to store application data migrated from `~/Library/\(type.rawValue)`.
+            This folder is created and maintained by **AppPorts** to store application data migrated from `~/Library/\(folderName)`.
 
             - \(finderHiddenTipEN)
             - Do not manually delete, rename, or move items inside this folder in Finder, or the corresponding apps will fail to read their data.
@@ -304,22 +344,23 @@ enum ExternalDirectoryReadmeService {
                 let firstFolderName = localComponents[libraryIndex + 1]
                 let trailingLevels = localComponents.count - (libraryIndex + 2)
                 if trailingLevels >= 1,
-                   let topType = DataDirType(rawValue: firstFolderName),
-                   ExternalDirectorySlot.slot(for: topType) == nil {
+                   let topType = libraryType(forFolderName: firstFolderName) {
+                    let expectedFolderName = libraryFolderName(for: topType)
                     var cursor = standardizedDest
                     for _ in 0..<trailingLevels {
                         cursor.deleteLastPathComponent()
                     }
-                    if cursor.lastPathComponent == topType.rawValue {
+                    if cursor.lastPathComponent == expectedFolderName {
                         return (cursor, .libraryData(topType))
                     }
                 }
             }
         }
 
+        let targetFolderName = libraryFolderName(for: type)
         var cursor = standardizedDest.deletingLastPathComponent()
         while cursor.path != "/" && !cursor.path.isEmpty {
-            if cursor.lastPathComponent == type.rawValue {
+            if cursor.lastPathComponent == targetFolderName {
                 return (cursor, .libraryData(type))
             }
             cursor.deleteLastPathComponent()
@@ -375,7 +416,7 @@ enum ExternalDirectoryReadmeService {
 
         // 3. ~/Library 对应的 10 个原生英文第一级目录（仅已存在的）
         for type in DataDirType.allCases where ExternalDirectorySlot.slot(for: type) == nil {
-            let dir = root.appendingPathComponent(type.rawValue, isDirectory: true)
+            let dir = root.appendingPathComponent(libraryFolderName(for: type), isDirectory: true)
             ensureReadmeIfNeeded(in: dir, kind: .libraryData(type), fileManager: fileManager)
         }
     }

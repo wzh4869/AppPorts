@@ -4,6 +4,7 @@ import Foundation
 /// The caller owns the application mutation coordinator and the operation lock.
 struct AppTransferForceRecovery {
     let store: AppTransferStore
+    var searchRecordStore: AppSearchRecordStore = .shared
 
     func run(operationID: UUID, restore: Bool, progress: DataTransferProgress) async throws -> String {
         if !restore {
@@ -20,8 +21,14 @@ struct AppTransferForceRecovery {
         guard external.path != local.path,
               !local.path.hasPrefix(external.path + "/"),
               !external.path.hasPrefix(local.path + "/"),
-              try DataPathIdentity.capture(external.deletingLastPathComponent()).matchesFilesystemObject(externalParent),
-              try DataPathIdentity.capture(local.deletingLastPathComponent()).matchesFilesystemObject(localParent) else {
+              let liveExternalParent = try AppTransferTransaction.verifiedLiveParentIdentity(
+                  expected: externalParent,
+                  at: external.deletingLastPathComponent()
+              ),
+              let liveLocalParent = try AppTransferTransaction.verifiedLiveParentIdentity(
+                  expected: localParent,
+                  at: local.deletingLastPathComponent()
+              ) else {
             throw AppTransferTransaction.failure("原磁盘或目录位置已改变，请连接迁移时使用的磁盘后重试。".localized, at: external)
         }
         guard try AppTransferStore.exists(external) else {
@@ -47,8 +54,8 @@ struct AppTransferForceRecovery {
             _ = try await FileCopier().copyDirectory(from: external, to: candidate, progressHandler: { progress.update($0) })
             try MigrationExecution.checkpoint()
             // Recheck locations, not file contents, before replacing a local entry.
-            guard try DataPathIdentity.capture(local.deletingLastPathComponent()).matchesFilesystemObject(localParent),
-                  try DataPathIdentity.capture(external.deletingLastPathComponent()).matchesFilesystemObject(externalParent) else {
+            guard try DataPathIdentity.capture(local.deletingLastPathComponent()).matchesFilesystemObject(liveLocalParent),
+                  try DataPathIdentity.capture(external.deletingLastPathComponent()).matchesFilesystemObject(liveExternalParent) else {
                 throw AppTransferTransaction.failure("复制期间目录位置发生变化，已保留副本。".localized, at: stage)
             }
             let externalRunning = await MigrationApplicationState.isRunning(appURL: external, bundleIdentifier: CodeSigner.bundleIdentifier(at: external))
@@ -62,22 +69,77 @@ struct AppTransferForceRecovery {
             if try AppTransferStore.exists(local) {
                 try AppTransferTransaction.exchange(candidate, local)
                 // Only remove a symlink. Existing real apps/portals stay in the recovery folder.
+                // After the real app has been swapped back into `local`, post-commit cleanup
+                // and index updates are best-effort so they never misreport a completed recovery as failed.
                 if (try? fm.destinationOfSymbolicLink(atPath: candidate.path)) != nil {
-                    try fm.removeItem(at: candidate)
+                    do {
+                        try fm.removeItem(at: candidate)
+                    } catch {
+                        AppLogger.shared.logError("强制回迁已完成，清理已替换的旧符号链接失败", error: error,
+                                                  context: [("path", candidate.path)])
+                    }
                 }
             } else {
                 try AppTransferTransaction.moveExclusively(candidate, local)
             }
-            try DurableFileIO.syncDirectory(at: local.deletingLastPathComponent())
+            do {
+                try DurableFileIO.syncDirectory(at: local.deletingLastPathComponent())
+            } catch {
+                AppLogger.shared.logError("强制回迁已完成，同步本地父目录失败", error: error,
+                                          context: [("path", local.deletingLastPathComponent().path)])
+            }
             progress.begin(.cleaning, detail: "强制回迁已完成，正在更新应用入口记录。".localized)
-            try AppSearchRecordStore.shared.markRestored(localURL: local, remainingExternal: true)
-            return "强制回迁已完成，未进行内容校验。外置盘原文件已保留，原任务已归档为未完成。".localized
-                + "\n" + "保留材料：".localized + stage.path
+            if record.usesFolderOperation {
+                let restoredApps = (try? fm.contentsOfDirectory(at: local, includingPropertiesForKeys: nil)
+                    .filter { $0.pathExtension == "app" }) ?? []
+                for appURL in restoredApps {
+                    do {
+                        try searchRecordStore.markRestored(localURL: appURL, remainingExternal: true)
+                    } catch {
+                        AppLogger.shared.logError("强制回迁已完成，更新应用搜索记录失败", error: error,
+                                                  context: [("path", appURL.path)])
+                    }
+                }
+            } else {
+                do {
+                    try searchRecordStore.markRestored(localURL: local, remainingExternal: true)
+                } catch {
+                    AppLogger.shared.logError("强制回迁已完成，更新应用搜索记录失败", error: error,
+                                              context: [("path", local.path)])
+                }
+            }
+            let removedEmptyStage = Self.removeEmptyRecoveryStageIfOnlyReceipt(stage, fileManager: fm)
+            let summary = "强制回迁已完成，未进行内容校验。外置盘原文件已保留，原任务已归档为未完成。".localized
+            return removedEmptyStage ? summary : (summary + "\n" + "保留材料：".localized + stage.path)
         } catch is CancellationError {
             throw CancellationError()
         } catch {
             throw AppTransferTransaction.failure(error.localizedDescription + "\n" + "已保留复制材料：".localized + stage.path, at: local)
         }
+    }
+
+    /// Removes `.appports-force-restore-<UUID>` when no replaced app/portal
+    /// remains inside it (only our own `recovery.plist` and optional regular
+    /// single-link `.DS_Store`). Keeps the directory untouched if any real
+    /// user/application file is present.
+    @discardableResult
+    static func removeEmptyRecoveryStageIfOnlyReceipt(_ stage: URL, fileManager: FileManager = .default) -> Bool {
+        guard let names = try? fileManager.contentsOfDirectory(atPath: stage.path) else { return false }
+        let allowed: Set<String> = ["recovery.plist", ".DS_Store", "._.DS_Store"]
+        guard names.allSatisfy({ name in
+            guard allowed.contains(name) else { return false }
+            var info = stat()
+            let child = stage.appendingPathComponent(name)
+            return lstat(child.path, &info) == 0
+                && (info.st_mode & S_IFMT) == S_IFREG
+                && info.st_nlink == 1
+        }) else {
+            return false
+        }
+        for name in names {
+            _ = Darwin.unlink(stage.appendingPathComponent(name).path)
+        }
+        return Darwin.rmdir(stage.path) == 0
     }
 
     private func archiveIncomplete(_ operationID: UUID) throws -> URL {

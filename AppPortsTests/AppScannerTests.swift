@@ -242,7 +242,7 @@ final class AppScannerTests: XCTestCase {
             ("com.aone.keka", sparkle2, true), ("uk.co.bzwrd.macperfmonitor", sparkle2, true),
             ("com.portkiller.app", sparkle2, true), ("com.qoder.app", shipIt, true),
             ("ai.opencode.desktop", shipIt, true), ("com.deepseek.dsh", shipIt, false),
-            ("com.tencent.workbuddy.mac", shipIt, false), ("com.github.GitHubClient", shipIt, false),
+            ("com.github.GitHubClient", shipIt, false),
             ("example.unverified", sparkle2, false)
         ]
         for (id, helper, _) in samples {
@@ -254,12 +254,28 @@ final class AppScannerTests: XCTestCase {
             try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
             try createScannerStub(at: w.localAppsURL.appendingPathComponent(app.lastPathComponent), pointingTo: app, bundleID: id)
         }
+        let workBuddyApp = w.externalRootURL.appendingPathComponent("com.tencent.workbuddy.mac.app")
+        try createAppBundle(at: workBuddyApp, payloadSize: 16, bundleID: "com.tencent.workbuddy.mac")
+        let workBuddyShipIt = workBuddyApp.appendingPathComponent("Contents/Frameworks").appendingPathComponent(shipIt)
+        try fileManager.createDirectory(at: workBuddyShipIt.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data([1]).write(to: workBuddyShipIt)
+        try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: workBuddyShipIt.path)
+        try createScannerStub(at: w.localAppsURL.appendingPathComponent(workBuddyApp.lastPathComponent), pointingTo: workBuddyApp, bundleID: "com.tencent.workbuddy.mac")
+
         let rows = await scanner.scanLocalApps(at: w.localAppsURL, runningAppURLs: [])
         for (id, helper, native) in samples {
             let row = try XCTUnwrap(rows.first { $0.path.lastPathComponent == id + ".app" })
             XCTAssertEqual(row.updateRoute.availability(in: .init(guardian: .disabled)), native ? .inApp : .guardianDisabled, id)
             XCTAssertEqual(row.updateRoute.availability(in: .init(guardian: .unavailable)), native ? .inApp : .guardianUnavailable, id)
             XCTAssertEqual(row.updateRoute.availability(in: .init(guardian: .ready)), helper == shipIt ? .shipIt : .inApp, id)
+        }
+        let workBuddyRow = try XCTUnwrap(rows.first { $0.path.lastPathComponent == "com.tencent.workbuddy.mac.app" })
+        XCTAssertEqual(workBuddyRow.updateRoute, .moveBackToUpdate)
+        for guardian in [UpdateRecommendationContext.Guardian.disabled, .unavailable, .ready] {
+            let availability = workBuddyRow.updateRoute.availability(in: .init(guardian: guardian))
+            XCTAssertEqual(availability, .moveBackToUpdate)
+            XCTAssertEqual(availability.badgeTitle, "需迁回")
+            XCTAssertFalse(availability.isAvailable)
         }
         let helper = w.externalRootURL.appendingPathComponent("com.colliderli.iina.app/Contents/Frameworks/" + sparkle2)
         try fileManager.setAttributes([.posixPermissions: 0o644], ofItemAtPath: helper.path)
@@ -796,6 +812,29 @@ final class AppScannerTests: XCTestCase {
         ], format: .xml, options: 0).write(to: contents.appendingPathComponent("Info.plist"))
         try Data("test launcher".utf8).write(to: macos.appendingPathComponent("launcher"))
         try target.path.write(to: resources.appendingPathComponent("real_app_path.txt"), atomically: true, encoding: .utf8)
+    }
+
+    func testLegacyBashLauncherWithApostrophePathResolvesAndExternalScanPreservesMASFlag() async throws {
+        let w = try makeWorkspace()
+        defer { cleanupWorkspace(w.rootURL) }
+
+        // 1. Legacy bash launcher with single quote escaped as `'\''` resolves cleanly everywhere.
+        let externalApp = w.externalRootURL.appendingPathComponent("Bob's App.app")
+        try createAppBundle(at: externalApp, payloadSize: 16, bundleID: "com.example.bobsapp")
+        let localStub = w.localAppsURL.appendingPathComponent("Bob's App.app")
+        let macos = localStub.appendingPathComponent("Contents/MacOS")
+        try fileManager.createDirectory(at: macos, withIntermediateDirectories: true)
+        let escaped = externalApp.path.replacingOccurrences(of: "'", with: "'\\''")
+        let script = "#!/bin/bash\nREAL_APP='\(escaped)'\nopen \"$REAL_APP\"\n"
+        try script.write(to: macos.appendingPathComponent("launcher"), atomically: true, encoding: .utf8)
+
+        let scanner = AppScanner(backupDirectoryURL: w.rootURL.appendingPathComponent("Signatures"), adHocProbe: { _ in false })
+        XCTAssertEqual(AppScanner.parseLegacyBashRealAppPath(from: script), externalApp.path)
+        XCTAssertEqual(scanner.resolveExternalRealApp(from: localStub)?.standardizedFileURL, externalApp.standardizedFileURL)
+        let isLinked = await scanner.isLocalApp(localStub, linkedTo: externalApp)
+        let localAppStatus = await scanner.detectLocalAppStatus(at: localStub)
+        XCTAssertTrue(isLinked)
+        XCTAssertEqual(localAppStatus, AppStatus.linked)
     }
 
     private struct ScannerFixtureFile: Equatable {

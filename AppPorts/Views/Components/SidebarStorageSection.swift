@@ -49,8 +49,8 @@ struct SidebarTargetSection: View {
         onImageReady: @escaping (URL) -> Void,
         onUseDirectory: ((URL) -> Void)? = nil,
         onRemoveDrive: ((RegisteredExternalDrive) -> Void)? = nil,
-        registry: ExternalDriveRegistry = .shared,
-        diskEjection: DiskEjectionController = .shared,
+        registry: ExternalDriveRegistry? = nil,
+        diskEjection: DiskEjectionController? = nil,
         initialLiveStatuses: [String: ExternalDriveLiveStatus]? = nil
     ) {
         self.directory = directory
@@ -59,8 +59,8 @@ struct SidebarTargetSection: View {
         self.onImageReady = onImageReady
         self.onUseDirectory = onUseDirectory
         self.onRemoveDrive = onRemoveDrive
-        _registry = ObservedObject(wrappedValue: registry)
-        _diskEjection = ObservedObject(wrappedValue: diskEjection)
+        _registry = ObservedObject(wrappedValue: registry ?? .shared)
+        _diskEjection = ObservedObject(wrappedValue: diskEjection ?? .shared)
         _liveStatusByID = State(initialValue: initialLiveStatuses ?? [:])
         self.skipLiveProbe = initialLiveStatuses != nil
     }
@@ -333,7 +333,7 @@ struct SidebarStorageSection: View {
     @State private var hasReadTarget = false
     @State private var volumeRevision = 0
     @State private var unmountingVolumePaths: Set<String> = []
-    @State private var unmountGraceTask: Task<Void, Never>?
+    @State private var unmountGraceTasks: [String: Task<Void, Never>] = [:]
 
     private var isTargetSuppressed: Bool {
         guard let directory else { return false }
@@ -362,40 +362,40 @@ struct SidebarStorageSection: View {
             guard let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL else { return }
             let volumePath = DiskEjectionController.standardizedPath(volumeURL.path)
             unmountingVolumePaths.insert(volumePath)
-            unmountGraceTask?.cancel()
-            unmountGraceTask = Task { @MainActor in
+            unmountGraceTasks[volumePath]?.cancel()
+            unmountGraceTasks[volumePath] = Task { @MainActor in
                 do { try await Task.sleep(nanoseconds: 10_000_000_000) } catch { return }
                 unmountingVolumePaths.remove(volumePath)
-                unmountGraceTask = nil
+                unmountGraceTasks.removeValue(forKey: volumePath)
             }
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didMountNotification)) { notification in
             if let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL {
-                unmountingVolumePaths.remove(DiskEjectionController.standardizedPath(volumeURL.path))
+                let volumePath = DiskEjectionController.standardizedPath(volumeURL.path)
+                unmountingVolumePaths.remove(volumePath)
+                unmountGraceTasks.removeValue(forKey: volumePath)?.cancel()
             } else {
                 unmountingVolumePaths.removeAll()
-            }
-            if unmountingVolumePaths.isEmpty {
-                unmountGraceTask?.cancel()
-                unmountGraceTask = nil
+                unmountGraceTasks.values.forEach { $0.cancel() }
+                unmountGraceTasks.removeAll()
             }
             volumeRevision += 1
         }
         .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didUnmountNotification)) { notification in
             if let volumeURL = notification.userInfo?[NSWorkspace.volumeURLUserInfoKey] as? URL {
-                unmountingVolumePaths.remove(DiskEjectionController.standardizedPath(volumeURL.path))
+                let volumePath = DiskEjectionController.standardizedPath(volumeURL.path)
+                unmountingVolumePaths.remove(volumePath)
+                unmountGraceTasks.removeValue(forKey: volumePath)?.cancel()
             } else {
                 unmountingVolumePaths.removeAll()
-            }
-            if unmountingVolumePaths.isEmpty {
-                unmountGraceTask?.cancel()
-                unmountGraceTask = nil
+                unmountGraceTasks.values.forEach { $0.cancel() }
+                unmountGraceTasks.removeAll()
             }
             volumeRevision += 1
         }
         .onDisappear {
-            unmountGraceTask?.cancel()
-            unmountGraceTask = nil
+            unmountGraceTasks.values.forEach { $0.cancel() }
+            unmountGraceTasks.removeAll()
             unmountingVolumePaths.removeAll()
         }
         .task(id: storageTaskID) {

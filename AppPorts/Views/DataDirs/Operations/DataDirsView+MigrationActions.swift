@@ -32,15 +32,13 @@ extension DataDirsView {
                 context: [("item_name", item.name), ("path", item.path.path)],
                 relatedURLs: [("item", item.path)]
             )
-            errorMessage = "请先选择外部存储路径".localized
-            showError = true
+            presentError("请先选择外部存储路径".localized)
             return
         }
 
         // 检查关联应用是否正在运行
         if let runningAppName = runningAssociatedAppName(for: item) {
-            errorMessage = String(format: "「%@」正在运行中，请先关闭该应用后再迁移其数据目录。".localized, runningAppName)
-            showError = true
+            presentError(String(format: "「%@」正在运行中，请先关闭该应用后再迁移其数据目录。".localized, runningAppName))
             return
         }
 
@@ -48,6 +46,7 @@ extension DataDirsView {
         guard validateDestinationParent(destPath, under: dest) else { return }
 
         presentMigrationConfirmation(for: item, destinationPath: destPath,
+                                     expectedRoot: dest,
                                      associatedApp: selectedTab == .appDirs ? selectedApp : nil)
     }
 
@@ -112,7 +111,7 @@ extension DataDirsView {
         confirmRequest = WarningSheetRequest(
             title: "现有软链".localized,
             icon: "link",
-            tint: .blue,
+            tint: .accentColor,
             intro: String(format: "检测到「%@」已经是一个现有软链。\n\n软链路径：%@\n目标路径：%@\n\n选择「规范化管理」后，AppPorts 会将这条软链接纳入受管状态，后续可直接还原。".localized,
                 item.name, item.path.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"), linkedDest.path),
             bullets: canNormalize ? [] : [
@@ -185,7 +184,7 @@ extension DataDirsView {
         let request = WarningSheetRequest(
             title: "确认规范化管理".localized,
             icon: "questionmark.circle.fill",
-            tint: .blue,
+            tint: .accentColor,
             intro: String(format: "请确认是否继续规范化管理「%@」。\n\n现在的路径：%@\n规范后路径：%@\n\n%@".localized,
                 item.name, currentPath, normalizedPath, note),
             onCancel: { clearManagedLinkNormalizationState() },
@@ -236,7 +235,12 @@ extension DataDirsView {
         )
     }
 
-    // MARK: - 执行操作
+    // 任务提交与错误提示
+
+    func presentError(_ message: String) {
+        errorMessage = message
+        showError = true
+    }
 
     func submitDataTask(_ item: DataDirItem, title: String, destinations: [URL] = [],
                                 associatedApp: AppItem? = nil, mount: Bool = false,
@@ -344,11 +348,11 @@ extension DataDirsView {
         return configured
     }
 
-    func performMigrate(_ item: DataDirItem, to dest: URL, associatedApp: AppItem? = nil) {
+    func performMigrate(_ item: DataDirItem, to dest: URL, expectedRoot: URL? = nil, associatedApp: AppItem? = nil) {
         // 迁移要求目录在复制期间不被写入，否则搬过去的内容可能不完整。
         // 先探测，再有占用时交给用户结束进程；结束后重新探测确认。
         guardNoWriters(at: item.path) {
-            performMigrateNow(item, to: dest, associatedApp: associatedApp)
+            performMigrateNow(item, to: dest, expectedRoot: expectedRoot, associatedApp: associatedApp)
         }
     }
 

@@ -276,7 +276,7 @@ struct ReadinessCheckSheet: View {
             HStack {
                 Image(systemName: "checkmark.shield")
                     .font(.title2)
-                    .foregroundColor(.blue)
+                    .foregroundColor(.accentColor)
 
                 Text("准备情况".localized)
                     .font(AppDialogTypography.title)
@@ -284,13 +284,16 @@ struct ReadinessCheckSheet: View {
                 Spacer()
 
                 Button(action: { dismiss() }) {
-                    Image(systemName: "xmark.circle.fill")
-                        .font(.title2)
-                        .foregroundColor(.secondary)
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 28, height: 28)
+                        .background(Circle().fill(Color.primary.opacity(0.06)))
                 }
                 .buttonStyle(.plain)
                 .keyboardShortcut(.cancelAction)
                 .help("关闭".localized)
+                .accessibilityLabel("关闭".localized)
             }
 
             ScrollView {

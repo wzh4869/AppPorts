@@ -18,6 +18,14 @@ const languages = ['zh-Hans', 'zh-Hant', 'en'];
 const locales = new Set(['zh-Hant', 'en']);
 const navigation = JSON.parse(await readFile(path.join(root, 'config/docs-navigation.json'), 'utf8'));
 const catalogs = JSON.parse(await readFile(path.join(root, 'config/locales.json'), 'utf8'));
+const imageRegistry = Object.values(JSON.parse(await readFile(path.join(root, 'config/images.json'), 'utf8')));
+function resolveImage(token, locale) {
+  const match = token.match(/^image:([\w-]+)(?:@(\w+))?$/);
+  if (!match) throw new Error(`Invalid image token: ${token}`);
+  const record = imageRegistry.find(image => image.scene === match[1] && image.locale === locale && (!match[2] || (image.variant ?? 'light') === match[2]));
+  if (!record) throw new Error(`Missing image ${token} for ${locale}`);
+  return record.url;
+}
 const label = (locale, key) => catalogs[locale].text[key] ?? key;
 const pageUrl = (locale, slug) => `${locale === 'zh-Hans' ? '' : '/' + locale}/docs/${slug}`;
 
@@ -46,6 +54,15 @@ export function portableMarkdown(tree, sponsorData, locale = 'zh-Hans') {
     if (node.name === 'details') return [{ type: 'blockquote', children }];
     if (node.name === 'summary') return [{ type: 'paragraph', children: [{ type: 'strong', children }] }];
     if (node.name === 'Mermaid') return [{ type: 'code', lang: 'mermaid', value: attrs.chart }];
+    if (node.name === 'Step') return [{ type: 'listItem', spread: true, children: [paragraph(attrs.title), ...children] }];
+    if (node.name === 'Steps') {
+      if (children.some(child => child.type !== 'listItem')) throw new Error('Unsupported steps export content');
+      return [{ type: 'list', ordered: true, spread: false, children }];
+    }
+    if (node.name === 'Figure') {
+      const caption = attrs.caption ? [{ type: 'paragraph', children: [{ type: 'emphasis', children: [{ type: 'text', value: attrs.caption }] }] }] : [];
+      return [{ type: 'paragraph', children: [{ type: 'image', url: attrs.src, alt: attrs.alt || '' }] }, ...caption];
+    }
     if (node.name === 'span') return [];
     if (node.name === 'SponsorList') {
       const cell = children => ({ type: 'tableCell', children });
@@ -85,16 +102,42 @@ export function convert(content, locale = 'zh-Hans') {
   const result = { type: 'root', children: [] };
   const stack = [result];
   for (const node of tree.children) {
-    const marker = node.type === 'paragraph' ? textOf(node).match(/^:::(?:\s+(tip|info|warning|danger|details)(?:\s+(.*))?)?$/) : null;
+    const marker = node.type === 'paragraph' ? textOf(node).match(/^:::(?:\s+(tip|info|warning|danger|details|steps|step|figure)(?:\s+(.*))?)?$/) : null;
     if (marker) {
       if (!marker[1]) {
         if (stack.length === 1) throw new Error('Unexpected closing Markdown container');
-        stack.pop();
+        const closed = stack.pop();
+        if (closed.name === 'Figure') {
+          const [only, ...extra] = closed.children;
+          const image = only?.type === 'paragraph' && only.children.length === 1 && only.children[0].type === 'image' ? only.children[0] : null;
+          if (!image || extra.length) throw new Error('figure must contain exactly one image');
+          closed.attributes.push({ type: 'mdxJsxAttribute', name: 'src', value: image.url }, { type: 'mdxJsxAttribute', name: 'alt', value: image.alt ?? '' });
+          closed.children = [];
+        }
       } else {
-        const [, kind, title] = marker;
-        const block = kind === 'details'
-          ? jsx('details', {}, [jsx('summary', {}, [{ type: 'text', value: title || label(locale, '详细说明') }])])
-          : jsx('Callout', { type: ({ tip: 'info', danger: 'error' })[kind] || kind, title: title || label(locale, ({ tip: '提示', info: '说明', warning: '注意', danger: '警告' })[kind]) });
+        const [, kind, rest] = marker;
+        const parent = stack.at(-1);
+        let block;
+        if (kind === 'steps') {
+          if (parent.name === 'Steps' || parent.name === 'Step') throw new Error('steps cannot nest in steps');
+          block = jsx('Steps');
+        } else if (kind === 'step') {
+          if (parent.name !== 'Steps') throw new Error('step must be inside steps');
+          if (!rest) throw new Error('step requires a title');
+          block = jsx('Step', { title: rest });
+        } else if (kind === 'figure') {
+          const match = rest?.match(/^(.*?)\s*\|\s*markers\s+([\d.]+,[\d.]+(?:;[\d.]+,[\d.]+)*)$/);
+          const caption = (match ? match[1] : rest || '').trim();
+          if (match) {
+            const points = match[2].split(';').map(pair => pair.split(',').map(Number));
+            if (points.some(point => point.length !== 2 || point.some(value => !Number.isFinite(value) || value < 0 || value > 100))) throw new Error('Invalid figure markers');
+          }
+          block = jsx('Figure', { caption, ...(match ? { markers: match[2] } : {}) });
+        } else {
+          block = kind === 'details'
+            ? jsx('details', {}, [jsx('summary', {}, [{ type: 'text', value: rest || label(locale, '详细说明') }])])
+            : jsx('Callout', { type: ({ tip: 'info', danger: 'error' })[kind] || kind, title: rest || label(locale, ({ tip: '提示', info: '说明', warning: '注意', danger: '警告' })[kind]) });
+        }
         stack.at(-1).children.push(block); stack.push(block);
       }
     } else if (node.type === 'html' && /^<SponsorList\b/.test(node.value)) {
@@ -121,6 +164,12 @@ export function convert(content, locale = 'zh-Hans') {
   visit(result, 'link', node => {
     if (node.url.startsWith('/docs/')) node.url = pageUrl(locale, node.url.slice(6));
   });
+  visit(result, 'image', node => {
+    if (node.url.startsWith('image:')) node.url = resolveImage(node.url, locale);
+  });
+  visit(result, 'mdxJsxFlowElement', node => {
+    for (const attribute of node.attributes) if (attribute.name === 'src' && attribute.value.startsWith('image:')) attribute.value = resolveImage(attribute.value, locale);
+  });
   visit(result, 'code', (node, index, parent) => {
     if (node.lang === 'mermaid') parent.children[index] = jsx('Mermaid', { chart: node.value });
   });
@@ -133,7 +182,7 @@ export function convert(content, locale = 'zh-Hans') {
   });
   // Fumadocs reads fixed IDs from heading text. Leaving remark's escape here
   // produces a stray backslash in the structured search heading.
-  const body = writer.stringify(mdxTree).replace(/^(#{2,6} .*?) \\\[#([^\]]+)\]$/gm, '$1 [#$2]');
+  const body = writer.stringify(mdxTree).replace(/^(\s*#{2,6} .*?) \\\[#([^\]]+)\]$/gm, '$1 [#$2]');
   return { title, body, tree: result };
 }
 async function walk(dir, prefix = '') {

@@ -107,6 +107,26 @@ enum UpdateGuardianReporting {
         let monitoredCount: Int?
         let receiptCount: Int
         let pendingRollbackCount: Int
+        let homebrewCount: Int
+        let pendingMoveOutCount: Int
+
+        init(
+            enabled: Bool,
+            ready: Bool,
+            monitoredCount: Int?,
+            receiptCount: Int,
+            pendingRollbackCount: Int,
+            homebrewCount: Int = 0,
+            pendingMoveOutCount: Int = 0
+        ) {
+            self.enabled = enabled
+            self.ready = ready
+            self.monitoredCount = monitoredCount
+            self.receiptCount = receiptCount
+            self.pendingRollbackCount = pendingRollbackCount
+            self.homebrewCount = homebrewCount
+            self.pendingMoveOutCount = pendingMoveOutCount
+        }
     }
 
     static func collect(
@@ -129,19 +149,43 @@ enum UpdateGuardianReporting {
         let monitoredCount: Int?
         let receiptCount: Int
         let pendingRollbackCount: Int
+        let homebrewCount: Int
+        let pendingMoveOutCount: Int
         if useDirectory {
             let store = AppSearchRecordStore(fileURL: dataDirectory.appendingPathComponent("app-search-records.json"))
             monitoredCount = try? ShipItUpdateRecovery(records: store).monitoredBundleIdentifiers().count
             let counts = recoveryDirectoryCounts(at: dataDirectory.appendingPathComponent("shipit-recovery"))
             receiptCount = counts.receipts
             pendingRollbackCount = counts.pendingRollbacks
+            homebrewCount = homebrewRegistrationCount(at: dataDirectory.appendingPathComponent("homebrew-casks"))
+            pendingMoveOutCount = UpdateGuardianMaintenance(
+                records: store,
+                dataDirectory: dataDirectory,
+                homebrewRouting: nil
+            ).savedLocalReplacements().count
         } else {
             monitoredCount = nil
             receiptCount = 0
             pendingRollbackCount = 0
+            homebrewCount = 0
+            pendingMoveOutCount = 0
         }
-        return Snapshot(enabled: enabled, ready: ready, monitoredCount: monitoredCount,
-                        receiptCount: receiptCount, pendingRollbackCount: pendingRollbackCount)
+        return Snapshot(
+            enabled: enabled,
+            ready: ready,
+            monitoredCount: monitoredCount,
+            receiptCount: receiptCount,
+            pendingRollbackCount: pendingRollbackCount,
+            homebrewCount: homebrewCount,
+            pendingMoveOutCount: pendingMoveOutCount
+        )
+    }
+
+    private static func homebrewRegistrationCount(at directory: URL) -> Int {
+        guard let entries = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else {
+            return 0
+        }
+        return entries.filter { !$0.hasPrefix(".") && $0.hasSuffix(".json") }.count
     }
 
     private static func recoveryDirectoryCounts(at directory: URL) -> (receipts: Int, pendingRollbacks: Int) {
@@ -171,7 +215,9 @@ enum UpdateGuardianReporting {
             "  ready: \(value.ready)",
             "  monitored_count: \(value.monitoredCount.map(String.init) ?? "unknown")",
             "  receipt_count: \(value.receiptCount)",
-            "  pending_rollback_count: \(value.pendingRollbackCount)"
+            "  pending_rollback_count: \(value.pendingRollbackCount)",
+            "  homebrew_count: \(value.homebrewCount)",
+            "  pending_move_out_count: \(value.pendingMoveOutCount)"
         ]
     }
 }

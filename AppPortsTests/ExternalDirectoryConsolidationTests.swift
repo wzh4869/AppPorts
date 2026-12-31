@@ -532,4 +532,80 @@ struct ExternalDirectoryConsolidationTests {
         let scannedPairs = await CustomDirScanner(fileManager: fm).scan(configs: [projectConfig])
         #expect(scannedPairs.first?.local.status == CustomDirStatus.linked)
     }
+
+    @Test("Saved Application State 说明文档定位、生成与旧版 Saved State 模板升级保持正确")
+    func savedApplicationStateReadmeMappingAndLegacyUpgrade() throws {
+        let ws = try makeWorkspace()
+        defer { cleanUp(ws.root) }
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
+        let fm = FileManager.default
+
+        let localSaved = ws.home.appendingPathComponent("Library/Saved Application State/com.example.app.savedState")
+        let destSaved = ws.external.appendingPathComponent("Saved Application State/com.example.app.savedState")
+        let target = ExternalDirectoryReadmeService.firstLevelTarget(
+            for: .savedState,
+            destination: destSaved,
+            localPath: localSaved
+        )
+        #expect(target?.directory.standardizedFileURL.path == ws.external.appendingPathComponent("Saved Application State").standardizedFileURL.path)
+        #expect(target?.kind == .libraryData(.savedState))
+
+        let savedDir = ws.external.appendingPathComponent("Saved Application State", isDirectory: true)
+        try fm.createDirectory(at: savedDir, withIntermediateDirectories: true)
+        ExternalDirectoryReadmeService.ensureReadmesForExistingDirectories(in: ws.external, defaults: defaults, fileManager: fm)
+        let readmeURL = savedDir.appendingPathComponent("README.md")
+        let generated = try String(contentsOf: readmeURL, encoding: .utf8)
+        #expect(generated.contains("~/Library/Saved Application State"))
+        #expect(ExternalDirectoryReadmeService.isManagedReadme(at: readmeURL, fileManager: fm))
+    }
+
+    @Test("无持久化记录的早期 IDE 工具目录软链也能在归并预检时按关联应用运行状态跳过")
+    func consolidateSkipsRunningAssociatedIdeToolFolderEvenWithoutManagedRecord() async throws {
+        let ws = try makeWorkspace()
+        defer { cleanUp(ws.root) }
+        let (defaults, suite) = makeDefaults()
+        defer { cleanDefaults(suite) }
+        let fm = FileManager.default
+
+        // 模拟早期迁移的 `.trae-aicc`（含受管标记文件但无 ManagedDataLinkRecord，
+        // 且关联应用为多 Bundle ID 中的非首项 `cn.trae.app`）
+        let legacyTools = ws.external.appendingPathComponent("工具目录", isDirectory: true)
+        let traeExternal = legacyTools.appendingPathComponent(".trae-aicc", isDirectory: true)
+        let traeLocal = ws.home.appendingPathComponent(".trae-aicc")
+        try fm.createDirectory(at: traeLocal, withIntermediateDirectories: true)
+        try Data("state".utf8).write(to: traeLocal.appendingPathComponent("session.json"))
+        try fm.createDirectory(at: legacyTools, withIntermediateDirectories: true)
+        let mover = DataDirMover(homeDir: ws.home, store: ws.store)
+        let initialItem = DataDirItem(
+            name: "Trae AICC", path: traeLocal, type: .dotFolder,
+            priority: .optional, description: "Trae AICC"
+        )
+        _ = try await mover.migrateAndComplete(item: initialItem, to: legacyTools, progressHandler: nil)
+        // 使用一份全新的空 ContainerMountStore（无持久化 ManagedDataLinkRecord，
+        // 仅靠外置目录内受管标记文件识别），精确验证步骤 2 扫描路径
+        let emptyStore = ContainerMountStore(fileURL: ws.root.appendingPathComponent("empty-mounts.plist"))
+        #expect(fm.fileExists(atPath: traeExternal.appendingPathComponent("session.json").path))
+
+        // 先验证 DataDirScanner 透传了首个关联应用信息
+        let scanner = DataDirScanner(homeDir: ws.home, mountStore: emptyStore)
+        let scanned = await scanner.scanKnownDotFolders(externalRootURL: ws.external)
+        let traeItem = try #require(scanned.first { $0.path.standardizedFileURL.path == traeLocal.standardizedFileURL.path })
+        #expect(traeItem.associatedBundleIdentifier == "com.trae.aicc")
+        #expect(traeItem.associatedAppName == "Trae AICC.app")
+
+        // 当 `cn.trae.app` 正在运行时，归并预检必须归类到 runningLinks 而非 readyLinks
+        let service = ExternalDirectoryConsolidationService(
+            homeDir: ws.home,
+            mountStore: emptyStore,
+            runningApplicationsProvider: {
+                [AppRunningState.RunningApplication(bundleURL: nil, bundleIdentifier: "cn.trae.app")]
+            }
+        )
+        let plan = await service.inspect(externalRoot: ws.external, defaults: defaults, fileManager: fm)
+        #expect(plan.readyLinks.isEmpty)
+        #expect(plan.runningLinks.count == 1)
+        #expect(plan.runningLinks.first?.localPath.lastPathComponent == ".trae-aicc")
+        #expect(plan.runningLinks.first?.runningAppName == "Trae CN.app")
+    }
 }

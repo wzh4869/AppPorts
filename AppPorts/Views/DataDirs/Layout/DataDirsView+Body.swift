@@ -3,43 +3,14 @@ import AppKit
 
 extension DataDirsView {
     var body: some View {
-        VStack(spacing: 0) {
-            // ── 主内容区（保留已访问子页面实例，避免切换重建 HSplitView 与目录树）────────
-            ZStack(alignment: .topLeading) {
-                if selectedTab == .toolDirs || hasOpenedToolDirs {
-                    toolDirsContent
-                        .padding(.horizontal, 10)
-                        .padding(.bottom, 10)
-                        .padding(.top, 2)
-                        .modifier(AppPageVisibility(isActive: isActive && selectedTab == .toolDirs))
-                }
-                if selectedTab == .appDirs || hasOpenedAppDirs {
-                    appDirsContent
-                        .modifier(AppListPanelStyle())
-                        .padding(.horizontal, 10)
-                        .padding(.bottom, 10)
-                        .padding(.top, 2)
-                        .modifier(AppPageVisibility(isActive: isActive && selectedTab == .appDirs))
-                }
+        tabContentContainer
+            .disabled(operationState.blocksInteraction)
+            .onAppear(perform: handleInitialAppearance)
+            .onDisappear {
+                isVisible = false
+                suspendDirectoryScans()
+                onBatchSizingChanged?(false)
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .transaction { $0.animation = nil }
-        }
-        .disabled(operationState.blocksInteraction)
-        .onAppear {
-            isVisible = isActive
-            markSubTabOpened(selectedTab)
-            lastObservedTab = selectedTab
-            refreshExternalDriveMountPreference()
-            guard !hasLoadedDirectories else { return }
-            hasLoadedDirectories = true
-            reloadCurrentTab(useCachedAppData: true)
-        }
-        .onDisappear {
-            isVisible = false
-            suspendDirectoryScans()
-            onBatchSizingChanged?(false)
-        }
         .onChange(of: activeTabKey) { next in
             isVisible = next.isActive
             if next.isActive {
@@ -135,11 +106,13 @@ extension DataDirsView {
         }
         .sheet(item: $weChatMigrationItem) { item in
             WeChatAccountMigrationSheet(item: item, containerIdentifier: weChatContainerIdentifier) { mode, sizing in
+                let chosenDestination = weChatMigrationDestination ?? externalDriveURL
+                weChatMigrationDestination = nil
                 weChatMigrationItem = nil
                 weChatMigrationMode = mode
                 let configured = configuredWeChatMigrationItem(item, mode: mode, sizing: sizing)
                 DispatchQueue.main.async {
-                    checkMountMigrationDestination(for: configured, destination: externalDriveURL)
+                    checkMountMigrationDestination(for: configured, destination: chosenDestination)
                 }
             }
         }
@@ -183,11 +156,12 @@ extension DataDirsView {
                     DispatchQueue.main.async { request.retry?() }
                 } else {
                     encryptedMigrationRequest = nil
-                    DispatchQueue.main.async { performMountMigrate(request.item, encryption: credentials) }
+                    DispatchQueue.main.async {
+                        performMountMigrate(request.item, destination: request.destination, encryption: credentials, strategy: .apfsSubvolume)
+                    }
                 }
             }
         }
-        // 确认弹窗
         .warningSheet($confirmRequest)
         .warningSheet($managedLinkNormalizationRequest)
         .warningSheet($migrationRiskRequest)
@@ -197,7 +171,7 @@ extension DataDirsView {
                 title: "选择数据迁移目标盘".localized,
                 subtitle: String(format: "当前有多块外置盘在线，请选择「%@」要迁往的外置存储：".localized, request.item.name),
                 activeDriveURL: externalDriveURL,
-                requireNonEncryptedForVolume: request.isMountMigration,
+                requireNonEncryptedForVolume: false,
                 confirmTitle: "继续".localized,
                 onCancel: { targetDrivePickerRequest = nil },
                 onConfirm: { chosen in
@@ -236,13 +210,43 @@ extension DataDirsView {
                     DispatchQueue.main.async { showReadinessCheck = true }
                 })
         }
-        // 错误弹窗
-        .alert("操作失败".localized, isPresented: $showError) {
+        .alert("操作失败".localized, isPresented: $showError, actions: {
             Button("好的".localized, role: .cancel) {}
-        } message: {
-            Text(errorMessage)
-        }
-
+        }, message: {
+            Text(verbatim: errorMessage)
+        })
     }
 
+    private var tabContentContainer: some View {
+        // 保留已访问子页面实例，避免切换 Tab 时反复重建 HSplitView 与目录树状态。
+        ZStack(alignment: .topLeading) {
+            if selectedTab == .toolDirs || hasOpenedToolDirs {
+                toolDirsContent
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 10)
+                    .padding(.top, 2)
+                    .modifier(AppPageVisibility(isActive: isActive && selectedTab == .toolDirs))
+            }
+            if selectedTab == .appDirs || hasOpenedAppDirs {
+                appDirsContent
+                    .modifier(AppListPanelStyle())
+                    .padding(.horizontal, 10)
+                    .padding(.bottom, 10)
+                    .padding(.top, 2)
+                    .modifier(AppPageVisibility(isActive: isActive && selectedTab == .appDirs))
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .transaction { $0.animation = nil }
+    }
+
+    private func handleInitialAppearance() {
+        isVisible = isActive
+        markSubTabOpened(selectedTab)
+        lastObservedTab = selectedTab
+        refreshExternalDriveMountPreference()
+        guard !hasLoadedDirectories else { return }
+        hasLoadedDirectories = true
+        reloadCurrentTab(useCachedAppData: true)
+    }
 }

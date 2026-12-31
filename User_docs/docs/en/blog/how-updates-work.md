@@ -21,7 +21,7 @@ The item in your Mac’s Applications folder may be a launcher. AppPorts follows
 
 Older Tauri plugins need the local launch entry. AppPorts points an existing Dock pin to that entry and keeps its position. A second icon may briefly appear during launch. Opening the external copy directly skips this adjustment.
 
-NetEase Music has a recorded successful update through its own Sparkle updater after unlocked migration. A maintainer confirmed WorkBuddy, which uses Squirrel/ShipIt. For DeepSeek Harness, a recovery test also confirmed that reopening the original local entry launched the updated external copy. The versions used in that test appear below.
+NetEase Music has a recorded successful update through its own Sparkle updater after unlocked migration. A maintainer originally confirmed WorkBuddy, which uses Squirrel/ShipIt (**2.7.1 note:** closer inspection showed its updater refuses to update directly from `/Volumes/`, so it now shows **Move back** with a pre-migration reminder to restore locally before updating). For DeepSeek Harness, a recovery test also confirmed that reopening the original local entry launched the updated external copy. The versions used in that test appear below.
 
 ## Choosing a mode and using Pending Move Out {#migration}
 

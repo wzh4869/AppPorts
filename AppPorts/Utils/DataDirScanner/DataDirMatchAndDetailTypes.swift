@@ -1,44 +1,62 @@
-//
-//  DataDirScanner.swift
-//  AppPorts
-//
-//  Created by shimoko.com on 2026/3/4.
-//
-
-import Foundation
 import Darwin
+import Foundation
 
-// MARK: - 已知 dotFolder 描述结构
-
-/// 内置已知工具目录的描述信息
-struct KnownDotFolder {
+/// 描述内置工具目录清单中的单个条目（路径相对于用户主目录）。
+struct KnownDotFolder: Sendable {
+    let relativePath: String
     let name: String
-    let relativePath: String       // 相对于 ~ 的路径，如 ".npm" 或 ".cache/torch"
     let priority: DataDirPriority
     let description: String
     let isMigratable: Bool
     let nonMigratableReason: String?
+    let symlinkMigrationBlockedReason: String?
     let checksEscapingRelativeSymlinks: Bool
     let associatedAppBundleIdentifiers: [String]
     let associatedAppNames: [String]
 
-    init(name: String, relativePath: String,
-         priority: DataDirPriority = .recommended,
-         description: String,
-         isMigratable: Bool = true,
-         nonMigratableReason: String? = nil,
-         checksEscapingRelativeSymlinks: Bool = false,
-         associatedAppBundleIdentifiers: [String] = [],
-         associatedAppNames: [String] = []) {
-        self.name = name
-        self.relativePath = relativePath
-        self.priority = priority
-        self.description = description
-        self.isMigratable = isMigratable
-        self.nonMigratableReason = nonMigratableReason
-        self.checksEscapingRelativeSymlinks = checksEscapingRelativeSymlinks
-        self.associatedAppBundleIdentifiers = associatedAppBundleIdentifiers
-        self.associatedAppNames = associatedAppNames
+    static func migratable(
+        _ relativePath: String,
+        name: String,
+        priority: DataDirPriority = .optional,
+        description: String,
+        symlinkMigrationBlockedReason: String? = nil,
+        checksEscapingRelativeSymlinks: Bool = false,
+        bundleIDs: [String] = [],
+        appNames: [String] = []
+    ) -> Self {
+        Self(
+            relativePath: relativePath,
+            name: name,
+            priority: priority,
+            description: description,
+            isMigratable: true,
+            nonMigratableReason: nil,
+            symlinkMigrationBlockedReason: symlinkMigrationBlockedReason,
+            checksEscapingRelativeSymlinks: checksEscapingRelativeSymlinks,
+            associatedAppBundleIdentifiers: bundleIDs,
+            associatedAppNames: appNames
+        )
+    }
+
+    static func restricted(
+        _ relativePath: String,
+        name: String,
+        priority: DataDirPriority,
+        description: String,
+        reason: String
+    ) -> Self {
+        Self(
+            relativePath: relativePath,
+            name: name,
+            priority: priority,
+            description: description,
+            isMigratable: false,
+            nonMigratableReason: reason,
+            symlinkMigrationBlockedReason: nil,
+            checksEscapingRelativeSymlinks: false,
+            associatedAppBundleIdentifiers: [],
+            associatedAppNames: []
+        )
     }
 }
 
@@ -110,12 +128,7 @@ struct AppDataDetailSizing: Sendable {
                 return measureDataDirectorySize(for: member, useCache: !forceRefresh && cacheable,
                     pausedMountDirectories: paused, allowWriteToCache: cacheable, shouldCancel: shouldCancel)
             }
-            var total = DirectorySizeResult()
-            for result in results {
-                total.bytes += result.bytes
-                total.readIssues += result.readIssues
-            }
-            return [(first, total, results, nil)]
+            return [(first, DirectorySizeResult.combine(results), results, nil)]
         }
 
         let children = Set(indices.dropFirst().map { items[$0].path })
@@ -151,7 +164,7 @@ struct AppDataDetailSizing: Sendable {
             if let identity, measured.isComplete, !directoryIncludesPausedMount(at: url, pausedMountDirectories: paused),
                policy.cacheIdentity(for: item) == identity {
                 entry = .init(identity: identity, sourcePath: item.id, targetPath: url.resolvingSymlinksInPath().standardizedFileURL.path,
-                              bytes: measured.bytes, measuredAt: Date())
+                              bytes: measured.bytes, allocatedBytes: measured.allocatedBytes, measuredAt: Date())
             }
             rows.append((index, measured, [], entry))
         }

@@ -3,7 +3,7 @@ import Foundation
 /// Produces only the display metadata of a macOS portal. Call on a private staging
 /// bundle, then sign and install the bundle before registering it with the system.
 enum PortalPresentation {
-    static let formatVersion = 8
+    static let formatVersion = 9
     static let versionKey = "AppPortsPortalFormatVersion"
 
     static func needsRefresh(local: [String: Any], external: [String: Any]) -> Bool {
@@ -151,9 +151,37 @@ enum PortalPresentation {
             targetPath: externalContents.deletingLastPathComponent().path,
             identifier: plist["CFBundleIdentifier"] as? String ?? "", previous: previousInfo)
         try preparation.apply(to: &plist)
-        if let uuid = try? externalContents.deletingLastPathComponent().resourceValues(forKeys: [.volumeUUIDStringKey]).volumeUUIDString {
+        let externalAppURL = externalContents.deletingLastPathComponent()
+        if let uuid = try? externalAppURL.resourceValues(forKeys: [.volumeUUIDStringKey]).volumeUUIDString {
             plist["AppPortsTargetVolumeUUID"] = uuid
         }
+        let storageKind: OfflineLaunchStorageKind
+        let driveName: String?
+        if let image = preparation.image {
+            storageKind = .appLibraryImage
+            let imageBaseName = URL(fileURLWithPath: image.imagePath).deletingPathExtension().lastPathComponent
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            driveName = imageBaseName.isEmpty
+                ? (try? externalAppURL.resourceValues(forKeys: [.volumeNameKey]).volumeName)
+                    ?? OfflineLaunchStore.fallbackDriveName(fromRealAppPath: externalAppURL.path)
+                : imageBaseName
+        } else {
+            let isNetwork = BackingEngineRouter.detectFileSystem(at: externalAppURL)?.isNetworkFileSystem == true
+            storageKind = isNetwork ? .networkShare : .externalDisk
+            let volumeName = (try? externalAppURL.resourceValues(forKeys: [.volumeNameKey]).volumeName)?
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if let volumeName, !volumeName.isEmpty {
+                driveName = volumeName
+            } else {
+                driveName = OfflineLaunchStore.fallbackDriveName(fromRealAppPath: externalAppURL.path)
+            }
+        }
+        if let driveName, !driveName.isEmpty {
+            plist[OfflineLaunchStore.targetDriveNameInfoKey] = driveName
+        } else {
+            plist.removeValue(forKey: OfflineLaunchStore.targetDriveNameInfoKey)
+        }
+        plist[OfflineLaunchStore.targetStorageKindInfoKey] = storageKind.rawValue
         plist["CFBundleExecutable"] = "launcher"
         plist["LSUIElement"] = true
         if let identifier = plist["CFBundleIdentifier"] as? String { plist["CFBundleIdentifier"] = identifier + ".appports.stub" }

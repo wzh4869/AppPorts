@@ -309,7 +309,10 @@ extension DataDirsView {
                 }
                 if !forceSizeRefresh, let identity = identities[i],
                    let cached = snapshot.entries[key], cached.identity == identity {
-                    initialItems[i].applySize(DirectorySizeResult(bytes: cached.bytes))
+                    initialItems[i].applySize(DirectorySizeResult(bytes: cached.bytes, allocatedBytes: cached.allocatedBytes))
+                    if cached.needsAllocatedBytesBackfill {
+                        missingIndices.append(i)
+                    }
                 } else {
                     snapshot.entries.removeValue(forKey: key)
                     missingIndices.append(i)
@@ -384,7 +387,7 @@ extension DataDirsView {
                 let path = items[i].path.standardizedFileURL.path
                 snapshot.entries[path] = .init(identity: identity, sourcePath: path,
                     targetPath: target.resolvingSymlinksInPath().standardizedFileURL.path,
-                    bytes: result.bytes, measuredAt: Date())
+                    bytes: result.bytes, allocatedBytes: result.allocatedBytes, measuredAt: Date())
             }
             let completedSnapshot = snapshot
             await MainActor.run {

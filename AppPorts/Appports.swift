@@ -29,6 +29,7 @@ import Combine
 class AppDelegate: NSObject, NSApplicationDelegate {
     lazy var aboutWindowController = AboutWindowController.shared
     fileprivate static weak var mainWindow: NSWindow?
+    private var offlineDriveObserver: NSObjectProtocol?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         BackingEngineWiring.registerRuntimeDefaults()
@@ -41,13 +42,35 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     static func bringMainWindowToFront() {
-        mainWindow?.makeKeyAndOrderFront(nil)
+        guard let window = mainWindow else { return }
+        if window.isMiniaturized {
+            window.deminiaturize(nil)
+        }
+        window.makeKeyAndOrderFront(nil)
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         guard let window = Self.mainWindow else { return true }
+        if window.isMiniaturized {
+            window.deminiaturize(nil)
+        }
         window.makeKeyAndOrderFront(nil)
         return false
+    }
+
+    func application(_ application: NSApplication, open urls: [URL]) {
+        var collected: [URL] = []
+        var seen = Set<String>()
+        for url in urls {
+            for fileURL in FinderMigrationServiceProvider.extractFileURLs(fromAppPortsURL: url) {
+                let path = DiskEjectionController.standardizedPath(fileURL.path)
+                if seen.insert(path).inserted {
+                    collected.append(fileURL)
+                }
+            }
+        }
+        guard !collected.isEmpty else { return }
+        FinderMigrationServiceProvider.enqueueIncomingFileURLs(collected, source: "finder-sync")
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -55,20 +78,23 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             ("update_allows_termination", String(AppUpdateController.shared.allowsTermination)),
             ("busy", String(AppOperationState.shared.isBusy))
         ])
-        if !AppOperationState.shared.isBusy || AppUpdateController.shared.allowsTermination {
-            if AppLibraryAgentSync.shared.finishBeforeTerminating({ [weak self] completed in
-                guard completed else {
-                    AppUpdateController.shared.cancelInstallationForTerminationRefusal()
-                    sender.reply(toApplicationShouldTerminate: false)
-                    AppLogger.shared.log("退出等待后台挂载配置超时，配置继续同步，本次取消退出", level: "WARN")
-                    let alert = NSAlert()
-                    alert.messageText = "还有任务尚未结束".localized
-                    alert.informativeText = "其他程序正在处理磁盘，请稍后重试。".localized
-                    alert.addButton(withTitle: "返回".localized)
-                    sender.activate(ignoringOtherApps: true)
-                    alert.runModal()
-                    return
-                }
+        return Self.resolveTermination(
+            sender: sender,
+            allowsUpdateTermination: AppUpdateController.shared.allowsTermination,
+            isOperationBusy: AppOperationState.shared.isBusy,
+            agentSync: AppLibraryAgentSync.shared,
+            onAgentSyncTimeout: {
+                AppUpdateController.shared.cancelInstallationForTerminationRefusal()
+                sender.reply(toApplicationShouldTerminate: false)
+                AppLogger.shared.log("退出等待后台挂载配置超时，配置继续同步，本次取消退出", level: "WARN")
+                let alert = NSAlert()
+                alert.messageText = "还有任务尚未结束".localized
+                alert.informativeText = "其他程序正在处理磁盘，请稍后重试。".localized
+                alert.addButton(withTitle: "返回".localized)
+                sender.activate(ignoringOtherApps: true)
+                alert.runModal()
+            },
+            recheckTermination: { [weak self] in
                 guard let self else {
                     sender.reply(toApplicationShouldTerminate: false)
                     return
@@ -79,33 +105,57 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 case .terminateLater: break
                 @unknown default: sender.reply(toApplicationShouldTerminate: false)
                 }
+            },
+            fallback: {
+                AppUpdateController.shared.cancelInstallationForTerminationRefusal()
+                if AppOperationState.shared.isBusy {
+                    let alert = NSAlert()
+                    alert.messageText = "还有任务尚未结束".localized
+                    alert.informativeText = "请先等待任务完成，或在任务列表中取消任务并等待安全收尾，再退出 AppPorts。暂停和等待中的任务也需要先结束。".localized
+                    alert.addButton(withTitle: "查看任务".localized)
+                    alert.addButton(withTitle: "返回".localized)
+                    sender.activate(ignoringOtherApps: true)
+                    Self.mainWindow?.makeKeyAndOrderFront(nil)
+                    if alert.runModal() == .alertFirstButtonReturn {
+                        MigrationTaskCenter.shared.detailID = nil
+                        MigrationTaskCenter.shared.showsList = true
+                    }
+                    return .terminateCancel
+                }
+                if AppUpdateController.shared.finishBeforeTerminating({
+                    sender.reply(toApplicationShouldTerminate: !AppOperationState.shared.isBusy)
+                }) { return .terminateLater }
+                return AppOperationState.shared.finishBeforeTerminating {
+                    sender.reply(toApplicationShouldTerminate: true)
+                } ? .terminateLater : .terminateNow
+            }
+        )
+    }
+
+    static func resolveTermination(
+        sender: NSApplication,
+        allowsUpdateTermination: Bool,
+        isOperationBusy: Bool,
+        agentSync: AppLibraryAgentSync,
+        onAgentSyncTimeout: @escaping @MainActor () -> Void,
+        recheckTermination: @escaping @MainActor () -> Void,
+        fallback: @MainActor () -> NSApplication.TerminateReply
+    ) -> NSApplication.TerminateReply {
+        if allowsUpdateTermination { return .terminateNow }
+        if !isOperationBusy {
+            if agentSync.finishBeforeTerminating({ completed in
+                guard completed else {
+                    onAgentSyncTimeout()
+                    return
+                }
+                recheckTermination()
             }) { return .terminateLater }
         }
-        if AppUpdateController.shared.allowsTermination { return .terminateNow }
-        AppUpdateController.shared.cancelInstallationForTerminationRefusal()
-        if AppOperationState.shared.isBusy {
-            let alert = NSAlert()
-            alert.messageText = "还有任务尚未结束".localized
-            alert.informativeText = "请先等待任务完成，或在任务列表中取消任务并等待安全收尾，再退出 AppPorts。暂停和等待中的任务也需要先结束。".localized
-            alert.addButton(withTitle: "查看任务".localized)
-            alert.addButton(withTitle: "返回".localized)
-            sender.activate(ignoringOtherApps: true)
-            Self.mainWindow?.makeKeyAndOrderFront(nil)
-            if alert.runModal() == .alertFirstButtonReturn {
-                MigrationTaskCenter.shared.detailID = nil
-                MigrationTaskCenter.shared.showsList = true
-            }
-            return .terminateCancel
-        }
-        if AppUpdateController.shared.finishBeforeTerminating({
-            sender.reply(toApplicationShouldTerminate: !AppOperationState.shared.isBusy)
-        }) { return .terminateLater }
-        return AppOperationState.shared.finishBeforeTerminating {
-            sender.reply(toApplicationShouldTerminate: true)
-        } ? .terminateLater : .terminateNow
+        return fallback()
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        MigrationTaskCenter.shared.releaseSleepAssertionForExit()
         MigrationTaskCenter.shared.saveHistoryForExit()
         AppLogger.shared.flush()
     }
@@ -113,6 +163,28 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         MigrationNotificationService.shared.configureDelegate()
         MigrationNotificationService.shared.refreshAuthorizationStatus()
+        OfflineLaunchReconnectMonitor.shared.start()
+        if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+            NSApp.servicesProvider = FinderMigrationServiceProvider.shared
+            NSUpdateDynamicServices()
+            if let coldStartRecord = OfflineLaunchStore.shared.consumeLatestOpenRequest() {
+                PendingOfflineDriveFocusStore.shared.enqueue(coldStartRecord)
+            }
+            offlineDriveObserver = DistributedNotificationCenter.default().addObserver(
+                forName: OfflineLaunchStore.openAppPortsNotificationName,
+                object: nil,
+                queue: .main
+            ) { _ in
+                Task { @MainActor in
+                    NSApp.activate(ignoringOtherApps: true)
+                    AppDelegate.bringMainWindowToFront()
+                    if let record = OfflineLaunchStore.shared.consumeLatestOpenRequest() {
+                        PendingOfflineDriveFocusStore.shared.enqueue(record)
+                    }
+                    NotificationCenter.default.post(name: .appPortsOpenOverviewForDrive, object: nil)
+                }
+            }
+        }
         AppUpdateInstaller.acknowledgeLaunch()
         ShipItTaskObserver.shared.start()
         AppLibraryAgentSync.shared.selectionDidChange()
@@ -130,75 +202,53 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 }
 
-struct AppMoverApp: App {
-    /// 全局语言管理器
-    @StateObject private var languageManager = LanguageManager.shared
-
-    /// 控制欢迎、新版本说明与边界共识确认页显示。
-    /// 新用户走完整 5 步欢迎页，升级老用户按版本差距展示一次「新版本说明」与/或「边界与共识」。
+private struct AppMoverRootView: View {
+    @ObservedObject private var languageManager = LanguageManager.shared
     @State private var welcomeMode = WelcomeLaunchPolicy.presentationMode()
-    @ObservedObject private var operationState = AppOperationState.shared
-    @StateObject private var logMenuState = LogMenuState()
+    @AppStorage(MainWindowAppearance.defaultsKey) private var appAppearance = "system"
+
+    var body: some View {
+        let initialSize = MainWindowAppearance.initialContentSize(on: NSScreen.main)
+        Group {
+            if let welcomeMode {
+                WelcomeView(mode: welcomeMode) {
+                    self.welcomeMode = nil
+                }
+            } else {
+                ContentView()
+                    .id(languageManager.language)
+            }
+        }
+        .environment(\.locale, languageManager.locale)
+        .environment(\.layoutDirection, languageManager.layoutDirection)
+        .frame(idealWidth: initialSize.width, idealHeight: initialSize.height)
+        .background(MainWindowAppearance(appearance: appAppearance))
+    }
+}
+
+private struct AppMoverCommands: Commands {
+    let appDelegate: AppDelegate
+    @ObservedObject var operationState: AppOperationState
+    @ObservedObject var logMenuState: LogMenuState
     @AppStorage("LogEnabled") private var loggingEnabled = true
     @AppStorage("MaxLogSizeBytes") private var maximumLogSize = Int(AppLogger.defaultMaxLogSizeBytes)
 
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-
-    init() {
-        do { try WriterAdmission.registerCurrentWriter() }
-        catch {
-            AppLogger.shared.logError("当前 AppPorts 未取得写入资格", error: error,
-                errorCode: "WRITER-ADMISSION-FAILED")
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {}
+        // 原有的关于菜单
+        CommandGroup(replacing: .appInfo) {
+            Button("关于 AppPorts...".localized) {
+                appDelegate.aboutWindowController.present()
+            }
         }
-        // 以后台挂载代理身份启动时不创建任何窗口，重挂载完成后直接退出。
-        if ContainerMountAgentInstaller.isRunningAsAgent {
-            ContainerMountAgentInstaller.runAgentAndExit()
-        }
-        // 应用启动时记录系统诊断信息
-        AppLogger.shared.logLaunchSession()
-    }
-    
-    @AppStorage(MainWindowAppearance.defaultsKey) private var appAppearance = "system"
 
-    var body: some Scene {
-        let initialSize = MainWindowAppearance.initialContentSize(on: NSScreen.main)
-        WindowGroup {
+        CommandMenu("语言".localized) {
             Group {
-                if let welcomeMode {
-                    WelcomeView(mode: welcomeMode) {
-                        self.welcomeMode = nil
-                    }
-                } else {
-                    ContentView()
-                }
-            }
-
-            .environment(\.locale, languageManager.locale)
-            .environment(\.layoutDirection, languageManager.layoutDirection)
-
-            .id(languageManager.language)
-            .frame(idealWidth: initialSize.width, idealHeight: initialSize.height)
-            .background(MainWindowAppearance(appearance: appAppearance))
-            
-
-        }
-        .windowStyle(HiddenTitleBarWindowStyle())
-        .commands {
-            CommandGroup(replacing: .newItem) {}
-            // 原有的关于菜单
-            CommandGroup(replacing: .appInfo) {
-                Button("关于 AppPorts...".localized) {
-                    appDelegate.aboutWindowController.present()
-                }
-            }
-            
-            CommandMenu("语言".localized) {
-                Group {
                 Button(AppLanguageCatalog.systemOptionTitle) { languageManager.language = "system" }
-                .keyboardShortcut("0", modifiers: [.command, .option])
-                
+                    .keyboardShortcut("0", modifiers: [.command, .option])
+
                 Divider()
-                
+
                 ForEach(AppLanguageCatalog.primaryLanguages) { option in
                     if let shortcut = option.keyboardShortcut {
                         Button(option.menuTitle) { languageManager.language = option.code }
@@ -212,93 +262,157 @@ struct AppMoverApp: App {
                 Text(AppLanguageCatalog.aiSectionTitle)
                     .font(.caption)
                     .foregroundColor(.secondary)
-                
+
                 ForEach(AppLanguageCatalog.aiTranslatedLanguages) { option in
                     Button(option.menuTitle) { languageManager.language = option.code }
                 }
-                }
-                .disabled(operationState.isBusy)
             }
-            
-            // 日志管理菜单
-            CommandMenu("日志".localized) {
-                Button("在 Finder 中查看日志".localized) {
-                    AppLogger.shared.openLogInFinder()
-                }
-                .keyboardShortcut("L", modifiers: [.command, .shift])
+            .disabled(operationState.isBusy)
+        }
 
-                Button("导出诊断包（菜单）".localized) {
-                    AppLogger.shared.exportDiagnosticPackageInteractively()
-                }
+        // 日志管理菜单
+        CommandMenu("日志".localized) {
+            Button("在 Finder 中查看日志".localized) {
+                AppLogger.shared.openLogInFinder()
+            }
+            .keyboardShortcut("L", modifiers: [.command, .shift])
 
-                Button("查找脱敏代号（菜单）".localized) {
-                    DiagnosticTokenLookupDialog.present(mapStore: AppLogger.shared.diagnosticRedactionMapStore)
-                }
-                
-                Button("设置日志位置...".localized) {
-                    let panel = NSOpenPanel()
-                    panel.prompt = "选择日志保存位置".localized
-                    panel.canChooseFiles = false
-                    panel.canChooseDirectories = true
-                    panel.allowsMultipleSelection = false
-                    if panel.runModal() == .OK, let url = panel.url {
-                        let logFile = url.appendingPathComponent("AppPorts_Log.txt")
-                        AppLogger.shared.setLogPath(logFile)
-                        logMenuState.refresh()
-                    }
-                }
+            Button("导出诊断包（菜单）".localized) {
+                AppLogger.shared.exportDiagnosticPackageInteractively()
+            }
 
-                Button("恢复默认日志位置".localized) {
-                    AppLogger.shared.resetLogPathToDefault()
+            Button("查找脱敏代号（菜单）".localized) {
+                DiagnosticTokenLookupDialog.present(mapStore: AppLogger.shared.diagnosticRedactionMapStore)
+            }
+
+            Button("设置日志位置...".localized) {
+                let panel = NSOpenPanel()
+                panel.prompt = "选择日志保存位置".localized
+                panel.canChooseFiles = false
+                panel.canChooseDirectories = true
+                panel.allowsMultipleSelection = false
+                if panel.runModal() == .OK, let url = panel.url {
+                    let logFile = url.appendingPathComponent("AppPorts_Log.txt")
+                    AppLogger.shared.setLogPath(logFile)
                     logMenuState.refresh()
                 }
-                .disabled(!logMenuState.isCustomPath)
-                
-                Divider()
-                
-                // 日志开关
-                Toggle("启用日志记录".localized, isOn: Binding(
-                    get: { loggingEnabled },
-                    set: { AppLogger.shared.isLoggingEnabled = $0 }
-                ))
-                
-                // 日志大小设置
-                Picker("最大日志大小".localized, selection: Binding(
-                    get: { maximumLogSize },
-                    set: { AppLogger.shared.maxLogSize = Int64($0) }
-                )) {
-                    ForEach(AppLogger.selectableLogSizeMBOptions, id: \.self) { megabytes in
-                        Text(verbatim: "\(megabytes) MB").tag(megabytes * 1024 * 1024)
-                    }
-                    Divider()
-                    Text("不限".localized).tag(Int(AppLogger.unlimitedMaxLogSizeBytes))
-                }
-                
-                Divider()
-                
-                Text(String(format: "当前大小: %@".localized, logMenuState.size))
-                    .font(.caption)
-                
-                Button("清空日志".localized) {
-                    AppLogger.shared.confirmAndClearLog {
-                        logMenuState.refresh()
-                    }
-                }
-            }
-            
-            // 赞助菜单
-            CommandMenu("赞助".localized) {
-                Button("赞助 AppPorts".localized) {
-                    NSWorkspace.shared.open(DocumentationLink.url(page: "sponsor"))
-                }
             }
 
-            // 帮助菜单 — 添加文档入口
-            CommandGroup(after: .help) {
-                Button("用户文档".localized) {
-                    NSWorkspace.shared.open(DocumentationLink.homeURL())
+            Button("恢复默认日志位置".localized) {
+                AppLogger.shared.resetLogPathToDefault()
+                logMenuState.refresh()
+            }
+            .disabled(!logMenuState.isCustomPath)
+
+            Divider()
+
+            // 日志开关
+            Toggle("启用日志记录".localized, isOn: Binding(
+                get: { loggingEnabled },
+                set: { AppLogger.shared.isLoggingEnabled = $0 }
+            ))
+
+            // 日志大小设置
+            Picker("最大日志大小".localized, selection: Binding(
+                get: { maximumLogSize },
+                set: { AppLogger.shared.maxLogSize = Int64($0) }
+            )) {
+                ForEach(AppLogger.selectableLogSizeMBOptions, id: \.self) { megabytes in
+                    Text(verbatim: "\(megabytes) MB").tag(megabytes * 1024 * 1024)
+                }
+                Divider()
+                Text("不限".localized).tag(Int(AppLogger.unlimitedMaxLogSizeBytes))
+            }
+
+            Divider()
+
+            Text(String(format: "当前大小: %@".localized, logMenuState.size))
+                .font(.caption)
+
+            Button("清空日志".localized) {
+                AppLogger.shared.confirmAndClearLog {
+                    logMenuState.refresh()
                 }
             }
+        }
+
+        // 赞助菜单
+        CommandMenu("赞助".localized) {
+            Button("赞助 AppPorts".localized) {
+                NSWorkspace.shared.open(DocumentationLink.url(page: "sponsor"))
+            }
+        }
+
+        // 帮助菜单 — 添加文档入口
+        CommandGroup(after: .help) {
+            Button("用户文档".localized) {
+                NSWorkspace.shared.open(DocumentationLink.homeURL())
+            }
+        }
+    }
+
+    private var languageManager: LanguageManager { LanguageManager.shared }
+}
+
+@available(macOS 13.0, *)
+struct AppMoverSingleWindowApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var logMenuState = LogMenuState()
+
+    init() {
+        AppMoverApp.bootstrapProcess()
+    }
+
+    var body: some Scene {
+        Window("AppPorts", id: "main") {
+            AppMoverRootView()
+        }
+        .windowStyle(HiddenTitleBarWindowStyle())
+        .handlesExternalEvents(matching: Set(["*"]))
+        .commands {
+            AppMoverCommands(
+                appDelegate: appDelegate,
+                operationState: AppOperationState.shared,
+                logMenuState: logMenuState
+            )
+        }
+    }
+}
+
+struct AppMoverApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    @StateObject private var logMenuState = LogMenuState()
+
+    static func bootstrapProcess() {
+        do { try WriterAdmission.registerCurrentWriter() }
+        catch {
+            AppLogger.shared.logError("当前 AppPorts 未取得写入资格", error: error,
+                errorCode: "WRITER-ADMISSION-FAILED")
+        }
+        // 以后台挂载代理身份启动时不创建任何窗口，重挂载完成后直接退出。
+        if ContainerMountAgentInstaller.isRunningAsAgent {
+            ContainerMountAgentInstaller.runAgentAndExit()
+        }
+        // 应用启动时记录系统诊断信息
+        AppLogger.shared.logLaunchSession()
+    }
+
+    init() {
+        Self.bootstrapProcess()
+    }
+
+    var body: some Scene {
+        WindowGroup {
+            AppMoverRootView()
+        }
+        .windowStyle(HiddenTitleBarWindowStyle())
+        .handlesExternalEvents(matching: Set(["*"]))
+        .commands {
+            AppMoverCommands(
+                appDelegate: appDelegate,
+                operationState: AppOperationState.shared,
+                logMenuState: logMenuState
+            )
         }
     }
 }
@@ -414,6 +528,16 @@ struct MainWindowAppearance: NSViewRepresentable {
             // Content controls, including text fields, must receive the complete
             // mouse drag so users can select text without moving the window.
             window.isMovableByWindowBackground = false
+            if !MainWindowAppearance.isRunningTests,
+               let existing = AppDelegate.mainWindow,
+               existing !== window {
+                window.orderOut(nil)
+                DispatchQueue.main.async {
+                    window.close()
+                    AppDelegate.bringMainWindowToFront()
+                }
+                return
+            }
             let isInitialWindow = AppDelegate.mainWindow !== window
             AppDelegate.mainWindow = window
             if isInitialWindow, !window.styleMask.contains(.fullScreen) {

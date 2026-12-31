@@ -1,51 +1,126 @@
-# Quick start
+# Quick Start
 
-You need a Mac running macOS 12 or later and a reliably connected external drive with enough free space. This page covers installation and your first application migration. To move messages, caches, models or other data instead, complete preparation and continue to [Move data](/docs/datamigrae/operation).
+This page walks you through installing AppPorts, granting system permissions, and moving your first app to the external drive. If you only want to move chat history, caches, or model files, you can jump to [Migrate data](/docs/datamigrae/operation) once [permissions and the external drive are ready](#permissions).
+
+Before you begin:
+
+- A Mac running macOS 12 or later.
+- An external drive with a stable connection and enough free space.
+- The app you want to move, with work saved and fully quit.
 
 ## Download and install {#install}
 
-1. Download AppPorts from the [download page](https://file.shimoko.com/AppPorts) or [GitHub Releases](https://github.com/wzh4869/AppPorts/releases) and move AppPorts into your Mac's Applications folder. You can also install it with Homebrew:
+::: steps
+
+::: step Download and drag into Applications
+Get the installer from the [AppPorts download page](https://file.shimoko.com/AppPorts) or [GitHub Releases](https://github.com/wzh4869/AppPorts/releases), open the DMG, and drag AppPorts into the Applications folder. You can also install it with Homebrew:
 
 ```sh
 brew install --cask wzh4869/tap/appports
 ```
 
-For Homebrew upgrade and uninstall commands, see the [AppPorts tap](https://github.com/wzh4869/homebrew-tap#readme).
+For Homebrew upgrade and uninstall commands, see the [Homebrew tap instructions](https://github.com/wzh4869/homebrew-tap#readme).
 
-2. Open AppPorts from Applications and follow the onboarding guide: first-time users step through a five-step sequence of **Welcome to AppPorts** → **Choose App Icon** → **Boundaries** → **Choose External Storage** → **Readiness**, picking an icon style at the second step (changeable later in **Settings**); at the fourth step you can select an external drive (the `AppPorts` folder on the drive is used by default, or you can change the subfolder or skip for now). Users upgrading from an earlier version see a five-page **What’s New**, where each page introduces one new feature of the current version, page 1 lets you change **Default Launch Page** directly, and some pages let you operate the corresponding switch directly (such as **Volume Reconnect System Notifications**); a **Boundaries & Shared Understanding of AppPorts** confirmation may follow. None of these reset existing permissions, moved apps or records, and you can review **What’s New** or **Boundaries** anytime from the application info card under **Settings → Logs & About**. AppPorts verifies that it is running from Applications before starting new migrations, operating on disk images or opening permission guides; do not keep running it from the installer image or a temporary folder.
+::: figure Open the DMG and drag AppPorts on the left onto the Applications folder on the right. | markers 28,52;74,52
+![Drag AppPorts into the Applications folder](image:install-drag)
+:::
 
-[![Open the DMG, drag AppPorts from the left onto the Applications folder on the right, and release it.](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-install-drag-5d967c0d07f9edcb.gif?sign=2fap3x95UNN19dzzLIznjNIjszdqpbwLfVZIy8H99A8%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-guide-install-drag-5d967c0d07f9edcb.gif?sign=2fap3x95UNN19dzzLIznjNIjszdqpbwLfVZIy8H99A8%3D%3A0)
+:::
 
-*Open the DMG, drag AppPorts from the left onto the Applications folder on the right, and release it.*
+::: step Finish the onboarding
+Open AppPorts from Applications. New users see five steps in order: Welcome to AppPorts → Choose an app icon → Boundaries and consensus → Choose external storage → Readiness. Pick an icon style in step two (you can change it later in Settings), and select an external drive in step four (the `AppPorts` folder on the drive is used by default; you can change the subfolder or skip it).
+:::
 
-## Prepare permissions and storage {#permissions}
+::: step Keep AppPorts in the Applications folder
+Before starting a new migration, working with disk images, or opening the permission guide, AppPorts checks that it lives in the Applications folder. Do not run it long-term from a mounted installer or a temporary folder.
+:::
 
-1. Connect the external drive. AppPorts opens the [Overview](/docs/storage-guide#overview) by default, where you can check the current drive status and space; you can also choose an external storage folder under Destination Storage in the sidebar. For a NAS share or non-APFS drive, data migration is automatically carried by a [sparse disk image](/docs/storage-guide#sparse-disk-image) without reformatting or manually creating an image; to store app bundles on such storage, you can still create or open an [APFS app library image](/docs/storage-guide#app-library-image) from the same menu.
-2. Click the settings gear at the bottom of the sidebar (or press `Command + ,`) and inspect the Readiness card. Follow the prompts and click Open System Settings to enable permissions for AppPorts: **App Management** alone is enough when you only move app bundles; also enable **Full Disk Access** when reading or migrating app data and sandboxed containers. macOS 27.3 and later show a step-by-step guide: click **Bypass System Protection** in the bottom-left corner of the prompt and confirm each step; on macOS 27.2 and earlier you can still drag the on-screen guide icon into the System Settings list. System notifications are optional; click Allow Notifications in Readiness if you want them.
-3. Reopen AppPorts when prompted. Use Check beside the Readiness heading to verify the status.
+:::
 
-[![Open Settings from the bottom of the sidebar, then click Check to refresh readiness (Simplified Chinese interface).](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-readiness-pointer-4e6a0bbfbc33714f.gif?sign=QeBq7i0li3XCK2-rJQ89siGLCGWWhMHhGhMYNX8Apyo%3D%3A0)](https://file.shimoko.com/d/openlist/openlist/%E7%BD%91%E7%AB%99%E5%AA%92%E4%BD%93%E6%96%87%E4%BB%B6/appports-readiness-pointer-4e6a0bbfbc33714f.gif?sign=QeBq7i0li3XCK2-rJQ89siGLCGWWhMHhGhMYNX8Apyo%3D%3A0)
+::: details What upgrading users see
+If you are upgrading from an earlier version, the new release opens with a five-page What's New that introduces one feature per page: page 1 lets you change the default startup page, some pages operate their switches directly (such as the data volume reconnect notification), and a Boundaries and consensus confirmation may follow. None of this resets your permissions, migrated apps, or records. You can revisit it later from the app info card in Settings → Logs & About by clicking What's New or Boundaries and consensus.
+:::
 
-*Open Settings from the bottom of the sidebar, then click Check to refresh readiness (Simplified Chinese interface).*
+## Prepare permissions and the external drive {#permissions}
 
-**Ordinary apps and folders use their own checks, and you do not need to erase an existing disk for your first application migration.** Non-APFS external drives (such as exFAT, HFS+ or NTFS) and NAS network shares need no reformatting: sandboxed containers and volume mounts are automatically carried by a 64 MiB sparse disk image; large, frequently used apps are still best kept on a native APFS drive. For more format details, see [external drive preparation](/docs/storage-guide#apfs).
+::: steps
 
-## Complete your first move {#first-move}
+::: step Connect the external drive
+Connect the drive to your Mac. AppPorts opens on the [Overview](/docs/storage-guide#overview) by default, where you can check the drive status and free space; you can also pick an external storage folder under Target Storage in the sidebar.
 
-1. Choose an app you know, save your work and quit it completely.
-2. Open **App Migration** in the sidebar, select the app under Local Apps and choose Move to External.
-3. Read the destination, update-protection or conflict messages, then confirm the content you intend to move.
-4. Wait for copying, verification and cleanup to finish. Keep the drive connected and do not reopen the app during the operation.
-5. Open the moved app from Finder or the Dock and check its main features.
+If the target is a NAS share or a non-APFS drive, data migration is carried by a [sparse disk image](/docs/storage-guide#sparse-disk-image) automatically, with no reformatting; to put app bundles on that kind of storage, create or open an [APFS app library image](/docs/storage-guide#app-library-image) from the same menu.
+:::
 
-The real app now lives on external storage and a launch entry remains locally. The list shows the relevant [status badges](/docs/badges). If a destination already exists, permissions are missing or the operation stops, follow the prompt rather than deleting either copy yourself.
+::: step Grant system permissions
+Click the settings gear at the bottom of the sidebar (or press `Command + ,`) and look at the Readiness card. Click Open System Settings as prompted and enable:
+
+- App Management only, if you only move app bundles.
+- Full Disk Access as well, to read or migrate app data and sandbox containers.
+
+On macOS 27.3 and later, a step-by-step illustration is shown: click Bypass System Protection in the lower-left corner of the pop-up and confirm each item. On macOS 27.2 and earlier, you can drag the guide icon from the screen into the System Settings list. System notifications are optional; click Allow Notifications in Readiness to enable them.
+
+::: figure The Readiness card: items that are not ready keep their reason and an Open System Settings button; ready items collapse into status rows.
+![Readiness](image:permissions-readiness)
+:::
+
+:::
+
+::: step Reopen and check
+Reopen AppPorts as prompted, then click Check to the right of the Readiness title to verify the status.
+:::
+
+:::
+
+::: tip You do not need to erase an existing drive for your first migration
+Non-APFS drives (exFAT, HFS+, NTFS) and NAS shares need no reformatting; sandbox containers and volume mounts are carried by a 64 MiB sparse disk image automatically. Large apps in frequent use still work best on a native APFS drive. See [Target storage formats and carriers](/docs/storage-guide#apfs).
+:::
+
+## Complete your first migration {#first-move}
+
+::: steps
+
+::: step Select an app and click Move to External
+Open App Migration in the sidebar, select an app in the Mac Local Apps list, and click Move to External.
+
+::: figure Select an app in the Mac Local Apps list and click Move to External.
+![Select an app and click Move to External](image:apps-select)
+:::
+
+:::
+
+::: step Check the target location
+Read the target location, update method, or conflict prompt, and continue only if it is the content you want to move. If you are asked to choose between same-name targets or versions, compare both sides first; never delete a copy you cannot identify as junk.
+
+::: figure Apps with a self-updater show Self-Updating App Migration so you can compare Unlocked Migration and Locked Migration before continuing.
+![Migration confirmation](image:apps-confirm)
+:::
+
+:::
+
+::: step Wait for completion
+Wait for the copy, verification, and cleanup to finish. Keep the drive connected and do not reopen the app during the migration. You can follow progress in Task Center in the sidebar.
+:::
+
+::: step Open the app and check
+Open the migrated app from Finder or the Dock and check common functions such as opening files.
+
+The real app now lives on the external storage, a [launch portal](/docs/glossary#local-portal) stays on your Mac, and the list shows the matching [status badge](/docs/badges).
+:::
+
+:::
+
+::: warning Do not delete data on either side when a prompt appears
+If you hit a same-name target, insufficient permissions, or an interruption, follow the prompt first, then look up the symptom in [FAQ and troubleshooting](/docs/faq).
+:::
 
 ## Next steps {#next}
 
-- App opens normally: learn about [updates after migration](/docs/core#updates).
-- Want to move its data: read [Move data](/docs/datamigrae/operation).
-- Want local storage again: read [restoration and reconnection](/docs/restore).
-- Want to check drive status, switch between multiple external drives or eject safely: read [Overview and daily drive use](/docs/storage-guide#overview).
-- Operation incomplete or app will not open: find the symptom in [troubleshooting](/docs/faq).
+- The app opens normally: learn [how to update it after migration](/docs/core#updates).
+- You want to move the data an app produces: read [Migrate data](/docs/datamigrae/operation).
+- You want everything back on your Mac: read [Restore, reconnect, and unlink](/docs/restore).
+- You want drive status, multiple drives, or safe ejection: read [Overview and multiple drives](/docs/storage-guide#overview).
+- You are new to the pages: start with [Meet the interface](/docs/interface).
 
-Migration changes where content is stored; it does not replace a backup. Connect the drive before using moved content. Before disconnecting it, quit apps using it and eject it normally.
+::: warning Migration changes where data lives; it is not a backup
+Connect the external drive before use, and quit the apps that use it and eject the drive before unplugging. Time Machine only backs up your Mac's internal disk by default, so keep a separate backup of important data you move to the external drive.
+:::

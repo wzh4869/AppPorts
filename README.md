@@ -17,7 +17,6 @@ Move apps and data to an external drive. Open them as usual.
 <a href="https://github.com/wzh4869/AppPorts/blob/main/LICENSE"><img src="https://img.shields.io/github/license/wzh4869/AppPorts?style=flat-square" height="20" alt="License"></a>
 <img src="https://img.shields.io/badge/platform-macOS-black?style=flat-square&logo=apple&logoColor=white" height="20" alt="Platform">
 <img src="https://img.shields.io/badge/Swift-F05138?style=flat-square&logo=swift&logoColor=white" height="20" alt="Swift">
-<a href="https://linux.do"><img src="https://img.shields.io/badge/linux.do-Community-1f7aec?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjAgMTIwIj48Y2xpcFBhdGggaWQ9ImEiPjxjaXJjbGUgY3g9IjYwIiBjeT0iNjAiIHI9IjQ3Ii8%2BPC9jbGlwUGF0aD48cGF0aCBmaWxsPSIjZmZmZmZmIiBjbGlwLXBhdGg9InVybCgjYSkiIGQ9Ik0xMCAxMGgxMDB2MzBIMTB6TTEwIDgwaDEwMHYzMEgxMHoiLz48L3N2Zz4%3D&logoColor=white" height="20" alt="linux.do"></a>
 <a href="https://docs-appports.shimoko.com/en/docs/sponsor"><img src="https://img.shields.io/badge/Sponsor-ff69b4?style=flat-square&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI%2BPHBhdGggZmlsbD0iI2ZmZmZmZiIgZD0iTTEyIDIxLjM1bC0xLjQ1LTEuMzJDNS40IDE1LjM2IDIgMTIuMjggMiA4LjUgMiA1LjQyIDQuNDIgMyA3LjUgM2MxLjc0IDAgMy40MS44MSA0LjUgMi4wOUMxMy4wOSAzLjgxIDE0Ljc2IDMgMTYuNSAzIDE5LjU4IDMgMjIgNS40MiAyMiA4LjVjMCAzLjc4LTMuNCA2Ljg2LTguNTUgMTEuNTRMMTIgMjEuMzV6Ii8%2BPC9zdmc%2B&logoColor=white" height="20" alt="Sponsor"></a>
 
 <p align="center">
@@ -36,7 +35,7 @@ Move apps and data to an external drive. Open them as usual.
 ---
 
 <div align="center">
-  <img src="assets/screenshots/appports-showcase.webp" alt="AppPorts" width="100%" />
+  <img src="assets/screenshots/appports-overview-showcase.webp" alt="AppPorts" width="100%" />
 </div>
 
 ## ✨ Introduction
@@ -83,6 +82,10 @@ Apps are only part of the picture. WeChat chat history, photos, videos, and othe
 Background components, permissions, and update mechanisms can affect compatibility. See [limitations](https://docs-appports.shimoko.com/en/docs/faq#compatibility).
 
 ## 🔍 Closer Look
+
+### Overview
+
+![AppPorts Overview](assets/screenshots/appports-overview-showcase.webp)
 
 ### App Migration
 
@@ -181,8 +184,8 @@ Thanks to the following named sponsors (kept in sync with `sponsors.json`; anony
 - **zed**
 - **VC**
 - **ฅฅฅฅ**
-- **南极风🔒🔐（唐山锁之家）**
 - **符华**
+- **南极风🔒🔐（唐山锁之家）**
 
 ## 🔗 Advanced Storage Management
 
@@ -201,7 +204,7 @@ Thanks to the following named sponsors (kept in sync with `sponsors.json`; anony
 
 ## 📄 License & Policies
 
-This project is open-source under the [Apache License 2.0](LICENSE).
+This project is open-source under the [GNU General Public License v3.0 or later](LICENSE) (`GPL-3.0-or-later`).
 
 See also: [Privacy Policy](PRIVACY.md) · [Security Policy](SECURITY.md) · [Code of Conduct](CODE_OF_CONDUCT.md)
 

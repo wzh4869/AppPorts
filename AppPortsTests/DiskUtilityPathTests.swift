@@ -50,4 +50,18 @@ struct DiskUtilityPathTests {
 
         #expect(DiskUtility.pathsMatch(base.appendingPathComponent("a").path, base.appendingPathComponent("b").path) == false)
     }
+
+    @Test("指向挂载点的符号链接本身不是挂载点")
+    func symlinkToMountPointIsNotAMountPoint() throws {
+        let base = URL(fileURLWithPath: NSTemporaryDirectory())
+            .appendingPathComponent("ap-symlink-mnt-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let rootLink = base.appendingPathComponent("root-link")
+        try FileManager.default.createSymbolicLink(at: rootLink, withDestinationURL: URL(fileURLWithPath: "/"))
+
+        #expect(DiskUtility.isMountPoint(URL(fileURLWithPath: "/")) == true)
+        #expect(DiskUtility.isMountPoint(rootLink) == false)
+    }
 }

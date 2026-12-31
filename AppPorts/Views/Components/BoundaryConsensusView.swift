@@ -144,23 +144,11 @@ enum BoundaryConsensusStyle {
 
     static let linkBlue = Color(nsColor: .linkColor)
 
-    static let mutedSlateBlue = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 96 / 255, green: 165 / 255, blue: 250 / 255, alpha: 1)
-            : NSColor(srgbRed: 37 / 255, green: 99 / 255, blue: 235 / 255, alpha: 1)
-    })
+    static let mutedSlateBlue = AppSemanticColors.accent
 
-    static let mutedAmber = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 251 / 255, green: 191 / 255, blue: 36 / 255, alpha: 1)
-            : NSColor(srgbRed: 194 / 255, green: 114 / 255, blue: 12 / 255, alpha: 1)
-    })
+    static let mutedAmber = AppSemanticColors.caution
 
-    static let mutedTeal = Color(nsColor: NSColor(name: nil) { appearance in
-        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            ? NSColor(srgbRed: 52 / 255, green: 211 / 255, blue: 153 / 255, alpha: 1)
-            : NSColor(srgbRed: 15 / 255, green: 138 / 255, blue: 112 / 255, alpha: 1)
-    })
+    static let mutedTeal = AppSemanticColors.externalStorage
 }
 
 extension View {

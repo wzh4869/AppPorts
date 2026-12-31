@@ -178,8 +178,7 @@ struct ExternalDirectoryNamingSettingsView: View {
         let linkCount = plan.allLinks.count
         let shortcutCount = plan.shortcutItemCount
         if linkCount > 0 || shortcutCount > 0 {
-            return String(
-                format: "检测到旧目录下有 %lld 个数据目录和 %lld 个快捷方式可整理到新名称。".localized,
+            return "检测到旧目录下有 %lld 个数据目录和 %lld 个快捷方式可整理到新名称。".localizedFormat(
                 Int64(linkCount),
                 Int64(shortcutCount)
             )
@@ -199,7 +198,7 @@ struct ExternalDirectoryNamingSettingsView: View {
             lines.append("将迁移 %lld 个应用数据快捷方式（无需关闭对应应用）。".localizedFormat(Int64(plan.shortcutItemCount)))
         }
         if !plan.runningLinks.isEmpty {
-            let names = plan.runningLinks.map { $0.runningAppName ?? $0.displayName }.joined(separator: "、")
+            let names = plan.runningLinks.map { $0.runningAppName ?? $0.displayName }.localizedListJoined
             lines.append(String(format: "以下关联应用正在运行，本次将自动跳过：%@".localized, names))
         }
         if !plan.emptyLegacyDirectories.isEmpty {
@@ -342,10 +341,10 @@ struct ExternalDirectoryNamingSettingsView: View {
             + plan.legacyDirectories
             + plan.emptyLegacyDirectories
         let resources = MigrationResources(paths: urls, keys: ["all-file-operations"])
-        isConsolidating = true
+        let existingJobIDs = Set(MigrationTaskCenter.shared.jobs.map(\.id))
         consolidationNotice = nil
 
-        MigrationTaskCenter.shared.submit(
+        let submittedJobID = MigrationTaskCenter.shared.submit(
             title: "整理外置目录".localized,
             category: .appData,
             resources: resources,
@@ -360,12 +359,19 @@ struct ExternalDirectoryNamingSettingsView: View {
                 if report.failedItems.isEmpty && report.skippedRunning.isEmpty {
                     return nil
                 }
-                return report.summaryMessage
+                throw NSError(
+                    domain: "AppPorts.ExternalDirectoryConsolidation",
+                    code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: report.summaryMessage]
+                )
             },
             completion: {
                 isConsolidating = false
                 refreshConsolidationPlan()
             }
         )
+        if !existingJobIDs.contains(submittedJobID) {
+            isConsolidating = true
+        }
     }
 }

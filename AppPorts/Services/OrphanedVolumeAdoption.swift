@@ -291,6 +291,9 @@ enum OrphanedVolumeAdoption {
         let siblings = volumes.filter { candidate in
             guard containerDeviceBase(candidate.device) == base else { return false }
             guard candidate.mountPath.hasPrefix(root + "/") else { return false }
+            if let name = candidate.volumeName, name.hasPrefix(SparseBundleBackend.poolNamePrefix) {
+                return false
+            }
             return !isCandidate(candidate, autoMountRoot: autoMountRoot)
         }
         let main = siblings.min { lhs, rhs in
@@ -379,14 +382,16 @@ enum OrphanedVolumeAdoption {
         return errno == 0
     }
 
-    /// 容器路径里的 Bundle ID。微信的拆分卷必须带上它，否则既有的迁移策略会把这个挂载点判成受保护目录。
+    /// 容器路径里的 Bundle ID。仅针对 `Library/Containers/<bundleID>`；
+    /// `Group Containers/<groupID>` 是应用组标识而非单个 App 的 Bundle ID，不能写入 `bundleIdentifier`
+    /// 否则遗留数据卷检测会用组 ID 查不到已安装 App 而误报可删除。
     static func containerIdentifier(forMountPointPath path: String, homeDirectory: URL) -> String? {
         let components = URL(fileURLWithPath: path).standardizedFileURL.pathComponents
         let home = homeDirectory.standardizedFileURL.pathComponents
         guard components.starts(with: home) else { return nil }
         let relative = Array(components.dropFirst(home.count))
         guard relative.count >= 3, relative[0] == "Library",
-              relative[1] == "Containers" || relative[1] == "Group Containers" else { return nil }
+              relative[1] == "Containers" else { return nil }
         let identifier = relative[2]
         guard !identifier.isEmpty, identifier != ".", identifier != ".." else { return nil }
         return identifier

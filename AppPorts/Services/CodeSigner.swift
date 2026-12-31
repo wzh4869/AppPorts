@@ -1447,8 +1447,9 @@ extension CodeSigner {
             return materials.sorted { $0.appName.localizedStandardCompare($1.appName) == .orderedAscending }
         }
         materials += inventory.unreadableRecords.map(\.material)
-        for record in inventory.records {
-            let committed = (try? hasExchanged(record)) == true
+        for rawRecord in inventory.records {
+            let record = (try? rawRecord.resolvingApplicationLocation()) ?? rawRecord
+            let committed = [.committed, .cleaning].contains(record.phase) || (try? hasExchanged(record)) == true
             let detail = record.warning ?? (committed ? "应用替换已完成，临时旧包待清理".localized
                 : record.phase == .prepared || record.phase == .switching ? "候选已验证，可继续本次交换或取消准备".localized
                 : "准备尚未完成，可取消并清理本次临时副本".localized)
@@ -1516,7 +1517,9 @@ extension CodeSigner {
             return .init(applicationURL: nil, operationID: nil, committed: true, cleanupWarning: nil)
         }
         guard let cleanup = backup.cleanup else { throw SigningError.snapshotInvalid }
-        let app = try Self.resolveAppURL(at: URL(fileURLWithPath: backup.originalPath))
+        guard let app = try associatedApplication(backup, recordURL: url, requested: nil) else {
+            throw SigningError.applicationChanged
+        }
         try await finishBackupCleanup(backup, recordURL: url, app: app, applicationFingerprint: cleanup.applicationFingerprint)
         return .init(applicationURL: app, operationID: nil, committed: true, cleanupWarning: nil)
     }

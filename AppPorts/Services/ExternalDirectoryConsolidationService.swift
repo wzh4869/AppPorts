@@ -97,8 +97,8 @@ struct ExternalDirectoryConsolidationService: Sendable {
                 parts.append("已清理 %lld 个空旧目录".localizedFormat(Int64(cleanedOldDirectories.count)))
             }
             if !skippedRunning.isEmpty {
-                let names = skippedRunning.map { $0.runningAppName ?? $0.displayName }.joined(separator: "、")
-                parts.append(String(format: "已跳过 %lld 个正在运行的关联应用（%@），关闭后可再次整理。".localized, Int64(skippedRunning.count), names))
+                let names = skippedRunning.map { $0.runningAppName ?? $0.displayName }.localizedListJoined
+                parts.append("已跳过 %lld 个正在运行的关联应用（%@），关闭后可再次整理。".localizedFormat(Int64(skippedRunning.count), names))
             }
             if !failedItems.isEmpty {
                 parts.append("有 %lld 项未能整理，已保留原样。".localizedFormat(Int64(failedItems.count)))
@@ -207,6 +207,7 @@ struct ExternalDirectoryConsolidationService: Sendable {
                 .appendingPathComponent(localURL.lastPathComponent)
                 .standardizedFileURL
             let runningName = matchingRunningName(
+                localPath: localURL,
                 bundleIdentifier: record.bundleIdentifier,
                 appName: record.appName,
                 snapshot: runningSnapshot
@@ -250,6 +251,7 @@ struct ExternalDirectoryConsolidationService: Sendable {
                 .appendingPathComponent(localURL.lastPathComponent)
                 .standardizedFileURL
             let runningName = matchingRunningName(
+                localPath: localURL,
                 bundleIdentifier: item.associatedBundleIdentifier,
                 appName: item.associatedAppName,
                 snapshot: runningSnapshot
@@ -346,6 +348,7 @@ struct ExternalDirectoryConsolidationService: Sendable {
             if Task.isCancelled { break }
             let latestSnapshot = AppRunningState.Snapshot(applications: runningApplicationsProvider())
             if let runningName = matchingRunningName(
+                localPath: candidate.localPath,
                 bundleIdentifier: candidate.bundleIdentifier,
                 appName: candidate.associatedAppName,
                 snapshot: latestSnapshot
@@ -372,6 +375,7 @@ struct ExternalDirectoryConsolidationService: Sendable {
                     currentExternalPath: candidate.currentExternalPath,
                     normalizedExternalPath: candidate.targetExternalPath,
                     expectedRoot: plan.externalRoot,
+                    sourceType: candidate.type,
                     progressHandler: progressHandler
                 )
                 movedLinksCount += 1
@@ -459,16 +463,28 @@ struct ExternalDirectoryConsolidationService: Sendable {
     }
 
     private func matchingRunningName(
+        localPath: URL,
         bundleIdentifier: String?,
         appName: String?,
         snapshot: AppRunningState.Snapshot
     ) -> String? {
-        guard let bundleIdentifier,
-              !bundleIdentifier.isEmpty,
-              snapshot.identifiers.contains(bundleIdentifier) else {
-            return nil
+        if let bundleIdentifier,
+           !bundleIdentifier.isEmpty,
+           snapshot.identifiers.contains(bundleIdentifier) {
+            return appName?.isEmpty == false ? appName : bundleIdentifier
         }
-        return appName?.isEmpty == false ? appName : bundleIdentifier
+        let standardized = localPath.standardizedFileURL.path
+        if let entry = DataDirScanner.allKnownDotFoldersForMetadata.first(where: {
+            homeDir.appendingPathComponent($0.relativePath).standardizedFileURL.path == standardized
+        }) {
+            for (index, id) in entry.associatedAppBundleIdentifiers.enumerated() where snapshot.identifiers.contains(id) {
+                if index < entry.associatedAppNames.count, !entry.associatedAppNames[index].isEmpty {
+                    return entry.associatedAppNames[index]
+                }
+                return entry.associatedAppNames.first ?? appName ?? id
+            }
+        }
+        return nil
     }
 
     private func isOnlyAuxiliaryFilesOrEmpty(_ directory: URL, fileManager: FileManager) -> Bool {

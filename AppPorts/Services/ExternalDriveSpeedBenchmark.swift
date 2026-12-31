@@ -27,11 +27,136 @@ struct ExternalDriveSpeedBenchmark: Sendable {
             )
         }
 
+        func formattedRelativeAge(
+            relativeTo now: Date = Date(),
+            locale: Locale = LanguageManager.shared.formattingLocale
+        ) -> String {
+            let elapsed = now.timeIntervalSince(measuredAt)
+            if elapsed < 60 {
+                return "刚刚".localized
+            }
+            let formatter = RelativeDateTimeFormatter()
+            formatter.locale = locale
+            formatter.unitsStyle = .short
+            return formatter.localizedString(for: measuredAt, relativeTo: now)
+        }
+
         static func formatRate(_ mbPerSecond: Double) -> String {
             if mbPerSecond >= 100 {
                 return String(format: "%.0f MB/s", mbPerSecond)
             }
             return String(format: "%.1f MB/s", max(0, mbPerSecond))
+        }
+
+        enum SpeedRatingTier: String, Equatable, Sendable {
+            case veryFast
+            case fast
+            case moderate
+            case slow
+        }
+
+        struct SpeedRating: Equatable, Sendable {
+            let tier: SpeedRatingTier
+            let badgeTitle: String
+            let summary: String
+        }
+
+        struct EstimatedTransferDuration: Equatable, Sendable {
+            let minSeconds: TimeInterval
+            let maxSeconds: TimeInterval
+            let formattedBulletText: String
+        }
+
+        func speedRating(isNetworkFileSystem: Bool = false) -> SpeedRating {
+            let bottleneck = min(writeMBPerSecond, readMBPerSecond)
+            if isNetworkFileSystem {
+                if bottleneck >= 80 {
+                    return SpeedRating(
+                        tier: .fast,
+                        badgeTitle: "高速网络共享".localized,
+                        summary: "适合常规应用与共享数据，大文件迁移视网络稳定性而定".localized
+                    )
+                }
+                if bottleneck >= 30 {
+                    return SpeedRating(
+                        tier: .moderate,
+                        badgeTitle: "常规网络速度".localized,
+                        summary: "适合中小型应用与低频数据，大目录迁移耗时较长".localized
+                    )
+                }
+                return SpeedRating(
+                    tier: .slow,
+                    badgeTitle: "网络偏慢".localized,
+                    summary: "链路较慢，大体积迁移耗时较长，建议优先使用有线网络".localized
+                )
+            }
+
+            if writeMBPerSecond >= 500 && readMBPerSecond >= 500 {
+                return SpeedRating(
+                    tier: .veryFast,
+                    badgeTitle: "高速固态".localized,
+                    summary: "适合大型应用与高频聊天、开发数据".localized
+                )
+            }
+            if writeMBPerSecond >= 200 && readMBPerSecond >= 200 {
+                return SpeedRating(
+                    tier: .fast,
+                    badgeTitle: "流畅够用".localized,
+                    summary: "适合绝大多数应用与日常数据目录".localized
+                )
+            }
+            if bottleneck >= BackingRouteInput.slowDriveThresholdMBPerSecond {
+                return SpeedRating(
+                    tier: .moderate,
+                    badgeTitle: "中速存储".localized,
+                    summary: "日常应用可用，大体积数据首次迁移会稍慢".localized
+                )
+            }
+            return SpeedRating(
+                tier: .slow,
+                badgeTitle: "速度偏慢".localized,
+                summary: "建议仅放低频冷应用或素材，高频数据可能卡顿（可检查线材或扩展坞）".localized
+            )
+        }
+
+        func estimatedTransferDuration(forBytes dataBytes: Int64) -> EstimatedTransferDuration? {
+            guard dataBytes >= 500 * 1024 * 1024,
+                  writeBytesPerSecond > 1_024,
+                  readBytesPerSecond > 1_024 else {
+                return nil
+            }
+            let lower = (Double(dataBytes) / writeBytesPerSecond) * 1.15
+            let upper = (Double(dataBytes) / writeBytesPerSecond) * 1.8
+                + (Double(dataBytes) / readBytesPerSecond) * 0.6
+            guard lower >= 15 || upper >= 30 else { return nil }
+
+            let text: String
+            if upper < 60 {
+                text = "按上次测速，迁移与校验预计不足 1 分钟".localized
+            } else {
+                let minMinutes = max(1, Int((lower / 60).rounded(.down)))
+                let maxMinutes = max(minMinutes, Int((upper / 60).rounded(.up)))
+                if maxMinutes < 60 {
+                    if minMinutes == maxMinutes {
+                        text = String(format: "按上次测速，迁移与校验预计约 %d 分钟".localized, minMinutes)
+                    } else {
+                        text = String(format: "按上次测速，迁移与校验预计约 %d～%d 分钟".localized, minMinutes, maxMinutes)
+                    }
+                } else {
+                    let minHours = max(1, Int((Double(minMinutes) / 60).rounded(.down)))
+                    let maxHours = max(minHours, Int((Double(maxMinutes) / 60).rounded(.up)))
+                    if minHours == maxHours {
+                        text = String(format: "按上次测速，迁移与校验预计约 %d 小时".localized, minHours)
+                    } else {
+                        text = String(format: "按上次测速，迁移与校验预计约 %d～%d 小时".localized, minHours, maxHours)
+                    }
+                }
+            }
+            return EstimatedTransferDuration(
+                minSeconds: lower,
+                maxSeconds: upper,
+                formattedBulletText: text
+            )
         }
     }
 
@@ -59,6 +184,32 @@ struct ExternalDriveSpeedBenchmark: Sendable {
     static let localSampleBytes: Int64 = 256 * 1024 * 1024
     static let networkSampleBytes: Int64 = 64 * 1024 * 1024
     static let chunkSize = 1024 * 1024
+    static let persistedDefaultsKey = "externalDriveSpeedBenchmarks"
+
+    /// Read-only lookup of a previously recorded on-demand benchmark for a drive.
+    static func cachedResult(
+        for directory: URL,
+        volumeUUID: String? = nil,
+        defaults: UserDefaults = .standard
+    ) -> Result? {
+        guard let data = defaults.data(forKey: persistedDefaultsKey),
+              let decoded = try? JSONDecoder().decode([String: Result].self, from: data) else {
+            return nil
+        }
+        let resolvedUUID = (volumeUUID ?? DiskUtility.mountedVolumeUUID(at: directory))?.uppercased()
+        if let resolvedUUID, let hit = decoded[resolvedUUID] {
+            return hit
+        }
+        let standardized = directory.standardizedFileURL.path
+        if let hit = decoded[standardized] {
+            return hit
+        }
+        if let mountPoint = DiskUtility.mountedVolumePath(containing: directory),
+           let hit = decoded[mountPoint] {
+            return hit
+        }
+        return nil
+    }
 
     static func recommendedSampleBytes(for fileSystem: BackingDestinationFileSystem?) -> Int64 {
         if let fileSystem, fileSystem.isNetworkFileSystem {
@@ -98,7 +249,7 @@ struct ExternalDriveSpeedBenchmark: Sendable {
             ("filesystem", detectedFS?.displayName ?? "unknown")
         ])
 
-        return try await Task.detached(priority: .userInitiated) {
+        let worker = Task.detached(priority: .userInitiated) {
             defer { try? FileManager.default.removeItem(at: tempFile) }
 
             let writeDuration = try Self.runWritePass(at: tempFile, totalBytes: bytesToTest)
@@ -119,11 +270,21 @@ struct ExternalDriveSpeedBenchmark: Sendable {
                 ("read_mbps", String(format: "%.1f", result.readMBPerSecond))
             ])
             return result
-        }.value
+        }
+        return try await withTaskCancellationHandler {
+            try await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
     }
 
     private static func runWritePass(at fileURL: URL, totalBytes: Int64) throws -> TimeInterval {
-        let fd = open(fileURL.path, O_CREAT | O_EXCL | O_WRONLY, S_IRUSR | S_IWUSR)
+        let fd = try POSIXRetry.open(
+            fileURL.path,
+            flags: O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC,
+            mode: S_IRUSR | S_IWUSR,
+            checkpoint: { try Task.checkCancellation() }
+        )
         guard fd >= 0 else {
             throw BenchmarkError.ioFailed(String(cString: strerror(errno)))
         }
@@ -155,14 +316,18 @@ struct ExternalDriveSpeedBenchmark: Sendable {
                 remaining -= Int64(step)
             }
         }
-        if fsync(fd) != 0 {
+        if try POSIXRetry.callInt32(checkpoint: { try Task.checkCancellation() }, { fsync(fd) }) != 0 {
             throw BenchmarkError.ioFailed(String(cString: strerror(errno)))
         }
         return CFAbsoluteTimeGetCurrent() - start
     }
 
     private static func runReadPass(at fileURL: URL, totalBytes: Int64) throws -> TimeInterval {
-        let fd = open(fileURL.path, O_RDONLY)
+        let fd = try POSIXRetry.open(
+            fileURL.path,
+            flags: O_RDONLY | O_CLOEXEC,
+            checkpoint: { try Task.checkCancellation() }
+        )
         guard fd >= 0 else {
             throw BenchmarkError.ioFailed(String(cString: strerror(errno)))
         }

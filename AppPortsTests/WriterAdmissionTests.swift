@@ -409,4 +409,103 @@ final class WriterAdmissionTests: XCTestCase {
             XCTAssertTrue(error.localizedDescription.contains(String(running.processID)))
         }
     }
+
+    func testReadOnlyFinderSyncExtensionIsExcludedWhileOtherEmbeddedExecutablesRemainBlocked() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("WriterAdmissionFinderSync-" + UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+
+        func writePlist(_ dict: [String: Any], to url: URL) throws {
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let data = try PropertyListSerialization.data(fromPropertyList: dict, format: .xml, options: 0)
+            try data.write(to: url)
+        }
+
+        func createTouch(_ url: URL) throws {
+            try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: url)
+        }
+
+        let appURL = root.appendingPathComponent("AppPorts.app")
+        try writePlist([
+            "CFBundleIdentifier": "com.shimoko.AppPorts",
+            "CFBundleExecutable": "AppPorts",
+            "CFBundlePackageType": "APPL"
+        ], to: appURL.appendingPathComponent("Contents/Info.plist"))
+
+        // 1. Valid embedded read-only Finder Sync extension
+        let validAppex = appURL.appendingPathComponent("Contents/PlugIns/AppPortsFinderSync.appex")
+        let validExec = validAppex.appendingPathComponent("Contents/MacOS/AppPortsFinderSync")
+        try writePlist([
+            "CFBundleIdentifier": FinderSyncExtensionController.extensionBundleIdentifier,
+            "CFBundleExecutable": "AppPortsFinderSync",
+            "CFBundlePackageType": "XPC!",
+            "NSExtension": ["NSExtensionPointIdentifier": "com.apple.FinderSync"]
+        ], to: validAppex.appendingPathComponent("Contents/Info.plist"))
+        try createTouch(validExec)
+        XCTAssertFalse(WriterAdmission.isAppPortsExecutable(validExec.path))
+
+        // Verify runningAppPortsProcesses skips the valid Finder Sync PID and admission passes
+        let current = try WriterAdmission.currentProcessIdentity()
+        var info = proc_bsdinfo()
+        let size = Int32(MemoryLayout<proc_bsdinfo>.size)
+        XCTAssertEqual(proc_pidinfo(getpid(), PROC_PIDTBSDINFO, 0, &info, size), size)
+        var extInfo = info
+        let extName = "AppPortsFinderSy".utf8CString
+        withUnsafeMutableBytes(of: &extInfo.pbi_name) { dst in
+            dst.initializeMemory(as: UInt8.self, repeating: 0)
+            for (idx, byte) in extName.prefix(dst.count).enumerated() {
+                dst[idx] = UInt8(bitPattern: byte)
+            }
+        }
+        let fakeExtPID = getppid()
+        let snapshot = try WriterAdmission.runningAppPortsProcesses(processIDs: [getpid(), fakeExtPID]) { pid in
+            pid == getpid() ? (info, current.executablePath) : (extInfo, validExec.path)
+        }
+        XCTAssertEqual(snapshot, [current])
+        let dataDir = root.appendingPathComponent("isolated-data")
+        let admission = WriterAdmission(dataDirectory: dataDir,
+                                        currentProcess: { current },
+                                        processSnapshot: { snapshot })
+        try admission.registerCurrentProcess()
+        XCTAssertNoThrow(try admission.checkCurrentWriters())
+
+        // 2. Unauthorized binary inside valid FinderSync.appex (Resources helper / named AppPorts)
+        let sneakyHelper = validAppex.appendingPathComponent("Contents/Resources/SneakyHelper")
+        try createTouch(sneakyHelper)
+        XCTAssertTrue(WriterAdmission.isAppPortsExecutable(sneakyHelper.path))
+
+        let namedAppPortsInsideAppex = validAppex.appendingPathComponent("Contents/MacOS/AppPorts")
+        try createTouch(namedAppPortsInsideAppex)
+        XCTAssertTrue(WriterAdmission.isAppPortsExecutable(namedAppPortsInsideAppex.path))
+
+        // 3. Other extension with different bundle ID
+        let otherIDAppex = appURL.appendingPathComponent("Contents/PlugIns/OtherExtension.appex")
+        let otherIDExec = otherIDAppex.appendingPathComponent("Contents/MacOS/OtherExtension")
+        try writePlist([
+            "CFBundleIdentifier": "com.shimoko.AppPorts.Other",
+            "CFBundleExecutable": "OtherExtension",
+            "CFBundlePackageType": "XPC!",
+            "NSExtension": ["NSExtensionPointIdentifier": "com.apple.FinderSync"]
+        ], to: otherIDAppex.appendingPathComponent("Contents/Info.plist"))
+        try createTouch(otherIDExec)
+        XCTAssertTrue(WriterAdmission.isAppPortsExecutable(otherIDExec.path))
+
+        // 4. Same bundle ID but non-FinderSync extension point
+        let wrongPointAppex = appURL.appendingPathComponent("Contents/PlugIns/WrongPoint.appex")
+        let wrongPointExec = wrongPointAppex.appendingPathComponent("Contents/MacOS/WrongPoint")
+        try writePlist([
+            "CFBundleIdentifier": FinderSyncExtensionController.extensionBundleIdentifier,
+            "CFBundleExecutable": "WrongPoint",
+            "CFBundlePackageType": "XPC!",
+            "NSExtension": ["NSExtensionPointIdentifier": "com.apple.fileprovider-nonui"]
+        ], to: wrongPointAppex.appendingPathComponent("Contents/Info.plist"))
+        try createTouch(wrongPointExec)
+        XCTAssertTrue(WriterAdmission.isAppPortsExecutable(wrongPointExec.path))
+
+        // 5. Renamed executable directly inside AppPorts.app/Contents/MacOS
+        let helperExec = appURL.appendingPathComponent("Contents/MacOS/AppPortsHelper")
+        try createTouch(helperExec)
+        XCTAssertTrue(WriterAdmission.isAppPortsExecutable(helperExec.path))
+    }
 }

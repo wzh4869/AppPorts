@@ -889,6 +889,46 @@ final class DataDirScannerTests: XCTestCase {
         XCTAssertEqual(fastDirectorySize(at: directoryURL), 0)
     }
 
+    func testInvalidateEvictsDescendantAndSymlinkCanonicalMemoryCaches() throws {
+        let workspace = try makeWorkspace()
+        defer { cleanupWorkspace(workspace.rootURL) }
+
+        // 1. Invalidating an ancestor directory must also evict cached descendants.
+        let parentDir = workspace.homeURL.appendingPathComponent("ParentApp")
+        let childDir = parentDir.appendingPathComponent("Sub/Media")
+        try createDirectoryWithPayload(at: childDir)
+        XCTAssertEqual(fastDirectorySize(at: childDir), 7)
+        XCTAssertEqual(fastDirectorySize(at: parentDir), 7)
+
+        try Data(repeating: 0x41, count: 256).write(to: childDir.appendingPathComponent("payload.txt"))
+        invalidateSizeCache(for: parentDir)
+        XCTAssertEqual(fastDirectorySize(at: childDir), 256)
+        XCTAssertEqual(fastDirectorySize(at: parentDir), 256)
+
+        // 2. Invalidating via canonical real path evicts symlink-ancestor-keyed entry (and blocks stale epoch writes).
+        let realParent = workspace.externalRootURL.appendingPathComponent("RealCacheParent")
+        let realTarget = realParent.appendingPathComponent("TargetDir")
+        let symlinkParent = workspace.homeURL.appendingPathComponent("SymlinkCacheParent")
+        let aliasTarget = symlinkParent.appendingPathComponent("TargetDir")
+        try createDirectoryWithPayload(at: realTarget)
+        try fileManager.createSymbolicLink(at: symlinkParent, withDestinationURL: realParent)
+
+        let staleEpoch = MemoryDirectorySizeCache.shared.currentEpoch()
+        XCTAssertEqual(fastDirectorySize(at: aliasTarget), 7)
+        try Data(repeating: 0x42, count: 512).write(to: realTarget.appendingPathComponent("payload.txt"))
+        invalidateSizeCache(for: realTarget)
+
+        // Stale epoch write for symlink alias must be rejected after realTarget invalidation.
+        MemoryDirectorySizeCache.shared.store(
+            7,
+            forKey: sizeCacheKey(for: aliasTarget.standardizedFileURL.path, isMountPoint: false),
+            path: aliasTarget.standardizedFileURL.path,
+            canonicalPath: realTarget.resolvingSymlinksInPath().standardizedFileURL.path,
+            startedAtEpoch: staleEpoch
+        )
+        XCTAssertEqual(fastDirectorySize(at: aliasTarget), 512)
+    }
+
     // MARK: - 工具目录的卷挂载
 
     /// 工具目录扫描传 bundleID = nil，挂载账本必须照样生效；
@@ -2653,9 +2693,11 @@ final class DataDirScannerTests: XCTestCase {
         let expectedPaths = [
             ".gemini/antigravity",
             ".gemini/antigravity-ide",
-            ".workbuddy/binaries",
-            ".workbuddy/plugins",
+            ".workbuddy",
+            ".qoder",
+            ".qoder-cn",
         ]
+        let mountOnlyPaths: Set<String> = [".workbuddy"]
         let registered = Set(DataDirScanner.knownDotFolderRelativePaths)
         for path in expectedPaths {
             XCTAssertTrue(registered.contains(path), "内置清单缺少目录：\(path)")
@@ -2683,7 +2725,191 @@ final class DataDirScannerTests: XCTestCase {
             XCTAssertEqual(item.status, DataDirStatus.local)
             XCTAssertTrue(item.isMigratable)
             XCTAssertFalse(item.requiresMountMigration)
-            XCTAssertNil(item.symlinkMigrationBlockedReason)
+            if mountOnlyPaths.contains(path) {
+                XCTAssertNotNil(item.symlinkMigrationBlockedReason, "\(path) 应仅支持挂载迁移")
+            } else {
+                XCTAssertNil(item.symlinkMigrationBlockedReason, "\(path) 不应禁用符号链接迁移")
+            }
+        }
+    }
+
+    func testLegacyWorkBuddySubdirectoryCompatibilityBlocksParentNestingAndHidesWhenUnmigrated() async throws {
+        // Case 1: Plain local .workbuddy/binaries & .workbuddy/plugins -> only .workbuddy appears (mount-only).
+        do {
+            let workspace = try makeWorkspace()
+            defer { cleanupWorkspace(workspace.rootURL) }
+            try fileManager.createDirectory(at: workspace.homeURL.appendingPathComponent(".workbuddy/binaries"), withIntermediateDirectories: true)
+            try fileManager.createDirectory(at: workspace.homeURL.appendingPathComponent(".workbuddy/plugins"), withIntermediateDirectories: true)
+            let scanner = DataDirScanner(
+                homeDir: workspace.homeURL,
+                mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("records.plist"))
+            )
+            let items = await scanner.scanKnownDotFolders()
+            let paths = Set(items.map { $0.path.standardizedFileURL.path })
+            let rootPath = workspace.homeURL.appendingPathComponent(".workbuddy").standardizedFileURL.path
+            let binariesPath = workspace.homeURL.appendingPathComponent(".workbuddy/binaries").standardizedFileURL.path
+            let pluginsPath = workspace.homeURL.appendingPathComponent(".workbuddy/plugins").standardizedFileURL.path
+            XCTAssertTrue(paths.contains(rootPath))
+            XCTAssertFalse(paths.contains(binariesPath))
+            XCTAssertFalse(paths.contains(pluginsPath))
+            let rootItem = try XCTUnwrap(items.first { $0.path.standardizedFileURL.path == rootPath })
+            XCTAssertTrue(rootItem.isMigratable)
+            XCTAssertNotNil(rootItem.symlinkMigrationBlockedReason)
+        }
+
+        // Case 2: .workbuddy/binaries symlinked to external slot -> legacy child visible, parent blocked.
+        do {
+            let workspace = try makeWorkspace()
+            defer { cleanupWorkspace(workspace.rootURL) }
+            let binariesURL = workspace.homeURL.appendingPathComponent(".workbuddy/binaries")
+            let externalBinaries = workspace.externalRootURL.appendingPathComponent("binaries")
+            try fileManager.createDirectory(at: binariesURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fileManager.createDirectory(at: externalBinaries, withIntermediateDirectories: true)
+            try fileManager.createSymbolicLink(at: binariesURL, withDestinationURL: externalBinaries)
+            let scanner = DataDirScanner(
+                homeDir: workspace.homeURL,
+                mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("records.plist"))
+            )
+            let items = await scanner.scanKnownDotFolders()
+            let rootItem = try XCTUnwrap(items.first { $0.path.standardizedFileURL == workspace.homeURL.appendingPathComponent(".workbuddy").standardizedFileURL })
+            let legacyItem = try XCTUnwrap(items.first { $0.path.standardizedFileURL == binariesURL.standardizedFileURL })
+            XCTAssertNotEqual(legacyItem.status, DataDirStatus.local)
+            XCTAssertFalse(rootItem.isMigratable)
+            XCTAssertNotNil(rootItem.nonMigratableReason)
+            XCTAssertNil(rootItem.symlinkMigrationBlockedReason)
+        }
+
+        // Case 3: .workbuddy/plugins mounted via ContainerMountRecord -> legacy child visible, parent blocked.
+        do {
+            let workspace = try makeWorkspace()
+            defer { cleanupWorkspace(workspace.rootURL) }
+            let pluginsURL = workspace.homeURL.appendingPathComponent(".workbuddy/plugins")
+            try fileManager.createDirectory(at: pluginsURL, withIntermediateDirectories: true)
+            let mountStore = ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("records.plist"))
+            try mountStore.upsert(ContainerMountRecord(
+                appName: "WorkBuddy 插件",
+                bundleIdentifier: "com.tencent.workbuddy.mac",
+                dataDirType: DataDirType.dotFolder.rawValue,
+                mountPointPath: pluginsURL.path,
+                volumeUUID: UUID().uuidString.uppercased(),
+                volumeName: "AppPorts-WorkBuddy-plugins",
+                externalRootPath: workspace.externalRootURL.path
+            ))
+            let scanner = DataDirScanner(
+                homeDir: workspace.homeURL,
+                mountStore: mountStore,
+                isMountPoint: { $0.standardizedFileURL == pluginsURL.standardizedFileURL }
+            )
+            let items = await scanner.scanKnownDotFolders()
+            let rootItem = try XCTUnwrap(items.first { $0.path.standardizedFileURL == workspace.homeURL.appendingPathComponent(".workbuddy").standardizedFileURL })
+            let legacyItem = try XCTUnwrap(items.first { $0.path.standardizedFileURL == pluginsURL.standardizedFileURL })
+            XCTAssertEqual(legacyItem.status, DataDirStatus.mounted)
+            XCTAssertFalse(rootItem.isMigratable)
+            XCTAssertNotNil(rootItem.nonMigratableReason)
+        }
+
+        // Case 4: .workbuddy itself mounted -> plain child dirs must NOT appear as parentRestricted.
+        do {
+            let workspace = try makeWorkspace()
+            defer { cleanupWorkspace(workspace.rootURL) }
+            let rootURL = workspace.homeURL.appendingPathComponent(".workbuddy")
+            let binariesURL = rootURL.appendingPathComponent("binaries")
+            let pluginsURL = rootURL.appendingPathComponent("plugins")
+            try fileManager.createDirectory(at: binariesURL, withIntermediateDirectories: true)
+            try fileManager.createDirectory(at: pluginsURL, withIntermediateDirectories: true)
+            let mountStore = ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("records.plist"))
+            try mountStore.upsert(ContainerMountRecord(
+                appName: "WorkBuddy 数据",
+                bundleIdentifier: "com.tencent.workbuddy.mac",
+                dataDirType: DataDirType.dotFolder.rawValue,
+                mountPointPath: rootURL.path,
+                volumeUUID: UUID().uuidString.uppercased(),
+                volumeName: "AppPorts-WorkBuddy",
+                externalRootPath: workspace.externalRootURL.path
+            ))
+            let scanner = DataDirScanner(
+                homeDir: workspace.homeURL,
+                mountStore: mountStore,
+                isMountPoint: { $0.standardizedFileURL == rootURL.standardizedFileURL }
+            )
+            let items = await scanner.scanKnownDotFolders()
+            let paths = Set(items.map { $0.path.standardizedFileURL.path })
+            XCTAssertTrue(paths.contains(rootURL.standardizedFileURL.path))
+            XCTAssertFalse(paths.contains(binariesURL.standardizedFileURL.path))
+            XCTAssertFalse(paths.contains(pluginsURL.standardizedFileURL.path))
+        }
+
+        // Case 5: .workbuddy absent locally but present in external tools dir -> never offers pendingRelink.
+        do {
+            let workspace = try makeWorkspace()
+            defer { cleanupWorkspace(workspace.rootURL) }
+            let externalTools = workspace.externalRootURL.appendingPathComponent(ExternalDirectoryNaming.targetDirectoryName(for: .tools))
+            try fileManager.createDirectory(at: externalTools.appendingPathComponent(".workbuddy"), withIntermediateDirectories: true)
+            let scanner = DataDirScanner(
+                homeDir: workspace.homeURL,
+                mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("records.plist"))
+            )
+            let items = await scanner.scanKnownDotFolders(externalRootURL: workspace.externalRootURL)
+            let rootPath = workspace.homeURL.appendingPathComponent(".workbuddy").standardizedFileURL.path
+            XCTAssertFalse(items.contains { $0.path.standardizedFileURL.path == rootPath })
+        }
+    }
+
+    func testPnpmStoreIsReadOnlyWithCleanupGuidanceAndPnpmCacheIsMigratable() async throws {
+        let registered = Set(DataDirScanner.knownDotFolderRelativePaths)
+        XCTAssertTrue(registered.contains("Library/pnpm/store"))
+        XCTAssertTrue(registered.contains("Library/Caches/pnpm"))
+
+        // Case 1: Both local directories exist -> store is read-only & excluded from reclaimable space; cache is migratable.
+        do {
+            let workspace = try makeWorkspace()
+            defer { cleanupWorkspace(workspace.rootURL) }
+            let storeURL = workspace.homeURL.appendingPathComponent("Library/pnpm/store")
+            let cacheURL = workspace.homeURL.appendingPathComponent("Library/Caches/pnpm")
+            try fileManager.createDirectory(at: storeURL, withIntermediateDirectories: true)
+            try fileManager.createDirectory(at: cacheURL, withIntermediateDirectories: true)
+
+            let scanner = DataDirScanner(
+                homeDir: workspace.homeURL,
+                mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("scanner-records.plist"))
+            )
+            let items = await scanner.scanKnownDotFolders()
+            let itemsByPath = Dictionary(uniqueKeysWithValues: items.map { ($0.path.standardizedFileURL.path, $0) })
+
+            var storeItem = try XCTUnwrap(itemsByPath[storeURL.standardizedFileURL.path])
+            XCTAssertEqual(storeItem.status, DataDirStatus.local)
+            XCTAssertFalse(storeItem.isMigratable)
+            XCTAssertTrue(storeItem.isMigrationUnsupported)
+            XCTAssertTrue(storeItem.description.contains("pnpm store prune"))
+            XCTAssertTrue(try XCTUnwrap(storeItem.nonMigratableReason).contains("pnpm store prune"))
+            storeItem.sizeBytes = 10_000_000
+            storeItem.size = "10 MB"
+
+            var cacheItem = try XCTUnwrap(itemsByPath[cacheURL.standardizedFileURL.path])
+            XCTAssertEqual(cacheItem.status, DataDirStatus.local)
+            XCTAssertTrue(cacheItem.isMigratable)
+            XCTAssertFalse(cacheItem.requiresMountMigration)
+            XCTAssertNil(cacheItem.symlinkMigrationBlockedReason)
+            cacheItem.sizeBytes = 2_000_000
+            cacheItem.size = "2 MB"
+
+            let summary = DataDirSpaceSummary(items: [storeItem, cacheItem], allItems: [storeItem, cacheItem])
+            XCTAssertEqual(summary.reclaimableBytes, 2_000_000)
+        }
+
+        // Case 2: Restricted Library/pnpm/store absent locally but external tools dir has a folder named "store" -> never offers pendingRelink.
+        do {
+            let workspace = try makeWorkspace()
+            defer { cleanupWorkspace(workspace.rootURL) }
+            let externalTools = workspace.externalRootURL.appendingPathComponent(ExternalDirectoryNaming.targetDirectoryName(for: .tools))
+            try fileManager.createDirectory(at: externalTools.appendingPathComponent("store"), withIntermediateDirectories: true)
+            let scanner = DataDirScanner(
+                homeDir: workspace.homeURL,
+                mountStore: ContainerMountStore(fileURL: workspace.rootURL.appendingPathComponent("records.plist"))
+            )
+            let items = await scanner.scanKnownDotFolders(externalRootURL: workspace.externalRootURL)
+            let storePath = workspace.homeURL.appendingPathComponent("Library/pnpm/store").standardizedFileURL.path
+            XCTAssertFalse(items.contains { $0.path.standardizedFileURL.path == storePath })
         }
     }
 

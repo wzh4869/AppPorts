@@ -174,6 +174,117 @@ extension AppScanner {
         )
         return sortedApps
     }
+
+    /// Inspects a single local `.app` bundle or app-container folder directly
+    /// without enumerating sibling apps in the parent directory.
+    func inspectSingleLocalApp(
+        at rawURL: URL,
+        runningAppURLs: Set<URL>,
+        externalAppsDir: URL? = nil,
+        runningApplications: [AppRunningState.RunningApplication] = []
+    ) -> AppItem? {
+        guard !Task.isCancelled else { return nil }
+        infoPlistCache.removeAll()
+        cachedFactInventory = nil
+        shouldCacheFactInventory = true
+        defer {
+            shouldCacheFactInventory = false
+            cachedFactInventory = nil
+        }
+
+        let itemURL = rawURL.standardizedFileURL
+        guard FileManager.default.fileExists(atPath: itemURL.path) else { return nil }
+        let externalComparisonIndex = makeExternalComparisonIndex(for: externalAppsDir)
+        let runningSnapshot = makeRunningSnapshot(runningAppURLs: runningAppURLs, runningApplications: runningApplications)
+
+        if itemURL.pathExtension.lowercased() == "app" {
+            let appName = itemURL.lastPathComponent
+            let baseStatus = detectLocalAppStatus(at: itemURL)
+            let status = statusForLocalApp(
+                baseStatus: baseStatus,
+                localBundleURL: itemURL,
+                fallbackName: appName,
+                externalComparisonIndex: externalComparisonIndex
+            )
+            let isSystem = itemURL.path.hasPrefix("/System")
+            let isRunning = matchesRunningApp(itemURL, in: runningSnapshot)
+            let version = readBundleVersion(from: itemURL)
+            let (isAppStore, isIOS) = detectAppStoreAndIOSApp(at: itemURL)
+            let signing = checkSigningStatus(bundleURL: itemURL)
+            let app = AppItem(
+                name: appName,
+                path: itemURL,
+                bundleURL: itemURL,
+                status: status,
+                isSystemApp: isSystem,
+                isRunning: isRunning,
+                isAppStoreApp: isAppStore,
+                isIOSApp: isIOS,
+                isResigned: signing.isResigned,
+                signatureReplaced: signing.signatureReplaced,
+                signatureCheckUnavailable: signing.signatureCheckUnavailable,
+                version: version,
+                containerKind: .standaloneApp
+            )
+            var candidates = ScanCandidates(grouping: .applicationIdentity, onProgress: nil)
+            candidates.append(makeCandidate(for: app, bundleURL: itemURL, priority: 10, checkFrameworks: true))
+            return candidates.finish().first
+        }
+
+        let appsInFolder = appBundlesInsideFolderPortal(at: itemURL)
+        guard !appsInFolder.isEmpty else { return nil }
+        let folderName = itemURL.lastPathComponent
+        let baseStatus = detectLocalFolderStatus(at: itemURL)
+        let hasRunning = appsInFolder.contains { bundleURL in
+            matchesRunningApp(bundleURL, in: runningSnapshot)
+                || matchesRunningApp(itemURL.appendingPathComponent(bundleURL.lastPathComponent), in: runningSnapshot)
+        }
+        if appsInFolder.count == 1, let bundleURL = appsInFolder.first {
+            let status = statusForLocalApp(
+                baseStatus: baseStatus,
+                localBundleURL: bundleURL,
+                fallbackName: bundleURL.lastPathComponent,
+                externalComparisonIndex: externalComparisonIndex
+            )
+            let (isAppStore, isIOS) = detectAppStoreAndIOSApp(at: bundleURL)
+            let signing = checkSigningStatus(bundleURL: bundleURL)
+            let version = readBundleVersion(from: bundleURL)
+            let app = AppItem(
+                name: folderName,
+                path: itemURL,
+                bundleURL: bundleURL,
+                status: status,
+                isSystemApp: false,
+                isRunning: hasRunning,
+                isAppStoreApp: isAppStore,
+                isIOSApp: isIOS,
+                isResigned: signing.isResigned,
+                signatureReplaced: signing.signatureReplaced,
+                signatureCheckUnavailable: signing.signatureCheckUnavailable,
+                version: version,
+                containerKind: .singleAppContainer,
+                appCount: 1
+            )
+            var candidates = ScanCandidates(grouping: .applicationIdentity, onProgress: nil)
+            candidates.append(makeCandidate(for: app, bundleURL: bundleURL, priority: 30))
+            return candidates.finish().first
+        }
+
+        let app = AppItem(
+            name: folderName,
+            path: itemURL,
+            status: baseStatus,
+            isSystemApp: false,
+            isRunning: hasRunning,
+            bodyMigrationPolicy: appsInFolder.contains(where: AppMigrationService.isAppPortsBundle) ? .localOnly : .standard,
+            isFolder: true,
+            containerKind: .appSuiteFolder,
+            appCount: appsInFolder.count
+        )
+        var candidates = ScanCandidates(grouping: .applicationIdentity, onProgress: nil)
+        candidates.append(makeCandidate(for: app, bundleURL: itemURL, priority: 20))
+        return candidates.finish().first
+    }
     
     // MARK: - 私有辅助方法
 
@@ -237,15 +348,9 @@ extension AppScanner {
                     return fm.fileExists(atPath: realPath) ? AppStatus.linked : AppStatus.orphanedLink
                 }
             }
-            // 旧版 bash launcher：提取 REAL_APP='...'
-            if let script = try? String(contentsOf: launcherPath, encoding: .utf8) {
-                if let range = script.range(of: "REAL_APP='") {
-                    let afterQuote = script[range.upperBound...]
-                    if let endQuote = afterQuote.range(of: "'") {
-                        let realAppPath = String(afterQuote[..<endQuote.lowerBound])
-                        return fm.fileExists(atPath: realAppPath) ? AppStatus.linked : AppStatus.orphanedLink
-                    }
-                }
+            // 旧版 bash launcher：提取并反转义 REAL_APP='...'
+            if let realAppPath = Self.parseLegacyBashRealAppPath(at: launcherPath) {
+                return fm.fileExists(atPath: realAppPath) ? AppStatus.linked : AppStatus.orphanedLink
             }
         }
 
@@ -258,7 +363,7 @@ extension AppScanner {
             return FileManager.default.fileExists(atPath: externalURL.path) ? AppStatus.linked : AppStatus.orphanedLink
         }
 
-        // 旧版整体符号链接文件夹
+        // 旧版整体符号链接文件夹（遵循既有测试与迁移契约：整体目录软链即识别为已链接/孤立链接）
         if let linkDest = resolveSymlinkDestination(of: folderURL) {
             return FileManager.default.fileExists(atPath: linkDest.path) ? AppStatus.linked : AppStatus.orphanedLink
         }

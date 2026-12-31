@@ -207,6 +207,35 @@ enum AppLibraryImageRecovery {
         defaults.synchronize()
     }
 
+    /// Whether a persisted library-image record belongs to the drive being removed.
+    /// When both sides carry a volume UUID, identity is decided strictly by UUID so
+    /// a different disk mounted at the same `/Volumes/<Name>` path never matches.
+    static func recordMatchesDrive(
+        _ record: AppLibraryImageService.Record,
+        drivePath: String,
+        driveVolumeUUID: String?
+    ) -> Bool {
+        let normalizedDriveUUID = driveVolumeUUID?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        let normalizedRecordUUID = record.volumeUUID?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        if let driveUUID = normalizedDriveUUID, !driveUUID.isEmpty,
+           let recordUUID = normalizedRecordUUID, !recordUUID.isEmpty {
+            return driveUUID == recordUUID
+        }
+        let standardizedDrivePath = DiskEjectionController.standardizedPath(drivePath)
+        let recordMountPath = DiskEjectionController.standardizedPath(record.libraryPath ?? record.mountPath)
+        guard !recordMountPath.isEmpty, recordMountPath != "/" else { return false }
+        return recordMountPath == standardizedDrivePath
+            || DiskEjectionController.path(standardizedDrivePath, isWithin: recordMountPath)
+    }
+
+    /// Removes the persisted library-image record. Callers must first confirm
+    /// through the bounded metadata reader that the image is actually missing,
+    /// not merely unreachable while its backing volume or SMB share is offline.
+    static func clearRecord(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: AppLibraryImageService.preferenceKey)
+        defaults.synchronize()
+    }
+
     /// Launch preparation is explicit to one image and does not change the selected library.
     static func restoreForLaunch(_ original: AppLibraryImageService.Record,
                                  service: AppLibraryImageService,

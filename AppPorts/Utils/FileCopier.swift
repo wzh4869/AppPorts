@@ -434,22 +434,26 @@ actor FileCopier {
             guard var pointer = buffer.baseAddress else { return }
             let end = pointer.advanced(by: count)
             while pointer < end {
+                let remaining = end - pointer
+                let rawLength = strnlen(pointer, remaining)
+                let next = pointer.advanced(by: min(rawLength + 1, remaining))
+                defer { pointer = next }
+                guard rawLength > 0, rawLength < remaining else { break }
                 let name = String(cString: pointer)
-                pointer = pointer.advanced(by: name.utf8.count + 1)
                 if removeQuarantine, name == "com.apple.quarantine" {
                     // 新目录不复制 quarantine；若目标原有该属性，也只在源确有时清除。
-                    removexattr(destination.path, name, XATTR_NOFOLLOW)
+                    removexattr(destination.path, pointer, XATTR_NOFOLLOW)
                     continue
                 }
-                let valueSize = getxattr(source.path, name, nil, 0, 0, XATTR_NOFOLLOW)
+                let valueSize = getxattr(source.path, pointer, nil, 0, 0, XATTR_NOFOLLOW)
                 guard valueSize >= 0 else { continue }
                 if valueSize == 0 {
-                    setxattr(destination.path, name, nil, 0, 0, XATTR_NOFOLLOW)
+                    setxattr(destination.path, pointer, nil, 0, 0, XATTR_NOFOLLOW)
                 } else {
                     var value = [UInt8](repeating: 0, count: valueSize)
-                    let readSize = getxattr(source.path, name, &value, valueSize, 0, XATTR_NOFOLLOW)
+                    let readSize = getxattr(source.path, pointer, &value, valueSize, 0, XATTR_NOFOLLOW)
                     guard readSize >= 0 else { continue }
-                    setxattr(destination.path, name, value, readSize, 0, XATTR_NOFOLLOW)
+                    setxattr(destination.path, pointer, value, readSize, 0, XATTR_NOFOLLOW)
                 }
             }
         }

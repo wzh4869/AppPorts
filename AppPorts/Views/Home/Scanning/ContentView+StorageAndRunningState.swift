@@ -30,13 +30,45 @@ extension ContentView {
         }
     }
 
+    func focusOverview(for record: OfflineLaunchRecord) {
+        mainTab = .overview
+        let drives = ExternalDriveRegistry.shared.drives
+        let matched: RegisteredExternalDrive? = {
+            if let uuid = record.volumeUUID?.trimmingCharacters(in: .whitespacesAndNewlines), !uuid.isEmpty,
+               let byUUID = drives.first(where: { $0.volumeUUID?.caseInsensitiveCompare(uuid) == .orderedSame }) {
+                return byUUID
+            }
+            let targetDrive = record.driveName.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !targetDrive.isEmpty,
+               let byName = drives.first(where: {
+                   $0.displayName.caseInsensitiveCompare(targetDrive) == .orderedSame
+                       || $0.url.lastPathComponent.caseInsensitiveCompare(targetDrive) == .orderedSame
+               }) {
+                return byName
+            }
+            return nil
+        }()
+        if let matched, matched.url.standardizedFileURL.path != externalDriveURL?.standardizedFileURL.path {
+            applyExternalDriveSelection(matched.url)
+        }
+    }
+
     func removeRegisteredExternalDrive(_ drive: RegisteredExternalDrive) {
         let wasActive = externalDriveURL.map { DiskEjectionController.standardizedPath($0.path) == drive.path } ?? false
         ExternalDriveRegistry.shared.remove(id: drive.id)
-        AppLogger.shared.logContext("用户从多盘列表移除外置存储记录", details: [("path", drive.path), ("was_active", wasActive ? "true" : "false")])
+        AppLogger.shared.logContext(
+            "用户从多盘列表移除外置存储记录",
+            details: [
+                ("path", drive.path),
+                ("was_active", wasActive ? "true" : "false")
+            ]
+        )
         if wasActive {
             let next = ExternalDriveRegistry.shared.drives.first
             externalDriveURL = next?.url
+        }
+        Task { @MainActor in
+            await AppLibraryImageController.shared.removeStaleRecord(matching: drive)
         }
     }
 
@@ -125,9 +157,13 @@ extension ContentView {
             }
             .foregroundColor(.secondary)
             .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(Color.primary.opacity(0.06))
-            .clipShape(Capsule())
+            .frame(height: 26)
+            .background(Color.primary.opacity(0.045))
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+            )
         }
         .menuStyle(.borderlessButton)
         .fixedSize()

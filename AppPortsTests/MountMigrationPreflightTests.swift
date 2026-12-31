@@ -38,9 +38,26 @@ struct MountMigrationPreflightTests {
 
     @Test("An unreadable volume is treated as unavailable")
     func unreadableVolume() async {
-        let probe = FakeProbe(info: nil)
+        let probe = FakeProbe(info: nil, fileSystem: nil)
         let outcome = await MountMigrationPreflight(probe: probe.probe).evaluate(destination: destination, dataBytes: gigabyte)
         #expect(outcome == .destinationUnavailable)
+    }
+
+    @Test("Network shares fall back to statfs and route to sparse bundles even when diskutil info fails")
+    func networkShareRoutesToSparseBundleWithoutDiskutilInfo() async {
+        let probe = FakeProbe(info: nil, available: 100 * gigabyte, fileSystem: .network("SMBFS"))
+        let outcome = await preflight(probe).evaluate(destination: destination, dataBytes: gigabyte)
+        #expect(outcome == .ready(
+            availableBytes: 100 * gigabyte,
+            route: BackingRouteDecision(
+                strategy: .sharedPoolSparseBundle,
+                reason: .networkFileSystem,
+                warnings: [.networkSingleMacWriterOnly]
+            )
+        ))
+
+        let classicOutcome = await preflight(probe, classic: true).evaluate(destination: destination, dataBytes: gigabyte)
+        #expect(classicOutcome == .notAPFS(filesystem: "SMBFS"))
     }
 
     @Test("Non-APFS drives keep their file system for the guidance only while classic mode is on",
@@ -350,6 +367,68 @@ struct MountMigrationPreflightTests {
         #expect(!DataDirMountPreference.prefersMountMigration(for: nil, probe: apfsProbe))
     }
 
+    @Test("机械硬盘与低速外置盘在预检确认框里给出非阻塞提示，且缓存测速可按卷读取")
+    func mechanicalAndSlowDrivesSurfaceGuidanceBullets() async throws {
+        let mechanicalInfo = volume(isSolidState: false)
+        let slowBenchmark = ExternalDriveSpeedBenchmark.Result(
+            writeBytesPerSecond: 28_000_000,
+            readBytesPerSecond: 35_000_000,
+            sampleBytes: ExternalDriveSpeedBenchmark.localSampleBytes,
+            measuredAt: Date()
+        )
+        let fake = FakeProbe(info: mechanicalInfo, benchmarkResult: slowBenchmark)
+        let outcome = await MountMigrationPreflight(probe: fake.probe, configuration: .init()).evaluate(
+            destination: destination,
+            dataBytes: 1_000_000,
+            bundleIdentifier: "com.tencent.xinWeChat"
+        )
+        guard case .ready(_, let route) = outcome else {
+            Issue.record("Expected .ready outcome, got \(outcome)")
+            return
+        }
+        #expect(route.warnings.contains(.mechanicalDrivePerformance))
+        #expect(route.warnings.contains(.slowDriveSpeedPerformance))
+
+        let guidance = makeGuidance(outcome)
+        #expect(guidance.isReady)
+        #expect(guidance.bullets.contains { $0.text == "检测到目标外部存储是机械硬盘（HDD），应用数据的迁移和日常高频读写会明显偏慢，建议使用固态硬盘（SSD）".localized })
+        #expect(guidance.bullets.contains { $0.text == "检测到目标外部存储测速偏低，迁移耗时可能较长；建议检查是否使用了 USB 2.0 线材或低速扩展坞".localized })
+
+        // Verify cached benchmark persistence lookup via isolated UserDefaults suite.
+        let suiteName = "MountMigrationPreflightTests.Benchmark.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let encoded = try JSONEncoder().encode(["EXTERNAL-UUID": slowBenchmark])
+        defaults.set(encoded, forKey: ExternalDriveSpeedBenchmark.persistedDefaultsKey)
+        let loaded = ExternalDriveSpeedBenchmark.cachedResult(
+            for: destination,
+            volumeUUID: "EXTERNAL-UUID",
+            defaults: defaults
+        )
+        #expect(loaded?.writeMBPerSecond == 28)
+        #expect(loaded?.readMBPerSecond == 35)
+    }
+
+    @Test("预检确认框在提供测速耗时估算时展示时钟条目")
+    func readyGuidanceShowsOptionalEstimatedTransferDurationBullet() {
+        let route = BackingRouteDecision(strategy: .apfsSubvolume, reason: .defaultAPFS, warnings: [])
+        let outcome = MountMigrationPreflight.Outcome.ready(availableBytes: 50_000_000_000, route: route)
+        let estimateText = "按上次测速，迁移与校验预计约 3～5 分钟"
+
+        let withEstimate = MountMigrationGuidance.make(
+            outcome: outcome,
+            appName: "WeChat",
+            dataSize: "2.5 GB",
+            sourcePath: "~/Library/Containers/com.tencent.xinWeChat",
+            destinationPath: destination.path,
+            estimatedTransferDurationText: estimateText
+        )
+        #expect(withEstimate.bullets.contains { $0.icon == "clock" && $0.text == estimateText })
+
+        let withoutEstimate = makeGuidance(outcome)
+        #expect(!withoutEstimate.bullets.contains { $0.icon == "clock" })
+    }
+
     // MARK: 辅助
 
     private func makeGuidance(_ outcome: MountMigrationPreflight.Outcome) -> MountMigrationGuidance {
@@ -362,7 +441,12 @@ struct MountMigrationPreflightTests {
         )
     }
 
-    private func volume(filesystem: String = "apfs", container: String? = "disk7", encrypted: Bool = false) -> DiskUtility.VolumeInfo {
+    private func volume(
+        filesystem: String = "apfs",
+        container: String? = "disk7",
+        encrypted: Bool = false,
+        isSolidState: Bool? = nil
+    ) -> DiskUtility.VolumeInfo {
         DiskUtility.VolumeInfo(
             deviceIdentifier: "disk7s1",
             volumeUUID: "EXTERNAL-UUID",
@@ -370,7 +454,8 @@ struct MountMigrationPreflightTests {
             filesystemType: filesystem,
             apfsContainerReference: container,
             mountPoint: "/Volumes/hano",
-            isEncrypted: encrypted
+            isEncrypted: encrypted,
+            isSolidState: isSolidState
         )
     }
 
@@ -380,6 +465,8 @@ struct MountMigrationPreflightTests {
         let pathExists: Bool
         let info: DiskUtility.VolumeInfo?
         let available: Int64?
+        let fileSystem: BackingDestinationFileSystem?
+        let benchmarkResult: ExternalDriveSpeedBenchmark.Result?
 
         init(
             pathExists: Bool = true,
@@ -387,11 +474,15 @@ struct MountMigrationPreflightTests {
                 deviceIdentifier: "disk7s1", volumeUUID: "EXTERNAL-UUID", volumeName: "hano",
                 filesystemType: "apfs", apfsContainerReference: "disk7", mountPoint: "/Volumes/hano"
             ),
-            available: Int64? = nil
+            available: Int64? = nil,
+            fileSystem: BackingDestinationFileSystem? = nil,
+            benchmarkResult: ExternalDriveSpeedBenchmark.Result? = nil
         ) {
             self.pathExists = pathExists
             self.info = info
             self.available = available
+            self.fileSystem = fileSystem
+            self.benchmarkResult = benchmarkResult
         }
 
         var volumeQueries: Int {
@@ -407,7 +498,9 @@ struct MountMigrationPreflightTests {
                     return self.info
                 },
                 availableCapacity: { _ in self.available },
-                mountPoint: { _ in "/Volumes/hano" }
+                mountPoint: { _ in "/Volumes/hano" },
+                fileSystem: { _ in self.fileSystem },
+                benchmarkResult: { _, _ in self.benchmarkResult }
             )
         }
     }
