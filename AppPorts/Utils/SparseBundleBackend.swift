@@ -88,14 +88,7 @@ actor SparseBundlePoolCoordinator {
         }) {
             return pool
         }
-        pool.volumeUUIDs.removeAll { $0 == upper }
-        if pool.volumeUUIDs.isEmpty {
-            // An empty pool owns no logical bytes; a partial estimate would
-            // keep a stale pool looking full if its ledger survived.
-            pool.estimatedLogicalBytes = 0
-        } else if let logicalBytes, logicalBytes > 0 {
-            pool.estimatedLogicalBytes = max(0, pool.estimatedLogicalBytes - logicalBytes)
-        }
+        pool.removeMember(upper, logicalBytes: logicalBytes)
         try store.upsertPool(pool)
         return pool
     }
@@ -413,6 +406,15 @@ struct SparseBundleBackend: BackingVolumeEngine {
 
     // MARK: - Release
 
+    /// Bind the image selected for irreversible deletion to the mounted subvolume.
+    func requireAttachedVolume(_ record: ContainerMountRecord, at imageURL: URL) async throws {
+        guard let entities = try await attachedEntities(for: imageURL) else {
+            throw BackingVolumeError.imageNotFound(imageURL.path)
+        }
+        let attached = try await resolveVolume(volumeUUID: record.volumeUUID, entities: entities, wasAlreadyAttached: true)
+        guard attached.existingMountPoint == record.mountPointPath else { throw ExternalDisposalError.unsafeTarget }
+    }
+
     func release(_ volume: ProvisionedBackingVolume,
                  requireUnmounted: Bool,
                  evidence: DiskUtility.DeletionAuthorizationEvidence?,
@@ -431,6 +433,7 @@ struct SparseBundleBackend: BackingVolumeEngine {
                 // `imageStillAttached`: nothing is mounted inside it, so a plain
                 // detach is safe and keeps the authorization barrier intact.
                 try await detachEntities(entities)
+                try beforeRelease()
             } else {
                 try beforeRelease()
             }

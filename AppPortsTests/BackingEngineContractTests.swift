@@ -408,7 +408,7 @@ struct BackingEngineContractTests {
             store: fixture.store, engine: engine, passphraseProvider: nil, lock: fixture.lock)
 
         #expect(reports.count == 1)
-        #expect(engine.evaluations == [2 * 1024 * 1024 * 1024])
+        #expect(engine.evaluations == [Int64(2) * 1024 * 1024 * 1024])
         #expect(engine.reclaims.map(\.volumeUUID) == ["SUBVOLUME-1"])
         // Compaction moves bands around; only a repair may clear a dirty image.
         #expect(try fixture.store.recordsStrict().first?.imageHealth == priorHealth)

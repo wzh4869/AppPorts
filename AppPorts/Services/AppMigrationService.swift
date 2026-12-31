@@ -10,7 +10,7 @@ import AppKit
 import Darwin
 
 struct AppMigrationService {
-    private static let mutationCoordinator = PortalMutationCoordinator()
+    static let mutationCoordinator = PortalMutationCoordinator()
     static var maintenanceGeneration: UInt64 { mutationCoordinator.generation }
 
     typealias PortalCreationOverride = (AppItem, URL) throws -> Void

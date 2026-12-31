@@ -354,6 +354,7 @@ extension ContainerVolumeMigrator {
     /// ledger entry and Finder shortcut.
     func deleteLeftoverVolume(
         record: ContainerMountRecord,
+        customDirectory: CustomVolumeDisposal? = nil,
         detectWriters: @Sendable (URL) async throws -> [WriterProcess] = { url in
             try await DataOperationSafety().detectWriterProcessesForOperation(at: url)
         }
@@ -364,19 +365,23 @@ extension ContainerVolumeMigrator {
         let launchIdentifier = record.bundleIdentifier
         if !ApplicationLaunchProtection.contains(launchIdentifier, directory: launchDirectory) {
             try await ApplicationLaunchProtection.run(identifier: launchIdentifier, directory: launchDirectory) {
-                try await self.deleteLeftoverVolume(record: record, detectWriters: detectWriters)
+                try await self.deleteLeftoverVolume(record: record, customDirectory: customDirectory, detectWriters: detectWriters)
             }
             return
         }
         if DataTransferSession.current == nil {
             try await DataTransferSession.run {
-                try await self.deleteLeftoverVolume(record: record, detectWriters: detectWriters)
+                try await self.deleteLeftoverVolume(record: record, customDirectory: customDirectory, detectWriters: detectWriters)
             }
             return
         }
 
         try store.recheckWriterAdmission()
         let inspection = try store.recordsForInspection()
+        if let error = inspection.validationError { throw error }
+        if record.dataDirType == DataDirType.custom.rawValue || customDirectory != nil {
+            guard customDirectory?.record == record else { throw ExternalDisposalError.unsafeTarget }
+        }
         guard inspection.mounts.contains(where: {
             $0.mountPointPath == record.mountPointPath
                 && $0.volumeUUID.caseInsensitiveCompare(record.volumeUUID) == .orderedSame
@@ -429,12 +434,36 @@ extension ContainerVolumeMigrator {
         }
 
         // 2. Check open file writers and unmount if currently mounted.
+        try customDirectory?.validateMounted(at: activeMountURL)
+        var evidence: DiskUtility.DeletionAuthorizationEvidence?
+        var stubIdentity: DataPathIdentity?
         if let mountURL = activeMountURL {
             let writers = try await detectWriters(mountURL)
             if !writers.isEmpty {
                 throw LeftoverDeletionError.occupied(path: mountURL.path, processes: writers)
             }
-            try await unmountVolume(mountPoint: mountURL)
+            if let customDirectory {
+                try customDirectory.validateMounted(at: mountURL)
+                try requireVolumeMarker(at: mountURL, record: record)
+                let authorization = try DiskUtility.DeletionAuthorizationEvidence(
+                    ledger: store.fileURLForDeletionAuthorization,
+                    directories: [mountURL.deletingLastPathComponent()]
+                )
+                try await disk.unmountCandidate(record.volumeUUID, at: mountURL, authorizationEvidence: authorization) {
+                    try self.store.recheckWriterAdmission()
+                    try customDirectory.validateMounted(at: mountURL)
+                }
+                var info = stat()
+                guard customDirectory.isOriginalMountParent, lstat(mountURL.path, &info) == 0,
+                      info.st_mode & S_IFMT == S_IFDIR, MountPointLease.isProtectedMode(info.st_mode & 0o7777) else {
+                    throw ExternalDisposalError.unsafeTarget
+                }
+                try MountPointLease.lockOfflineMountPoint(at: mountURL, engine: record.effectiveBackingEngine)
+                stubIdentity = try DataPathIdentity.capture(mountURL)
+                evidence = authorization
+            } else {
+                try await unmountVolume(mountPoint: mountURL)
+            }
         }
 
         // 3. Release/destroy the backing volume itself.
@@ -442,13 +471,19 @@ extension ContainerVolumeMigrator {
         try store.recheckWriterAdmission()
         try await engine(for: record.effectiveBackingEngine).release(
             record.provisionedBackingVolume,
-            requireUnmounted: false,
-            evidence: nil,
-            beforeRelease: { try self.store.recheckWriterAdmission() }
+            requireUnmounted: customDirectory != nil,
+            evidence: evidence,
+            beforeRelease: {
+                try self.store.recheckWriterAdmission()
+                try customDirectory?.validateForRelease()
+            }
         )
 
         // 4. Clean up the protected empty mount-point stub without ever deleting real local files.
-        Self.removeEmptyProtectedMountStubIfSafe(at: record.mountPointURL)
+        if customDirectory == nil || (customDirectory?.isOriginalMountParent == true &&
+            (try? DataPathIdentity.capture(record.mountPointURL)) == stubIdentity) {
+            Self.removeEmptyProtectedMountStubIfSafe(at: record.mountPointURL)
+        }
 
         // 5. Remove ledger entry, Finder shortcut, and synchronize background mount agent.
         try store.removeLeftoverMount(record)

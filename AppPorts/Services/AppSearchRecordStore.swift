@@ -145,6 +145,13 @@ final class AppSearchRecordStore: @unchecked Sendable {
         }
     }
 
+    /// Leave a new association alone if the local path was reused during disposal.
+    func forgetDiscardedApps(_ snapshots: [AppSearchRecord]) throws {
+        try mutate { records in
+            records.removeAll { snapshots.contains($0) }
+        }
+    }
+
     private func read() throws -> [AppSearchRecord] {
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return [] }
         return try JSONDecoder().decode([AppSearchRecord].self, from: Data(contentsOf: fileURL))
