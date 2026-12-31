@@ -417,10 +417,21 @@ struct SparseBundleBackend: BackingVolumeEngine {
 
     func verifyBeforeMount(_ volume: ProvisionedBackingVolume, device: String) async throws -> BackingHealthReport {
         if FileManager.default.isExecutableFile(atPath: SparseBundleCommandSet.fsckAPFSPath) {
-            let result = try await runner.run(executable: SparseBundleCommandSet.fsckAPFSPath,
-                                              arguments: SparseBundleCommandSet.readOnlyFsckArguments(device: device),
-                                              timeout: commandTimeout)
-            if let running = result.runningProcess { throw ShellCommandUnconfirmedTermination(process: running) }
+            func check(live: Bool) async throws -> ShellCommandResult {
+                let result = try await runner.run(executable: SparseBundleCommandSet.fsckAPFSPath,
+                                                  arguments: SparseBundleCommandSet.readOnlyFsckArguments(device: device, live: live),
+                                                  timeout: commandTimeout)
+                if let running = result.runningProcess { throw ShellCommandUnconfirmedTermination(process: running) }
+                return result
+            }
+            var result = try await check(live: false)
+            // fsck_apfs refuses a container with any writable mount, so that failure says nothing
+            // about the image. Only an actually mounted volume permits the live check instead.
+            if result.status != 0, !result.timedOut,
+               let entities = try await attachedEntities(for: try requireImageURL(volume)),
+               try await mountedSubvolume(in: entities) != nil {
+                result = try await check(live: true)
+            }
             return APFSSubvolumeBackend.healthReport(toolUsed: "fsck_apfs", result: result)
         }
         let result = try await runner.run(executable: SparseBundleCommandSet.diskutilPath,
@@ -886,13 +897,19 @@ struct SparseBundleBackend: BackingVolumeEngine {
         return nil
     }
 
-    private func requireNoMountedSubvolume(in entities: [[String: Any]]) async throws {
+    private func mountedSubvolume(in entities: [[String: Any]]) async throws -> (volumeUUID: String, mountPoint: String)? {
         for entity in entities where SparseBundleCommandSet.isAPFSVolume(entity) {
             guard let device = SparseBundleCommandSet.deviceIdentifier(entity["dev-entry"]) else { continue }
             let info = try await disk.volumeInfo(for: device)
             guard let mountPoint = info.mountPoint, !mountPoint.isEmpty else { continue }
-            throw BackingVolumeError.foreignMountDetected(volumeUUID: info.volumeUUID ?? device, mountPoint: mountPoint)
+            return (info.volumeUUID ?? device, mountPoint)
         }
+        return nil
+    }
+
+    private func requireNoMountedSubvolume(in entities: [[String: Any]]) async throws {
+        guard let mounted = try await mountedSubvolume(in: entities) else { return }
+        throw BackingVolumeError.foreignMountDetected(volumeUUID: mounted.volumeUUID, mountPoint: mounted.mountPoint)
     }
 
     private func detachEntities(_ entities: [[String: Any]]) async throws {

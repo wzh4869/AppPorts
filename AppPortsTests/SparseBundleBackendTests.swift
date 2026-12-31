@@ -411,6 +411,56 @@ struct SparseBundleBackendTests {
                                                        expectedContainerUUID: sibling.containerUUID) == true)
     }
 
+    @Test("A pool member can be verified and mounted while its sibling stays mounted")
+    func verifiesPoolMemberBesideMountedSibling() async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let engine = SparseBundleBackend(store: fixture.store, disk: DiskUtility(administratorRunner: nil))
+        func provision(_ name: String) async throws -> ProvisionedBackingVolume {
+            try await engine.provision(BackingProvisionRequest(
+                operationID: UUID(), volumeName: name, dataBytes: 16 * 1024 * 1024,
+                strategy: .sharedPoolSparseBundle, destination: fixture.external,
+                backingVolumeUUID: "HOST-UUID", poolPolicy: PoolPolicy(sparseCapacityGiB: 2)))
+        }
+        func verifyAndMount(_ volume: ProvisionedBackingVolume, _ name: String) async throws -> URL {
+            let attached = try await engine.attach(volume, passphrase: nil)
+            let report = try await engine.verifyBeforeMount(volume, device: attached.volumeDevice)
+            #expect(report.status == .clean, "\(report.summary)")
+            let mountPoint = fixture.root.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: mountPoint, withIntermediateDirectories: false)
+            try await engine.mount(volume, at: mountPoint, requireOwnership: false)
+            try Data(name.utf8).write(to: mountPoint.appendingPathComponent("payload"))
+            return mountPoint
+        }
+
+        let first = try await provision("AppPortsFirst")
+        defer { fixture.detachAll(attachedTo: first) }
+        let firstMount = try await verifyAndMount(first, "first")
+        let second = try await provision("AppPortsSecond")
+        #expect(second.poolID == first.poolID)
+        let secondMount = try await verifyAndMount(second, "second")
+        #expect(DiskUtility.isMountPoint(firstMount) && DiskUtility.isMountPoint(secondMount))
+        #expect(try Data(contentsOf: firstMount.appendingPathComponent("payload")) == Data("first".utf8))
+        try await engine.unmount(at: secondMount, force: false)
+        try await engine.unmount(at: firstMount, force: false)
+    }
+
+    @Test("Only a mounted sibling permits a live check, and a failed live check still blocks",
+          arguments: [(false, Int32(0), BackingHealthReport.Status.dirty), (true, 0, .clean), (true, 1, .corrupt)])
+    func liveCheckRequiresMountedSibling(siblingMounted: Bool, liveStatus: Int32, expected: BackingHealthReport.Status) async throws {
+        let fixture = try Fixture()
+        defer { fixture.remove() }
+        let image = fixture.external.appendingPathComponent("Pool.sparsebundle", isDirectory: true)
+        try FileManager.default.createDirectory(at: image, withIntermediateDirectories: false)
+        let runner = IntegrityRunner(image: image, siblingMounted: siblingMounted, liveStatus: liveStatus)
+        let engine = SparseBundleBackend(store: fixture.store, disk: DiskUtility(runner: runner, administratorRunner: nil), runner: runner)
+        let volume = ProvisionedBackingVolume(engine: .sparseBundle, strategy: .sharedPoolSparseBundle,
+                                              volumeUUID: UUID().uuidString, volumeName: "Member", imagePath: image.path, poolID: UUID())
+        let report = try await engine.verifyBeforeMount(volume, device: "disk90s2")
+        #expect(report.status == expected)
+        #expect(runner.checks == [["-n", "/dev/disk90s2"]] + (siblingMounted ? [["-n", "-l", "/dev/disk90s2"]] : []))
+    }
+
     @Test("A standalone AES-256 image attaches only with the right passphrase and is removed only after the barrier")
     func encryptedStandaloneEndToEnd() async throws {
         let fixture = try Fixture()
@@ -637,6 +687,46 @@ struct SparseBundleBackendTests {
             lock.lock()
             if arguments.contains(where: { $0.contains(secret) }) { leakedSecret = true }
             lock.unlock()
+        }
+    }
+
+    /// The offline check always fails; the live check returns the configured status.
+    private final class IntegrityRunner: ShellCommandRunning, @unchecked Sendable {
+        private let image: URL
+        private let siblingMounted: Bool
+        private let liveStatus: Int32
+        private let lock = NSLock()
+        private var recorded: [[String]] = []
+        var checks: [[String]] { lock.withLock { recorded } }
+
+        init(image: URL, siblingMounted: Bool, liveStatus: Int32) {
+            self.image = image
+            self.siblingMounted = siblingMounted
+            self.liveStatus = liveStatus
+        }
+
+        func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
+            if executable == SparseBundleCommandSet.fsckAPFSPath {
+                lock.withLock { recorded.append(arguments) }
+                let live = arguments.contains("-l")
+                return ShellCommandResult(status: live ? liveStatus : 1, standardOutput: Data(),
+                                          standardError: Data((live ? "volume is corrupt" : "check refused").utf8), timedOut: false)
+            }
+            let plist: [String: Any]
+            if arguments == SparseBundleCommandSet.infoArguments {
+                plist = ["images": [["image-path": image.path, "system-entities": [
+                    ["dev-entry": "/dev/disk89"],
+                    ["dev-entry": "/dev/disk90s1", "volume-kind": "apfs"],
+                    ["dev-entry": "/dev/disk90s2", "volume-kind": "apfs"]
+                ]]]]
+            } else {
+                let device = try #require(arguments.last)
+                var info: [String: Any] = ["DeviceIdentifier": device, "VolumeUUID": UUID().uuidString, "FilesystemType": "apfs"]
+                if device == "disk90s1", siblingMounted { info["MountPoint"] = "/private/tmp/sibling" }
+                plist = info
+            }
+            return ShellCommandResult(status: 0, standardOutput: try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0),
+                                      standardError: Data(), timedOut: false)
         }
     }
 
