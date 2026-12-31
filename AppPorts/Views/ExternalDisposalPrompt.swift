@@ -7,7 +7,6 @@ struct ExternalDisposalPrompt: Sendable {
     private let path: URL
     private let status: String
     private let size: String?
-    private var volume: CustomVolumeDisposal?
     private let execute: @Sendable () async throws -> Void
 
     // Keep directory enumeration and portal inspection off the UI thread.
@@ -18,17 +17,9 @@ struct ExternalDisposalPrompt: Sendable {
     }
 
     static func directory(_ entry: CustomDirEntry) async throws -> Self {
-        let title = "删除外部数据并移除记录".localized
-        let status = CustomDirStatus.localized(entry.status)
-        if entry.config.isVolumeCarrier {
-            let plan = try CustomVolumeDisposal.prepare(entry.config)
-            return Self(title: title, name: entry.name, path: entry.url, status: status, size: entry.size,
-                        volume: plan) { try await plan.execute() }
-        }
         let plan = try CustomDirectoryDisposal.prepare(entry.config)
-        return Self(title: title, name: entry.name, path: entry.url, status: status, size: entry.size) {
-            try await plan.execute()
-        }
+        return Self(title: "删除外部数据并移除记录".localized, name: entry.name, path: entry.url,
+                    status: CustomDirStatus.localized(entry.status), size: entry.size) { try await plan.execute() }
     }
 
     @MainActor
@@ -74,18 +65,11 @@ struct ExternalDisposalPrompt: Sendable {
     }
 
     private func warning(confirm: @escaping () -> Void) -> WarningSheetRequest {
-        var bullets = [WarningBullet("folder", path.path), WarningBullet("link", status),
-                       WarningBullet("internaldrive", size ?? "未知大小".localized)]
-        if let volume {
-            bullets.append(WarningBullet("externaldrive", volume.record.volumeName + "\n" + volume.record.volumeUUID))
-            bullets.append(WarningBullet("folder", volume.backingPath))
-        }
-        return WarningSheetRequest(
-            title: title, intro: name, bullets: bullets,
-            detail: volume == nil ? nil : "不会将数据迁回本机；外置卷与其中全部数据将立即永久销毁，删完后没有任何备份也无法恢复。".localized,
-            acknowledgementTitle: volume == nil ? nil : "我已了解数据将被永久删除且无法恢复".localized,
-            actions: [WarningAction(volume == nil ? "移入废纸篓".localized : "永久删除".localized,
-                                    style: .destructive, requiresAcknowledgement: volume != nil, handler: confirm)]
+        WarningSheetRequest(
+            title: title, intro: name,
+            bullets: [WarningBullet("folder", path.path), WarningBullet("link", status),
+                      WarningBullet("internaldrive", size ?? "未知大小".localized)],
+            actions: [WarningAction("移入废纸篓".localized, style: .destructive, handler: confirm)]
         )
     }
 }

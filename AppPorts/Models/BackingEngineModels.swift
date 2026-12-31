@@ -206,17 +206,6 @@ struct BackingPoolRecord: Codable, Equatable, Identifiable, Sendable {
         self.healthState = healthState
     }
 
-    mutating func removeMember(_ uuid: String, logicalBytes: Int64?) {
-        let upper = uuid.uppercased()
-        guard volumeUUIDs.contains(upper) else { return }
-        volumeUUIDs.removeAll { $0 == upper }
-        if volumeUUIDs.isEmpty {
-            estimatedLogicalBytes = 0
-        } else if let logicalBytes, logicalBytes > 0 {
-            estimatedLogicalBytes = max(0, estimatedLogicalBytes - logicalBytes)
-        }
-    }
-
     func canAccept(additionalBytes: Int64, policy: PoolPolicy) -> Bool {
         volumeUUIDs.count < policy.maxVolumes
             && estimatedLogicalBytes + max(0, additionalBytes) <= policy.maxBytes

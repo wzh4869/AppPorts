@@ -462,55 +462,6 @@ struct LeftoverDataVolumeTests {
         #expect(try store.recordsForInspection().mounts.isEmpty)
     }
 
-    /// Conda install roots are app data stored with the custom type.
-    @Test("Custom volumes owned by an app stay deletable while user-configured ones need confirmation evidence",
-          arguments: ["com.anaconda.navigator", nil] as [String?])
-    func customVolumeDeletionDependsOnOwningApp(bundleIdentifier: String?) async throws {
-        let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("AppPorts-CustomLeftover-\(UUID().uuidString)", isDirectory: true)
-        let drive = root.appendingPathComponent("Drive", isDirectory: true)
-        let mount = root.appendingPathComponent("anaconda3", isDirectory: true)
-        let bundleURL = drive.appendingPathComponent("AppPorts-Conda.sparsebundle", isDirectory: true)
-        try FileManager.default.createDirectory(at: mount, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: bundleURL, withIntermediateDirectories: true)
-        try Data("info".utf8).write(to: bundleURL.appendingPathComponent("Info.plist"))
-        defer { try? FileManager.default.removeItem(at: root) }
-
-        let store = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
-        let record = ContainerMountRecord(
-            appName: "Anaconda-Navigator",
-            bundleIdentifier: bundleIdentifier,
-            dataDirType: DataDirType.custom.rawValue,
-            mountPointPath: mount.path,
-            volumeUUID: UUID().uuidString.uppercased(),
-            volumeName: "AppPorts-Conda",
-            externalRootPath: drive.path,
-            backingEngine: .sparseBundle,
-            imagePath: bundleURL.path
-        )
-        try store.upsert(record)
-        let detected = LeftoverDataVolumeService.detectLeftoverVolumes(
-            mounts: [record], transfers: [], cleanups: [], preservedMaterials: [], homeDirectory: root,
-            presence: InstalledAppPresenceSnapshot(bundleIdentifiers: [], appNames: [], workspaceLookup: { _ in nil }),
-            isMountPoint: { _ in false }, measureSizeBytes: { _, _ in nil }
-        )
-        let migrator = ContainerVolumeMigrator(store: store, isMountPoint: { _ in false }, synchronizeAgent: { _ in })
-
-        if bundleIdentifier != nil {
-            #expect(detected.map(\.record) == [record])
-            try await migrator.deleteLeftoverVolume(record: record, detectWriters: { _ in [] })
-            #expect(!FileManager.default.fileExists(atPath: bundleURL.path))
-            #expect(try store.recordsStrict().isEmpty)
-        } else {
-            #expect(detected.isEmpty)
-            await #expect(throws: ExternalDisposalError.self) {
-                try await migrator.deleteLeftoverVolume(record: record, detectWriters: { _ in [] })
-            }
-            #expect(FileManager.default.fileExists(atPath: bundleURL.path))
-            #expect(try store.recordsStrict() == [record])
-        }
-    }
-
     @Test("defaultMeasureSizeBytes never leaks host container capacity for non-mount directories")
     func measureSizeIgnoresNonMountDirectoryAndFallsBack() throws {
         let root = FileManager.default.temporaryDirectory

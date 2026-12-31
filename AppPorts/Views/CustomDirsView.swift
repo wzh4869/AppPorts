@@ -549,14 +549,10 @@ struct CustomDirsView: View {
     }
 
     private func disposalAction(for entry: CustomDirEntry) -> ((CustomDirEntry) -> Void)? {
-        if entry.config.isVolumeCarrier {
-            guard entry.status == CustomDirStatus.mounted else { return nil }
-        } else {
-            guard entry.status == CustomDirStatus.pendingRelink,
-                  pairs.contains(where: { $0.config == entry.config && $0.local.status == CustomDirStatus.missing }),
-                  managedLinks.contains(where: { $0.originalPath == entry.config.localPath && $0.destinationPath == entry.url.path }),
-                  !CustomDirRecoveryEligibility.isRetainedExternalCopy(config: entry.config, groups: transferGroups) else { return nil }
-        }
+        guard !entry.config.isVolumeCarrier, entry.status == CustomDirStatus.pendingRelink,
+              pairs.contains(where: { $0.config == entry.config && $0.local.status == CustomDirStatus.missing }),
+              managedLinks.contains(where: { $0.originalPath == entry.config.localPath && $0.destinationPath == entry.url.path }),
+              !CustomDirRecoveryEligibility.isRetainedExternalCopy(config: entry.config, groups: transferGroups) else { return nil }
         return requestExternalDisposal
     }
 
