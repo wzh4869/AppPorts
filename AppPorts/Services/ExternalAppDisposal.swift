@@ -51,6 +51,7 @@ struct ExternalAppDisposal: Sendable {
 
     func execute(store: AppTransferStore = .shared, mountStore: ContainerMountStore = .shared,
                  searchStore: AppSearchRecordStore = .shared,
+                 signatureStore: SignatureOperationStore = .init(backupDirectoryURL: CodeSigner.defaultBackupDirectoryURL),
                  runningApplications: () -> [AppRunningState.RunningApplication] = {
                      NSWorkspace.shared.runningApplications.map {
                          .init(bundleURL: $0.bundleURL, bundleIdentifier: $0.bundleIdentifier)
@@ -68,6 +69,7 @@ struct ExternalAppDisposal: Sendable {
         try target.validate()
         try DataOperationSafety(store: mountStore).requireNoOverlap(at: target.url)
         try requireNoPendingTransfer(store)
+        try requireNoPendingSignature(signatureStore)
         let records = try searchStore.records().filter { overlaps($0.externalPath) }
         // Records outlive renamed suite members and replaced drives, so they only name local
         // entries to recheck. A record from another volume may describe an offline app: keep it.
@@ -103,19 +105,31 @@ struct ExternalAppDisposal: Sendable {
         } catch {
             if receipt != nil {
                 try target.validate()
-                try protection.resume(target.url, requiringRecord: true)
+                try await Self.ignoringCancellation { [target] in
+                    try AppUpdateProtectionStore(transferStore: store).resume(target.url, requiringRecord: true)
+                }
             }
             throw error
         }
         // Trash already succeeded. A bookkeeping error cannot authorize a retry against a new app.
         do {
-            if let receipt { try protection.forget(path: receipt.path, identity: receipt.identity) }
-            if !discardedRecords.isEmpty { try searchStore.forgetDiscardedApps(discardedRecords) }
+            try await Self.ignoringCancellation {
+                if let receipt {
+                    try AppUpdateProtectionStore(transferStore: store).forget(path: receipt.path, identity: receipt.identity)
+                }
+                if !discardedRecords.isEmpty { try searchStore.forgetDiscardedApps(discardedRecords) }
+            }
         } catch {
             AppLogger.shared.logError("外部应用已移入废纸篓，清理关联记录失败", error: error,
                                       relatedURLs: [("path", target.url)])
             throw ExternalDisposalError.ledgerUpdateFailed
         }
+    }
+
+    /// Reading protection records stops in a cancelled task, which would leave the app
+    /// unlocked or its records behind. The caller waits while still holding the locks.
+    private static func ignoringCancellation(_ operation: @escaping @Sendable () throws -> Void) async throws {
+        try await Task.detached(priority: .userInitiated) { try operation() }.value
     }
 
     private static func inspectBundles(_ app: AppItem) throws -> [URL: BundleSnapshot] {
@@ -163,6 +177,28 @@ struct ExternalAppDisposal: Sendable {
             guard excluded.resolvingSymlinksInPath().path == excluded.path,
                   try AppSearchExclusionService.blockingJournal(in: excluded, affecting: [target.url]) == nil else {
                 throw ExternalDisposalError.unsafeTarget
+            }
+        }
+    }
+
+    /// Resuming, cancelling or cleaning up a signature operation needs the app at its recorded path.
+    /// Operations bound to another installation cannot finish anyway and must not block disposal.
+    private func requireNoPendingSignature(_ store: SignatureOperationStore) throws {
+        let inventory = try store.inventory()
+        for (url, bundle) in bundles {
+            if let unreadable = inventory.unreadableRecords.first(where: { $0.concerns(url, identity: bundle.identity) }) {
+                throw OperationBlockage(reason: .signatureRecordUnreadable, applicationURL: url, recordURL: unreadable.url)
+            }
+            let parent = try DataPathIdentity.capture(url.deletingLastPathComponent())
+            for stored in inventory.records where stored.phase != .abandoned {
+                let record = (try? stored.resolvingApplicationLocation()) ?? stored
+                guard record.applicationPath == url.path, parent.matchesFilesystemObject(record.applicationParentIdentity),
+                      // A committed app may since have been updated in place.
+                      [.committed, .cleaning].contains(record.phase)
+                        || [record.applicationIdentity, record.candidateIdentity].contains(where: {
+                            $0?.matchesFilesystemObject(bundle.identity) == true
+                        }) else { continue }
+                throw OperationBlockage.pendingSignature(record)
             }
         }
     }

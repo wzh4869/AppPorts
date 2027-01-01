@@ -27,11 +27,22 @@ final class ExternalAppDisposalTests: XCTestCase {
             .write(to: contents.appendingPathComponent("Info.plist"))
     }
 
+    private var signatures: SignatureOperationStore {
+        SignatureOperationStore(backupDirectoryURL: root.appendingPathComponent("signatures"))
+    }
+
     private func execute(_ plan: ExternalAppDisposal, running: Bool = false) async throws {
-        let mounts = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
-        try await plan.execute(store: transfers, mountStore: mounts, searchStore: records, runningApplications: {
+        try await execute(plan, runningApplications: {
             running ? [.init(bundleURL: self.appURL, bundleIdentifier: nil)] : []
         }, trash: { try self.fm.moveItem(at: $0.url, to: self.trash) })
+    }
+
+    private func execute(_ plan: ExternalAppDisposal,
+                         runningApplications: () -> [AppRunningState.RunningApplication] = { [] },
+                         trash: (ExternalTrashTarget) throws -> Void) async throws {
+        let mounts = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        try await plan.execute(store: transfers, mountStore: mounts, searchStore: records, signatureStore: signatures,
+                               runningApplications: runningApplications, trash: trash)
     }
 
     func testUnlinkedAppInExcludedLibraryMovesToTrashAndRetiresOnlyMatchingRecord() async throws {
@@ -116,10 +127,8 @@ final class ExternalAppDisposalTests: XCTestCase {
         let protection = AppUpdateProtectionStore(transferStore: transfers)
         defer { _ = try? protection.suspend(appURL) }
         try protection.protect(appURL)
-        let mounts = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
         do {
-            try await plan.execute(store: transfers, mountStore: mounts, searchStore: records,
-                                   runningApplications: { [] }, trash: { _ in throw CocoaError(.fileWriteNoPermission) })
+            try await execute(plan, trash: { _ in throw CocoaError(.fileWriteNoPermission) })
             XCTFail("Ignored a failed trash operation")
         } catch let error as CocoaError { XCTAssertEqual(error.code, .fileWriteNoPermission) }
         XCTAssertTrue(fm.fileExists(atPath: appURL.path))
@@ -140,10 +149,8 @@ final class ExternalAppDisposalTests: XCTestCase {
         catch AppMoverError.appIsRunning {}
         XCTAssertTrue(try protection.inventory().records.isEmpty)
 
-        let mounts = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
         do {
-            try await plan.execute(store: transfers, mountStore: mounts, searchStore: records,
-                                   runningApplications: { [] }, trash: { _ in throw CocoaError(.fileWriteNoPermission) })
+            try await execute(plan, trash: { _ in throw CocoaError(.fileWriteNoPermission) })
             XCTFail("Ignored a failed trash operation")
         } catch let error as CocoaError { XCTAssertEqual(error.code, .fileWriteNoPermission) }
         for url in locked {
@@ -185,5 +192,105 @@ final class ExternalAppDisposalTests: XCTestCase {
         try await execute(plan)
         XCTAssertFalse(fm.fileExists(atPath: appURL.path))
         XCTAssertEqual(try records.records(), [record])
+    }
+
+    func testCancellationWhileUnlockedRestoresProtection() async throws {
+        let protection = AppUpdateProtectionStore(transferStore: transfers)
+        try protection.protect(appURL)
+        defer { _ = try? protection.suspend(appURL) }
+        let plan = try ExternalAppDisposal.prepare(app, library: library, localApps: local)
+        let disposal = Task {
+            var checks = 0
+            try await execute(plan, runningApplications: {
+                checks += 1
+                if checks == 2 {
+                    XCTAssertEqual(try? self.fm.attributesOfItem(atPath: self.appURL.path)[.immutable] as? Bool, false)
+                    withUnsafeCurrentTask { $0?.cancel() }
+                }
+                return []
+            }, trash: { _ in XCTFail("Trashed a cancelled application") })
+        }
+        do { try await disposal.value; XCTFail("Ignored cancellation") }
+        catch is CancellationError {}
+        XCTAssertEqual(try fm.attributesOfItem(atPath: appURL.path)[.immutable] as? Bool, true)
+        XCTAssertEqual(try protection.inventory().records.count, 1)
+    }
+
+    func testCancellationDuringTrashStillRetiresRecords() async throws {
+        let protection = AppUpdateProtectionStore(transferStore: transfers)
+        try protection.protect(appURL)
+        try records.record(name: app.name, localURL: local.appendingPathComponent(app.name),
+                           externalURL: appURL, expectsLocalEntry: false)
+        let plan = try ExternalAppDisposal.prepare(app, library: library, localApps: local)
+        try await Task {
+            try await execute(plan, trash: {
+                withUnsafeCurrentTask { $0?.cancel() }
+                try self.fm.moveItem(at: $0.url, to: self.trash)
+            })
+        }.value
+        XCTAssertTrue(fm.fileExists(atPath: trash.path))
+        XCTAssertTrue(try protection.inventory().records.isEmpty)
+        XCTAssertTrue(try records.records().isEmpty)
+    }
+
+    private func signatureOperation(at url: URL, phase: SignatureOperationRecord.Phase,
+                                    parent: URL? = nil) throws -> SignatureOperationRecord {
+        let id = UUID()
+        return SignatureOperationRecord(
+            id: id, kind: .sign, createdAt: Date(), applicationPath: url.path,
+            applicationIdentity: try DataPathIdentity.capture(url),
+            applicationParentIdentity: try DataPathIdentity.capture(parent ?? url.deletingLastPathComponent()),
+            version: SignatureAppVersion(bundleIdentifier: "org.example.app", buildVersion: "1", shortVersion: "1"),
+            originalFingerprint: "synthetic",
+            directoryPath: url.deletingLastPathComponent().appendingPathComponent(".AppPorts-signature-" + id.uuidString).path,
+            phase: phase)
+    }
+
+    func testUnfinishedSignatureOperationBlocksDisposalUntilItEnds() async throws {
+        let plan = try ExternalAppDisposal.prepare(app, library: library, localApps: local)
+        // Cleanup after a committed signature still needs the application at its path.
+        for phase in [SignatureOperationRecord.Phase.preparing, .prepared, .switching, .committed, .cleaning, .cancelling] {
+            let record = try signatureOperation(at: appURL, phase: phase)
+            try signatures.write(record)
+            do { try await execute(plan); XCTFail("Stranded a signature operation in phase \(phase)") }
+            catch let error as OperationBlockage { XCTAssertEqual(error.blockingOperationID, record.id) }
+            XCTAssertTrue(fm.fileExists(atPath: appURL.path))
+            try signatures.remove(record)
+        }
+        try signatures.write(signatureOperation(at: appURL, phase: .abandoned))
+        try await execute(plan)
+        XCTAssertFalse(fm.fileExists(atPath: appURL.path))
+    }
+
+    func testUnfinishedSignatureOperationInsideASuiteBlocksDisposal() async throws {
+        let suite = library.appendingPathComponent("Suite")
+        let member = suite.appendingPathComponent("Child.app")
+        try createApp(at: member)
+        let item = AppItem(name: "Suite", path: suite, status: AppStatus.unlinked, containerKind: .singleAppContainer, appCount: 1)
+        let plan = try ExternalAppDisposal.prepare(item, library: library, localApps: local)
+        try signatures.write(signatureOperation(at: member, phase: .prepared))
+        do { try await execute(plan); XCTFail("Stranded a signature operation") }
+        catch is OperationBlockage {}
+        XCTAssertTrue(fm.fileExists(atPath: member.path))
+    }
+
+    /// An operation that can no longer finish must not make the app permanently undeletable.
+    func testSignatureOperationForAnotherInstallationDoesNotBlockDisposal() async throws {
+        try signatures.write(signatureOperation(at: appURL, phase: .committed, parent: local))
+        try signatures.write(signatureOperation(at: appURL, phase: .prepared))
+        try fm.moveItem(at: appURL, to: root.appendingPathComponent("Earlier.app"))
+        try createApp(at: appURL)
+        try await execute(ExternalAppDisposal.prepare(app, library: library, localApps: local))
+        XCTAssertFalse(fm.fileExists(atPath: appURL.path))
+    }
+
+    func testUnreadableSignatureRecordForTheAppBlocksDisposal() async throws {
+        let plan = try ExternalAppDisposal.prepare(app, library: library, localApps: local)
+        try fm.createDirectory(at: signatures.directoryURL, withIntermediateDirectories: true)
+        try PropertyListEncoder().encode(["applicationPath": appURL.path])
+            .write(to: signatures.directoryURL.appendingPathComponent(UUID().uuidString + ".plist"))
+        do { try await execute(plan); XCTFail("Ignored an unreadable signature record") }
+        catch let error as OperationBlockage { XCTAssertEqual(error.reason, .signatureRecordUnreadable) }
+        XCTAssertTrue(fm.fileExists(atPath: appURL.path))
     }
 }
