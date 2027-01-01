@@ -53,6 +53,6 @@ export function HomePage({ locale }: { locale: Locale }) {
       </Link>;
     })}</div></section>
     <Link href={url('macos-27')} className="upgrade-banner"><span className="upgrade-icon"><LifeBuoy size={23} /></span><div><h2>{t('准备升级 macOS 27？')}</h2><p>{t('先了解旧迁移方式的影响，以及需要完成的检查。')}</p></div><ArrowRight size={20} /></Link>
-    <footer className="site-footer"><span>© 2025–2026 shimoko.com</span><nav aria-label={t('站点信息')}><Link href={url('blog/overview')}>{t('博客')}</Link><Link href={url('sponsor')}>{t('赞助')}</Link><Link href={url('contributing')}>{t('参与贡献')}</Link><Link href={url('archive/overview')}>{t('历史功能归档')}</Link><Link href={url('privacy')}>{t('隐私政策')}</Link><Link href={url('licenses')}>{t('开源许可')}</Link></nav></footer>
+    <footer className="site-footer"><span>Copyright © 2025–2027 AppPorts Contributors</span><nav aria-label={t('站点信息')}><Link href={url('blog/overview')}>{t('博客')}</Link><Link href={url('sponsor')}>{t('赞助')}</Link><Link href={url('contributing')}>{t('参与贡献')}</Link><Link href={url('archive/overview')}>{t('历史功能归档')}</Link><Link href={url('privacy')}>{t('隐私政策')}</Link><Link href={url('licenses')}>{t('开源许可')}</Link></nav></footer>
   </main>;
 }

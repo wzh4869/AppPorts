@@ -484,7 +484,7 @@ struct AboutView: View {
 
                 Divider()
                 AboutSection(title: "版权与许可".localized) {
-                    Text(verbatim: "© 2025–2026 shimoko.com")
+                    Text(verbatim: "Copyright © 2025–2027 AppPorts Contributors")
                         .foregroundStyle(.secondary)
                     Link(destination: URL(string: "https://github.com/wzh4869/AppPorts/blob/main/LICENSE")!) {
                         Text(verbatim: "GNU General Public License v3.0")
