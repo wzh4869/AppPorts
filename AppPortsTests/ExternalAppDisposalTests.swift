@@ -74,6 +74,25 @@ final class ExternalAppDisposalTests: XCTestCase {
         XCTAssertTrue(fm.fileExists(atPath: appURL.path))
     }
 
+    func testUnlockedAppLaunchedDuringLegacyLockScanIsRefused() async throws {
+        let plan = try ExternalAppDisposal.prepare(app, library: library, localApps: local)
+        var callCount = 0
+        var trashed = false
+        do {
+            try await execute(plan, runningApplications: {
+                callCount += 1
+                return callCount == 2 ? [.init(bundleURL: self.appURL, bundleIdentifier: nil)] : []
+            }, trash: { _ in
+                trashed = true
+                XCTFail("Trashed an application launched during legacy-lock traversal")
+            })
+            XCTFail("Allowed an application launched during legacy-lock traversal")
+        } catch AppMoverError.appIsRunning {}
+        XCTAssertEqual(callCount, 2)
+        XCTAssertFalse(trashed)
+        XCTAssertTrue(fm.fileExists(atPath: appURL.path))
+    }
+
     func testFileReplacementAndOutOfLibraryTargetsAreRefused() async throws {
         XCTAssertThrowsError(try ExternalAppDisposal.prepare(app, library: local, localApps: local))
         let plan = try ExternalAppDisposal.prepare(app, library: library, localApps: local)

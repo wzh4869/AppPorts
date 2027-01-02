@@ -99,8 +99,8 @@ struct ExternalAppDisposal: Sendable {
         do {
             if let receipt {
                 try protection.suspendForExchange(receipt, at: target.url)
-                try recheck()
             }
+            try recheck()
             try trash(target)
         } catch {
             if receipt != nil {
