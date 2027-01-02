@@ -83,7 +83,12 @@ enum FinderSyncCandidateFilter {
         }
 
         if standardizedURL.pathExtension.lowercased() == "app" {
-            guard isDirectory(standardizedURL, fileManager: fileManager) else { return false }
+            // Inside a sandboxed / TCC-restricted Finder Sync extension, metadata probes may fail
+            // with EPERM and Finder passes `.app` URLs without a trailing slash (`hasDirectoryPath == false`).
+            // Only reject when we can positively confirm the target is not a directory.
+            if let isDir = knownDirectoryStatus(standardizedURL, fileManager: fileManager) {
+                guard isDir else { return false }
+            }
             guard !isMigratedAppPortal(standardizedURL, fileManager: fileManager) else { return false }
             guard !isLocalOnlyApp(standardizedURL) else { return false }
             if fileManager.isReadableFile(atPath: standardizedURL.path),
@@ -218,7 +223,7 @@ enum FinderSyncCandidateFilter {
         return plist
     }
 
-    private static func isDirectory(_ url: URL, fileManager: FileManager) -> Bool {
+    private static func knownDirectoryStatus(_ url: URL, fileManager: FileManager) -> Bool? {
         if let attrs = try? fileManager.attributesOfItem(atPath: url.path),
            let type = attrs[.type] as? FileAttributeType {
             return type == .typeDirectory
@@ -230,6 +235,13 @@ enum FinderSyncCandidateFilter {
         var isDir: ObjCBool = false
         if fileManager.fileExists(atPath: url.path, isDirectory: &isDir) {
             return isDir.boolValue
+        }
+        return nil
+    }
+
+    private static func isDirectory(_ url: URL, fileManager: FileManager) -> Bool {
+        if let known = knownDirectoryStatus(url, fileManager: fileManager) {
+            return known
         }
         return url.hasDirectoryPath
     }

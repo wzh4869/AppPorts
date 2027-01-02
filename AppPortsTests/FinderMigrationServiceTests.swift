@@ -528,5 +528,19 @@ final class FinderMigrationServiceTests: XCTestCase {
             fileManager: fm
         )
         XCTAssertTrue(filteredDisallowed.isEmpty, "Expected empty but got: \(filteredDisallowed.map(\.path))")
+
+        // Regular file with `.app` extension is rejected when readable, while an unreadable `.app`
+        // (simulating sandbox/TCC denial where `hasDirectoryPath == false`) falls back to allowed so
+        // the top-level Finder Sync item is not dropped before main-app validation.
+        let fakeRegularAppFile = root.appendingPathComponent("NotAnApp.app")
+        try Data("plain".utf8).write(to: fakeRegularAppFile)
+        XCTAssertFalse(
+            FinderSyncCandidateFilter.isSupportedCandidate(fakeRegularAppFile, homeURL: fakeHome, fileManager: fm)
+        )
+        let unreadableApp = root.appendingPathComponent("UnreadableBySandbox.app")
+        XCTAssertFalse(unreadableApp.hasDirectoryPath)
+        XCTAssertTrue(
+            FinderSyncCandidateFilter.isSupportedCandidate(unreadableApp, homeURL: fakeHome, fileManager: fm)
+        )
     }
 }

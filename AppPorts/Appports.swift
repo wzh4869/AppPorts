@@ -165,7 +165,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         MigrationNotificationService.shared.refreshAuthorizationStatus()
         OfflineLaunchReconnectMonitor.shared.start()
         if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
-            NSApp.servicesProvider = FinderMigrationServiceProvider.shared
+            // 通知系统刷新动态服务缓存，确保旧版升级后移除已废弃的 NSServices 二级菜单项。
             NSUpdateDynamicServices()
             if let coldStartRecord = OfflineLaunchStore.shared.consumeLatestOpenRequest() {
                 PendingOfflineDriveFocusStore.shared.enqueue(coldStartRecord)
