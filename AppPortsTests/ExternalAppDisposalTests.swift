@@ -871,4 +871,129 @@ final class ExternalAppDisposalTests: XCTestCase {
         XCTAssertEqual(symPlan.localPortalSizes[symLocal.standardizedFileURL.path], 0)
         XCTAssertEqual(symPlan.totalLocalPortalBytes, 0)
     }
+
+    func testResolveOwningLibrarySupportsSameVolumeLegacyLocationsAndRejectsUnrelatedPaths() throws {
+        let volA = root.appendingPathComponent("VolA", isDirectory: true)
+        let volB = root.appendingPathComponent("VolB", isDirectory: true)
+        let activeDrive = volA.appendingPathComponent("appdisks", isDirectory: true)
+        let directApp = AppSearchExclusionService.library(in: activeDrive).appendingPathComponent("Direct.app", isDirectory: true)
+        let rootExcludedApp = AppSearchExclusionService.library(in: volA).appendingPathComponent("OpenNavo.app", isDirectory: true)
+        let rootAppsDirApp = volA.appendingPathComponent("Applications/RootApp.app", isDirectory: true)
+        let rootDirectApp = volA.appendingPathComponent("RootDirect.app", isDirectory: true)
+        let legacySubLibrary = volA.appendingPathComponent("old_apps", isDirectory: true)
+        let legacySubApp = AppSearchExclusionService.library(in: legacySubLibrary).appendingPathComponent("LegacySub.app", isDirectory: true)
+        let randomDirApp = volA.appendingPathComponent("RandomFolder/Random.app", isDirectory: true)
+        let foreignVolApp = AppSearchExclusionService.library(in: volB).appendingPathComponent("Foreign.app", isDirectory: true)
+        let symlinkParent = volA.appendingPathComponent("SymlinkHost", isDirectory: true)
+        let symlinkExcluded = AppSearchExclusionService.library(in: symlinkParent)
+        let symlinkedApp = symlinkExcluded.appendingPathComponent("OpenNavo.app", isDirectory: true)
+
+        for appDir in [directApp, rootExcludedApp, rootAppsDirApp, rootDirectApp, legacySubApp, randomDirApp, foreignVolApp] {
+            try createApp(at: appDir)
+        }
+        try fm.createDirectory(at: symlinkParent, withIntermediateDirectories: true)
+        try fm.createSymbolicLink(at: symlinkExcluded, withDestinationURL: AppSearchExclusionService.library(in: volA))
+
+        let resolver: (URL) -> URL? = { url in
+            let path = url.standardizedFileURL.path
+            if path == volA.path || path.hasPrefix(volA.path + "/") { return volA }
+            if path == volB.path || path.hasPrefix(volB.path + "/") { return volB }
+            return nil
+        }
+
+        // 1. Direct match on the registered subdirectory library.
+        XCTAssertEqual(
+            ExternalAppDisposal.resolveOwningLibrary(
+                for: AppItem(name: "Direct.app", path: directApp, status: AppStatus.linked),
+                activeDrive: activeDrive,
+                registeredDrives: [activeDrive],
+                volumeRootResolver: resolver
+            )?.path,
+            activeDrive.standardizedFileURL.path
+        )
+
+        // 2. Legacy app under <volumeRoot>/AppPorts.noindex when registered drive moved to a subdirectory.
+        let rootExcludedItem = AppItem(name: "OpenNavo.app", path: rootExcludedApp, status: AppStatus.linked)
+        let resolvedRootLibrary = ExternalAppDisposal.resolveOwningLibrary(
+            for: rootExcludedItem,
+            activeDrive: activeDrive,
+            registeredDrives: [activeDrive],
+            volumeRootResolver: resolver
+        )
+        XCTAssertEqual(resolvedRootLibrary?.path, volA.standardizedFileURL.path)
+
+        let stubLocal = local.appendingPathComponent("OpenNavo.app", isDirectory: true)
+        try createStubPortal(at: stubLocal, pointingTo: rootExcludedApp)
+        let linkedDisposal = try ExternalAppDisposal.prepareLinked(
+            rootExcludedItem,
+            library: try XCTUnwrap(resolvedRootLibrary),
+            localApps: local,
+            searchStore: records
+        )
+        XCTAssertEqual(linkedDisposal.localPortalURLs.map(\.path), [stubLocal.standardizedFileURL.path])
+
+        // 3. Volume root Applications and volume root direct bundles on the same volume.
+        XCTAssertEqual(
+            ExternalAppDisposal.resolveOwningLibrary(
+                for: AppItem(name: "RootApp.app", path: rootAppsDirApp, status: AppStatus.linked),
+                activeDrive: activeDrive,
+                registeredDrives: [activeDrive],
+                volumeRootResolver: resolver
+            )?.path,
+            volA.standardizedFileURL.path
+        )
+        XCTAssertEqual(
+            ExternalAppDisposal.resolveOwningLibrary(
+                for: AppItem(name: "RootDirect.app", path: rootDirectApp, status: AppStatus.linked),
+                activeDrive: activeDrive,
+                registeredDrives: [activeDrive],
+                volumeRootResolver: resolver
+            )?.path,
+            volA.standardizedFileURL.path
+        )
+
+        // 4. Legacy sibling subdirectory `AppPorts.noindex` library on the same volume.
+        let legacySubItem = AppItem(name: "LegacySub.app", path: legacySubApp, status: AppStatus.linked)
+        let resolvedLegacySub = ExternalAppDisposal.resolveOwningLibrary(
+            for: legacySubItem,
+            activeDrive: activeDrive,
+            registeredDrives: [activeDrive],
+            volumeRootResolver: resolver
+        )
+        XCTAssertEqual(resolvedLegacySub?.path, legacySubLibrary.standardizedFileURL.path)
+
+        // 5. Reject arbitrary subdirectories, unregistered volumes, symlinked AppPorts.noindex, and non-/Volumes fallback.
+        XCTAssertNil(
+            ExternalAppDisposal.resolveOwningLibrary(
+                for: AppItem(name: "Random.app", path: randomDirApp, status: AppStatus.linked),
+                activeDrive: activeDrive,
+                registeredDrives: [activeDrive],
+                volumeRootResolver: resolver
+            )
+        )
+        XCTAssertNil(
+            ExternalAppDisposal.resolveOwningLibrary(
+                for: AppItem(name: "Foreign.app", path: foreignVolApp, status: AppStatus.linked),
+                activeDrive: activeDrive,
+                registeredDrives: [activeDrive],
+                volumeRootResolver: resolver
+            )
+        )
+        XCTAssertNil(
+            ExternalAppDisposal.resolveOwningLibrary(
+                for: AppItem(name: "OpenNavo.app", path: symlinkedApp, status: AppStatus.linked),
+                activeDrive: activeDrive,
+                registeredDrives: [activeDrive],
+                volumeRootResolver: resolver
+            )
+        )
+        // Default resolver refuses fallback outside /Volumes/<Name>.
+        XCTAssertNil(
+            ExternalAppDisposal.resolveOwningLibrary(
+                for: rootExcludedItem,
+                activeDrive: activeDrive,
+                registeredDrives: [activeDrive]
+            )
+        )
+    }
 }

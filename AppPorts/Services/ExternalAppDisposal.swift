@@ -89,6 +89,89 @@ struct ExternalAppDisposal: Sendable {
         return library
     }
 
+    /// Resolves the owning external library root for a linked app target.
+    ///
+    /// `ExternalDriveRegistry` deduplicates drives per physical volume, so switching the active
+    /// library directory on a volume (e.g. `/Volumes/hano` → `/Volumes/hano/appdisks`) replaces the
+    /// previous path in the registry even while existing portals still point to bundles in the old
+    /// location on that same mounted volume.
+    static func resolveOwningLibrary(
+        for app: AppItem,
+        activeDrive: URL?,
+        registeredDrives: [URL],
+        volumeRootResolver: (URL) -> URL? = { url in
+            ExternalDriveRegistry.externalVolumeRoot(from: url.path)
+                .map { URL(fileURLWithPath: $0, isDirectory: true) }
+        }
+    ) -> URL? {
+        let candidates = ([activeDrive].compactMap { $0 }) + registeredDrives
+        let parentURL = app.path.deletingLastPathComponent().standardizedFileURL
+        let parentPath = parentURL.path
+
+        func matchesLibrary(_ drive: URL) -> Bool {
+            let stdDrive = drive.standardizedFileURL
+            let allowed = [
+                stdDrive.path,
+                AppSearchExclusionService.library(in: stdDrive).standardizedFileURL.path,
+                stdDrive.appendingPathComponent("Applications").standardizedFileURL.path
+            ]
+            if allowed.contains(parentPath) {
+                return true
+            }
+            if app.isMASExternal,
+               AppMigrationService.isMASExternalInstallSupported,
+               parentPath == AppMigrationService.masApplicationsURL(for: stdDrive).standardizedFileURL.path {
+                return true
+            }
+            return false
+        }
+
+        // 1. Direct match against active or registered library directories.
+        for drive in candidates where matchesLibrary(drive) {
+            return drive.standardizedFileURL
+        }
+
+        // 2. Same-volume fallback for legacy locations (volume root or a legacy `AppPorts.noindex`
+        // library directory) on the exact same mounted physical volume as a registered drive.
+        guard let appVolumeRoot = volumeRootResolver(parentURL)?.standardizedFileURL,
+              let parentDevice = directoryDevice(at: parentURL) else {
+            return nil
+        }
+        let hasSameVolumeDrive = candidates.contains { drive in
+            let stdDrive = drive.standardizedFileURL
+            guard volumeRootResolver(stdDrive)?.standardizedFileURL.path == appVolumeRoot.path,
+                  let driveDevice = directoryDevice(at: stdDrive) else {
+                return false
+            }
+            return driveDevice == parentDevice
+        }
+        guard hasSameVolumeDrive else {
+            return nil
+        }
+
+        if matchesLibrary(appVolumeRoot),
+           directoryDevice(at: appVolumeRoot) == parentDevice {
+            return appVolumeRoot
+        }
+
+        if parentURL.lastPathComponent == AppSearchExclusionService.libraryName {
+            let legacyLibrary = parentURL.deletingLastPathComponent().standardizedFileURL
+            let volumePrefix = appVolumeRoot.path.hasSuffix("/") ? appVolumeRoot.path : appVolumeRoot.path + "/"
+            if legacyLibrary.path.hasPrefix(volumePrefix),
+               directoryDevice(at: legacyLibrary) == parentDevice {
+                return legacyLibrary
+            }
+        }
+
+        return nil
+    }
+
+    private static func directoryDevice(at url: URL) -> UInt64? {
+        var info = stat()
+        guard lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { return nil }
+        return UInt64(UInt32(bitPattern: info.st_dev))
+    }
+
     static func prepare(_ app: AppItem, library: URL, localApps: URL,
                         additionalLocalApps: [URL] = []) throws -> Self {
         let localRoots = normalizedLocalRoots(localApps: localApps, additionalLocalApps: additionalLocalApps)

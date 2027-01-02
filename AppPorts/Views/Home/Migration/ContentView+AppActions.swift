@@ -142,8 +142,12 @@ extension ContentView {
                 showProgress = false
                 state.finish(token, publishRecordsChange: false)
             }
+            var preflightReason: String?
+            var resolvedTargetURL: URL?
+            var resolvedLibraryForLog: URL?
             do {
                 guard isVisible && mainTab == .apps && activeJob(for: app) == nil else {
+                    preflightReason = "view_or_job_unavailable"
                     throw ExternalDisposalError.unsafeTarget
                 }
 
@@ -176,16 +180,24 @@ extension ContentView {
                             synthetic.bundleURL = app.usesFolderOperation ? nil : externalURL
                             targetApp = synthetic
                         } else {
+                            preflightReason = "unresolved_linked_target"
                             throw ExternalDisposalError.unsafeTarget
                         }
                     } else {
                         targetApp = app
                     }
-                    guard let library = Self.resolveOwningLibrary(
+                    resolvedTargetURL = targetApp.path
+                    guard let library = ExternalAppDisposal.resolveOwningLibrary(
                         for: targetApp,
                         activeDrive: activeDrive,
                         registeredDrives: registeredDrives
-                    ), !diskEjection.suppressesVolumeAccess(at: library) else {
+                    ) else {
+                        preflightReason = "no_owning_library"
+                        throw ExternalDisposalError.unsafeTarget
+                    }
+                    resolvedLibraryForLog = library
+                    guard !diskEjection.suppressesVolumeAccess(at: library) else {
+                        preflightReason = "volume_access_suppressed"
                         throw ExternalDisposalError.unsafeTarget
                     }
                     resolvedLibrary = library
@@ -199,8 +211,13 @@ extension ContentView {
                         )
                     }.value
                 } else if !fromLocalPane && app.status == AppStatus.unlinked {
-                    guard let library = activeDrive,
-                          !diskEjection.suppressesVolumeAccess(at: library) else {
+                    guard let library = activeDrive else {
+                        preflightReason = "no_active_drive"
+                        throw ExternalDisposalError.unsafeTarget
+                    }
+                    resolvedLibraryForLog = library
+                    guard !diskEjection.suppressesVolumeAccess(at: library) else {
+                        preflightReason = "volume_access_suppressed"
                         throw ExternalDisposalError.unsafeTarget
                     }
                     resolvedLibrary = library
@@ -214,6 +231,7 @@ extension ContentView {
                         )
                     }.value
                 } else {
+                    preflightReason = "unsupported_status_or_pane"
                     throw ExternalDisposalError.unsafeTarget
                 }
 
@@ -240,36 +258,23 @@ extension ContentView {
                     }
                 )
             } catch {
-                AppLogger.shared.logError("应用清理预检失败", error: error)
+                var relatedURLs: [(String, URL)] = [("app", app.path)]
+                if let resolvedTargetURL { relatedURLs.append(("resolved_target", resolvedTargetURL)) }
+                if let resolvedLibraryForLog { relatedURLs.append(("resolved_library", resolvedLibraryForLog)) }
+                if let activeDrive { relatedURLs.append(("active_drive", activeDrive)) }
+                AppLogger.shared.logError(
+                    "应用清理预检失败",
+                    error: error,
+                    context: [
+                        ("status", app.status),
+                        ("from_local_pane", fromLocalPane ? "true" : "false"),
+                        ("reason", preflightReason)
+                    ],
+                    relatedURLs: relatedURLs
+                )
                 showError(title: "操作失败".localized, message: error.localizedDescription)
             }
         }
-    }
-
-    private nonisolated static func resolveOwningLibrary(
-        for app: AppItem,
-        activeDrive: URL?,
-        registeredDrives: [URL]
-    ) -> URL? {
-        let candidates = ([activeDrive].compactMap { $0 }) + registeredDrives
-        let parentPath = app.path.deletingLastPathComponent().standardizedFileURL.path
-        for drive in candidates {
-            let stdDrive = drive.standardizedFileURL
-            let allowed = [
-                stdDrive.path,
-                AppSearchExclusionService.library(in: stdDrive).standardizedFileURL.path,
-                stdDrive.appendingPathComponent("Applications").standardizedFileURL.path
-            ]
-            if allowed.contains(parentPath) {
-                return stdDrive
-            }
-            if app.isMASExternal,
-               AppMigrationService.isMASExternalInstallSupported,
-               parentPath == AppMigrationService.masApplicationsURL(for: stdDrive).standardizedFileURL.path {
-                return stdDrive
-            }
-        }
-        return nil
     }
 
     @MainActor
