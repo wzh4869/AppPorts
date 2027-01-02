@@ -1818,6 +1818,39 @@ struct AppMigrationService {
         localPortalKind(at: localURL) != nil
     }
 
+    func isManagedPortal(at localURL: URL, linkedTo externalURL: URL) -> Bool {
+        localPortalKind(at: localURL, linkedTo: externalURL) != nil
+    }
+
+    func isFolderMirrorPortal(at localURL: URL, linkedTo externalURL: URL) -> Bool {
+        localPortalKind(at: localURL, linkedTo: externalURL) == .folderMirror
+    }
+
+    func verifyManagedFolderMirrorForDisposal(at localFolder: URL, externalFolder: URL) throws {
+        try requireOnlyManagedFolderEntries(at: localFolder, externalFolder: externalFolder)
+    }
+
+    func resolveLinkedExternalURL(for localApp: AppItem) -> URL? {
+        let localPath = localApp.path.standardizedFileURL
+        if localApp.usesFolderOperation {
+            let resolved = (folderMirrorExternalURL(at: localPath) ?? resolveSymlinkDestination(at: localPath))?.standardizedFileURL
+            guard let resolved, resolved.path != localPath.path else { return nil }
+            return resolved
+        }
+        let candidate: URL?
+        if let first = AppPortalMaintenance.entries(at: localPath).first {
+            candidate = first.externalURL
+        } else if let hybrid = Self.hybridPortalExternalURL(at: localPath, fileManager: fileManager) {
+            candidate = hybrid
+        } else if let link = resolveSymlinkDestination(at: localPath) {
+            candidate = link
+        } else {
+            candidate = try? CodeSigner.resolveAppURL(at: localPath)
+        }
+        guard let resolved = candidate?.standardizedFileURL, resolved.path != localPath.path else { return nil }
+        return resolved
+    }
+
     private func localPortalKind(at localURL: URL) -> LocalPortalKind? {
         if let rootDestination = resolveSymlinkDestination(at: localURL) {
             return localPortalKind(at: localURL, linkedTo: rootDestination)

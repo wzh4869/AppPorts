@@ -60,13 +60,14 @@ struct KnownDotFolder: Sendable {
     }
 }
 
-struct AppMatchProfile {
+struct AppMatchProfile: Sendable, Equatable {
     let exactLowerNames: Set<String>
     let levelOnePrefixNames: [String]
     let reverseDNSPrefixes: [String]
     let vendorNames: Set<String>
     let vendorScopedProductNames: [String]
     let entitledGroupContainers: Set<String>
+    var channelExactBundleNames: Set<String> = []
 }
 
 struct AppDataSearchConfig {

@@ -212,6 +212,20 @@ struct HomebrewCaskRouting {
         try forget(record)
     }
 
+    /// Cleans up Homebrew Cask routing after the linked app and local portal have been trashed.
+    @discardableResult
+    func forgetAfterDisposal(local: URL, external: URL) throws -> Bool {
+        guard let record = try savedRegistration(local: local),
+              record.external.path == external.path else { return false }
+        try verifiedRoom(record)
+        if try AppTransferStore.exists(record.cask) {
+            guard let installation = try HomebrewCaskInstallation.load(record.cask) else { throw CocoaError(.fileReadCorruptFile) }
+            try installation.redirect(original: record.originalTarget, routed: record.routed, originalExplicit: record.originalExplicit, restoring: true)
+        }
+        try forget(record)
+        return true
+    }
+
     /// The missing bundle alone proves nothing on a removable disk. Only recycle a
     /// signed AppPorts entry after independently observing both removals on their original volumes.
     func retireUninstalled(_ record: Registration) throws -> Bool {

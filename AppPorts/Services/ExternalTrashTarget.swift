@@ -16,7 +16,7 @@ enum ExternalDisposalError: LocalizedError {
 }
 
 /// Bind a confirmation to the real directory and its ancestry, including the library itself.
-struct ExternalTrashTarget: Sendable {
+struct ExternalTrashTarget: Sendable, Equatable {
     let url: URL
     private let parentIdentities: [DataPathIdentity]
     private let identity: DataPathIdentity

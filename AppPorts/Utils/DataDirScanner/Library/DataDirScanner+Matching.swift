@@ -64,19 +64,72 @@ extension DataDirScanner {
         "byhost", "crashreporter", "clouddocs", "diagnosticreports", "temporaryitems"
     ]
 
+    static let releaseChannelSuffixTerms: [String] = [
+        "nightly", "beta", "alpha", "dev", "canary", "preview",
+        "insider", "edge", "stable", "release", "rc", "lts"
+    ]
+
+    static let commonUnqualifiedAppNames: Set<String> = [
+        "app", "application", "browser", "calendar", "camera", "chat", "clean", "cleaner",
+        "client", "clock", "code", "console", "contacts", "desktop", "editor", "files",
+        "finder", "game", "games", "helper", "home", "launcher", "mail", "maps", "messages",
+        "music", "news", "notes", "photos", "player", "preview", "reader", "reminders",
+        "safari", "search", "settings", "shortcuts", "stocks", "studio", "system", "terminal",
+        "text", "tools", "updater", "utility", "video", "weather", "work", "electron"
+    ]
+
     func buildMatchProfile(
         bundleID: String?,
         appName: String,
+        bundleShortName: String? = nil,
         entitledGroups: [String] = []
+    ) -> AppMatchProfile {
+        Self.buildMatchProfile(
+            bundleID: bundleID,
+            appName: appName,
+            bundleShortName: bundleShortName,
+            entitledGroups: entitledGroups,
+            includeExtendedVariants: false
+        )
+    }
+
+    /// Pure, reusable profile builder shared by migration scanning and external-app remnant discovery.
+    /// `includeExtendedVariants` enables hyphen/underscore, CFBundleName-backed numbered bases,
+    /// camelCase bundle-leaf extensions, and explicit `bundleID.<channel>` leaf candidates.
+    static func buildMatchProfile(
+        bundleID: String?,
+        appName: String,
+        bundleShortName: String? = nil,
+        entitledGroups: [String] = [],
+        includeExtendedVariants: Bool = true
     ) -> AppMatchProfile {
         var exactLowerNames = Set<String>()
         var levelOnePrefixNames: [String] = []
         var reverseDNSPrefixes: [String] = []
         var vendorNames = Set<String>()
         var vendorScopedProductNames: [String] = []
+        var channelExactBundleNames = Set<String>()
 
         let cleanedAppName = appName.trimmingCharacters(in: .whitespacesAndNewlines)
-        let strippedVariants = strippedNameVariants(for: cleanedAppName)
+        var strippedVariants = strippedNameVariants(for: cleanedAppName)
+
+        if includeExtendedVariants,
+           let bundleShortName = bundleShortName?.trimmingCharacters(in: .whitespacesAndNewlines),
+           !bundleShortName.isEmpty,
+           let numberedBase = validatedNumberedBaseName(appName: cleanedAppName, bundleShortName: bundleShortName) {
+            strippedVariants.append(numberedBase)
+        }
+
+        if includeExtendedVariants,
+           cleanedAppName.count > 3,
+           cleanedAppName.contains(where: \.isWhitespace) {
+            let nospace = cleanedAppName.split(whereSeparator: \.isWhitespace).joined()
+            let hyphen = cleanedAppName.split(whereSeparator: \.isWhitespace).joined(separator: "-")
+            let underscore = cleanedAppName.split(whereSeparator: \.isWhitespace).joined(separator: "_")
+            for variant in [nospace, hyphen, underscore] where !variant.isEmpty {
+                exactLowerNames.insert(variant.lowercased())
+            }
+        }
 
         for variant in strippedVariants {
             let lowerVariant = variant.lowercased()
@@ -85,7 +138,7 @@ extension DataDirScanner {
             if !compact.isEmpty {
                 exactLowerNames.insert(compact)
             }
-            if lowerVariant.count >= 2 && !Self.genericMatchTerms.contains(lowerVariant) {
+            if lowerVariant.count >= 2 && !genericMatchTerms.contains(lowerVariant) {
                 levelOnePrefixNames.append(lowerVariant)
             }
         }
@@ -101,6 +154,15 @@ extension DataDirScanner {
             let lowerBundleID = validBundleID.lowercased()
             exactLowerNames.insert(lowerBundleID)
             reverseDNSPrefixes.append(lowerBundleID)
+
+            if includeExtendedVariants, isValidReverseDNSBundleID(validBundleID) {
+                for channel in releaseChannelSuffixTerms {
+                    channelExactBundleNames.insert("\(lowerBundleID).\(channel)")
+                }
+                for derived in camelCaseBundleLeafVariants(bundleID: validBundleID, appName: cleanedAppName) {
+                    exactLowerNames.insert(derived.lowercased())
+                }
+            }
 
             switch lowerBundleID {
             case "com.microsoft.vscode":
@@ -120,8 +182,8 @@ extension DataDirScanner {
             if components.count >= 3 {
                 let candidateVendor = components[1].lowercased()
                 if candidateVendor.count >= 3,
-                   !Self.hostedPlatformVendors.contains(candidateVendor),
-                   !Self.genericMatchTerms.contains(candidateVendor) {
+                   !hostedPlatformVendors.contains(candidateVendor),
+                   !genericMatchTerms.contains(candidateVendor) {
                     vendorNames.insert(candidateVendor)
                 }
             }
@@ -129,11 +191,11 @@ extension DataDirScanner {
             var trimmedComponents = components
             while trimmedComponents.count >= 3,
                   let last = trimmedComponents.last?.lowercased(),
-                  Self.stripBundleSuffixTerms.contains(last) {
+                  stripBundleSuffixTerms.contains(last) {
                 let candidateBase = trimmedComponents.dropLast()
                 let newLast = candidateBase.last?.lowercased() ?? ""
-                guard !Self.genericVendorTerms.contains(newLast),
-                      !Self.genericMatchTerms.contains(newLast) else {
+                guard !genericVendorTerms.contains(newLast),
+                      !genericMatchTerms.contains(newLast) else {
                     break
                 }
                 trimmedComponents = Array(candidateBase)
@@ -145,8 +207,8 @@ extension DataDirScanner {
 
             if let rawProduct = trimmedComponents.last, !rawProduct.isEmpty {
                 let lowerProduct = rawProduct.lowercased()
-                if !Self.genericVendorTerms.contains(lowerProduct),
-                   !Self.genericMatchTerms.contains(lowerProduct) {
+                if !genericVendorTerms.contains(lowerProduct),
+                   !genericMatchTerms.contains(lowerProduct) {
                     if !vendorNames.isEmpty {
                         vendorScopedProductNames.append(rawProduct)
                     }
@@ -163,7 +225,7 @@ extension DataDirScanner {
         let words = cleanedAppName.split(whereSeparator: \.isWhitespace).map(String.init)
         if words.count >= 2 {
             let firstWordLower = words[0].lowercased()
-            if vendorNames.contains(firstWordLower) || Self.knownMultiAppVendors.contains(firstWordLower) {
+            if vendorNames.contains(firstWordLower) || knownMultiAppVendors.contains(firstWordLower) {
                 vendorNames.insert(firstWordLower)
                 let remainder = words.dropFirst().joined(separator: " ")
                 for variant in strippedNameVariants(for: remainder) {
@@ -188,11 +250,73 @@ extension DataDirScanner {
             reverseDNSPrefixes: deduplicate(strings: reverseDNSPrefixes),
             vendorNames: vendorNames,
             vendorScopedProductNames: deduplicate(strings: vendorScopedProductNames),
-            entitledGroupContainers: entitledGroupSet
+            entitledGroupContainers: entitledGroupSet,
+            channelExactBundleNames: channelExactBundleNames
         )
     }
 
-    func strippedNameVariants(for appName: String) -> [String] {
+    static func isValidReverseDNSBundleID(_ raw: String) -> Bool {
+        guard !raw.isEmpty,
+              !raw.lowercased().hasSuffix(".appports.stub"),
+              !raw.contains(".."),
+              !raw.contains("/"),
+              !raw.contains("\\") else { return false }
+        let pattern = #"^[A-Za-z0-9-]+(\.[A-Za-z0-9_-]+)+$"#
+        return raw.range(of: pattern, options: .regularExpression) != nil
+    }
+
+    static func isCommonAppName(_ raw: String) -> Bool {
+        let lower = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return lower.isEmpty || commonUnqualifiedAppNames.contains(lower) || genericMatchTerms.contains(lower)
+    }
+
+    /// Drops a trailing release number only when the bundle's own `CFBundleName` confirms the base name.
+    static func validatedNumberedBaseName(appName: String, bundleShortName: String) -> String? {
+        guard let range = appName.range(of: #"^(.+?)\s+[0-9]+$"#, options: .regularExpression) else {
+            return nil
+        }
+        let matched = String(appName[range])
+        let parts = matched.split(whereSeparator: \.isWhitespace)
+        guard parts.count >= 2 else { return nil }
+        let base = parts.dropLast().joined(separator: " ")
+        guard base.count >= 2, base == bundleShortName, !isCommonAppName(base) else { return nil }
+        return base
+    }
+
+    /// Derives folder names when a bundle ID leaf extends the no-space display name at a word boundary
+    /// (for example `one.ayugram.AyuGramDesktop` + `AyuGram` -> `AyuGramDesktop`, `AyuGram Desktop`).
+    static func camelCaseBundleLeafVariants(bundleID: String, appName: String) -> [String] {
+        guard appName.count >= 3,
+              isValidReverseDNSBundleID(bundleID),
+              let leaf = bundleID.split(separator: ".").last.map(String.init),
+              leaf.count >= 8,
+              leaf != appName,
+              leaf.range(of: #"[a-z][A-Z]"#, options: .regularExpression) != nil else {
+            return []
+        }
+        let appNoSpace = appName.split(whereSeparator: \.isWhitespace).joined()
+        guard appNoSpace.count >= 3 else { return [] }
+        let leafLower = leaf.lowercased()
+        let noSpaceLower = appNoSpace.lowercased()
+        guard leafLower.hasPrefix(noSpaceLower), leaf.count > appNoSpace.count else { return [] }
+        let restStart = leaf.index(leaf.startIndex, offsetBy: appNoSpace.count)
+        let rest = String(leaf[restStart...])
+        guard let firstRest = rest.first, firstRest.isUppercase || firstRest.isNumber else { return [] }
+        var spacedRest = rest.replacingOccurrences(
+            of: #"([A-Z]+)([A-Z][a-z])"#,
+            with: "$1 $2",
+            options: .regularExpression
+        )
+        spacedRest = spacedRest.replacingOccurrences(
+            of: #"([a-z0-9])([A-Z])"#,
+            with: "$1 $2",
+            options: .regularExpression
+        )
+        let variants = [leaf, "\(appName) \(spacedRest)"]
+        return variants.filter { $0 != appName }
+    }
+
+    static func strippedNameVariants(for appName: String) -> [String] {
         var variants = Set<String>()
         let trimmed = appName.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
@@ -220,9 +344,13 @@ extension DataDirScanner {
         return variants.filter { !$0.isEmpty }
     }
 
+    func strippedNameVariants(for appName: String) -> [String] {
+        Self.strippedNameVariants(for: appName)
+    }
+
     /// 剥离应用名末尾带分隔符（`_`/`-`/空白）的纯平台或打包后缀（如 `JX3_Client` → `jx3`），
     /// 仅用于与 `bundleID` 末段产品词交叉印证精确同名目录，不参与单边前缀扩散。
-    func packagingSuffixStrippedLowerBases(for variants: [String]) -> Set<String> {
+    static func packagingSuffixStrippedLowerBases(for variants: [String]) -> Set<String> {
         let trimChars = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: "_-"))
         var bases = Set<String>()
         for variant in variants {
@@ -230,7 +358,7 @@ extension DataDirScanner {
             var strippedAny = false
             while let sep = current.lastIndex(where: { $0 == "_" || $0 == "-" || $0.isWhitespace }) {
                 let suffix = current[current.index(after: sep)...].trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                guard Self.stripBundleSuffixTerms.contains(suffix) else { break }
+                guard stripBundleSuffixTerms.contains(suffix) else { break }
                 let prefix = current[..<sep].trimmingCharacters(in: trimChars)
                 guard !prefix.isEmpty else { break }
                 current = prefix
@@ -245,13 +373,21 @@ extension DataDirScanner {
         return bases
     }
 
-    func compactName(_ rawName: String) -> String {
+    func packagingSuffixStrippedLowerBases(for variants: [String]) -> Set<String> {
+        Self.packagingSuffixStrippedLowerBases(for: variants)
+    }
+
+    static func compactName(_ rawName: String) -> String {
         rawName
             .components(separatedBy: CharacterSet.whitespacesAndNewlines.union(.punctuationCharacters))
             .joined()
     }
 
-    func deduplicate(strings: [String]) -> [String] {
+    func compactName(_ rawName: String) -> String {
+        Self.compactName(rawName)
+    }
+
+    static func deduplicate(strings: [String]) -> [String] {
         var seen = Set<String>()
         var results: [String] = []
 
@@ -265,29 +401,41 @@ extension DataDirScanner {
         return results
     }
 
-    func shouldDescendIntoSecondLevel(firstLevelName: String) -> Bool {
+    func deduplicate(strings: [String]) -> [String] {
+        Self.deduplicate(strings: strings)
+    }
+
+    static func shouldDescendIntoSecondLevel(firstLevelName: String) -> Bool {
         let lowerName = firstLevelName.lowercased()
         if isReverseDNSDirectoryName(firstLevelName) { return false }
-        if Self.ignoredSecondLevelContainers.contains(lowerName) { return false }
-        if Self.genericInternalSubdirectoryNames.contains(lowerName) { return false }
+        if ignoredSecondLevelContainers.contains(lowerName) { return false }
+        if genericInternalSubdirectoryNames.contains(lowerName) { return false }
         for suffix in [".savedstate", ".app", ".framework", ".bundle", ".binarycookies"] where lowerName.hasSuffix(suffix) {
             return false
         }
         return true
     }
 
-    func isReverseDNSDirectoryName(_ name: String) -> Bool {
+    func shouldDescendIntoSecondLevel(firstLevelName: String) -> Bool {
+        Self.shouldDescendIntoSecondLevel(firstLevelName: firstLevelName)
+    }
+
+    static func isReverseDNSDirectoryName(_ name: String) -> Bool {
         guard !name.contains(" "), !name.hasSuffix(".app") else { return false }
         let components = name.lowercased().split(separator: ".", omittingEmptySubsequences: false).map(String.init)
         guard components.count >= 2, components.allSatisfy({ !$0.isEmpty }) else { return false }
         if components.count == 2 {
-            return Self.twoPartReverseDNSTopLevelDomains.contains(components[0])
-                && !Self.nonReverseDNSSuffixes.contains(components[1])
+            return twoPartReverseDNSTopLevelDomains.contains(components[0])
+                && !nonReverseDNSSuffixes.contains(components[1])
         }
-        return Self.reverseDNSTopLevelDomains.contains(components[0])
+        return reverseDNSTopLevelDomains.contains(components[0])
     }
 
-    func hasTokenRightBoundary(in lowercasedText: String, afterMatchLength length: Int) -> Bool {
+    func isReverseDNSDirectoryName(_ name: String) -> Bool {
+        Self.isReverseDNSDirectoryName(name)
+    }
+
+    static func hasTokenRightBoundary(in lowercasedText: String, afterMatchLength length: Int) -> Bool {
         guard length <= lowercasedText.count else { return false }
         if length == lowercasedText.count { return true }
         let index = lowercasedText.index(lowercasedText.startIndex, offsetBy: length)
@@ -296,7 +444,11 @@ extension DataDirScanner {
         return length >= 4 && next.isNumber
     }
 
-    func hasVendorChildBoundary(
+    func hasTokenRightBoundary(in lowercasedText: String, afterMatchLength length: Int) -> Bool {
+        Self.hasTokenRightBoundary(in: lowercasedText, afterMatchLength: length)
+    }
+
+    static func hasVendorChildBoundary(
         in originalName: String,
         afterBoundary boundary: String.Index,
         prefixLength: Int
@@ -310,7 +462,15 @@ extension DataDirScanner {
         return next.isUppercase && (prev.isLowercase || prev.isNumber)
     }
 
-    func startsWithDistinctChannelSegment(_ rawTail: String) -> Bool {
+    func hasVendorChildBoundary(
+        in originalName: String,
+        afterBoundary boundary: String.Index,
+        prefixLength: Int
+    ) -> Bool {
+        Self.hasVendorChildBoundary(in: originalName, afterBoundary: boundary, prefixLength: prefixLength)
+    }
+
+    static func startsWithDistinctChannelSegment(_ rawTail: String) -> Bool {
         let trimmed = rawTail.drop { $0 == "." || $0 == "-" || $0 == "_" || $0 == " " }
         guard !trimmed.isEmpty else { return false }
         var end = trimmed.index(after: trimmed.startIndex)
@@ -325,10 +485,14 @@ extension DataDirScanner {
             end = trimmed.index(after: end)
         }
         let firstToken = String(trimmed[..<end]).lowercased()
-        return Self.distinctBundleChannelTerms.contains(firstToken)
+        return distinctBundleChannelTerms.contains(firstToken)
     }
 
-    func matchesGroupContainer(
+    func startsWithDistinctChannelSegment(_ rawTail: String) -> Bool {
+        Self.startsWithDistinctChannelSegment(rawTail)
+    }
+
+    static func matchesGroupContainer(
         folderName: String,
         bundleID: String?,
         entitledGroups: Set<String>
@@ -365,7 +529,15 @@ extension DataDirScanner {
         return false
     }
 
-    func matchesCandidateDirectory(
+    func matchesGroupContainer(
+        folderName: String,
+        bundleID: String?,
+        entitledGroups: Set<String>
+    ) -> Bool {
+        Self.matchesGroupContainer(folderName: folderName, bundleID: bundleID, entitledGroups: entitledGroups)
+    }
+
+    static func matchesCandidateDirectory(
         name rawName: String,
         depth: Int,
         parentName: String?,
@@ -374,6 +546,13 @@ extension DataDirScanner {
         let lowerName = rawName.lowercased()
         if isReverseDNSDirectoryName(rawName) {
             guard depth == 1, !profile.reverseDNSPrefixes.isEmpty else { return false }
+            if let primary = profile.reverseDNSPrefixes.first,
+               lowerName.hasPrefix(primary + ".") || lowerName.hasPrefix(primary + "-") {
+                let tail = String(lowerName.dropFirst(primary.count + 1))
+                if startsWithDistinctChannelSegment(tail) {
+                    return false
+                }
+            }
             return profile.reverseDNSPrefixes.contains { prefix in
                 if lowerName == prefix { return true }
                 if lowerName.hasPrefix(prefix + ".") || lowerName.hasPrefix(prefix + "-") {
@@ -412,7 +591,7 @@ extension DataDirScanner {
         }
 
         // Depth 2: reject generic internal runtime directories such as Discord/Code Cache or Sparkle.
-        if Self.genericInternalSubdirectoryNames.contains(lowerName) {
+        if genericInternalSubdirectoryNames.contains(lowerName) {
             return false
         }
         if let parentName {
@@ -438,6 +617,15 @@ extension DataDirScanner {
             }
         }
         return profile.exactLowerNames.contains(lowerName)
+    }
+
+    func matchesCandidateDirectory(
+        name rawName: String,
+        depth: Int,
+        parentName: String?,
+        profile: AppMatchProfile
+    ) -> Bool {
+        Self.matchesCandidateDirectory(name: rawName, depth: depth, parentName: parentName, profile: profile)
     }
 
 }
