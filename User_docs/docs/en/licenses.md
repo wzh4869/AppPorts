@@ -16,6 +16,10 @@ Design ideas such as directory-size scanning and event-triggered update checks r
 
 AppPorts **does not include, copy, or reuse any Pearcleaner source code**; directory size traversal is independently implemented in Swift using `getattrlistbulk`. This entry serves solely as attribution and design-idea acknowledgement.
 
+Leftover discovery boundaries and tiered default-selection safety ideas in external-app cleanup (such as preselecting rebuildable caches and app-identifier data while holding back browser profiles, game saves, and virtual machines, protecting independent CLI dotdirs, and keeping system-level paths read-only for review) reference [Mole](https://github.com/tw93/Mole). Mole's open-source CLI is released under the **GNU General Public License v3.0** (`GPL-3.0`).
+
+AppPorts **does not include, copy, or reuse any Mole source code**; leftover scanning, surviving-copy guards, managed-data coordination, and Trash disposal are independently implemented in Swift on AppPorts' existing architecture. This entry serves solely as attribution and design-idea acknowledgement.
+
 ## Third-party code in the app {#third-party-code}
 
 The icon dragging and panel placement in the Full Disk Access guide are adapted from [DogSC](https://github.com/laogou717/dogsc), at commit `567fd6ed3bf113227dcf3e815f87ce60f0b69497`. DogSC is released under the MIT License, copyright 2026 神烦老狗.

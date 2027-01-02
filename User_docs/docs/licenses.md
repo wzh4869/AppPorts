@@ -16,6 +16,10 @@ AppPorts 使用 [GNU General Public License v3.0 or later](https://github.com/wz
 
 AppPorts **未包含、复制或复用任何 Pearcleaner 源代码**；当前目录体积遍历由本项目使用原生 `getattrlistbulk` 独立实现。此处仅作设计思路致谢与来源说明。
 
+外部应用清理中的本机残留发现边界与分层默认勾选安全思路（例如缓存与自身标识数据默认勾选、浏览器资料/游戏存档/虚拟机默认保留、区分独立命令行工具与系统公共目录只读复核）参考了 [Mole](https://github.com/tw93/Mole)。Mole 开源命令行版以 **GNU General Public License v3.0**（`GPL-3.0`）发布。
+
+AppPorts **未包含、复制或复用任何 Mole 源代码**；残留识别、存活副本守卫、受管数据协同与废纸篓清理均基于 AppPorts 现有架构用 Swift 独立实现。此处仅作设计思路致谢与来源说明。
+
 ## 应用内的第三方代码 {#third-party-code}
 
 完全磁盘访问引导中的图标拖拽与浮窗定位改编自 [DogSC](https://github.com/laogou717/dogsc)，对应提交 `567fd6ed3bf113227dcf3e815f87ce60f0b69497`。DogSC 以 MIT 许可发布，版权归 2026 神烦老狗所有。
