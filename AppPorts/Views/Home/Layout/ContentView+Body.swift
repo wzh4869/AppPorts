@@ -7,6 +7,7 @@ extension ContentView {
         let updateContext = updateRecommendationContext
         mainContent
         .background(PortableAssetObserver())
+        .background(DetachedCacheObserver())
         .modifier(ExternalTransferSheetHost(onMoved: applyExternalDriveSelection))
         .ignoresSafeArea(.container, edges: .top)
         .frame(minWidth: 930, minHeight: 620)

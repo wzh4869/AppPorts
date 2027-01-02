@@ -366,6 +366,12 @@ struct OverviewDashboardView: View {
                                 attentionSection
                                     .transition(sectionTransition)
                             }
+                            if !skipAutoRefresh {
+                                DetachedCacheCard {
+                                    onRefreshAll()
+                                    triggerModelRefresh(immediateOnSwitch: true)
+                                }
+                            }
                             if !model.categories.isEmpty {
                                 migratedContentSection
                                     .transition(sectionTransition)

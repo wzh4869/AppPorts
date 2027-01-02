@@ -427,6 +427,12 @@ final class ContainerMountStore: @unchecked Sendable {
         }
     }
 
+    func removeDetachedManagedLink(_ expected: ManagedDataLinkRecord) throws {
+        try mutate { current in
+            guard let index = current.managedLinks.firstIndex(of: expected) else { return }
+            current.managedLinks.remove(at: index)
+        }
+    }
     func transfer(operationID: UUID) throws -> DataTransferRecord? { try read { $0.transfers.first { $0.operationID == operationID } } }
     func record(forMountPoint url: URL) -> ContainerMountRecord? {
         records().first { DataPathTopology.relationship($0.mountPointPath, url.path) == .same }

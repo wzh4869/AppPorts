@@ -329975,6 +329975,1102 @@
           }
         }
       }
+    },
+    "废弃外置缓存" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الذاكرة المؤقتة الخارجية المهملة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠕⠗⠏⠓⠁⠝⠑⠙ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠉⠁⠉⠓⠑⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwaiste externe Caches"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orphaned external caches"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orfaj eksteraj kaŝmemoroj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cachés externas huérfanas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caches externes orphelins"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अनाथ बाहरी कैश"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache eksternal yang tidak terpakai"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache esterne orfane"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "孤立した外部キャッシュ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용되지 않는 외부 캐시"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verweesde externe caches"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Osierocone pamięci podręczne"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Caches externos órfãos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неиспользуемые внешние кэши"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "แคชภายนอกที่ไม่ได้ใช้งาน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sahipsiz harici önbellekler"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bộ nhớ đệm ngoài không còn dùng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "废弃外置缓存"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "廢棄外置快取"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "廢棄外置快取"
+          }
+        }
+      }
+    },
+    "本地入口已被清理或重建，可安全移到废纸篓释放空间。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم مسح المدخل المحلي أو إعادة إنشائه، ويمكن نقل هذه العناصر بأمان إلى سلة المهملات لتوفير المساحة."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠇⠕⠉⠁⠇ ⠑⠝⠞⠗⠊⠑⠎ ⠺⠑⠗⠑ ⠉⠇⠑⠁⠗⠑⠙ ⠕⠗ ⠗⠑⠉⠗⠑⠁⠞⠑⠙. ⠽⠕⠥ ⠉⠁⠝ ⠎⠁⠋⠑⠇⠽ ⠍⠕⠧⠑ ⠞⠓⠑⠎⠑ ⠞⠕ ⠞⠗⠁⠎⠓ ⠞⠕ ⠋⠗⠑⠑ ⠥⠏ ⠎⠏⠁⠉⠑."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der lokale Eintrag wurde entfernt oder neu erstellt. Diese Elemente können sicher in den Papierkorb verschoben werden, um Speicherplatz freizugeben."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local entries were cleared or recreated. You can safely move these to Trash to free up space."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokaj eniroj estis forigitaj aŭ rekreitaj. Vi povas sekure movi ĉi tiujn al la rubujo por liberigi spacon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las entradas locales se limpiaron o se crearon de nuevo. Puedes moverlas a la papelera de forma segura para liberar espacio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les entrées locales ont été supprimées ou recréées. Vous pouvez les placer dans la corbeille en toute sécurité pour libérer de l’espace."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्थानीय प्रविष्टियाँ साफ़ या फिर से बना दी गई हैं। जगह खाली करने के लिए इन्हें सुरक्षित रूप से ट्रैश में भेजा जा सकता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entri lokal telah dibersihkan atau dibuat ulang. Anda dapat memindahkannya ke Tong Sampah dengan aman untuk mengosongkan ruang."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le voci locali sono state eliminate o ricreate. Puoi spostarle nel Cestino in sicurezza per liberare spazio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカルの参照が削除または再作成されています。ゴミ箱へ安全に移動して空き容量を増やせます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로컬 항목이 삭제되었거나 다시 생성되었습니다. 안전하게 휴지통으로 이동해 공간을 확보할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokale verwijzingen zijn gewist of opnieuw aangemaakt. U kunt deze veilig naar de Prullenmand verplaatsen om ruimte vrij te maken."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokalne wpisy zostały usunięte lub utworzone ponownie. Możesz je bezpiecznie przenieść do Kosza, aby zwolnić miejsce."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As entradas locais foram removidas ou recriadas. Você pode movê-las para o Lixo com segurança para liberar espaço."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Локальные записи удалены или созданы заново. Эти кэши можно безопасно переместить в Корзину, чтобы освободить место."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รายการในเครื่องถูกลบหรือสร้างใหม่แล้ว สามารถย้ายแคชเหล่านี้ไปยังถังขยะได้อย่างปลอดภัยเพื่อเพิ่มพื้นที่"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerel girişler temizlendi veya yeniden oluşturuldu. Yer açmak için bunları güvenle Çöp Sepeti'ne taşıyabilirsiniz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mục cục bộ đã bị xóa hoặc tạo lại. Bạn có thể chuyển an toàn các bộ đệm này vào Thùng rác để giải phóng dung lượng."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地入口已被清理或重建，可安全移到废纸篓释放空间。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機入口已被清理或重建，可安全移到垃圾桶釋放空間。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機入口已被清理或重建，可安全移到垃圾桶釋放空間。"
+          }
+        }
+      }
+    },
+    "本地入口已被清理" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تم مسح المدخل المحلي"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠇⠕⠉⠁⠇ ⠑⠝⠞⠗⠽ ⠗⠑⠍⠕⠧⠑⠙"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokaler Eintrag entfernt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local entry removed"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loka eniro forigita"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrada local eliminada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrée locale supprimée"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्थानीय प्रविष्टि हटाई गई"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entri lokal dihapus"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voce locale rimossa"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカル参照を削除済み"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로컬 항목 삭제됨"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokale verwijzing verwijderd"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokalny wpis usunięty"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrada local removida"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Локальная запись удалена"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลบรายการในเครื่องแล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerel giriş kaldırıldı"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mục cục bộ đã bị xóa"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地入口已被清理"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機入口已被清理"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機入口已被清理"
+          }
+        }
+      }
+    },
+    "本地已重建新缓存" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تمت إعادة إنشاء ذاكرة مؤقتة محلية جديدة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠝⠑⠺ ⠇⠕⠉⠁⠇ ⠉⠁⠉⠓⠑ ⠗⠑⠉⠗⠑⠁⠞⠑⠙"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuer lokaler Cache erstellt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New local cache recreated"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nova loka kaŝmemoro rekreita"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nueva caché local recreada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau cache local recréé"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "नया स्थानीय कैश फिर से बना"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cache lokal baru dibuat ulang"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuova cache locale ricreata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカルに新しいキャッシュが作成済み"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 로컬 캐시가 생성됨"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nieuwe lokale cache aangemaakt"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utworzono nową lokalną pamięć podręczną"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novo cache local recriado"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создан новый локальный кэш"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "สร้างแคชใหม่ในเครื่องแล้ว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni yerel önbellek oluşturuldu"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bộ nhớ đệm cục bộ mới đã được tạo lại"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地已重建新缓存"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機已重建新快取"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機已重建新快取"
+          }
+        }
+      }
+    },
+    "本地链接已指向其他位置" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرابط المحلي يشير إلى موقع آخر"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠇⠕⠉⠁⠇ ⠇⠊⠝⠅ ⠏⠕⠊⠝⠞⠎ ⠑⠇⠎⠑⠺⠓⠑⠗⠑"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokaler Link zeigt woanders hin"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Local link points elsewhere"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loka ligilo montras aliloken"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El enlace local apunta a otra ubicación"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le lien local pointe ailleurs"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्थानीय लिंक कहीं और इंगित करता है"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tautan lokal mengarah ke lokasi lain"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il collegamento locale punta altrove"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ローカルリンクは別の場所を参照中"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "로컬 링크가 다른 위치를 가리킴"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokale koppeling wijst elders heen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lokalne dowiązanie wskazuje inne miejsce"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O link local aponta para outro lugar"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Локальная ссылка указывает на другое место"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ลิงก์ในเครื่องชี้ไปยังตำแหน่งอื่น"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yerel bağlantı başka bir yeri gösteriyor"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liên kết cục bộ trỏ sang nơi khác"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本地链接已指向其他位置"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機連結已指向其他位置"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "本機連結已指向其他位置"
+          }
+        }
+      }
+    },
+    "将所选废弃缓存移到废纸篓？" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نقل الذاكرات المؤقتة المحددة إلى سلة المهملات؟"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠍⠕⠧⠑ ⠎⠑⠇⠑⠉⠞⠑⠙ ⠕⠗⠏⠓⠁⠝⠑⠙ ⠉⠁⠉⠓⠑⠎ ⠞⠕ ⠞⠗⠁⠎⠓?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgewählte verwaiste Caches in den Papierkorb verschieben?"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move selected orphaned caches to Trash?"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ĉu movi elektitajn orfajn kaŝmemorojn al la rubujo?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Mover las cachés huérfanas seleccionadas a la papelera?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Placer les caches orphelins sélectionnés dans la corbeille ?"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "चयनित अनाथ कैश को ट्रैश में ले जाएँ?"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pindahkan cache eksternal yang dipilih ke Tong Sampah?"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spostare le cache orfane selezionate nel Cestino?"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択した孤立キャッシュをゴミ箱に移動しますか？"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 외부 캐시를 휴지통으로 이동할까요?"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geselecteerde verweesde caches naar de Prullenmand verplaatsen?"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przenieść wybrane osierocone pamięci podręczne do Kosza?"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover os caches órfãos selecionados para o Lixo?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Переместить выбранные кэши в Корзину?"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ย้ายแคชที่เลือกไปยังถังขยะหรือไม่?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçili sahipsiz önbellekler Çöp Sepeti'ne taşınsın mı?"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển các bộ đệm đã chọn vào Thùng rác?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "将所选废弃缓存移到废纸篓？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將所選廢棄快取移到垃圾桶？"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "將所選廢棄快取移到垃圾桶？"
+          }
+        }
+      }
+    },
+    "所选 %lld 项（共 %@）将移到废纸篓，不会影响当前正在使用的应用数据；可在废纸篓中还原或清倒。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سيتم نقل %lld عنصر محدد (إجمالي %@) إلى سلة المهملات دون التأثير على بيانات التطبيقات قيد الاستخدام؛ يمكنك الاستعادة أو التفريغ لاحقًا."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ⠎⠑⠇⠑⠉⠞⠑⠙ ⠊⠞⠑⠍(⠎) (%@ ⠞⠕⠞⠁⠇) ⠺⠊⠇⠇ ⠃⠑ ⠍⠕⠧⠑⠙ ⠞⠕ ⠞⠗⠁⠎⠓ ⠺⠊⠞⠓⠕⠥⠞ ⠁⠋⠋⠑⠉⠞⠊⠝⠛ ⠁⠉⠞⠊⠧⠑ ⠁⠏⠏ ⠙⠁⠞⠁. ⠽⠕⠥ ⠉⠁⠝ ⠗⠑⠎⠞⠕⠗⠑ ⠞⠓⠑⠍ ⠕⠗ ⠑⠍⠏⠞⠽ ⠞⠗⠁⠎⠓ ⠇⠁⠞⠑⠗."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ausgewählte Elemente (insgesamt %@) werden in den Papierkorb verschoben. Aktive App-Daten bleiben unberührt; Sie können sie später wiederherstellen oder endgültig löschen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld selected item(s) (%@ total) will be moved to Trash without affecting active app data. You can restore them or empty Trash later."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld elektitaj eroj (sume %@) estos movitaj al la rubujo sen tuŝi aktivajn datumojn; vi povas restarigi ilin aŭ malplenigi la rubujon poste."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se moverán %lld elementos seleccionados (%@ en total) a la papelera sin afectar los datos activos. Puedes restaurarlos o vaciar la papelera después."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld élément(s) sélectionné(s) (%@ au total) seront placés dans la corbeille sans affecter les données actives. Vous pourrez les restaurer ou vider la corbeille ensuite."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld चयनित आइटम (कुल %@) सक्रिय ऐप डेटा को प्रभावित किए बिना ट्रैश में ले जाए जाएँगे; आप इन्हें बाद में पुनर्स्थापित कर सकते हैं या ट्रैश खाली कर सकते हैं।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld item terpilih (total %@) akan dipindahkan ke Tong Sampah tanpa memengaruhi data aplikasi aktif. Anda dapat memulihkannya atau mengosongkan Tong Sampah nanti."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld elementi selezionati (%@ in totale) verranno spostati nel Cestino senza toccare i dati attivi. Potrai ripristinarli o svuotare il Cestino in seguito."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択した %lld 件（合計 %@）をゴミ箱へ移動します。使用中のアプリデータには影響せず、あとから復元や削除ができます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 %lld개 항목(총 %@)을 휴지통으로 이동합니다. 사용 중인 앱 데이터에는 영향을 주지 않으며 나중에 복원하거나 비울 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld geselecteerde items (%@ totaal) worden naar de Prullenmand verplaatst zonder actieve appgegevens te raken. U kunt ze later herstellen of verwijderen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybrane elementy (%lld, łącznie %@) zostaną przeniesione do Kosza bez wpływu na aktywne dane aplikacji. Możesz je później przywrócić lub opróżnić Kosz."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld itens selecionados (%@ no total) serão movidos para o Lixo sem afetar os dados em uso. Você poderá restaurá-los ou esvaziar o Lixo depois."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбранные элементы (%lld, всего %@) будут перемещены в Корзину без влияния на активные данные приложений. Их можно восстановить или удалить позже."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "รายการที่เลือก %lld รายการ (รวม %@) จะถูกย้ายไปยังถังขยะโดยไม่กระทบข้อมูลแอปที่ใช้งานอยู่ และสามารถกู้คืนหรือล้างถังขยะได้ภายหลัง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seçili %lld öğe (toplam %@) etkin uygulama verilerini etkilemeden Çöp Sepeti'ne taşınacak; daha sonra geri yükleyebilir veya boşaltabilirsiniz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld mục đã chọn (tổng %@) sẽ được chuyển vào Thùng rác mà không ảnh hưởng dữ liệu ứng dụng đang dùng; bạn có thể khôi phục hoặc dọn Thùng rác sau."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所选 %lld 项（共 %@）将移到废纸篓，不会影响当前正在使用的应用数据；可在废纸篓中还原或清倒。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所選 %lld 項（共 %@）將移到垃圾桶，不會影響目前正在使用的應用程式資料；可在垃圾桶中還原或清空。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "所選 %lld 項（共 %@）將移到垃圾桶，不會影響目前正在使用的應用程式資料；可在垃圾桶中還原或清空。"
+          }
+        }
+      }
+    },
+    "清理废弃外置缓存" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تنظيف الذاكرة المؤقتة الخارجية المهملة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠉⠇⠑⠁⠝ ⠕⠗⠏⠓⠁⠝⠑⠙ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠉⠁⠉⠓⠑⠎"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwaiste externe Caches bereinigen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clean orphaned external caches"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purigi orfajn eksterajn kaŝmemorojn"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpiar cachés externas huérfanas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nettoyer les caches externes orphelins"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "अनाथ बाहरी कैश साफ़ करें"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bersihkan cache eksternal yang tidak terpakai"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulisci cache esterne orfane"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "孤立した外部キャッシュを整理"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "사용되지 않는 외부 캐시 정리"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verweesde externe caches opruimen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyczyść osierocone pamięci podręczne"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Limpar caches externos órfãos"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистка неиспользуемых внешних кэшей"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ล้างแคชภายนอกที่ไม่ได้ใช้งาน"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sahipsiz harici önbellekleri temizle"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dọn bộ nhớ đệm ngoài không còn dùng"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清理废弃外置缓存"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清理廢棄外置快取"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "清理廢棄外置快取"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
