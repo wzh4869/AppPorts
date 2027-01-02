@@ -289,6 +289,7 @@ extension ContentView {
         let searchText: String
         let appConnectionFilter: AppConnectionFilter
         let localAppFilter: LocalAppFilter
+        let appDataSizes: [String: AppDataRowSizeSummary]
         let localAppSort: AppListSort
         let externalAppSort: AppListSort
         let externalDriveURL: URL?

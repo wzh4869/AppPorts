@@ -58,6 +58,7 @@ struct DataDirsView: View {
         localApps: [AppItem],
         selectedTab: Binding<DataTab>,
         selectedApp: Binding<AppItem?>,
+        appDataSizeSummaries: Binding<[String: AppDataRowSizeSummary]>,
         isScanning: Binding<Bool>,
         isScanningApps: Bool = false,
         classicModeActive: Bool,
@@ -79,6 +80,7 @@ struct DataDirsView: View {
         self.localApps = localApps
         self._selectedTab = selectedTab
         self._selectedApp = selectedApp
+        self._appDataSizeSummaries = appDataSizeSummaries
         self._isScanning = isScanning
         self.isScanningApps = isScanningApps
         self.classicModeActive = classicModeActive
@@ -183,7 +185,7 @@ struct DataDirsView: View {
     @State var displayedAppDataContext: AppDataScanCache.Context?
     @State var recordRefreshTask: Task<Void, Never>?
     @State var recordRefreshToken = UUID()
-    @State var appDataSizeSummaries: [String: AppDataRowSizeSummary] = [:]
+    @Binding var appDataSizeSummaries: [String: AppDataRowSizeSummary]
     @State var isBatchSizingApps = false
     @State var appListSizeTask: Task<Void, Never>?
     @State var appListSizeScanToken = UUID()

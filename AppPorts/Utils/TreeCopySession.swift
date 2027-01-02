@@ -318,8 +318,15 @@ actor TreeCopySession {
             DataTransferSession.progress?.activity(file: entry.path)
             guard let original = expected[entry.path], entry.kind == original.kind,
                   entry.acl == nil || entry.acl == original.acl,
-                  portableAttributes(entry.extendedAttributes).allSatisfy({ original.extendedAttributes[$0.key] == $0.value }),
-                  entry.flags & ~original.flags == 0 else { throw TreeCopyError.verificationFailed(entry.path) }
+                  portableAttributes(entry.extendedAttributes).allSatisfy({ original.extendedAttributes[$0.key] == $0.value }) else {
+                throw TreeCopyError.verificationFailed(entry.path)
+            }
+            // ExFAT/FAT VFS automatically marks dot-prefixed staging roots (`.appports-copy-*`)
+            // with UF_HIDDEN at mkdir time; ignore UF_HIDDEN only on the staging root itself.
+            let unexpectedFlags = entry.path.isEmpty
+                ? (entry.flags & ~UInt32(UF_HIDDEN)) & ~original.flags
+                : entry.flags & ~original.flags
+            guard unexpectedFlags == 0 else { throw TreeCopyError.verificationFailed(entry.path) }
             // Cancellation can leave a complete data fork and only a prefix
             // of its resource fork. Prove that prefix belongs to the still
             // unchanged source before authorizing candidate cleanup.

@@ -841,7 +841,7 @@ final class TreeCopySessionTests: XCTestCase {
     }
 
     func testUnsupportedExtentFallbackCancelsDuringOneFileAndRetries() async throws {
-        for unsupported in [ENOTSUP, EINVAL] {
+        for unsupported in [ENOTSUP, EINVAL, ENOTTY] {
             let w = try workspace()
             defer { cleanup(w.root) }
             let file = w.source.appendingPathComponent("payload")
@@ -1734,6 +1734,28 @@ final class TreeCopySessionTests: XCTestCase {
         XCTAssertEqual(truncateInjections, 2)
         XCTAssertEqual(lastEnd, Int64(payload.count))
         XCTAssertEqual(try Data(contentsOf: destFile), payload)
+    }
+
+    func testPartialCopySnapshotAllowsHiddenFlagOnlyOnStagingRoot() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("uf-hidden-\(UUID().uuidString)")
+        let source = root.appendingPathComponent("source")
+        let staging = root.appendingPathComponent(".appports-copy-fixture")
+        try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let payload = Data("hello".utf8)
+        let sourceFile = source.appendingPathComponent("file.txt")
+        let destFile = staging.appendingPathComponent("file.txt")
+        try payload.write(to: sourceFile)
+        try payload.write(to: destFile)
+        let baseline = try TreeCopySession.snapshot(at: source)
+
+        XCTAssertEqual(chflags(staging.path, UInt32(UF_HIDDEN)), 0)
+        XCTAssertNoThrow(try TreeCopySession.partialCopySnapshot(at: staging, source: source, against: baseline))
+
+        XCTAssertEqual(chflags(destFile.path, UInt32(UF_HIDDEN)), 0)
+        XCTAssertThrowsError(try TreeCopySession.partialCopySnapshot(at: staging, source: source, against: baseline))
     }
 
     private func posix() -> NSError { NSError(domain: NSPOSIXErrorDomain, code: Int(errno)) }

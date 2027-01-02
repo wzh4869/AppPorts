@@ -122,6 +122,9 @@ struct CustomDirRowView: View {
             Divider()
             Button("查看进度".localized, action: onViewTask)
         } else {
+            if entry.status == CustomDirStatus.linked || entry.status == CustomDirStatus.mounted {
+                ExternalTransferAction(subject: .directory(entry.config.localURL))
+            }
             if entry.kind == .local, entry.status == CustomDirStatus.mounted {
                 if let onUnmount {
                     Divider()

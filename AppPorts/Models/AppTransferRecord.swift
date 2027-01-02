@@ -3,7 +3,7 @@ import Foundation
 /// One application location change. A committed transfer can still own cleanup
 /// work; that work never turns the location change back into a failed migration.
 struct AppTransferRecord: Codable, Identifiable, Sendable {
-    enum Direction: String, Codable, Sendable { case migrate, restore }
+    enum Direction: String, Codable, Sendable { case migrate, restore, relocate }
     enum Phase: String, Codable, Sendable { case preparing, copying, verified, switching, committed, cancelled }
 
     var id: UUID { operationID }
@@ -21,6 +21,15 @@ struct AppTransferRecord: Codable, Identifiable, Sendable {
     let portalStagePath: String?
     let portalKind: String?
     let protectDestination: Bool
+    /// The application stays on A until the local portal has switched to B.
+    struct LocalEntry: Codable, Sendable {
+        let path: String
+        let identity: DataPathIdentity
+        let parentIdentity: DataPathIdentity
+    }
+    var localEntry: LocalEntry?
+    var entryURL: URL { URL(fileURLWithPath: localEntry?.path ?? sourcePath) }
+    var entryParentIdentity: DataPathIdentity { localEntry?.parentIdentity ?? sourceParentIdentity }
     var applicationPaths: [String] = []
     var signatureChecks: [String: Bool] = [:]
     var signatureRelocations: [AppTransferSignatureRelocation] = []
@@ -79,7 +88,7 @@ struct AppTransferRecord: Codable, Identifiable, Sendable {
     }
     var candidateURL: URL { URL(fileURLWithPath: stagePath).appendingPathComponent(URL(fileURLWithPath: destinationPath).lastPathComponent) }
     var stagedPortalURL: URL? {
-        portalStagePath.map { URL(fileURLWithPath: $0).appendingPathComponent(URL(fileURLWithPath: sourcePath).lastPathComponent) }
+        portalStagePath.map { URL(fileURLWithPath: $0).appendingPathComponent(entryURL.lastPathComponent) }
     }
     var pendingTasks: [AppTransferPendingTask] {
         var result: [AppTransferPendingTask] = []
@@ -131,6 +140,7 @@ enum AppTransferJournalIntegrity {
     static func missingManifests(for record: AppTransferRecord, store: AppTransferStore,
                                  onlyConfirmedMissing: Bool = false) -> Bool {
         var required = record.hasCandidateBaseline ? ["candidate"] : []
+        if record.localEntry != nil { required.append("entry") }
         if record.hasSourceBaseline { required.append("source") }
         if record.hasExistingDestinationBaseline { required.append("existing") }
         for item in record.cleanupItems where !item.completed { required.append(item.baselineName) }

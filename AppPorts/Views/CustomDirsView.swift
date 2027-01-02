@@ -1253,6 +1253,10 @@ final class CustomDirConfigStore: ObservableObject {
         CustomDirConfig.loadSavedConfigs(defaults: defaults)
     }
 
+    func reloadSavedConfigs() {
+        configs = Self.load(defaults)
+    }
+
     func insert(_ config: CustomDirConfig, homeURL: URL = FileManager.default.homeDirectoryForCurrentUser) throws {
         var current = Self.load(defaults)
         try CustomDirValidator.validate(localURL: config.localURL, externalBaseURL: config.externalBaseURL,

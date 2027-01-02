@@ -92,6 +92,7 @@ enum MigrationTargetDriveLoader {
 @MainActor
 struct MigrationTargetDrivePickerSheet: View {
     let title: String
+    let badge: String?
     let subtitle: String
     let activeDriveURL: URL?
     let requireNonEncryptedForVolume: Bool
@@ -107,6 +108,7 @@ struct MigrationTargetDrivePickerSheet: View {
 
     init(
         title: String,
+        badge: String? = nil,
         subtitle: String,
         activeDriveURL: URL?,
         requireNonEncryptedForVolume: Bool,
@@ -117,6 +119,7 @@ struct MigrationTargetDrivePickerSheet: View {
         onConfirm: @escaping (RegisteredExternalDrive) -> Void
     ) {
         self.title = title
+        self.badge = badge
         self.subtitle = subtitle
         self.activeDriveURL = activeDriveURL
         self.requireNonEncryptedForVolume = requireNonEncryptedForVolume
@@ -145,8 +148,13 @@ struct MigrationTargetDrivePickerSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             VStack(alignment: .leading, spacing: 5) {
-                Text(title)
-                    .font(.system(size: 15.5, weight: .semibold))
+                HStack(alignment: .center, spacing: 6) {
+                    Text(title)
+                        .font(.system(size: 15.5, weight: .semibold))
+                    if let badge, !badge.isEmpty {
+                        AppInlineBadge(text: badge)
+                    }
+                }
                 Text(subtitle)
                     .font(.system(size: 12.5))
                     .foregroundStyle(.secondary)

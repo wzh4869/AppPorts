@@ -345,6 +345,7 @@ struct OverviewDashboardView: View {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 22) {
                             headerRow
+                            if !skipAutoRefresh { PortableAssetCard(onRefresh: onRefreshAll) }
                             if !hidePermissionReminder && (permissionReadiness.level == .failed || permissionReadiness.level == .warning) {
                                 permissionReminderSection
                                     .transition(sectionTransition)
@@ -648,11 +649,14 @@ struct OverviewDashboardView: View {
         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 4 }
     }
 
+    private var localSpace: StorageSpaceSnapshot? {
+        model.drive?.localSpace ?? StorageSpaceSnapshot.read(at: URL(fileURLWithPath: "/System/Volumes/Data"))
+            ?? StorageSpaceSnapshot.read(at: URL(fileURLWithPath: "/"))
+    }
+
     private var headerSubtitle: String {
         let localAvail: String
-        let fallbackLocal = StorageSpaceSnapshot.read(at: URL(fileURLWithPath: "/System/Volumes/Data"))
-            ?? StorageSpaceSnapshot.read(at: URL(fileURLWithPath: "/"))
-        if let local = model.drive?.localSpace ?? fallbackLocal {
+        if let local = localSpace {
             localAvail = LocalizedByteCountFormatter.string(fromByteCount: local.available)
         } else {
             localAvail = "—"
@@ -2694,6 +2698,17 @@ struct OverviewDashboardView: View {
         }
         .padding(.vertical, 6.5)
         .contextMenu {
+            if canAccessTarget {
+                if categoryKind == .apps, let app = externalApps.first(where: { $0.id == item.id }),
+                   app.status == AppStatus.linked, !app.isSystemApp {
+                    ExternalTransferAction(subject: .application(app))
+                } else if categoryKind == .symlinks, let entry = item.localEntryURL, entry.path == item.id {
+                    ExternalTransferAction(subject: .directory(entry))
+                } else if categoryKind == .apfsVolumes || categoryKind == .sparseImages,
+                          let entry = item.revealURL, entry.path == item.id {
+                    ExternalTransferAction(subject: .directory(entry))
+                }
+            }
             if canLaunchApp, let launchURL = item.launchURL {
                 Button("打开应用".localized) {
                     openExternalApp(at: launchURL)

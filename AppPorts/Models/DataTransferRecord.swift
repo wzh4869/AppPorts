@@ -350,6 +350,20 @@ struct DataTransferMaterial: Codable, Equatable, Identifiable, Sendable {
     var retryFailureCount: Int? = nil
     var nextAutomaticRetryAt: Date? = nil
 
+    init(relocation record: ContainerMountRecord) {
+        id = UUID()
+        appName = record.appName
+        mode = .mount
+        direction = .migrate
+        originalPath = record.mountPointPath
+        paths = [record.imagePath ?? record.externalRootPath]
+        volumeUUID = record.volumeUUID
+        volumeName = record.volumeName
+        containerUUID = nil
+        reason = "跨盘迁移保留的卷。请确认当前数据可用后再处理。".localized
+        createdAt = Date()
+    }
+
     init(transfer: DataTransferRecord, reason: String, additionalPaths: [String] = []) {
         id = transfer.operationID
         appName = transfer.appName

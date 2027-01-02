@@ -32,9 +32,29 @@ struct DataDirSpaceSummary {
     }
 }
 
+/// 仅对已经去重、归属明确的 Caches 根目录求和。没有测量和实测为零必须区分。
+struct AppCacheMeasurement {
+    private var bytes: Int64?
+    private var isComplete = true
+
+    var measuredBytes: Int64? { isComplete ? bytes : nil }
+
+    mutating func include(_ item: DataDirItem, measuredBytes: Int64?) {
+        guard item.type == .caches else { return }
+        guard let measuredBytes,
+              [DataDirStatus.local, DataDirStatus.linked, DataDirStatus.mounted, DataDirStatus.needsNormalization].contains(item.status)
+        else {
+            isComplete = false
+            return
+        }
+        bytes = (bytes ?? 0) + max(0, measuredBytes)
+    }
+}
+
 /// 展示已读取到的目录大小，读取失败时保留可用的部分统计。
 struct DataDirDisplaySizeSummary {
     let bytes: Int64
+    let cacheBytes: Int64?
     let isIncomplete: Bool
     let isCalculating: Bool
     let localBytes: Int64
@@ -72,7 +92,9 @@ struct DataDirDisplaySizeSummary {
         var local: Int64 = 0
         var migrated: Int64 = 0
         var hasMigrated = false
+        var cache = AppCacheMeasurement()
         for root in roots {
+            cache.include(root, measuredBytes: root.size != nil && !root.sizeIsIncomplete ? root.sizeBytes : nil)
             let hasLocalAncestor = unique.contains { parent in
                 parent.id != root.id
                     && root.id.hasPrefix(parent.id == "/" ? "/" : parent.id + "/")
@@ -99,6 +121,7 @@ struct DataDirDisplaySizeSummary {
                 local += rootBytes
             }
         }
+        cacheBytes = hasReadIssues ? nil : cache.measuredBytes
         localBytes = local
         migratedBytes = migrated
         bytes = local + migrated
@@ -123,15 +146,24 @@ struct AppDataRowSizeSummary: Equatable, Sendable {
     let isIncomplete: Bool
     let isCalculating: Bool
 
+    let cacheBytes: Int64?
+
     var totalBytes: Int64 { localBytes + migratedBytes }
+
+    var appDataMenuTitle: String {
+        guard let cacheBytes else { return "查看此应用数据…".localized }
+        return "查看此应用数据…（缓存 %@）".localizedFormat(LocalizedByteCountFormatter.string(fromByteCount: cacheBytes))
+    }
 
     init(
         localBytes: Int64,
         migratedBytes: Int64,
         hasMigratedItems: Bool,
         isIncomplete: Bool,
-        isCalculating: Bool
+        isCalculating: Bool,
+        cacheBytes: Int64? = nil
     ) {
+        self.cacheBytes = cacheBytes
         self.localBytes = max(0, localBytes)
         self.migratedBytes = max(0, migratedBytes)
         self.hasMigratedItems = hasMigratedItems
@@ -140,6 +172,7 @@ struct AppDataRowSizeSummary: Equatable, Sendable {
     }
 
     init(displaySummary: DataDirDisplaySizeSummary) {
+        self.cacheBytes = displaySummary.cacheBytes
         self.localBytes = displaySummary.localBytes
         self.migratedBytes = displaySummary.migratedBytes
         self.hasMigratedItems = displaySummary.hasMigratedItems

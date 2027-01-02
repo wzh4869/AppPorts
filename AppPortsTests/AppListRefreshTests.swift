@@ -336,6 +336,64 @@ struct AppListRestoreTests {
         #expect(state.preview.isEmpty && state.pendingIDs.isEmpty)
     }
 
+    @Test func lastUsedSortKeepsUnknownDatesLastInBothDirections() {
+        let view = ContentView()
+        let missing = AppItem(name: "A.app", path: URL(fileURLWithPath: "/A.app"), status: AppStatus.local)
+        let older = AppItem(name: "B.app", path: URL(fileURLWithPath: "/B.app"), status: AppStatus.local,
+                            lastUsedDate: Date(timeIntervalSince1970: 500))
+        let recent = AppItem(name: "C.app", path: URL(fileURLWithPath: "/C.app"), status: AppStatus.local,
+                             lastUsedDate: Date(timeIntervalSince1970: 900))
+        var sort = ContentView.AppListSort.nameAscending
+        sort.select(.lastUsed)
+        #expect(view.sortApps([missing, older, recent], sorting: sort) == [recent, older, missing])
+        sort.select(.lastUsed)
+        #expect(view.sortApps([missing, recent, older], sorting: sort) == [older, recent, missing])
+    }
+
+    @Test func inactiveAppBadgeRequiresConfirmedUsageAndLargeIdleLocalApp() throws {
+        let now = Date(timeIntervalSince1970: 1_777_000_000)
+        let calendar = Calendar(identifier: .gregorian)
+        var app = AppItem(name: "A.app", path: URL(fileURLWithPath: "/A.app"), status: AppStatus.local,
+                          sizeBytes: 1_000_000_000)
+        #expect(app.inactiveDays(asOf: now) == nil)
+        app.lastUsedDate = calendar.date(byAdding: .day, value: -90, to: now)
+        #expect(app.inactiveDays(asOf: now) == nil)
+        app.lastUsedDate = calendar.date(byAdding: .day, value: -112, to: now)
+        #expect(app.inactiveDays(asOf: now) == 112)
+        app.isRunning = true
+        #expect(app.inactiveDays(asOf: now) == nil)
+        app.isRunning = false
+        app.status = AppStatus.linked
+        #expect(app.inactiveDays(asOf: now) == nil)
+        app.status = AppStatus.local
+        app.sizeBytes -= 1
+        #expect(app.inactiveDays(asOf: now) == nil)
+    }
+
+    @Test func appDataMenuIncludesOnlyCompletedMeasurements() {
+        let cache = DataDirItem(name: "Cache", path: URL(fileURLWithPath: "/Library/Caches/Alpha"),
+                                type: .caches, priority: .optional, description: "", size: "500 B", sizeBytes: 500)
+        let support = DataDirItem(name: "Alpha", path: URL(fileURLWithPath: "/Library/Application Support/Alpha"),
+                                  type: .applicationSupport, priority: .critical, description: "", size: "2 MB", sizeBytes: 2_000_000)
+        func menu(_ items: [DataDirItem]) -> String {
+            AppDataRowSizeSummary(displaySummary: DataDirDisplaySizeSummary(items: items)).appDataMenuTitle
+        }
+        #expect(menu([cache, cache, support]) == "查看此应用数据…（缓存 %@）".localizedFormat(
+            LocalizedByteCountFormatter.string(fromByteCount: 500)))
+        #expect(menu([support]) == "查看此应用数据…".localized)
+        var unknown = cache
+        unknown.size = nil
+        #expect(menu([unknown, support]) == "查看此应用数据…".localized)
+        unknown.size = "500 B"
+        unknown.sizeIsIncomplete = true
+        #expect(menu([unknown, support]) == "查看此应用数据…".localized)
+        for isCalculating in [false, true] {
+            let partial = AppDataRowSizeSummary(localBytes: 500, migratedBytes: 0, hasMigratedItems: false,
+                                                isIncomplete: !isCalculating, isCalculating: isCalculating)
+            #expect(partial.appDataMenuTitle == "查看此应用数据…".localized)
+        }
+    }
+
     @Test func persistedSortModesPreserveDirectionAndColumnDefaults() throws {
         let view = ContentView()
         let a = AppItem(name: "A.app", path: URL(fileURLWithPath: "/A.app"), status: AppStatus.local, sizeBytes: 2)

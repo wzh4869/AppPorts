@@ -22,6 +22,63 @@ final class DataDirMoverTests: XCTestCase {
         try super.tearDownWithError()
     }
 
+    func testExternalTransferPreservesToolAndCustomDirectoryIdentityThroughRestore() async throws {
+        for type in [DataDirType.dotFolder, .custom] {
+            let w = try makeWorkspace(); defer { cleanupWorkspace(w.rootURL) }
+            let home = w.homeURL.resolvingSymlinksInPath()
+            let local = home.appendingPathComponent(".test-external")
+            let a = w.externalRootURL.resolvingSymlinksInPath()
+            let b = w.rootURL.resolvingSymlinksInPath().appendingPathComponent("Second")
+            try fileManager.createDirectory(at: b, withIntermediateDirectories: false)
+            let item = DataDirItem(name: "Fixture", path: local, type: type, priority: .optional, description: "")
+            let store = ContainerMountStore(fileURL: home.deletingLastPathComponent().appendingPathComponent("ledger.plist"))
+            let mover = DataDirMover(homeDir: home, store: store, runner: NoFixtureWriters())
+            try createDirectoryWithPayload(at: local, payload: "verified")
+            _ = try await mover.migrateAndComplete(item: item, to: a, progressHandler: nil)
+            let subject = try ExternalTransferSubject.directory(local).resolve(store: store)
+            guard case .link(let link) = subject else { return XCTFail("Expected a managed link") }
+            let config = type == .custom ? CustomDirConfig(localPath: local.path, externalBasePath: a.path) : nil
+            let base = try ExternalTransfer.destinationBase(for: link, root: b, config: config)
+            let destination = base.appendingPathComponent(local.lastPathComponent)
+            let warning = try await mover.transferExternal(link: link, to: base, expectedRoot: config == nil ? b : nil, progress: nil)
+            XCTAssertNil(warning)
+            XCTAssertEqual(try store.managedLink(forOriginalPath: local.path)?.destinationPath, destination.path)
+            XCTAssertEqual(local.resolvingSymlinksInPath().path, destination.path)
+            XCTAssertFalse(fileManager.fileExists(atPath: link.destinationPath))
+            XCTAssertEqual(try String(contentsOf: local.appendingPathComponent("payload.txt")), "verified")
+            _ = try await mover.restoreAndComplete(item: item, progressHandler: nil)
+            XCTAssertNil(try store.managedLink(forOriginalPath: local.path))
+            XCTAssertFalse(fileManager.fileExists(atPath: destination.path))
+            XCTAssertEqual(try String(contentsOf: local.appendingPathComponent("payload.txt")), "verified")
+        }
+    }
+
+    func testExternalTransferRejectsExistingDestinationAndSymlinkedParent() async throws {
+        let w = try makeWorkspace(); defer { cleanupWorkspace(w.rootURL) }
+        let home = w.homeURL.resolvingSymlinksInPath()
+        let local = home.appendingPathComponent(".test-external")
+        let store = ContainerMountStore(fileURL: home.deletingLastPathComponent().appendingPathComponent("ledger.plist"))
+        let mover = DataDirMover(homeDir: home, store: store, runner: NoFixtureWriters())
+        let item = DataDirItem(name: "Fixture", path: local, type: .custom, priority: .optional, description: "")
+        try createDirectoryWithPayload(at: local, payload: "source")
+        _ = try await mover.migrateAndComplete(item: item, to: w.externalRootURL.resolvingSymlinksInPath(), progressHandler: nil)
+        let link = try XCTUnwrap(store.managedLink(forOriginalPath: local.path))
+        let b = w.rootURL.resolvingSymlinksInPath().appendingPathComponent("Second")
+        let alias = b.deletingLastPathComponent().appendingPathComponent("Alias")
+        try fileManager.createSymbolicLink(at: alias, withDestinationURL: b)
+        let existing = b.appendingPathComponent(local.lastPathComponent)
+        try createDirectoryWithPayload(at: existing, payload: "independent")
+        for root in [b, alias] {
+            do {
+                _ = try await mover.transferExternal(link: link, to: root, expectedRoot: nil, progress: nil)
+                XCTFail("Unexpected switch")
+            } catch { }
+            XCTAssertEqual(try store.managedLink(forOriginalPath: local.path), link)
+            XCTAssertEqual(try String(contentsOf: existing.appendingPathComponent("payload.txt")), "independent")
+            XCTAssertEqual(try String(contentsOf: local.appendingPathComponent("payload.txt")), "source")
+        }
+    }
+
     func testCustomDirectoryTypeSurvivesDisconnectAndRelink() async throws {
         for path in [".review-custom", "Library/Application Support/ReviewCustom"] {
             let w = try makeWorkspace()

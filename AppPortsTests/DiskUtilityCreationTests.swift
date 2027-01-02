@@ -13,6 +13,11 @@ private actor VolumeCreationRunner: ShellCommandRunning {
     init(before: [String: any Sendable], after: [String: any Sendable], createStatus: Int32 = 0, timedOut: Bool = false) {
         self.before = before; self.after = after; self.createStatus = createStatus; self.timedOut = timedOut
     }
+    func run(executable: String, arguments: [String], standardInput: Data, timeout: TimeInterval) async throws -> ShellCommandResult {
+        calls.append(Invocation(executable: executable, arguments: arguments))
+        #expect(standardInput == Data("fixture-only\n".utf8))
+        return ShellCommandResult(status: createStatus, standardOutput: Data(), standardError: Data(), timedOut: timedOut)
+    }
     func run(executable: String, arguments: [String], timeout: TimeInterval) async throws -> ShellCommandResult {
         calls.append(Invocation(executable: executable, arguments: arguments))
         if executable == DiskUtility.diskutilPath, Array(arguments.prefix(2)) == ["apfs", "addVolume"] {
@@ -25,6 +30,28 @@ private actor VolumeCreationRunner: ShellCommandRunning {
 }
 
 struct DiskUtilityCreationTests {
+    @Test(arguments: [true, false])
+    func verifiesWithExplicitDiskUserUUID(useDevice: Bool) async throws {
+        let uuid = UUID().uuidString
+        defer { APFSVolumeEncryption.forgetTransientPassphrase(for: uuid) }
+        let target = useDevice ? "disk7s2" : uuid.lowercased()
+        let runner = VolumeCreationRunner(before: [:], after: ["DeviceIdentifier": "disk7s2", "VolumeUUID": uuid])
+        let disk = DiskUtility(runner: runner, administratorRunner: nil)
+        try await disk.verifyPassphrase(target, passphrase: "fixture-only")
+        let calls = await runner.calls
+        #expect(calls.map(\.arguments) == [["info", "-plist", target],
+            ["apfs", "unlockVolume", uuid, "-user", uuid, "-stdinpassphrase", "-verify"]])
+    }
+
+    @Test func mismatchedUUIDDoesNotSubmitPassphrase() async throws {
+        let runner = VolumeCreationRunner(before: [:], after: ["DeviceIdentifier": "disk7s2", "VolumeUUID": newUUID])
+        let disk = DiskUtility(runner: runner, administratorRunner: nil)
+        await #expect(throws: APFSVolumeEncryption.Failure.self) {
+            try await disk.verifyPassphrase(oldUUID, passphrase: "fixture-only")
+        }
+        #expect(await runner.calls.count == 1)
+    }
+
     @Test("Restore ownership updates preserve Finder and security flags", arguments: [false, true])
     func restoreOwnershipOptions(enabled: Bool) async throws {
         let runner = FakeDiskCommandRunner()

@@ -1004,8 +1004,11 @@ struct DataOperationSafety: Sendable {
 
     func requireToolDirectoryParent(at url: URL, sourceType: DataDirType?,
                                     isMountPoint: (URL) -> Bool = { DiskUtility.isMountPoint($0) }) throws {
-        guard sourceType == .dotFolder,
-              let ancestor = Self.redirectedAncestor(of: url, below: homeDirectory, isMountPoint: isMountPoint) else { return }
+        guard sourceType == .dotFolder else { return }
+        if DataDirScanner.usageOnlyToolFolders.contains(where: {
+            homeDirectory.appendingPathComponent($0.relativePath).standardizedFileURL.path == url.standardizedFileURL.path
+        }) { throw Failure.protectedPath(url.path) }
+        guard let ancestor = Self.redirectedAncestor(of: url, below: homeDirectory, isMountPoint: isMountPoint) else { return }
         throw Failure.toolDirectoryParent(ancestor.localizedReason(relativeTo: homeDirectory))
     }
 

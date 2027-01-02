@@ -16,6 +16,7 @@ struct AppDataDirectoryBrowser<Actions: View>: View {
     @State private var collapsedGroups: Set<DataDirType> = []
     @AppStorage("appDataDirectoryInformationPanelHeight") private var savedInformationPanelHeight = Double(DirectoryPanelLayout.minimumInformationHeight)
     @State private var informationResizeStartHeight: CGFloat?
+    @ObservedObject private var externalTransfer = ExternalTransferPresentation.shared
     @Environment(\.isPageActive) private var isPageActive
     @State private var isInformationHandleHovered = false
     @FocusState private var isOutlineFocused: Bool
@@ -163,6 +164,12 @@ struct AppDataDirectoryBrowser<Actions: View>: View {
                                     )
                                     .tag(row.id)
                                     .contextMenu {
+                                        if statusOverride?(row.item) == nil, !row.item.isUserDirectoryLink,
+                                           row.item.status == DataDirStatus.mounted
+                                            || (row.item.hasManagedLinkRecord && row.item.linkedDestination != nil),
+                                           externalTransfer.online.count > 1 {
+                                            ExternalTransferAction(subject: .directory(row.item.path))
+                                        }
                                         Button("在 Finder 中显示".localized) { reveal(row.item) }
                                         Button("复制路径".localized) { copyPath(row.item) }
                                     }

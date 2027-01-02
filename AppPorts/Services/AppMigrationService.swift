@@ -457,6 +457,47 @@ struct AppMigrationService {
     }
 
     @discardableResult
+    func transferExternal(app: AppItem, localEntry: URL, destination: URL,
+                          progress: FileCopier.ProgressHandler?) async throws -> AppTransferResult {
+        try await Self.mutationCoordinator.begin()
+        defer { Self.mutationCoordinator.end() }
+        let lock = makeOperationLock()
+        guard await lock.acquire(timeout: OperationLock.appWaitTimeout) else {
+            throw lock.diagnosticFailure(scope: .global, applicationURL: app.path)
+        }
+        defer { lock.release() }
+        try requireExternalMigrationAllowed(for: app)
+        guard !app.isSystemApp, let kind = localPortalKind(at: localEntry, linkedTo: app.path),
+              try SignatureSnapshot.info(at: app.path).st_mode & S_IFMT == S_IFDIR,
+              app.path.resolvingSymlinksInPath().path == app.path.standardizedFileURL.path,
+              destination.resolvingSymlinksInPath().path == destination.standardizedFileURL.path,
+              try !AppTransferStore.exists(destination) else {
+            throw AppTransferTransaction.failure("应用存储路径存在冲突或已改变，未执行操作。".localized, at: destination)
+        }
+        if kind == .folderMirror { try requireOnlyManagedFolderEntries(at: localEntry, externalFolder: app.path) }
+        try homebrewRouting?.verifyRestoreSource(local: localEntry, external: app.path)
+        try requireNotRunning(app)
+        try Self.checkWritePermission(at: localEntry, fileManager: fileManager)
+        let parent = destination.deletingLastPathComponent()
+        if AppSearchExclusionService.isExcluded(destination) {
+            try AppSearchExclusionService.prepareLibrary(parent, fileManager: fileManager)
+        } else if app.isMASExternal, try !AppTransferStore.exists(parent) {
+            try fileManager.createDirectory(at: parent, withIntermediateDirectories: false)
+        }
+        let protection = AppUpdateProtectionStore(transferStore: transferStore)
+        let token = try protection.adoptLegacyLock(app.path, evidence: .init(managedLocalEntry: localEntry,
+            sameApplicationSource: nil))
+        let result = try await transferTransaction().start(app: app, destination: destination, direction: .relocate,
+            portalKind: kind.rawValue, protectDestination: token != nil, mayReplaceDestination: false,
+            localEntry: localEntry, legacyPortals: [], progress: progress)
+        if result.isSwitchComplete, transferStore === AppTransferStore.shared {
+            if app.usesFolderOperation { refreshLaunchServicesRecursive(for: localEntry) }
+            else { refreshLaunchServices(for: localEntry) }
+        }
+        return result
+    }
+
+    @discardableResult
     func moveAndLink(
         appToMove: AppItem,
         destinationURL: URL,
@@ -575,7 +616,7 @@ struct AppMigrationService {
         }
         defer { operationLock.release() }
         let record = try transferStore.record(operationID)
-        if record.direction == .migrate && !record.isSwitchComplete {
+        if record.direction != .restore && !record.isSwitchComplete {
             let source = AppItem(name: record.appName, path: URL(fileURLWithPath: record.sourcePath),
                                  status: AppStatus.local, isFolder: record.usesFolderOperation)
             try requireExternalMigrationAllowed(for: source)
@@ -724,7 +765,7 @@ struct AppMigrationService {
         // migration) already published at the external destination.
         if record.hasCandidateBaseline, let identity = record.candidateIdentity {
             var candidates = [record.candidateURL]
-            if record.direction == .migrate && record.switchIntentRecorded { candidates.append(destination) }
+            if record.direction != .restore && record.switchIntentRecorded { candidates.append(destination) }
             for url in candidates {
                 do {
                     if try DataPathIdentity.capture(url).matchesFilesystemObject(identity) { return .retry }
@@ -976,6 +1017,25 @@ struct AppMigrationService {
 
     /// Foreground actions wait for maintenance, then resume the exact unfinished
     /// migration with permission to show an administrator prompt.
+    func linkPortableApp(_ app: AppItem, at local: URL, records: AppSearchRecordStore,
+                         verify: () throws -> Void) async throws {
+        try await Self.mutationCoordinator.begin()
+        defer { Self.mutationCoordinator.end() }
+        let lock = makeOperationLock()
+        guard await lock.acquire(timeout: OperationLock.appWaitTimeout) else { throw lock.diagnosticFailure(scope: .global) }
+        defer { lock.release() }
+        try verify()
+        guard try !records.records().contains(where: { !$0.isRestored && $0.localPath == local.path }),
+              try !transferStore.records().contains(where: { $0.sourcePath == app.path.path || $0.destinationPath == app.path.path
+                  || $0.sourcePath == local.path || $0.destinationPath == local.path }) else { throw AssetError.conflict(local.path) }
+        if localPortalKind(at: local, linkedTo: app.path) == nil {
+            guard !fileManager.fileExists(atPath: local.path) else { throw AssetError.conflict(local.path) }
+            try fileManager.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try linkAppWhileLocked(appToLink: app, destinationURL: local)
+        }
+        try records.record(name: app.name, localURL: local, externalURL: app.path, expectsLocalEntry: true, explicitOperation: true)
+    }
+
     func linkAppWhenReady(appToLink: AppItem, destinationURL: URL) async throws {
         try await Self.mutationCoordinator.begin()
         defer { Self.mutationCoordinator.end() }
@@ -1263,9 +1323,9 @@ struct AppMigrationService {
                                         progress: FileCopier.ProgressHandler? = nil) async throws -> Bool {
         _ = retireUnrecoverableTransfersWhileLocked()
         var resumed = false
-        for record in try transferStore.inventory().records where record.direction == .migrate
+        for record in try transferStore.inventory().records where record.direction != .restore
             && !record.isSwitchComplete && record.phase != .cancelled
-            && record.sourcePath == local.standardizedFileURL.path
+            && record.entryURL.path == local.standardizedFileURL.path
             && record.destinationPath == external.standardizedFileURL.path {
             try AppTransferJournalIntegrity.requireVerifiedManifests(for: record, store: transferStore)
             let result = try await transferTransaction().resume(record.operationID, progress: progress)

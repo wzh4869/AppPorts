@@ -18,6 +18,8 @@ Status: implemented
 - **`Library/Caches/pnpm` 归入 `packageAndToolchainFolders`（`.migratable`，`.optional`）**：与 `Library/Caches/pip`、`Library/Caches/Homebrew`、`Library/Caches/Yarn` 一致，作为可安全迁移的纯缓存目录开放迁移。
 - **收紧 `pendingRelink` 准入条件**（`AppPorts/Utils/DataDirScanner/DataDirScanner.swift`）：缺失本地目录时的外置槽位同名接回探测要求 `entry.isMigratable == true`，避免 `Library/pnpm/store`（末段名 `store` 较为泛化）在本地不存在时被外置槽位中的无关同名目录误判为「待接回」；本地已有软链或挂载记录的既有恢复路径保持不变。
 
+Xcode 目录额外禁止从既有链接进入接管流程，详见[使用时间排序与只读工具目录](2026-12-29-使用时间排序与只读工具目录.md)。
+
 ## Alternatives considered
 
 - **为 `Library/pnpm/store` 开放迁移并接入跨界硬链接分离**：复用[恢复微信文件与视频迁移](../bug-fix/2026-11-23-恢复微信文件与视频迁移.md)已验证的 `separatesExternalFileHardlinks` 机制，可以让含硬链接的 pnpm 仓库顺利迁出而不破坏本地 `node_modules`。但即便搬迁成功，仍无法改变跨卷后内盘 `pnpm install` 退化为完整拷贝、且在用包无法释放内盘空间的物理约束，容易给普通用户造成“越迁越占内盘、越装越慢”的反向体验，因此不作为默认开放能力。

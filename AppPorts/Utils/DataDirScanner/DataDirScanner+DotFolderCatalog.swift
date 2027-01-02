@@ -13,6 +13,7 @@ extension DataDirScanner {
         editorAndAutomationFolders,
         runtimeAndUserToolFolders,
         restrictedToolFolders,
+        usageOnlyToolFolders,
     ].flatMap { $0 }
 
     // MARK: - 包管理与语言工具链
@@ -31,6 +32,7 @@ extension DataDirScanner {
         .migratable(".rustup", name: "Rust 工具链", priority: .recommended, description: "rustup 安装的工具链与下载缓存"),
         .migratable(".cargo/registry", name: "Rust Cargo 缓存", priority: .recommended, description: "Cargo 依赖包源码与压缩包缓存"),
         .migratable("go/pkg/mod", name: "Go 模块缓存", priority: .recommended, description: "Go 依赖模块下载缓存"),
+        .migratable(".cache/ms-playwright", name: "Playwright 浏览器缓存", description: "Playwright 下载的浏览器与测试工具"),
         .migratable(".cache/uv", name: "uv 包缓存", priority: .recommended, description: "uv 包管理器缓存与虚拟环境源"),
         .migratable("Library/Caches/pip", name: "pip 下载缓存", priority: .optional, description: "pip 下载的包缓存"),
         .migratable("Library/Caches/Homebrew", name: "Homebrew 下载缓存", priority: .optional, description: "Homebrew 下载过的安装包"),
@@ -42,6 +44,7 @@ extension DataDirScanner {
 
     private static let aiModelAndDatasetFolders: [KnownDotFolder] = [
         .migratable(".ollama", name: "Ollama 模型", priority: .recommended, description: "Ollama 本地大语言模型存储"),
+        .migratable(".cache/mlx", name: "MLX 缓存", description: "MLX 本地模型与运行缓存"),
         .migratable(".cache/torch", name: "PyTorch 模型缓存", priority: .recommended, description: "PyTorch 预训练模型权重缓存"),
         .migratable(".cache/whisper", name: "Whisper 语音模型", priority: .recommended, description: "OpenAI Whisper 语音识别模型"),
         .migratable(".keras", name: "Keras 数据", priority: .optional, description: "Keras 模型和数据集"),
@@ -204,6 +207,23 @@ extension DataDirScanner {
     ]
 
     // MARK: - 仅作只读展示的受限目录
+
+    static let usageOnlyToolFolders: [KnownDotFolder] = [
+        .restricted(
+            "Library/Developer/Xcode/iOS DeviceSupport",
+            name: "iOS 设备支持文件",
+            priority: .optional,
+            description: "退出 Xcode 后，仅清理不再调试的旧设备系统版本。",
+            reason: "调试和解析崩溃日志可能需要这些符号文件。请先备份，勿整体迁移。"
+        ),
+        .restricted(
+            "Library/Developer/CoreSimulator",
+            name: "Xcode 模拟器数据",
+            priority: .optional,
+            description: "在 Xcode 的“设备和模拟器”中移除不用的模拟器。",
+            reason: "移除模拟器会删除其中的应用和数据。请先备份，勿整体迁移。"
+        ),
+    ]
 
     private static let restrictedToolFolders: [KnownDotFolder] = [
         .restricted(

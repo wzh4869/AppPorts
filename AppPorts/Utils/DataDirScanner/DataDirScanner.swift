@@ -180,6 +180,16 @@ actor DataDirScanner {
             nonMigratableReason: entry.nonMigratableReason?.localized
         )
 
+        if Self.usageOnlyToolFolders.contains(where: { $0.relativePath == entry.relativePath }) {
+            // Never inspect an existing link as an invitation to adopt or restore it.
+            var info = stat()
+            guard DataOperationSafety.redirectedAncestor(of: targetURL, below: homeDir, isMountPoint: isMountPoint) == nil,
+                  lstat(targetURL.path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR,
+                  !isMountPoint(targetURL), mountRecord(for: targetURL) == nil else { return nil }
+            item.isUsageOnlyTool = true
+            return item
+        }
+
         let entryExists = directoryExistsOrIsSymlink(at: targetURL)
         if entryExists || mountRecord(for: targetURL) != nil {
             let inspection = inspectItem(at: targetURL, type: .dotFolder)

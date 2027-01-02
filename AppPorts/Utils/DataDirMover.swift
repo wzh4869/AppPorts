@@ -320,6 +320,12 @@ actor DataDirMover {
     /// Attach existing data without replacing a different entry. The source index is durable intent.
     func createLink(localPath: URL, externalPath: URL, bundleIdentifier: String? = nil,
                     appName: String? = nil, sourceType: DataDirType? = nil) async throws {
+        try await createLink(localPath: localPath, externalPath: externalPath, bundleIdentifier: bundleIdentifier,
+                             appName: appName, sourceType: sourceType, portableMarker: nil)
+    }
+
+    private func createLink(localPath: URL, externalPath: URL, bundleIdentifier: String?,
+                            appName: String?, sourceType: DataDirType?, portableMarker: Data?) async throws {
         let local = localPath.standardizedFileURL
         let external = externalPath.standardizedFileURL
         try safety.requireToolDirectoryParent(at: local, sourceType: sourceType)
@@ -341,8 +347,13 @@ actor DataDirMover {
             guard try !entryExists(local) else { throw DataDirError.destinationExists(local) }
             adoptedEntry = nil
         }
-        let type = try managedType(for: local, external: external, indexedType: old?.dataDirType)
-        try requireMarker(at: external, for: local, type: type, allowOwned: true)
+        let type: DataDirType
+        if portableMarker != nil, let sourceType {
+            type = sourceType
+        } else {
+            type = try managedType(for: local, external: external, indexedType: old?.dataDirType)
+            try requireMarker(at: external, for: local, type: type, allowOwned: true)
+        }
         let history = try store.transfers()
         let owned = old.map { transferAncestors(of: $0.operationID, transfers: history) } ?? []
         try safety.requireNoOverlap(at: local, ownedTransferIDs: owned, ownedLinkPath: old?.originalPath)
@@ -361,8 +372,15 @@ actor DataDirMover {
         let index = old ?? ManagedDataLinkRecord(operationID: UUID(), originalPath: local.path, destinationPath: external.path,
             destinationIdentity: externalIdentity, appName: appName ?? local.lastPathComponent, bundleIdentifier: bundleIdentifier ?? inferredBundleIdentifier(local), dataDirType: type.rawValue)
         try safety.requireToolDirectoryParent(at: local, sourceType: sourceType)
-        try store.upsertManagedLink(index)
         try fileManager.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if let portableMarker {
+            try store.recheckWriterAdmission()
+            try requireIdentity(external, externalIdentity)
+            guard try PortableManifest.readRegularFile(markerURL(for: external), maximumBytes: 65536) == portableMarker,
+                  try !entryExists(local) else { throw AssetError.conflict(local.path) }
+            try writeManagedLinkMetadata(sourcePath: local, destinationPath: external, type: type)
+        }
+        try store.upsertManagedLink(index)
         try installMarker(source: local, destination: external, type: type, baseline: baseline, ownershipRole: .source)
         try TreeCopySession.verifyUnchanged(at: external, against: baseline)
         if let adoptedEntry {
@@ -475,6 +493,25 @@ actor DataDirMover {
         })?.associatedAppBundleIdentifiers.first
     }
 
+    /// Keep the existing verified link relocation transaction, including its durable cleanup lineage.
+    func transferExternal(link: ManagedDataLinkRecord, to base: URL, expectedRoot: URL?,
+                          progress: FileCopier.ProgressHandler?) async throws -> String? {
+        let local = URL(fileURLWithPath: link.originalPath)
+        let source = URL(fileURLWithPath: link.destinationPath)
+        let destination = base.appendingPathComponent(local.lastPathComponent)
+        try safety.requireLocalRestoreParent(at: local)
+        guard try store.managedLink(forOriginalPath: local.path) == link,
+              let type = DataDirType(rawValue: link.dataDirType),
+              source.resolvingSymlinksInPath().path == source.standardizedFileURL.path,
+              base.resolvingSymlinksInPath().path == base.standardizedFileURL.path,
+              DataPathTopology.relationship(source.path, destination.path) == .disjoint else {
+            throw DataOperationSafety.Failure.conflict(source.path)
+        }
+        return try await normalizeManagedLinkAndComplete(localPath: local, currentExternalPath: source,
+            normalizedExternalPath: destination, expectedRoot: expectedRoot, sourceType: type,
+            progressHandler: progress).cleanupWarning
+    }
+
     func normalizeManagedLinkAndComplete(localPath: URL, currentExternalPath: URL, normalizedExternalPath: URL,
                                          expectedRoot: URL? = nil, sourceType: DataDirType? = nil,
                                          progressHandler: FileCopier.ProgressHandler? = nil) async throws -> CompletionResult {
@@ -549,6 +586,14 @@ actor DataDirMover {
         try safety.requireNoOverlap(at: source, ownedTransferIDs: owned, ownedLinkPath: old?.originalPath)
         try safety.requireNoOverlap(at: destination)
         try safety.requireNoManagedFileSystemAncestor(at: local)
+        let destinationParent = destination.deletingLastPathComponent()
+        if let capabilities = StorageCapabilityProbe.probe(destination: destinationParent),
+           !(capabilities.supportsACL && capabilities.supportsPermissions) {
+            throw TreeCopyError.unsupportedMetadata(
+                destinationParent.path,
+                details: capabilities.missing.map(\.localizedDescription).joined(separator: "\n")
+            )
+        }
         try safety.requireNoManagedDescendants(at: source)
         try await safety.requireNoKnownWriters(at: source, bundleIdentifier: old?.bundleIdentifier)
         try requireIdentity(source, sourceIdentity)
@@ -591,6 +636,9 @@ actor DataDirMover {
             try requireIdentity(source, sourceIdentity)
             try TreeCopySession.verifyUnchanged(at: source, against: baseline)
             try safety.requireToolDirectoryParent(at: local, sourceType: sourceType)
+            guard let destinationIdentity = transfer.destinationIdentity else { throw DataOperationSafety.Failure.inspection(destination.path) }
+            try requireIdentity(destination, destinationIdentity)
+            try TreeCopySession.verifyCopy(at: destination, against: baseline, purpose: .beforeSwitch)
             let newLink = staging.appendingPathComponent("new-link")
             try createSymbolicLink(at: newLink, withDestinationURL: destination)
             transfer.phase = .switching
@@ -599,7 +647,7 @@ actor DataDirMover {
             try switchEntry(local: local, expectedLink: linkIdentity, replacement: newLink, staging: staging)
             transfer.activePath = destination.path
             try requireIdentity(source, sourceIdentity)
-            try requireIdentity(destination, transfer.destinationIdentity!)
+            try requireIdentity(destination, destinationIdentity)
             try syncDirectory(at: local.deletingLastPathComponent())
             try store.commitMigration(record: nil, transfer: transfer)
             let managesSlotReadme = !CustomDirConfig.matchesSavedConfig(localPath: local, destinationPath: destination)
@@ -1328,14 +1376,16 @@ actor DataDirMover {
                 let names = Set(try fileManager.contentsOfDirectory(atPath: staging.path))
                 let replacementName = transfer.direction == .restore ? "data" : "new-link"
                 guard names.isSubset(of: [replacementName, "previous-entry"]),
-                      !switched || !names.contains(replacementName) else { throw DataOperationSafety.Failure.conflict(staging.path) }
+                      !switched || !names.contains(replacementName) || transfer.direction == .migrate else { throw DataOperationSafety.Failure.conflict(staging.path) }
                 let previous = staging.appendingPathComponent("previous-entry")
                 if names.contains("previous-entry") {
                     guard linkPoints(previous, to: backup, originallyAt: local), localLink == nil || switched else {
                         throw DataOperationSafety.Failure.conflict(previous.path)
                     }
                 }
-                if transfer.direction == .migrate, names.contains("new-link"), !linkPoints(staging.appendingPathComponent("new-link"), to: destination) {
+                if transfer.direction == .migrate, names.contains("new-link"),
+                   !linkPoints(staging.appendingPathComponent("new-link"), to: switched ? backup : destination,
+                               originallyAt: switched ? local : nil) {
                     throw DataOperationSafety.Failure.conflict(staging.path)
                 }
             } else if !switched { throw DataOperationSafety.Failure.inspection(staging.path) }
@@ -1368,9 +1418,11 @@ actor DataDirMover {
     private func finishRecoveredStaging(_ staging: URL, source: URL, original: URL) throws {
         guard try entryExists(staging) else { return }
         let names = try fileManager.contentsOfDirectory(atPath: staging.path)
-        guard Set(names).isSubset(of: ["previous-entry"]) else { throw DataOperationSafety.Failure.conflict(staging.path) }
-        if names.contains("previous-entry") {
-            let previous = staging.appendingPathComponent("previous-entry")
+        guard names.count <= 1, Set(names).isSubset(of: ["previous-entry", "new-link"]) else {
+            throw DataOperationSafety.Failure.conflict(staging.path)
+        }
+        if let name = names.first {
+            let previous = staging.appendingPathComponent(name)
             try store.recheckWriterAdmission()
             guard linkPoints(previous, to: source, originallyAt: original), unlink(previous.path) == 0 else { throw DataOperationSafety.Failure.conflict(previous.path) }
         }
@@ -2053,6 +2105,20 @@ actor DataDirMover {
 
     /// The old entry stays inside the recorded staging directory until the replacement is installed.
     private func switchEntry(local: URL, expectedLink: DataPathIdentity?, replacement: URL, staging: URL) throws {
+        if let expectedLink, isSymbolicLink(at: replacement) {
+            try requireIdentity(local, expectedLink)
+            try store.recheckWriterAdmission()
+            try AppTransferTransaction.atomicExchange(local, replacement)
+            try syncDirectory(at: local.deletingLastPathComponent())
+            try syncDirectory(at: staging)
+            try requireIdentity(replacement, expectedLink)
+            try store.recheckWriterAdmission()
+            guard unlink(replacement.path) == 0, rmdir(staging.path) == 0 else {
+                throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+            }
+            try syncDirectory(at: local.deletingLastPathComponent())
+            return
+        }
         let oldEntry = staging.appendingPathComponent("previous-entry")
         if let expectedLink {
             try requireIdentity(local, expectedLink)
@@ -2316,5 +2382,22 @@ extension DataDirError: LocalizedError {
                     .localizedFormat(targetURL.lastPathComponent)
             }
         }
+    }
+}
+
+extension DataDirMover {
+    func adoptPortableLink(_ asset: PortableAsset, local: URL, external: URL, type: DataDirType) async throws {
+        let marker = markerURL(for: external)
+        guard !isSymbolicLink(at: marker), !isSymbolicLink(at: external), try !entryExists(local),
+              existingDirectory(at: external), let relative = asset.relativeTarget,
+              let data = try PortableManifest.readRegularFile(marker, maximumBytes: 65536),
+              let old = try? PropertyListDecoder().decode(ManagedLinkMetadata.self, from: data),
+              old.managedBy == Self.managedLinkIdentifier, old.schemaVersion == Self.managedLinkSchemaVersion,
+              old.dataDirType == type.rawValue, asset.matchesOriginal(old.sourcePath, home: homeDir),
+              PortableAsset.relative(old.destinationPath, under: AppMigrationService.volumeRoot(for: URL(fileURLWithPath: old.destinationPath))) == relative
+        else { throw AssetError.conflict(local.path) }
+        try safety.requireLocalRestoreParent(at: local)
+        try await createLink(localPath: local, externalPath: external, bundleIdentifier: asset.bundleID,
+                             appName: asset.name, sourceType: type, portableMarker: data)
     }
 }

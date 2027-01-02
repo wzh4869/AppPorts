@@ -146,25 +146,27 @@ struct ContentView: View {
     @State var libraryVolumeObserver: AppLibraryVolumeObserver?
 
     enum SortOption {
-        case name, size
+        case name, size, lastUsed
     }
 
     enum AppListSort: String {
-        case nameAscending, nameDescending, sizeAscending, sizeDescending
+        case nameAscending, nameDescending, sizeAscending, sizeDescending, lastUsedAscending, lastUsedDescending
 
         var option: SortOption {
             switch self {
             case .nameAscending, .nameDescending: return .name
             case .sizeAscending, .sizeDescending: return .size
+            case .lastUsedAscending, .lastUsedDescending: return .lastUsed
             }
         }
 
-        var ascending: Bool { self == .nameAscending || self == .sizeAscending }
+        var ascending: Bool { self == .nameAscending || self == .sizeAscending || self == .lastUsedAscending }
 
         mutating func select(_ option: SortOption) {
             switch option {
             case .name: self = self == .nameAscending ? .nameDescending : .nameAscending
             case .size: self = self == .sizeDescending ? .sizeAscending : .sizeDescending
+            case .lastUsed: self = self == .lastUsedDescending ? .lastUsedAscending : .lastUsedDescending
             }
         }
     }
@@ -211,6 +213,7 @@ struct ContentView: View {
         }
     }
     @State var selectedDataDirsApp: AppItem? = nil
+    @State var appDataSizeSummaries: [String: AppDataRowSizeSummary] = [:]
     @State var isDataDirsScanning = false
     @State var dataDirsRefreshTrigger = 0
     @State var customDirsRefreshTrigger = 0

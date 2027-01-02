@@ -165,6 +165,17 @@ struct AppItem: Identifiable, Equatable, Sendable {
     /// 应用版本号（CFBundleShortVersionString）
     var version: String? = nil
 
+    var lastUsedDate: Date?
+
+    func inactiveDays(asOf now: Date = Date(), calendar: Calendar = .current) -> Int? {
+        guard status == AppStatus.local, !isFolder, !isSystemApp, !isMASExternal, !isRunning,
+              sizeBytes >= 1_000_000_000, let lastUsedDate,
+              let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: lastUsedDate),
+                                                 to: calendar.startOfDay(for: now)).day,
+              days > 90 else { return nil }
+        return days
+    }
+
     // MARK: - 大小信息
     
     /// 应用大小的可读字符串（如 "1.2 GB", "450 MB"）
@@ -225,6 +236,7 @@ struct AppItem: Identifiable, Equatable, Sendable {
         lhs.name == rhs.name &&
         lhs.status == rhs.status &&
         lhs.isRunning == rhs.isRunning &&
+        lhs.lastUsedDate == rhs.lastUsedDate &&
         lhs.size == rhs.size &&
         lhs.sizeBytes == rhs.sizeBytes &&
         lhs.isAppStoreApp == rhs.isAppStoreApp &&

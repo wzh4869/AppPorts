@@ -4057,3 +4057,440 @@ actor ContainerVolumeMigrator {
     }
 
 }
+
+// MARK: - External disk to external disk
+
+extension ContainerVolumeMigrator {
+    // The task center holds OperationLock from preflight through cleanup.
+    func transferExternal(record: ContainerMountRecord, to root: URL,
+                          progress: FileCopier.ProgressHandler?) async throws -> String? {
+        let locks = store.fileURLForDeletionAuthorization.deletingLastPathComponent().appendingPathComponent("launch-locks")
+        return try await ApplicationLaunchProtection.run(identifier: record.bundleIdentifier, directory: locks) {
+            try await self.relocate(record, to: root.standardizedFileURL, progress: progress)
+        }
+    }
+
+    private func relocate(_ old: ContainerMountRecord, to root: URL,
+                          progress: FileCopier.ProgressHandler?) async throws -> String? {
+        let source = old.mountPointURL
+        let originalRoot = URL(fileURLWithPath: old.externalRootPath)
+        let pauses = try DiskEjectionPauseStore(store: store).snapshot()
+        guard !pauses.blocks(old), !pauses.blocks(paths: [root.path]),
+              try store.recordsStrict().contains(old), try !store.isManuallyUnmounted(old),
+              let sourceDisk = await ExternalVolumeCatalog.wholeDiskIdentifier(for: originalRoot, runner: commandRunner),
+              let targetDisk = await ExternalVolumeCatalog.wholeDiskIdentifier(for: root, runner: commandRunner),
+              sourceDisk != targetDisk, !isSymbolicLink(at: root), isMountPoint(root),
+              root.path.hasPrefix("/Volumes/"), let host = mountedVolumeUUID(root),
+              let type = DataDirType(rawValue: old.dataDirType) else { throw DataOperationSafety.Failure.conflict(root.path) }
+        try safety.requireNoOverlap(at: source, ownedMount: old)
+        try safety.requireExistingMigrationPolicy(at: source, bundleIdentifier: old.bundleIdentifier)
+        try await requireExpectedVolume(old.volumeUUID, at: source)
+        try requireVolumeMarker(at: source, record: old)
+        try await requireNoKnownWriters(at: source, bundleIdentifier: old.bundleIdentifier, preferWholeVolumeInspection: true)
+        let info = try await disk.volumeInfo(for: root.path)
+        let oldInfo = try await disk.volumeInfo(for: old.volumeUUID)
+        guard info.volumeUUID == host, oldInfo.volumeUUID == old.volumeUUID,
+              !(oldInfo.isEncrypted || old.isEncrypted == true || info.isEncrypted) || encryption != nil
+        else { throw MigrationError.encryptedDestination }
+        if let encryption { try APFSVolumeEncryption.validate(encryption.passphrase) }
+        var item = DataDirItem(name: old.appName, path: source, type: type, priority: .critical, description: "")
+        item.sizeBytes = try TreeCopySession.snapshot(at: source, excludingRootEntries: Self.volumeSystemArtifacts,
+                                                      skipsOrphanUnixSockets: true).logicalBytes
+        let required = Self.requiredFreeBytes(forDataBytes: item.sizeBytes)
+        guard let available = availableCapacity(root), available >= required else {
+            throw MigrationError.insufficientSpace(required: required, available: availableCapacity(root) ?? 0)
+        }
+        let strategy = backingStrategy(item: item, source: source, externalRootURL: root,
+            bundleIdentifier: old.bundleIdentifier, externalInfo: info) ?? .apfsSubvolume
+        let id = UUID()
+        let staging = stagingMountRootURL.appendingPathComponent(id.uuidString)
+        let new = try await provisionRelocation(from: old, root: root, host: host, strategy: strategy,
+                                                bytes: item.sizeBytes, id: id)
+        let reservation = try store.reserveRelocation(new, replacing: old)
+        var stagingCreated = false
+        do {
+            if new.effectiveBackingEngine == .sparseBundle {
+                let volume = new.provisionedBackingVolume
+                let device = try await sparseBundleEngine.attach(volume, passphrase: encryption?.passphrase)
+                guard device.volumeUUID == new.volumeUUID, device.existingMountPoint == nil else { throw AssetError.invalid }
+                let report = try await sparseBundleEngine.verifyBeforeMount(volume, device: device.volumeDevice)
+                guard report.status == .clean else {
+                    throw BackingVolumeError.dirtyImageBlocked(volumeUUID: volume.volumeUUID, summary: report.summary)
+                }
+                if let encryption {
+                    try passphraseProvider?.savePassphrase(encryption.passphrase, forVolumeUUID: volume.volumeUUID,
+                                                           saveToKeychain: encryption.saveToKeychain)
+                }
+            } else if let encryption {
+                try APFSVolumeEncryption.save(encryption, for: new.volumeUUID)
+            }
+            try fileManager.createDirectory(at: staging.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try fileManager.createDirectory(at: staging, withIntermediateDirectories: false)
+            stagingCreated = true
+            try await mountVolume(new.volumeUUID, at: staging, operationID: id.uuidString, requireOwnership: new.ownershipPolicy == .owners)
+            try writeVolumeMarker(at: staging, mountPointPath: source.path, volumeUUID: new.volumeUUID,
+                                  dataDirType: old.dataDirType, appName: old.appName)
+            if type == .containers || type == .groupContainers { writeNeverIndexMarkerIfNeeded(at: staging, operationID: id.uuidString) }
+            let baseline = try await TreeCopySession().copy(from: source, to: staging,
+                excludingRootEntries: Self.volumeSystemArtifacts, finalDestination: source,
+                skipsOrphanUnixSockets: true, progressHandler: progress)
+            try DurableFileIO.syncTree(at: staging, excludingRootEntries: Self.volumeSystemArtifacts)
+            try await requireExpectedVolume(new.volumeUUID, at: staging)
+            try requireVolumeMarker(at: staging, record: new)
+            try await unmountVolume(mountPoint: staging)
+            try Task.checkCancellation()
+            await progress?(.working(.switching, detail: "正在切换本地入口...".localized))
+            try await requireExpectedVolume(host, at: root)
+            try await requireExpectedVolume(old.volumeUUID, at: source)
+            try await requireNoKnownWriters(at: source, bundleIdentifier: old.bundleIdentifier,
+                                            preferWholeVolumeInspection: true, mode: .anyVolumeReference)
+            try TreeCopySession.verifyUnchanged(at: source, against: baseline)
+            try store.recheckWriterAdmission()
+            try Task.checkCancellation()
+            let retained = try await activateRelocation(from: old, to: new, reservation: reservation, baseline: baseline)
+            if stagingCreated, !isMountPoint(staging) { removeEmptyDirectoryQuietly(at: staging) }
+            invalidateSizeCache(for: source)
+            synchronizeAgent(store)
+            do {
+                try await releaseRelocation(old, active: new, retained: retained, baseline: baseline)
+                return nil
+            } catch {
+                AppLogger.shared.logError("跨盘迁移保留旧卷", error: error)
+                return "新卷已启用，旧卷清理未完成。".localized + " " + error.localizedDescription
+            }
+        } catch {
+            let shouldRemoveStaging = stagingCreated
+            await Task {
+                await self.cleanupAbortedRelocationCandidate(
+                    new: new,
+                    old: old,
+                    root: root,
+                    reservation: reservation,
+                    staging: shouldRemoveStaging ? staging : nil
+                )
+            }.value
+            throw error
+        }
+    }
+
+    /// Runs in a non-cancelled task after a pre-switch abort/failure so the uncommitted
+    /// target volume and empty sparsebundle pool do not remain orphaned on the destination disk.
+    func cleanupAbortedRelocationCandidate(
+        new: ContainerMountRecord,
+        old: ContainerMountRecord,
+        root: URL,
+        reservation: DataTransferMaterial,
+        staging: URL?
+    ) async {
+        do {
+            if let staging {
+                if isMountPoint(staging), mountedVolumeUUID(staging) == new.volumeUUID {
+                    try await unmountVolume(mountPoint: staging)
+                }
+                guard !isMountPoint(staging) else {
+                    throw DataOperationSafety.Failure.conflict(staging.path)
+                }
+                removeEmptyDirectoryQuietly(at: staging)
+            }
+            let source = old.mountPointURL
+            let ledger = store
+            let uuidCheck = mountedVolumeUUID
+            let records = try ledger.recordsStrict()
+            guard isMountPoint(source), uuidCheck(source) == old.volumeUUID,
+                  records.contains(old), !records.contains(new),
+                  try ledger.preservedMaterial(id: reservation.id) == reservation,
+                  try !DiskEjectionPauseStore(store: ledger).snapshot().blocks(new) else {
+                return
+            }
+            let evidence = try DiskUtility.DeletionAuthorizationEvidence(
+                ledger: ledger.fileURLForDeletionAuthorization,
+                directories: [source]
+            )
+            try await engine(for: new.effectiveBackingEngine).release(
+                new.provisionedBackingVolume,
+                requireUnmounted: true,
+                evidence: evidence
+            ) {
+                try ledger.recheckWriterAdmission()
+                let live = try ledger.recordsStrict()
+                guard live.contains(old), !live.contains(new),
+                      try ledger.preservedMaterial(id: reservation.id) == reservation,
+                      uuidCheck(source) == old.volumeUUID,
+                      try !DiskEjectionPauseStore(store: ledger).snapshot().blocks(new) else {
+                    throw DataOperationSafety.Failure.conflict(source.path)
+                }
+            }
+            if new.effectiveBackingEngine == .sparseBundle {
+                let imagesDir = root.appendingPathComponent(SparseBundleBackend.imagesDirectoryName)
+                _ = rmdir(imagesDir.path)
+            } else if encryption != nil {
+                APFSVolumeEncryption.removeSavedPassphrase(for: new.volumeUUID)
+            }
+            try ledger.removePreservedMaterialRecord(reservation)
+        } catch {
+            AppLogger.shared.logError("跨盘迁移中止后未能自动清理预备卷", error: error)
+        }
+    }
+
+    private func provisionRelocation(from old: ContainerMountRecord, root: URL, host: String,
+                                     strategy: BackingStorageStrategy, bytes: Int64, id: UUID) async throws -> ContainerMountRecord {
+        try store.recheckWriterAdmission()
+        let name = DiskUtility.makeVolumeName(bundleIdentifier: old.bundleIdentifier, appName: old.appName,
+                                              directoryName: old.mountPointURL.lastPathComponent)
+        let volume: ProvisionedBackingVolume
+        if strategy.engineKind == .apfsSubvolume, let encryption {
+            guard let container = try await disk.volumeInfo(for: root.path).apfsContainerReference else {
+                throw MigrationError.externalNotAPFS(root)
+            }
+            let device = try await disk.createAPFSVolume(inContainer: container, name: name, encryption: encryption)
+            let info = try await disk.volumeInfo(for: device)
+            guard info.isEncrypted, let uuid = info.volumeUUID else { throw APFSVolumeEncryption.Failure.encryptionNotVerified }
+            if info.isLocked { try await disk.unlockVolume(uuid, passphrase: encryption.passphrase) }
+            volume = .init(engine: .apfsSubvolume, strategy: strategy, volumeUUID: uuid, volumeName: name,
+                           containerUUID: nil, imagePath: nil, imageRelativePath: nil, backingVolumeUUID: host,
+                           poolID: nil, isEncrypted: true)
+        } else {
+            if strategy.engineKind == .sparseBundle {
+                guard let redLineValidator, encryption == nil || strategy.isEncrypted else { throw MigrationError.encryptedDestination }
+                try redLineValidator.validateMountPoint(old.mountPointURL,
+                    imageURL: root.appendingPathComponent(SparseBundleBackend.imagesDirectoryName),
+                    existingManagedPaths: try store.recordsStrict().filter { $0 != old }.map(\.mountPointPath))
+            }
+            let backend = engine(for: strategy.engineKind)
+            volume = try await backend.provision(.init(operationID: id, volumeName: name, dataBytes: bytes,
+                strategy: strategy, destination: root, backingVolumeUUID: host, passphrase: encryption?.passphrase,
+                savePassphraseToKeychain: false))
+        }
+        return ContainerMountRecord(appName: old.appName, bundleIdentifier: old.bundleIdentifier, dataDirType: old.dataDirType,
+            mountPointPath: old.mountPointPath, volumeUUID: volume.volumeUUID, volumeName: volume.volumeName,
+            externalRootPath: root.path, ownershipPolicy: old.ownershipPolicy, isEncrypted: volume.isEncrypted,
+            backingEngine: volume.engine, imagePath: volume.imagePath, imageRelativePath: volume.imageRelativePath,
+            backingVolumeUUID: volume.backingVolumeUUID, poolID: volume.poolID, imageHealth: volume.engine == .sparseBundle ? .dirty : nil)
+    }
+
+    private func activateRelocation(from old: ContainerMountRecord, to new: ContainerMountRecord,
+                                    reservation: DataTransferMaterial, baseline: TreeCopySnapshot) async throws -> DataTransferMaterial {
+        let point = old.mountPointURL
+        var retained: DataTransferMaterial?
+        do {
+            try await unmountVolume(mountPoint: point)
+            try Task.checkCancellation()
+            try makeMountPointLease(point).verifyBeforeMount()
+            retained = try store.switchRelocatedMount(from: old, to: new, reservation: reservation)
+            try await mountVolume(new.volumeUUID, at: point, operationID: reservation.id.uuidString,
+                                  requireOwnership: new.ownershipPolicy == .owners)
+            try await requireExpectedVolume(new.volumeUUID, at: point)
+            try requireVolumeMarker(at: point, record: new)
+            try TreeCopySession.verifyCopy(at: point, against: baseline)
+            guard let retained else { throw DataOperationSafety.Failure.conflict(point.path) }
+            return retained
+        } catch {
+            // An observed switch may already have accepted writes. Never switch it back.
+            if !isMountPoint(point) {
+                if let retained {
+                    try store.rollbackRelocation(from: new, to: old, retained: retained, reservation: reservation)
+                }
+                // diskutil can finish the unmount before reporting cancellation.
+                try await Task { try await self.mount(record: old) }.value
+            }
+            throw error
+        }
+    }
+
+    private func releaseRelocation(_ old: ContainerMountRecord, active: ContainerMountRecord,
+                                   retained: DataTransferMaterial, baseline: TreeCopySnapshot) async throws {
+        let point = active.mountPointURL
+        try await requireExpectedVolume(active.volumeUUID, at: point)
+        try await requireNoKnownWriters(at: point, bundleIdentifier: active.bundleIdentifier, preferWholeVolumeInspection: true)
+        try TreeCopySession.verifyCopy(at: point, against: baseline)
+        try DurableFileIO.syncTree(at: point, excludingRootEntries: Self.volumeSystemArtifacts)
+        let info = try await disk.volumeInfo(for: old.volumeUUID)
+        guard info.volumeUUID == old.volumeUUID, info.mountPoint?.isEmpty != false else {
+            throw DataOperationSafety.Failure.conflict(old.volumeUUID)
+        }
+        if old.effectiveBackingEngine == .sparseBundle {
+            guard let path = old.imagePath, let host = old.backingVolumeUUID,
+                  mountedVolumeUUID(URL(fileURLWithPath: path)) == host,
+                  let container = info.apfsContainerReference else { throw AssetError.invalid }
+            let attached = try await commandRunner.run(executable: SparseBundleCommandSet.hdiutilPath,
+                arguments: SparseBundleCommandSet.infoArguments, timeout: 30)
+            guard attached.status == 0, !attached.timedOut, !attached.outputWasTruncated,
+                  let images = SparseBundleCommandSet.propertyList(attached.standardOutput)?["images"] as? [[String: Any]],
+                  images.contains(where: { image in
+                      guard image["image-path"] as? String == path,
+                            let entries = image["system-entities"] as? [[String: Any]] else { return false }
+                      return entries.contains { SparseBundleCommandSet.deviceIdentifier($0["dev-entry"]) == info.deviceIdentifier }
+                  }) else { throw AssetError.invalid }
+            let members = try await imageMembers(container: container, device: info.deviceIdentifier, record: old)
+            if let poolID = old.poolID {
+                guard let pool = try store.pool(id: poolID), members.isSubset(of: pool.volumeUUIDs) else { throw AssetError.invalid }
+            }
+        }
+        let ledger = store
+        let evidence = try DiskUtility.DeletionAuthorizationEvidence(ledger: ledger.fileURLForDeletionAuthorization, directories: [point])
+        try await engine(for: old.effectiveBackingEngine).release(old.provisionedBackingVolume,
+            requireUnmounted: true, evidence: evidence) {
+                try ledger.recheckWriterAdmission()
+                guard try ledger.recordsStrict().contains(active), try ledger.preservedMaterial(id: retained.id) == retained,
+                      DiskUtility.mountedVolumeUUID(at: point) == active.volumeUUID,
+                      try !DiskEjectionPauseStore(store: ledger).snapshot().blocks(old) else {
+                    throw DataOperationSafety.Failure.conflict(point.path)
+                }
+            }
+        try store.removePreservedMaterialRecord(retained)
+    }
+}
+
+extension ContainerVolumeMigrator {
+    // A pool can contain directories the user did not select. Remember their UUIDs
+    // for retirement accounting, without creating mount records for them.
+    private func imageMembers(container: String, device: String, record: ContainerMountRecord) async throws -> Set<String> {
+        let result = try await commandRunner.run(executable: DiskUtility.diskutilPath,
+            arguments: ["apfs", "list", "-plist", container], timeout: 30)
+        guard result.status == 0, !result.timedOut, !result.outputWasTruncated,
+              let plist = SparseBundleCommandSet.propertyList(result.standardOutput),
+              let containers = plist["Containers"] as? [[String: Any]], containers.count == 1,
+              let current = containers.first, current["ContainerReference"] as? String == container,
+              let volumes = current["Volumes"] as? [[String: Any]],
+              volumes.contains(where: { $0["DeviceIdentifier"] as? String == device && $0["APFSVolumeUUID"] as? String == record.volumeUUID })
+        else { throw AssetError.invalid }
+        guard record.poolID != nil else {
+            guard volumes.count == 1 else { throw AssetError.invalid }
+            return []
+        }
+        var members = Set<String>()
+        for volume in volumes {
+            guard let raw = volume["APFSVolumeUUID"] as? String, let uuid = UUID(uuidString: raw) else { throw AssetError.invalid }
+            // hdiutil creates a seed volume before AppPorts adds the data volumes.
+            if volume["DeviceIdentifier"] as? String == container + "s1",
+               let name = volume["Name"] as? String, name.hasPrefix(SparseBundleBackend.poolNamePrefix) { continue }
+            members.insert(uuid.uuidString)
+        }
+        guard members.contains(record.volumeUUID.uppercased()) else { throw AssetError.invalid }
+        return members
+    }
+
+    func adoptPortableVolume(_ candidate: AdoptionCandidate, home: URL, local: URL, passphrase: String?) async throws {
+        try candidate.verifyDisk()
+        let asset = candidate.asset
+        let inspection = try store.recordsForInspection()
+        if let error = inspection.validationError { throw error }
+        guard let uuid = asset.volumeUUID, UUID(uuidString: uuid) != nil,
+              let name = asset.volumeName, let type = asset.dataType,
+              try asset.localURL(home: home).path == local.path,
+              !inspection.alreadyClaims(uuid, excludingPool: asset.poolID),
+              try !DiskEjectionPauseStore(store: store).snapshot().blocks(volumeUUIDs: [uuid], paths: [local.path]),
+              OrphanedVolumeAdoption.inspectMountPoint(local) == .adoptable else { throw AssetError.invalid }
+        var image: URL?
+        if asset.kind == .image {
+            guard let relative = asset.relativeTarget, relative.lowercased().hasSuffix(".sparsebundle") else { throw AssetError.invalid }
+            image = try PortableAsset.child(relative, of: candidate.root)
+            guard let image, DiskUtility.mountedVolumeUUID(at: image) == candidate.diskUUID else { throw AssetError.invalid }
+            let result = try await commandRunner.run(executable: SparseBundleCommandSet.hdiutilPath,
+                arguments: ["isencrypted", "-plist", image.path], timeout: 30)
+            guard result.status == 0, !result.timedOut,
+                  let encrypted = SparseBundleCommandSet.propertyList(result.standardOutput)?["encrypted"] as? Bool,
+                  encrypted == (asset.encrypted == true), !encrypted || asset.poolID == nil else { throw AssetError.invalid }
+            try BackingMountRedLines(homeDirectory: home).validateMountPoint(local, imageURL: image,
+                existingManagedPaths: inspection.mounts.map(\.mountPointPath))
+        } else {
+            guard asset.kind == .volume, asset.poolID == nil, asset.relativeTarget == nil else { throw AssetError.invalid }
+        }
+        let record = ContainerMountRecord(appName: asset.name, bundleIdentifier: asset.bundleID, dataDirType: type,
+            mountPointPath: local.path, volumeUUID: uuid, volumeName: name, externalRootPath: candidate.root.path,
+            ownershipPolicy: asset.owners == true ? .owners : nil, isEncrypted: asset.encrypted,
+            backingEngine: image == nil ? .apfsSubvolume : .sparseBundle, imagePath: image?.path,
+            imageRelativePath: asset.relativeTarget, backingVolumeUUID: candidate.diskUUID, poolID: asset.poolID,
+            imageHealth: image == nil ? nil : .dirty)
+        if record.isEncrypted == true {
+            guard let passphrase else { throw APFSVolumeEncryption.Failure.waitingForUnlock(uuid) }
+            try APFSVolumeEncryption.validate(passphrase)
+        }
+        let backend = engine(for: record.effectiveBackingEngine)
+        var detach = false
+        var members = Set<String>()
+        let staging = stagingMountRootURL.appendingPathComponent(UUID().uuidString)
+        var stored = false
+        do {
+            if image != nil {
+                let attachment = try await backend.attach(record.provisionedBackingVolume, passphrase: passphrase)
+                detach = !attachment.wasAlreadyAttached
+                // Reusing an attachment bypasses authentication. Do not detach another process's image.
+                if !detach, record.isEncrypted == true { throw AssetError.conflict(image?.path ?? local.path) }
+                guard attachment.volumeUUID == uuid, let container = attachment.containerReference else { throw AssetError.invalid }
+                members = try await imageMembers(container: container, device: attachment.volumeDevice, record: record)
+                if attachment.existingMountPoint == nil {
+                    let health = try await backend.verifyBeforeMount(record.provisionedBackingVolume, device: attachment.volumeDevice)
+                    guard health.status == .clean else { throw BackingVolumeError.dirtyImageBlocked(volumeUUID: uuid, summary: health.summary) }
+                }
+            }
+            var info = try await disk.volumeInfo(for: uuid)
+            if image == nil {
+                let host = try await disk.volumeInfo(for: candidate.root.path)
+                guard let container = host.apfsContainerReference, container == info.apfsContainerReference,
+                      host.volumeUUID == candidate.diskUUID, uuid != host.volumeUUID,
+                      info.volumeUUID == uuid, (info.isLocked || info.isEncrypted) == (asset.encrypted == true)
+                else { throw AssetError.invalid }
+                if info.isLocked, let passphrase {
+                    try await disk.unlockVolume(uuid, passphrase: passphrase)
+                    info = try await disk.volumeInfo(for: uuid)
+                } else if info.isEncrypted, let passphrase {
+                    try await disk.verifyPassphrase(uuid, passphrase: passphrase)
+                }
+            }
+            guard info.volumeUUID == uuid, !info.isLocked, info.volumeName == name else { throw AssetError.invalid }
+            let current: URL
+            if let path = info.mountPoint, !path.isEmpty {
+                current = URL(fileURLWithPath: path)
+                guard current.deletingLastPathComponent().standardizedFileURL.path == automaticMountRootURL.path,
+                      current.lastPathComponent.hasPrefix(OrphanedVolumeAdoption.volumeNamePrefix) else { throw AssetError.conflict(path) }
+            } else {
+                current = staging
+                try fileManager.createDirectory(at: staging.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try await mountVolume(uuid, at: staging, operationID: staging.lastPathComponent, allowRelocation: false,
+                                      requireOwnership: record.ownershipPolicy == .owners)
+            }
+            try await requireExpectedVolume(uuid, at: current)
+            guard let marker = OrphanedVolumeAdoption.readMarker(at: current), marker.volumeUUID == uuid,
+                  marker.dataDirType == type, marker.appName == asset.name, asset.matchesOriginal(marker.mountPointPath, home: home)
+            else { throw AssetError.invalid }
+            try candidate.verifyDisk()
+            try await requireNoKnownWriters(at: current, bundleIdentifier: asset.bundleID,
+                                            preferWholeVolumeInspection: true, mode: .anyVolumeReference)
+            try fileManager.createDirectory(at: local.deletingLastPathComponent(), withIntermediateDirectories: true)
+            guard try asset.localURL(home: home).path == local.path else { throw AssetError.invalid }
+            let lease = try makeMountPointLease(local)
+            try lease.verifyBeforeMount()
+            try await requireExpectedVolume(uuid, at: current)
+            guard OrphanedVolumeAdoption.readMarker(at: current) == marker else { throw AssetError.invalid }
+            if marker.mountPointPath != local.path {
+                try writeVolumeMarker(at: current, mountPointPath: local.path, volumeUUID: uuid, dataDirType: type, appName: asset.name)
+            }
+            try requireVolumeMarker(at: current, record: record)
+            try await unmountVolume(mountPoint: current)
+            if current == staging { removeEmptyDirectoryQuietly(at: staging) }
+            // APFS may lock again on unmount. Only cache credentials authenticated by a real unlock or attach.
+            if image == nil, record.isEncrypted == true, let passphrase, try await disk.volumeInfo(for: uuid).isLocked {
+                try await disk.unlockVolume(uuid, passphrase: passphrase)
+            }
+            if detach, let passphrase, record.isEncrypted == true {
+                try passphraseProvider?.savePassphrase(passphrase, forVolumeUUID: uuid, saveToKeychain: false)
+            }
+            try candidate.verifyDisk()
+            try lease.verifyBeforeMount()
+            if record.poolID != nil { try store.adoptExternalRecord(record, poolMembers: members) }
+            else { try store.adoptExternalRecord(record) }
+            stored = true
+            synchronizeAgent(store)
+            try await mountVolume(uuid, at: local, operationID: staging.lastPathComponent, allowRelocation: false,
+                                  requireOwnership: record.ownershipPolicy == .owners)
+            try requireVolumeMarker(at: local, record: record)
+            invalidateSizeCache(for: local)
+        } catch {
+            if isMountPoint(staging), mountedVolumeUUID(staging) == uuid { try? await unmountVolume(mountPoint: staging) }
+            if !isMountPoint(staging) { removeEmptyDirectoryQuietly(at: staging) }
+            if !stored && detach { try? await backend.detach(record.provisionedBackingVolume, force: false) }
+            throw error
+        }
+    }
+}

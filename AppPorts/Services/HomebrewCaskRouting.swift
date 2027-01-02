@@ -12,8 +12,8 @@ struct HomebrewCaskRouting {
         let caskroomIdentity: DataPathIdentity
         let originalTarget: URL
         let originalExplicit: String?
-        let volume: URL
-        let volumeUUID: String
+        var volume: URL
+        var volumeUUID: String
         let bundleID: String
 
         var entry: URL {
@@ -118,7 +118,8 @@ struct HomebrewCaskRouting {
         }
     }
 
-    func register(local: URL, external: URL, installations: () throws -> [HomebrewCaskInstallation]) throws {
+    func register(local: URL, external: URL, installations: () throws -> [HomebrewCaskInstallation],
+                  replacing oldExternal: URL? = nil) throws {
         guard local.lastPathComponent == external.lastPathComponent, local.pathExtension == "app",
               HomebrewCaskInstallation.realDirectory(local), HomebrewCaskInstallation.realDirectory(external),
               (try SignatureSnapshot.info(at: external)).st_flags & UInt32(UF_IMMUTABLE | SF_IMMUTABLE) == 0,
@@ -133,9 +134,18 @@ struct HomebrewCaskRouting {
         let installation: HomebrewCaskInstallation
         var previous: Registration?
         if let saved = try savedRegistration(local: local) {
-            guard saved.volumeUUID == uuid, saved.bundleID == bundleIdentifier(at: external) else { throw CocoaError(.fileWriteFileExists) }
+            guard saved.bundleID == bundleIdentifier(at: external) else { throw CocoaError(.fileWriteFileExists) }
             var updated = saved
-            if saved.external.path != external.path {
+            if let oldExternal, oldExternal.path == saved.external.path {
+                guard try oldExternal.resourceValues(forKeys: [.volumeUUIDStringKey]).volumeUUIDString == saved.volumeUUID,
+                      bundleIdentifier(at: oldExternal) == saved.bundleID else { throw CocoaError(.fileReadInvalidFileName) }
+                updated.external = external
+                updated.volume = volume
+                updated.volumeUUID = uuid
+                previous = saved
+            } else if saved.volumeUUID != uuid {
+                throw CocoaError(.fileWriteFileExists)
+            } else if saved.external.path != external.path {
                 // The search-exclusion transaction has committed a same-volume move into AppPorts.noindex.
                 let library = AppSearchExclusionService.library(in: saved.external.deletingLastPathComponent())
                 guard external.deletingLastPathComponent().path == library.path, try !AppTransferStore.exists(saved.external)

@@ -790,6 +790,68 @@ final class AppTransferTransactionTests: XCTestCase {
         XCTAssertEqual(try payload(destination), "payload")
     }
 
+    func testRelocateExternalApplicationResumesWithoutCopyingThroughLocalEntry() async throws {
+        for stop in [AppTransferHooks.Checkpoint.portalPrepared, .entrySwitched, .beforeCleanup] {
+            let w = try Workspace(); defer { w.cleanup() }
+            let local = w.local.appendingPathComponent("App.app")
+            let a = w.external.appendingPathComponent("App.app")
+            let b = w.root.appendingPathComponent("Second/App.app")
+            try FileManager.default.createDirectory(at: b.deletingLastPathComponent(), withIntermediateDirectories: false)
+            try makeApp(a, payload: "external")
+            try FileManager.default.createSymbolicLink(at: local, withDestinationURL: a)
+            var copies = 0
+            let service = w.service(hook: { point, record in
+                if point == .copied {
+                    copies += 1
+                    XCTAssertEqual(record.sourcePath, a.path)
+                    XCTAssertEqual(record.candidateURL.deletingLastPathComponent().deletingLastPathComponent().path,
+                                   b.deletingLastPathComponent().path)
+                    XCTAssertEqual(local.resolvingSymlinksInPath().path, a.path)
+                }
+                if point == stop { throw Interrupted() }
+            })
+            do {
+                let result = try await service.transferExternal(app: item(a), localEntry: local, destination: b, progress: nil)
+                XCTAssertTrue(result.isSwitchComplete)
+                XCTAssertFalse(result.isComplete)
+            } catch is Interrupted { XCTAssertEqual(stop, .portalPrepared) }
+            XCTAssertEqual(local.resolvingSymlinksInPath().path, stop == .portalPrepared ? a.path : b.path)
+            XCTAssertEqual(try payload(a), "external")
+            let record = try XCTUnwrap(w.store.records().first)
+            let resumed = try await w.service(hook: { point, _ in if point == .copied { copies += 1 } })
+                .retryTransfer(operationID: record.operationID)
+            XCTAssertTrue(resumed.isComplete, resumed.pendingMessage ?? "")
+            XCTAssertEqual(copies, 1)
+            XCTAssertEqual(local.resolvingSymlinksInPath().path, b.path)
+            XCTAssertEqual(try payload(local), "external")
+            XCTAssertFalse(try AppTransferStore.exists(a))
+            XCTAssertTrue(try w.store.records().isEmpty)
+            try assertNoStages(w)
+        }
+    }
+
+    func testRelocationRejectsReplacedPortalAndKeepsBothExternalCopies() async throws {
+        let w = try Workspace(); defer { w.cleanup() }
+        let local = w.local.appendingPathComponent("App.app")
+        let a = w.external.appendingPathComponent("App.app")
+        let b = w.root.appendingPathComponent("App.app")
+        try makeApp(a, payload: "external")
+        try FileManager.default.createSymbolicLink(at: local, withDestinationURL: a)
+        let service = w.service(hook: { point, _ in
+            if point == .portalPrepared {
+                try FileManager.default.removeItem(at: local)
+                try self.makeApp(local, payload: "independent")
+            }
+        })
+        do {
+            _ = try await service.transferExternal(app: item(a), localEntry: local, destination: b, progress: nil)
+            XCTFail("Replaced portal should stop the switch")
+        } catch { }
+        XCTAssertEqual(try payload(local), "independent")
+        XCTAssertEqual(try payload(a), "external")
+        XCTAssertEqual(try payload(b), "external")
+    }
+
     func testApplicationRoundTripCompletesAndRemovesJournalAndStages() async throws {
         let w = try Workspace(); defer { w.cleanup() }
         let source = w.local.appendingPathComponent("App.app")

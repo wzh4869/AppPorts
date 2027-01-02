@@ -37,6 +37,7 @@ Status: implemented
 
 ## Related decisions
 
+- 盘间迁移分别确认源实体和本机入口，见[应用与受管目录跨外盘直迁](../feature/2026-12-29-应用与受管目录跨外盘直迁.md)。
 - 标准 cask 的安装配置与版本链接随已提交的应用位置切换，见[Homebrew 直接升级外盘应用](../feature/2026-11-27-homebrew-cask-upgrade.md)。
 
 - [ShipIt 更新失败后自动安装缓存新版](../feature/2026-11-15-ShipIt更新失败自动接手.md)使用独立安装收据填补更新器留下的空缺目标，复用复制、验证与持久化切换原则；缓存源和旧副本均保留，不执行迁移清理。

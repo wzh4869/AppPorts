@@ -32,6 +32,13 @@ extension ContentView {
             switch sorting.option {
             case .name:
                 comparison = lhs.displayName.localizedStandardCompare(rhs.displayName)
+            case .lastUsed:
+                switch (lhs.lastUsedDate, rhs.lastUsedDate) {
+                case let (left?, right?): comparison = left.compare(right)
+                case (nil, nil): comparison = .orderedSame
+                case (nil, _): return false
+                case (_, nil): return true
+                }
             case .size:
                 comparison = lhs.sizeBytes == rhs.sizeBytes ? .orderedSame
                     : (lhs.sizeBytes < rhs.sizeBytes ? .orderedAscending : .orderedDescending)
@@ -46,7 +53,11 @@ extension ContentView {
 
     func appListColumnHeader(sorting: Binding<AppListSort>, columnTrailingInset: CGFloat) -> some View {
         AppListColumns {
-            sortColumnButton("名称".localized, option: .name, sorting: sorting)
+            HStack(spacing: 8) {
+                sortColumnButton("名称".localized, option: .name, sorting: sorting)
+                sortColumnButton("最近使用时间".localized, option: .lastUsed, sorting: sorting)
+            }
+            .lineLimit(1)
         } size: {
             sortColumnButton("大小".localized, option: .size, sorting: sorting)
                 .overlay(alignment: .leading) {
@@ -85,6 +96,7 @@ extension ContentView {
             .contentShape(Rectangle())
         }
         .buttonStyle(AppPressButtonStyle())
+        .help(title)
         .accessibilityAddTraits(sorting.wrappedValue.option == option ? .isSelected : [])
     }
 
@@ -124,6 +136,13 @@ extension ContentView {
             toolbarSearchField(target: .apps, placeholder: "搜索应用 (本地 / 外部)...".localized, text: $searchText)
             appListTrailingControls
         }
+    }
+
+    func openAppData(_ app: AppItem) {
+        appDataSearchText = app.displayName
+        selectedDataDirsApp = app
+        selectedDataDirsTab = .appDirs
+        mainTab = .dataDirs
     }
 
     func pruneHiddenAppSelections() {
@@ -174,6 +193,9 @@ extension ContentView {
                             nameLineLimit: nameLineLimit,
                             showsStatus: !localScanState.pendingIDs.contains(entry.id),
                             showDeleteLinkButton: true,
+                            dataTarget: app.showsAppData ? app : nil,
+                            dataSize: appDataSizeSummaries[app.id],
+                            onViewData: openAppData,
                             onDeleteLink: performDeleteLink,
                             onResign: { performSingleResign(app: $0) },
                             onRestoreSignature: performRestoreSignature,
@@ -281,11 +303,17 @@ extension ContentView {
                     ForEach(entries) { entry in
                     let app = entry.app
                     let activeJob = activeJob(for: app)
+                    let target = app.updateInspection.flatMap { inspection in
+                        localApps.first { $0.showsAppData && $0.updateInspection?.key == inspection.key }
+                    }
                     AppRowView(
                         app: app,
                         nameLineLimit: nameLineLimit,
                         showsStatus: !externalScanState.pendingIDs.contains(entry.id),
                         showDeleteLinkButton: false,
+                        dataTarget: target,
+                        dataSize: target.flatMap { appDataSizeSummaries[$0.id] },
+                        onViewData: openAppData,
                         onDeleteLink: performDeleteLink,
                         onResign: { performSingleResign(app: $0) },
                         onRestoreSignature: performRestoreSignature,

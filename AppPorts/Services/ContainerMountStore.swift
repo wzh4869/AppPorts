@@ -432,6 +432,59 @@ final class ContainerMountStore: @unchecked Sendable {
         records().first { DataPathTopology.relationship($0.mountPointPath, url.path) == .same }
     }
 
+    // A private candidate must never participate in orphan adoption, including after a crash.
+    func reserveRelocation(_ candidate: ContainerMountRecord, replacing source: ContainerMountRecord) throws -> DataTransferMaterial {
+        let material = DataTransferMaterial(relocation: candidate)
+        try mutate { document in
+            guard document.mounts.contains(source), source.isEncrypted != true || candidate.isEncrypted == true,
+                  !document.mounts.contains(where: { self.sameUUID($0.volumeUUID, candidate.volumeUUID) }),
+                  !document.preservedMaterials.contains(where: { self.sameUUID($0.volumeUUID, candidate.volumeUUID) })
+            else { throw StoreError.conflict(source.mountPointPath) }
+            document.preservedMaterials.append(material)
+        }
+        return material
+    }
+
+    func switchRelocatedMount(from source: ContainerMountRecord, to target: ContainerMountRecord,
+                              reservation: DataTransferMaterial) throws -> DataTransferMaterial {
+        guard source.isEncrypted != true || target.isEncrypted == true else { throw StoreError.conflict(source.mountPointPath) }
+        let retained = DataTransferMaterial(relocation: source)
+        try exchangeRelocation(from: source, to: target, consuming: reservation, preserving: retained)
+        return retained
+    }
+
+    // Only the original reservation can undo a failed activation, including an encryption upgrade.
+    func rollbackRelocation(from candidate: ContainerMountRecord, to original: ContainerMountRecord,
+                            retained: DataTransferMaterial, reservation: DataTransferMaterial) throws {
+        try exchangeRelocation(from: candidate, to: original, consuming: retained, preserving: reservation)
+    }
+
+    private func exchangeRelocation(from source: ContainerMountRecord, to target: ContainerMountRecord,
+                                    consuming reservation: DataTransferMaterial, preserving retained: DataTransferMaterial) throws {
+        func matches(_ material: DataTransferMaterial, _ record: ContainerMountRecord) -> Bool {
+            material.mode == .mount && material.direction == .migrate && material.recoveryRecord == nil
+                && material.volumeUUID == record.volumeUUID && material.volumeName == record.volumeName
+                && material.originalPath == record.mountPointPath && material.appName == record.appName
+                && material.paths == [record.imagePath ?? record.externalRootPath]
+        }
+        try mutate { document in
+            let key = source.volumeUUID.uppercased()
+            guard source.mountPointPath == target.mountPointPath, source.dataDirType == target.dataDirType,
+                  source.bundleIdentifier == target.bundleIdentifier, source.appName == target.appName,
+                  !self.sameUUID(source.volumeUUID, target.volumeUUID),
+                  matches(reservation, target), matches(retained, source),
+                  let index = document.mounts.firstIndex(of: source),
+                  let slot = document.preservedMaterials.firstIndex(of: reservation),
+                  document.manualMountPauses[key] == nil, document.remountInterventions[key] == nil,
+                  !document.mounts.contains(where: { self.sameUUID($0.volumeUUID, target.volumeUUID) }),
+                  !document.cleanups.contains(where: { $0.mountRecord.mountPointPath == source.mountPointPath }),
+                  !document.transfers.contains(where: { $0.originalPath == source.mountPointPath })
+            else { throw StoreError.conflict(source.mountPointPath) }
+            document.mounts[index] = target
+            document.preservedMaterials[slot] = retained
+        }
+    }
+
     func upsert(_ record: ContainerMountRecord) throws {
         try mutate { current in try self.putMount(record, into: &current) }
     }
@@ -1906,5 +1959,44 @@ final class ContainerMountStore: @unchecked Sendable {
             current = prior
         }
         return false
+    }
+}
+
+extension ContainerMountStore {
+    func adoptExternalRecord(_ record: ContainerMountRecord) throws {
+        guard record.poolID == nil else { throw StoreError.invalidState(record.mountPointPath) }
+        try adoptExternalRecord(record, poolMembers: [])
+    }
+
+    func adoptExternalRecord(_ record: ContainerMountRecord, poolMembers: Set<String>) throws {
+        try mutate { document in
+            try self.checkLegacyMutation(record.mountPointPath, document)
+            guard !document.mounts.contains(where: { self.sameUUID($0.volumeUUID, record.volumeUUID) || $0.mountPointPath == record.mountPointPath })
+            else { throw StoreError.conflict(record.mountPointPath) }
+            if let poolID = record.poolID {
+                guard let path = record.imagePath, record.isEncrypted != true, poolMembers.contains(record.volumeUUID.uppercased())
+                else { throw StoreError.invalidState(record.mountPointPath) }
+                if let index = document.pools.firstIndex(where: { $0.id == poolID }) {
+                    guard document.pools[index].imagePath == path,
+                          document.pools[index].backingVolumeUUID == record.backingVolumeUUID else { throw StoreError.conflict(path) }
+                    document.pools[index].volumeUUIDs = poolMembers.union(document.pools[index].volumeUUIDs).sorted()
+                } else {
+                    let index = (document.pools.map(\.poolIndex).max() ?? 0) + 1
+                    document.pools.append(BackingPoolRecord(id: poolID, poolIndex: index, imagePath: path,
+                        imageRelativePath: record.imageRelativePath, backingVolumeUUID: record.backingVolumeUUID,
+                        volumeUUIDs: poolMembers.sorted(), healthState: .dirty))
+                }
+            }
+            try self.putMount(record, into: &document)
+        }
+    }
+}
+
+extension ContainerMountStore.Inspection {
+    func alreadyClaims(_ uuid: String, excludingPool poolID: UUID?) -> Bool {
+        let other = Self(mounts: mounts, cleanups: cleanups, transfers: transfers, managedLinks: managedLinks,
+                         remountInterventions: remountInterventions, preservedMaterials: preservedMaterials,
+                         pools: pools.filter { $0.id != poolID }, validationError: validationError)
+        return OrphanedVolumeAdoption.knownVolumeUUIDs(other).contains(uuid.uppercased())
     }
 }

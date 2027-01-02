@@ -14,6 +14,9 @@ struct AppRowView: View {
     var nameLineLimit = 1
     var showsStatus = true
     let showDeleteLinkButton: Bool
+    var dataTarget: AppItem?
+    var dataSize: AppDataRowSizeSummary?
+    var onViewData: ((AppItem) -> Void)?
     let onDeleteLink: (AppItem) -> Void
     let onResign: ((AppItem) -> Void)?
     let onRestoreSignature: ((AppItem) -> Void)?
@@ -47,6 +50,11 @@ struct AppRowView: View {
                         onViewTask: onViewTask
                     )
                     .allowsHitTesting(showsStatus)
+                    if showsStatus, let days = app.inactiveDays() {
+                        Text("%lld 天未打开".localizedFormat(Int64(days)))
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
                     if showsStatus && onViewTask == nil {
                         signatureRepairButton
                     }
@@ -98,10 +106,19 @@ struct AppRowView: View {
             NSWorkspace.shared.activateFileViewerSelecting([app.path])
         }
 
+        if let dataTarget, let onViewData {
+            Button(dataSize?.appDataMenuTitle ?? "查看此应用数据…".localized) {
+                onViewData(dataTarget)
+            }
+        }
+
         if let onViewTask {
             Divider()
             Button("查看进度".localized, action: onViewTask)
         } else {
+            if app.status == AppStatus.linked, !app.isSystemApp {
+                ExternalTransferAction(subject: .application(app))
+            }
             if app.status == AppStatus.linked || app.status == AppStatus.partialLinked,
                let onRepairDock {
                 Divider()

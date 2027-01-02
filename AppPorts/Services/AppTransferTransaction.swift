@@ -118,7 +118,7 @@ final class AppTransferTransaction {
     func start(app: AppItem, destination: URL, direction: AppTransferRecord.Direction,
                portalKind: String?, protectDestination: Bool, mayReplaceDestination: Bool,
                replacementChoice: AppMigrationService.ReplacementChoice? = nil,
-               legacyPortals: [(URL, URL)], progress: FileCopier.ProgressHandler?) async throws -> AppTransferResult {
+               localEntry: URL? = nil, legacyPortals: [(URL, URL)], progress: FileCopier.ProgressHandler?) async throws -> AppTransferResult {
         let source = Self.canonical(app.path)
         DataTransferSession.progress?.setDirectory(source)
         DataTransferSession.progress?.begin(.preparing,
@@ -128,15 +128,21 @@ final class AppTransferTransaction {
               try SignatureSnapshot.info(at: source).st_mode & S_IFMT == S_IFDIR else {
             throw Self.failure("应用源与目标位置冲突，未执行转移。".localized, at: source)
         }
+        guard (direction == .relocate) == (localEntry != nil) else { throw CocoaError(.fileReadCorruptFile) }
+        let entry = localEntry.map(Self.canonical) ?? source
         var inventory = try store.inventory()
+        if localEntry != nil {
+            try requireNoDamagedRecordConflict(inventory, source: entry, destination: destination)
+        }
         try requireNoDamagedRecordConflict(inventory, source: source, destination: destination)
         for pending in inventory.records where pending.phase != .cancelled {
-            if shouldResume(pending, from: source, to: destination) {
+            if shouldResume(pending, from: source, to: destination), pending.direction == direction, pending.entryURL.path == entry.path {
                 // Report missing manifests before the first read during recovery.
                 try AppTransferJournalIntegrity.requireVerifiedManifests(for: pending, store: store)
                 return try await resume(pending.operationID, progress: progress)
             }
-            if overlapsUnfinishedTransfer(pending, source: source, destination: destination) {
+            if overlapsUnfinishedTransfer(pending, source: source, destination: destination)
+                || overlapsUnfinishedTransfer(pending, source: entry, destination: destination) {
                 throw Self.failure("此位置的上次操作尚未完成。AppPorts 已保留数据并会继续尝试，请根据下面的原因处理后重试。".localized, at: source)
             }
         }
@@ -196,8 +202,8 @@ final class AppTransferTransaction {
             sourceIdentity: sourceIdentity, sourceParentIdentity: sourceParentIdentity,
             destinationParentIdentity: destinationParentIdentity, createdAt: Date(),
             stagePath: destinationParent.appendingPathComponent(".appports-transfer-" + id.uuidString).path,
-            portalStagePath: direction == .migrate ? sourceParent.appendingPathComponent(".appports-entry-" + id.uuidString).path : nil,
-            portalKind: portalKind, protectDestination: direction == .migrate && protectDestination)
+            portalStagePath: direction != .restore ? entry.deletingLastPathComponent().appendingPathComponent(".appports-entry-" + id.uuidString).path : nil,
+            portalKind: portalKind, protectDestination: direction != .restore && protectDestination)
         let predecessors = inventory.records.compactMap { pending -> AppTransferPredecessor? in
             guard pending.phase != .cancelled, pending.isSwitchComplete,
                   pending.usesFolderOperation == app.usesFolderOperation,
@@ -214,6 +220,15 @@ final class AppTransferTransaction {
             record.legacyPortals.append(.init(path: pair.0.path, externalPath: pair.1.path,
                 identity: try DataPathIdentity.capture(pair.0), parentIdentity: try DataPathIdentity.capture(pair.0.deletingLastPathComponent()),
                 baselineName: "portal-" + String(index), baseline: try captureBaseline(pair.0), removalID: UUID()))
+        }
+        if direction == .relocate {
+            guard !existing, entry != source, entry != destination, portalMatches(entry, source) else {
+                throw Self.failure("应用存储路径存在冲突或已改变，未执行操作。".localized, at: entry)
+            }
+            record.localEntry = try .init(path: entry.path, identity: DataPathIdentity.capture(entry),
+                parentIdentity: DataPathIdentity.capture(entry.deletingLastPathComponent()))
+            try store.writeBaseline(try captureBaseline(entry), named: "entry", operationID: id)
+            try verifyOriginalEntry(record)
         }
         // Both original objects' exact protection tokens belong to the initial
         // intent. A crash anywhere in either flag loop therefore leaves enough
@@ -278,7 +293,7 @@ final class AppTransferTransaction {
     }
 
     private func overlapsUnfinishedTransfer(_ record: AppTransferRecord, source: URL, destination: URL) -> Bool {
-        !record.isSwitchComplete && [record.sourcePath, record.destinationPath].contains { path in
+        !record.isSwitchComplete && [record.sourcePath, record.destinationPath, record.entryURL.path].contains { path in
             MigrationResources.pathsOverlap(path, source.path) || MigrationResources.pathsOverlap(path, destination.path)
         }
     }
@@ -369,6 +384,7 @@ final class AppTransferTransaction {
         try requireParents(record)
         let source = URL(fileURLWithPath: record.sourcePath)
         try requireIdentity(record.sourceIdentity, at: source)
+        try verifyOriginalEntry(record)
         // An external candidate may already have been published while the
         // original local application remained intact. Undo only that proven
         // publication, never a location whose local entry already switched.
@@ -401,7 +417,7 @@ final class AppTransferTransaction {
                              parentIdentity: record.destinationParentIdentity, journal: journal)
         if let path = record.portalStagePath {
             try removeEmptyStage(URL(fileURLWithPath: path), identity: record.portalStageIdentity,
-                                 parentIdentity: record.sourceParentIdentity, journal: journal)
+                                 parentIdentity: record.entryParentIdentity, journal: journal)
         }
         let recovery = try protectionRecovery(journal)
         if let token = recovery.source { try protection.commitSameObjectMove(token, to: source) }
@@ -474,14 +490,14 @@ final class AppTransferTransaction {
         // performs the same final source/process checks immediately afterwards.
         try verifySource(journal.record)
         try requireNotRunning(source: source, applicationPaths: journal.record.applicationPaths)
-        let switchDetail = journal.record.direction == .migrate
+        let switchDetail = journal.record.direction != .restore
             ? "应用文件已检查，正在将本地入口连接到外置盘上的应用，并保存记录。".localized
             : "应用文件已检查，正在将应用放回本地并更新入口及记录。".localized
         DataTransferSession.progress?.begin(.switching, detail: switchDetail, title: "正在切换应用位置".localized)
         journal.record.phase = .switching
         journal.record.switchIntentRecorded = true
         try journal.save()
-        if journal.record.direction == .migrate {
+        if journal.record.direction != .restore {
             try publishExternalCandidate(journal)
             try preparePortal(journal)
             try verifySource(journal.record)
@@ -496,14 +512,13 @@ final class AppTransferTransaction {
             }
             try store.recheckWriterAdmission()
             DataTransferSession.progress?.begin(.switching, detail: switchDetail, title: "正在切换应用位置".localized)
-            do { try hooks.exchange(source, portal) }
-            catch {
-                guard let reason = authorizationReason(for: error, at: source) else { throw error }
-                try authorize(.init(action: .exchange, record: journal.record,
-                    sourceBaseline: store.baseline("source", operationID: journal.record.operationID),
-                    candidateBaseline: store.baseline("candidate", operationID: journal.record.operationID),
-                    portalBaseline: captureBaseline(portal, reportsProgress: false)), reason: reason)
-            }
+            if journal.record.direction == .relocate {
+                try verifyCandidate(journal.record, at: URL(fileURLWithPath: journal.record.destinationPath))
+                try verifyOriginalEntry(journal.record)
+                try requireNotRunning(source: source, applicationPaths: journal.record.applicationPaths)
+                try store.recheckWriterAdmission()
+                try Self.atomicExchange(journal.record.entryURL, portal)
+            } else { try exchangeSource(source, portal: portal, journal: journal) }
         } else {
             let destination = URL(fileURLWithPath: journal.record.destinationPath)
             try verifyExistingDestination(journal.record)
@@ -514,6 +529,27 @@ final class AppTransferTransaction {
         }
         try checkpoint(.entrySwitched, journal)
         return try finishCommitted(journal)
+    }
+
+    private func verifyOriginalEntry(_ record: AppTransferRecord) throws {
+        guard record.direction == .relocate else { return }
+        guard let entry = record.localEntry, portalMatches(record.entryURL, URL(fileURLWithPath: record.sourcePath)) else {
+            throw Self.failure("应用存储路径存在冲突或已改变，未执行操作。".localized, at: record.entryURL)
+        }
+        try requireParentIdentity(entry.parentIdentity, at: record.entryURL.deletingLastPathComponent())
+        try requireIdentity(entry.identity, at: record.entryURL)
+        try verifyBaseline("entry", record: record, at: record.entryURL)
+    }
+
+    private func exchangeSource(_ source: URL, portal: URL, journal: Journal) throws {
+        do { try hooks.exchange(source, portal) }
+        catch {
+            guard let reason = authorizationReason(for: error, at: source) else { throw error }
+            try authorize(.init(action: .exchange, record: journal.record,
+                sourceBaseline: store.baseline("source", operationID: journal.record.operationID),
+                candidateBaseline: store.baseline("candidate", operationID: journal.record.operationID),
+                portalBaseline: captureBaseline(portal, reportsProgress: false)), reason: reason)
+        }
     }
 
     private func prepareCandidate(_ journal: Journal, progress: FileCopier.ProgressHandler?) async throws {
@@ -705,7 +741,7 @@ final class AppTransferTransaction {
         try DurableFileIO.syncDirectory(at: URL(fileURLWithPath: journal.record.destinationPath).deletingLastPathComponent())
         try syncStageIfPresent(URL(fileURLWithPath: journal.record.stagePath), identity: journal.record.stageIdentity, record: journal.record)
         if let portalStage = journal.record.portalStagePath {
-            try DurableFileIO.syncDirectory(at: URL(fileURLWithPath: journal.record.sourcePath).deletingLastPathComponent())
+            try DurableFileIO.syncDirectory(at: journal.record.entryURL.deletingLastPathComponent())
             try syncStageIfPresent(URL(fileURLWithPath: portalStage), identity: journal.record.portalStageIdentity, record: journal.record)
         }
         DataTransferSession.progress?.begin(.cleaning,
@@ -782,6 +818,9 @@ final class AppTransferTransaction {
             switch record.direction {
             case .migrate:
                 try homebrew.register(local: source, external: destination, installations: homebrew.inventory)
+            case .relocate:
+                try homebrew.register(local: record.entryURL, external: destination,
+                    installations: homebrew.inventory, replacing: source)
             case .restore:
                 try homebrew.restore(local: destination, external: source)
             }
@@ -795,6 +834,9 @@ final class AppTransferTransaction {
     private func finishCommitted(_ journal: Journal) throws -> AppTransferResult {
         try recordCommit(journal)
         try commitPredecessorActivations(journal)
+        if journal.record.direction == .relocate, journal.record.successorActivation == nil, store === AppTransferStore.shared {
+            try AppPortalMaintenance.rememberEntries(at: journal.record.entryURL, explicitOperation: true)
+        }
         try finishHomebrewRouting(journal)
         var warnings: [String] = []
         if !journal.record.signatureFactsCommitted {
@@ -849,7 +891,7 @@ final class AppTransferTransaction {
                 }
                 if let path = journal.record.portalStagePath, journal.record.portalStageRemoved != true {
                     try removeEmptyStage(URL(fileURLWithPath: path), identity: journal.record.portalStageIdentity,
-                                         parentIdentity: journal.record.sourceParentIdentity, journal: journal)
+                                         parentIdentity: journal.record.entryParentIdentity, journal: journal)
                     if !journal.record.unclaimedPaths.contains(path) {
                         journal.record.portalStageRemoved = true
                     }
@@ -889,6 +931,10 @@ final class AppTransferTransaction {
         journal.record.cleanupItems.append(.init(id: UUID(), role: .source, path: sourceURL.path,
             originalPath: record.sourcePath, identity: record.sourceIdentity,
             parentIdentity: try DataPathIdentity.capture(sourceURL.deletingLastPathComponent()), baselineName: "source"))
+        if let entry = record.localEntry, let old = record.stagedPortalURL, let parent = record.portalStageIdentity {
+            journal.record.cleanupItems.append(.init(id: UUID(), role: .originalPortal, path: old.path,
+                originalPath: entry.path, identity: entry.identity, parentIdentity: parent, baselineName: "entry"))
+        }
         if let existing = record.existingDestinationIdentity {
             journal.record.cleanupItems.append(.init(id: UUID(), role: record.direction == .restore ? .originalPortal : .replacedDestination,
                 path: record.candidateURL.path, originalPath: record.destinationPath, identity: existing,
@@ -1026,14 +1072,14 @@ final class AppTransferTransaction {
                   current.originalFingerprint == original.originalFingerprint else { return false }
         }
         if record.direction == .restore || record.isSwitchComplete { return true }
-        let local = URL(fileURLWithPath: record.sourcePath)
+        let local = record.entryURL
         guard let portal = record.portalIdentity, try AppTransferStore.exists(local),
               try portal.matchesFilesystemObject(DataPathIdentity.capture(local)), portalMatches(local, destination) else { return false }
         return true
     }
 
     private func candidateIsPublished(_ record: AppTransferRecord) throws -> Bool {
-        guard record.direction == .migrate, record.switchIntentRecorded, let identity = record.candidateIdentity else { return false }
+        guard record.direction != .restore, record.switchIntentRecorded, let identity = record.candidateIdentity else { return false }
         let destination = URL(fileURLWithPath: record.destinationPath)
         return try AppTransferStore.exists(destination) && identity.matchesFilesystemObject(DataPathIdentity.capture(destination))
     }
@@ -1046,6 +1092,9 @@ final class AppTransferTransaction {
     }
 
     private func requireParents(_ record: AppTransferRecord) throws {
+        if let entry = record.localEntry {
+            try requireParentIdentity(entry.parentIdentity, at: record.entryURL.deletingLastPathComponent())
+        }
         try requireParentIdentity(record.sourceParentIdentity, at: URL(fileURLWithPath: record.sourcePath).deletingLastPathComponent())
         try requireParentIdentity(record.destinationParentIdentity, at: URL(fileURLWithPath: record.destinationPath).deletingLastPathComponent())
     }
@@ -1792,6 +1841,12 @@ final class AppTransferTransaction {
                     ? "已通过管理员验证，正在核验并切换应用位置；大型应用可能需要几分钟。".localized
                     : "已通过管理员验证，正在核验并清理旧副本；大型应用可能需要几分钟。".localized
             )
+        }
+    }
+
+    static func atomicExchange(_ a: URL, _ b: URL) throws {
+        guard renameatx_np(AT_FDCWD, a.path, AT_FDCWD, b.path, UInt32(RENAME_SWAP)) == 0 else {
+            throw posix(a)
         }
     }
 

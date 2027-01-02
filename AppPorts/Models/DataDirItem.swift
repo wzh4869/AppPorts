@@ -201,6 +201,7 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
     }
 
     /// 策略判定是否允许发起迁移（如 `.config` 等耦合目录仅作只读展示）。
+    var isUsageOnlyTool = false
     var isMigratable: Bool = true
     var nonMigratableReason: String? = nil
 
@@ -239,7 +240,7 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
 
     func matchesToolDirectoryVisibility(showZeroByteDirectories: Bool, showNonMigratableDirectories: Bool) -> Bool {
         status == DataDirStatus.parentRestricted
-            || ((showNonMigratableDirectories || !isMigrationUnsupported) && (showZeroByteDirectories || !isEmptyLocalDirectory))
+            || ((isUsageOnlyTool || showNonMigratableDirectories || !isMigrationUnsupported) && (showZeroByteDirectories || !isEmptyLocalDirectory))
     }
 
     /// Protected structural paths inside `Data/` that macOS owns as real directories,
@@ -409,6 +410,7 @@ struct DataDirItem: Identifiable, Equatable, Sendable {
             && lhs.allocatedSizeBytes == rhs.allocatedSizeBytes
             && lhs.sizeIsIncomplete == rhs.sizeIsIncomplete
             && lhs.linkedDestination == rhs.linkedDestination
+            && lhs.isUsageOnlyTool == rhs.isUsageOnlyTool
             && lhs.isMigratable == rhs.isMigratable
             && lhs.nonMigratableReason == rhs.nonMigratableReason
             && lhs.pathPolicy == rhs.pathPolicy

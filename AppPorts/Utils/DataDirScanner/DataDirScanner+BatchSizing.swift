@@ -71,9 +71,12 @@ extension DataDirScanner {
             var hasMigrated = false
             var isIncomplete = plan.readIssueAppIDs.contains(appID)
             var isCalculating = false
+            var cache = AppCacheMeasurement()
             for target in targets {
                 if target.isMigrated { hasMigrated = true }
-                if let measured = stateByKey[target.measurementKey] {
+                let measured = stateByKey[target.measurementKey]
+                cache.include(target.item, measuredBytes: measured?.isIncomplete == false ? measured?.bytes : nil)
+                if let measured {
                     if target.isMigrated {
                         migratedBytes += max(0, measured.bytes)
                     } else {
@@ -89,7 +92,8 @@ extension DataDirScanner {
                 migratedBytes: migratedBytes,
                 hasMigratedItems: hasMigrated,
                 isIncomplete: isIncomplete,
-                isCalculating: isCalculating
+                isCalculating: isCalculating,
+                cacheBytes: plan.readIssueAppIDs.contains(appID) ? nil : cache.measuredBytes
             )
         }
 

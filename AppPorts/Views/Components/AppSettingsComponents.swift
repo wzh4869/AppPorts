@@ -113,6 +113,25 @@ extension AppSettingsGroup where HeaderAccessory == EmptyView {
     }
 }
 
+struct AppInlineBadge: View {
+    let text: String
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(.system(size: 9.5, weight: .semibold))
+            .tracking(0.4)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 5.5)
+            .padding(.vertical, 1.5)
+            .background(Color.primary.opacity(0.065))
+            .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                    .stroke(Color.primary.opacity(0.12), lineWidth: 0.5)
+            )
+    }
+}
+
 struct AppSettingsRow<Control: View>: View {
     let title: String
     var badge: String? = nil
@@ -140,18 +159,7 @@ struct AppSettingsRow<Control: View>: View {
                 HStack(alignment: .center, spacing: 6) {
                     Text(title).font(AppSettingsStyle.rowFont)
                     if let badge, !badge.isEmpty {
-                        Text(verbatim: badge)
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .tracking(0.4)
-                            .foregroundStyle(.secondary)
-                            .padding(.horizontal, 5.5)
-                            .padding(.vertical, 1.5)
-                            .background(Color.primary.opacity(0.065))
-                            .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 4.5, style: .continuous)
-                                    .stroke(Color.primary.opacity(0.12), lineWidth: 0.5)
-                            )
+                        AppInlineBadge(text: badge)
                     }
                 }
                 if !detail.isEmpty {

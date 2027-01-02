@@ -118,6 +118,10 @@ struct DataDirRowView: View {
         .onHover { isRowHovered = $0 }
         .accessibilityElement(children: .combine)
         .contextMenu {
+            if onViewTask == nil, !item.isUserDirectoryLink,
+               item.status == DataDirStatus.mounted || (item.hasManagedLinkRecord && item.linkedDestination != nil) {
+                ExternalTransferAction(subject: .directory(item.path))
+            }
             Button("在 Finder 中显示".localized) {
                 NSWorkspace.shared.activateFileViewerSelecting([item.linkedDestination ?? item.path])
             }
@@ -178,9 +182,9 @@ struct DataDirRowView: View {
 
             Text(restrictionNotice ?? item.description)
                 .font(.system(size: 11))
-                .foregroundStyle(Color.secondary.opacity(restrictionNotice == nil ? 0.7 : 1))
-                .lineLimit(1)
-                .help(restrictionNotice ?? "")
+                .foregroundStyle(Color.secondary.opacity(restrictionNotice == nil && !item.isUsageOnlyTool ? 0.7 : 1))
+                .lineLimit(item.isUsageOnlyTool ? 2 : 1)
+                .help(restrictionNotice ?? item.description)
         }
     }
 

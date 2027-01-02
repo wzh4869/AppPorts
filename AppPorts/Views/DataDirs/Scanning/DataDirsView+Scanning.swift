@@ -190,6 +190,7 @@ extension DataDirsView {
     }
 
     func invalidateAppDataCaches() {
+        appDataSizeSummaries.removeAll()
         appDataScanCache.removeAll()
         completedBatchSizedAppIDs.removeAll()
         inFlightBatchSizedAppIDs.removeAll()
