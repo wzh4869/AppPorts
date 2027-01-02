@@ -23,19 +23,36 @@ struct LocalTrashTarget: Sendable, Equatable {
         expectedKind: EntryKind,
         requireContentDigest: Bool = false
     ) throws -> LocalTrashTarget {
+        guard url.isFileURL,
+              root.isFileURL,
+              url.baseURL == nil,
+              root.baseURL == nil,
+              !url.pathComponents.contains(".."),
+              !url.pathComponents.contains("."),
+              !url.path.utf8.contains(0) else {
+            throw ExternalDisposalError.unsafeTarget
+        }
+
         let canonicalRoot = Self.canonicalizePrefix(root)
-        let standardizedRootPath = root.standardizedFileURL.path
-        let standardizedURL = url.standardizedFileURL
+        let lexRootPath = root.standardized.path
+        let lexURL = url.standardized
+        let stdRootPath = root.standardizedFileURL.path
+        let stdURLPath = url.standardizedFileURL.path
+
         let canonicalURL: URL
-        if standardizedURL.path.hasPrefix(standardizedRootPath + "/") {
+        if let relative = Self.relativePath(of: lexURL.path, under: canonicalRoot.path)
+            ?? Self.relativePath(of: lexURL.path, under: lexRootPath)
+            ?? Self.relativePath(of: stdURLPath, under: stdRootPath) {
             // Replace only the enclosing root prefix (e.g. /var -> /private/var, /tmp -> /private/tmp)
             // while keeping every component beneath root verbatim so symlinks inside root are rejected.
-            let relative = String(standardizedURL.path.dropFirst(standardizedRootPath.count + 1))
-            canonicalURL = canonicalRoot.appendingPathComponent(relative, isDirectory: expectedKind == .directory).standardizedFileURL
-        } else if url.path.hasPrefix("/var/folders/") {
-            canonicalURL = Self.canonicalizeParentKeepingLeaf(url)
+            // Use lexical `.standardized` (never `.standardizedFileURL`, which strips `/private` on macOS).
+            canonicalURL = canonicalRoot
+                .appendingPathComponent(relative, isDirectory: expectedKind == .directory)
+                .standardized
+        } else if lexURL.path.hasPrefix("/var/folders/") || lexURL.path.hasPrefix("/private/var/folders/") {
+            canonicalURL = Self.canonicalizeParentKeepingLeaf(lexURL)
         } else {
-            canonicalURL = standardizedURL
+            canonicalURL = lexURL
         }
 
         let pathComponents = canonicalURL.pathComponents
@@ -70,12 +87,20 @@ struct LocalTrashTarget: Sendable, Equatable {
         )
     }
 
+    private static func relativePath(of path: String, under base: String) -> String? {
+        let prefix = base.hasSuffix("/") ? base : base + "/"
+        guard path.hasPrefix(prefix) else { return nil }
+        let relative = String(path.dropFirst(prefix.count))
+        return relative.isEmpty ? nil : relative
+    }
+
     static func canonicalizePrefix(_ url: URL) -> URL {
         if let resolved = realpath(url.path, nil) {
             defer { free(resolved) }
-            return URL(fileURLWithPath: String(cString: resolved), isDirectory: true).standardizedFileURL
+            // Preserve the `/private/...` realpath prefix; `.standardizedFileURL` strips `/private` on macOS.
+            return URL(fileURLWithPath: String(cString: resolved), isDirectory: true).standardized
         }
-        return url.standardizedFileURL
+        return url.standardized
     }
 
     static func canonicalizeParentKeepingLeaf(_ url: URL) -> URL {
@@ -85,9 +110,9 @@ struct LocalTrashTarget: Sendable, Equatable {
             defer { free(resolved) }
             return URL(fileURLWithPath: String(cString: resolved), isDirectory: true)
                 .appendingPathComponent(leaf, isDirectory: false)
-                .standardizedFileURL
+                .standardized
         }
-        return url.standardizedFileURL
+        return url.standardized
     }
 
     private static func ancestry(of url: URL) throws -> [DataPathIdentity] {

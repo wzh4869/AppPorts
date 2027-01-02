@@ -158,6 +158,69 @@ final class AppRemnantScannerTests: XCTestCase {
         XCTAssertThrowsError(try dirTarget.validate())
     }
 
+    func testLocalTrashTargetPreservesPrivatePrefixForRealVarFoldersAndRejectsInternalSymlinks() async throws {
+        // Use a real directory under /var/folders/.../T/ (via /var symlink) to verify `/private`
+        // is preserved through realpath canonicalization rather than stripped by `.standardizedFileURL`.
+        let rawTempPath = fm.temporaryDirectory.path
+        let varRootPath = rawTempPath.hasPrefix("/private/var/")
+            ? String(rawTempPath.dropFirst("/private".count))
+            : rawTempPath
+        let fixtureRoot = URL(fileURLWithPath: varRootPath, isDirectory: true)
+            .appendingPathComponent("AppPortsDarwinCacheFixture-\(UUID().uuidString)", isDirectory: true)
+        try fm.createDirectory(at: fixtureRoot, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: fixtureRoot) }
+
+        let bundleCache = fixtureRoot.appendingPathComponent("codes.rambo.VirtualBuddy", isDirectory: true)
+        _ = try touchDir(bundleCache, markerFile: "metal")
+
+        // 1. Direct LocalTrashTarget capture under /var/folders/... preserves /private/var/... and validates.
+        let captured = try LocalTrashTarget.capture(bundleCache, under: fixtureRoot, expectedKind: .directory)
+        XCTAssertTrue(captured.url.path.hasPrefix("/private/var/"), "Expected /private/var prefix, got \(captured.url.path)")
+        try captured.validate()
+
+        // 2. Symlinked component *inside* the root must still be rejected.
+        let realSub = try touchDir(fixtureRoot.appendingPathComponent("RealSub", isDirectory: true), markerFile: "x")
+        let linkSub = fixtureRoot.appendingPathComponent("LinkSub", isDirectory: true)
+        try fm.createSymbolicLink(at: linkSub, withDestinationURL: realSub)
+        XCTAssertThrowsError(
+            try LocalTrashTarget.capture(
+                linkSub.appendingPathComponent("x"),
+                under: fixtureRoot,
+                expectedKind: .regularFile
+            )
+        )
+
+        // 3. Full AppRemnantScanner discovers and preselects Darwin cache under real /var/folders/...
+        let vbApp = try createBundle(at: extLib.appendingPathComponent("VirtualBuddy.app"), bundleID: "codes.rambo.VirtualBuddy")
+        let vbItem = AppItem(name: "VirtualBuddy.app", path: vbApp, status: AppStatus.unlinked)
+        let scanner = AppRemnantScanner(environment: AppRemnantScanner.Environment(
+            homeDir: home,
+            darwinCacheRoot: fixtureRoot,
+            darwinTempRoot: nil,
+            systemLibraryRoot: sysLib,
+            sharedUsersRoot: sharedUsers,
+            receiptsRoot: receipts,
+            localAppsRoots: [localApps],
+            externalLibraryRoot: extLib,
+            externalApps: [],
+            mountStore: mountStore,
+            transferStore: transferStore,
+            workspaceLookup: { _ in nil },
+            runner: ProcessCommandRunner(),
+            measureSizes: false
+        ))
+        let plan = await scanner.scan(
+            for: vbItem,
+            externalDisposal: try ExternalAppDisposal.prepare(vbItem, library: extLib, localApps: localApps)
+        )
+        let darwinCandidate = try XCTUnwrap(
+            plan.candidates.first { $0.url.lastPathComponent == "codes.rambo.VirtualBuddy" }
+        )
+        XCTAssertTrue(darwinCandidate.url.path.hasPrefix("/private/var/"))
+        XCTAssertEqual(darwinCandidate.selectionPolicy, .preselected)
+        XCTAssertEqual(darwinCandidate.section, .safeAuto)
+    }
+
     // MARK: - Full Discovery & Classification
 
     func testDiscoversFilesUUIDContainerEmbeddedHelperDarwinCacheLaunchAgentAndSystemReadOnly() async throws {
