@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import XCTest
 @testable import AppPorts
@@ -101,5 +102,44 @@ final class HomebrewCaskRoutingTests: XCTestCase {
         try FileManager.default.moveItem(at: directory, to: other)
         try FileManager.default.createSymbolicLink(at: directory, withDestinationURL: other)
         XCTAssertNil(try HomebrewCaskInstallation.load(cask))
+    }
+
+    func testForgetAfterDisposalRestoresCaskAndRemovesRegistration() throws {
+        let fm = FileManager.default
+        let volumeRoot = URL(fileURLWithPath: "/Volumes").appendingPathComponent("MockVol-" + UUID().uuidString)
+        let extApp = volumeRoot.appendingPathComponent("Apps/Example.app")
+        let recordsDir = root.appendingPathComponent("records", isDirectory: true)
+        try fm.createDirectory(at: recordsDir, withIntermediateDirectories: true)
+
+        let routing = HomebrewCaskRouting(
+            caskrooms: [cask.deletingLastPathComponent()],
+            recordsDirectory: recordsDir
+        )
+        XCTAssertFalse(try routing.forgetAfterDisposal(local: local, external: extApp))
+
+        let reg = HomebrewCaskRouting.Registration(
+            local: local,
+            external: extApp,
+            cask: cask,
+            caskroomIdentity: try DataPathIdentity.capture(cask.deletingLastPathComponent()),
+            originalTarget: local,
+            originalExplicit: nil,
+            volume: volumeRoot,
+            volumeUUID: UUID().uuidString,
+            bundleID: "org.example.app"
+        )
+        let keyHash = SHA256.hash(data: Data(HomebrewCaskRouting.localPath(local).utf8))
+            .map { String(format: "%02x", $0) }.joined()
+        let recordFile = recordsDir.appendingPathComponent(keyHash + ".json")
+        try JSONEncoder().encode(reg).write(to: recordFile, options: .atomic)
+
+        try fm.removeItem(at: source)
+        try fm.createSymbolicLink(atPath: source.path, withDestinationPath: reg.routed.path)
+        try install().redirect(original: local, routed: reg.routed, originalExplicit: nil, restoring: false)
+
+        XCTAssertTrue(try routing.forgetAfterDisposal(local: local, external: extApp))
+        XCTAssertFalse(fm.fileExists(atPath: recordFile.path))
+        XCTAssertEqual(try fm.destinationOfSymbolicLink(atPath: source.path), local.path)
+        XCTAssertNil(try install().explicitDirectory)
     }
 }

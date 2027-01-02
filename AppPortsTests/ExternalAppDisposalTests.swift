@@ -312,4 +312,563 @@ final class ExternalAppDisposalTests: XCTestCase {
         catch let error as OperationBlockage { XCTAssertEqual(error.reason, .signatureRecordUnreadable) }
         XCTAssertTrue(fm.fileExists(atPath: appURL.path))
     }
+
+    func testCoordinatedDisposalTrashesSelectedRemnantsUnloadsAgentAndReportsPartialFailure() async throws {
+        let home = root.appendingPathComponent("Home", isDirectory: true)
+        let lib = home.appendingPathComponent("Library", isDirectory: true)
+        let cache = lib.appendingPathComponent("Caches/org.example.app", isDirectory: true)
+        let failingPref = lib.appendingPathComponent("Preferences/org.example.app.plist")
+        let agent = lib.appendingPathComponent("LaunchAgents/org.example.app.plist")
+        try fm.createDirectory(at: cache, withIntermediateDirectories: true)
+        try Data("c".utf8).write(to: cache.appendingPathComponent("f"))
+        try fm.createDirectory(at: failingPref.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("p".utf8).write(to: failingPref)
+        try fm.createDirectory(at: agent.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let agentData = try PropertyListSerialization.data(fromPropertyList: ["Label": "org.example.app"], format: .xml, options: 0)
+        try agentData.write(to: agent)
+
+        let mounts = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let disposal = try ExternalAppDisposal.prepare(app, library: library, localApps: local)
+        let scanner = AppRemnantScanner(environment: .init(
+            homeDir: home, darwinCacheRoot: nil, darwinTempRoot: nil,
+            systemLibraryRoot: root.appendingPathComponent("SysLib"),
+            sharedUsersRoot: root.appendingPathComponent("Shared"),
+            receiptsRoot: root.appendingPathComponent("Receipts"),
+            localAppsRoots: [local], externalLibraryRoot: library, externalApps: [],
+            mountStore: mounts, transferStore: transfers,
+            workspaceLookup: { _ in nil }, runner: ProcessCommandRunner(), measureSizes: true
+        ))
+        let plan = await scanner.scan(for: app, externalDisposal: disposal)
+        XCTAssertEqual(plan.defaultSelectedIDs.count, 3)
+
+        var unloadedLabels: [String] = []
+        let localTrashDir = root.appendingPathComponent("local-trash", isDirectory: true)
+        try fm.createDirectory(at: localTrashDir, withIntermediateDirectories: true)
+
+        let report = try await disposal.execute(
+            selectedCandidateIDs: plan.defaultSelectedIDs,
+            plan: plan,
+            store: transfers,
+            mountStore: mounts,
+            searchStore: records,
+            signatureStore: signatures,
+            homeDir: home,
+            workspaceLookup: { _ in nil },
+            runningApplications: { [] },
+            checkWriters: { _ in },
+            unloadLaunchAgent: { label, _ in
+                if let label { unloadedLabels.append(label) }
+                return true
+            },
+            trashExternal: { try self.fm.moveItem(at: $0.url, to: self.trash) },
+            trashLocal: { target in
+                if target.url.lastPathComponent == "org.example.app.plist",
+                   target.url.path.contains("/Preferences/") {
+                    throw CocoaError(.fileWriteNoPermission)
+                }
+                try self.fm.moveItem(at: target.url, to: localTrashDir.appendingPathComponent(target.url.lastPathComponent))
+            }
+        )
+
+        XCTAssertTrue(report.trashedExternalApp)
+        XCTAssertFalse(fm.fileExists(atPath: appURL.path))
+        XCTAssertFalse(fm.fileExists(atPath: cache.path))
+        XCTAssertFalse(fm.fileExists(atPath: agent.path))
+        XCTAssertTrue(fm.fileExists(atPath: failingPref.path))
+        XCTAssertEqual(unloadedLabels, ["org.example.app"])
+        XCTAssertEqual(report.failedRemnants.map(\.path.lastPathComponent), ["org.example.app.plist"])
+    }
+
+    func testSurvivingLocalCopyAppearingAfterConfirmationSkipsLocalCleanup() async throws {
+        let home = root.appendingPathComponent("Home", isDirectory: true)
+        let cache = home.appendingPathComponent("Library/Caches/org.example.app", isDirectory: true)
+        try fm.createDirectory(at: cache, withIntermediateDirectories: true)
+        let mounts = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let disposal = try ExternalAppDisposal.prepare(app, library: library, localApps: local)
+        let scanner = AppRemnantScanner(environment: .init(
+            homeDir: home, darwinCacheRoot: nil, darwinTempRoot: nil,
+            systemLibraryRoot: root.appendingPathComponent("SysLib"),
+            sharedUsersRoot: root.appendingPathComponent("Shared"),
+            receiptsRoot: root.appendingPathComponent("Receipts"),
+            localAppsRoots: [local], externalLibraryRoot: library, externalApps: [],
+            mountStore: mounts, transferStore: transfers,
+            workspaceLookup: { _ in nil }, runner: ProcessCommandRunner(), measureSizes: false
+        ))
+        let plan = await scanner.scan(for: app, externalDisposal: disposal)
+        XCTAssertEqual(plan.defaultSelectedIDs.count, 1)
+
+        // User reinstalls the same app locally before clicking confirm.
+        try createApp(at: local.appendingPathComponent("Example.app"))
+
+        let report = try await disposal.execute(
+            selectedCandidateIDs: plan.defaultSelectedIDs,
+            plan: plan,
+            store: transfers,
+            mountStore: mounts,
+            searchStore: records,
+            signatureStore: signatures,
+            homeDir: home,
+            workspaceLookup: { _ in nil },
+            runningApplications: { [] },
+            checkWriters: { _ in },
+            trashExternal: { try self.fm.moveItem(at: $0.url, to: self.trash) },
+            trashLocal: { _ in XCTFail("Must not trash local cache when a surviving local copy appeared") }
+        )
+
+        XCTAssertTrue(report.trashedExternalApp)
+        XCTAssertTrue(fm.fileExists(atPath: cache.path))
+        XCTAssertFalse(report.failedRemnants.isEmpty)
+    }
+
+    func testCoordinatedDisposalEmitsOrderedProgressAndPerItemOutcomes() async throws {
+        let home = root.appendingPathComponent("Home", isDirectory: true)
+        let lib = home.appendingPathComponent("Library", isDirectory: true)
+        let cache = lib.appendingPathComponent("Caches/org.example.app", isDirectory: true)
+        let pref = lib.appendingPathComponent("Preferences/org.example.app.plist")
+        try fm.createDirectory(at: cache, withIntermediateDirectories: true)
+        try Data("c".utf8).write(to: cache.appendingPathComponent("file"))
+        try fm.createDirectory(at: pref.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("p".utf8).write(to: pref)
+
+        let mounts = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let disposal = try ExternalAppDisposal.prepare(app, library: library, localApps: local)
+        let scanner = AppRemnantScanner(environment: .init(
+            homeDir: home, darwinCacheRoot: nil, darwinTempRoot: nil,
+            systemLibraryRoot: root.appendingPathComponent("SysLib"),
+            sharedUsersRoot: root.appendingPathComponent("Shared"),
+            receiptsRoot: root.appendingPathComponent("Receipts"),
+            localAppsRoots: [local], externalLibraryRoot: library, externalApps: [],
+            mountStore: mounts, transferStore: transfers,
+            workspaceLookup: { _ in nil }, runner: ProcessCommandRunner(), measureSizes: false
+        ))
+        let plan = await scanner.scan(for: app, externalDisposal: disposal)
+        XCTAssertEqual(plan.defaultSelectedIDs.count, 2)
+
+        final class Collector: @unchecked Sendable {
+            private let lock = NSLock()
+            var snapshots: [ExternalAppDisposalProgress] = []
+            func append(_ value: ExternalAppDisposalProgress) {
+                lock.lock(); defer { lock.unlock() }
+                snapshots.append(value)
+            }
+        }
+        let collector = Collector()
+        let localTrashDir = root.appendingPathComponent("progress-trash", isDirectory: true)
+        try fm.createDirectory(at: localTrashDir, withIntermediateDirectories: true)
+
+        _ = try await disposal.execute(
+            selectedCandidateIDs: plan.defaultSelectedIDs,
+            plan: plan,
+            store: transfers,
+            mountStore: mounts,
+            searchStore: records,
+            signatureStore: signatures,
+            homeDir: home,
+            workspaceLookup: { _ in nil },
+            runningApplications: { [] },
+            checkWriters: { _ in },
+            trashExternal: { try self.fm.moveItem(at: $0.url, to: self.trash) },
+            trashLocal: { target in
+                if target.url.lastPathComponent == "org.example.app.plist" {
+                    throw CocoaError(.fileWriteNoPermission)
+                }
+                try self.fm.moveItem(at: target.url, to: localTrashDir.appendingPathComponent(target.url.lastPathComponent))
+            },
+            onProgress: { collector.append($0) }
+        )
+
+        let snapshots = collector.snapshots
+        XCTAssertEqual(snapshots.first?.stage, .verifying)
+        XCTAssertTrue(snapshots.contains { $0.stage == .trashingExternalApp })
+        let remnantStages = snapshots.compactMap { snap -> Int? in
+            if case .trashingRemnant(_, _, let idx, let total) = snap.stage {
+                XCTAssertEqual(total, 2)
+                return idx
+            }
+            return nil
+        }
+        XCTAssertEqual(remnantStages, [1, 2])
+        let last = try XCTUnwrap(snapshots.last)
+        XCTAssertEqual(last.stage, .finalizing)
+        XCTAssertEqual(last.completedUnits, 3)
+        XCTAssertEqual(last.totalUnits, 3)
+        XCTAssertEqual(last.itemOutcomes[ExternalAppDisposalProgress.externalAppKey], .succeeded)
+        XCTAssertEqual(last.itemOutcomes[cache.standardizedFileURL.path], .succeeded)
+        if case .failed = last.itemOutcomes[pref.standardizedFileURL.path] {
+            // expected
+        } else {
+            XCTFail("Expected failed outcome for preferences plist")
+        }
+    }
+
+    private func createStubPortal(at localURL: URL, pointingTo externalURL: URL, bundleID: String = "org.example.app") throws {
+        let contents = localURL.appendingPathComponent("Contents", isDirectory: true)
+        let macOS = contents.appendingPathComponent("MacOS", isDirectory: true)
+        let resources = contents.appendingPathComponent("Resources", isDirectory: true)
+        try fm.createDirectory(at: macOS, withIntermediateDirectories: true)
+        try fm.createDirectory(at: resources, withIntermediateDirectories: true)
+        try PropertyListEncoder().encode([
+            "CFBundleIdentifier": "\(bundleID).appports.stub",
+            "AppPortsTargetBundleIdentifier": bundleID
+        ]).write(to: contents.appendingPathComponent("Info.plist"))
+        try Data("#!/bin/sh\n".utf8).write(to: macOS.appendingPathComponent("launcher"))
+        try Data(externalURL.path.utf8).write(to: resources.appendingPathComponent("real_app_path.txt"))
+    }
+
+    private func createHybridPortal(at localURL: URL, pointingTo externalURL: URL, bundleID: String = "org.example.app") throws {
+        let contents = localURL.appendingPathComponent("Contents", isDirectory: true)
+        try fm.createDirectory(at: contents, withIntermediateDirectories: true)
+        try PropertyListEncoder().encode(["CFBundleIdentifier": bundleID])
+            .write(to: contents.appendingPathComponent("Info.plist"))
+        let marker: [String: Any] = ["externalPath": externalURL.path]
+        let markerData = try PropertyListSerialization.data(fromPropertyList: marker, format: .xml, options: 0)
+        try markerData.write(to: contents.appendingPathComponent(AppMigrationService.hybridPortalMarkerName))
+    }
+
+    private func createFolderMirror(at localFolder: URL, pointingTo externalFolder: URL, childAppName: String) throws {
+        try fm.createDirectory(at: localFolder, withIntermediateDirectories: true)
+        let marker: [String: Any] = ["externalPath": externalFolder.path]
+        let markerData = try PropertyListSerialization.data(fromPropertyList: marker, format: .xml, options: 0)
+        try markerData.write(to: localFolder.appendingPathComponent(AppMigrationService.folderPortalMarkerName))
+        try createStubPortal(
+            at: localFolder.appendingPathComponent(childAppName, isDirectory: true),
+            pointingTo: externalFolder.appendingPathComponent(childAppName, isDirectory: true)
+        )
+    }
+
+    func testLinkedAppDisposalCoversSymlinkStubHybridAndFolderMirror() async throws {
+        // 1. Whole-app symlink
+        let symLocal = local.appendingPathComponent("Example.app")
+        try fm.createSymbolicLink(at: symLocal, withDestinationURL: appURL)
+        try records.record(name: app.name, localURL: symLocal, externalURL: appURL, expectsLocalEntry: true)
+        let symItem = AppItem(name: app.name, path: appURL, status: AppStatus.linked)
+        let symDisposal = try ExternalAppDisposal.prepareLinked(
+            symItem, library: library, localApps: local, searchStore: records
+        )
+        let mounts = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let symPlan = ExternalAppDisposalPlan(
+            kind: symDisposal.disposalKind,
+            externalDisposal: symDisposal,
+            app: symItem,
+            identity: nil,
+            survivingCopy: .none,
+            officialUninstallerVendor: nil,
+            candidates: [],
+            mountedVolumes: [],
+            isMultiAppFolderSkipped: false
+        )
+        let trashedDir = root.appendingPathComponent("linked-trash", isDirectory: true)
+        try fm.createDirectory(at: trashedDir, withIntermediateDirectories: true)
+        let symReport = try await symDisposal.execute(
+            selectedCandidateIDs: [],
+            plan: symPlan,
+            store: transfers,
+            mountStore: mounts,
+            searchStore: records,
+            signatureStore: signatures,
+            runningApplications: { [] },
+            checkWritePermission: { _ in },
+            homebrewRouting: nil,
+            trashExternal: { try self.fm.moveItem(at: $0.url, to: trashedDir.appendingPathComponent("ext-\(UUID().uuidString)")) },
+            trashLocal: { try self.fm.moveItem(at: $0.url, to: trashedDir.appendingPathComponent("loc-\(UUID().uuidString)")) }
+        )
+        XCTAssertTrue(symReport.trashedExternalApp)
+        XCTAssertEqual(symReport.trashedLocalPortalPaths.map(\.path), [symLocal.standardizedFileURL.path])
+        XCTAssertFalse(fm.fileExists(atPath: appURL.path))
+        XCTAssertFalse(fm.fileExists(atPath: symLocal.path))
+
+        // 2. Stub Portal
+        let stubExt = library.appendingPathComponent("StubApp.app", isDirectory: true)
+        let stubLocal = local.appendingPathComponent("StubApp.app", isDirectory: true)
+        try createApp(at: stubExt)
+        try createStubPortal(at: stubLocal, pointingTo: stubExt)
+        let stubItem = AppItem(name: "StubApp.app", path: stubExt, status: AppStatus.linked)
+        let stubDisposal = try ExternalAppDisposal.prepareLinked(
+            stubItem, library: library, localApps: local, searchStore: records
+        )
+        XCTAssertEqual(stubDisposal.localPortalURLs.map(\.path), [stubLocal.standardizedFileURL.path])
+
+        // 3. Transparent Hybrid Portal
+        let hybridExt = library.appendingPathComponent("HybridApp.app", isDirectory: true)
+        let hybridLocal = local.appendingPathComponent("HybridApp.app", isDirectory: true)
+        try createApp(at: hybridExt)
+        try createHybridPortal(at: hybridLocal, pointingTo: hybridExt)
+        let hybridItem = AppItem(name: "HybridApp.app", path: hybridExt, status: AppStatus.linked)
+        let hybridDisposal = try ExternalAppDisposal.prepareLinked(
+            hybridItem, library: library, localApps: local, searchStore: records
+        )
+        XCTAssertEqual(hybridDisposal.localPortalURLs.map(\.path), [hybridLocal.standardizedFileURL.path])
+
+        // 4. Single-app Folder Mirror + personal file guard
+        let mirrorExt = library.appendingPathComponent("MirrorSuite", isDirectory: true)
+        let mirrorLocal = local.appendingPathComponent("MirrorSuite", isDirectory: true)
+        try createApp(at: mirrorExt.appendingPathComponent("Child.app", isDirectory: true))
+        try createFolderMirror(at: mirrorLocal, pointingTo: mirrorExt, childAppName: "Child.app")
+        let mirrorItem = AppItem(
+            name: "MirrorSuite",
+            path: mirrorExt,
+            status: AppStatus.linked,
+            containerKind: .singleAppContainer,
+            appCount: 1
+        )
+        let mirrorDisposal = try ExternalAppDisposal.prepareLinked(
+            mirrorItem, library: library, localApps: local, searchStore: records
+        )
+        XCTAssertEqual(mirrorDisposal.localPortalURLs.map(\.path), [mirrorLocal.standardizedFileURL.path])
+
+        // Adding a personal file inside the local mirror blocks disposal.
+        try Data("keep".utf8).write(to: mirrorLocal.appendingPathComponent("notes.txt"))
+        XCTAssertThrowsError(
+            try ExternalAppDisposal.prepareLinked(mirrorItem, library: library, localApps: local, searchStore: records)
+        )
+    }
+
+    func testLinkedAppWritePermissionFailureAndUnexpectedPortalProtectExternalApp() async throws {
+        let portal = local.appendingPathComponent("Example.app")
+        try createStubPortal(at: portal, pointingTo: appURL)
+        let item = AppItem(name: app.name, path: appURL, status: AppStatus.linked)
+        let disposal = try ExternalAppDisposal.prepareLinked(item, library: library, localApps: local, searchStore: records)
+        let mounts = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let plan = ExternalAppDisposalPlan(
+            kind: disposal.disposalKind,
+            externalDisposal: disposal,
+            app: item,
+            identity: nil,
+            survivingCopy: .none,
+            officialUninstallerVendor: nil,
+            candidates: [],
+            mountedVolumes: [],
+            isMultiAppFolderSkipped: false
+        )
+        var externalTrashed = false
+        do {
+            _ = try await disposal.execute(
+                selectedCandidateIDs: [],
+                plan: plan,
+                store: transfers,
+                mountStore: mounts,
+                searchStore: records,
+                signatureStore: signatures,
+                runningApplications: { [] },
+                checkWritePermission: { _ in throw CocoaError(.fileWriteNoPermission) },
+                homebrewRouting: nil,
+                trashExternal: { _ in externalTrashed = true },
+                trashLocal: { _ in }
+            )
+            XCTFail("Should fail before trashing external app when local write permission check throws")
+        } catch {}
+        XCTAssertFalse(externalTrashed)
+        XCTAssertTrue(fm.fileExists(atPath: appURL.path))
+        XCTAssertTrue(fm.fileExists(atPath: portal.path))
+
+        // Unexpected second portal appearing after prepare blocks execution.
+        let extraPortal = local.appendingPathComponent("Duplicate.app")
+        try fm.createSymbolicLink(at: extraPortal, withDestinationURL: appURL)
+        do {
+            _ = try await disposal.execute(
+                selectedCandidateIDs: [],
+                plan: plan,
+                store: transfers,
+                mountStore: mounts,
+                searchStore: records,
+                signatureStore: signatures,
+                runningApplications: { [] },
+                checkWritePermission: { _ in },
+                homebrewRouting: nil,
+                trashExternal: { _ in externalTrashed = true },
+                trashLocal: { _ in }
+            )
+            XCTFail("Should refuse when an unexpected portal appeared")
+        } catch ExternalDisposalError.unsafeTarget {}
+        XCTAssertFalse(externalTrashed)
+    }
+
+    func testLinkedAppEmitsOrderedProgressIncludingLocalPortal() async throws {
+        let home = root.appendingPathComponent("Home", isDirectory: true)
+        let cache = home.appendingPathComponent("Library/Caches/org.example.app", isDirectory: true)
+        try fm.createDirectory(at: cache, withIntermediateDirectories: true)
+        try Data("c".utf8).write(to: cache.appendingPathComponent("blob"))
+
+        let portal = local.appendingPathComponent("Example.app")
+        try createStubPortal(at: portal, pointingTo: appURL)
+        let item = AppItem(name: app.name, path: appURL, status: AppStatus.linked)
+        let disposal = try ExternalAppDisposal.prepareLinked(item, library: library, localApps: local, searchStore: records)
+        let mounts = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let env = AppRemnantScanner.Environment(
+            homeDir: home,
+            darwinCacheRoot: nil,
+            darwinTempRoot: nil,
+            systemLibraryRoot: root.appendingPathComponent("SysLib"),
+            sharedUsersRoot: root.appendingPathComponent("Shared"),
+            receiptsRoot: root.appendingPathComponent("Receipts"),
+            localAppsRoots: [local],
+            externalLibraryRoot: library,
+            externalApps: [item],
+            mountStore: mounts,
+            transferStore: transfers,
+            workspaceLookup: { _ in nil },
+            runner: ProcessCommandRunner(),
+            measureSizes: false
+        )
+        let plan = await AppRemnantScanner(environment: env).scan(for: item, externalDisposal: disposal)
+        XCTAssertEqual(plan.survivingCopy, .none)
+        XCTAssertEqual(plan.defaultSelectedIDs, [cache.standardizedFileURL.path])
+
+        final class Collector: @unchecked Sendable {
+            private let lock = NSLock()
+            var stages: [ExternalAppDisposalProgress.Stage] = []
+            func append(_ s: ExternalAppDisposalProgress.Stage) {
+                lock.lock(); defer { lock.unlock() }
+                stages.append(s)
+            }
+        }
+        let collector = Collector()
+        let outDir = root.appendingPathComponent("linked-progress-trash", isDirectory: true)
+        try fm.createDirectory(at: outDir, withIntermediateDirectories: true)
+        _ = try await disposal.execute(
+            selectedCandidateIDs: plan.defaultSelectedIDs,
+            plan: plan,
+            store: transfers,
+            mountStore: mounts,
+            searchStore: records,
+            signatureStore: signatures,
+            homeDir: home,
+            workspaceLookup: { _ in nil },
+            runningApplications: { [] },
+            checkWriters: { _ in },
+            checkWritePermission: { _ in },
+            homebrewRouting: nil,
+            trashExternal: { try self.fm.moveItem(at: $0.url, to: outDir.appendingPathComponent("ext")) },
+            trashLocal: { try self.fm.moveItem(at: $0.url, to: outDir.appendingPathComponent("loc-\(UUID().uuidString)")) },
+            onProgress: { collector.append($0.stage) }
+        )
+
+        let verifyIdx = try XCTUnwrap(collector.stages.firstIndex { $0 == .verifying })
+        let extIdx = try XCTUnwrap(collector.stages.firstIndex { $0 == .trashingExternalApp })
+        let portalIdx = try XCTUnwrap(collector.stages.firstIndex {
+            if case .trashingLocalPortal(_, 1, 1) = $0 { return true }
+            return false
+        })
+        let remIdx = try XCTUnwrap(collector.stages.firstIndex {
+            if case .trashingRemnant(_, _, 1, 1) = $0 { return true }
+            return false
+        })
+        let finIdx = try XCTUnwrap(collector.stages.firstIndex { $0 == .finalizing })
+        XCTAssertTrue(verifyIdx < extIdx && extIdx < portalIdx && portalIdx < remIdx && remIdx < finIdx)
+    }
+
+    func testPureLocalAppDisposalSucceedsAndRefusesProtectedTargets() async throws {
+        let localAppURL = local.appendingPathComponent("LocalOnlyTest.app", isDirectory: true)
+        try createApp(at: localAppURL)
+        let localItem = AppItem(name: "LocalOnlyTest.app", path: localAppURL, status: AppStatus.local)
+        let disposal = try ExternalAppDisposal.prepareLocal(localItem, localApps: local)
+        XCTAssertEqual(disposal.disposalKind, .localApp)
+
+        let mounts = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let plan = ExternalAppDisposalPlan(
+            kind: .localApp,
+            externalDisposal: disposal,
+            app: localItem,
+            identity: nil,
+            survivingCopy: .none,
+            officialUninstallerVendor: nil,
+            candidates: [],
+            mountedVolumes: [],
+            isMultiAppFolderSkipped: false
+        )
+        let outDir = root.appendingPathComponent("local-trash", isDirectory: true)
+        try fm.createDirectory(at: outDir, withIntermediateDirectories: true)
+        let report = try await disposal.execute(
+            selectedCandidateIDs: [],
+            plan: plan,
+            store: transfers,
+            mountStore: mounts,
+            searchStore: records,
+            signatureStore: signatures,
+            runningApplications: { [] },
+            checkWritePermission: { _ in },
+            homebrewRouting: nil,
+            trashExternal: { _ in XCTFail("Should not call trashExternal for pure local app") },
+            trashLocal: { try self.fm.moveItem(at: $0.url, to: outDir.appendingPathComponent("local")) }
+        )
+        XCTAssertTrue(report.trashedExternalApp)
+        XCTAssertFalse(fm.fileExists(atPath: localAppURL.path))
+
+        // Refuse system app, AppPorts itself, and managed portals
+        let sysItem = AppItem(name: "LocalOnlyTest.app", path: localAppURL, status: AppStatus.local, isSystemApp: true)
+        XCTAssertThrowsError(try ExternalAppDisposal.prepareLocal(sysItem, localApps: local))
+
+        let selfApp = local.appendingPathComponent("AppPorts.app", isDirectory: true)
+        try fm.createDirectory(at: selfApp.appendingPathComponent("Contents"), withIntermediateDirectories: true)
+        try PropertyListEncoder().encode(["CFBundleIdentifier": "com.shimoko.AppPorts"])
+            .write(to: selfApp.appendingPathComponent("Contents/Info.plist"))
+        let selfItem = AppItem(name: "AppPorts.app", path: selfApp, status: AppStatus.local)
+        XCTAssertThrowsError(try ExternalAppDisposal.prepareLocal(selfItem, localApps: local))
+
+        let portalURL = local.appendingPathComponent("Portal.app", isDirectory: true)
+        try createStubPortal(at: portalURL, pointingTo: appURL)
+        let portalItem = AppItem(name: "Portal.app", path: portalURL, status: AppStatus.local)
+        XCTAssertThrowsError(try ExternalAppDisposal.prepareLocal(portalItem, localApps: local))
+    }
+
+    func testLinkedAppPlanMeasuresLocalPortalSizesWithoutFollowingSymlinks() async throws {
+        // 1. Stub portal with a local payload file should measure only its local bytes.
+        let stubExt = library.appendingPathComponent("SizedStub.app", isDirectory: true)
+        let stubLocal = local.appendingPathComponent("SizedStub.app", isDirectory: true)
+        try createApp(at: stubExt)
+        try Data(repeating: 0xAA, count: 8192).write(to: stubExt.appendingPathComponent("Contents/payload.bin"))
+        try createStubPortal(at: stubLocal, pointingTo: stubExt)
+        let iconData = Data(repeating: 0xBB, count: 4096)
+        try iconData.write(to: stubLocal.appendingPathComponent("Contents/Resources/icon.bin"))
+
+        let stubItem = AppItem(name: "SizedStub.app", path: stubExt, status: AppStatus.linked)
+        let stubDisposal = try ExternalAppDisposal.prepareLinked(
+            stubItem, library: library, localApps: local, searchStore: records
+        )
+        let mounts = ContainerMountStore(fileURL: root.appendingPathComponent("mounts.plist"))
+        let env = AppRemnantScanner.Environment(
+            homeDir: root.appendingPathComponent("EmptyHome", isDirectory: true),
+            darwinCacheRoot: nil,
+            darwinTempRoot: nil,
+            systemLibraryRoot: root.appendingPathComponent("SysLib"),
+            sharedUsersRoot: root.appendingPathComponent("Shared"),
+            receiptsRoot: root.appendingPathComponent("Receipts"),
+            localAppsRoots: [local],
+            externalLibraryRoot: library,
+            externalApps: [stubItem],
+            mountStore: mounts,
+            transferStore: transfers,
+            workspaceLookup: { _ in nil },
+            runner: ProcessCommandRunner(),
+            measureSizes: true
+        )
+        let stubPlan = await AppRemnantScanner(environment: env).scan(for: stubItem, externalDisposal: stubDisposal)
+        let stubMeasured = try XCTUnwrap(stubPlan.localPortalSizes[stubLocal.standardizedFileURL.path])
+        let expectedLocalBytes = try [
+            stubLocal.appendingPathComponent("Contents/Info.plist"),
+            stubLocal.appendingPathComponent("Contents/MacOS/launcher"),
+            stubLocal.appendingPathComponent("Contents/Resources/real_app_path.txt"),
+            stubLocal.appendingPathComponent("Contents/Resources/icon.bin")
+        ].reduce(Int64(0)) { sum, url in
+            let size = try fm.attributesOfItem(atPath: url.path)[.size] as? Int64 ?? 0
+            return sum + size
+        }
+        XCTAssertEqual(stubMeasured, expectedLocalBytes)
+        XCTAssertEqual(stubPlan.totalLocalPortalBytes, expectedLocalBytes)
+        XCTAssertNotNil(stubPlan.formattedLocalPortalSize(for: stubLocal))
+
+        // 2. Whole-app symlink portal must measure 0 bytes (never double-count external bundle).
+        let symExt = library.appendingPathComponent("SizedSymlink.app", isDirectory: true)
+        let symLocal = local.appendingPathComponent("SizedSymlink.app", isDirectory: true)
+        try createApp(at: symExt)
+        try Data(repeating: 0xCC, count: 16384).write(to: symExt.appendingPathComponent("Contents/big.bin"))
+        try fm.createSymbolicLink(at: symLocal, withDestinationURL: symExt)
+        let symItem = AppItem(name: "SizedSymlink.app", path: symExt, status: AppStatus.linked)
+        let symDisposal = try ExternalAppDisposal.prepareLinked(
+            symItem, library: library, localApps: local, searchStore: records
+        )
+        let symPlan = await AppRemnantScanner(environment: env).scan(for: symItem, externalDisposal: symDisposal)
+        XCTAssertEqual(symPlan.localPortalSizes[symLocal.standardizedFileURL.path], 0)
+        XCTAssertEqual(symPlan.totalLocalPortalBytes, 0)
+    }
 }
