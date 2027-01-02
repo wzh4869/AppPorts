@@ -110,7 +110,7 @@ struct PortableAssetCard: View {
 
     var body: some View {
         if !model.candidates.isEmpty || !model.feedback.isEmpty {
-            AppSettingsGroup(title: "发现历史资产".localized) {
+            AppSettingsGroup(title: "发现历史资产".localized, badge: "BETA") {
                 if let name = model.activeName {
                     ProgressView().controlSize(.small)
                     Text(name).lineLimit(1)

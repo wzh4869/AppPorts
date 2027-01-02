@@ -70,15 +70,18 @@ struct AppSettingsCard<Content: View>: View {
 
 struct AppSettingsGroup<HeaderAccessory: View, Content: View>: View {
     let title: String
+    let badge: String?
     let headerAccessory: HeaderAccessory
     let content: Content
 
     init(
         title: String,
+        badge: String? = nil,
         @ViewBuilder headerAccessory: () -> HeaderAccessory,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
+        self.badge = badge
         self.headerAccessory = headerAccessory()
         self.content = content()
     }
@@ -86,11 +89,16 @@ struct AppSettingsGroup<HeaderAccessory: View, Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: AppSettingsStyle.rowGap) {
-                Text(title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                    .layoutPriority(1)
+                HStack(alignment: .center, spacing: 6) {
+                    Text(title)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .layoutPriority(1)
+                    if let badge, !badge.isEmpty {
+                        AppInlineBadge(text: badge)
+                    }
+                }
                 Spacer(minLength: 8)
                 headerAccessory
                     .multilineTextAlignment(.trailing)
@@ -108,8 +116,8 @@ struct AppSettingsGroup<HeaderAccessory: View, Content: View>: View {
 }
 
 extension AppSettingsGroup where HeaderAccessory == EmptyView {
-    init(title: String, @ViewBuilder content: () -> Content) {
-        self.init(title: title, headerAccessory: { EmptyView() }, content: content)
+    init(title: String, badge: String? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title: title, badge: badge, headerAccessory: { EmptyView() }, content: content)
     }
 }
 
