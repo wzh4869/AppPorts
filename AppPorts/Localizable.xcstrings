@@ -341599,6 +341599,1231 @@
           }
         }
       }
+    },
+    "使用 AppPorts 迁往外置盘…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النقل إلى القرص الخارجي باستخدام AppPorts…"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠠⠍⠊⠛⠗⠁⠞⠑ ⠞⠕ ⠠⠑⠭⠞⠑⠗⠝⠁⠇ ⠠⠙⠗⠊⠧⠑ ⠺⠊⠞⠓ ⠠⠁⠏⠏⠠⠏⠕⠗⠞⠎…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit AppPorts auf externes Laufwerk verschieben…"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migrate to External Drive with AppPorts…"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migrigi al ekstera disko per AppPorts…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migrar al disco externo con AppPorts…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migrer vers le disque externe avec AppPorts…"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts के साथ बाहरी ड्राइव पर ले जाएँ…"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migrasikan ke Drive Eksternal dengan AppPorts…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migra su disco esterno con AppPorts…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts で外部ドライブへ移行…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts로 외장 드라이브에 이전…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Met AppPorts naar externe schijf verplaatsen…"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Przenieś na dysk zewnętrzny przez AppPorts…"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Migrar para disco externo com AppPorts…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перенести на внешний диск через AppPorts…"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ย้ายไปยังไดรฟ์ภายนอกด้วย AppPorts…"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AppPorts ile Harici Diske Taşı…"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển sang ổ ngoài bằng AppPorts…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 AppPorts 迁往外置盘…"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使用 AppPorts 移轉至外接磁碟…"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "使詠 AppPorts 遷往外置盤…"
+          }
+        }
+      }
+    },
+    "访达右键一级菜单，一键迁往外置盘" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قائمة النقر بالزر الأيمن في Finder للنقل بنقرة واحدة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠞⠕⠏⠤⠇⠑⠧⠑⠇ ⠋⠊⠝⠙⠑⠗ ⠉⠕⠝⠞⠑⠭⠞ ⠍⠑⠝⠥ ⠋⠕⠗ ⠕⠝⠑⠤⠉⠇⠊⠉⠅ ⠍⠊⠛⠗⠁⠞⠊⠕⠝"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder-Kontextmenü der obersten Ebene für Ein-Klick-Migration"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Top-Level Finder Context Menu for One-Click Migration"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unuanivela kunteksta menuo de Finder por unuklaka migrado"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menú contextual principal en el Finder para migrar en un clic"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu contextuel Finder de premier niveau en un clic"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक-क्लिक माइग्रेशन के लिए शीर्ष-स्तरीय Finder संदर्भ मेनू"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu Klik Kanan Utama di Finder untuk Migrasi Sekali Klik"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu contestuale principale del Finder per migrare con un clic"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder 右クリック第 1 階層メニューからワンクリック移行"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder 우클릭 최상위 메뉴로 원클릭 마이그레이션"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direct Finder-contextmenu voor migratie met één klik"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu kontekstowe Findera najwyższego poziomu do migracji jednym kliknięciem"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu contextual principal do Finder para migração num clique"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пункт первого уровня в контекстном меню Finder для переноса в один клик"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เมนูคลิกขวาชั้นแรกใน Finder ย้ายไปยังไดรฟ์ภายนอกในคลิกเดียว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tek Tıkla Taşıma İçin Finder Üst Düzey Sağ Tık Menüsü"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Menu chuột phải cấp một trong Finder để di chuyển một chạm"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "访达右键一级菜单，一键迁往外置盘"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder 右鍵第一層選單，一鍵移往外接磁碟"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "訪達右鍵第一層選單，一鍵搬去外接硬碟"
+          }
+        }
+      }
+    },
+    "在访达中右键本地应用或文件夹，即可通过带图标的一级菜单直接发起迁往外置盘，完整复用总览校验、目标盘选择与安全确认流程；自动隐藏已迁移入口、受保护主目录与 AppPorts 本体。你也可以在下方直接启用：" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انقر بزر الماوس الأيمن على أي تطبيق محلي أو مجلد في Finder لبدء النقل إلى القرص الخارجي مباشرة من قائمة المستوى الأول المزودة بأيقونة، مع استخدام نفس فحوصات النظرة العامة واختيار القرص والتأكيد الآمن، وإخفاء المداخل المنقولة والمجلدات المحمية وتطبيق AppPorts تلقائيًا. يمكنك تفعيلها أدناه:"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠗⠊⠛⠓⠞⠤⠉⠇⠊⠉⠅ ⠁ ⠇⠕⠉⠁⠇ ⠁⠏⠏ ⠕⠗ ⠋⠕⠇⠙⠑⠗ ⠊⠝ ⠋⠊⠝⠙⠑⠗ ⠞⠕ ⠎⠞⠁⠗⠞ ⠍⠊⠛⠗⠁⠞⠊⠝⠛ ⠞⠕ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠎⠞⠕⠗⠁⠛⠑ ⠙⠊⠗⠑⠉⠞⠇⠽ ⠋⠗⠕⠍ ⠞⠓⠑ ⠞⠕⠏⠤⠇⠑⠧⠑⠇ ⠍⠑⠝⠥ ⠺⠊⠞⠓ ⠞⠓⠑ ⠁⠏⠏⠏⠕⠗⠞⠎ ⠊⠉⠕⠝⠂ ⠗⠑⠥⠎⠊⠝⠛ ⠕⠧⠑⠗⠧⠊⠑⠺ ⠉⠓⠑⠉⠅⠎⠂ ⠙⠗⠊⠧⠑ ⠎⠑⠇⠑⠉⠞⠊⠕⠝⠂ ⠁⠝⠙ ⠎⠁⠋⠑⠞⠽ ⠉⠕⠝⠋⠊⠗⠍⠁⠞⠊⠕⠝⠲ ⠍⠊⠛⠗⠁⠞⠑⠙ ⠏⠕⠗⠞⠁⠇⠎⠂ ⠏⠗⠕⠞⠑⠉⠞⠑⠙ ⠓⠕⠍⠑ ⠋⠕⠇⠙⠑⠗⠎⠂ ⠁⠝⠙ ⠁⠏⠏⠏⠕⠗⠞⠎ ⠊⠞⠎⠑⠇⠋ ⠁⠗⠑ ⠓⠊⠙⠙⠑⠝ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽⠲ ⠽⠕⠥ ⠉⠁⠝ ⠑⠝⠁⠃⠇⠑ ⠊⠞ ⠗⠊⠛⠓⠞ ⠃⠑⠇⠕⠺⠒"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klicke im Finder mit der rechten Maustaste auf eine lokale App oder einen Ordner, um die Migration über das oberste Kontextmenü mit Symbol direkt zu starten. Dabei werden Übersichtsprüfung, Zielauswahl und Sicherheitsbestätigung vollständig genutzt; bereits migrierte Einträge, geschützte Benutzerordner und AppPorts selbst werden automatisch ausgeblendet. Du kannst es direkt unten aktivieren:"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right-click a local app or folder in Finder to start migrating to external storage directly from the top-level menu with the AppPorts icon, reusing Overview checks, drive selection, and safety confirmation. Migrated portals, protected home folders, and AppPorts itself are hidden automatically. You can enable it right below:"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dekstre alklaku lokan aplikaĵon aŭ dosierujon en Finder por tuj komenci migradon al ekstera disko el la unuanivela menuo kun ikono, reuzante la kontrolojn de Superrigardo, elekton de cela disko kaj sekuran konfirmon; migritaj enirejoj, protektitaj hejmaj dosierujoj kaj AppPorts mem estas aŭtomate kaŝitaj. Vi povas ŝalti ĝin rekte sube:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic secundario en una app o carpeta local en el Finder para iniciar la migración a un disco externo desde el menú principal con icono, reutilizando la validación de Resumen, la selección de unidad y la confirmación segura. Los accesos ya migrados, las carpetas protegidas del usuario y AppPorts se ocultan automáticamente. Puedes activarlo justo debajo:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites un clic droit sur une app ou un dossier local dans le Finder pour lancer la migration vers un disque externe depuis le menu principal avec icône, en réutilisant la validation de Vue d’ensemble, le choix du disque et la confirmation de sécurité. Les portails déjà migrés, les dossiers personnels protégés et AppPorts lui-même sont masqués automatiquement. Activez-le ci-dessous :"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder में किसी स्थानीय ऐप या फ़ोल्डर पर राइट-क्लिक करके आइकन वाले शीर्ष-स्तरीय मेनू से सीधे बाहरी ड्राइव पर माइग्रेशन शुरू करें, जो ओवरव्यू जांच, लक्ष्य ड्राइव चयन और सुरक्षा पुष्टि को पूरी तरह उपयोग करता है; पहले से माइग्रेट किए गए प्रवेश द्वार, सुरक्षित होम फ़ोल्डर और AppPorts स्वयं स्वतः छिपे रहते हैं। आप इसे नीचे सक्षम कर सकते हैं:"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klik kanan aplikasi atau folder lokal di Finder untuk langsung memulai migrasi ke penyimpanan eksternal dari menu utama berikon, memanfaatkan pemeriksaan Ringkasan, pemilihan drive, dan konfirmasi keamanan secara penuh. Portal termigrasi, folder beranda terlindungi, dan AppPorts sendiri disembunyikan otomatis. Anda dapat mengaktifkannya langsung di bawah:"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fai clic destro su un’app o cartella locale nel Finder per avviare la migrazione su disco esterno direttamente dal menu principale con icona, riutilizzando i controlli di Panoramica, la scelta dell’unità e la conferma di sicurezza. I portali già migrati, le cartelle protette e AppPorts stesso vengono nascosti automaticamente. Puoi attivarlo subito qui sotto:"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder でローカルのアプリやフォルダを右クリックすると、アイコン付きの第 1 階層メニューから外付けドライブへの移行を直接開始できます。概要の検証、移行先ドライブ選択、安全確認をそのまま再利用し、移行済み入口・保護されたホームフォルダ・AppPorts 本体は自動的に非表示になります。下からすぐに有効化できます："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder에서 로컬 앱이나 폴더를 우클릭하면 아이콘이 표시된 최상위 메뉴에서 외장 드라이브로 바로 마이그레이션을 시작할 수 있으며, 개요 검증·대상 드라이브 선택·안전 확인 절차를 그대로 재사용합니다. 이미 마이그레이션된 진입점, 보호된 홈 폴더, AppPorts 본체는 자동으로 숨겨집니다. 아래에서 바로 활성화할 수 있습니다:"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klik met de rechtermuisknop op een lokale app of map in Finder om migratie naar externe opslag direct vanuit het hoofdmenu met pictogram te starten, met behoud van Overzicht-controles, schijfkeuze en veiligheidsbevestiging. Gemigreerde ingangen, beveiligde thuismappen en AppPorts zelf worden automatisch verborgen. Je kunt dit hieronder inschakelen:"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kliknij prawym przyciskiem lokalną aplikację lub folder w Finderze, aby od razu rozpocząć migrację na dysk zewnętrzny z głównego menu z ikoną, z pełnym sprawdzeniem Przeglądu, wyborem dysku i potwierdzeniem bezpieczeństwa. Przeniesione skróty, chronione katalogi domowe i samo AppPorts są ukrywane automatycznie. Możesz włączyć tę opcję poniżej:"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique com o botão direito numa app ou pasta local no Finder para iniciar a migração para o disco externo diretamente a partir do menu principal com ícone, reutilizando as validações da Visão geral, a seleção de disco e a confirmação de segurança. Entradas já migradas, pastas protegidas e o próprio AppPorts são ocultados automaticamente. Pode ativá-lo abaixo:"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите правой кнопкой мыши на локальное приложение или папку в Finder, чтобы сразу запустить перенос на внешний диск из меню первого уровня со значком, с полной проверкой Обзора, выбором диска и подтверждением безопасности. Уже перенесённые ярлыки, защищённые домашние папки и сам AppPorts скрываются автоматически. Включить функцию можно ниже:"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คลิกขวาที่แอปหรือโฟลเดอร์ในเครื่องบน Finder เพื่อเริ่มย้ายไปยังไดรฟ์ภายนอกจากเมนูชั้นแรกที่มีไอคอนได้ทันที โดยใช้การตรวจสอบจากหน้าภาพรวม การเลือกไดรฟ์ปลายทาง และการยืนยันความปลอดภัยครบถ้วน พร้อมซ่อนทางเข้าที่ย้ายแล้ว โฟลเดอร์หลักที่ได้รับการปกป้อง และตัว AppPorts เองโดยอัตโนมัติ คุณสามารถเปิดใช้งานได้ด้านล่าง:"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finder’da yerel bir uygulama veya klasöre sağ tıklayarak simgeli üst düzey menüden harici diske taşımayı doğrudan başlatabilir; Genel Bakış doğrulaması, hedef disk seçimi ve güvenlik onayını eksiksiz kullanabilirsiniz. Taşınmış girişler, korumalı ana klasörler ve AppPorts’un kendisi otomatik olarak gizlenir. Aşağıdan hemen etkinleştirebilirsiniz:"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhấp chuột phải vào ứng dụng hoặc thư mục cục bộ trong Finder để bắt đầu chuyển sang ổ đĩa ngoài ngay từ menu cấp một có biểu tượng, dùng trọn vẹn quy trình kiểm tra Tổng quan, chọn ổ đĩa và xác nhận an toàn; các lối vào đã chuyển, thư mục chính được bảo vệ và chính AppPorts sẽ tự động ẩn. Bạn có thể bật ngay bên dưới:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在访达中右键本地应用或文件夹，即可通过带图标的一级菜单直接发起迁往外置盘，完整复用总览校验、目标盘选择与安全确认流程；自动隐藏已迁移入口、受保护主目录与 AppPorts 本体。你也可以在下方直接启用："
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在 Finder 中右鍵點選本機應用程式或檔案夾，即可透過附圖示的第一層選單直接發起移往外接磁碟，完整沿用總覽驗證、目標磁碟選擇與安全確認流程；自動隱藏已遷移入口、受保護個人目錄與 AppPorts 本體。你也可以在下方直接啟用："
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在訪達裡右鍵本機應用或資料夾，就能從帶圖示的第一層選單直接搬去外接硬碟，完整沿用總覽檢查、選磁碟跟安全確認；已搬走的入口、受保護家目錄跟 AppPorts 本體都會自動藏起來。下面可以直接開啟："
+          }
+        }
+      }
+    },
+    "应用彻底卸载与本机残留联动清理" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إزالة كاملة للتطبيقات مع تنظيف البقايا المحلية"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠋⠥⠇⠇ ⠁⠏⠏ ⠥⠝⠊⠝⠎⠞⠁⠇⠇ ⠺⠊⠞⠓ ⠇⠕⠉⠁⠇ ⠗⠑⠍⠝⠁⠝⠞ ⠉⠇⠑⠁⠝⠥⠏"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vollständige App-Deinstallation inkl. lokaler Rückstände"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Full App Uninstall with Local Remnant Cleanup"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plena malinstalo de aplikaĵoj kun purigo de lokaj restaĵoj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desinstalación completa de apps y limpieza de restos locales"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désinstallation complète et nettoyage des résidus locaux"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "स्थानीय अवशेष सफ़ाई के साथ पूर्ण ऐप अनइंस्टॉल"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hapus Aplikasi Menyeluruh dan Bersihkan Sisa Lokal"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disinstallazione completa delle app e pulizia dei residui locali"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリの完全削除とローカル残留データの連動クリーンアップ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱 완전 제거 및 로컬 잔여 데이터 연계 정리"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volledig verwijderen van apps met lokale restbestanden"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pełne usuwanie aplikacji z czyszczeniem lokalnych pozostałości"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desinstalação completa de apps com limpeza de resíduos locais"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Полное удаление приложений вместе с локальными остатками"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ถอนการติดตั้งแอปแบบครบวงจรพร้อมล้างไฟล์ตกค้างในเครื่อง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulamaları Yerel Kalıntılarla Birlikte Eksiksiz Kaldırma"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gỡ cài đặt hoàn toàn ứng dụng kèm dọn dữ liệu sót cục bộ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "应用彻底卸载与本机残留联动清理"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "應用程式徹底移除與本機殘留聯動清理"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "應用徹底刪乾淨連帶清本機殘留"
+          }
+        }
+      }
+    },
+    "在应用页左栏与右栏右键均可彻底卸载纯本地、已链接或未链接外部应用：自动扫描本机缓存、配置与受管入口并分类展示（同名独立 CLI 目录默认不勾选但可见），全程经废纸篓可恢复，执行过程实时展示两阶段进度。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "انقر بزر الماوس الأيمن في العمود الأيسر أو الأيمن من صفحة التطبيقات لإزالة التطبيقات المحلية أو المرتبطة أو الخارجية غير المرتبطة بالكامل: يفحص تلقائيًا الذاكرة المؤقتة والإعدادات والمداخل المُدارة ويعرضها مصنفة (تظهر مجلدات CLI المستقلة بنفس الاسم غير محددة افتراضيًا)، مع نقل قابل للاسترجاع عبر سلة المهملات وتقدم فوري من مرحلتين."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠗⠊⠛⠓⠞⠤⠉⠇⠊⠉⠅ ⠊⠝ ⠑⠊⠞⠓⠑⠗ ⠞⠓⠑ ⠇⠕⠉⠁⠇ ⠕⠗ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠉⠕⠇⠥⠍⠝ ⠕⠝ ⠞⠓⠑ ⠁⠏⠏⠎ ⠏⠁⠛⠑ ⠞⠕ ⠞⠓⠕⠗⠕⠥⠛⠓⠇⠽ ⠥⠝⠊⠝⠎⠞⠁⠇⠇ ⠇⠕⠉⠁⠇⠂ ⠇⠊⠝⠅⠑⠙⠂ ⠕⠗ ⠥⠝⠇⠊⠝⠅⠑⠙ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠁⠏⠏⠎⠲ ⠇⠕⠉⠁⠇ ⠉⠁⠉⠓⠑⠎⠂ ⠏⠗⠑⠋⠑⠗⠑⠝⠉⠑⠎⠂ ⠁⠝⠙ ⠍⠁⠝⠁⠛⠑⠙ ⠏⠕⠗⠞⠁⠇⠎ ⠁⠗⠑ ⠎⠉⠁⠝⠝⠑⠙ ⠁⠝⠙ ⠛⠗⠕⠥⠏⠑⠙ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽ ⠐⠣⠎⠁⠍⠑⠤⠝⠁⠍⠑ ⠎⠞⠁⠝⠙⠁⠇⠕⠝⠑ ⠉⠇⠊ ⠋⠕⠇⠙⠑⠗⠎ ⠎⠞⠁⠽ ⠧⠊⠎⠊⠃⠇⠑ ⠽⠑⠞ ⠥⠝⠉⠓⠑⠉⠅⠑⠙ ⠃⠽ ⠙⠑⠋⠁⠥⠇⠞⠐⠜⠂ ⠑⠧⠑⠗⠽ ⠙⠑⠇⠑⠞⠊⠕⠝ ⠎⠞⠁⠽⠎ ⠗⠑⠉⠕⠧⠑⠗⠁⠃⠇⠑ ⠧⠊⠁ ⠞⠗⠁⠎⠓⠂ ⠁⠝⠙ ⠇⠊⠧⠑ ⠞⠺⠕⠤⠎⠞⠁⠛⠑ ⠏⠗⠕⠛⠗⠑⠎⠎ ⠊⠎ ⠎⠓⠕⠺⠝ ⠞⠓⠗⠕⠥⠛⠓⠕⠥⠞⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Über das Kontextmenü in der linken und rechten Spalte der Apps-Ansicht lassen sich lokale, verknüpfte und nicht verknüpfte externe Apps vollständig entfernen: Caches, Einstellungen und verwaltete Einträge werden automatisch gescannt und gruppiert (gleichnamige eigenständige CLI-Ordner bleiben sichtbar, aber standardmäßig abgewählt). Alles landet wiederherstellbar im Papierkorb mit zweistufigem Live-Fortschritt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Right-click in either the local or external column on the Apps page to thoroughly uninstall local, linked, or unlinked external apps. Local caches, preferences, and managed portals are scanned and grouped automatically (same-name standalone CLI folders stay visible yet unchecked by default), every deletion stays recoverable via Trash, and live two-stage progress is shown throughout."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dekstre alklaku en la maldekstra aŭ dekstra kolumno de la paĝo Aplikaĵoj por plene forigi lokajn, ligitajn aŭ neligitajn eksterajn aplikaĵojn: lokaj kaŝmemoroj, agordoj kaj administritaj enirejoj estas aŭtomate skanitaj kaj klasifikitaj (samnomaj memstaraj CLI-dosierujoj restas videblaj sed nemarkitaj defaŭlte), ĉio estas restarigebla per Rubujo kun duŝtupa realtempa progreso."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Haz clic secundario en la columna izquierda o derecha de Aplicaciones para desinstalar por completo apps locales, vinculadas o externas sin vincular: escanea y agrupa cachés, ajustes y accesos gestionados (las carpetas de CLI independiente del mismo nombre aparecen sin marcar por defecto), todo se mueve a la Papelera de forma recuperable y muestra progreso en dos fases en tiempo real."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Faites un clic droit dans la colonne de gauche ou de droite de la page Applications pour désinstaller complètement les apps locales, liées ou externes non liées : caches, réglages et portails gérés sont analysés et classés automatiquement (les dossiers CLI autonomes homonymes restent visibles mais décochés par défaut), tout reste récupérable via la Corbeille avec une progression en deux étapes en direct."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ऐप्स पृष्ठ के बाएँ या दाएँ कॉलम में राइट-क्लिक करके स्थानीय, लिंक किए गए या अनलिंक बाहरी ऐप्स को पूरी तरह अनइंस्टॉल करें: स्थानीय कैश, सेटिंग्स और प्रबंधित पोर्टल स्वतः स्कैन होकर वर्गीकृत दिखते हैं (समान नाम वाले स्वतंत्र CLI फ़ोल्डर दिखाई देते हैं पर डिफ़ॉल्ट रूप से अनचेक रहते हैं), सब कुछ ट्रैश के माध्यम से पुनर्प्राप्त करने योग्य रहता है और दो-चरणीय लाइव प्रगति दिखती है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klik kanan di kolom kiri atau kanan halaman Aplikasi untuk menghapus aplikasi lokal, tertaut, atau eksternal tak tertaut secara menyeluruh: cache lokal, preferensi, dan portal terkelola dipindai lalu dikelompokkan otomatis (folder CLI mandiri bernama sama tetap terlihat namun tidak dicentang default), seluruhnya dapat dipulihkan lewat Sampah dengan progres langsung dua tahap."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fai clic destro nella colonna sinistra o destra della pagina App per disinstallare completamente app locali, collegate o esterne scollegate: cache, preferenze e portali gestiti vengono scansionati e raggruppati automaticamente (le cartelle CLI autonome omonime restano visibili ma deselezionate per impostazione predefinita), tutto passa dal Cestino in modo ripristinabile con avanzamento live in due fasi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「アプリ」ページの左列・右列どちらからでも右クリックでローカル／リンク済み／未リンクの外部アプリを徹底削除できます。キャッシュ・設定・管理対象入口を自動スキャンして分類表示し（同名の独立 CLI ディレクトリは表示しつつ初期状態では未選択）、すべてゴミ箱経由で復元可能、実行中は 2 段階の進捗をリアルタイム表示します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앱 페이지의 왼쪽 또는 오른쪽 열에서 우클릭해 로컬·연결됨·미연결 외장 앱을 완전히 제거할 수 있습니다. 로컬 캐시, 설정, 관리 중인 진입점을 자동 스캔해 분류 표시하며(동일 이름의 독립 CLI 폴더는 표시하되 기본 선택 해제), 모든 삭제는 휴지통을 통해 복구할 수 있고 2단계 실시간 진행률을 보여 줍니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Klik met de rechtermuisknop in de linker- of rechterkolom op de Apps-pagina om lokale, gekoppelde of niet-gekoppelde externe apps volledig te verwijderen: lokale caches, voorkeuren en beheerde ingangen worden automatisch gescand en gegroepeerd (gelijknamige losse CLI-mappen blijven zichtbaar maar standaard uitgevinkt), alles gaat herstelbaar naar de Prullenmand met live voortgang in twee fasen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kliknij prawym przyciskiem w lewej lub prawej kolumnie na stronie Aplikacje, aby całkowicie usunąć aplikacje lokalne, powiązane lub niepowiązane zewnętrzne: lokalne pamięci podręczne, ustawienia i zarządzane skróty są automatycznie skanowane i grupowane (samodzielne katalogi CLI o tej samej nazwie są widoczne, ale domyślnie odznaczone), wszystko trafia do Kosza z możliwością przywrócenia i dwuetapowym postępem na żywo."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clique com o botão direito na coluna esquerda ou direita da página Aplicações para desinstalar por completo apps locais, ligadas ou externas desligadas: caches locais, preferências e entradas geridas são analisadas e agrupadas automaticamente (pastas CLI autónomas com o mesmo nome ficam visíveis mas desmarcadas por predefinição), tudo vai para o Lixo de forma recuperável e mostra progresso em duas fases em tempo real."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажмите правой кнопкой в левой или правой колонке страницы «Приложения», чтобы полностью удалить локальные, связанные или несвязанные внешние приложения: локальные кэши, настройки и управляемые ярлыки автоматически сканируются и группируются (одноимённые отдельные каталоги CLI видны, но по умолчанию не отмечены), всё переносится в Корзину с возможностью восстановления и отображением двухэтапного прогресса."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "คลิกขวาได้ทั้งคอลัมน์ซ้ายและขวาในหน้าแอปเพื่อถอนการติดตั้งแอปในเครื่อง แอปที่ลิงก์แล้ว หรือแอปภายนอกที่ยังไม่ลิงก์อย่างหมดจด: สแกนและจัดกลุ่มแคช การตั้งค่า และทางเข้าที่ดูแลโดยอัตโนมัติ (โฟลเดอร์ CLI อิสระชื่อเดียวกันจะแสดงให้เห็นแต่ไม่ติ๊กเลือกไว้เป็นค่าเริ่มต้น) ทุกอย่างย้ายลงถังขยะกู้คืนได้ พร้อมแสดงความคืบหน้า 2 ขั้นตอนแบบเรียลไทม์"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uygulamalar sayfasının sol veya sağ sütununda sağ tıklayarak yerel, bağlı ya da bağlantısız harici uygulamaları eksiksiz kaldırabilirsiniz: yerel önbellekler, ayarlar ve yönetilen girişler otomatik taranıp gruplanır (aynı adlı bağımsız CLI klasörleri görünür ancak varsayılan olarak işaretli değildir), tüm silmeler Çöp Sepeti üzerinden geri alınabilir ve iki aşamalı canlı ilerleme gösterilir."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhấp chuột phải ở cột trái hoặc phải trên trang Ứng dụng để gỡ sạch ứng dụng cục bộ, đã liên kết hoặc ứng dụng ngoài chưa liên kết: tự động quét và phân nhóm bộ nhớ đệm, cấu hình và lối vào được quản lý (thư mục CLI độc lập trùng tên vẫn hiển thị nhưng mặc định không chọn), mọi thao tác đều đưa vào Thùng rác có thể khôi phục cùng tiến trình 2 giai đoạn theo thời gian thực."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在应用页左栏与右栏右键均可彻底卸载纯本地、已链接或未链接外部应用：自动扫描本机缓存、配置与受管入口并分类展示（同名独立 CLI 目录默认不勾选但可见），全程经废纸篓可恢复，执行过程实时展示两阶段进度。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在應用程式頁左欄與右欄右鍵皆可徹底移除純本機、已連結或未連結外部應用程式：自動掃描本機快取、設定與受管入口並分類展示（同名獨立 CLI 目錄預設不勾選但可見），全程經垃圾桶可復原，執行過程即時顯示兩階段進度。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在應用頁左右兩邊右鍵都能把本機、已連結跟沒連結的外接應用整個清乾淨：自動掃描本機快取、設定跟入口並分組列出來（同名獨立 CLI 資料夾預設不勾但看得到），全部進垃圾桶救得回來，跑的時候還有兩階段即時進度。"
+          }
+        }
+      }
+    },
+    "多块外置盘间跨盘直迁（Beta）" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النقل المباشر بين الأقراص الخارجية (تجريبي)"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠙⠊⠗⠑⠉⠞ ⠞⠗⠁⠝⠎⠋⠑⠗ ⠃⠑⠞⠺⠑⠑⠝ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑⠎ ⠐⠣⠃⠑⠞⠁⠐⠜"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direkte Migration zwischen externen Laufwerken (Beta)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direct Transfer Between External Drives (Beta)"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rekta migrado inter eksteraj diskoj (Beta)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transferencia directa entre discos externos (Beta)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transfert direct entre disques externes (Bêta)"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "बाहरी ड्राइव के बीच सीधा स्थानांतरण (बीटा)"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pindah Langsung Antar Drive Eksternal (Beta)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trasferimento diretto tra unità esterne (Beta)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外付けドライブ間の直接移行（ベータ）"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "외장 드라이브 간 직접 마이그레이션 (베타)"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direct overzetten tussen externe schijven (bèta)"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bezpośrednie przenoszenie między dyskami zewnętrznymi (Beta)"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transferência direta entre discos externos (Beta)"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Прямой перенос между внешними дисками (Бета)"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ย้ายตรงระหว่างไดรฟ์ภายนอกหลายลูก (เบต้า)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Harici Diskler Arası Doğrudan Taşıma (Beta)"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chuyển trực tiếp giữa các ổ đĩa ngoài (Beta)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多块外置盘间跨盘直迁（Beta）"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多部外接磁碟間跨磁碟直遷（Beta）"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "多顆外接硬碟直接互搬（Beta）"
+          }
+        }
+      }
+    },
+    "同时连接多块外置盘时，在总览、应用、应用数据、工具目录与目录迁移中右键选择「迁往另一块外置盘…」，即可直接把已迁移应用、软链、APFS 卷或稀疏映像从盘 A 拷往盘 B 并切换本机入口，全程不占用本机剩余空间。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عند توصيل عدة أقراص خارجية في آنٍ واحد، انقر بالزر الأيمن في النظرة العامة أو التطبيقات أو بيانات التطبيقات أو مجلدات الأدوات أو نقل المجلدات واختر «نقل إلى قرص خارجي آخر…» لنسخ التطبيقات المنقولة أو الروابط الرمزية أو وحدات APFS أو الصور المتناثرة مباشرة من القرص أ إلى القرص ب وتبديل المدخل المحلي دون استهلاك مساحة التخزين الداخلية."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠺⠓⠑⠝ ⠍⠥⠇⠞⠊⠏⠇⠑ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑⠎ ⠁⠗⠑ ⠉⠕⠝⠝⠑⠉⠞⠑⠙⠂ ⠗⠊⠛⠓⠞⠤⠉⠇⠊⠉⠅ ⠁⠝⠽ ⠍⠊⠛⠗⠁⠞⠑⠙ ⠊⠞⠑⠍ ⠊⠝ ⠕⠧⠑⠗⠧⠊⠑⠺⠂ ⠁⠏⠏⠎⠂ ⠁⠏⠏ ⠙⠁⠞⠁⠂ ⠞⠕⠕⠇ ⠋⠕⠇⠙⠑⠗⠎⠂ ⠕⠗ ⠙⠊⠗⠑⠉⠞⠕⠗⠽ ⠍⠊⠛⠗⠁⠞⠊⠕⠝ ⠁⠝⠙ ⠉⠓⠕⠕⠎⠑ ⠦⠍⠕⠧⠑ ⠞⠕ ⠁⠝⠕⠞⠓⠑⠗ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑⠲⠲⠲⠴ ⠞⠕ ⠉⠕⠏⠽ ⠁⠏⠏⠎⠂ ⠎⠽⠍⠇⠊⠝⠅⠎⠂ ⠁⠏⠋⠎ ⠧⠕⠇⠥⠍⠑⠎⠂ ⠕⠗ ⠎⠏⠁⠗⠎⠑ ⠃⠥⠝⠙⠇⠑⠎ ⠙⠊⠗⠑⠉⠞⠇⠽ ⠋⠗⠕⠍ ⠙⠗⠊⠧⠑ ⠁ ⠞⠕ ⠙⠗⠊⠧⠑ ⠃ ⠁⠝⠙ ⠎⠺⠊⠞⠉⠓ ⠞⠓⠑ ⠇⠕⠉⠁⠇ ⠏⠕⠗⠞⠁⠇ ⠺⠊⠞⠓⠕⠥⠞ ⠥⠎⠊⠝⠛ ⠊⠝⠞⠑⠗⠝⠁⠇ ⠙⠊⠎⠅ ⠎⠏⠁⠉⠑⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sind mehrere externe Laufwerke gleichzeitig verbunden, kannst du in Übersicht, Apps, App-Daten, Tool-Ordnern oder Ordnermigration per Rechtsklick „Auf anderes externes Laufwerk verschieben…“ wählen, um migrierte Apps, Symlinks, APFS-Volumes oder Sparsebundles direkt von Laufwerk A nach Laufwerk B zu kopieren und den lokalen Eintrag umzuschalten – ganz ohne internen Speicherplatz zu belegen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When multiple external drives are connected, right-click any migrated item in Overview, Apps, App Data, Tool Folders, or Directory Migration and choose “Move to Another External Drive…” to copy apps, symlinks, APFS volumes, or sparse bundles directly from Drive A to Drive B and switch the local portal without using internal disk space."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiam pluraj eksteraj diskoj estas samtempe konektitaj, dekstre alklaku en Superrigardo, Aplikaĵoj, Aplikaĵaj datumoj, Ilaj dosierujoj aŭ Dosieruja migrado kaj elektu «Movi al alia ekstera disko…» por rekte kopii migritajn aplikaĵojn, simbolajn ligilojn, APFS-volumojn aŭ maldensajn bildojn de disko A al disko B kaj ŝanĝi la lokan enirejon sen uzi internan spacon."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando hay varios discos externos conectados, haz clic secundario en Resumen, Aplicaciones, Datos de apps, Carpetas de herramientas o Migración de carpetas y elige «Mover a otro disco externo…» para copiar apps migradas, enlaces simbólicos, volúmenes APFS o imágenes dispersas directamente del disco A al disco B y cambiar el acceso local sin ocupar espacio interno."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lorsque plusieurs disques externes sont connectés, faites un clic droit dans Vue d’ensemble, Applications, Données d’apps, Dossiers d’outils ou Migration de dossiers puis choisissez « Déplacer vers un autre disque externe… » pour copier directement apps migrées, liens symboliques, volumes APFS ou images éparses du disque A vers le disque B et basculer l’entrée locale sans consommer d’espace interne."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "एक साथ कई बाहरी ड्राइव जुड़े होने पर, ओवरव्यू, ऐप्स, ऐप डेटा, टूल फ़ोल्डर या डायरेक्टरी माइग्रेशन में राइट-क्लिक करके “अन्य बाहरी ड्राइव पर ले जाएं…” चुनें; माइग्रेट किए गए ऐप, सिमलिंक, APFS वॉल्यूम या स्पार्स बंडल सीधे ड्राइव A से ड्राइव B में कॉपी होकर स्थानीय पोर्टल बदल देते हैं, और आंतरिक स्टोरेज की बिल्कुल खपत नहीं होती।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saat beberapa drive eksternal terhubung bersamaan, klik kanan di Ringkasan, Aplikasi, Data Aplikasi, Folder Alat, atau Migrasi Direktori lalu pilih “Pindahkan ke Drive Eksternal Lain…” untuk menyalin aplikasi termigrasi, symlink, volume APFS, atau sparse bundle langsung dari drive A ke drive B dan mengalihkan portal lokal tanpa memakai ruang penyimpanan internal."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando sono collegate più unità esterne, fai clic destro in Panoramica, App, Dati app, Cartelle strumenti o Migrazione cartelle e scegli «Sposta su un’altra unità esterna…» per copiare app migrate, symlink, volumi APFS o sparse bundle direttamente dall’unità A all’unità B e aggiornare il portale locale senza occupare spazio interno."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複数の外付けドライブを同時に接続している場合、概要・アプリ・アプリデータ・ツールフォルダ・ディレクトリ移行で右クリックして「別の外付けドライブへ移動…」を選ぶと、移行済みアプリやシンボリックリンク、APFS ボリューム、スパースバンドルをドライブ A からドライブ B へ直接コピーしてローカル入口を切り替えられ、内蔵ストレージの空き容量を消費しません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "여러 외장 드라이브가 동시에 연결되어 있을 때 개요·앱·앱 데이터·도구 폴더·디렉터리 마이그레이션에서 우클릭해 ‘다른 외장 드라이브로 이동…’을 선택하면, 이미 마이그레이션된 앱·심볼릭 링크·APFS 볼륨·스파스 번들을 드라이브 A에서 드라이브 B로 직접 복사하고 로컬 진입점을 전환하며 내장 저장 공간을 전혀 차지하지 않습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wanneer meerdere externe schijven tegelijk zijn aangesloten, klik je in Overzicht, Apps, App-gegevens, Toolmappen of Mapmigratie met rechts op ‘Verplaats naar andere externe schijf…’ om gemigreerde apps, symlinks, APFS-volumes of sparsebundles rechtstreeks van schijf A naar schijf B te kopiëren en de lokale ingang om te schakelen zonder interne schijfruimte te gebruiken."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gdy podłączonych jest kilka dysków zewnętrznych, kliknij prawym przyciskiem w Przeglądzie, Aplikacjach, Danych aplikacji, Katalogach narzędzi lub Migracji katalogów i wybierz „Przenieś na inny dysk zewnętrzny…”, aby skopiować przeniesione aplikacje, dowiązania symboliczne, woluminy APFS lub obrazy rozrzedzone bezpośrednio z dysku A na dysk B i przełączyć lokalny skrót bez zajmowania miejsca na dysku wewnętrznym."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Com vários discos externos ligados em simultâneo, clique com o botão direito em Visão geral, Aplicações, Dados de apps, Pastas de ferramentas ou Migração de pastas e escolha «Mover para outro disco externo…» para copiar apps migradas, ligações simbólicas, volumes APFS ou imagens esparsas diretamente do disco A para o disco B e trocar a entrada local sem ocupar espaço interno."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Когда подключено несколько внешних дисков, нажмите правой кнопкой в разделах «Обзор», «Приложения», «Данные приложений», «Папки инструментов» или «Перенос папок» и выберите «Перенести на другой внешний диск…», чтобы напрямую скопировать приложения, симлинки, тома APFS или разреженные образы с диска A на диск B и переключить локальный вход без расхода встроенного места."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เมื่อเชื่อมต่อไดรฟ์ภายนอกหลายลูกพร้อมกัน สามารถคลิกขวาในหน้าภาพรวม แอป ข้อมูลแอป โฟลเดอร์เครื่องมือ หรือย้ายโฟลเดอร์ แล้วเลือก “ย้ายไปยังไดรฟ์ภายนอกอื่น…” เพื่อคัดลอกแอปที่ย้ายแล้ว ซิมลิงก์ โวลุ่ม APFS หรือสพาร์สอิมเมจจากไดรฟ์ A ไปไดรฟ์ B พร้อมสลับทางเข้าในเครื่องโดยตรง โดยไม่เปลืองพื้นที่ว่างในเครื่อง"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Birden fazla harici disk bağlıyken Genel Bakış, Uygulamalar, Uygulama Verileri, Araç Klasörleri veya Klasör Taşıma ekranında sağ tıklayıp “Başka Bir Harici Diske Taşı…” seçeneğini kullanarak taşınmış uygulamaları, sembolik bağlantıları, APFS birimlerini veya seyrek disk görüntülerini dahili depolama kullanmadan doğrudan A diskinden B diskine kopyalayıp yerel girişi değiştirebilirsiniz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khi kết nối cùng lúc nhiều ổ đĩa ngoài, chỉ cần nhấp chuột phải tại Tổng quan, Ứng dụng, Dữ liệu ứng dụng, Thư mục công cụ hoặc Di chuyển thư mục rồi chọn “Chuyển sang ổ đĩa ngoài khác…” để sao chép trực tiếp ứng dụng đã chuyển, liên kết mềm, phân vùng APFS hoặc ảnh thưa từ ổ A sang ổ B và đổi lối vào cục bộ mà không tốn dung lượng trống trong máy."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同时连接多块外置盘时，在总览、应用、应用数据、工具目录与目录迁移中右键选择「迁往另一块外置盘…」，即可直接把已迁移应用、软链、APFS 卷或稀疏映像从盘 A 拷往盘 B 并切换本机入口，全程不占用本机剩余空间。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同時連接多部外接磁碟時，在總覽、應用程式、應用程式資料、工具目錄與目錄遷移中右鍵選擇「移往另一部外接磁碟…」，即可直接將已遷移應用程式、符號連結、APFS 卷宗或稀疏映像從磁碟 A 複製到磁碟 B 並切換本機入口，全程不佔用本機剩餘空間。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同時插多顆外接硬碟的時候，在總覽、應用、應用資料、工具目錄跟目錄搬家右鍵點「移往另一部外接磁碟…」，就能直接把搬出去的應用、軟連結、APFS 卷或稀疏映像從 A 碟拷到 B 碟再換本機入口，完全不吃本機空間。"
+          }
+        }
+      }
+    },
+    "总览「废弃外置缓存」识别与一键清理" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اكتشاف ذاكرة التخزين المؤقت الخارجية المتروكة وتنظيفها بنقرة واحدة"
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠙⠑⠞⠁⠉⠓⠑⠙ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠉⠁⠉⠓⠑ ⠙⠑⠞⠑⠉⠞⠊⠕⠝   ⠕⠝⠑⠤⠉⠇⠊⠉⠅ ⠉⠇⠑⠁⠝⠥⠏"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verwaiste externe Caches in der Übersicht erkennen & leeren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detached External Cache Detection & One-Click Cleanup"
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detekto kaj unuklaka purigo de forlasitaj eksteraj kaŝmemoroj"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detección y limpieza en un clic de cachés externas huérfanas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Détection et nettoyage en un clic des caches externes orphelins"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ओवरव्यू में अलग हुए बाहरी कैश की पहचान और एक-क्लिक सफ़ाई"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deteksi dan Bersihkan Cache Eksternal Terlepas di Ringkasan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rilevamento e pulizia in un clic delle cache esterne scollegate"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "概要での「不要な外付けキャッシュ」検出とワンクリック整理"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "개요에서 분리된 외장 캐시 자동 감지 및 원클릭 정리"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Losgekoppelde externe caches herkennen en met één klik opruimen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wykrywanie i czyszczenie porzuconych zewnętrznych pamięci podręcznych"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deteção e limpeza num clique de caches externas órfãs"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск и очистка отвязанных внешних кэшей в один клик"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ตรวจจับและล้างแคชภายนอกที่ถูกตัดการเชื่อมโยงในคลิกเดียว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genel Bakışta Boşta Kalan Harici Önbellekleri Tek Tıkla Temizleme"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Phát hiện và dọn bộ nhớ đệm ngoài bị tách rời ngay tại Tổng quan"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "总览「废弃外置缓存」识别与一键清理"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "總覽「廢棄外接快取」識別與一鍵清理"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "總覽自動抓廢棄外接快取一鍵清掉"
+          }
+        }
+      }
+    },
+    "当清理工具或应用自更新删除或重建了本机缓存入口，总览会自动发现外置盘上已脱钩的废弃缓存（仅限 Caches、HTTPStorages、Logs 与 Saved State 四类可重建缓存，绝不触碰核心用户数据），确认后一键移入废纸篓。" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عندما تحذف أدوات التنظيف أو تحديثات التطبيقات مدخل التخزين المؤقت المحلي أو تعيد إنشاءه، يكتشف قسم النظرة العامة تلقائيًا الذاكرة المؤقتة المنفصلة على القرص الخارجي (تقتصر فقط على أربع فئات قابلة لإعادة البناء: Caches وHTTPStorages وLogs وSaved State دون المساس ببيانات المستخدم الأساسية) وينقلها إلى سلة المهملات بنقرة واحدة بعد التأكيد."
+          }
+        },
+        "br" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "⠺⠓⠑⠝ ⠁ ⠉⠇⠑⠁⠝⠑⠗ ⠞⠕⠕⠇ ⠕⠗ ⠁⠏⠏ ⠁⠥⠞⠕⠤⠥⠏⠙⠁⠞⠑ ⠙⠑⠇⠑⠞⠑⠎ ⠕⠗ ⠗⠑⠉⠗⠑⠁⠞⠑⠎ ⠁ ⠇⠕⠉⠁⠇ ⠉⠁⠉⠓⠑ ⠏⠕⠗⠞⠁⠇⠂ ⠕⠧⠑⠗⠧⠊⠑⠺ ⠁⠥⠞⠕⠍⠁⠞⠊⠉⠁⠇⠇⠽ ⠎⠥⠗⠋⠁⠉⠑⠎ ⠙⠑⠞⠁⠉⠓⠑⠙ ⠉⠁⠉⠓⠑⠎ ⠇⠑⠋⠞ ⠕⠝ ⠑⠭⠞⠑⠗⠝⠁⠇ ⠙⠗⠊⠧⠑⠎⠤⠤⠎⠞⠗⠊⠉⠞⠇⠽ ⠇⠊⠍⠊⠞⠑⠙ ⠞⠕ ⠋⠕⠥⠗ ⠗⠑⠃⠥⠊⠇⠙⠁⠃⠇⠑ ⠉⠁⠞⠑⠛⠕⠗⠊⠑⠎ ⠐⠣⠉⠁⠉⠓⠑⠎⠂ ⠓⠞⠞⠏⠎⠞⠕⠗⠁⠛⠑⠎⠂ ⠇⠕⠛⠎⠂ ⠁⠝⠙ ⠎⠁⠧⠑⠙ ⠎⠞⠁⠞⠑⠐⠜⠂ ⠝⠑⠧⠑⠗ ⠞⠕⠥⠉⠓⠊⠝⠛ ⠉⠕⠗⠑ ⠥⠎⠑⠗ ⠙⠁⠞⠁⠤⠤⠎⠕ ⠽⠕⠥ ⠉⠁⠝ ⠉⠕⠝⠋⠊⠗⠍ ⠁⠝⠙ ⠍⠕⠧⠑ ⠞⠓⠑⠍ ⠞⠕ ⠞⠗⠁⠎⠓ ⠊⠝ ⠕⠝⠑ ⠉⠇⠊⠉⠅⠲"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn Bereinigungstools oder App-Updates lokale Cache-Links löschen oder neu anlegen, erkennt die Übersicht automatisch verwaiste Caches auf dem externen Laufwerk (streng begrenzt auf die vier neu erzeugbaren Kategorien Caches, HTTPStorages, Logs und Saved State – ohne jemals zentrale Nutzerdaten anzutasten) und verschiebt sie nach Bestätigung mit einem Klick in den Papierkorb."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When a cleaner tool or app auto-update deletes or recreates a local cache portal, Overview automatically surfaces detached caches left on external drives—strictly limited to four rebuildable categories (Caches, HTTPStorages, Logs, and Saved State), never touching core user data—so you can confirm and move them to Trash in one click."
+          }
+        },
+        "eo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kiam purigilo aŭ aŭtomata ĝisdatigo forigas aŭ rekreias lokan kaŝmemoran enirejon, Superrigardo aŭtomate trovas malkonektitajn kaŝmemorojn sur la ekstera disko (strikte limigite al kvar rekonstrueblaj kategorioj: Caches, HTTPStorages, Logs kaj Saved State, neniam tuŝante kernajn uzantdatumojn) por ke vi povu post konfirmo movi ilin al Rubujo per unu klako."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cuando una herramienta de limpieza o una actualización automática elimina o recrea el acceso de caché local, Resumen detecta automáticamente las cachés huérfanas en el disco externo (limitado estrictamente a cuatro categorías regenerables: Caches, HTTPStorages, Logs y Saved State, sin tocar nunca datos esenciales) para enviarlas a la Papelera en un clic tras confirmar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lorsqu’un utilitaire de nettoyage ou une mise à jour supprime ou recrée un accès de cache local, Vue d’ensemble repère automatiquement les caches externes orphelins (strictement limités aux quatre catégories recréables Caches, HTTPStorages, Logs et Saved State, sans jamais toucher aux données essentielles) pour les placer dans la Corbeille en un clic après confirmation."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "जब कोई क्लीनर टूल या ऐप का स्वचालित अपडेट स्थानीय कैश प्रवेश द्वार को हटा या दोबारा बना देता है, तो ओवरव्यू बाहरी ड्राइव पर छूटे अलग हुए कैश को स्वतः खोज निकालता है (केवल चार पुनः बनने योग्य श्रेणियों Caches, HTTPStorages, Logs और Saved State तक सीमित, मुख्य उपयोगकर्ता डेटा को कभी नहीं छूता), जिसे पुष्टि के बाद एक क्लिक में ट्रैश में भेजा जा सकता है।"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saat alat pembersih atau pembaruan otomatis aplikasi menghapus atau membuat ulang portal cache lokal, Ringkasan otomatis menemukan cache terlepas di drive eksternal (terbatas ketat pada empat kategori yang dapat dibuat ulang: Caches, HTTPStorages, Logs, dan Saved State, tidak pernah menyentuh data inti pengguna) lalu memindahkannya ke Sampah sekali klik setelah dikonfirmasi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando uno strumento di pulizia o un aggiornamento automatico elimina o ricrea un portale di cache locale, Panoramica individua automaticamente le cache esterne scollegate (strettamente limitate alle quattro categorie rigenerabili Caches, HTTPStorages, Logs e Saved State, senza mai toccare i dati utente principali) per spostarle nel Cestino con un clic dopo la conferma."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリーナーツールやアプリの自動更新によってローカルのキャッシュ入口が削除・再作成された場合、概要が外付けドライブ上に残った切り離し済みキャッシュを自動検出します（再生成可能な Caches・HTTPStorages・Logs・Saved State の 4 種類のみを対象とし、重要なユーザーデータには一切触れません）。確認後ワンクリックでゴミ箱へ移動できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "정리 도구나 앱 자동 업데이트로 로컬 캐시 진입점이 삭제되거나 재생성되면, 개요가 외장 드라이브에 남겨진 분리된 캐시를 자동으로 찾아냅니다(다시 생성되는 Caches·HTTPStorages·Logs·Saved State 4종만 엄격히 대상으로 하며 핵심 사용자 데이터는 절대 건드리지 않음). 확인 후 원클릭으로 휴지통에 버릴 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wanneer een opruimtool of app-update een lokale cache-ingang verwijdert of opnieuw aanmaakt, toont Overzicht automatisch losgekoppelde caches op externe schijven (strikt beperkt tot vier herbouwbare categorieën: Caches, HTTPStorages, Logs en Saved State, zonder ooit kerngegevens aan te raken) die je na bevestiging met één klik naar de Prullenmand verplaatst."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gdy narzędzie czyszczące lub aktualizacja aplikacji usunie albo odtworzy lokalny skrót pamięci podręcznej, Przegląd automatycznie wykrywa porzucone pamięci podręczne na dysku zewnętrznym (ściśle ograniczone do czterech odtwarzalnych kategorii: Caches, HTTPStorages, Logs i Saved State, bez naruszania kluczowych danych użytkownika), pozwalając po potwierdzeniu przenieść je do Kosza jednym kliknięciem."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quando uma ferramenta de limpeza ou atualização automática apaga ou recria um atalho de cache local, a Visão geral deteta automaticamente as caches órfãs no disco externo (estritamente limitadas a quatro categorias recriáveis: Caches, HTTPStorages, Logs e Saved State, sem nunca tocar nos dados essenciais) para as enviar para o Lixo num clique após confirmação."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Если утилита очистки или автообновление удаляет либо пересоздаёт локальный ярлык кэша, «Обзор» автоматически находит отвязанные кэши на внешнем диске (строго в четырёх воссоздаваемых категориях: Caches, HTTPStorages, Logs и Saved State, не затрагивая основные пользовательские данные) и позволяет после подтверждения отправить их в Корзину одним нажатием."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "เมื่อเครื่องมือทำความสะอาดหรือการอัปเดตแอปอัตโนมัติลบหรือสร้างทางเข้าแคชในเครื่องขึ้นมาใหม่ หน้าภาพรวมจะตรวจพบแคชภายนอกที่ถูกตัดการเชื่อมโยงโดยอัตโนมัติ (จำกัดเฉพาะ 4 หมวดที่สร้างใหม่ได้คือ Caches, HTTPStorages, Logs และ Saved State โดยไม่แตะต้องข้อมูลสำคัญของผู้ใช้) เพื่อให้ยืนยันแล้วย้ายลงถังขยะได้ในคลิกเดียว"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir temizlik aracı veya uygulama güncellemesi yerel önbellek girişini sildiğinde ya da yeniden oluşturduğunda Genel Bakış, harici diskte bağlantısı kopmuş önbellekleri otomatik olarak bulur (yalnızca yeniden oluşturulabilen Caches, HTTPStorages, Logs ve Saved State kategorileriyle sınırlıdır; temel kullanıcı verilerine asla dokunmaz) ve onay sonrası tek tıkla Çöp Sepeti’ne taşır."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Khi công cụ dọn dẹp hoặc bản cập nhật tự động xóa hay tạo lại lối vào bộ nhớ đệm cục bộ, Tổng quan sẽ tự động phát hiện các bộ nhớ đệm ngoài bị tách rời (chỉ giới hạn trong 4 nhóm có thể tạo lại là Caches, HTTPStorages, Logs và Saved State, tuyệt đối không chạm vào dữ liệu người dùng cốt lõi) để xác nhận và chuyển vào Thùng rác chỉ với một cú nhấp."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当清理工具或应用自更新删除或重建了本机缓存入口，总览会自动发现外置盘上已脱钩的废弃缓存（仅限 Caches、HTTPStorages、Logs 与 Saved State 四类可重建缓存，绝不触碰核心用户数据），确认后一键移入废纸篓。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "當清理工具或應用程式自動更新刪除或重建本機快取入口時，總覽會自動偵測外接磁碟上已脫鉤的廢棄快取（僅限 Caches、HTTPStorages、Logs 與 Saved State 四類可重建快取，絕不觸碰核心使用者資料），確認後一鍵移入垃圾桶。"
+          }
+        },
+        "zh-martian" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要是清理工具或應用自動更新把本機快取入口刪掉或重做，總覽就會自動抓出外接硬碟上已經脫鉤的廢棄快取（只動 Caches、HTTPStorages、Logs 跟 Saved State 這四種可重建快取，絕對不碰核心資料），確認後一鍵丟垃圾桶。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

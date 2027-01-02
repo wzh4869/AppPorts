@@ -232,33 +232,29 @@ struct WelcomeLaunchPolicyTests {
         #expect(links == [issuesURL])
     }
 
-    @Test("2.7.0 当前新版本说明包含 5 页原生舞台，首页配默认启动页选择且末页配接回通知开关")
-    func currentWhatsNewCatalogContainsFivePagesFor270() throws {
+    @Test("2.8.0 当前新版本说明包含 4 页原生舞台，首页配访达右键扩展实时开关且跨版本升级直达本版舞台")
+    func currentWhatsNewCatalogContainsFourPagesFor280() throws {
         let release = WhatsNewCatalog.current
-        #expect(release.revision == 2)
-        #expect(release.version == "2.7.0")
-        #expect(release.pages.count == 5)
+        #expect(release.revision == 3)
+        #expect(release.version == "2.8.0")
+        #expect(release.pages.count == 4)
 
-        #expect(release.pages[0].id == "overview-dashboard")
-        #expect(release.pages[0].stage == .liveDemo(.overviewDashboard))
-        #expect(release.pages[0].control == .defaultLaunchPagePicker)
+        #expect(release.pages[0].id == "finder-context-menu")
+        #expect(release.pages[0].stage == .liveDemo(.finderContextMenu))
+        #expect(release.pages[0].control == .finderSyncExtensionToggle)
 
-        #expect(release.pages[1].id == "multi-drive-switching")
-        #expect(release.pages[1].stage == .liveDemo(.multiDriveSwitching))
+        #expect(release.pages[1].id == "full-app-disposal")
+        #expect(release.pages[1].stage == .liveDemo(.fullAppDisposal))
         #expect(release.pages[1].control == .none)
 
-        #expect(release.pages[2].id == "overview-drag-drop")
-        #expect(release.pages[2].stage == .liveDemo(.overviewDragDrop))
+        #expect(release.pages[2].id == "cross-drive-transfer")
+        #expect(release.pages[2].stage == .liveDemo(.crossDriveTransfer))
         #expect(release.pages[2].control == .none)
 
-        #expect(release.pages[3].id == "dual-engine-sparsebundle")
-        #expect(release.pages[3].stage == .liveDemo(.dualEngineSparseBundle))
-        #expect(release.pages[3].control == .none)
-
         let lastPage = try #require(release.pages.last)
-        #expect(lastPage.id == "plug-unplug-lifecycle")
-        #expect(lastPage.stage == .liveDemo(.plugUnplugLifecycle))
-        #expect(lastPage.control == .remountNotificationToggle)
+        #expect(lastPage.id == "detached-cache-cleanup")
+        #expect(lastPage.stage == .liveDemo(.detachedCacheCleanup))
+        #expect(lastPage.control == .none)
 
         let (defaults, suite) = makeIsolatedDefaults()
         defer { defaults.removePersistentDomain(forName: suite) }
@@ -267,11 +263,11 @@ struct WelcomeLaunchPolicyTests {
             WelcomeLaunchPolicy.currentBoundaryConsensusVersion,
             forKey: WelcomeLaunchPolicy.boundaryConsensusVersionDefaultsKey
         )
-        defaults.set(1, forKey: WelcomeLaunchPolicy.whatsNewVersionDefaultsKey)
+        defaults.set(2, forKey: WelcomeLaunchPolicy.whatsNewVersionDefaultsKey)
 
         #expect(
             WelcomeLaunchPolicy.presentationMode(defaults: defaults)
-                == .upgrade(steps: (0..<5).map { .whatsNew(pageIndex: $0) })
+                == .upgrade(steps: (0..<4).map { .whatsNew(pageIndex: $0) })
         )
     }
 

@@ -10,6 +10,7 @@
 import AppKit
 import AVFoundation
 import SwiftUI
+import UniformTypeIdentifiers
 
 // MARK: - 数据模型与版本目录
 
@@ -36,18 +37,16 @@ struct WhatsNewPage: Identifiable, Equatable {
     }
 
     enum DemoKind: Equatable {
-        case overviewDashboard
-        case multiDriveSwitching
-        case overviewDragDrop
-        case dualEngineSparseBundle
-        case plugUnplugLifecycle
+        case finderContextMenu
+        case fullAppDisposal
+        case crossDriveTransfer
+        case detachedCacheCleanup
     }
 
     /// 可选的当页实时设置控件，让用户在浏览新功能的同时直接完成开关或偏好选择。
     enum Control: Equatable {
         case none
-        case defaultLaunchPagePicker
-        case remountNotificationToggle
+        case finderSyncExtensionToggle
     }
 
     let id: String
@@ -60,7 +59,7 @@ struct WhatsNewPage: Identifiable, Equatable {
 /// 单个版本的「新版本说明」定义。
 ///
 /// 未来发布新版本时：
-/// 1. 递增 `revision`（例如 `2` → `3`），更新 `version` 与 `pages`；
+/// 1. 递增 `revision`（例如 `3` → `4`），更新 `version` 与 `pages`；
 /// 2. 每页对应一个新功能：可使用 `.liveDemo(...)`、`.bundledVideo(baseName:...)` 或 `.bundledImage(baseName:...)`，
 ///    并按需在 `control` 中挂载真实设置项；
 /// 3. 升级老用户下次首次打开会自动分页看到全部新功能，新用户走完完整欢迎引导后不会重复弹出。
@@ -74,43 +73,36 @@ enum WhatsNewCatalog {
     /// 当前版本的分页新功能引导。以计算属性返回，确保语言切换后立即重算本地化文案，并接受 `LocalizationAuditTests` 静态审计。
     static var current: WhatsNewRelease {
         WhatsNewRelease(
-            revision: 2,
-            version: "2.7.0",
+            revision: 3,
+            version: "2.8.0",
             pages: [
                 WhatsNewPage(
-                    id: "overview-dashboard",
-                    title: "全新「总览」看板，一目了然掌控外置存储".localized,
-                    detail: "外置盘状态、分段空间分布、按需测速、已迁移内容与待处理事项汇于一屏，并已设为默认首页。你也可以在下方随时更改启动默认页：".localized,
-                    stage: .liveDemo(.overviewDashboard),
-                    control: .defaultLaunchPagePicker
+                    id: "finder-context-menu",
+                    title: "访达右键一级菜单，一键迁往外置盘".localized,
+                    detail: "在访达中右键本地应用或文件夹，即可通过带图标的一级菜单直接发起迁往外置盘，完整复用总览校验、目标盘选择与安全确认流程；自动隐藏已迁移入口、受保护主目录与 AppPorts 本体。你也可以在下方直接启用：".localized,
+                    stage: .liveDemo(.finderContextMenu),
+                    control: .finderSyncExtensionToggle
                 ),
                 WhatsNewPage(
-                    id: "multi-drive-switching",
-                    title: "多块外置盘并排切换，迁出按盘确认".localized,
-                    detail: "现在可在总览与侧边栏直接添加并切换多块外置盘，总览、应用迁移、应用数据与自定义目录四页同步联动；多盘同时在线迁出时会自动弹出目标盘选择，单盘使用保持零打扰。".localized,
-                    stage: .liveDemo(.multiDriveSwitching),
+                    id: "full-app-disposal",
+                    title: "应用彻底卸载与本机残留联动清理".localized,
+                    detail: "在应用页左栏与右栏右键均可彻底卸载纯本地、已链接或未链接外部应用：自动扫描本机缓存、配置与受管入口并分类展示（同名独立 CLI 目录默认不勾选但可见），全程经废纸篓可恢复，执行过程实时展示两阶段进度。".localized,
+                    stage: .liveDemo(.fullAppDisposal),
                     control: .none
                 ),
                 WhatsNewPage(
-                    id: "overview-drag-drop",
-                    title: "拖进总览，一步迁出应用与文件夹".localized,
-                    detail: "在访达看到想迁出的应用或用户目录文件夹，直接拖入「总览」窗口即可一步发起迁移，完整沿用既有安全校验、进程占用检测与回滚保护。".localized,
-                    stage: .liveDemo(.overviewDragDrop),
+                    id: "cross-drive-transfer",
+                    title: "多块外置盘间跨盘直迁（Beta）".localized,
+                    detail: "同时连接多块外置盘时，在总览、应用、应用数据、工具目录与目录迁移中右键选择「迁往另一块外置盘…」，即可直接把已迁移应用、软链、APFS 卷或稀疏映像从盘 A 拷往盘 B 并切换本机入口，全程不占用本机剩余空间。".localized,
+                    stage: .liveDemo(.crossDriveTransfer),
                     control: .none
                 ),
                 WhatsNewPage(
-                    id: "dual-engine-sparsebundle",
-                    title: "非 APFS 盘与 NAS 免格盘自动迁移".localized,
-                    detail: "无需手动格盘或配策略：APFS 盘继续直建 APFS 卷，exFAT、HFS+、NTFS 与 SMB 网络共享自动采用 64 MiB 稀疏磁盘映像免格盘挂载，支持单应用按需加密、空闲自动扩容及总览手动回收空间。".localized,
-                    stage: .liveDemo(.dualEngineSparseBundle),
+                    id: "detached-cache-cleanup",
+                    title: "总览「废弃外置缓存」识别与一键清理".localized,
+                    detail: "当清理工具或应用自更新删除或重建了本机缓存入口，总览会自动发现外置盘上已脱钩的废弃缓存（仅限 Caches、HTTPStorages、Logs 与 Saved State 四类可重建缓存，绝不触碰核心用户数据），确认后一键移入废纸篓。".localized,
+                    stage: .liveDemo(.detachedCacheCleanup),
                     control: .none
-                ),
-                WhatsNewPage(
-                    id: "plug-unplug-lifecycle",
-                    title: "安全拔盘与插盘自动接回通知".localized,
-                    detail: "总览实时感知占用外置盘的应用与后台进程，点击「安全拔盘」可先优雅退出再卸载弹出；重新插盘自动接回数据卷与稀疏映像，并通过系统通知告知进度（未开主程序时后台代理也能提醒）。你可以在下方决定是否开启：".localized,
-                    stage: .liveDemo(.plugUnplugLifecycle),
-                    control: .remountNotificationToggle
                 )
             ]
         )
@@ -230,7 +222,6 @@ extension View {
         enabled: Bool,
         targetID: String,
         isTapping: Bool,
-        dragFolderName: String? = nil,
         fallbackPoint: @escaping (CGSize) -> CGPoint
     ) -> some View {
         overlayPreferenceValue(DemoPointerTargetBoundsKey.self) { anchors in
@@ -245,7 +236,7 @@ extension View {
                     }()
 
                     ZStack(alignment: .topLeading) {
-                        DemoPointerView(isTapping: isTapping, dragFolderName: dragFolderName)
+                        DemoPointerView(isTapping: isTapping)
                             .offset(x: point.x, y: point.y)
                             .animation(WhatsNewStageMotion.glide, value: point)
                     }
@@ -265,36 +256,12 @@ private func performDemoTap(_ tapPulse: Binding<Bool>) async {
     withAnimation(.easeOut(duration: 0.18)) { tapPulse.wrappedValue = false }
 }
 
-/// 轻量矢量演示光标，配合点击波纹与可选拖放文件夹徽标指示「在哪点、怎么拖」。
+/// 轻量矢量演示光标，配合点击波纹指示「在哪点、怎么操作」。
 private struct DemoPointerView: View {
     let isTapping: Bool
-    var dragFolderName: String? = nil
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            if let dragFolderName {
-                HStack(spacing: 5) {
-                    Image(systemName: "folder.fill")
-                        .font(.system(size: 12))
-                        .foregroundStyle(Color.accentColor)
-                    Text(verbatim: dragFolderName)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.primary)
-                }
-                .padding(.horizontal, 8)
-                .padding(.vertical, 5)
-                .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(Color(nsColor: .windowBackgroundColor))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(Color.accentColor.opacity(0.65), lineWidth: 1)
-                )
-                .shadow(color: .black.opacity(0.18), radius: 8, x: 0, y: 4)
-                .offset(x: 12, y: 12)
-            }
-
             Circle()
                 .stroke(Color.accentColor.opacity(isTapping ? 0.70 : 0), lineWidth: 2)
                 .frame(width: isTapping ? 26 : 10, height: isTapping ? 26 : 10)
@@ -368,7 +335,7 @@ struct WhatsNewPageView: View {
 
     private var stageHeight: CGFloat {
         switch page.control {
-        case .defaultLaunchPagePicker, .remountNotificationToggle:
+        case .finderSyncExtensionToggle:
             return 214
         case .none:
             return 260
@@ -380,16 +347,14 @@ struct WhatsNewPageView: View {
         switch page.stage {
         case .liveDemo(let kind):
             switch kind {
-            case .overviewDashboard:
-                OverviewDashboardStage()
-            case .multiDriveSwitching:
-                MultiDriveSwitchingStage()
-            case .overviewDragDrop:
-                OverviewDragDropStage()
-            case .dualEngineSparseBundle:
-                DualEngineSparseBundleStage()
-            case .plugUnplugLifecycle:
-                PlugUnplugLifecycleStage()
+            case .finderContextMenu:
+                FinderContextMenuStage()
+            case .fullAppDisposal:
+                FullAppDisposalStage()
+            case .crossDriveTransfer:
+                CrossDriveTransferStage()
+            case .detachedCacheCleanup:
+                DetachedCacheCleanupStage()
             }
 
         case let .bundledImage(baseName, subdirectory, fallbackSymbol, color):
@@ -441,10 +406,8 @@ struct WhatsNewPageView: View {
         switch page.control {
         case .none:
             EmptyView()
-        case .defaultLaunchPagePicker:
-            WhatsNewLaunchPagePickerCard()
-        case .remountNotificationToggle:
-            WhatsNewRemountNotificationToggleCard()
+        case .finderSyncExtensionToggle:
+            WhatsNewFinderSyncToggleCard()
         }
     }
 
@@ -461,102 +424,70 @@ struct WhatsNewPageView: View {
     }
 }
 
-// MARK: - 当页实时设置控件：启动时默认页面
+// MARK: - 当页实时设置控件：访达右键一级菜单开关
 
 @MainActor
-private struct WhatsNewLaunchPagePickerCard: View {
-    @AppStorage(MigrationPreferences.defaultLaunchPageKey)
-    private var defaultLaunchPageRaw = MigrationPreferences.LaunchPagePreference.overview.rawValue
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("启动时默认页面".localized)
-                    .font(.system(size: 13.5, weight: .semibold))
-                    .foregroundStyle(.primary)
-
-                Text("每次打开 AppPorts 时自动进入的页面".localized)
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            Picker(
-                "启动时默认页面".localized,
-                selection: Binding(
-                    get: { MigrationPreferences.LaunchPagePreference(rawValue: defaultLaunchPageRaw) ?? .overview },
-                    set: { defaultLaunchPageRaw = $0.rawValue }
-                )
-            ) {
-                ForEach(MigrationPreferences.LaunchPagePreference.allCases) { page in
-                    Text(page.localizedTitle).tag(page)
-                }
-            }
-            .labelsHidden()
-            .pickerStyle(.menu)
-            .frame(maxWidth: 168)
-        }
-        .editorialCardStyle(padding: 14)
-    }
-}
-
-// MARK: - 当页实时设置控件：数据卷接回系统通知
-
-@MainActor
-private struct WhatsNewRemountNotificationToggleCard: View {
-    @AppStorage(RemountNotificationService.enabledDefaultsKey) private var remountNotificationsEnabled = true
-    @ObservedObject private var notifications = MigrationNotificationService.shared
+private struct WhatsNewFinderSyncToggleCard: View {
+    @ObservedObject private var finderExtension = FinderSyncExtensionController.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text("数据卷接回系统通知".localized)
+                    Text("在访达右键一级菜单显示「迁往外置盘」".localized)
                         .font(.system(size: 13.5, weight: .semibold))
                         .foregroundStyle(.primary)
 
-                    Text("插入外置盘开始接回 APFS 数据卷、稀疏映像或应用库映像，以及接回完成或遇到问题时，通过 macOS 系统通知提醒你（未打开主程序时也可由后台代理发送）。".localized)
+                    Text("开启后，在访达右键本地应用或文件夹时直接显示带图标的快捷入口，一键进入 AppPorts 总览校验并确认迁移。".localized)
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
-                Toggle("数据卷接回系统通知".localized, isOn: $remountNotificationsEnabled)
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-                    .fixedSize()
+                Toggle(
+                    "在访达右键一级菜单显示「迁往外置盘」".localized,
+                    isOn: Binding(
+                        get: { finderExtension.isEnabled },
+                        set: { finderExtension.setEnabled($0) }
+                    )
+                )
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .fixedSize()
+                .disabled(finderExtension.isUpdating)
             }
 
-            if remountNotificationsEnabled, notifications.authorizationStatus == .denied {
+            if finderExtension.needsManualApproval {
                 Divider()
                 HStack(alignment: .center, spacing: 10) {
-                    Text("系统通知权限未开启，请前往系统设置允许 AppPorts 发送通知。".localized)
+                    Text("系统未自动启用访达扩展，请在「系统设置 → 通用 → 登录项与扩展 → 访达扩展」中勾选 AppPorts。".localized)
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
 
-                    Button("打开系统通知设置".localized) {
-                        MigrationNotificationService.openSystemNotificationSettings()
+                    Button("打开系统扩展设置".localized) {
+                        FinderSyncExtensionController.openSystemExtensionsSettings()
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.small)
                     .fixedSize()
                 }
+            } else if let message = finderExtension.statusMessage, !message.isEmpty {
+                Divider()
+                Text(verbatim: message)
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .editorialCardStyle(padding: 14)
         .onAppear {
-            notifications.refreshAuthorizationStatus()
+            Task { await finderExtension.refresh() }
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            notifications.refreshAuthorizationStatus()
-        }
-        .onChange(of: remountNotificationsEnabled) { enabled in
-            guard enabled else { return }
-            Task { _ = await notifications.requestAuthorizationIfNeeded() }
+            Task { await finderExtension.refresh() }
         }
     }
 }
@@ -616,7 +547,7 @@ private struct WhatsNewRealCardStage<Content: View>: View {
     }
 }
 
-/// 为叠加在真实总览切片上的真实 macOS 弹窗提供按舞台高度自动等比缩放的容器，确保完整展示零裁切。
+/// 为叠加在背景切片上的真实 macOS 弹窗提供按舞台高度自动等比缩放的容器，确保完整展示零裁切。
 @MainActor
 private struct WhatsNewModalBackdropCard<Content: View>: View {
     @ViewBuilder let content: () -> Content
@@ -655,61 +586,74 @@ private struct WhatsNewModalBackdropCard<Content: View>: View {
     }
 }
 
+/// 缓存真实的 macOS 系统 Retina 图标，供舞台中 1:1 呈现访达文件夹与应用图标。
+private enum WhatsNewSystemIcons {
+    static let folder: NSImage = NSWorkspace.shared.icon(for: .folder)
+    static let appBundle: NSImage = NSWorkspace.shared.icon(for: .applicationBundle)
+    static let hardDisk: NSImage = {
+        if let type = UTType("com.apple.volume") {
+            return NSWorkspace.shared.icon(for: type)
+        }
+        return NSWorkspace.shared.icon(forFile: "/")
+    }()
+
+    static func localizedSystemFolderName(relativeToHome subPath: String, fallback: String) -> String {
+        let fullPath = (NSHomeDirectory() as NSString).appendingPathComponent(subPath)
+        let name = FileManager.default.displayName(atPath: fullPath)
+        return name.isEmpty ? fallback : name
+    }
+
+    static func localizedApplicationsName() -> String {
+        let name = FileManager.default.displayName(atPath: "/Applications")
+        return name.isEmpty ? "Applications" : name
+    }
+}
+
+/// 复刻 macOS 原生毛玻璃右键上下文菜单容器，用于演示访达与应用页菜单操作。
+@MainActor
+private struct WhatsNewContextMenuPanel<Content: View>: View {
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1.5) {
+            content()
+        }
+        .padding(5)
+        .background(.regularMaterial)
+        .background(Color(nsColor: .windowBackgroundColor).opacity(0.68))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.16), lineWidth: 0.75)
+        )
+        .shadow(color: .black.opacity(0.24), radius: 16, x: 0, y: 8)
+        .shadow(color: .black.opacity(0.08), radius: 2, x: 0, y: 1)
+    }
+}
+
 // MARK: - 完全隔离的合成演示沙箱（绝不触碰 UserDefaults.standard 与真实磁盘）
 
 @MainActor
 private final class WhatsNewDemoSandbox: ObservableObject {
-    let suiteName: String
-    let defaults: UserDefaults
-    let storeDirectory: URL
-    let registry: ExternalDriveRegistry
-    let ejection: DiskEjectionController
-    let model: OverviewDashboardModel
-
     static let gib: Int64 = 1_073_741_824
     static let workURL = URL(fileURLWithPath: "/Volumes/WorkSSD")
     static let mediaURL = URL(fileURLWithPath: "/Volumes/MediaSSD")
     static let officeURL = URL(fileURLWithPath: "/Volumes/OfficeSSD")
-    static let nasURL = URL(fileURLWithPath: "/Volumes/HomeNAS")
 
     let workDrive: RegisteredExternalDrive
     let mediaDrive: RegisteredExternalDrive
     let officeDrive: RegisteredExternalDrive
-    let nasDrive: RegisteredExternalDrive
-    let liveStatuses: [String: ExternalDriveLiveStatus]
     let multiDriveOptions: [MigrationTargetDriveOption]
+    let crossDriveTargetOptions: [MigrationTargetDriveOption]
 
-    init(multiDrive: Bool = false, includeNAS: Bool = false) {
-        let id = UUID().uuidString
-        let suite = "com.shimoko.AppPorts.WhatsNewDemo.\(id)"
-        let defaults = UserDefaults(suiteName: suite)!
-        defaults.removePersistentDomain(forName: suite)
-
-        let tempDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("WhatsNewDemo-\(id)", isDirectory: true)
-        try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
-
-        let store = ContainerMountStore(fileURL: tempDir.appendingPathComponent("mounts.plist"))
-        let ejectionService = DiskEjectionService(store: store)
-        let ejection = DiskEjectionController(
-            service: ejectionService,
-            operationState: AppOperationState(notificationCenter: NotificationCenter())
-        )
-        let registry = ExternalDriveRegistry(defaults: defaults)
-        let model = OverviewDashboardModel(
-            store: store,
-            defaults: defaults,
-            isMountPoint: { _ in true },
-            agentReadyProvider: { true },
-            remountActiveProvider: { false }
-        )
-
-        let work = registry.register(
-            url: Self.workURL,
+    init() {
+        let work = RegisteredExternalDrive(
+            id: "WORK-UUID-01",
+            path: Self.workURL.path,
             displayName: "WorkSSD",
             volumeUUID: "WORK-UUID-01",
             formatHint: "APFS",
-            probeVolume: false
+            isNetworkShare: false
         )
         let media = RegisteredExternalDrive(
             id: "MEDIA-UUID-02",
@@ -727,657 +671,134 @@ private final class WhatsNewDemoSandbox: ObservableObject {
             formatHint: "APFS",
             isNetworkShare: false
         )
-        let nas = RegisteredExternalDrive(
-            id: "NAS-UUID-04",
-            path: Self.nasURL.path,
-            displayName: "HomeNAS",
-            volumeUUID: "NAS-UUID-04",
-            formatHint: "SMB",
-            isNetworkShare: true
+
+        let workOption = MigrationTargetDriveOption(
+            drive: work,
+            isOnline: true,
+            formatLabel: "APFS",
+            availableBytes: 1_190 * Self.gib,
+            isEncrypted: false,
+            isCurrentActive: true
+        )
+        let mediaOption = MigrationTargetDriveOption(
+            drive: media,
+            isOnline: true,
+            formatLabel: "exFAT",
+            availableBytes: 2_150 * Self.gib,
+            isEncrypted: false,
+            isCurrentActive: false
+        )
+        let officeOption = MigrationTargetDriveOption(
+            drive: office,
+            isOnline: true,
+            formatLabel: "APFS",
+            availableBytes: 640 * Self.gib,
+            isEncrypted: false,
+            isCurrentActive: false
         )
 
-        if multiDrive {
-            _ = registry.register(
-                url: Self.mediaURL,
-                displayName: "MediaSSD",
-                volumeUUID: "MEDIA-UUID-02",
-                formatHint: "exFAT",
-                probeVolume: false
-            )
-            if includeNAS {
-                _ = registry.register(
-                    url: Self.nasURL,
-                    displayName: "HomeNAS",
-                    volumeUUID: "NAS-UUID-04",
-                    formatHint: "SMB",
-                    isNetworkShare: true,
-                    probeVolume: false
-                )
-            } else {
-                _ = registry.register(
-                    url: Self.officeURL,
-                    displayName: "OfficeSSD",
-                    volumeUUID: "OFFICE-UUID-03",
-                    formatHint: "APFS",
-                    probeVolume: false
-                )
-            }
-        }
-
-        let statuses: [String: ExternalDriveLiveStatus] = [
-            work.id: ExternalDriveLiveStatus(
-                drive: work,
-                isOnline: true,
-                formatLabel: "APFS",
-                availableBytes: 1_190 * Self.gib,
-                totalBytes: 2_000 * Self.gib,
-                isEncrypted: false
-            ),
-            media.id: ExternalDriveLiveStatus(
-                drive: media,
-                isOnline: true,
-                formatLabel: "exFAT",
-                availableBytes: 2_150 * Self.gib,
-                totalBytes: 4_000 * Self.gib,
-                isEncrypted: false
-            ),
-            office.id: ExternalDriveLiveStatus(
-                drive: office,
-                isOnline: false,
-                formatLabel: "APFS",
-                availableBytes: nil,
-                totalBytes: nil,
-                isEncrypted: false
-            ),
-            nas.id: ExternalDriveLiveStatus(
-                drive: nas,
-                isOnline: true,
-                formatLabel: "SMB",
-                availableBytes: 3_400 * Self.gib,
-                totalBytes: 8_000 * Self.gib,
-                isEncrypted: false
-            )
-        ]
-
-        let options: [MigrationTargetDriveOption] = [
-            MigrationTargetDriveOption(
-                drive: work,
-                isOnline: true,
-                formatLabel: "APFS",
-                availableBytes: 1_190 * Self.gib,
-                isEncrypted: false,
-                isCurrentActive: true
-            ),
-            MigrationTargetDriveOption(
-                drive: media,
-                isOnline: true,
-                formatLabel: "exFAT",
-                availableBytes: 2_150 * Self.gib,
-                isEncrypted: false,
-                isCurrentActive: false
-            ),
-            MigrationTargetDriveOption(
-                drive: office,
-                isOnline: false,
-                formatLabel: "APFS",
-                availableBytes: nil,
-                isEncrypted: false,
-                isCurrentActive: false
-            )
-        ]
-
-        self.suiteName = suite
-        self.defaults = defaults
-        self.storeDirectory = tempDir
-        self.registry = registry
-        self.ejection = ejection
-        self.model = model
         self.workDrive = work
         self.mediaDrive = media
         self.officeDrive = office
-        self.nasDrive = nas
-        self.liveStatuses = statuses
-        self.multiDriveOptions = options
-    }
-
-    deinit {
-        defaults.removePersistentDomain(forName: suiteName)
-        try? FileManager.default.removeItem(at: storeDirectory)
-    }
-
-    func applyWorkAPFSSnapshot(
-        isBenchmarking: Bool = false,
-        benchmarkResult: ExternalDriveSpeedBenchmark.Result? = nil,
-        activeApps: [OverviewDashboardModel.ActiveExternalApp] = [],
-        reconnectProgress: OverviewDashboardModel.ReconnectProgress? = nil,
-        reconnectNotice: OverviewDashboardModel.ReconnectNotice? = nil,
-        otherDrivesAssetCount: Int = 0,
-        otherDriveAttentionIDs: Set<String> = [],
-        apfsCategoryOnly: Bool = false
-    ) {
-        let space = StorageSpaceSnapshot(total: 2_000 * Self.gib, available: 1_190 * Self.gib)
-        let localSpace = StorageSpaceSnapshot(total: 512 * Self.gib, available: 148 * Self.gib)
-        let drive = OverviewDashboardModel.DriveSnapshot(
-            displayPath: Self.workURL.path,
-            formatBadge: "APFS",
-            isOnline: true,
-            statusText: reconnectProgress != nil ? "已连接 · 正在接回数据卷".localized : "正常在线".localized,
-            fileSystem: .apfs,
-            space: space,
-            localSpace: localSpace,
-            legacyImageRecord: nil,
-            isNetworkShare: false
-        )
-        let breakdown = OverviewDashboardModel.makeStorageBreakdown(
-            space: space,
-            appMigrationBytes: 96 * Self.gib,
-            apfsVolumeDataBytes: 142 * Self.gib,
-            sparseImageDataBytes: 0,
-            symlinkDataBytes: 24 * Self.gib,
-            appCount: 14
-        )
-        let apfsCategory = OverviewDashboardModel.CategorySummary(
-            kind: .apfsVolumes,
-            title: "直连数据卷".localized,
-            badge: "物理 APFS".localized,
-            detail: String(format: "%@ 等 · 性能无损".localized, "Xcode"),
-            count: 6,
-            countText: "%d 项".localizedFormat(6),
-            sizeText: "142.0 GB",
-            compactTarget: nil,
-            revealURL: nil,
-            items: []
-        )
-        let categories: [OverviewDashboardModel.CategorySummary] = apfsCategoryOnly ? [apfsCategory] : [
-            OverviewDashboardModel.CategorySummary(
-                kind: .apps,
-                title: "外置应用".localized,
-                badge: nil,
-                detail: "已从本机迁往外置存储，桌面启动无感".localized,
-                count: 14,
-                countText: "%d 个".localizedFormat(14),
-                sizeText: "96.4 GB",
-                compactTarget: nil,
-                revealURL: Self.workURL,
-                items: []
-            ),
-            apfsCategory
-        ]
-
-        let benchmarks: [String: ExternalDriveSpeedBenchmark.Result] = benchmarkResult.map {
-            [Self.workURL.standardizedFileURL.path: $0]
-        } ?? [:]
-
-        model.applySyntheticSnapshot(
-            drive: drive,
-            categories: categories,
-            totalAppsCount: 14,
-            totalDataItemsCount: 8,
-            attentionItems: [],
-            activeExternalApps: activeApps,
-            storageBreakdown: breakdown,
-            otherDrivesAssetCount: otherDrivesAssetCount,
-            otherDriveAttentionIDs: otherDriveAttentionIDs,
-            driveStatusesByID: liveStatuses,
-            isBenchmarking: isBenchmarking,
-            benchmarkResultsByTarget: benchmarks,
-            reconnectProgress: reconnectProgress,
-            reconnectNotice: reconnectNotice
-        )
-    }
-
-    func applySparseDriveSnapshot(isNetworkShare: Bool, sparseCategoryOnly: Bool = false) {
-        let driveURL = isNetworkShare ? Self.nasURL : Self.mediaURL
-        let space = StorageSpaceSnapshot(total: 4_000 * Self.gib, available: 2_150 * Self.gib)
-        let localSpace = StorageSpaceSnapshot(total: 512 * Self.gib, available: 148 * Self.gib)
-        let drive = OverviewDashboardModel.DriveSnapshot(
-            displayPath: driveURL.path,
-            formatBadge: isNetworkShare ? "SMB" : "exFAT",
-            isOnline: true,
-            statusText: "正常在线".localized,
-            fileSystem: isNetworkShare ? .network("SMB") : .exFAT,
-            space: space,
-            localSpace: localSpace,
-            legacyImageRecord: nil,
-            isNetworkShare: isNetworkShare
-        )
-        let breakdown = OverviewDashboardModel.makeStorageBreakdown(
-            space: space,
-            appMigrationBytes: 128 * Self.gib,
-            apfsVolumeDataBytes: 0,
-            sparseImageDataBytes: 186 * Self.gib,
-            symlinkDataBytes: 0,
-            appCount: 7
-        )
-        let imagePath = "\(driveURL.path)/AppPorts Volumes/AppPortsPool-1.sparsebundle"
-        let sparseItem = OverviewDashboardModel.SparseImageActionItem(
-            id: "managed:\(imagePath)",
-            displayName: "AppPortsPool-1.sparsebundle",
-            imagePath: imagePath,
-            bandsBytes: 186 * Self.gib,
-            virtualCapacityBytes: 256 * Self.gib,
-            usedBytesForCeiling: 186 * Self.gib,
-            isNearCapacityCeiling: false,
-            recommendedExpandedGiB: 512,
-            memberCount: 3,
-            isEncrypted: true,
-            compactTarget: .managedDataImage(imagePath: imagePath, poolID: UUID(), volumeUUIDs: ["V1"], isEncrypted: true),
-            revealURL: URL(fileURLWithPath: imagePath)
-        )
-        let sparseCategory = OverviewDashboardModel.CategorySummary(
-            kind: .sparseImages,
-            title: "稀疏磁盘映像".localized,
-            badge: "稀疏映像".localized,
-            detail: String(format: "%@ · 已用约 %@ / 上限 %@，建议扩大上限以免写入失败".localized, "AppPortsPool-1.sparsebundle", "186 GB", "256 GB"),
-            count: 3,
-            countText: "%d 项".localizedFormat(3),
-            sizeText: "186.0 GB",
-            compactTarget: sparseItem.compactTarget,
-            sparseImages: [sparseItem],
-            revealURL: sparseItem.revealURL,
-            items: []
-        )
-        let categories: [OverviewDashboardModel.CategorySummary] = sparseCategoryOnly ? [sparseCategory] : [
-            OverviewDashboardModel.CategorySummary(
-                kind: .apps,
-                title: "外置应用".localized,
-                badge: nil,
-                detail: "已从本机迁往外置存储，桌面启动无感".localized,
-                count: 7,
-                countText: "%d 个".localizedFormat(7),
-                sizeText: "128.0 GB",
-                compactTarget: nil,
-                revealURL: driveURL,
-                items: []
-            ),
-            sparseCategory
-        ]
-
-        model.applySyntheticSnapshot(
-            drive: drive,
-            categories: categories,
-            totalAppsCount: 7,
-            totalDataItemsCount: 3,
-            attentionItems: [],
-            storageBreakdown: breakdown,
-            otherDrivesAssetCount: 14,
-            otherDriveAttentionIDs: [],
-            driveStatusesByID: liveStatuses,
-            benchmarkResultsByTarget: [:]
-        )
-    }
-
-    static func sampleActiveApps() -> [OverviewDashboardModel.ActiveExternalApp] {
-        [
-            OverviewDashboardModel.ActiveExternalApp(
-                pid: 2001,
-                name: "Safari",
-                bundleIdentifier: "com.apple.Safari",
-                bundlePath: "/Applications/Safari.app",
-                detail: "正在从外置存储运行".localized
-            ),
-            OverviewDashboardModel.ActiveExternalApp(
-                pid: 2002,
-                name: "Terminal",
-                bundleIdentifier: "com.apple.Terminal",
-                bundlePath: "/System/Applications/Utilities/Terminal.app",
-                detail: String(format: "正在使用外置数据目录「%@」".localized, "Homebrew")
-            )
-        ]
-    }
-
-    static func sampleReconnectVolumes(mountedCount: Int) -> [OverviewDashboardModel.OfflineVolumeEntry] {
-        [
-            OverviewDashboardModel.OfflineVolumeEntry(
-                id: "v1",
-                appName: "Xcode",
-                bundleIdentifier: "com.apple.dt.Xcode",
-                directoryName: "Developer",
-                mountPointPath: "~/Library/Developer",
-                engineLabel: "物理 APFS".localized,
-                isMounted: mountedCount >= 1
-            ),
-            OverviewDashboardModel.OfflineVolumeEntry(
-                id: "v2",
-                appName: "WeChat",
-                bundleIdentifier: "com.tencent.xinWeChat",
-                directoryName: "Data",
-                mountPointPath: "~/Library/Containers/com.tencent.xinWeChat",
-                engineLabel: "物理 APFS".localized,
-                isMounted: mountedCount >= 2
-            ),
-            OverviewDashboardModel.OfflineVolumeEntry(
-                id: "v3",
-                appName: "Docker",
-                bundleIdentifier: "com.docker.docker",
-                directoryName: "vms",
-                mountPointPath: "~/Library/Containers/com.docker.docker",
-                engineLabel: "稀疏映像".localized,
-                isMounted: mountedCount >= 3
-            )
-        ]
+        self.multiDriveOptions = [workOption, mediaOption]
+        self.crossDriveTargetOptions = [mediaOption, officeOption]
     }
 }
 
-// MARK: - 舞台 1：全新「总览」外置存储卡片（真实组件 + 鼠标点击测速 + 焦点微缩放）
+// MARK: - 舞台 1：访达右键一级菜单，一键迁往外置盘
 
 @MainActor
-private struct OverviewDashboardStage: View {
+private struct FinderContextMenuStage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @StateObject private var sandbox = WhatsNewDemoSandbox()
-    @State private var focusZoom: CGFloat = 1.0
-    @State private var focusAnchor: UnitPoint = .center
-    @State private var pointerTarget = "idle"
-    @State private var tapPulse = false
-
-    private static let sampleBenchmark = ExternalDriveSpeedBenchmark.Result(
-        writeBytesPerSecond: 1_840_000_000,
-        readBytesPerSecond: 2_120_000_000,
-        sampleBytes: ExternalDriveSpeedBenchmark.localSampleBytes,
-        measuredAt: Date()
-    )
-
-    var body: some View {
-        WhatsNewRealCardStage(
-            virtualWidth: 620,
-            focusZoom: reduceMotion ? 1.0 : focusZoom,
-            focusAnchor: focusAnchor
-        ) {
-            OverviewDashboardView(
-                externalDriveURL: WhatsNewDemoSandbox.workURL,
-                externalApps: [],
-                onSelectExternalDrive: {},
-                onOpenAppsTab: {},
-                onOpenSettingsTab: {},
-                onRemountLibraryImage: {},
-                onRefreshAll: {},
-                model: sandbox.model,
-                diskEjection: sandbox.ejection,
-                driveRegistry: sandbox.registry,
-                skipAutoRefresh: true,
-                hidePermissionReminder: true,
-                demoSlice: .externalStorage(showCapacity: true, showSpeed: true)
-            )
-        }
-        .demoPointerOverlay(
-            enabled: !reduceMotion,
-            targetID: pointerTarget,
-            isTapping: tapPulse,
-            fallbackPoint: { size in CGPoint(x: size.width * 0.28, y: size.height * 0.56) }
-        )
-        .accessibilityHidden(true)
-        .onAppear {
-            sandbox.applyWorkAPFSSnapshot(
-                benchmarkResult: reduceMotion ? Self.sampleBenchmark : nil
-            )
-        }
-        .task {
-            guard !reduceMotion else { return }
-            while !Task.isCancelled {
-                sandbox.applyWorkAPFSSnapshot(isBenchmarking: false, benchmarkResult: nil)
-                tapPulse = false
-                withAnimation(WhatsNewStageMotion.focus) {
-                    pointerTarget = "idle"
-                    focusZoom = 1.0
-                    focusAnchor = .center
-                }
-                try? await Task.sleep(nanoseconds: 850_000_000)
-                guard !Task.isCancelled else { break }
-
-                // 鼠标滑向真实「测速」按钮并微放大聚焦右下测速区
-                withAnimation(WhatsNewStageMotion.glide) {
-                    pointerTarget = "overview-speed-btn"
-                    focusZoom = 1.18
-                    focusAnchor = .bottomTrailing
-                }
-                try? await Task.sleep(nanoseconds: 580_000_000)
-                guard !Task.isCancelled else { break }
-
-                await performDemoTap($tapPulse)
-                guard !Task.isCancelled else { break }
-
-                pointerTarget = "overview-speed-row"
-                sandbox.applyWorkAPFSSnapshot(isBenchmarking: true, benchmarkResult: nil)
-                try? await Task.sleep(nanoseconds: 900_000_000)
-                guard !Task.isCancelled else { break }
-
-                sandbox.applyWorkAPFSSnapshot(isBenchmarking: false, benchmarkResult: Self.sampleBenchmark)
-                pointerTarget = "overview-speed-btn"
-                try? await Task.sleep(nanoseconds: 550_000_000)
-                guard !Task.isCancelled else { break }
-
-                // 退回全景展示分段容量条与测速结果
-                withAnimation(WhatsNewStageMotion.focus) {
-                    pointerTarget = "idle"
-                    focusZoom = 1.0
-                    focusAnchor = .center
-                }
-                try? await Task.sleep(nanoseconds: 1_350_000_000)
-            }
-        }
-    }
-}
-
-// MARK: - 舞台 2：多块外置盘并排切换 + 真实目标盘选择弹窗（带鼠标点击联动）
-
-@MainActor
-private struct MultiDriveSwitchingStage: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @StateObject private var sandbox = WhatsNewDemoSandbox(multiDrive: true)
-    @State private var activeURL: URL = WhatsNewDemoSandbox.workURL
-    @State private var showPicker = false
-    @State private var pickerChoiceID: String?
-    @State private var focusZoom: CGFloat = 1.0
-    @State private var focusAnchor: UnitPoint = .center
-    @State private var pointerTarget = "overview-drive-WorkSSD"
-    @State private var tapPulse = false
-
-    private var effectiveActiveURL: URL {
-        reduceMotion ? WhatsNewDemoSandbox.mediaURL : activeURL
-    }
-
-    private var effectiveShowPicker: Bool {
-        reduceMotion ? true : showPicker
-    }
-
-    private var effectivePickerChoiceID: String {
-        reduceMotion ? sandbox.mediaDrive.id : (pickerChoiceID ?? sandbox.workDrive.id)
-    }
-
-    var body: some View {
-        ZStack {
-            WhatsNewRealCardStage(
-                virtualWidth: 620,
-                focusZoom: reduceMotion ? 1.0 : focusZoom,
-                focusAnchor: focusAnchor
-            ) {
-                OverviewDashboardView(
-                    externalDriveURL: effectiveActiveURL,
-                    externalApps: [],
-                    onSelectExternalDrive: {},
-                    onOpenAppsTab: {},
-                    onOpenSettingsTab: {},
-                    onRemountLibraryImage: {},
-                    onRefreshAll: {},
-                    model: sandbox.model,
-                    diskEjection: sandbox.ejection,
-                    driveRegistry: sandbox.registry,
-                    skipAutoRefresh: true,
-                    hidePermissionReminder: true,
-                    demoSlice: .externalStorage(showCapacity: true, showSpeed: false)
-                )
-            }
-            .scaleEffect(effectiveShowPicker ? 0.94 : 1.0)
-            .opacity(effectiveShowPicker ? 0.24 : 1.0)
-
-            if effectiveShowPicker {
-                WhatsNewModalBackdropCard {
-                    MigrationTargetDrivePickerSheet(
-                        title: "选择迁移目标盘".localized,
-                        subtitle: String(format: "当前有多块外置盘在线，请选择「%@」要迁往的外置存储，确认后将进入安全迁移校验：".localized, "Final Cut Pro"),
-                        activeDriveURL: effectiveActiveURL,
-                        requireNonEncryptedForVolume: false,
-                        confirmTitle: "下一步 · 检查并迁移".localized,
-                        preloadedOptions: sandbox.multiDriveOptions,
-                        forcedSelectedDriveID: effectivePickerChoiceID,
-                        onCancel: {},
-                        onConfirm: { _ in }
-                    )
-                }
-                .transition(.scale(scale: 0.93).combined(with: .opacity))
-            }
-        }
-        .demoPointerOverlay(
-            enabled: !reduceMotion,
-            targetID: pointerTarget,
-            isTapping: tapPulse,
-            fallbackPoint: { size in CGPoint(x: size.width * 0.25, y: size.height * 0.28) }
-        )
-        .accessibilityHidden(true)
-        .onAppear {
-            if reduceMotion {
-                sandbox.applySparseDriveSnapshot(isNetworkShare: false)
-            } else {
-                sandbox.applyWorkAPFSSnapshot(
-                    otherDrivesAssetCount: 10,
-                    otherDriveAttentionIDs: [sandbox.mediaDrive.id]
-                )
-            }
-        }
-        .task {
-            guard !reduceMotion else { return }
-            while !Task.isCancelled {
-                activeURL = WhatsNewDemoSandbox.workURL
-                pickerChoiceID = sandbox.workDrive.id
-                sandbox.applyWorkAPFSSnapshot(
-                    otherDrivesAssetCount: 10,
-                    otherDriveAttentionIDs: [sandbox.mediaDrive.id]
-                )
-                withAnimation(WhatsNewStageMotion.focus) {
-                    showPicker = false
-                    focusZoom = 1.0
-                    focusAnchor = .center
-                    pointerTarget = "overview-drive-WorkSSD"
-                }
-                tapPulse = false
-                try? await Task.sleep(nanoseconds: 750_000_000)
-                guard !Task.isCancelled else { break }
-
-                // 鼠标滑向真实 MediaSSD 标签并放大聚焦多盘切换条
-                withAnimation(WhatsNewStageMotion.glide) {
-                    pointerTarget = "overview-drive-MediaSSD"
-                    focusZoom = 1.16
-                    focusAnchor = .topLeading
-                }
-                try? await Task.sleep(nanoseconds: 560_000_000)
-                guard !Task.isCancelled else { break }
-
-                await performDemoTap($tapPulse)
-                guard !Task.isCancelled else { break }
-
-                withAnimation(.easeInOut(duration: 0.28)) {
-                    activeURL = WhatsNewDemoSandbox.mediaURL
-                    sandbox.applySparseDriveSnapshot(isNetworkShare: false)
-                }
-                try? await Task.sleep(nanoseconds: 950_000_000)
-                guard !Task.isCancelled else { break }
-
-                // 退回全景并弹出真实 MigrationTargetDrivePickerSheet
-                withAnimation(WhatsNewStageMotion.focus) {
-                    focusZoom = 1.0
-                    focusAnchor = .center
-                    showPicker = true
-                }
-                try? await Task.sleep(nanoseconds: 420_000_000)
-                guard !Task.isCancelled else { break }
-
-                withAnimation(WhatsNewStageMotion.glide) {
-                    pointerTarget = "picker-drive-MediaSSD"
-                }
-                try? await Task.sleep(nanoseconds: 520_000_000)
-                guard !Task.isCancelled else { break }
-
-                await performDemoTap($tapPulse)
-                guard !Task.isCancelled else { break }
-
-                withAnimation(.easeInOut(duration: 0.22)) {
-                    pickerChoiceID = sandbox.mediaDrive.id
-                }
-                try? await Task.sleep(nanoseconds: 350_000_000)
-                guard !Task.isCancelled else { break }
-
-                withAnimation(WhatsNewStageMotion.glide) {
-                    pointerTarget = "picker-confirm-btn"
-                }
-                try? await Task.sleep(nanoseconds: 500_000_000)
-                guard !Task.isCancelled else { break }
-
-                await performDemoTap($tapPulse)
-                guard !Task.isCancelled else { break }
-                try? await Task.sleep(nanoseconds: 750_000_000)
-            }
-        }
-    }
-}
-
-// MARK: - 舞台 3：拖进总览，鼠标拖拽文件夹触发真实虚线磨砂覆层与确认弹窗
-
-@MainActor
-private struct OverviewDragDropStage: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @StateObject private var sandbox = WhatsNewDemoSandbox()
-    @State private var isDropHovered = false
+    @State private var showContextMenu = false
+    @State private var highlightMigrateItem = false
     @State private var showDropSheet = false
-    @State private var isDraggingFolder = true
     @State private var focusZoom: CGFloat = 1.0
-    @State private var pointerTarget = "drag-start"
+    @State private var focusAnchor: UnitPoint = .center
+    @State private var pointerTarget = "finder-row-models"
     @State private var tapPulse = false
 
-    private var effectiveDropHovered: Bool {
-        reduceMotion ? false : isDropHovered
+    private static let tagColors: [Color] = [
+        Color(red: 0.99, green: 0.36, blue: 0.33),
+        Color(red: 0.99, green: 0.62, blue: 0.18),
+        Color(red: 0.98, green: 0.82, blue: 0.22),
+        Color(red: 0.30, green: 0.82, blue: 0.37),
+        Color(red: 0.22, green: 0.56, blue: 0.99),
+        Color(red: 0.72, green: 0.44, blue: 0.93),
+        Color(red: 0.60, green: 0.60, blue: 0.63)
+    ]
+
+    private var effectiveShowMenu: Bool {
+        reduceMotion ? true : showContextMenu
+    }
+
+    private var effectiveHighlightMenu: Bool {
+        reduceMotion ? true : highlightMigrateItem
     }
 
     private var effectiveShowSheet: Bool {
-        reduceMotion ? true : showDropSheet
+        reduceMotion ? false : showDropSheet
+    }
+
+    private var moviesFolderTitle: String {
+        WhatsNewSystemIcons.localizedSystemFolderName(relativeToHome: "Movies", fallback: "Movies")
     }
 
     var body: some View {
         ZStack {
             WhatsNewRealCardStage(
                 virtualWidth: 620,
-                fixedVirtualHeight: 280,
+                fixedVirtualHeight: 266,
                 focusZoom: reduceMotion ? 1.0 : focusZoom,
-                focusAnchor: .center
+                focusAnchor: focusAnchor
             ) {
-                OverviewDashboardView(
-                    externalDriveURL: WhatsNewDemoSandbox.workURL,
-                    externalApps: [],
-                    onSelectExternalDrive: {},
-                    onOpenAppsTab: {},
-                    onOpenSettingsTab: {},
-                    onRemountLibraryImage: {},
-                    onRefreshAll: {},
-                    model: sandbox.model,
-                    diskEjection: sandbox.ejection,
-                    driveRegistry: sandbox.registry,
-                    skipAutoRefresh: true,
-                    hidePermissionReminder: true,
-                    forcedDropTargeted: effectiveDropHovered,
-                    demoSlice: .dropCanvas
-                )
+                ZStack(alignment: .topLeading) {
+                    finderWindowMock
+
+                    if effectiveShowMenu {
+                        WhatsNewContextMenuPanel {
+                            finderMenuRow(symbol: "arrow.up.forward.square", title: "打开".localized)
+                            finderMenuRow(symbol: "trash", title: "移到废纸篓".localized)
+                            Divider().padding(.vertical, 2.5)
+                            finderMenuRow(symbol: "doc.on.doc", title: "复制".localized)
+                            Divider().padding(.vertical, 2.5)
+                            HStack(spacing: 8) {
+                                ForEach(Array(Self.tagColors.enumerated()), id: \.offset) { _, dotColor in
+                                    Circle()
+                                        .fill(dotColor)
+                                        .frame(width: 10, height: 10)
+                                }
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            Divider().padding(.vertical, 2.5)
+                            HStack(spacing: 7) {
+                                AppPortsBrandIconView()
+                                    .frame(width: 15, height: 15)
+                                Text("使用 AppPorts 迁往外置盘…".localized)
+                                    .font(.system(size: 12, weight: effectiveHighlightMenu ? .semibold : .medium))
+                                    .foregroundStyle(effectiveHighlightMenu ? Color.white : Color.primary)
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 5)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(
+                                RoundedRectangle(cornerRadius: 5.5, style: .continuous)
+                                    .fill(effectiveHighlightMenu ? Color.accentColor : Color.clear)
+                            )
+                            .demoPointerTarget("finder-menu-migrate")
+                        }
+                        .frame(width: 248)
+                        .offset(x: 298, y: 74)
+                        .transition(.scale(scale: 0.94, anchor: .topLeading).combined(with: .opacity))
+                    }
+                }
+                .padding(14)
             }
             .scaleEffect(effectiveShowSheet ? 0.94 : 1.0)
             .opacity(effectiveShowSheet ? 0.24 : 1.0)
-
-            // 拖入起点与落点锚点
-            Color.clear
-                .frame(width: 1, height: 1)
-                .demoPointerTarget("drag-start")
-                .offset(x: -185, y: -88)
-
-            Color.clear
-                .frame(width: 1, height: 1)
-                .demoPointerTarget("drag-center")
 
             if effectiveShowSheet {
                 WhatsNewModalBackdropCard {
@@ -1385,7 +806,7 @@ private struct OverviewDragDropStage: View {
                         folders: [URL(fileURLWithPath: NSHomeDirectory() + "/Movies/Models")],
                         rejectedNotice: nil,
                         activeDriveURL: WhatsNewDemoSandbox.workURL,
-                        preloadedOptions: Array(sandbox.multiDriveOptions.prefix(2)),
+                        preloadedOptions: sandbox.multiDriveOptions,
                         onCancel: {},
                         onConfirm: { _, _ in }
                     )
@@ -1397,177 +818,760 @@ private struct OverviewDragDropStage: View {
             enabled: !reduceMotion,
             targetID: pointerTarget,
             isTapping: tapPulse,
-            dragFolderName: isDraggingFolder ? "Models" : nil,
-            fallbackPoint: { size in CGPoint(x: size.width * 0.2, y: size.height * 0.22) }
+            fallbackPoint: { size in CGPoint(x: size.width * 0.44, y: size.height * 0.48) }
         )
         .accessibilityHidden(true)
-        .onAppear {
-            sandbox.applyWorkAPFSSnapshot()
-        }
         .task {
             guard !reduceMotion else { return }
             while !Task.isCancelled {
-                isDraggingFolder = true
-                pointerTarget = "drag-start"
                 tapPulse = false
                 withAnimation(WhatsNewStageMotion.focus) {
-                    isDropHovered = false
+                    showContextMenu = false
+                    highlightMigrateItem = false
                     showDropSheet = false
                     focusZoom = 1.0
+                    focusAnchor = .center
+                    pointerTarget = "finder-row-models"
                 }
-                try? await Task.sleep(nanoseconds: 700_000_000)
+                try? await Task.sleep(nanoseconds: 720_000_000)
                 guard !Task.isCancelled else { break }
 
-                // 鼠标携文件夹拖入真实总览区域，触发真实虚线磨砂覆层
-                withAnimation(WhatsNewStageMotion.glide) {
-                    pointerTarget = "drag-center"
-                    isDropHovered = true
-                    focusZoom = 1.05
+                // 右键选中目录并弹出带 AppPorts 图标的一级菜单
+                await performDemoTap($tapPulse)
+                guard !Task.isCancelled else { break }
+
+                withAnimation(.easeOut(duration: 0.22)) {
+                    showContextMenu = true
                 }
-                try? await Task.sleep(nanoseconds: 1_100_000_000)
+                try? await Task.sleep(nanoseconds: 420_000_000)
+                guard !Task.isCancelled else { break }
+
+                // 光标滑向一级菜单项并轻微聚焦放大
+                withAnimation(WhatsNewStageMotion.glide) {
+                    pointerTarget = "finder-menu-migrate"
+                    highlightMigrateItem = true
+                    focusZoom = 1.15
+                    focusAnchor = .bottomTrailing
+                }
+                try? await Task.sleep(nanoseconds: 580_000_000)
                 guard !Task.isCancelled else { break }
 
                 await performDemoTap($tapPulse)
                 guard !Task.isCancelled else { break }
 
-                // 松开拖放：隐藏文件夹徽标并弹出真实 OverviewDropFolderConfirmationSheet
-                isDraggingFolder = false
+                // 无缝切入真实总览迁移确认弹窗
                 withAnimation(WhatsNewStageMotion.focus) {
-                    isDropHovered = false
-                    showDropSheet = true
                     focusZoom = 1.0
+                    focusAnchor = .center
+                    showDropSheet = true
+                    pointerTarget = "idle"
                 }
-                try? await Task.sleep(nanoseconds: 450_000_000)
-                guard !Task.isCancelled else { break }
-
-                withAnimation(WhatsNewStageMotion.glide) {
-                    pointerTarget = "drop-confirm-btn"
-                }
-                try? await Task.sleep(nanoseconds: 520_000_000)
-                guard !Task.isCancelled else { break }
-
-                await performDemoTap($tapPulse)
-                guard !Task.isCancelled else { break }
-                try? await Task.sleep(nanoseconds: 1_050_000_000)
+                try? await Task.sleep(nanoseconds: 1_550_000_000)
             }
         }
     }
-}
 
-// MARK: - 舞台 4：APFS 卷与稀疏磁盘映像双引擎切换（真实切换条 + 真实分类行展开）
+    private var finderWindowMock: some View {
+        HStack(spacing: 0) {
+            // 左侧真实访达半透明侧边栏
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 7) {
+                    Circle().fill(Color(red: 1.0, green: 0.37, blue: 0.34)).frame(width: 10.5, height: 10.5)
+                    Circle().fill(Color(red: 1.0, green: 0.74, blue: 0.18)).frame(width: 10.5, height: 10.5)
+                    Circle().fill(Color(red: 0.16, green: 0.78, blue: 0.25)).frame(width: 10.5, height: 10.5)
+                }
+                .padding(.horizontal, 6)
+                .padding(.top, 4)
+                .padding(.bottom, 6)
 
-@MainActor
-private struct DualEngineSparseBundleStage: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @StateObject private var sandbox = WhatsNewDemoSandbox(multiDrive: true, includeNAS: true)
-    @State private var activeURL: URL = WhatsNewDemoSandbox.workURL
-    @State private var expandsSparse = false
-    @State private var focusZoom: CGFloat = 1.0
-    @State private var focusAnchor: UnitPoint = .center
-    @State private var pointerTarget = "overview-drive-WorkSSD"
-    @State private var tapPulse = false
+                VStack(alignment: .leading, spacing: 2) {
+                    finderSidebarItem(
+                        symbol: "app.badge",
+                        tint: .accentColor,
+                        title: WhatsNewSystemIcons.localizedApplicationsName(),
+                        selected: false
+                    )
+                    finderSidebarItem(
+                        symbol: "menubar.dock.rectangle",
+                        tint: .accentColor,
+                        title: WhatsNewSystemIcons.localizedSystemFolderName(relativeToHome: "Desktop", fallback: "Desktop"),
+                        selected: false
+                    )
+                    finderSidebarItem(
+                        symbol: "doc",
+                        tint: .accentColor,
+                        title: WhatsNewSystemIcons.localizedSystemFolderName(relativeToHome: "Documents", fallback: "Documents"),
+                        selected: false
+                    )
+                    finderSidebarItem(
+                        symbol: "arrow.down.circle",
+                        tint: .accentColor,
+                        title: WhatsNewSystemIcons.localizedSystemFolderName(relativeToHome: "Downloads", fallback: "Downloads"),
+                        selected: false
+                    )
+                    finderSidebarItem(
+                        symbol: "film",
+                        tint: .accentColor,
+                        title: moviesFolderTitle,
+                        selected: true
+                    )
+                }
 
-    private var effectiveURL: URL {
-        reduceMotion ? WhatsNewDemoSandbox.mediaURL : activeURL
+                Divider()
+                    .padding(.vertical, 3)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    finderSidebarItem(symbol: "internaldrive", tint: .secondary, title: "Macintosh HD", selected: false)
+                    finderSidebarItem(symbol: "externaldrive.fill", tint: .orange, title: "WorkSSD", selected: false)
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(8)
+            .frame(width: 132)
+            .background(Color.primary.opacity(0.045))
+
+            Divider()
+
+            // 右侧访达列表主视图 + 底部路径栏
+            VStack(alignment: .leading, spacing: 0) {
+                // 顶部工具栏
+                HStack(spacing: 10) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.quaternary)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(Color.primary.opacity(0.05), in: Capsule())
+
+                    Text(verbatim: moviesFolderTitle)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.primary)
+
+                    Spacer(minLength: 0)
+
+                    HStack(spacing: 8) {
+                        Image(systemName: "list.bullet")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.primary)
+                        Image(systemName: "square.grid.2x2")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(Color.primary.opacity(0.05), in: Capsule())
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .background(Color.primary.opacity(0.02))
+
+                Divider()
+
+                // 列表列头
+                HStack(spacing: 8) {
+                    Text("名称".localized)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    Text("大小".localized)
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 68, alignment: .trailing)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 4.5)
+
+                Divider()
+
+                // 真实系统蓝文件夹图标列表行
+                VStack(spacing: 1) {
+                    finderRow(name: "Clips", size: "18.2 GB", selected: false, striped: false)
+                    finderRow(name: "Models", size: "38.4 GB", selected: true, striped: false)
+                        .demoPointerTarget("finder-row-models")
+                    finderRow(name: "Exports", size: "12.1 GB", selected: false, striped: false)
+                    finderRow(name: "Renders", size: "9.6 GB", selected: false, striped: true)
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 4)
+
+                Spacer(minLength: 0)
+
+                Divider()
+
+                // 真实访达底部路径栏
+                HStack(spacing: 5) {
+                    Image(nsImage: WhatsNewSystemIcons.hardDisk)
+                        .resizable()
+                        .frame(width: 12, height: 12)
+                    Text(verbatim: "Macintosh HD")
+                    Image(systemName: "chevron.right").font(.system(size: 8.5, weight: .semibold)).foregroundStyle(.tertiary)
+                    Image(nsImage: WhatsNewSystemIcons.folder)
+                        .resizable()
+                        .frame(width: 12, height: 12)
+                    Text(verbatim: moviesFolderTitle)
+                    Image(systemName: "chevron.right").font(.system(size: 8.5, weight: .semibold)).foregroundStyle(.tertiary)
+                    Image(nsImage: WhatsNewSystemIcons.folder)
+                        .resizable()
+                        .frame(width: 12, height: 12)
+                    Text(verbatim: "Models")
+                        .foregroundStyle(.primary)
+                    Spacer(minLength: 0)
+                }
+                .font(.system(size: 10.5))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5.5)
+                .background(Color.primary.opacity(0.02))
+            }
+        }
+        .background(Color(nsColor: .windowBackgroundColor))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.75)
+        )
+        .shadow(color: .black.opacity(0.14), radius: 12, x: 0, y: 5)
     }
 
-    private var effectiveExpanded: Set<OverviewDashboardModel.CategoryKind> {
-        (reduceMotion || expandsSparse) ? [.sparseImages] : []
+    private func finderSidebarItem(symbol: String, tint: Color, title: String, selected: Bool) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: symbol)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(tint)
+                .frame(width: 15)
+            Text(verbatim: title)
+                .font(.system(size: 11.5, weight: selected ? .medium : .regular))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 4)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(selected ? Color.primary.opacity(0.10) : Color.clear)
+        )
+    }
+
+    private func finderRow(name: String, size: String, selected: Bool, striped: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(nsImage: WhatsNewSystemIcons.folder)
+                .resizable()
+                .frame(width: 18, height: 18)
+            Text(verbatim: name)
+                .font(.system(size: 12, weight: selected ? .medium : .regular))
+                .foregroundStyle(selected ? Color.white : Color.primary)
+            Spacer(minLength: 8)
+            Text(verbatim: size)
+                .font(.system(size: 11.5))
+                .foregroundStyle(selected ? Color.white.opacity(0.86) : Color.secondary)
+                .monospacedDigit()
+                .frame(width: 68, alignment: .trailing)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(selected ? Color.accentColor : (striped ? Color.primary.opacity(0.03) : Color.clear))
+        )
+    }
+
+    private func finderMenuRow(symbol: String, title: String) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: symbol)
+                .font(.system(size: 11.5))
+                .foregroundStyle(.secondary)
+                .frame(width: 15)
+            Text(title)
+                .font(.system(size: 12))
+                .foregroundStyle(.primary)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: - 舞台 2：应用彻底卸载与本机残留联动清理
+
+@MainActor
+private struct FullAppDisposalStage: View {
+    private enum Phase {
+        case contextMenu
+        case reviewSheet
+        case executing
+        case completed
+    }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var phase: Phase = .contextMenu
+    @State private var highlightDeleteMenu = false
+    @State private var progressFraction: Double = 0.0
+    @State private var focusZoom: CGFloat = 1.0
+    @State private var focusAnchor: UnitPoint = .center
+    @State private var pointerTarget = "disposal-menu-delete"
+    @State private var tapPulse = false
+
+    private var effectivePhase: Phase {
+        reduceMotion ? .reviewSheet : phase
     }
 
     var body: some View {
-        WhatsNewRealCardStage(
-            virtualWidth: 640,
-            focusZoom: reduceMotion ? 1.0 : focusZoom,
-            focusAnchor: focusAnchor
-        ) {
-            OverviewDashboardView(
-                externalDriveURL: effectiveURL,
-                externalApps: [],
-                onSelectExternalDrive: {},
-                onOpenAppsTab: {},
-                onOpenSettingsTab: {},
-                onRemountLibraryImage: {},
-                onRefreshAll: {},
-                model: sandbox.model,
-                diskEjection: sandbox.ejection,
-                driveRegistry: sandbox.registry,
-                skipAutoRefresh: true,
-                hidePermissionReminder: true,
-                forcedExpandedCategories: effectiveExpanded,
-                demoSlice: .dualEngine
-            )
+        ZStack {
+            WhatsNewRealCardStage(
+                virtualWidth: 580,
+                fixedVirtualHeight: 264,
+                focusZoom: reduceMotion ? 1.0 : focusZoom,
+                focusAnchor: focusAnchor
+            ) {
+                appRowBackdrop
+                    .padding(16)
+            }
+            .scaleEffect(effectivePhase == .contextMenu ? 1.0 : 0.94)
+            .opacity(effectivePhase == .contextMenu ? 1.0 : 0.22)
+
+            if effectivePhase != .contextMenu {
+                WhatsNewModalBackdropCard {
+                    disposalSheetCard
+                }
+                .transition(.scale(scale: 0.94).combined(with: .opacity))
+            }
         }
         .demoPointerOverlay(
             enabled: !reduceMotion,
             targetID: pointerTarget,
             isTapping: tapPulse,
-            fallbackPoint: { size in CGPoint(x: size.width * 0.25, y: size.height * 0.24) }
+            fallbackPoint: { size in CGPoint(x: size.width * 0.56, y: size.height * 0.56) }
         )
         .accessibilityHidden(true)
-        .onAppear {
-            if reduceMotion {
-                sandbox.applySparseDriveSnapshot(isNetworkShare: false, sparseCategoryOnly: true)
-            } else {
-                sandbox.applyWorkAPFSSnapshot(apfsCategoryOnly: true)
-            }
-        }
         .task {
             guard !reduceMotion else { return }
             while !Task.isCancelled {
-                // 状态 1：APFS 盘 → 下方展示真实「直连数据卷 · 物理 APFS」
-                activeURL = WhatsNewDemoSandbox.workURL
-                expandsSparse = false
-                sandbox.applyWorkAPFSSnapshot(apfsCategoryOnly: true)
-                withAnimation(WhatsNewStageMotion.focus) {
-                    focusZoom = 1.0
-                    focusAnchor = .center
-                    pointerTarget = "overview-drive-WorkSSD"
-                }
                 tapPulse = false
-                try? await Task.sleep(nanoseconds: 900_000_000)
-                guard !Task.isCancelled else { break }
-
-                // 鼠标点击 MediaSSD (exFAT) → 自动切换为真实「稀疏磁盘映像」
-                withAnimation(WhatsNewStageMotion.glide) {
-                    pointerTarget = "overview-drive-MediaSSD"
+                progressFraction = 0.0
+                highlightDeleteMenu = false
+                withAnimation(WhatsNewStageMotion.focus) {
+                    phase = .contextMenu
+                    focusZoom = 1.0
+                    focusAnchor = .center
+                    pointerTarget = "disposal-menu-delete"
                 }
                 try? await Task.sleep(nanoseconds: 520_000_000)
                 guard !Task.isCancelled else { break }
 
-                await performDemoTap($tapPulse)
-                guard !Task.isCancelled else { break }
-
-                withAnimation(.easeInOut(duration: 0.25)) {
-                    activeURL = WhatsNewDemoSandbox.mediaURL
-                    sandbox.applySparseDriveSnapshot(isNetworkShare: false, sparseCategoryOnly: true)
-                }
-                try? await Task.sleep(nanoseconds: 750_000_000)
-                guard !Task.isCancelled else { break }
-
-                // 鼠标滑向真实「稀疏磁盘映像」行点击展开（显示 64 MiB 加密池与回收空间/扩容按钮）并聚焦
                 withAnimation(WhatsNewStageMotion.glide) {
-                    pointerTarget = "overview-category-sparseImages"
+                    highlightDeleteMenu = true
                     focusZoom = 1.12
-                    focusAnchor = UnitPoint(x: 0.5, y: 0.78)
+                    focusAnchor = .trailing
                 }
-                try? await Task.sleep(nanoseconds: 520_000_000)
+                try? await Task.sleep(nanoseconds: 450_000_000)
                 guard !Task.isCancelled else { break }
 
                 await performDemoTap($tapPulse)
                 guard !Task.isCancelled else { break }
 
-                withAnimation(.easeInOut(duration: 0.28)) {
-                    expandsSparse = true
-                }
-                try? await Task.sleep(nanoseconds: 1_250_000_000)
-                guard !Task.isCancelled else { break }
-
-                // 退回全景，鼠标滑向真实 HomeNAS (SMB) 标签点击切换
+                // 打开全范围删除确认卡片（缓存默认勾选，同名独立 CLI 默认不勾选可见）
                 withAnimation(WhatsNewStageMotion.focus) {
                     focusZoom = 1.0
                     focusAnchor = .center
-                    pointerTarget = "overview-drive-HomeNAS"
+                    phase = .reviewSheet
+                    pointerTarget = "idle"
+                }
+                try? await Task.sleep(nanoseconds: 820_000_000)
+                guard !Task.isCancelled else { break }
+
+                withAnimation(WhatsNewStageMotion.glide) {
+                    pointerTarget = "disposal-confirm-btn"
+                }
+                try? await Task.sleep(nanoseconds: 520_000_000)
+                guard !Task.isCancelled else { break }
+
+                await performDemoTap($tapPulse)
+                guard !Task.isCancelled else { break }
+
+                // 两阶段进度执行
+                withAnimation(.easeInOut(duration: 0.24)) {
+                    phase = .executing
+                    pointerTarget = "idle"
+                }
+                withAnimation(.easeInOut(duration: 0.85)) {
+                    progressFraction = 1.0
+                }
+                try? await Task.sleep(nanoseconds: 920_000_000)
+                guard !Task.isCancelled else { break }
+
+                // 手动关闭的完成结果态
+                withAnimation(.easeInOut(duration: 0.25)) {
+                    phase = .completed
+                }
+                try? await Task.sleep(nanoseconds: 1_550_000_000)
+            }
+        }
+    }
+
+    private var appRowBackdrop: some View {
+        ZStack(alignment: .topLeading) {
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    Image(nsImage: WhatsNewSystemIcons.appBundle)
+                        .resizable()
+                        .frame(width: 30, height: 30)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: "OpenCode.app")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text(verbatim: "/Volumes/WorkSSD/AppPorts/OpenCode.app")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
+                    Text("已链接".localized)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.green)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2.5)
+                        .background(Color.green.opacity(0.12), in: Capsule())
+                    Text(verbatim: "1.42 GB")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(Color.accentColor.opacity(0.10))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                Spacer(minLength: 0)
+            }
+            .padding(10)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(BoundaryConsensusStyle.cardBorder, lineWidth: 1)
+            )
+
+            WhatsNewContextMenuPanel {
+                Text("在 Finder 中显示".localized)
+                    .font(.system(size: 12))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                Text("查看此应用数据…".localized)
+                    .font(.system(size: 12))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                Divider().padding(.vertical, 2)
+                Text("删除应用及入口…".localized)
+                    .font(.system(size: 12, weight: highlightDeleteMenu ? .semibold : .medium))
+                    .foregroundStyle(highlightDeleteMenu ? Color.white : Color.red)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(highlightDeleteMenu ? Color.red : Color.clear)
+                    )
+                    .demoPointerTarget("disposal-menu-delete")
+            }
+            .frame(width: 210)
+            .offset(x: 278, y: 54)
+        }
+    }
+
+    private var disposalSheetCard: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 10) {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(
+                        (effectivePhase == .completed ? Color.green : BoundaryConsensusStyle.mutedSlateBlue)
+                            .opacity(0.14)
+                    )
+                    .frame(width: 34, height: 34)
+                    .overlay {
+                        Image(systemName: effectivePhase == .completed ? "checkmark.circle.fill" : "trash")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(effectivePhase == .completed ? Color.green : BoundaryConsensusStyle.mutedSlateBlue)
+                    }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(sheetHeaderTitle)
+                            .font(.system(size: 14, weight: .semibold))
+                        if effectivePhase == .reviewSheet {
+                            Text("已链接".localized)
+                                .font(.system(size: 10.5, weight: .medium))
+                                .foregroundStyle(.green)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1.5)
+                                .background(Color.green.opacity(0.12), in: Capsule())
+                        }
+                    }
+                    Text(verbatim: "/Volumes/WorkSSD/AppPorts/OpenCode.app")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 8)
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 11)
+
+            Divider()
+
+            if effectivePhase == .reviewSheet {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("缓存与自有数据（默认勾选）".localized)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+
+                    remnantRow(checked: true, path: "~/Library/Caches/ai.opencode.desktop", note: nil, size: "380 MB")
+                    remnantRow(checked: true, path: "~/Library/Application Support/ai.opencode", note: nil, size: "124 MB")
+
+                    Text("个人数据与工具目录（默认保留，按需勾选）".localized)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 2)
+
+                    remnantRow(
+                        checked: false,
+                        path: "~/.opencode",
+                        note: "可能与同名终端 CLI 共用，按需手动勾选".localized,
+                        size: "42 MB"
+                    )
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+            } else {
+                VStack(alignment: .leading, spacing: 10) {
+                    if effectivePhase == .executing {
+                        ProgressView(value: progressFraction, total: 1.0)
+                            .progressViewStyle(.linear)
+                    } else {
+                        HStack(spacing: 8) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 14))
+                                .foregroundStyle(.green)
+                            Text(String(format: "已将 %lld 项移入废纸篓（约 %@）".localized, Int64(4), "1.92 GB"))
+                                .font(.system(size: 12.5, weight: .semibold))
+                                .foregroundStyle(.primary)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Color.green.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+
+                    VStack(spacing: 6) {
+                        executionProgressRow(title: "OpenCode.app", size: "1.42 GB", done: effectivePhase == .completed || progressFraction > 0.35)
+                        executionProgressRow(title: "~/Library/Caches/ai.opencode.desktop", size: "380 MB", done: effectivePhase == .completed || progressFraction > 0.65)
+                        executionProgressRow(title: "~/Library/Application Support/ai.opencode", size: "124 MB", done: effectivePhase == .completed || progressFraction > 0.90)
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+            }
+
+            Divider()
+
+            HStack {
+                Spacer(minLength: 0)
+                if effectivePhase == .reviewSheet {
+                    Text(String(format: "移入废纸篓（共 %lld 项，约 %@）".localized, Int64(4), "1.92 GB"))
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 5.5)
+                        .background(Color.red, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                        .demoPointerTarget("disposal-confirm-btn")
+                } else if effectivePhase == .completed {
+                    Text("完成".localized)
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 5.5)
+                        .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                } else {
+                    Text("正在删除应用及入口…".localized)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 9)
+        }
+        .frame(width: 496)
+    }
+
+    private var sheetHeaderTitle: String {
+        switch effectivePhase {
+        case .contextMenu, .reviewSheet:
+            return "删除应用及入口".localized
+        case .executing:
+            return "正在删除应用及入口…".localized
+        case .completed:
+            return "已移入废纸篓".localized
+        }
+    }
+
+    private func remnantRow(checked: Bool, path: String, note: String?, size: String) -> some View {
+        HStack(alignment: .center, spacing: 8) {
+            Image(systemName: checked ? "checkmark.square.fill" : "square")
+                .font(.system(size: 13))
+                .foregroundStyle(checked ? Color.accentColor : Color.secondary)
+            VStack(alignment: .leading, spacing: 1.5) {
+                Text(verbatim: path)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                if let note {
+                    Text(note)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.orange)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 8)
+            Text(verbatim: size)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+    }
+
+    private func executionProgressRow(title: String, size: String, done: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: done ? "checkmark.circle.fill" : "circle.dashed")
+                .font(.system(size: 12.5))
+                .foregroundStyle(done ? Color.green : Color.secondary)
+            Text(verbatim: title)
+                .font(.system(size: 11.5))
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            Text(verbatim: size)
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+    }
+}
+
+// MARK: - 舞台 3：多块外置盘间跨盘直迁（Beta）
+
+@MainActor
+private struct CrossDriveTransferStage: View {
+    private enum Phase {
+        case contextMenu
+        case targetPicker
+        case relocated
+    }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @StateObject private var sandbox = WhatsNewDemoSandbox()
+    @State private var phase: Phase = .contextMenu
+    @State private var highlightMenu = false
+    @State private var pickerChoiceID: String?
+    @State private var focusZoom: CGFloat = 1.0
+    @State private var focusAnchor: UnitPoint = .center
+    @State private var pointerTarget = "cross-drive-menu-btn"
+    @State private var tapPulse = false
+
+    private var effectivePhase: Phase {
+        reduceMotion ? .targetPicker : phase
+    }
+
+    private var effectivePickerChoiceID: String {
+        reduceMotion ? sandbox.mediaDrive.id : (pickerChoiceID ?? sandbox.officeDrive.id)
+    }
+
+    var body: some View {
+        ZStack {
+            WhatsNewRealCardStage(
+                virtualWidth: 580,
+                fixedVirtualHeight: 264,
+                focusZoom: reduceMotion ? 1.0 : focusZoom,
+                focusAnchor: focusAnchor
+            ) {
+                sourceItemBackdrop
+                    .padding(16)
+            }
+            .scaleEffect(effectivePhase == .contextMenu ? 1.0 : 0.94)
+            .opacity(effectivePhase == .contextMenu ? 1.0 : 0.22)
+
+            if effectivePhase == .targetPicker {
+                WhatsNewModalBackdropCard {
+                    MigrationTargetDrivePickerSheet(
+                        title: "迁往另一块外置盘…".localized,
+                        badge: "BETA",
+                        subtitle: "Final Cut Pro.app · WorkSSD\n"
+                            + "直接复制到新盘。校验并切换入口后，清理旧盘副本。".localized,
+                        activeDriveURL: nil,
+                        requireNonEncryptedForVolume: false,
+                        confirmTitle: "迁移".localized,
+                        preloadedOptions: sandbox.crossDriveTargetOptions,
+                        forcedSelectedDriveID: effectivePickerChoiceID,
+                        onCancel: {},
+                        onConfirm: { _ in }
+                    )
+                }
+                .transition(.scale(scale: 0.93).combined(with: .opacity))
+            } else if effectivePhase == .relocated {
+                WhatsNewModalBackdropCard {
+                    relocatedSummaryCard
+                }
+                .transition(.scale(scale: 0.94).combined(with: .opacity))
+            }
+        }
+        .demoPointerOverlay(
+            enabled: !reduceMotion,
+            targetID: pointerTarget,
+            isTapping: tapPulse,
+            fallbackPoint: { size in CGPoint(x: size.width * 0.54, y: size.height * 0.52) }
+        )
+        .accessibilityHidden(true)
+        .task {
+            guard !reduceMotion else { return }
+            while !Task.isCancelled {
+                tapPulse = false
+                highlightMenu = false
+                pickerChoiceID = sandbox.officeDrive.id
+                withAnimation(WhatsNewStageMotion.focus) {
+                    phase = .contextMenu
+                    focusZoom = 1.0
+                    focusAnchor = .center
+                    pointerTarget = "cross-drive-menu-btn"
+                }
+                try? await Task.sleep(nanoseconds: 520_000_000)
+                guard !Task.isCancelled else { break }
+
+                withAnimation(WhatsNewStageMotion.glide) {
+                    highlightMenu = true
+                    focusZoom = 1.12
+                    focusAnchor = .trailing
+                }
+                try? await Task.sleep(nanoseconds: 460_000_000)
+                guard !Task.isCancelled else { break }
+
+                await performDemoTap($tapPulse)
+                guard !Task.isCancelled else { break }
+
+                // 打开真实跨盘目标选择弹窗（含 BETA 徽章）
+                withAnimation(WhatsNewStageMotion.focus) {
+                    focusZoom = 1.0
+                    focusAnchor = .center
+                    phase = .targetPicker
+                    pointerTarget = "picker-drive-MediaSSD"
                 }
                 try? await Task.sleep(nanoseconds: 560_000_000)
                 guard !Task.isCancelled else { break }
@@ -1575,216 +1579,319 @@ private struct DualEngineSparseBundleStage: View {
                 await performDemoTap($tapPulse)
                 guard !Task.isCancelled else { break }
 
-                withAnimation(.easeInOut(duration: 0.25)) {
-                    activeURL = WhatsNewDemoSandbox.nasURL
-                    expandsSparse = false
-                    sandbox.applySparseDriveSnapshot(isNetworkShare: true, sparseCategoryOnly: true)
+                withAnimation(.easeInOut(duration: 0.22)) {
+                    pickerChoiceID = sandbox.mediaDrive.id
                 }
-                try? await Task.sleep(nanoseconds: 1_100_000_000)
+                try? await Task.sleep(nanoseconds: 340_000_000)
+                guard !Task.isCancelled else { break }
+
+                withAnimation(WhatsNewStageMotion.glide) {
+                    pointerTarget = "picker-confirm-btn"
+                }
+                try? await Task.sleep(nanoseconds: 480_000_000)
+                guard !Task.isCancelled else { break }
+
+                await performDemoTap($tapPulse)
+                guard !Task.isCancelled else { break }
+
+                // 展示盘 A → 盘 B 直迁切换完成状态
+                withAnimation(WhatsNewStageMotion.focus) {
+                    phase = .relocated
+                    pointerTarget = "idle"
+                }
+                try? await Task.sleep(nanoseconds: 1_550_000_000)
             }
         }
     }
+
+    private var sourceItemBackdrop: some View {
+        ZStack(alignment: .topLeading) {
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    Image(nsImage: WhatsNewSystemIcons.appBundle)
+                        .resizable()
+                        .frame(width: 30, height: 30)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(verbatim: "Final Cut Pro.app")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text(verbatim: "WorkSSD · APFS")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 8)
+                    Text("已链接".localized)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.green)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 2.5)
+                        .background(Color.green.opacity(0.12), in: Capsule())
+                    Text(verbatim: "6.8 GB")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(Color.accentColor.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+
+                Spacer(minLength: 0)
+            }
+            .padding(10)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 11, style: .continuous)
+                    .strokeBorder(BoundaryConsensusStyle.cardBorder, lineWidth: 1)
+            )
+
+            WhatsNewContextMenuPanel {
+                Text("打开应用".localized)
+                    .font(.system(size: 12))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                Text("迁往另一块外置盘…".localized + " (Beta)")
+                    .font(.system(size: 12, weight: highlightMenu ? .semibold : .medium))
+                    .foregroundStyle(highlightMenu ? Color.white : Color.primary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .fill(highlightMenu ? Color.accentColor : Color.clear)
+                    )
+                    .demoPointerTarget("cross-drive-menu-btn")
+                Divider().padding(.vertical, 2)
+                Text("在 Finder 中显示".localized)
+                    .font(.system(size: 12))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+            }
+            .frame(width: 244)
+            .offset(x: 244, y: 54)
+        }
+    }
+
+    private var relocatedSummaryCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 8) {
+                Image(systemName: "checkmark.circle.fill")
+                    .font(.system(size: 16))
+                    .foregroundStyle(.green)
+                Text(verbatim: "Final Cut Pro.app")
+                    .font(.system(size: 14.5, weight: .semibold))
+                AppInlineBadge(text: "BETA")
+                Spacer(minLength: 0)
+                Text("已链接".localized)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.green)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 2.5)
+                    .background(Color.green.opacity(0.12), in: Capsule())
+            }
+
+            HStack(spacing: 12) {
+                driveChip(name: "WorkSSD", format: "APFS", active: false)
+                Image(systemName: "arrow.right")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                driveChip(name: "MediaSSD", format: "exFAT", active: true)
+            }
+
+            Text("直接复制到新盘。校验并切换入口后，清理旧盘副本。".localized)
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+        }
+        .padding(18)
+        .frame(width: 440)
+    }
+
+    private func driveChip(name: String, format: String, active: Bool) -> some View {
+        HStack(spacing: 7) {
+            Image(systemName: "externaldrive.fill")
+                .font(.system(size: 13))
+                .foregroundStyle(active ? Color.accentColor : Color.secondary)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: name)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(active ? Color.primary : Color.secondary)
+                Text(verbatim: format)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(active ? Color.accentColor.opacity(0.10) : Color.primary.opacity(0.04))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(active ? Color.accentColor.opacity(0.45) : Color.primary.opacity(0.08), lineWidth: 1)
+        )
+    }
 }
 
-// MARK: - 舞台 5：真实使用中/安全拔盘弹窗/接回中状态条 + 外层未裁切系统通知横幅
+// MARK: - 舞台 4：总览「废弃外置缓存」识别与一键清理
 
 @MainActor
-private struct PlugUnplugLifecycleStage: View {
+private struct DetachedCacheCleanupStage: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @StateObject private var sandbox = WhatsNewDemoSandbox()
-    /// 0: 在线使用中；1: 点击安全拔盘弹出真实优雅退出确认 Sheet；2: 重插盘接回中 + 通知；3: 接回完成
-    @State private var phase = 0
+    @State private var isCleaned = false
     @State private var focusZoom: CGFloat = 1.0
     @State private var focusAnchor: UnitPoint = .center
     @State private var pointerTarget = "idle"
     @State private var tapPulse = false
 
-    private var effectivePhase: Int {
-        reduceMotion ? 3 : phase
+    private var effectiveCleaned: Bool {
+        reduceMotion ? false : isCleaned
     }
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
-            WhatsNewRealCardStage(
-                virtualWidth: 620,
-                focusZoom: reduceMotion ? 1.0 : focusZoom,
-                focusAnchor: focusAnchor,
-                offsetY: effectivePhase >= 2 ? 22 : 0
-            ) {
-                OverviewDashboardView(
-                    externalDriveURL: WhatsNewDemoSandbox.workURL,
-                    externalApps: [],
-                    onSelectExternalDrive: {},
-                    onOpenAppsTab: {},
-                    onOpenSettingsTab: {},
-                    onRemountLibraryImage: {},
-                    onRefreshAll: {},
-                    model: sandbox.model,
-                    diskEjection: sandbox.ejection,
-                    driveRegistry: sandbox.registry,
-                    skipAutoRefresh: true,
-                    hidePermissionReminder: true,
-                    demoSlice: .externalStorage(showCapacity: false, showSpeed: false)
-                )
-            }
-            .scaleEffect(effectivePhase == 1 ? 0.94 : 1.0)
-            .opacity(effectivePhase == 1 ? 0.24 : 1.0)
-
-            if effectivePhase == 1 {
-                WhatsNewModalBackdropCard {
-                    EjectGracefulQuitConfirmationSheet(
-                        apps: WhatsNewDemoSandbox.sampleActiveApps(),
-                        isSubmitting: false,
-                        onCancel: {},
-                        onConfirm: {}
-                    )
-                }
-                .transition(.scale(scale: 0.93).combined(with: .opacity))
-            }
-
-            if effectivePhase >= 2 {
-                HStack(spacing: 9) {
-                    AppPortsBrandIconView()
-                        .frame(width: 28, height: 28)
-
-                    VStack(alignment: .leading, spacing: 1.5) {
-                        Text(effectivePhase == 2 ? "正在接回外置数据".localized : "外置数据已接回".localized)
-                            .font(.system(size: 11.5, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .lineLimit(1)
-
-                        Text(verbatim: "WorkSSD · 3/3")
-                            .font(.system(size: 10))
+        WhatsNewRealCardStage(
+            virtualWidth: 590,
+            focusZoom: reduceMotion ? 1.0 : focusZoom,
+            focusAnchor: focusAnchor
+        ) {
+            AppSettingsGroup(title: "废弃外置缓存".localized) {
+                HStack(spacing: 10) {
+                    if !effectiveCleaned {
+                        Text(verbatim: "3 · 2.48 GB")
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.secondary)
                             .monospacedDigit()
-                    }
 
-                    Spacer(minLength: 0)
-
-                    if effectivePhase == 3 {
-                        Image(systemName: "checkmark.circle.fill")
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(BoundaryConsensusStyle.mutedTeal)
+                        Text("移到废纸篓".localized)
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 4)
+                            .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                            .demoPointerTarget("detached-trash-btn")
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .frame(width: 242)
-                .background(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .fill(Color(nsColor: .windowBackgroundColor))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 11, style: .continuous)
-                        .strokeBorder(BoundaryConsensusStyle.cardBorder, lineWidth: 1)
-                )
-                .shadow(color: .black.opacity(0.14), radius: 10, x: 0, y: 4)
-                .padding(.top, 10)
-                .padding(.trailing, 12)
-                .transition(.move(edge: .trailing).combined(with: .opacity))
+            } content: {
+                VStack(alignment: .leading, spacing: 0) {
+                    if !effectiveCleaned {
+                        Text("本地入口已被清理或重建，可安全移到废纸篓释放空间。".localized)
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                            .padding(.vertical, 9)
+
+                        Divider()
+                        detachedCacheRow(
+                            name: "com.microsoft.VSCode",
+                            typeTitle: DataDirType.caches.localizedTitle,
+                            drive: "WorkSSD",
+                            size: "1.32 GB"
+                        )
+                        Divider()
+                        detachedCacheRow(
+                            name: "com.google.Chrome",
+                            typeTitle: DataDirType.caches.localizedTitle,
+                            drive: "WorkSSD",
+                            size: "860 MB"
+                        )
+                        Divider()
+                        detachedCacheRow(
+                            name: "com.tencent.xinWeChat",
+                            typeTitle: DataDirType.logs.localizedTitle,
+                            drive: "WorkSSD",
+                            size: "300 MB"
+                        )
+                    } else {
+                        HStack(spacing: 8) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 14))
+                                .foregroundStyle(.green)
+                            Text(String(format: "已将 %lld 项移入废纸篓（约 %@）".localized, Int64(3), "2.48 GB"))
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(.primary)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+                        .padding(.vertical, 14)
+                    }
+                }
             }
+            .padding(16)
         }
         .demoPointerOverlay(
-            enabled: !reduceMotion && effectivePhase <= 1,
+            enabled: !reduceMotion,
             targetID: pointerTarget,
             isTapping: tapPulse,
-            fallbackPoint: { size in CGPoint(x: size.width * 0.30, y: size.height * 0.62) }
+            fallbackPoint: { size in CGPoint(x: size.width * 0.36, y: size.height * 0.56) }
         )
         .accessibilityHidden(true)
-        .onAppear {
-            if reduceMotion {
-                sandbox.applyWorkAPFSSnapshot(
-                    reconnectNotice: OverviewDashboardModel.ReconnectNotice(
-                        text: "已全部接回（共 %d 项）".localizedFormat(3),
-                        isPartial: false
-                    )
-                )
-            } else {
-                sandbox.applyWorkAPFSSnapshot(
-                    activeApps: WhatsNewDemoSandbox.sampleActiveApps()
-                )
-            }
-        }
         .task {
             guard !reduceMotion else { return }
             while !Task.isCancelled {
-                // Phase 0：真实「使用中」叠加应用图标簇，鼠标滑向「安全拔盘」并微放大聚焦
-                sandbox.applyWorkAPFSSnapshot(activeApps: WhatsNewDemoSandbox.sampleActiveApps())
-                pointerTarget = "idle"
                 tapPulse = false
                 withAnimation(WhatsNewStageMotion.focus) {
-                    phase = 0
+                    isCleaned = false
                     focusZoom = 1.0
                     focusAnchor = .center
+                    pointerTarget = "idle"
                 }
                 try? await Task.sleep(nanoseconds: 850_000_000)
                 guard !Task.isCancelled else { break }
 
                 withAnimation(WhatsNewStageMotion.glide) {
-                    pointerTarget = "overview-eject-btn"
-                    focusZoom = 1.14
+                    pointerTarget = "detached-trash-btn"
+                    focusZoom = 1.15
                     focusAnchor = .topTrailing
                 }
-                try? await Task.sleep(nanoseconds: 560_000_000)
+                try? await Task.sleep(nanoseconds: 580_000_000)
                 guard !Task.isCancelled else { break }
 
                 await performDemoTap($tapPulse)
                 guard !Task.isCancelled else { break }
 
-                // Phase 1：弹出真实 EjectGracefulQuitConfirmationSheet，鼠标滑向「退出应用并拔盘」
                 withAnimation(WhatsNewStageMotion.focus) {
-                    phase = 1
+                    isCleaned = true
                     focusZoom = 1.0
                     focusAnchor = .center
+                    pointerTarget = "idle"
                 }
-                try? await Task.sleep(nanoseconds: 420_000_000)
-                guard !Task.isCancelled else { break }
-
-                withAnimation(WhatsNewStageMotion.glide) {
-                    pointerTarget = "eject-confirm-btn"
-                }
-                try? await Task.sleep(nanoseconds: 540_000_000)
-                guard !Task.isCancelled else { break }
-
-                await performDemoTap($tapPulse)
-                guard !Task.isCancelled else { break }
-
-                // Phase 2：重插盘进入真实「接回中」黄色呼吸状态条 + 外层未裁切系统通知横幅
-                sandbox.applyWorkAPFSSnapshot(
-                    reconnectProgress: OverviewDashboardModel.ReconnectProgress(
-                        mountedCount: 1,
-                        totalCount: 3,
-                        volumes: WhatsNewDemoSandbox.sampleReconnectVolumes(mountedCount: 1),
-                        currentMountingName: "WeChat"
-                    )
-                )
-                withAnimation(WhatsNewStageMotion.focus) {
-                    phase = 2
-                    focusZoom = 1.0
-                    focusAnchor = .center
-                }
-                try? await Task.sleep(nanoseconds: 750_000_000)
-                guard !Task.isCancelled else { break }
-
-                sandbox.applyWorkAPFSSnapshot(
-                    reconnectProgress: OverviewDashboardModel.ReconnectProgress(
-                        mountedCount: 3,
-                        totalCount: 3,
-                        volumes: WhatsNewDemoSandbox.sampleReconnectVolumes(mountedCount: 3),
-                        currentMountingName: nil
-                    )
-                )
-                try? await Task.sleep(nanoseconds: 650_000_000)
-                guard !Task.isCancelled else { break }
-
-                // Phase 3：全部接回，展示真实「正常在线」与完成通知横幅
-                sandbox.applyWorkAPFSSnapshot()
-                withAnimation(WhatsNewStageMotion.focus) {
-                    phase = 3
-                }
-                try? await Task.sleep(nanoseconds: 1_550_000_000)
+                try? await Task.sleep(nanoseconds: 1_650_000_000)
             }
         }
+    }
+
+    private func detachedCacheRow(name: String, typeTitle: String, drive: String, size: String) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            Image(systemName: "checkmark.square.fill")
+                .font(.system(size: 13.5))
+                .foregroundStyle(Color.accentColor)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(verbatim: name)
+                        .font(.system(size: 12.5, weight: .medium))
+                        .lineLimit(1)
+                    Text(typeTitle)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(Color.primary.opacity(0.06), in: Capsule())
+                }
+                Text(verbatim: drive)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 8)
+
+            Text(verbatim: size)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+        }
+        .padding(.horizontal, AppSettingsStyle.rowHorizontalPadding)
+        .padding(.vertical, 8)
     }
 }
 
