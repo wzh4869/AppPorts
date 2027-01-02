@@ -101,8 +101,8 @@ struct SparseBundleCommandSet: Sendable {
 
     /// `fsck_apfs` opens its argument literally, so a bare identifier fails
     /// with ENOENT. `diskutil` accepts both forms.
-    static func readOnlyFsckArguments(device: String) -> [String] {
-        ["-n", device.hasPrefix("/") ? device : "/dev/" + device]
+    static func readOnlyFsckArguments(device: String, live: Bool = false) -> [String] {
+        ["-n"] + (live ? ["-l"] : []) + [device.hasPrefix("/") ? device : "/dev/" + device]
     }
 
     // MARK: - Credentials
