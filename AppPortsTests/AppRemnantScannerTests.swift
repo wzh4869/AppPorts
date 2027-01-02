@@ -311,7 +311,7 @@ final class AppRemnantScannerTests: XCTestCase {
     // MARK: - Product Rules, Hard Protections & Holdbacks
 
     func testProductRulesIndependentCLIProtectionAndHoldbacks() async throws {
-        // Claude Desktop must collect Claude-3p, never ~/.claude CLI dir
+        // Claude Desktop collects Claude-3p and surfaces ~/.claude as an unselected CLI-shared holdback
         let claudeURL = try createBundle(at: extLib.appendingPathComponent("Claude.app"), bundleID: "com.anthropic.claudefordesktop")
         let claudeCLI = try touchDir(home.appendingPathComponent(".claude"), markerFile: "cfg")
         let claude3p = try touchDir(home.appendingPathComponent("Library/Application Support/Claude-3p"), markerFile: "data")
@@ -325,11 +325,37 @@ final class AppRemnantScannerTests: XCTestCase {
             externalDisposal: try ExternalAppDisposal.prepare(claudeItem, library: extLib, localApps: localApps)
         )
         let claudePaths = Dictionary(uniqueKeysWithValues: claudePlan.candidates.map { ($0.id, $0) })
-        XCTAssertNil(claudePaths[claudeCLI.standardizedFileURL.path])
+        let claudeCLICandidate = try XCTUnwrap(claudePaths[claudeCLI.standardizedFileURL.path])
+        XCTAssertEqual(claudeCLICandidate.selectionPolicy, .unselectedHoldback)
+        XCTAssertEqual(claudeCLICandidate.section, .personalHoldback)
+        XCTAssertEqual(claudeCLICandidate.detailNote, "可能与同名终端 CLI 共用，按需手动勾选".localized)
         XCTAssertNil(claudePaths[steam.standardizedFileURL.path])
         XCTAssertNil(claudePaths[edrDarwin.standardizedFileURL.path])
         XCTAssertEqual(claudePaths[claude3p.standardizedFileURL.path]?.selectionPolicy, .unselectedHoldback)
         XCTAssertEqual(claudePaths[claude3pLog.standardizedFileURL.path]?.selectionPolicy, .preselected)
+
+        // OpenCode Desktop surfaces ~/.opencode and XDG config/cache/share/state dirs as unselected CLI-shared holdbacks
+        let opencodeURL = try createBundle(at: extLib.appendingPathComponent("OpenCode.app"), bundleID: "ai.opencode.desktop")
+        let opencodeDot = try touchDir(home.appendingPathComponent(".opencode"), markerFile: "bin")
+        let opencodeConfig = try touchDir(home.appendingPathComponent(".config/opencode"), markerFile: "config.json")
+        let opencodeCache = try touchDir(home.appendingPathComponent(".cache/opencode"), markerFile: "cache")
+        let opencodeShare = try touchDir(home.appendingPathComponent(".local/share/opencode"), markerFile: "storage")
+        let opencodeState = try touchDir(home.appendingPathComponent(".local/state/opencode"), markerFile: "state")
+        let opencodePlainHomeDir = try touchDir(home.appendingPathComponent("opencode"), markerFile: "user-project")
+        let opencodeItem = AppItem(name: "OpenCode.app", path: opencodeURL, status: AppStatus.unlinked)
+        let opencodePlan = await makeScanner().scan(
+            for: opencodeItem,
+            externalDisposal: try ExternalAppDisposal.prepare(opencodeItem, library: extLib, localApps: localApps)
+        )
+        let opencodePaths = Dictionary(uniqueKeysWithValues: opencodePlan.candidates.map { ($0.id, $0) })
+        for expected in [opencodeDot, opencodeConfig, opencodeCache, opencodeShare, opencodeState] {
+            let cand = try XCTUnwrap(opencodePaths[expected.standardizedFileURL.path], "Expected \(expected.path)")
+            XCTAssertEqual(cand.selectionPolicy, .unselectedHoldback, expected.path)
+            XCTAssertEqual(cand.section, .personalHoldback, expected.path)
+            XCTAssertEqual(cand.detailNote, "可能与同名终端 CLI 共用，按需手动勾选".localized, expected.path)
+        }
+        // Regular non-dot folder ~/opencode must never be scanned as a CLI dotfolder
+        XCTAssertNil(opencodePaths[opencodePlainHomeDir.standardizedFileURL.path])
 
         // Chrome browser profile & Spotify cache must stay unselected holdback
         let chromeURL = try createBundle(at: extLib.appendingPathComponent("Google Chrome.app"), bundleID: "com.google.Chrome")
@@ -411,6 +437,46 @@ final class AppRemnantScannerTests: XCTestCase {
         }
         XCTAssertNil(siblingPlan.candidates.first { $0.id == sharedDir.standardizedFileURL.path })
         XCTAssertNotNil(siblingPlan.candidates.first { $0.id == nightlyCache.standardizedFileURL.path })
+    }
+
+    func testChannelExactBundleDirectoryPreselectsOnlyWithoutFamilySiblingOrBrowserHoldback() async throws {
+        // Without a family sibling, Application Support/<bundleID>.<channel> (e.g. com.qodercn.app.stable) is preselected.
+        let qoderCN = try createBundle(at: extLib.appendingPathComponent("Qoder CN.app"), bundleID: "com.qodercn.app")
+        let stableDir = try touchDir(home.appendingPathComponent("Library/Application Support/com.qodercn.app.stable"), markerFile: "db")
+        let qoderItem = AppItem(name: "Qoder CN.app", path: qoderCN, status: AppStatus.unlinked)
+
+        let soloPlan = await makeScanner().scan(
+            for: qoderItem,
+            externalDisposal: try ExternalAppDisposal.prepare(qoderItem, library: extLib, localApps: localApps)
+        )
+        let soloCandidate = try XCTUnwrap(soloPlan.candidates.first { $0.id == stableDir.standardizedFileURL.path })
+        XCTAssertEqual(soloCandidate.selectionPolicy, .preselected)
+        XCTAssertEqual(soloCandidate.section, .safeAuto)
+
+        // With a surviving family sibling (Qoder CN Beta.app), keep it as unselected holdback.
+        try createBundle(at: localApps.appendingPathComponent("Qoder CN Beta.app"), bundleID: "com.qodercn.app.beta")
+        let siblingPlan = await makeScanner().scan(
+            for: qoderItem,
+            externalDisposal: try ExternalAppDisposal.prepare(qoderItem, library: extLib, localApps: localApps)
+        )
+        guard case .familySiblingInstalled = siblingPlan.survivingCopy else {
+            return XCTFail("Expected familySiblingInstalled guard when Qoder CN Beta survives")
+        }
+        let siblingCandidate = try XCTUnwrap(siblingPlan.candidates.first { $0.id == stableDir.standardizedFileURL.path })
+        XCTAssertEqual(siblingCandidate.selectionPolicy, .unselectedHoldback)
+        XCTAssertEqual(siblingCandidate.section, .personalHoldback)
+
+        // Browser holdback bundle IDs stay unselected even for <bundleID>.<channel>.
+        let arcApp = try createBundle(at: extLib.appendingPathComponent("Arc.app"), bundleID: "company.thebrowser.browser")
+        let arcStableDir = try touchDir(home.appendingPathComponent("Library/Application Support/company.thebrowser.browser.stable"), markerFile: "profile")
+        let arcItem = AppItem(name: "Arc.app", path: arcApp, status: AppStatus.unlinked)
+        let arcPlan = await makeScanner().scan(
+            for: arcItem,
+            externalDisposal: try ExternalAppDisposal.prepare(arcItem, library: extLib, localApps: localApps)
+        )
+        let arcCandidate = try XCTUnwrap(arcPlan.candidates.first { $0.id == arcStableDir.standardizedFileURL.path })
+        XCTAssertEqual(arcCandidate.selectionPolicy, .unselectedHoldback)
+        XCTAssertEqual(arcCandidate.section, .personalHoldback)
     }
 
     func testManagedSymlinkPairsExternalTargetAndMultiAppFolderSkipsScan() async throws {

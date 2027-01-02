@@ -255,13 +255,19 @@ enum AppRemnantRules {
         let path = normalizedLowerPath(url)
         guard let slash = path.lastIndex(of: "/") else { return false }
         let parent = String(path[..<slash])
-        var leaf = String(path[path.index(after: slash)...])
+        let rawLeaf = String(path[path.index(after: slash)...])
+        if parent == home {
+            guard rawLeaf.hasPrefix(".") else { return false }
+            let name = String(rawLeaf.dropFirst())
+            return independentCLINames.contains(name)
+        }
+        var leaf = rawLeaf
         if leaf.hasPrefix(".") { leaf.removeFirst() }
         guard independentCLINames.contains(leaf) else { return false }
         return [
-            home,
             "\(home)/.config",
             "\(home)/.local/share",
+            "\(home)/.local/state",
             "\(home)/.cache"
         ].contains(parent)
     }
@@ -311,8 +317,6 @@ enum AppRemnantRules {
         let steamRoot = "\(home)/library/application support/steam"
         if path == steamRoot || path.hasPrefix(steamRoot + "/") { return true }
 
-        if isIndependentCLIDotPath(url, homeDir: homeDir) { return true }
-
         // E5RT compiled model caches
         if path.hasSuffix("/com.apple.e5rt.e5bundlecache") { return true }
         var isDir: ObjCBool = false
@@ -333,6 +337,8 @@ enum AppRemnantRules {
     }
 
     static func isHoldbackPersonalPath(_ url: URL, homeDir: URL) -> Bool {
+        if isIndependentCLIDotPath(url, homeDir: homeDir) { return true }
+
         let path = normalizedLowerPath(url)
         let home = normalizedLowerPath(homeDir)
 
@@ -355,7 +361,8 @@ enum AppRemnantRules {
                 "\(home)/library/httpstorages/\(browser)",
                 "\(home)/library/cookies/\(browser).binarycookies"
             ]
-            if roots.contains(where: { path == $0 || path.hasPrefix($0 + "/") }) {
+            if roots.contains(where: { path == $0 || path.hasPrefix($0 + "/") })
+                || path.hasPrefix("\(home)/library/application support/\(browser).") {
                 return true
             }
         }

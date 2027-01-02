@@ -312,9 +312,11 @@ final class AppRemnantMoleComparisonTests: XCTestCase {
             let summary = "[\(fixture.label)] mole=\(mole.discovered.count) appPorts=\(appPortsDiscovered.count) overlap=\(overlap.count) selAgree=\(selAgree)/\(overlap.count) moleOnly=\(moleOnly) appPortsOnly=\(appPortsOnly)"
             reportLines.append(summary)
 
-            // Guard core parity: Claude CLI must stay excluded by both; Zed shared dir must stay excluded by both.
+            // Guard core safety: Claude CLI dir must never be preselected (AppPorts surfaces it as opt-in holdback);
+            // Zed shared dir must stay excluded by both.
             if fixture.bundleID == "com.anthropic.claudefordesktop" {
-                XCTAssertFalse(appPortsDiscovered.contains("~/.claude"))
+                XCTAssertTrue(appPortsDiscovered.contains("~/.claude"))
+                XCTAssertFalse(appPortsPreselected.contains("~/.claude"))
                 XCTAssertFalse(mole.discovered.contains("~/.claude"))
             }
             if fixture.bundleID == "dev.zed.Zed-Nightly" {

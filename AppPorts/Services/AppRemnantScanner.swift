@@ -447,7 +447,7 @@ struct AppRemnantScanner: Sendable {
         }
 
         var rawHits: [RawHit] = []
-        rawHits.append(contentsOf: discoverUserLibraryDirectories(identity: identity))
+        rawHits.append(contentsOf: discoverUserLibraryDirectories(identity: identity, familySiblingExists: familySiblingExists))
         rawHits.append(contentsOf: discoverContainers(identity: identity))
         rawHits.append(contentsOf: discoverUserFilesAndFrameworkLeaves(identity: identity))
         rawHits.append(contentsOf: discoverDarwinCaches(identity: identity))
@@ -554,7 +554,7 @@ struct AppRemnantScanner: Sendable {
         env.homeDir.appendingPathComponent("Library", isDirectory: true)
     }
 
-    private func discoverUserLibraryDirectories(identity: AppRemnantIdentity) -> [RawHit] {
+    private func discoverUserLibraryDirectories(identity: AppRemnantIdentity, familySiblingExists: Bool) -> [RawHit] {
         let configs: [(String, AppRemnantCandidate.Category)] = [
             ("Application Support", .appIdentifierData),
             ("Preferences", .preferencesAndState),
@@ -581,12 +581,19 @@ struct AppRemnantScanner: Sendable {
                     continue
                 }
                 let kind: LocalTrashTarget.EntryKind = mode == S_IFLNK ? .symbolicLink : .directory
+                let isChannelVariant = subpath == "Application Support"
+                    && profile.channelExactBundleNames.contains(url.lastPathComponent.lowercased())
                 let matched = DataDirScanner.matchesCandidateDirectory(name: url.lastPathComponent, depth: 1, parentName: nil, profile: profile)
-                    || (subpath == "Application Support" && profile.channelExactBundleNames.contains(url.lastPathComponent.lowercased()))
+                    || isChannelVariant
                 if matched {
-                    let isChannelVariant = subpath == "Application Support"
-                        && profile.channelExactBundleNames.contains(url.lastPathComponent.lowercased())
-                    hits.append(RawHit(url: url, kind: kind, category: category, forceHoldback: isChannelVariant, rootForCapture: env.homeDir))
+                    hits.append(RawHit(
+                        url: url,
+                        kind: kind,
+                        category: category,
+                        forceHoldback: isChannelVariant && familySiblingExists,
+                        verifiedOwnOwnership: isChannelVariant && !familySiblingExists,
+                        rootForCapture: env.homeDir
+                    ))
                     continue
                 }
                 guard kind == .directory, DataDirScanner.shouldDescendIntoSecondLevel(firstLevelName: url.lastPathComponent) else {
@@ -976,19 +983,41 @@ struct AppRemnantScanner: Sendable {
             appName, appName.lowercased(),
             noSpace.lowercased(), hyphen.lowercased(), underscore.lowercased()
         ]).filter { $0.count >= 2 }
-        for base in [".config", ".cache", ".local/share"] {
+        for base in [".config", ".cache", ".local/share", ".local/state"] {
             for name in xdgNames {
                 let url = env.homeDir.appendingPathComponent("\(base)/\(name)")
                 if let kind = entryKind(at: url) {
+                    let isSharedCLI = AppRemnantRules.isIndependentCLIDotPath(url, homeDir: env.homeDir)
                     hits.append(RawHit(
                         url: url,
                         kind: kind,
                         category: .dotFolderOrXDG,
-                        note: "配置或工具目录".localized,
+                        note: isSharedCLI
+                            ? "可能与同名终端 CLI 共用，按需手动勾选".localized
+                            : "配置或工具目录".localized,
                         forceHoldback: true,
                         rootForCapture: env.homeDir
                     ))
                 }
+            }
+        }
+
+        // Home dotfolders shared with standalone CLIs (e.g. ~/.opencode, ~/.claude):
+        // surfaced as unselected holdbacks with an explicit CLI-shared warning so users
+        // can opt in intentionally without risking accidental CLI data loss.
+        let cliDotNames = Set(xdgNames.map { $0.lowercased() })
+            .intersection(AppRemnantRules.independentCLINames)
+        for cliName in cliDotNames.sorted() {
+            let dotURL = env.homeDir.appendingPathComponent(".\(cliName)")
+            if let kind = entryKind(at: dotURL) {
+                hits.append(RawHit(
+                    url: dotURL,
+                    kind: kind,
+                    category: .dotFolderOrXDG,
+                    note: "可能与同名终端 CLI 共用，按需手动勾选".localized,
+                    forceHoldback: true,
+                    rootForCapture: env.homeDir
+                ))
             }
         }
 
@@ -1045,7 +1074,7 @@ struct AppRemnantScanner: Sendable {
             }
         }
 
-        // Claude Desktop 3p folders (never touches ~/.claude CLI dir)
+        // Claude Desktop 3p folders (~/.claude is surfaced separately as an unselected CLI-shared holdback)
         if bundleID == "com.anthropic.claudefordesktop" {
             add(libraryRoot.appendingPathComponent("Application Support/Claude-3p"), forceHoldback: true)
             add(libraryRoot.appendingPathComponent("Logs/Claude-3p"), category: .cacheAndLogs)
@@ -1411,7 +1440,11 @@ struct AppRemnantScanner: Sendable {
             return nil
         }
 
-        let isHoldback = hit.forceHoldback || AppRemnantRules.isHoldbackPersonalPath(hit.url, homeDir: env.homeDir)
+        let isSharedCLI = AppRemnantRules.isIndependentCLIDotPath(hit.url, homeDir: env.homeDir)
+        let isHoldback = hit.forceHoldback || isSharedCLI || AppRemnantRules.isHoldbackPersonalPath(hit.url, homeDir: env.homeDir)
+        let detailNote = isSharedCLI
+            ? "可能与同名终端 CLI 共用，按需手动勾选".localized
+            : hit.note
         let isPreselected: Bool
         if isHoldback {
             isPreselected = false
@@ -1444,7 +1477,7 @@ struct AppRemnantScanner: Sendable {
             itemKind: mapItemKind(hit.kind),
             category: hit.category,
             section: isPreselected ? .safeAuto : .personalHoldback,
-            detailNote: hit.note,
+            detailNote: detailNote,
             sizeBytes: nil,
             selectionPolicy: isPreselected ? .preselected : .unselectedHoldback,
             action: action
