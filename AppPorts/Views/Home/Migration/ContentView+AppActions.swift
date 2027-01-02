@@ -118,6 +118,25 @@ extension ContentView {
         selectedExternalApps.removeAll()
     }
     
+    @MainActor
+    func requestExternalAppDisposal(_ app: AppItem) {
+        guard let library = externalDriveURL else { return }
+        let additional = customLocalScanPaths.map { URL(fileURLWithPath: $0) }
+        ExternalDisposalPrompt.present(
+            prepare: {
+                try await .application(app, library: library, local: localAppsURL, additional: additional)
+            },
+            isCurrent: {
+                isVisible && mainTab == .apps && externalDriveURL == library && activeJob(for: app) == nil
+                    && !diskEjection.suppressesVolumeAccess(at: library)
+                    && customLocalScanPaths.map({ URL(fileURLWithPath: $0) }) == additional
+            },
+            show: { externalAppDisposalRequest = $0 },
+            onSuccess: { selectedExternalApps.remove(app.id) },
+            onFailure: { showError(title: "操作失败".localized, message: $0) }
+        )
+    }
+
     func performDeleteLink(app: AppItem) {
         if let job = activeJob(for: app) { migrationTasks.openJobDetail(job); return }
         guard let activityToken = operationState.begin() else { return }

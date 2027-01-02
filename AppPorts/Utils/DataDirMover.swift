@@ -38,10 +38,10 @@ actor DataDirMover {
     private var runningRestores: Set<UUID> = []
     private var runningCleanups: Set<UUID> = []
     private var completingPaths: Set<String> = []
-    private let managedLinkMarkerFileName = ".appports-link-metadata.plist"
+    private static let managedLinkMarkerFileName = ".appports-link-metadata.plist"
     private let managedLinkMetadataSidecarSuffix = ".appports-link-metadata.plist"
-    private let managedLinkIdentifier = "com.shimoko.AppPorts"
-    private let managedLinkSchemaVersion = 1
+    private static let managedLinkIdentifier = "com.shimoko.AppPorts"
+    private static let managedLinkSchemaVersion = 1
 
     private var launchProtectionDirectory: URL {
         store.fileURLForDeletionAuthorization.deletingLastPathComponent()
@@ -353,8 +353,11 @@ actor DataDirMover {
         }
         try safety.requireNoManagedDescendants(at: external)
         try await safety.requireNoKnownWriters(at: external, bundleIdentifier: bundleIdentifier ?? old?.bundleIdentifier)
-        let baseline = try TreeCopySession.snapshot(at: external, excludingRootEntries: [managedLinkMarkerFileName],
-                                                    skipsOrphanUnixSockets: true)
+        let baseline = try TreeCopySession.snapshot(
+            at: external,
+            excludingRootEntries: [Self.managedLinkMarkerFileName],
+            skipsOrphanUnixSockets: true
+        )
         let index = old ?? ManagedDataLinkRecord(operationID: UUID(), originalPath: local.path, destinationPath: external.path,
             destinationIdentity: externalIdentity, appName: appName ?? local.lastPathComponent, bundleIdentifier: bundleIdentifier ?? inferredBundleIdentifier(local), dataDirType: type.rawValue)
         try safety.requireToolDirectoryParent(at: local, sourceType: sourceType)
@@ -735,7 +738,7 @@ actor DataDirMover {
                 try store.updateTransfer(activeTransfer)
             }
             let copied = try await TreeCopySession().copy(from: source, to: candidate,
-                excludingRootEntries: [managedLinkMarkerFileName], finalDestination: destination,
+                excludingRootEntries: [Self.managedLinkMarkerFileName], finalDestination: destination,
                 verifySourceAfterCopy: false, verifyDestinationAfterCopy: false,
                 preparedHandler: nil,
                 destinationCreatedHandler: { identity in
@@ -1865,7 +1868,8 @@ actor DataDirMover {
                       progress: FileCopier.ProgressHandler?) async throws -> TreeCopySnapshot {
         let store = self.store
         do { return try await TreeCopySession().copy(from: source, to: destination,
-            excludingRootEntries: [managedLinkMarkerFileName], finalDestination: final,
+            excludingRootEntries: [Self.managedLinkMarkerFileName],
+            finalDestination: final,
             skipsOrphanUnixSockets: true,
             verifySourceAfterCopy: false,
             verifyDestinationAfterCopy: verifyDestinationAfterCopy,
@@ -1891,13 +1895,30 @@ actor DataDirMover {
         } catch { throw DataDirError.metadataWriteFailed(error) }
     }
 
+    /// Disposal needs positive ownership evidence. An absent marker is acceptable
+    /// for adopting a directory, but cannot authorize trashing one.
+    static func requireDisposalMarker(for link: ManagedDataLinkRecord) throws {
+        let marker = URL(fileURLWithPath: link.destinationPath).appendingPathComponent(managedLinkMarkerFileName)
+        let fd = open(marker.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { throw ExternalDisposalError.unsafeTarget }
+        let file = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        var info = stat()
+        guard fstat(fd, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_size > 0, info.st_size <= 65536,
+              let data = try file.read(upToCount: Int(info.st_size)), data.count == Int(info.st_size),
+              let metadata = try? PropertyListDecoder().decode(ManagedLinkMetadata.self, from: data),
+              metadata.schemaVersion == managedLinkSchemaVersion, metadata.managedBy == managedLinkIdentifier,
+              metadata.sourcePath == link.originalPath, metadata.destinationPath == link.destinationPath,
+              metadata.dataDirType == link.dataDirType else { throw ExternalDisposalError.unsafeTarget }
+    }
+
     private func requireMarker(at root: URL, for source: URL, type: DataDirType, allowOwned: Bool) throws {
         let marker = markerURL(for: root)
         guard try entryExists(marker) else { return }
         guard allowOwned, !isSymbolicLink(at: marker),
               let data = try? Data(contentsOf: marker),
               let metadata = try? PropertyListDecoder().decode(ManagedLinkMetadata.self, from: data),
-              metadata.schemaVersion == managedLinkSchemaVersion, metadata.managedBy == managedLinkIdentifier,
+              metadata.schemaVersion == Self.managedLinkSchemaVersion, metadata.managedBy == Self.managedLinkIdentifier,
               metadata.dataDirType == type.rawValue,
               DataPathTopology.relationship(metadata.sourcePath, source.path) == .same,
               DataPathTopology.relationship(metadata.destinationPath, root.path) == .same else {
@@ -2136,8 +2157,8 @@ actor DataDirMover {
 
     private func writeManagedLinkMetadata(sourcePath: URL, destinationPath: URL, type: DataDirType) throws {
         let metadata = ManagedLinkMetadata(
-            schemaVersion: managedLinkSchemaVersion,
-            managedBy: managedLinkIdentifier,
+            schemaVersion: Self.managedLinkSchemaVersion,
+            managedBy: Self.managedLinkIdentifier,
             sourcePath: sourcePath.standardizedFileURL.path,
             destinationPath: destinationPath.standardizedFileURL.path,
             dataDirType: type.rawValue
@@ -2198,7 +2219,7 @@ actor DataDirMover {
         let values = try? standardizedURL.resourceValues(forKeys: [.isDirectoryKey])
 
         if values?.isDirectory == true {
-            return standardizedURL.appendingPathComponent(managedLinkMarkerFileName)
+            return standardizedURL.appendingPathComponent(Self.managedLinkMarkerFileName)
         }
 
         return standardizedURL

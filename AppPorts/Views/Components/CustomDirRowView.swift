@@ -18,6 +18,7 @@ struct CustomDirRowView: View {
     var onUnmount: ((CustomDirEntry) -> Void)? = nil
     /// 还原：卸载卷并把数据搬回本地。与「卸载卷」不同，后者会把数据留在外置盘上。
     var onRestore: ((CustomDirEntry) -> Void)? = nil
+    var onDeleteExternal: ((CustomDirEntry) -> Void)? = nil
     var activeStatus: String? = nil
     var onViewTask: (() -> Void)? = nil
 
@@ -148,6 +149,10 @@ struct CustomDirRowView: View {
             // 也跟着消失，只能从账本里手动收拾。所以按状态集合禁用，而不是只看已挂载。
             Button("移除记录".localized) { onRemove(entry.config) }
                 .disabled(CustomDirStatus.mountStatuses.contains(entry.status))
+            if let onDeleteExternal {
+                Divider()
+                Button("删除外部数据并移除记录".localized, role: .destructive) { onDeleteExternal(entry) }
+            }
         }
     }
 }

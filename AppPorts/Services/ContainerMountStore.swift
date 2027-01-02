@@ -387,6 +387,46 @@ final class ContainerMountStore: @unchecked Sendable {
     func upsertManagedLink(_ link: ManagedDataLinkRecord) throws {
         try mutate { try self.putLink(link, into: &$0) }
     }
+
+    func requireDisposableLink(_ link: ManagedDataLinkRecord) throws {
+        try read { try self.requireDisposableLink(link, in: $0) }
+    }
+
+    /// Keep the writer lock across the last ownership check, trash and index update.
+    /// The callback may inspect the filesystem but must not reenter this store.
+    func disposeManagedLink(_ link: ManagedDataLinkRecord, trash: () throws -> Void) throws {
+        try mutate { current in
+            try self.requireDisposableLink(link, in: current)
+            try trash()
+            current.managedLinks.removeAll { $0 == link }
+        }
+    }
+
+    private func requireDisposableLink(_ link: ManagedDataLinkRecord, in document: Document) throws {
+        // Document validation already excludes overlapping mounts and other links.
+        // Even a related restore or a verified but retained original blocks disposal.
+        func overlaps(_ path: String) -> Bool {
+            DataPathTopology.overlaps(DataPathTopology.relationship(path, link.originalPath))
+                || DataPathTopology.overlaps(DataPathTopology.relationship(path, link.destinationPath))
+        }
+        guard document.managedLinks.contains(link), link.dataDirType == DataDirType.custom.rawValue,
+              !document.transfers.contains(where: { transfer in
+                  transfer.operationID == link.operationID || transfer.priorOperationID == link.operationID
+                      || transfer.topologyEntries.contains { overlaps($0.path) }
+              }),
+              !document.cleanups.contains(where: { cleanup in
+                  [cleanup.localPath, cleanup.restoreStagingPath, cleanup.mountRecord.mountPointPath,
+                   cleanup.mountRecord.imagePath].compactMap { $0 }.contains(where: overlaps)
+              }),
+              !document.preservedMaterials.contains(where: { material in
+                  material.id == link.operationID || material.paths.contains(where: overlaps)
+              }),
+              !document.mounts.compactMap(\.imagePath).contains(where: overlaps),
+              !document.pools.contains(where: { overlaps($0.imagePath) }) else {
+            throw DataOperationSafety.Failure.conflict(link.destinationPath)
+        }
+    }
+
     func transfer(operationID: UUID) throws -> DataTransferRecord? { try read { $0.transfers.first { $0.operationID == operationID } } }
     func record(forMountPoint url: URL) -> ContainerMountRecord? {
         records().first { DataPathTopology.relationship($0.mountPointPath, url.path) == .same }

@@ -84,6 +84,7 @@ struct ContentView: View {
     // 受保护应用迁移预警（App Store / root 拥有，自动迁移可能因权限失败）
     @State var protectedAppsRequest: WarningSheetRequest?
     @State var appMigrationRiskRequest: WarningSheetRequest?
+    @State var externalAppDisposalRequest: WarningSheetRequest?
     // 经典模式下重签名沙盒应用前的二次确认
     @State var manualResignRequest: WarningSheetRequest?
     @State var pendingManualResignApp: AppItem? = nil

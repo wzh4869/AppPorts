@@ -333,6 +333,7 @@ extension ContentView {
         // 受保护应用（App Store / root）迁移预警
         .warningSheet($protectedAppsRequest)
         .warningSheet($appMigrationRiskRequest)
+        .warningSheet($externalAppDisposalRequest)
         // 目标存储无法保存部分应用信息
         .warningSheet($storageLimitationRequest)
         // 要还原的外部副本可能已经降级

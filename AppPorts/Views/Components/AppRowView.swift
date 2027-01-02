@@ -21,6 +21,7 @@ struct AppRowView: View {
     var onRepairDock: ((AppItem) -> Void)? = nil
     /// 签名被替换的应用：打开修复面板
     var onRepairSignature: ((AppItem) -> Void)? = nil
+    var onDeleteExternal: ((AppItem) -> Void)? = nil
     var activeTaskStatus: String? = nil
     var onViewTask: (() -> Void)? = nil
     
@@ -150,6 +151,11 @@ struct AppRowView: View {
                 Button(role: .destructive) { showDeleteConfirmation = true } label: {
                     Text(deleteActionTitle)
                 }
+            }
+            if showsStatus, let onDeleteExternal, app.status == AppStatus.unlinked, !app.isSystemApp {
+                Divider()
+                Button("删除外部应用".localized, role: .destructive) { onDeleteExternal(app) }
+                    .disabled(app.isRunning)
             }
         }
     }

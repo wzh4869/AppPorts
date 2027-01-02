@@ -65,6 +65,7 @@ struct CustomDirsView: View {
     @State private var mountRecords: [ContainerMountRecord] = []
     /// 迁移前先让用户选承载方式，再走对应的执行路径。
     @State private var carrierChoiceRequest: WarningSheetRequest?
+    @State private var externalDisposalRequest: WarningSheetRequest?
     @State private var pendingCarrierPairs: [CustomDirPair] = []
     @State private var unlockRequest: CustomDirUnlockRequest?
     private var transferGroups: [DataTransferGroup] { DataTransferGroup.groups(from: retainedTransfers) }
@@ -351,6 +352,7 @@ struct CustomDirsView: View {
             Text(errorMessage)
         }
         .warningSheet($carrierChoiceRequest)
+        .warningSheet($externalDisposalRequest)
         .warningSheet($ownershipAdvisoryRequest)
     }
 
@@ -450,6 +452,7 @@ struct CustomDirsView: View {
                             onMount: { mountEntry($0) },
                             onUnmount: unmountEntry,
                             onRestore: { restoreVolumeEntry($0) },
+                            onDeleteExternal: disposalAction(for: entry),
                             activeStatus: activeJob?.badgeStatus,
                             onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
                         )
@@ -543,6 +546,31 @@ struct CustomDirsView: View {
             try await Self.migratePair(pair, carrier: carrier, progressHandler: handler)
         }
         return nil
+    }
+
+    private func disposalAction(for entry: CustomDirEntry) -> ((CustomDirEntry) -> Void)? {
+        guard !entry.config.isVolumeCarrier, entry.status == CustomDirStatus.pendingRelink,
+              pairs.contains(where: { $0.config == entry.config && $0.local.status == CustomDirStatus.missing }),
+              managedLinks.contains(where: { $0.originalPath == entry.config.localPath && $0.destinationPath == entry.url.path }),
+              !CustomDirRecoveryEligibility.isRetainedExternalCopy(config: entry.config, groups: transferGroups) else { return nil }
+        return requestExternalDisposal
+    }
+
+    private func requestExternalDisposal(_ entry: CustomDirEntry) {
+        let config = entry.config
+        ExternalDisposalPrompt.present(
+            prepare: { try await .directory(entry) },
+            isCurrent: {
+                isVisible && configs.contains(config) && activeJob(for: config) == nil
+                    && !diskEjection.suppressesVolumeAccess(at: config.externalBaseURL)
+            },
+            show: { externalDisposalRequest = $0 },
+            onSuccess: { try configStore.remove(id: config.id, matching: config) },
+            onFailure: {
+                errorMessage = $0
+                showError = true
+            }
+        )
     }
 
     private func removeConfig(_ config: CustomDirConfig) {
@@ -1233,8 +1261,13 @@ final class CustomDirConfigStore: ObservableObject {
         try save(current)
     }
 
-    func remove(id: UUID) throws {
-        try save(Self.load(defaults).filter { $0.id != id })
+    func remove(id: UUID, matching expected: CustomDirConfig? = nil) throws {
+        var current = Self.load(defaults)
+        if let expected, current.contains(where: { $0.id == id && $0 != expected }) {
+            throw ExternalDisposalError.unsafeTarget
+        }
+        current.removeAll { $0.id == id }
+        try save(current)
     }
 
     /// 从列表发起迁移时记录用户选的承载方式（以及跨盘回退时同步外部基准路径）：

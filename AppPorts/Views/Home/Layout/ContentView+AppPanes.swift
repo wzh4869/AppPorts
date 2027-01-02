@@ -290,6 +290,7 @@ extension ContentView {
                         onResign: { performSingleResign(app: $0) },
                         onRestoreSignature: performRestoreSignature,
                         onRepairSignature: { signatureRepairApp = $0 },
+                        onDeleteExternal: { requestExternalAppDisposal($0) },
                         activeTaskStatus: activeJob?.badgeStatus,
                         onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
                     )
