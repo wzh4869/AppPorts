@@ -202,6 +202,7 @@ extension ContentView {
                             onMoveOutWholeSymlink: performMoveOutWholeSymlink,
                             onRepairDock: performRepairDockShortcuts,
                             onRepairSignature: { signatureRepairApp = $0 },
+                            onDeleteExternal: { requestAppDisposal($0, fromLocalPane: true) },
                             activeTaskStatus: activeJob?.badgeStatus,
                             onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
                         )
@@ -318,7 +319,7 @@ extension ContentView {
                         onResign: { performSingleResign(app: $0) },
                         onRestoreSignature: performRestoreSignature,
                         onRepairSignature: { signatureRepairApp = $0 },
-                        onDeleteExternal: { requestExternalAppDisposal($0) },
+                        onDeleteExternal: { requestAppDisposal($0, fromLocalPane: false) },
                         activeTaskStatus: activeJob?.badgeStatus,
                         onViewTask: activeJob.map { job in { migrationTasks.openJobDetail(job) } }
                     )

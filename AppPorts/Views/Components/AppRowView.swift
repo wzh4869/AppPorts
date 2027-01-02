@@ -100,6 +100,22 @@ struct AppRowView: View {
         app.status == AppStatus.orphanedLink ? "删除孤立链接".localized : "删除本地入口".localized
     }
 
+    private var fullDisposalMenuTitle: String? {
+        guard showsStatus, onDeleteExternal != nil, !app.isSystemApp, app.bodyMigrationPolicy != .localOnly else {
+            return nil
+        }
+        if app.status == AppStatus.unlinked {
+            return "删除外部应用…".localized
+        }
+        if app.status == AppStatus.linked && !app.isFolder {
+            return "删除应用及入口…".localized
+        }
+        if (app.status == AppStatus.local || app.status == AppStatus.pendingMoveOut) && !app.isFolder {
+            return "删除应用…".localized
+        }
+        return nil
+    }
+
     @ViewBuilder
     private var appMenuItems: some View {
         Button("在 Finder 中显示".localized) {
@@ -169,9 +185,11 @@ struct AppRowView: View {
                     Text(deleteActionTitle)
                 }
             }
-            if showsStatus, let onDeleteExternal, app.status == AppStatus.unlinked, !app.isSystemApp {
-                Divider()
-                Button("删除外部应用".localized, role: .destructive) { onDeleteExternal(app) }
+            if let disposalTitle = fullDisposalMenuTitle, let onDeleteExternal {
+                if !canDeleteLink {
+                    Divider()
+                }
+                Button(disposalTitle, role: .destructive) { onDeleteExternal(app) }
                     .disabled(app.isRunning)
             }
         }

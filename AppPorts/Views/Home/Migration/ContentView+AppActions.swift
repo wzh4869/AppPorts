@@ -119,22 +119,211 @@ extension ContentView {
     }
     
     @MainActor
-    func requestExternalAppDisposal(_ app: AppItem) {
-        guard let library = externalDriveURL else { return }
+    func requestAppDisposal(_ app: AppItem, fromLocalPane: Bool) {
         let additional = customLocalScanPaths.map { URL(fileURLWithPath: $0) }
-        ExternalDisposalPrompt.present(
-            prepare: {
-                try await .application(app, library: library, local: localAppsURL, additional: additional)
-            },
-            isCurrent: {
-                isVisible && mainTab == .apps && externalDriveURL == library && activeJob(for: app) == nil
-                    && !diskEjection.suppressesVolumeAccess(at: library)
-                    && customLocalScanPaths.map({ URL(fileURLWithPath: $0) }) == additional
-            },
-            show: { externalAppDisposalRequest = $0 },
-            onSuccess: { selectedExternalApps.remove(app.id) },
-            onFailure: { showError(title: "操作失败".localized, message: $0) }
-        )
+        let localURL = localAppsURL
+        let currentExternalApps = externalApps
+        let cachedExternalApps = externalAppsCacheByPath.values.flatMap { $0 }
+        let activeDrive = externalDriveURL
+        let registeredDrives = ExternalDriveRegistry.shared.drives.map(\.url)
+        let state = AppOperationState.shared
+        guard let token = state.begin() else {
+            showError(title: "操作失败".localized, message: "其他操作正在进行，请稍后重试。".localized)
+            return
+        }
+        progressTitle = "正在扫描应用与本机残留…".localized
+        progressAppName = app.displayName
+        progressCurrent = 1
+        progressTotal = 1
+        showProgress = true
+
+        state.startTask(for: token) {
+            defer {
+                showProgress = false
+                state.finish(token, publishRecordsChange: false)
+            }
+            do {
+                guard isVisible && mainTab == .apps && activeJob(for: app) == nil else {
+                    throw ExternalDisposalError.unsafeTarget
+                }
+
+                let plan: ExternalAppDisposalPlan
+                let resolvedLibrary: URL?
+
+                if fromLocalPane && (app.status == AppStatus.local || app.status == AppStatus.pendingMoveOut) {
+                    resolvedLibrary = nil
+                    plan = try await Task.detached(priority: .utility) {
+                        try await ExternalAppDisposal.prepareLocalWithRemnants(
+                            app,
+                            localApps: localURL,
+                            additionalLocalApps: additional,
+                            externalLibraryRoot: activeDrive,
+                            externalApps: currentExternalApps
+                        )
+                    }.value
+                } else if app.status == AppStatus.linked {
+                    let targetApp: AppItem
+                    if fromLocalPane {
+                        let knownExternal = currentExternalApps + cachedExternalApps
+                        let service = AppMigrationService()
+                        if let resolved = try? service.resolveMoveBackTarget(for: app, in: knownExternal),
+                           resolved.path.standardizedFileURL.path != app.path.standardizedFileURL.path {
+                            targetApp = resolved
+                        } else if let externalURL = service.resolveLinkedExternalURL(for: app) {
+                            var synthetic = app
+                            synthetic.path = externalURL
+                            synthetic.name = externalURL.lastPathComponent
+                            synthetic.bundleURL = app.usesFolderOperation ? nil : externalURL
+                            targetApp = synthetic
+                        } else {
+                            throw ExternalDisposalError.unsafeTarget
+                        }
+                    } else {
+                        targetApp = app
+                    }
+                    guard let library = Self.resolveOwningLibrary(
+                        for: targetApp,
+                        activeDrive: activeDrive,
+                        registeredDrives: registeredDrives
+                    ), !diskEjection.suppressesVolumeAccess(at: library) else {
+                        throw ExternalDisposalError.unsafeTarget
+                    }
+                    resolvedLibrary = library
+                    plan = try await Task.detached(priority: .utility) {
+                        try await ExternalAppDisposal.prepareLinkedWithRemnants(
+                            targetApp,
+                            library: library,
+                            localApps: localURL,
+                            additionalLocalApps: additional,
+                            externalApps: currentExternalApps
+                        )
+                    }.value
+                } else if !fromLocalPane && app.status == AppStatus.unlinked {
+                    guard let library = activeDrive,
+                          !diskEjection.suppressesVolumeAccess(at: library) else {
+                        throw ExternalDisposalError.unsafeTarget
+                    }
+                    resolvedLibrary = library
+                    plan = try await Task.detached(priority: .utility) {
+                        try await ExternalAppDisposal.prepareWithRemnants(
+                            app,
+                            library: library,
+                            localApps: localURL,
+                            additionalLocalApps: additional,
+                            externalApps: currentExternalApps
+                        )
+                    }.value
+                } else {
+                    throw ExternalDisposalError.unsafeTarget
+                }
+
+                guard !Task.isCancelled, isVisible && mainTab == .apps && activeJob(for: app) == nil else { return }
+                if let resolvedLibrary, diskEjection.suppressesVolumeAccess(at: resolvedLibrary) { return }
+                let portalIDs = Set(plan.localPortalURLs.map { $0.standardizedFileURL.path })
+                externalAppDisposalSession = ExternalAppDisposalSheetSession(
+                    plan: plan,
+                    perform: { selectedIDs, onProgress in
+                        try await self.performExternalAppDisposal(
+                            plan: plan,
+                            library: resolvedLibrary,
+                            expectedAdditional: additional,
+                            selectedIDs: selectedIDs,
+                            onProgress: onProgress
+                        )
+                    },
+                    onDismiss: {
+                        selectedExternalApps.remove(app.id)
+                        selectedExternalApps.remove(plan.app.id)
+                        selectedLocalApps.remove(app.id)
+                        selectedLocalApps.remove(plan.app.id)
+                        selectedLocalApps.subtract(portalIDs)
+                    }
+                )
+            } catch {
+                AppLogger.shared.logError("应用清理预检失败", error: error)
+                showError(title: "操作失败".localized, message: error.localizedDescription)
+            }
+        }
+    }
+
+    private nonisolated static func resolveOwningLibrary(
+        for app: AppItem,
+        activeDrive: URL?,
+        registeredDrives: [URL]
+    ) -> URL? {
+        let candidates = ([activeDrive].compactMap { $0 }) + registeredDrives
+        let parentPath = app.path.deletingLastPathComponent().standardizedFileURL.path
+        for drive in candidates {
+            let stdDrive = drive.standardizedFileURL
+            let allowed = [
+                stdDrive.path,
+                AppSearchExclusionService.library(in: stdDrive).standardizedFileURL.path,
+                stdDrive.appendingPathComponent("Applications").standardizedFileURL.path
+            ]
+            if allowed.contains(parentPath) {
+                return stdDrive
+            }
+            if app.isMASExternal,
+               AppMigrationService.isMASExternalInstallSupported,
+               parentPath == AppMigrationService.masApplicationsURL(for: stdDrive).standardizedFileURL.path {
+                return stdDrive
+            }
+        }
+        return nil
+    }
+
+    @MainActor
+    func performExternalAppDisposal(
+        plan: ExternalAppDisposalPlan,
+        library: URL?,
+        expectedAdditional: [URL],
+        selectedIDs: Set<String>,
+        onProgress: @escaping @MainActor (ExternalAppDisposalProgress) -> Void
+    ) async throws -> ExternalAppDisposalReport {
+        let state = AppOperationState.shared
+        guard let token = state.begin() else {
+            throw NSError(
+                domain: "AppPorts.ExternalDisposal",
+                code: 1,
+                userInfo: [NSLocalizedDescriptionKey: "其他操作正在进行，请稍后重试。".localized]
+            )
+        }
+        let currentExternalApps = externalApps
+        defer { state.finish(token, publishRecordsChange: true) }
+        if let library, diskEjection.suppressesVolumeAccess(at: library) {
+            throw ExternalDisposalError.unsafeTarget
+        }
+        guard isVisible && mainTab == .apps && activeJob(for: plan.app) == nil
+                && customLocalScanPaths.map({ URL(fileURLWithPath: $0) }) == expectedAdditional else {
+            throw ExternalDisposalError.unsafeTarget
+        }
+        let report = try await Task.detached(priority: .userInitiated) {
+            try await plan.externalDisposal.execute(
+                selectedCandidateIDs: selectedIDs,
+                plan: plan,
+                additionalLocalApps: expectedAdditional,
+                externalApps: currentExternalApps,
+                onProgress: { update in
+                    Task { @MainActor in
+                        onProgress(update)
+                    }
+                }
+            )
+        }.value
+        AppLogger.shared.logContext("应用清理完成", details: [
+            ("path", plan.app.path.path),
+            ("trashed_portals", String(report.trashedLocalPortalPaths.count)),
+            ("failed_portals", String(report.failedLocalPortals.count)),
+            ("trashed_remnants", String(report.trashedRemnantPaths.count)),
+            ("failed_remnants", String(report.failedRemnants.count)),
+            ("removed_managed_links", String(report.removedManagedLinks)),
+            ("cleaned_homebrew_cask", report.cleanedHomebrewCask ? "true" : "false")
+        ])
+        let portalIDs = Set(plan.localPortalURLs.map { $0.standardizedFileURL.path })
+        selectedExternalApps.remove(plan.app.id)
+        selectedLocalApps.remove(plan.app.id)
+        selectedLocalApps.subtract(portalIDs)
+        return report
     }
 
     func performDeleteLink(app: AppItem) {
